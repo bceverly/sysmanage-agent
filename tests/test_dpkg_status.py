@@ -50,7 +50,23 @@ def test_the_inventory_asks_dpkg_for_the_status():
     collector = LinuxSoftwareInventoryCollector()
     with patch("subprocess.run", return_value=_dpkg("")) as run:
         collector._collect_apt_packages()  # pylint: disable=protected-access
-    assert run.call_args.args[0][2].endswith("\t${db:Status-Abbrev}\n")
+    assert run.call_args.args[0][2].endswith(
+        "\t${db:Status-Abbrev}\t${source:Version}\n"
+    )
+
+
+def test_the_inventory_reports_the_source_version():
+    # advisories give the SOURCE's fixed version; libtalloc2's own differs
+    out = (
+        "libtalloc2\t2:2.4.3+samba4.23.6+dfsg-1ubuntu2.2\tamd64\ttalloc\t60\ttalloc\tii "
+        "\t2:4.23.6+dfsg-1ubuntu2.2\n"
+    )
+    collector = LinuxSoftwareInventoryCollector()
+    with patch("subprocess.run", return_value=_dpkg(out)):
+        collector._collect_apt_packages()  # pylint: disable=protected-access
+    assert (
+        collector.collected_packages[0]["source_version"] == "2:4.23.6+dfsg-1ubuntu2.2"
+    )
 
 
 def test_role_detection_leaves_out_removed_packages():

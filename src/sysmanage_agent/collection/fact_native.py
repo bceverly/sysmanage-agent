@@ -695,8 +695,11 @@ def can_enumerate_sockets() -> bool:
     rest, which would make ``listening_ports`` answer "nothing is listening on
     22" when sshd is running -- a false negative in exactly the security
     queries the table exists for.  So the table is served only when the answer
-    can be complete.
+    can be complete.  Linux's ``/proc/net/*`` is world-readable: there the
+    unprivileged packaged agent sees every listener (only others' pids miss).
     """
+    if platform.system() == "Linux":
+        return True
     geteuid = getattr(os, "geteuid", None)
     if geteuid is not None:
         return geteuid() == 0

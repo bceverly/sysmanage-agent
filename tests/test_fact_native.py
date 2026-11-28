@@ -385,6 +385,22 @@ def test_listening_ports_is_served_when_privileged(monkeypatch):
     )
 
 
+def test_linux_sockets_are_complete_without_root(monkeypatch):
+    # every packaged agent runs as sysmanage-agent; Linux shows it every
+    # listener, so SM-SEC-004 must not be "insufficient_privilege" there
+    monkeypatch.setattr(fn.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(fn.os, "geteuid", lambda: 999, raising=False)
+    assert fn.can_enumerate_sockets()
+
+
+def test_elsewhere_sockets_need_root(monkeypatch):
+    monkeypatch.setattr(fn.platform, "system", lambda: "FreeBSD")
+    monkeypatch.setattr(fn.os, "geteuid", lambda: 999, raising=False)
+    assert not fn.can_enumerate_sockets()
+    monkeypatch.setattr(fn.os, "geteuid", lambda: 0, raising=False)
+    assert fn.can_enumerate_sockets()
+
+
 class TestListeningPortProtocol:
     """``protocol`` is the IANA IP protocol number, not the socket type.
 

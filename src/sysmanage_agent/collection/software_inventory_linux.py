@@ -139,7 +139,7 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
         Args:
             parts: Tab-separated fields from dpkg-query output
                    (package, version, architecture, description, [installed-size],
-                   [source package], [status]).
+                   [source package], [status], [source version]).
 
         Returns:
             A package dict, or None if the line cannot be parsed or the
@@ -166,6 +166,8 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
             package["size_bytes"] = int(parts[4]) * 1024
         if len(parts) >= 6 and parts[5].strip():
             package["source_package"] = parts[5].strip()
+        if len(parts) >= 8 and parts[7].strip():
+            package["source_version"] = parts[7].strip()
 
         return package
 
@@ -188,7 +190,10 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
                     # nothing to patch -- and every old kernel ever removed
                     # that way.  Counted as installed, they were thousands of
                     # vulnerabilities on hosts that no longer had them.
-                    "--showformat=${Package}\t${Version}\t${Architecture}\t${binary:Summary}\t${Installed-Size}\t${source:Package}\t${db:Status-Abbrev}\n",
+                    # ${source:Version} after it: advisories give the SOURCE's
+                    # fixed version, and a binary's own version can differ
+                    # (libtalloc2 2.4.3+samba4.23.6 is built from samba 4.23.6).
+                    "--showformat=${Package}\t${Version}\t${Architecture}\t${binary:Summary}\t${Installed-Size}\t${source:Package}\t${db:Status-Abbrev}\t${source:Version}\n",
                 ],  # nosec B603, B607
                 capture_output=True,
                 text=True,
