@@ -29,6 +29,7 @@ import platform
 import shutil
 import subprocess  # nosec B404 - the agent's own runner, fixed argv
 import sys
+import uuid
 from typing import Any, Dict, Optional
 
 from src.sysmanage_agent.offsite_cloud import job as jobs
@@ -52,6 +53,15 @@ def _settle(directory: str, job: Dict[str, Any]) -> None:
         runfiles.write_json(
             os.path.join(directory, runfiles.JOB), dict(job, **{SETTLED: True})
         )
+
+
+def _run_label(data: Dict[str, Any]) -> str:
+    """The run id from a status or result file, fit for a log line: a UUID,
+    or "unknown" -- never the file's raw text."""
+    try:
+        return str(uuid.UUID(str(data.get("run_id"))))
+    except ValueError:
+        return "unknown"
 
 
 def zfs_path() -> Optional[str]:
@@ -88,7 +98,7 @@ class OffsiteCloudOperations:
         message = self.agent.create_message(message_type, payload)
         if not await self.agent.send_message(message):
             logger.warning(
-                "Could not queue the off-site report for %s", data.get("run_id")
+                "Could not queue the off-site report for %s", _run_label(data)
             )
 
     def _spawn(self, coroutine) -> None:

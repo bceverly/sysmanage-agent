@@ -195,9 +195,14 @@ class Upload:  # pylint: disable=too-many-instance-attributes
 
     def _skip_done(self, source: crypto.ChunkSource, entry: Dict[str, Any]) -> None:
         """Read past the parts already uploaded, proving they are the same."""
+        limit = int(self.job["part_bytes"])
         for part in entry["parts"]:
             digest = hashlib.sha256()
-            target = source.consumed + int(part["plain_bytes"])
+            size = int(part["plain_bytes"])
+            # The state file says how far to read: never past one part.
+            if not 0 < size <= limit:
+                raise ZfsError("the resume state names an impossible part size")
+            target = source.consumed + size
             while source.consumed < target and not source.exhausted:
                 chunk, _ends = source.take()
                 digest.update(chunk)

@@ -172,6 +172,8 @@ class Client:
                 self.host, timeout=TIMEOUT, blocksize=BLOCK
             )
         context = ssl.create_default_context(cafile=self._ca_file)
+        # TLS 1.2 at the least, said outright rather than left to the default.
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         # The default context verifies the certificate and the host name.
         # nosemgrep: python.lang.compatibility.python37.python37-compatibility-httpsconn, python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
         return http.client.HTTPSConnection(

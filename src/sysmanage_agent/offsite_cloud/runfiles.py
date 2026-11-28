@@ -24,6 +24,7 @@ import errno
 import json
 import os
 import tempfile
+import uuid
 from typing import Any, Dict, Optional
 
 LOCK, JOB, STATE, STATUS, RESULT, LOG = (
@@ -34,6 +35,27 @@ SPOOL = "spool"
 
 def run_dir(state_root: str, copy_id: str) -> str:
     return os.path.join(state_root, "offsite-cloud", copy_id)
+
+
+class RunDirError(ValueError):
+    """A path that is not one copy's run directory."""
+
+
+def checked_run_dir(path: str) -> str:
+    """``path`` resolved, when it is a copy's run directory -- an existing
+    ``.../offsite-cloud/<copy uuid>`` -- or RunDirError.  The detached runner
+    is handed its directory on the command line; nothing outside a run
+    directory is ever read, written or locked through it."""
+    resolved = os.path.realpath(path)
+    parent, name = os.path.split(resolved)
+    try:
+        canonical = str(uuid.UUID(name))
+    except ValueError as error:
+        raise RunDirError("not a run directory: " + path) from error
+    if (canonical != name or os.path.basename(parent) != "offsite-cloud"
+            or not os.path.isdir(resolved)):  # fmt: skip
+        raise RunDirError("not a run directory: " + path)
+    return os.path.join(parent, canonical)
 
 
 def ensure(directory: str) -> str:

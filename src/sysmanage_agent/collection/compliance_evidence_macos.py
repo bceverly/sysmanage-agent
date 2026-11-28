@@ -151,14 +151,12 @@ def _content_limits(content: str) -> List[Tuple[str, int]]:
     tokens = content.replace("(", " ").replace(")", " ").split()
     limits = []
     for index, token in enumerate(tokens[:-2]):
-        if token.startswith("policyAttribute") and tokens[index + 1] in (
-            "<",
-            "<=",
-            ">",
-            ">=",
+        if (
+            token.startswith("policyAttribute")
+            and tokens[index + 1] in ("<", "<=", ">", ">=")
+            and tokens[index + 2].isdigit()
         ):
-            if tokens[index + 2].isdigit():
-                limits.append((token, int(tokens[index + 2])))
+            limits.append((token, int(tokens[index + 2])))
     return limits
 
 

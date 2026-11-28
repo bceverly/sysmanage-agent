@@ -39,23 +39,45 @@ logger = logging.getLogger(__name__)
 _APT_ENV = {"DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "a"}
 # "Remv linux-image-6.8.0-139-generic [6.8.0-139.139]" / "Purg ..."
 _SIM_LINE = re.compile(r"^(?:Remv|Purg) (\S+)")
-# The "major.minor.patch-abi" a kernel package carries in its name.
-_ABI = re.compile(r"(\d+\.\d+\.\d+-\d+)")
-# Kernel packages, by name: never linux-firmware, linux-libc-dev or a meta
-# package (linux-generic), which carry no ABI and keep the newest current.
-_KERNEL_PACKAGE = re.compile(r"^linux-[a-z0-9.+-]*?\d+\.\d+\.\d+-\d+")
+# Runs of version characters, in which the "major.minor.patch-abi" a kernel
+# package carries in its name is looked for (one character class, so the
+# scan stays linear; the shape is checked in plain code, _abi_at).
+_VERSION_RUN = re.compile(r"[0-9][0-9.-]*")
 TIMEOUT = 1800
+
+
+def _abi_at(run: str) -> Optional[str]:
+    """``6.8.0-151`` when ``run`` starts with major.minor.patch-abi."""
+    version, dash, rest = run.partition("-")
+    parts = version.split(".")
+    abi = ""
+    for char in rest:
+        if not char.isdigit():
+            break
+        abi += char
+    if dash and abi and len(parts) >= 3 and all(p.isdigit() for p in parts[-3:]):
+        return ".".join(parts[-3:]) + "-" + abi
+    return None
 
 
 def abi_of(text: str) -> Optional[str]:
     """``6.8.0-151`` from a kernel release or a kernel package's name."""
-    match = _ABI.search(text or "")
-    return match.group(1) if match else None
+    for match in _VERSION_RUN.finditer(text or ""):
+        found = _abi_at(match.group(0))
+        if found:
+            return found
+    return None
 
 
 def is_kernel_package(name: str) -> bool:
-    return bool(_KERNEL_PACKAGE.match(name or "")) and not name.startswith(
-        ("linux-libc-dev", "linux-firmware")
+    """A kernel package, by name: never linux-firmware, linux-libc-dev or a
+    meta package (linux-generic), which carry no ABI and keep the newest
+    current."""
+    name = name or ""
+    return (
+        name.startswith("linux-")
+        and abi_of(name) is not None
+        and not name.startswith(("linux-libc-dev", "linux-firmware"))
     )
 
 
@@ -245,6 +267,7 @@ class PackageCleanup:
         """Start a plan or an apply; the result follows as its own message."""
         if not parameters.get("run_id"):
             return {"success": False, "error": _("run_id is required")}
+        await asyncio.sleep(0)  # the work runs in its own task, below
         task = asyncio.ensure_future(self._report(parameters))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)

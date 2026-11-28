@@ -91,7 +91,11 @@ def main(argv: Optional[list] = None) -> int:
     if len(argv) != 2 or not os.path.isabs(argv[0]):
         print("usage: runner RUN_DIR ZFS_PATH", file=sys.stderr)
         return 2
-    directory = argv[0]
+    try:
+        directory = runfiles.checked_run_dir(argv[0])
+    except runfiles.RunDirError as error:
+        print(str(error), file=sys.stderr)
+        return 2
     lock = runfiles.take_lock(directory)
     if lock is None:
         print("another off-site run holds this copy", file=sys.stderr)
