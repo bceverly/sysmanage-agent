@@ -40,8 +40,18 @@ logger = logging.getLogger(__name__)
 ZFS_PATHS = ("/usr/sbin/zfs", "/sbin/zfs", "/usr/local/sbin/zfs")
 WATCH_SECONDS = 30
 SECRET_PATH = "/api/agent/offsite-cloud-secret"
+# Marked in a run's job file once its end has been reported, so a restart
+# never reports it twice.
+SETTLED = "reported"
 AGENT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))))  # fmt: skip
+
+
+def _settle(directory: str, job: Dict[str, Any]) -> None:
+    if job:
+        runfiles.write_json(
+            os.path.join(directory, runfiles.JOB), dict(job, **{SETTLED: True})
+        )
 
 
 def zfs_path() -> Optional[str]:
@@ -179,15 +189,7 @@ class OffsiteCloudOperations:
                 if await self._report(directory):
                     return
                 if not runfiles.running(directory):
-                    # ended without a result (killed): say so once
-                    job = (
-                        runfiles.read_json(os.path.join(directory, runfiles.JOB)) or {}
-                    )
-                    await self._send("offsite_cloud_result", {
-                        "run_id": job.get("run_id"), "copy_id": copy_id,
-                        "action": job.get("action"), "status": "interrupted",
-                        "errors": ["the run stopped without a result"],
-                    })  # fmt: skip
+                    await self._interrupted(directory, copy_id)
                     return
         finally:
             self._watching.discard(copy_id)
@@ -201,11 +203,32 @@ class OffsiteCloudOperations:
         await self._send("offsite_cloud_result", dict(result, action=job.get("action")))
         runfiles.remove(path)
         runfiles.remove(os.path.join(directory, runfiles.STATUS))
+        _settle(directory, job)
+        return True
+
+    async def _interrupted(self, directory: str, copy_id: str) -> bool:
+        """A run that ended without a result (killed, or the host rebooted
+        under it) is reported once as ``interrupted``, so the server stops
+        showing it as running.  Its state file stays: the next run of the
+        copy resumes from it."""
+        if await self._report(directory):  # it ended just now, with a result
+            return True
+        job = runfiles.read_json(os.path.join(directory, runfiles.JOB))
+        if not job or job.get(SETTLED) or not job.get("run_id"):
+            return False
+        await self._send("offsite_cloud_result", {
+            "run_id": job.get("run_id"), "copy_id": copy_id,
+            "action": job.get("action"), "status": "interrupted",
+            "errors": ["the run stopped without a result"],
+        })  # fmt: skip
+        runfiles.remove(os.path.join(directory, runfiles.STATUS))
+        _settle(directory, job)
         return True
 
     async def resume_watching(self) -> None:
-        """At start-up: report what ended while the agent was down, and watch
-        what still runs."""
+        """At start-up: report what ended while the agent was down (with a
+        result, or killed without one -- a reboot), and watch what still
+        runs."""
         root = os.path.join(self.state_dir, "offsite-cloud")
         try:
             names = sorted(os.listdir(root))
@@ -217,3 +240,5 @@ class OffsiteCloudOperations:
                 continue
             if runfiles.running(directory):
                 self.watch(name)
+            else:
+                await self._interrupted(directory, name)

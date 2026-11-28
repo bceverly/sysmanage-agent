@@ -10,6 +10,8 @@ What must hold:
     only -- never its argv, its files or its environment;
   * a second run of the same copy is refused while one holds the lock;
   * a result written while the agent was down is still reported;
+  * a run killed while the agent was down (a reboot) is reported once as
+    interrupted, and its state kept for the next run to resume;
   * every sudoers file admits exactly the zfs commands the copy builds.
 """
 
@@ -157,6 +159,59 @@ def test_a_result_left_while_the_agent_was_down_is_reported(
     message = agent.send_message.call_args.args[0]
     assert message["data"]["status"] == "ok" and message["data"]["action"] == "upload"
     assert not os.path.exists(os.path.join(directory, runfiles.RESULT))
+
+
+def _dead_run(tmp_path, copy_id="c2", run_id="r2"):
+    directory = runfiles.ensure(runfiles.run_dir(str(tmp_path), copy_id))
+    runfiles.write_json(
+        os.path.join(directory, runfiles.JOB), {"action": "upload", "run_id": run_id}
+    )
+    runfiles.write_json(
+        os.path.join(directory, runfiles.STATUS), {"run_id": run_id, "part": 829}
+    )
+    runfiles.write_json(os.path.join(directory, runfiles.STATE), {"copy_id": copy_id})
+    return directory
+
+
+def test_a_run_killed_while_the_agent_was_down_is_reported_once(
+    operations, agent, tmp_path
+):
+    # the host rebooted under an upload: no result, no lock held
+    directory = _dead_run(tmp_path)
+    asyncio.run(operations.resume_watching())
+    message = agent.send_message.call_args.args[0]
+    assert message["type"] == "offsite_cloud_result"
+    assert message["data"]["status"] == "interrupted"
+    assert message["data"]["run_id"] == "r2" and message["data"]["copy_id"] == "c2"
+    # the state stays so the next run resumes; the end is never reported twice
+    assert os.path.exists(os.path.join(directory, runfiles.STATE))
+    agent.send_message.reset_mock()
+    asyncio.run(operations.resume_watching())
+    agent.send_message.assert_not_called()
+
+
+def test_a_run_that_ended_and_was_reported_is_not_reported_again(
+    operations, agent, tmp_path
+):
+    directory = _dead_run(tmp_path)
+    runfiles.write_json(
+        os.path.join(directory, runfiles.RESULT), {"run_id": "r2", "status": "ok"}
+    )
+    asyncio.run(operations.resume_watching())
+    assert agent.send_message.call_args.args[0]["data"]["status"] == "ok"
+    agent.send_message.reset_mock()
+    asyncio.run(operations.resume_watching())
+    agent.send_message.assert_not_called()
+
+
+def test_a_run_still_going_is_watched_not_reported(operations, agent, tmp_path):
+    _dead_run(tmp_path)
+    with patch.object(ops.runfiles, "running", return_value=True), patch.object(
+        operations, "watch"
+    ) as watch:
+        asyncio.run(operations.resume_watching())
+    watch.assert_called_once_with("c2")
+    agent.send_message.assert_not_called()
 
 
 def test_unavailable_without_zfs_or_off_linux_and_freebsd():

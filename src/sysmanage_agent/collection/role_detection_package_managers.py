@@ -14,6 +14,7 @@ import subprocess  # nosec B404 # Required for system package management
 from typing import Dict, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.collection.dpkg_status import dpkg_installed
 
 
 def is_valid_unix_username(username: str) -> bool:
@@ -106,21 +107,28 @@ class PackageManagerDetector:
             return packages
 
         try:
-            result = (
-                subprocess.run(  # nosec B603 B607 # dpkg-query with controlled args
-                    [dpkg_path, "-W", "-f=${Package}\\t${Version}\\n"],
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                    check=False,
-                )
+            result = subprocess.run(  # nosec B603 B607 # dpkg-query with controlled args
+                # removed packages whose config files are left ("rc")
+                # are listed too; they are not installed
+                [
+                    dpkg_path,
+                    "-W",
+                    "-f=${Package}\\t${Version}\\t${db:Status-Abbrev}\\n",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
             )
 
             if result.returncode == 0:
                 for line in result.stdout.strip().split("\n"):
-                    if line and "\t" in line:
-                        package, version = line.split("\t", 1)
-                        packages[package] = version
+                    fields = line.split("\t")
+                    if len(fields) < 2:
+                        continue
+                    if len(fields) >= 3 and not dpkg_installed(fields[2]):
+                        continue
+                    packages[fields[0]] = fields[1]
 
         except Exception as error:
             self.logger.debug("Error getting dpkg packages: %s", error)

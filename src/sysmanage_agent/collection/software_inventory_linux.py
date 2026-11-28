@@ -15,6 +15,7 @@ import subprocess  # nosec B404
 from typing import List
 
 from src.i18n import _
+from src.sysmanage_agent.collection.dpkg_status import dpkg_installed
 from src.sysmanage_agent.collection.software_inventory_base import (
     SoftwareInventoryCollectorBase,
 )
@@ -137,12 +138,16 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
 
         Args:
             parts: Tab-separated fields from dpkg-query output
-                   (package, version, architecture, description, [installed-size]).
+                   (package, version, architecture, description, [installed-size],
+                   [source package], [status]).
 
         Returns:
-            A package dict, or None if the line cannot be parsed.
+            A package dict, or None if the line cannot be parsed or the
+            package is not installed.
         """
         if len(parts) < 4:
+            return None
+        if len(parts) >= 7 and not dpkg_installed(parts[6]):
             return None
 
         package = {
@@ -178,7 +183,12 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
                     # multi-line text, which pushed every later field onto the
                     # next line; ${binary:Summary} is its first line.  The
                     # source package is what Debian's advisories name.
-                    "--showformat=${Package}\t${Version}\t${Architecture}\t${binary:Summary}\t${Installed-Size}\t${source:Package}\n",
+                    # ${db:Status-Abbrev} last: dpkg-query also lists packages
+                    # removed with their config files left ("rc") -- no code,
+                    # nothing to patch -- and every old kernel ever removed
+                    # that way.  Counted as installed, they were thousands of
+                    # vulnerabilities on hosts that no longer had them.
+                    "--showformat=${Package}\t${Version}\t${Architecture}\t${binary:Summary}\t${Installed-Size}\t${source:Package}\t${db:Status-Abbrev}\n",
                 ],  # nosec B603, B607
                 capture_output=True,
                 text=True,
