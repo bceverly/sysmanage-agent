@@ -255,6 +255,7 @@ class _Accumulator:
         names=None,
         models=None,
         dhcp=None,
+        instances=None,
     ):
         with self._lock:
             row = self._devices.get(key)
@@ -265,7 +266,7 @@ class _Accumulator:
                 row = {"mac": mac, "ips": [], "interface": iface, "methods": set(),
                        "count": 0, "mdns": [], "ssdp": [],
                        "ssdp_searches": [], "hostnames": [],
-                       "mdns_models": [], "dhcp": []}  # fmt: skip
+                       "mdns_models": [], "dhcp": [], "mdns_instances": []}  # fmt: skip
                 self._devices[key] = row
             if ip and ip not in row["ips"] and len(row["ips"]) < 10:
                 row["ips"].append(ip)
@@ -274,7 +275,8 @@ class _Accumulator:
             _merge_evidence(
                 row,
                 {"mdns": mdns, "ssdp": ssdp, "ssdp_searches": searches,
-                 "mdns_models": models, "dhcp": dhcp},  # fmt: skip
+                 "mdns_models": models, "dhcp": dhcp,
+                 "mdns_instances": instances},  # fmt: skip
             )
             if names:
                 note_names(row["hostnames"], names, _now_iso())
@@ -354,7 +356,8 @@ def _parse_udp(sink: "_Accumulator", body: bytes, mac: str, iface: str) -> None:
         sink.note(mac, mac, src, iface, "mdns", mdns=mdns_services(payload),
                   names=_sourced(network_names.mdns_names(payload, src),
                                  network_names.SOURCE_MDNS),
-                  models=network_names.mdns_models(payload))  # fmt: skip
+                  models=network_names.mdns_models(payload),
+                  instances=network_names.mdns_instances(payload, src))  # fmt: skip
     elif _SSDP[1] in (sport, dport):
         identity, searches = ssdp_parse(payload)
         sink.note(mac, mac, src, iface, "ssdp", ssdp=identity, searches=searches)
@@ -445,6 +448,7 @@ class _MulticastListener(threading.Thread):
                         mdns=mdns_services(payload),
                         names=_sourced(names, network_names.SOURCE_MDNS),
                         models=network_names.mdns_models(payload),
+                        instances=network_names.mdns_instances(payload, src),
                     )
                 else:
                     identity, searches = ssdp_parse(payload)
@@ -700,7 +704,14 @@ def _fold(into, other) -> None:
     for ip in other["ips"]:
         if ip not in into["ips"]:
             into["ips"].append(ip)
-    for kind in ("mdns", "ssdp", "ssdp_searches", "mdns_models", "dhcp"):
+    for kind in (
+        "mdns",
+        "ssdp",
+        "ssdp_searches",
+        "mdns_models",
+        "dhcp",
+        "mdns_instances",
+    ):
         mine = into.setdefault(kind, [])
         mine += [x for x in other.get(kind, []) if x not in mine]
     names = into.setdefault("hostnames", [])
@@ -726,5 +737,7 @@ def _observation(device: Dict[str, Any]) -> Dict[str, Any]:
             # what its DHCP client says (``prl:...``, ``vendor:...``).
             "mdns_models": device.get("mdns_models", []),
             "dhcp": device.get("dhcp", []),
+            # What the device calls its services (a print dialog's name).
+            "mdns_instances": device.get("mdns_instances", []),
         },
     }

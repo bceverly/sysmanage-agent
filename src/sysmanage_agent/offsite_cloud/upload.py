@@ -350,6 +350,14 @@ class Upload:  # pylint: disable=too-many-instance-attributes
                 status = PARTIAL
         return self._result(status)
 
+    def _sizes(self) -> Optional[List[Dict[str, Any]]]:
+        """The storage host's datasets and their sizes, or None when ZFS
+        will not say: an extra for the server, never a reason to fail."""
+        try:
+            return ds.sizes(self.zfs.run(ds.list_sizes(), privileged=False))
+        except (ZfsError, OSError, subprocess.SubprocessError):
+            return None
+
     def _result(
         self, status: str, errors: Optional[List[str]] = None
     ) -> Dict[str, Any]:
@@ -359,6 +367,7 @@ class Upload:  # pylint: disable=too-many-instance-attributes
             "run_id": self.job["run_id"], "copy_id": self.job["copy_id"], "status": status,
             "snapshot": self.state.get("snapshot"), "streams": self.streams,
             "bytes_uploaded": self.uploaded, "errors": (errors or []) + self.errors,
+            "host_datasets": self._sizes(),
             "key_id": crypto.key_id(self.key), "finished_at": self.now().isoformat(),
             "failed_datasets": sorted(
                 n for n, d in self.state.get("datasets", {}).items() if not d.get("done")

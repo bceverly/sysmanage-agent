@@ -66,3 +66,43 @@ def test_a_resume_never_reads_past_one_part():
     entry = {"parts": [{"plain_bytes": 10**15, "plain_sha256": "0" * 64}]}
     with pytest.raises(ZfsError):
         upload._skip_done(None, entry)  # pylint: disable=protected-access
+
+
+def test_dataset_sizes_are_read_from_zfs_list():
+    from src.sysmanage_agent.offsite_cloud import (  # pylint: disable=import-outside-toplevel
+        datasets as ds,
+    )
+
+    listing = (
+        "zfs-pool/backups/restate\t1170000000000\t1000\t/srv/backups/restate\n"
+        "zfs-pool/gdr\t4800000000000\t5000000000000\t/zfs-pool/gdr\n"
+        "bad line\n"
+        "zfs-pool/x\tnot-a-number\t1\t/x\n"
+    )
+    found = ds.sizes(listing)
+    assert [d["name"] for d in found] == ["zfs-pool/backups/restate", "zfs-pool/gdr"]
+    assert found[1]["send_bytes"] == 5_000_000_000_000
+    assert ds.list_sizes()[:2] == ["zfs", "list"] and "-p" in ds.list_sizes()
+
+
+def test_a_check_carries_the_dataset_sizes(monkeypatch):
+    import asyncio  # pylint: disable=import-outside-toplevel
+    from unittest.mock import (
+        AsyncMock,
+        MagicMock,
+    )  # pylint: disable=import-outside-toplevel
+
+    agent = MagicMock()
+    agent.create_message = lambda kind, data: {"type": kind, "data": data}
+    agent.send_message = AsyncMock(return_value=True)
+    operations = ops.OffsiteCloudOperations(agent, "/nonexistent")
+    monkeypatch.setattr(ops.runner, "decode_key", lambda k: b"k")
+    monkeypatch.setattr(ops.runner, "client_for", lambda job, secrets: None)
+    monkeypatch.setattr(ops.runner, "check", lambda job, key, client: {"status": "ok"})
+    monkeypatch.setattr(ops, "_dataset_sizes", lambda: [{"name": "zfs-pool/gdr"}])
+    job = {"run_id": str(uuid.uuid4()), "copy_id": str(uuid.uuid4())}
+    asyncio.run(
+        operations._check(job, {"key": "x"})
+    )  # pylint: disable=protected-access
+    sent = agent.send_message.call_args.args[0]["data"]
+    assert sent["host_datasets"] == [{"name": "zfs-pool/gdr"}]

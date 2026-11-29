@@ -14,7 +14,9 @@ as these subprocess calls are safe by design.
 
 import json
 import logging
+import os
 import platform
+import shutil
 import subprocess  # nosec B404
 from typing import Dict, Optional
 
@@ -22,6 +24,19 @@ from src.i18n import _
 from src.sysmanage_agent.operations.firewall_bsd_parsers import BsdFirewallParsers
 from src.sysmanage_agent.operations.firewall_linux_parsers import LinuxFirewallParsers
 from src.sysmanage_agent.operations.firewall_port_helpers import FirewallPortHelpers
+
+
+def _ufw_status_argv() -> list:
+    """``ufw status verbose`` -- through sudo when not root.  ufw refuses
+    anyone but root, so the packaged agent (an unprivileged user) read every
+    ufw host as having no firewall at all (production, 2026-11-29: an active
+    ufw shown as "firewall off").  The packages' sudoers allow exactly
+    ``/usr/sbin/ufw status *``; ``verbose`` also spells out application
+    profiles as their ports ("Apache Full" -> 80,443/tcp)."""
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid is None or geteuid() == 0:
+        return ["ufw", "status", "verbose"]
+    return ["sudo", "-n", shutil.which("ufw") or "/usr/sbin/ufw", "status", "verbose"]
 
 
 class FirewallCollector:
@@ -97,7 +112,7 @@ class FirewallCollector:
         """Collect ufw firewall status (Ubuntu/Debian)."""
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["ufw", "status"],
+                _ufw_status_argv(),
                 capture_output=True,
                 text=True,
                 timeout=5,

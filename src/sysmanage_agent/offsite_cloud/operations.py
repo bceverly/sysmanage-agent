@@ -30,8 +30,9 @@ import shutil
 import subprocess  # nosec B404 - the agent's own runner, fixed argv
 import sys
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
+from src.sysmanage_agent.offsite_cloud import datasets as ds
 from src.sysmanage_agent.offsite_cloud import job as jobs
 from src.sysmanage_agent.offsite_cloud import runfiles
 from src.sysmanage_agent.offsite_cloud import runner
@@ -62,6 +63,28 @@ def _run_label(data: Dict[str, Any]) -> str:
         return str(uuid.UUID(str(data.get("run_id"))))
     except ValueError:
         return "unknown"
+
+
+def _dataset_sizes() -> Optional[List[Dict[str, Any]]]:
+    """The storage host's datasets with their sizes (read-only ``zfs list``,
+    no sudo), for the server's "what would adding it cost" list; None when
+    there is no ZFS or it will not answer."""
+    zfs = zfs_path()
+    if zfs is None:
+        return None
+    argv = ds.list_sizes()
+    try:
+        done = subprocess.run(  # nosec B603 - fixed argv from datasets.py
+            [zfs] + argv[1:],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            cwd="/",
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return ds.sizes(done.stdout) if done.returncode == 0 else None
 
 
 def zfs_path() -> Optional[str]:
@@ -161,6 +184,9 @@ class OffsiteCloudOperations:
         except Exception as error:  # pylint: disable=broad-except
             result = {"run_id": job["run_id"], "copy_id": job["copy_id"],
                       "status": "failed", "errors": [str(error)]}  # fmt: skip
+        sizes = await asyncio.to_thread(_dataset_sizes)
+        if sizes is not None:
+            result["host_datasets"] = sizes
         await self._send("offsite_cloud_result", dict(result, action=jobs.CHECK))
 
     @staticmethod

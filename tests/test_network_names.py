@@ -539,3 +539,49 @@ class TestModelsAndFingerprints:
         observation = nd._observation(devices[MAC])
         assert observation["evidence"]["dhcp"] == ["vendor:MSFT 5.0"]
         assert observation["evidence"]["mdns_models"] == ["model=iPad13,1"]
+
+
+# --------------------------------------------------------------------------
+# mDNS service instance names (2026-11-29: the printer Bryan's Mac lists as
+# "HP_Color_LaserJet_MFP_M477fnw_DE2F63" showed only as NPIDE2F63)
+# --------------------------------------------------------------------------
+
+PRINTER = "HP Color LaserJet MFP M477fnw (DE2F63)"
+
+
+def _printer_announcement(src=SRC):
+    return _dns(RESPONSE, answers=[
+        _rr(f"{PRINTER}._ipp._tcp.local", 33, _srv("NPIDE2F63.local")),
+        _rr(f"{PRINTER}._printer._tcp.local", 33, _srv("NPIDE2F63.local")),
+    ], additional=[_rr("NPIDE2F63.local", 1, _a(src))])  # fmt: skip
+
+
+def test_a_printer_announces_the_name_people_see():
+    assert names.mdns_instances(_printer_announcement(), SRC) == [PRINTER]
+
+
+def test_a_device_repeating_anothers_services_is_not_named_by_them():
+    # the host behind the services answers from another address (a reflector)
+    assert names.mdns_instances(_printer_announcement(OTHER), SRC) == []
+
+
+def test_a_service_whose_host_address_is_not_given_names_nothing():
+    packet = _dns(RESPONSE, answers=[
+        _rr(f"{PRINTER}._ipp._tcp.local", 33, _srv("NPIDE2F63.local"))])  # fmt: skip
+    assert names.mdns_instances(packet, SRC) == []
+
+
+def test_airplay_mac_at_name_and_id_only_instances():
+    packet = _dns(RESPONSE, answers=[
+        _rr("A1B2C3D4E5F6@Basement._raop._tcp.local", 33, _srv("Basement.local")),
+        _rr("45b264dc-be05-46e9-b4f1-931bd9beae0a._googlecast._tcp.local", 33,
+            _srv("Basement.local")),
+    ], additional=[_rr("Basement.local", 1, _a(SRC))])  # fmt: skip
+    assert names.mdns_instances(packet, SRC) == ["Basement"]
+
+
+def test_a_query_names_nothing():
+    packet = _dns(0, answers=[
+        _rr(f"{PRINTER}._ipp._tcp.local", 33, _srv("NPIDE2F63.local"))],
+        additional=[_rr("NPIDE2F63.local", 1, _a(SRC))])  # fmt: skip
+    assert names.mdns_instances(packet, SRC) == []

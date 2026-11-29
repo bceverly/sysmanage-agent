@@ -33,6 +33,7 @@ a bad frame must never stop the capture thread.
 """
 
 import ipaddress
+import re
 import socket
 import struct
 import threading
@@ -297,6 +298,60 @@ def mdns_models(payload: bytes) -> List[str]:
                 item = f"{key}={value}"
                 if item not in found:
                     found.append(item)
+    return found[:MAX_NAMES_PER_PACKET]
+
+
+MAX_INSTANCE = 64
+# An instance that is only an id: a UUID, or 12+ hex digits (a MAC, a cast id).
+_ID_LIKE = re.compile(r"^[0-9A-Fa-f-]{12,}$")
+
+
+def _instance_of(owner: str) -> Optional[str]:
+    """``HP Color LaserJet MFP M477fnw (DE2F63)`` from
+    ``HP Color LaserJet MFP M477fnw (DE2F63)._ipp._tcp.local``: the labels
+    before the service's own; AirPlay's ``MAC@Name`` gives Name."""
+    labels = owner.rstrip(".").split(".")
+    cut = next((i for i, label in enumerate(labels) if label.startswith("_")), None)
+    if not cut:
+        return None
+    instance = ".".join(labels[:cut]).rsplit("@", 1)[-1]
+    instance = "".join(c for c in instance if c.isprintable()).strip()[:MAX_INSTANCE]
+    if not instance or _ID_LIKE.match(instance):
+        return None
+    return instance
+
+
+def mdns_instances(payload: bytes, src: str) -> List[str]:
+    """The names a device gives its mDNS services, as people see them in a
+    print dialog or AirPlay menu (``HP Color LaserJet MFP M477fnw (DE2F63)``,
+    ``Linda's iPhone``): from service records (SRV) in a RESPONSE whose host
+    answers from ``src`` itself -- a reflector repeating another device's
+    services does not name the reflector.  Best effort; never raises."""
+    try:
+        flags, records = _records(payload)
+    except (_Malformed, struct.error, ValueError, IndexError):
+        return []
+    if not flags & 0x8000:
+        return []
+    addresses: Dict[str, Set[str]] = {}
+    for _section, name, rtype, _offset, rdata in records:
+        address = _address(rtype, rdata)
+        if address is not None:
+            addresses.setdefault(name.lower(), set()).add(address)
+    found: List[str] = []
+    for _section, name, rtype, offset, rdata in records:
+        if rtype != _TYPE_SRV or len(rdata) <= 6:
+            continue
+        try:
+            target, _end = _read_name(payload, offset + 6)
+        except (_Malformed, struct.error, ValueError, IndexError):
+            continue
+        known = addresses.get(target.lower(), set())
+        if not known or not all(_same(a, src) for a in known):
+            continue  # its host is not proven to be the sender
+        instance = _instance_of(name)
+        if instance and instance.lower() not in (f.lower() for f in found):
+            found.append(instance)
     return found[:MAX_NAMES_PER_PACKET]
 
 

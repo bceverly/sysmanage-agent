@@ -58,6 +58,26 @@ def filesystems(listing: str) -> Dict[str, str]:
     return found
 
 
+MAX_LISTED = 500
+
+
+def sizes(listing: str) -> List[Dict[str, object]]:
+    """``zfs list -H -p -o name,used,logicalreferenced,mountpoint`` -> the
+    storage host's datasets with their sizes in bytes: what the server shows
+    (with a monthly cost) before an operator adds one to the copy.
+    ``logicalreferenced`` is about what a full ``zfs send`` of it carries."""
+    found: List[Dict[str, object]] = []
+    for line in listing.splitlines():
+        parts = line.split("\t")
+        if (len(parts) == 4 and _DATASET.fullmatch(parts[0])
+                and parts[1].isdigit() and parts[2].isdigit()):  # fmt: skip
+            found.append({"name": parts[0], "used": int(parts[1]),
+                          "send_bytes": int(parts[2]), "mountpoint": parts[3]})  # fmt: skip
+        if len(found) >= MAX_LISTED:
+            break
+    return found
+
+
 def storage_dataset(found: Dict[str, str], storage_path: str) -> Optional[str]:
     """The dataset mounted exactly at the storage path."""
     wanted = storage_path.rstrip("/") or "/"
@@ -108,6 +128,11 @@ def to_remove(have: Iterable[str], keep: Iterable[Optional[str]]) -> List[str]:
 
 def list_filesystems() -> List[str]:
     return ["zfs", "list", "-H", "-t", "filesystem", "-o", "name,mountpoint"]
+
+
+def list_sizes() -> List[str]:
+    return ["zfs", "list", "-H", "-p", "-t", "filesystem",
+            "-o", "name,used,logicalreferenced,mountpoint"]  # fmt: skip
 
 
 def list_snapshots(dataset: str) -> List[str]:

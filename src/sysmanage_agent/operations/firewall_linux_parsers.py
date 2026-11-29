@@ -39,12 +39,15 @@ class LinuxFirewallParsers:
         ipv6_udp: list,
     ) -> None:
         """Parse a UFW port entry that includes protocol (e.g., 22/tcp)."""
-        port, proto = port_info.split("/", 1)
+        ports, proto = port_info.split("/", 1)
         proto_upper = proto.upper()
-        if proto_upper == "TCP":
-            self._add_port_to_list(port, is_ipv6, ipv4_tcp, ipv6_tcp)
-        elif proto_upper == "UDP":
-            self._add_port_to_list(port, is_ipv6, ipv4_udp, ipv6_udp)
+        # ``ufw status verbose`` lists an application profile's ports
+        # together: ``80,443/tcp (Apache Full)``.
+        for port in filter(None, ports.split(",")):
+            if proto_upper == "TCP":
+                self._add_port_to_list(port, is_ipv6, ipv4_tcp, ipv6_tcp)
+            elif proto_upper == "UDP":
+                self._add_port_to_list(port, is_ipv6, ipv4_udp, ipv6_udp)
 
     def _parse_ufw_port_without_protocol(
         self,
