@@ -329,13 +329,15 @@ CLONE_VM = "clone_vm"
 
 def clone_ready(features: Optional[Dict[str, Any]]) -> bool:
     """restate 3.5.0.2: the buildsheet and autoinstall jobs, ``image_from``,
-    and a proxy that grants one restore of one snapshot."""
+    and a proxy that grants one restore of one snapshot (its own
+    ``--features``, merged in by ``with_proxy``, says so)."""
     features = features or {}
     commands = set(features.get("job_commands") or [])
     keys = set(features.get("grant_keys") or [])
     return (
         {"buildsheet", "autoinstall"} <= commands
         and features.get("image_from") is True
+        and features.get("restore_grant") is not False
         and {"snapshot", "once", "expires"} <= keys
     )
 
@@ -458,3 +460,30 @@ def last_progress(lines: Iterable[str]) -> Optional[Dict[str, Any]]:
         if isinstance(data, dict):
             latest = data
     return latest
+
+
+# Grant keys an older restate-proxy refuses: one restore of one snapshot
+# (restate 3.5.0.2).  Every proxy that exists reads ``repository``,
+# ``operations``, ``token_sha256``, ``expires``, ``label`` and
+# ``max_sessions`` (restate session, 2026-11-29); a proxy that cannot say
+# what it reads (no ``restate-proxy --features``) is taken to read those and
+# not these.
+RESTORE_GRANT_KEYS = frozenset({"snapshot", "once"})
+
+
+def with_proxy(
+    features: Optional[Dict[str, Any]], proxy: Optional[Dict[str, Any]]
+) -> Optional[Dict[str, Any]]:
+    """restate's features with ``grant_keys`` (and ``restore_grant``) taken
+    from the restate-proxy that will read the grants."""
+    if features is None:
+        return None
+    merged = dict(features)
+    if proxy and isinstance(proxy.get("grant_keys"), list):
+        merged["grant_keys"] = list(proxy["grant_keys"])
+        merged["restore_grant"] = proxy.get("restore_grant") is True
+    else:
+        merged["grant_keys"] = [key for key in features.get("grant_keys") or []
+                                if key not in RESTORE_GRANT_KEYS]  # fmt: skip
+        merged["restore_grant"] = False
+    return merged

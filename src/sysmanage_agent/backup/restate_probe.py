@@ -162,3 +162,54 @@ def proxy_only(
         return False
     executable = locate(lookup, exists)
     return bool(executable) and contract.captures_remote(features(executable, ask))
+
+
+# restate-proxy reads the grants, so ITS release decides which grant keys a
+# storage host may write (restate 3.5.0.3: ``restate-proxy --features``, JSON
+# schema 1 -- ``version``, ``protocol``, ``grant_keys``, ``restore_grant``).
+# ``restate features`` describes restate's own release, which can differ from
+# the proxy beside it (a FreeBSD lab host had restate 3.5.0.2 over a 3.2.1.9
+# proxy, 2026-11-29).  An older proxy has no ``--features``.
+PROXY_FALLBACK_PATHS = ("/usr/sbin/restate-proxy", "/usr/local/sbin/restate-proxy",
+                        "/opt/homebrew/sbin/restate-proxy",
+                        "/usr/pkg/sbin/restate-proxy")  # fmt: skip
+
+
+def locate_proxy(
+    lookup: Callable = shutil.which, exists: Callable = os.path.exists
+) -> Optional[str]:
+    """restate-proxy's path, as ``locate`` finds restate's; None when absent."""
+    found = lookup("restate-proxy")
+    if found:
+        return found
+    return next((path for path in PROXY_FALLBACK_PATHS if exists(path)), None)
+
+
+def _ask_proxy(executable: str) -> Optional[Dict[str, Any]]:
+    try:
+        completed = subprocess.run(  # nosec B603 -- fixed argv
+            [executable, "--features"],
+            capture_output=True,
+            text=True,
+            timeout=PROBE_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    found = contract.parse_features(completed.stdout)
+    if not found or not isinstance(found.get("grant_keys"), list):
+        return None
+    return found
+
+
+def proxy_features(
+    lookup: Callable = shutil.which,
+    exists: Callable = os.path.exists,
+    ask: Callable = _ask_proxy,
+) -> Optional[Dict[str, Any]]:
+    """The proxy's own feature object (cached per binary), or None: no
+    proxy, or one too old to say."""
+    executable = locate_proxy(lookup, exists)
+    return features(executable, ask) if executable else None

@@ -379,8 +379,14 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
 
     @staticmethod
     def _features() -> Optional[Dict[str, Any]]:
+        """restate's features; the grant keys are the proxy's own (the
+        proxy reads the grants), from ``restate-proxy --features``."""
         executable = restate_probe.locate(shutil.which)
-        return restate_probe.features(executable) if executable else None
+        if not executable:
+            return None
+        return contract.with_proxy(
+            restate_probe.features(executable), restate_probe.proxy_features()
+        )
 
     @staticmethod
     def _refusal(reason: str, message: str) -> Dict[str, Any]:

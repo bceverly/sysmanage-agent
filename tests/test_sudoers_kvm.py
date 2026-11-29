@@ -1,0 +1,51 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""A packaged Linux agent can run the KVM plans (child hosts, clones, KVM
+enable): the virtualization engine runs their shell logic as the agent and
+puts ``sudo -n`` on each root command, so every Linux sudoers must grant
+those commands by name -- and never ``sh``, which would be arbitrary root.
+The engine's own test pins the same tool list
+(test_virtualization_engine_sudo.py)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+INSTALLER = Path(__file__).resolve().parent.parent / "installer"
+LINUX = ("ubuntu", "centos", "opensuse", "alpine")
+KVM_TOOLS = ("virt-install", "virsh", "qemu-img", "mv", "genisoimage", "mkisofs",
+             "xorrisofs", "xorriso", "xz", "gunzip", "bunzip2", "curl", "test",
+             "mkdir", "rm", "install", "sha256sum")  # fmt: skip
+
+
+def _grants(distro):
+    text = (INSTALLER / distro / "sysmanage-agent.sudoers").read_text(encoding="utf-8")
+    text = text.replace("\\\n", " ")
+    return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+
+
+@pytest.mark.parametrize("distro", LINUX)
+def test_every_kvm_tool_is_granted_by_name(distro):
+    granted = " ".join(_grants(distro))
+    for tool in KVM_TOOLS:
+        assert re.search(rf"/{re.escape(tool)}(?=[\s,]|$)", granted), (distro, tool)
+
+
+@pytest.mark.parametrize("distro", LINUX)
+def test_kvm_modules_and_groups_are_exact_forms(distro):
+    granted = " ".join(_grants(distro))
+    for form in ("modprobe kvm_intel nested\\=1", "modprobe kvm_amd nested\\=1",
+                 "modprobe -r kvm_intel", "modprobe -r kvm_amd", "modprobe -r kvm,",
+                 "usermod -aG libvirt sysmanage-agent", "usermod -aG kvm sysmanage-agent"):  # fmt: skip
+        assert form in granted, (distro, form)
+    assert not re.search(r"/modprobe \*|/modprobe,|/usermod \*|/usermod,", granted)
+
+
+@pytest.mark.parametrize("distro", LINUX)
+def test_no_shell_is_ever_granted(distro):
+    for line in _grants(distro):
+        if "NOPASSWD" in line or "Cmnd_Alias" in line:
+            assert not re.search(r"/(?:ba|da|z|k)?sh(?=[\s,]|$)", line), line
