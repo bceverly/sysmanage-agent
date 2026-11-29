@@ -38,6 +38,8 @@ package() {
 
 	# Install main application
 	install -m 755 main.py "$pkgdir"/usr/libexec/sysmanage-agent/
+	# The read-only malware scan helper: root's alone, outside the agent's tree
+	install -D -m 755 installer/common/malware-scan "$pkgdir"/usr/sbin/sysmanage-malware-scan
 
 	# Install source directories
 	cp -R src "$pkgdir"/usr/libexec/sysmanage-agent/

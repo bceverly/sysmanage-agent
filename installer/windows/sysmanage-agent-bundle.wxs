@@ -70,6 +70,18 @@
     <util:RegistrySearch Id="Python311" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.11\InstallPath" Result="exists" Variable="HavePython311" />
     <util:RegistrySearch Id="Python312" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.12\InstallPath" Result="exists" Variable="HavePython312" />
     <util:RegistrySearch Id="Python313" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.13\InstallPath" Result="exists" Variable="HavePython313" />
+    <util:RegistrySearch Id="Python314" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.14\InstallPath" Result="exists" Variable="HavePython314" />
+    <!--
+      ARM64 Pythons register under "<version>-arm64" (python.org's installer
+      for Windows on ARM): without these an ARM64 machine with a good Python
+      was "missing" one, the bundle ran the bundled 3.12 installer anyway, and
+      a newer 3.12 already present made it fail with 1638 (x13s, 2026-11-29).
+    -->
+    <util:RegistrySearch Id="Python310Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.10-arm64\InstallPath" Result="exists" Variable="HavePython310Arm64" />
+    <util:RegistrySearch Id="Python311Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.11-arm64\InstallPath" Result="exists" Variable="HavePython311Arm64" />
+    <util:RegistrySearch Id="Python312Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.12-arm64\InstallPath" Result="exists" Variable="HavePython312Arm64" />
+    <util:RegistrySearch Id="Python313Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.13-arm64\InstallPath" Result="exists" Variable="HavePython313Arm64" />
+    <util:RegistrySearch Id="Python314Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.14-arm64\InstallPath" Result="exists" Variable="HavePython314Arm64" />
 
     <!-- VC++ 2015-2022 runtime, needed by the cryptography wheel. -->
     <util:RegistrySearch Id="VcRuntimeInstalled"
@@ -118,8 +130,8 @@
                   Vital="yes"
                   Compressed="yes"
                   InstallArguments="/quiet InstallAllUsers=1 PrependPath=1 Include_test=0 Include_launcher=1"
-                  DetectCondition="HavePython312"
-                  InstallCondition="NOT (HavePython39 OR HavePython310 OR HavePython311 OR HavePython312 OR HavePython313)">
+                  DetectCondition="HavePython312 OR HavePython312Arm64"
+                  InstallCondition="NOT (HavePython39 OR HavePython310 OR HavePython311 OR HavePython312 OR HavePython313 OR HavePython314 OR HavePython310Arm64 OR HavePython311Arm64 OR HavePython312Arm64 OR HavePython313Arm64 OR HavePython314Arm64)">
         <ExitCode Value="3010" Behavior="success" />
       </ExePackage>
 

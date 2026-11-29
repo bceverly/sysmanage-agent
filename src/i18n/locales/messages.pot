@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sysmanage-agent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-23 11:04-0500\n"
+"POT-Creation-Date: 2026-11-29 11:38-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -226,6 +226,20 @@ msgid ""
 "statement lists"
 msgstr ""
 
+#: src/sysmanage_agent/backup/clone.py:102
+msgid ""
+"This restate cannot make a virtual machine from a snapshot; upgrade "
+"restate to 3.5.0.2 or later."
+msgstr ""
+
+#: src/sysmanage_agent/backup/clone_mixin.py:163
+msgid "The build sheet has no virtual machine to make from this snapshot."
+msgstr ""
+
+#: src/sysmanage_agent/backup/clone_mixin.py:171
+msgid "restate wrote no installer seed for the clone."
+msgstr ""
+
 #: src/sysmanage_agent/backup/host_mount.py:167
 #, python-format
 msgid "The backup storage at %(where)s is nearly full (%(free)d MB free)."
@@ -241,33 +255,33 @@ msgstr ""
 msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:97
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:98
 msgid "restate is not installed on this host."
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:134
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:135
 msgid "That backup job is already running."
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:150
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:151
 msgid "The backup job could not be started."
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:248
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:251
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log "
 "%(log)s is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:257
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:260
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl "
 "-u %(unit)s on this host"
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:301
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:314
 msgid "Could not queue the backup report"
 msgstr ""
 
@@ -375,7 +389,7 @@ msgid ""
 msgstr ""
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:538
+#: src/sysmanage_agent/operations/backup_operations.py:559
 #, python-format
 msgid "This restate does not support: %s"
 msgstr ""
@@ -910,70 +924,70 @@ msgstr ""
 msgid "Failed to detect APT updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:124
+#: src/sysmanage_agent/collection/linux_update_detectors.py:149
 #, python-format
 msgid "Failed to detect Snap updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:165
+#: src/sysmanage_agent/collection/linux_update_detectors.py:190
 #, python-format
 msgid "Failed to detect Flatpak updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:205
+#: src/sysmanage_agent/collection/linux_update_detectors.py:230
 #, python-format
 msgid "Failed to detect DNF updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:227
+#: src/sysmanage_agent/collection/linux_update_detectors.py:252
 #, python-format
 msgid "Failed to detect Zypper updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:297
+#: src/sysmanage_agent/collection/linux_update_detectors.py:322
 #, python-format
 msgid "Failed to detect Pacman updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:319
+#: src/sysmanage_agent/collection/linux_update_detectors.py:344
 #, python-format
 msgid "Failed to detect apk updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:363
+#: src/sysmanage_agent/collection/linux_update_detectors.py:388
 msgid "fwupd daemon not running or no permissions"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:385
+#: src/sysmanage_agent/collection/linux_update_detectors.py:410
 #, python-format
 msgid "Failed to detect fwupd updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:419
+#: src/sysmanage_agent/collection/linux_update_detectors.py:444
 #, python-format
 msgid "Failed to parse fwupd JSON output: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:421
+#: src/sysmanage_agent/collection/linux_update_detectors.py:446
 #, python-format
 msgid "Error processing fwupd updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:438
+#: src/sysmanage_agent/collection/linux_update_detectors.py:463
 msgid "Unknown Device"
 msgstr ""
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:309
+#: src/sysmanage_agent/collection/network_discovery_collection.py:311
 #, python-format
 msgid "Network discovery capture stopped: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:568
+#: src/sysmanage_agent/collection/network_discovery_collection.py:572
 #, python-format
 msgid "Network discovery raw capture unavailable: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:594
+#: src/sysmanage_agent/collection/network_discovery_collection.py:598
 #, python-format
 msgid ""
 "Network discovery saw more than %d devices in one window; the rest were "
@@ -1257,17 +1271,17 @@ msgstr ""
 msgid "Error detecting roles: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:63
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:64
 #, python-format
 msgid "Error getting installed packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:298
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:306
 #, python-format
 msgid "Error getting pkgin packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:335
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:343
 #, python-format
 msgid "Error getting pkg packages: %s"
 msgstr ""
@@ -1297,42 +1311,42 @@ msgstr ""
 msgid "Failed to collect software inventory: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:145
+#: src/sysmanage_agent/collection/software_inventory_linux.py:213
 #, python-format
 msgid "Failed to collect apt packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:216
+#: src/sysmanage_agent/collection/software_inventory_linux.py:284
 #, python-format
 msgid "Failed to collect snap packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:287
+#: src/sysmanage_agent/collection/software_inventory_linux.py:355
 #, python-format
 msgid "Failed to collect container images: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:349
+#: src/sysmanage_agent/collection/software_inventory_linux.py:417
 #, python-format
 msgid "Failed to collect flatpak packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:411
+#: src/sysmanage_agent/collection/software_inventory_linux.py:493
 #, python-format
 msgid "Failed to collect DNF packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:456
+#: src/sysmanage_agent/collection/software_inventory_linux.py:538
 #, python-format
 msgid "Failed to collect Pacman packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:529
+#: src/sysmanage_agent/collection/software_inventory_linux.py:614
 #, python-format
 msgid "Failed to collect Zypper packages: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:607
+#: src/sysmanage_agent/collection/software_inventory_linux.py:699
 #, python-format
 msgid "Failed to collect APK packages: %s"
 msgstr ""
@@ -1373,7 +1387,7 @@ msgstr ""
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
 #: src/sysmanage_agent/collection/update_detection_linux.py:333
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:157
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:188
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr ""
@@ -1507,58 +1521,58 @@ msgstr ""
 msgid "Unsupported package manager for apply: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:168
+#: src/sysmanage_agent/collection/update_detection_macos.py:170
 #, python-format
 msgid "Homebrew update failed: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:216
+#: src/sysmanage_agent/collection/update_detection_macos.py:218
 msgid "Failed to parse Homebrew JSON output"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:219
+#: src/sysmanage_agent/collection/update_detection_macos.py:221
 #, python-format
 msgid "Failed to detect Homebrew updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:350
+#: src/sysmanage_agent/collection/update_detection_macos.py:380
 #, python-format
 msgid "Failed to detect Mac App Store updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:381
+#: src/sysmanage_agent/collection/update_detection_macos.py:411
 #, python-format
 msgid "Failed to detect MacPorts updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:437
+#: src/sysmanage_agent/collection/update_detection_macos.py:467
 #, python-format
 msgid "Failed to update package %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:493
+#: src/sysmanage_agent/collection/update_detection_macos.py:523
 msgid "macOS upgrade failed"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:508
+#: src/sysmanage_agent/collection/update_detection_macos.py:538
 msgid "macOS upgrade timed out after 2 hours"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:608
+#: src/sysmanage_agent/collection/update_detection_macos.py:638
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:71
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:93
 #, python-format
 msgid "Failed to detect App Store updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:106
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:128
 msgid "Software Update no longer lists this update."
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_openbsd_pkg.py:95
+#: src/sysmanage_agent/collection/update_detection_openbsd_pkg.py:150
 #, python-format
 msgid "Failed to detect OpenBSD package updates: %s"
 msgstr ""
@@ -2171,53 +2185,53 @@ msgstr ""
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:230
+#: src/sysmanage_agent/communication/message_handler.py:234
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:268
+#: src/sysmanage_agent/communication/message_handler.py:272
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:276
+#: src/sysmanage_agent/communication/message_handler.py:280
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:315
+#: src/sysmanage_agent/communication/message_handler.py:319
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:368
+#: src/sysmanage_agent/communication/message_handler.py:372
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:421
-#: src/sysmanage_agent/communication/message_handler.py:792
+#: src/sysmanage_agent/communication/message_handler.py:425
+#: src/sysmanage_agent/communication/message_handler.py:796
 msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:432
+#: src/sysmanage_agent/communication/message_handler.py:436
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:435
+#: src/sysmanage_agent/communication/message_handler.py:439
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:456
+#: src/sysmanage_agent/communication/message_handler.py:460
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d "
 "seconds."
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:494
+#: src/sysmanage_agent/communication/message_handler.py:498
 #, python-format
 msgid ""
 "Server reported host_not_registered (strike %(n)d/%(limit)d) -- "
@@ -2225,64 +2239,64 @@ msgid ""
 " host from its tenant index; will re-register only if it persists."
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:507
+#: src/sysmanage_agent/communication/message_handler.py:511
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
 "genuinely gone; clearing stored host_id and re-registering."
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:518
+#: src/sysmanage_agent/communication/message_handler.py:522
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:574
+#: src/sysmanage_agent/communication/message_handler.py:578
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:584
+#: src/sysmanage_agent/communication/message_handler.py:588
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:687
+#: src/sysmanage_agent/communication/message_handler.py:691
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:689
+#: src/sysmanage_agent/communication/message_handler.py:693
 #, python-format
 msgid "Error processing message: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:702
+#: src/sysmanage_agent/communication/message_handler.py:706
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:720
+#: src/sysmanage_agent/communication/message_handler.py:724
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:755
+#: src/sysmanage_agent/communication/message_handler.py:759
 #, python-format
 msgid "Unknown message type: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:879
+#: src/sysmanage_agent/communication/message_handler.py:883
 msgid "Heartbeat failed, connection may be lost"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:888
+#: src/sysmanage_agent/communication/message_handler.py:892
 #, python-format
 msgid "Message sender error: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/message_handler.py:904
+#: src/sysmanage_agent/communication/message_handler.py:908
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr ""
@@ -2384,7 +2398,7 @@ msgstr ""
 msgid "Could not determine hostname, using fallback: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_lifecycle.py:55
+#: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
 msgid "In-flight journal reconciliation failed: %s"
 msgstr ""
@@ -2422,140 +2436,140 @@ msgstr ""
 msgid "Failed to build capability report: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:474
+#: src/sysmanage_agent/core/agent_utils.py:478
 #, python-format
 msgid "Script execution UUID %s already processed, skipping duplicate"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:479
+#: src/sysmanage_agent/core/agent_utils.py:483
 msgid "Already processed"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:503
+#: src/sysmanage_agent/core/agent_utils.py:507
 msgid "Generic command nested too deeply"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:519
+#: src/sysmanage_agent/core/agent_utils.py:523
 msgid "Generic command missing nested command_type"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:531
+#: src/sysmanage_agent/core/agent_utils.py:535
 #, python-format
 msgid "Unknown command type: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:590
+#: src/sysmanage_agent/core/agent_utils.py:594
 #, python-format
 msgid "Failed to queue script execution result: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:609
+#: src/sysmanage_agent/core/agent_utils.py:613
 #, python-format
 msgid "Error checking execution UUID: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:623
+#: src/sysmanage_agent/core/agent_utils.py:627
 msgid "No execution UUID provided, cannot track"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:638
+#: src/sysmanage_agent/core/agent_utils.py:642
 #, python-format
 msgid "Execution UUID %s already exists in database"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:663
+#: src/sysmanage_agent/core/agent_utils.py:667
 #, python-format
 msgid "Error storing execution UUID: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:685
+#: src/sysmanage_agent/core/agent_utils.py:689
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:690
-#: src/sysmanage_agent/core/agent_utils.py:886
+#: src/sysmanage_agent/core/agent_utils.py:694
+#: src/sysmanage_agent/core/agent_utils.py:890
 msgid "No services specified"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:700
+#: src/sysmanage_agent/core/agent_utils.py:704
 msgid "Service control requires privileged mode"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:722
+#: src/sysmanage_agent/core/agent_utils.py:726
 #, python-format
 msgid "Service %(action)s completed for %(count)d services"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:727
+#: src/sysmanage_agent/core/agent_utils.py:731
 #, python-format
 msgid "Error in service control handler: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:767
-#: src/sysmanage_agent/core/agent_utils.py:857
+#: src/sysmanage_agent/core/agent_utils.py:771
+#: src/sysmanage_agent/core/agent_utils.py:861
 msgid "Unknown error"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:772
+#: src/sysmanage_agent/core/agent_utils.py:776
 #, python-format
 msgid "Service %s timed out after 30 seconds"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:774
+#: src/sysmanage_agent/core/agent_utils.py:778
 #, python-format
 msgid "Service control timeout for %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:780
+#: src/sysmanage_agent/core/agent_utils.py:784
 #, python-format
 msgid "Service control error for %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:842
+#: src/sysmanage_agent/core/agent_utils.py:846
 #, python-format
 msgid "Invalid service name: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:862
+#: src/sysmanage_agent/core/agent_utils.py:866
 #, python-format
 msgid "Service %s successful"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:865
+#: src/sysmanage_agent/core/agent_utils.py:869
 #, python-format
 msgid "Failed to %s service %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:875
+#: src/sysmanage_agent/core/agent_utils.py:879
 #, python-format
 msgid "Failed to update roles after service control: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:894
+#: src/sysmanage_agent/core/agent_utils.py:898
 msgid "Service status check requires privileged mode"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:910
+#: src/sysmanage_agent/core/agent_utils.py:914
 #, python-format
 msgid "Service status check completed for %d services"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:915
+#: src/sysmanage_agent/core/agent_utils.py:919
 #, python-format
 msgid "Error in service status handler: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:956
+#: src/sysmanage_agent/core/agent_utils.py:960
 msgid "Service status check timed out after 10 seconds"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:958
+#: src/sysmanage_agent/core/agent_utils.py:962
 #, python-format
 msgid "Service status timeout for %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:968
+#: src/sysmanage_agent/core/agent_utils.py:972
 #, python-format
 msgid "Service status error for %s: %s"
 msgstr ""
@@ -2590,7 +2604,7 @@ msgstr ""
 msgid "Failed to load configuration file: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/config.py:346
+#: src/sysmanage_agent/core/config.py:355
 #, python-format
 msgid ""
 "enrollment_token found at '%s' is ignored; it must be under the top-level"
@@ -2707,41 +2721,41 @@ msgstr ""
 msgid "Error collecting error logs: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:217
+#: src/sysmanage_agent/operations/backup_operations.py:219
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:218
+#: src/sysmanage_agent/operations/backup_operations.py:220
 msgid "This platform cannot take that backup role."
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:371
+#: src/sysmanage_agent/operations/backup_operations.py:376
 msgid "That backup action is not configured on this host."
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:379
+#: src/sysmanage_agent/operations/backup_operations.py:384
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:412
+#: src/sysmanage_agent/operations/backup_operations.py:419
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:501
+#: src/sysmanage_agent/operations/backup_operations.py:522
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:520
+#: src/sysmanage_agent/operations/backup_operations.py:541
 msgid ""
 "This host has no NFSv4 client, so it backs up only through restate-proxy;"
 " its target uses NFS."
 msgstr ""
 
-#: src/sysmanage_agent/operations/backup_operations.py:639
+#: src/sysmanage_agent/operations/backup_operations.py:663
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr ""
@@ -2902,12 +2916,12 @@ msgstr ""
 msgid "Failed to send custom metric samples: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/firewall_collector.py:61
+#: src/sysmanage_agent/operations/firewall_collector.py:76
 #, python-format
 msgid "Unsupported system for firewall detection: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/firewall_collector.py:65
+#: src/sysmanage_agent/operations/firewall_collector.py:80
 #, python-format
 msgid "Error collecting firewall status: %s"
 msgstr ""
@@ -3234,25 +3248,25 @@ msgstr ""
 msgid "UFW rule failed: %s - %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:45
+#: src/sysmanage_agent/operations/malware_scan_operations.py:49
 msgid "The scan request has no run id."
 msgstr ""
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:48
+#: src/sysmanage_agent/operations/malware_scan_operations.py:52
 msgid "A malware scan is already running on this host."
 msgstr ""
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:55
+#: src/sysmanage_agent/operations/malware_scan_operations.py:62
 #, python-format
 msgid "Malware scan failed: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:85
+#: src/sysmanage_agent/operations/malware_scan_operations.py:92
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:99
+#: src/sysmanage_agent/operations/malware_scan_operations.py:106
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr ""
@@ -3275,6 +3289,27 @@ msgstr ""
 #: src/sysmanage_agent/operations/network_discovery_operations.py:196
 #: src/sysmanage_agent/operations/network_discovery_operations.py:276
 msgid "Failed to send network discovery report"
+msgstr ""
+
+#: src/sysmanage_agent/operations/package_cleanup.py:136
+msgid "no protected kernel is installed"
+msgstr ""
+
+#: src/sysmanage_agent/operations/package_cleanup.py:154
+msgid "Package cleanup needs apt (Debian or Ubuntu)"
+msgstr ""
+
+#: src/sysmanage_agent/operations/package_cleanup.py:174
+msgid "timed out"
+msgstr ""
+
+#: src/sysmanage_agent/operations/package_cleanup.py:208
+#, python-format
+msgid "apt would also remove: %s"
+msgstr ""
+
+#: src/sysmanage_agent/operations/package_cleanup.py:269
+msgid "run_id is required"
 msgstr ""
 
 #: src/sysmanage_agent/operations/package_compliance_operations.py:78
@@ -3476,43 +3511,43 @@ msgstr ""
 msgid "No packages to uninstall"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:595
+#: src/sysmanage_agent/operations/package_operations.py:596
 #, python-format
 msgid "apt-get remove failed: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:600
+#: src/sysmanage_agent/operations/package_operations.py:601
 #, python-format
 msgid "Failed to uninstall packages with apt-get: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:603
+#: src/sysmanage_agent/operations/package_operations.py:604
 #, python-format
 msgid "Exception during apt-get remove: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:649
+#: src/sysmanage_agent/operations/package_operations.py:650
 #, python-format
 msgid "Failed to queue installation completion for request %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:654
+#: src/sysmanage_agent/operations/package_operations.py:655
 #, python-format
 msgid "Error queueing installation completion: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:711
+#: src/sysmanage_agent/operations/package_operations.py:712
 #, python-format
 msgid "Failed to send package installation status update: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:784
+#: src/sysmanage_agent/operations/package_operations.py:785
 #: src/sysmanage_agent/operations/repository_operations.py:422
 #, python-format
 msgid "Error running package update: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_operations.py:793
+#: src/sysmanage_agent/operations/package_operations.py:794
 #: src/sysmanage_agent/operations/repository_operations.py:430
 #, python-format
 msgid "Error triggering update detection: %s"
@@ -3862,12 +3897,17 @@ msgid ""
 "disk, then update again."
 msgstr ""
 
-#: src/sysmanage_agent/operations/update_manager.py:79
+#: src/sysmanage_agent/operations/update_manager.py:28
+#, python-format
+msgid "Kernel %(installed)s is installed; %(running)s is running"
+msgstr ""
+
+#: src/sysmanage_agent/operations/update_manager.py:98
 #, python-format
 msgid "Failed to check reboot status: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/update_manager.py:114
+#: src/sysmanage_agent/operations/update_manager.py:138
 #, python-format
 msgid "Failed to send reboot status update: %s"
 msgstr ""
@@ -4065,46 +4105,46 @@ msgstr ""
 msgid "⚠️  WARNING: aiohttp not available, registration will be skipped"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:316
+#: src/sysmanage_agent/registration/client_registration.py:327
 msgid "aiohttp not available, skipping registration"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:395
+#: src/sysmanage_agent/registration/client_registration.py:406
 #, python-format
 msgid "Registration failed with status %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:404
+#: src/sysmanage_agent/registration/client_registration.py:415
 #, python-format
 msgid "Error during registration: %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:441
+#: src/sysmanage_agent/registration/client_registration.py:452
 #, python-format
 msgid "Failed to register after %s attempts"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:447
+#: src/sysmanage_agent/registration/client_registration.py:458
 #, python-format
 msgid "Registration failed, retrying in %s seconds..."
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:504
+#: src/sysmanage_agent/registration/client_registration.py:515
 #, python-format
 msgid "Error loading stored auth data: %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:534
+#: src/sysmanage_agent/registration/client_registration.py:545
 #, python-format
 msgid "Error storing auth data: %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:549
+#: src/sysmanage_agent/registration/client_registration.py:560
 #, python-format
 msgid "Error getting stored host_id: %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/client_registration.py:566
+#: src/sysmanage_agent/registration/client_registration.py:577
 #, python-format
 msgid "Error retrieving stored approval data: %s"
 msgstr ""
@@ -4263,28 +4303,3 @@ msgstr ""
 msgid "Error checking WSL support: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/package_cleanup.py
-#, python-format
-msgid "Kernel %(installed)s is installed; %(running)s is running"
-msgstr ""
-
-#: src/sysmanage_agent/operations/package_cleanup.py
-msgid "no protected kernel is installed"
-msgstr ""
-
-#: src/sysmanage_agent/operations/package_cleanup.py
-msgid "Package cleanup needs apt (Debian or Ubuntu)"
-msgstr ""
-
-#: src/sysmanage_agent/operations/package_cleanup.py
-msgid "timed out"
-msgstr ""
-
-#: src/sysmanage_agent/operations/package_cleanup.py
-#, python-format
-msgid "apt would also remove: %s"
-msgstr ""
-
-#: src/sysmanage_agent/operations/package_cleanup.py
-msgid "run_id is required"
-msgstr ""

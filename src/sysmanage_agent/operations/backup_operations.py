@@ -34,12 +34,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.database.base import current_database_path
 from src.i18n import _
+from src.sysmanage_agent.backup import clone
 from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import proxy_access
+from src.sysmanage_agent.backup.clone_mixin import BackupCloneMixin
 from src.sysmanage_agent.backup.job_lifecycle_mixin import BackupJobLifecycleMixin
 from src.sysmanage_agent.backup.keys_mixin import BackupKeysMixin
 from src.sysmanage_agent.backup.mount_mixin import BackupMountMixin
@@ -226,6 +228,8 @@ def _allowed_actions(policy: Optional[Dict[str, Any]]) -> List[str]:
     role = (policy or {}).get("role")
     if role in ("storage", validation.SELF):
         allowed += [storage_prepare.ACTION, signing.SIGN_ACTION]
+    if role == "storage":
+        allowed.append(clone.ACTION)
     if role in validation.CAPTURING_ROLES:
         allowed += list(job_builder.BROWSE_JOBS)
     return allowed
@@ -241,6 +245,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
     BackupProxyMixin,
     BackupReplicaMixin,
     BackupRetireMixin,
+    BackupCloneMixin,
 ):
     """The agent's half of Phase 24: the restate driver."""
 
@@ -291,6 +296,22 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         if hasattr(os, "geteuid") and os.geteuid() == 0:
             return list(argv)
         return ["sudo", "-n"] + list(argv)
+
+    @staticmethod
+    async def _run_daemon_start(argv: List[str]) -> Tuple[int, str, str]:
+        """Start a service that leaves a daemon running, its output going
+        nowhere: FreeBSD's daemon(8) keeps the stdout and stderr it was
+        started with, so a captured start never reaches end-of-file and the
+        configure that ran it never finished (lab, 2026-11-29, the first
+        restate-proxy start on a storage host)."""
+        proc = await asyncio.create_subprocess_exec(
+            *argv,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+            cwd="/",
+        )
+        return await proc.wait(), "", ""
 
     @staticmethod
     async def _run(
@@ -616,6 +637,9 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             return await self._start_browse(run_id, policy_id, policy, parameters)
         if action == signing.SIGN_ACTION and role in ("storage", validation.SELF):
             return await self._start_sign(run_id, policy_id, policy, parameters)
+        if action == clone.ACTION and role == "storage":
+            # A snapshot made into a VM's installer seed (27.2).
+            return await self._start_clone(run_id, policy_id, policy, parameters)
         if action == storage_prepare.ACTION and role in ("storage", validation.SELF):
             self._spawn(self._prepare(run_id, policy_id, policy))
             return {"success": True, "run_id": run_id, "status": "started"}

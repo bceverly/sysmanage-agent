@@ -239,6 +239,7 @@ jobs:
           cp installer/ubuntu/*.service ../sysmanage-agent-$VERSION/installer/ubuntu/
           mkdir -p "../sysmanage-agent-$VERSION/installer/common"
           cp installer/common/ensure-venv.sh "../sysmanage-agent-$VERSION/installer/common/"
+          cp installer/common/malware-scan "../sysmanage-agent-$VERSION/installer/common/"
           cp installer/ubuntu/*.sudoers ../sysmanage-agent-$VERSION/installer/ubuntu/
           cp installer/ubuntu/*.example ../sysmanage-agent-$VERSION/installer/ubuntu/
 
@@ -404,6 +405,7 @@ jobs:
           cp installer/centos/*.service "$TAR_DIR/installer/centos/"
           mkdir -p "$TAR_DIR/installer/common"
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
+          cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
           cp installer/centos/*.sudoers "$TAR_DIR/installer/centos/"
           cp installer/centos/*.example "$TAR_DIR/installer/centos/"
           cp installer/centos/sysmanage-agent.spec "$TAR_DIR/installer/centos/"
@@ -578,6 +580,7 @@ jobs:
           cp installer/opensuse/*.service "$TAR_DIR/installer/opensuse/" || true
           mkdir -p "$TAR_DIR/installer/common"
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
+          cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
           cp installer/opensuse/*.sudoers "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/*.example "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/sysmanage-agent.spec "$TAR_DIR/installer/opensuse/"
@@ -1100,6 +1103,9 @@ jobs:
           cp $GITHUB_WORKSPACE/installer/freebsd/sysmanage-agent-wrapper.sh usr/local/lib/sysmanage-agent/
           mkdir -p usr/local/etc/sudoers.d
           cp $GITHUB_WORKSPACE/installer/freebsd/sysmanage-agent.sudoers usr/local/etc/sudoers.d/sysmanage-agent
+          # The read-only malware scan helper, root's alone (malware_scan_helper)
+          mkdir -p usr/local/sbin
+          install -m 0755 $GITHUB_WORKSPACE/installer/common/malware-scan usr/local/sbin/sysmanage-malware-scan
 
           # Create SBOM placeholder
           echo '{"bomFormat": "CycloneDX", "specVersion": "1.4", "version": 1}' > usr/local/share/doc/sysmanage-agent/sbom/sysmanage-agent-sbom.json
@@ -1257,6 +1263,8 @@ jobs:
           cp installer/netbsd/config.yaml.example "$PACKAGE_ROOT/usr/pkg/etc/sysmanage-agent/"
           cp installer/netbsd/sysmanage_agent.rc "$PACKAGE_ROOT/usr/pkg/share/examples/rc.d/sysmanage_agent"
           cp installer/netbsd/sysmanage-agent-wrapper.sh "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/"
+          mkdir -p "$PACKAGE_ROOT/usr/pkg/sbin"
+          install -m 0755 installer/common/malware-scan "$PACKAGE_ROOT/usr/pkg/sbin/sysmanage-malware-scan"
           chmod +x "$PACKAGE_ROOT/usr/pkg/share/examples/rc.d/sysmanage_agent"
           chmod +x "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/sysmanage-agent-wrapper.sh"
           echo "✓ Configuration files copied"
@@ -3687,6 +3695,7 @@ jobs:
           cp $WORKSPACE/installer/opensuse/*.service /tmp/$TAR_NAME/installer/opensuse/ || true
           mkdir -p "/tmp/$TAR_NAME/installer/common"
           cp $WORKSPACE/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
+          cp $WORKSPACE/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/opensuse/*.sudoers /tmp/$TAR_NAME/installer/opensuse/ || true
           cp $WORKSPACE/installer/opensuse/*.example /tmp/$TAR_NAME/installer/opensuse/ || true
 
@@ -3953,6 +3962,7 @@ jobs:
           cp $WORKSPACE/installer/opensuse/*.service /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
           mkdir -p "/tmp/$TAR_NAME/installer/common"
           cp $WORKSPACE/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
+          cp $WORKSPACE/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/opensuse/*.sudoers /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
           cp $WORKSPACE/installer/opensuse/*.example /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
 

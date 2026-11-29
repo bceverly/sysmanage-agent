@@ -14,6 +14,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
+from src.sysmanage_agent.backup import clone
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import key_files
@@ -236,6 +237,8 @@ class BackupJobLifecycleMixin:
         )
         result = contract.parse_result(text) if text else None
         status, code = contract.outcome(result, unit_exit)
+        if await self._clone_step(run_id, record, status):
+            return  # the clone's build sheet is in: its seed's job runs now
         if result is None and record.get("log"):
             # No result file: what restate said is the only clue to why.
             tail = job_runner.log_tail(record["log"])
@@ -257,9 +260,15 @@ class BackupJobLifecycleMixin:
                 "restate stopped (exit %(code)s) before writing a result; "
                 "see journalctl -u %(unit)s on this host"
             ) % {"code": code, "unit": unit}}  # fmt: skip
+        action = record["action"]
+        if action in (clone.SHEET_ACTION, clone.ACTION):
+            # One report for both jobs, as the clone run; ok only with a seed.
+            result = self.clone_outputs(record, status, result)
+            status = status if "clone" in result or status != "ok" else "failed"
+            action = clone.ACTION
         features = self._features() or {}
         await self._report(
-            {"run_id": run_id, "policy_id": record["policy_id"], "action": record["action"],
+            {"run_id": run_id, "policy_id": record["policy_id"], "action": action,
              "status": status, "exit": code, "result": result,
              "started_at": record.get("started_at"), "finished_at": _ops()._now(),
              "restate_version": features.get("version")},  # fmt: skip
@@ -269,6 +278,10 @@ class BackupJobLifecycleMixin:
             record.get("key_files") or [], self._run, self._privileged
         )
         await self._release_mount(run_id, record["policy_id"], record)
+        if action == clone.ACTION:
+            await self._clone_cleanup(
+                run_id, record["policy_id"], grant="clone" not in result
+            )
 
     def _forget(self, run_id: str) -> None:
         inflight = self._load(_ops().INFLIGHT_FILE)

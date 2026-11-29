@@ -143,6 +143,8 @@ install -m 644 installer/centos/sysmanage-agent.service %{buildroot}/usr/lib/sys
 # Note: Do NOT create /etc/sudoers.d directory - it's owned by the sudo package
 # The directory will exist because sudo is a Requires dependency
 install -m 440 -D installer/centos/sysmanage-agent.sudoers %{buildroot}/etc/sudoers.d/sysmanage-agent
+# The read-only malware scan helper: root's alone, outside /opt/sysmanage-agent
+install -m 755 -D installer/common/malware-scan %{buildroot}/usr/sbin/sysmanage-malware-scan
 
 # Install SBOM (Software Bill of Materials)
 install -d %{buildroot}/usr/share/doc/sysmanage-agent/sbom
@@ -253,6 +255,7 @@ fi
 %dir /var/log/sysmanage-agent
 /usr/lib/systemd/system/sysmanage-agent.service
 %config(noreplace) /etc/sudoers.d/sysmanage-agent
+%attr(0755,root,root) /usr/sbin/sysmanage-malware-scan
 %doc /usr/share/doc/sysmanage-agent/sbom/
 
 %changelog

@@ -55,6 +55,8 @@ override_dh_auto_install:
 	# Install sudoers file
 	install -d debian/sysmanage-agent/etc/sudoers.d
 	install -m 440 installer/ubuntu/sysmanage-agent.sudoers debian/sysmanage-agent/etc/sudoers.d/sysmanage-agent
+	# The read-only malware scan helper: root's alone, outside /opt/sysmanage-agent
+	install -D -m 755 installer/common/malware-scan debian/sysmanage-agent/usr/sbin/sysmanage-malware-scan
 
 # postinst starts the agent, and restarts it on upgrade, on every series;
 # debhelper's own start would restart it a second time where it finds the

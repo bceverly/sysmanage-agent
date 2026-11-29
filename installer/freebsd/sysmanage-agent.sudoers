@@ -218,3 +218,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sshd ^-T$
 # databases or changes the host.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/chkrootkit -q, /usr/local/bin/chkrootkit -q
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/rkhunter --check --sk --rwo --nocolors, /usr/local/bin/rkhunter --check --sk --rwo --nocolors
+# Malware scans' ClamAV and YARA legs (2026-11-29): the read-only helper
+# (installer/common/malware-scan, root-owned) with one fixed word, its kind;
+# paths come on its standard input and it builds a scan-only command line,
+# so home directories and /root are scanned without a wildcard grant.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-malware-scan clamd, /usr/local/sbin/sysmanage-malware-scan clamscan, /usr/local/sbin/sysmanage-malware-scan feed-clamscan, /usr/local/sbin/sysmanage-malware-scan feed-yara

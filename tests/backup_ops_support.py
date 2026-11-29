@@ -93,6 +93,7 @@ def ops(agent, tmp_path, monkeypatch):
     backup.runner = job_runner.SYSTEMD
     fake = FakeRun()
     monkeypatch.setattr(backup, "_run", fake)
+    monkeypatch.setattr(backup, "_run_daemon_start", fake)
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: FEATURES))
     monkeypatch.setattr(ops_module.restate_probe, "unavailable_reason", lambda *a: None)
     monkeypatch.setattr(ops_module, "_agent_group", lambda: "sysmanage-agent")

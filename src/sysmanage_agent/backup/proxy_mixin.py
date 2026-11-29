@@ -332,7 +332,7 @@ class BackupProxyMixin:
         elif platform.system() == "FreeBSD":
             await self._run(self._privileged(["sysrc", "restate_proxy_enable=YES"]))
             action = "restart" if restart else "start"
-            await self._run(
+            await self._run_daemon_start(
                 self._privileged(["service", service.FREEBSD_SERVICE, action])
             )
 

@@ -317,7 +317,27 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # Off-site copies (27.3): the server sends this host its replicas
         # and asks it to copy snapshots into them only then.
         found.append(REPLICA_COPY)
+    if clone_ready(features):
+        # Clone to a VM (27.2): an autoinstall seed that reads one snapshot
+        # through the proxy, with a grant for that one restore.
+        found.append(CLONE_VM)
     return found
+
+
+CLONE_VM = "clone_vm"
+
+
+def clone_ready(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 3.5.0.2: the buildsheet and autoinstall jobs, ``image_from``,
+    and a proxy that grants one restore of one snapshot."""
+    features = features or {}
+    commands = set(features.get("job_commands") or [])
+    keys = set(features.get("grant_keys") or [])
+    return (
+        {"buildsheet", "autoinstall"} <= commands
+        and features.get("image_from") is True
+        and {"snapshot", "once", "expires"} <= keys
+    )
 
 
 REPLICA_COPY = "replica_copy"

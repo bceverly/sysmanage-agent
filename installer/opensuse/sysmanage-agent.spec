@@ -167,6 +167,8 @@ install -m 644 installer/opensuse/sysmanage-agent.service %{buildroot}/usr/lib/s
 # Note: Do NOT create /etc/sudoers.d directory - it's owned by the sudo package
 # The directory will exist because sudo is a Requires dependency
 install -m 440 -D installer/opensuse/sysmanage-agent.sudoers %{buildroot}/etc/sudoers.d/sysmanage-agent
+# The read-only malware scan helper: root's alone, outside /opt/sysmanage-agent
+install -m 755 -D installer/common/malware-scan %{buildroot}/usr/sbin/sysmanage-malware-scan
 
 # Install SBOM (Software Bill of Materials)
 install -d %{buildroot}/usr/share/doc/sysmanage-agent/sbom
@@ -300,6 +302,7 @@ fi
 /usr/lib/systemd/system/sysmanage-agent.service
 # Note: Do NOT declare %dir /etc/sudoers.d - it's owned by the sudo package
 %config(noreplace) /etc/sudoers.d/sysmanage-agent
+%attr(0755,root,root) /usr/sbin/sysmanage-malware-scan
 %dir /usr/share/doc/sysmanage-agent
 %doc /usr/share/doc/sysmanage-agent/sbom/
 

@@ -350,3 +350,14 @@ async def test_every_configure_gives_the_key_back_to_the_account(storage):
     )
     later = [c for c in storage.fake.calls[before:] if "chown" in " ".join(map(str, c))]
     assert later, "an unchanged certificate still re-owns the key"
+
+
+def test_a_freebsd_start_never_captures_the_daemons_output():
+    # lab 2026-11-29: daemon(8) kept the agent's stdout and stderr pipes, so
+    # the first restate-proxy start never returned and its configure hung.
+    import inspect  # pylint: disable=import-outside-toplevel
+
+    from src.sysmanage_agent.operations.backup_operations import BackupOperations
+
+    source = inspect.getsource(BackupOperations._run_daemon_start)
+    assert "DEVNULL" in source and "PIPE" not in source
