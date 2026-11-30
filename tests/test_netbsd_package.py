@@ -55,7 +55,7 @@ def test_every_module_and_the_sudoers_ship(tmp_path):
     listed = set(plist)
     for path in (REPO / "src").rglob("*.py"):
         if "__pycache__" not in path.parts:
-            assert f"lib/sysmanage-agent/{path.relative_to(REPO)}" in listed
+            assert f"lib/sysmanage-agent/{path.relative_to(REPO).as_posix()}" in listed
     assert "share/examples/sudoers.d/sysmanage-agent" in listed
     assert "share/examples/rc.d/sysmanage_agent" in listed
 

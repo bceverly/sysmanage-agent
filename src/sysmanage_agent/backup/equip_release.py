@@ -28,10 +28,16 @@ the OpenBSD package is saved as ``restate-VERSION.tgz``.  These packages are
 signed by no key the systems know (hence ``-D unsigned``, ``--allow-untrusted``
 and ``--allow-unsigned-rpm``; apt installs a local .deb unsigned anyway): the
 release's checksums vouch for them.
+
+Windows: the release's unsigned MSI for this processor
+(``restate-VERSION-windows-x86_64.msi`` or ``-aarch64.msi``), installed with
+``msiexec /i FILE /qn /norestart``; 3010 and 1641 (a restart asked for) are
+successes too.  A newer MSI upgrades an older one in place.
 """
 
 import asyncio
 import hashlib
+import ntpath
 import os
 import posixpath
 import re
@@ -48,7 +54,10 @@ DOWNLOAD_SECONDS = 120
 FREEBSD, OPENBSD, NETBSD = "freebsd", "openbsd", "netbsd"
 ALPINE, EL, LEAP, TUMBLEWEED = "alpine", "el", "leap", "tumbleweed"
 DEBIAN = "debian"
-KINDS = (FREEBSD, OPENBSD, NETBSD, ALPINE, EL, LEAP, TUMBLEWEED, DEBIAN)
+WINDOWS = "windows"
+KINDS = (FREEBSD, OPENBSD, NETBSD, ALPINE, EL, LEAP, TUMBLEWEED, DEBIAN, WINDOWS)
+# msiexec: done, and done with a restart asked for (now, or later).
+MSI_SUCCESS = (0, 3010, 1641)
 # Debian's packages are named for dpkg's architectures.
 DEB_ARCHES = {"x86_64": "amd64", "aarch64": "arm64"}
 # The release-package systems a storage host can be, so restate-proxy too.
@@ -112,6 +121,7 @@ def asset_names(  # pylint: disable=too-many-arguments,too-many-positional-argum
         EL: [f"restate-{version}-1.el{release}.{arch}.rpm"],
         LEAP: [f"restate-{version}-1.opensuseleap{release}.{arch}.rpm"],
         DEBIAN: [f"restate-{version}-debian{release}-{deb_arch}.deb"],
+        WINDOWS: [f"restate-{version}-windows-{arch}.msi"],
     }.get(kind)
     if names and proxy and kind in PROXY_KINDS:
         names = names + [names[0].replace("restate-", "restate-proxy-", 1)]
@@ -133,6 +143,7 @@ def offered(kind: str, listed: Dict[str, str]) -> str:
         FREEBSD: "-freebsd-", OPENBSD: "-openbsd-", NETBSD: "-netbsd-",
         ALPINE: "-alpine", EL: ".el", LEAP: ".opensuseleap",
         TUMBLEWEED: ".opensusetumbleweed", DEBIAN: "-debian",
+        WINDOWS: "-windows-",
     }  # fmt: skip
     return ", ".join(sorted(n for n in listed if marks.get(kind, "\0") in n))
 
@@ -151,6 +162,8 @@ def install_steps(kind: str, paths: List[str]) -> List[List[str]]:
         return [["/usr/sbin/pkg_add", "-D", "unsigned", paths[0]]]
     if kind == NETBSD:
         return [["/usr/sbin/pkg_add", paths[0]]]
+    if kind == WINDOWS:
+        return [["msiexec", "/i", ntpath.normpath(paths[0]), "/qn", "/norestart"]]
     if kind == ALPINE:
         return [["apk", "add", "nfs-utils"],
                 ["apk", "add", "--allow-untrusted", *paths]]  # fmt: skip
@@ -236,7 +249,7 @@ async def install(  # pylint: disable=too-many-arguments
         )
         for argv in install_steps(kind, paths):
             code, out = await run(privileged(argv))
-            if code:
+            if code and not (kind == WINDOWS and code in MSI_SUCCESS):
                 return failed("install_failed", out)
     finally:
         for path in paths:

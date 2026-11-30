@@ -125,6 +125,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/replica_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/replicas.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/repository_choice.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/restate_contract.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/restate_paths.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/restate_probe.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/retire_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/seal_retention.py
@@ -139,6 +140,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_reach.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_reaudit.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_retire.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_space.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/system_packages.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/windows_backup.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/layout.py
@@ -238,13 +241,6 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_system.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/user_access_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/virtualization_role_detector.py
-libexec/sysmanage-agent/src/sysmanage_agent/collection/.complexipy_cache/
-libexec/sysmanage-agent/src/sysmanage_agent/collection/.complexipy_cache/.gitignore
-libexec/sysmanage-agent/src/sysmanage_agent/collection/.complexipy_cache/CACHEDIR.TAG
-libexec/sysmanage-agent/src/sysmanage_agent/collection/.complexipy_cache/README.md
-libexec/sysmanage-agent/src/sysmanage_agent/collection/.complexipy_cache/v/
-libexec/sysmanage-agent/src/sysmanage_agent/collection/.complexipy_cache/v/cache/
-libexec/sysmanage-agent/src/sysmanage_agent/collection/.complexipy_cache/v/cache/functions
 libexec/sysmanage-agent/src/sysmanage_agent/communication/
 libexec/sysmanage-agent/src/sysmanage_agent/communication/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/child_host_collector.py

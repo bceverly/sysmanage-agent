@@ -188,7 +188,7 @@ _REASONED_LOCATORS: Dict[str, Callable[..., Optional[str]]] = {
     "equip_backup": backup_equip.unavailable_reason,
     # Where a package manager is checked: Linux and FreeBSD.
     "repair_package_manager": package_manager_health.unavailable_reason,
-    # A TCP connection: every agent but Windows' (no backups there).
+    # A TCP connection: every agent can make one.
     "check_backup_storage": storage_reach.unavailable_reason,
     # 25.8: where a storage host can run (Linux, FreeBSD): no privilege.
     "list_nfs_peers": nfs_peers.unavailable_reason,

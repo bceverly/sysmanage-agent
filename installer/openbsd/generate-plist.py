@@ -67,6 +67,7 @@ def generate_plist():
                 for d in dirs
                 if d
                 not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
+                and not d.startswith(".")
             ]
 
             # Sort directories for consistent output
@@ -77,7 +78,7 @@ def generate_plist():
 
             # Add directory entries (for non-root dirs)
             if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/src/{rel_root}/"
+                dir_path = f"libexec/sysmanage-agent/src/{rel_root.as_posix()}/"
                 if dir_path not in src_files:
                     src_files.append(dir_path)
 
@@ -88,7 +89,9 @@ def generate_plist():
                 if str(rel_root) == ".":
                     file_path = f"libexec/sysmanage-agent/src/{file}"
                 else:
-                    file_path = f"libexec/sysmanage-agent/src/{rel_root}/{file}"
+                    file_path = (
+                        f"libexec/sysmanage-agent/src/{rel_root.as_posix()}/{file}"
+                    )
                 src_files.append(file_path)
 
     plist_lines.extend(src_files)
@@ -105,12 +108,13 @@ def generate_plist():
                 for d in dirs
                 if d
                 not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
+                and not d.startswith(".")
             ]
             dirs.sort()
             rel_root = Path(root).relative_to(alembic_dir)
 
             if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/alembic/{rel_root}/"
+                dir_path = f"libexec/sysmanage-agent/alembic/{rel_root.as_posix()}/"
                 if dir_path not in alembic_files:
                     alembic_files.append(dir_path)
 
@@ -118,7 +122,9 @@ def generate_plist():
                 if str(rel_root) == ".":
                     file_path = f"libexec/sysmanage-agent/alembic/{file}"
                 else:
-                    file_path = f"libexec/sysmanage-agent/alembic/{rel_root}/{file}"
+                    file_path = (
+                        f"libexec/sysmanage-agent/alembic/{rel_root.as_posix()}/{file}"
+                    )
                 alembic_files.append(file_path)
 
         plist_lines.extend(alembic_files)
@@ -135,12 +141,13 @@ def generate_plist():
                 for d in dirs
                 if d
                 not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
+                and not d.startswith(".")
             ]
             dirs.sort()
             rel_root = Path(root).relative_to(database_dir)
 
             if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/database/{rel_root}/"
+                dir_path = f"libexec/sysmanage-agent/database/{rel_root.as_posix()}/"
                 if dir_path not in database_files:
                     database_files.append(dir_path)
 
@@ -148,7 +155,9 @@ def generate_plist():
                 if str(rel_root) == ".":
                     file_path = f"libexec/sysmanage-agent/database/{file}"
                 else:
-                    file_path = f"libexec/sysmanage-agent/database/{rel_root}/{file}"
+                    file_path = (
+                        f"libexec/sysmanage-agent/database/{rel_root.as_posix()}/{file}"
+                    )
                 database_files.append(file_path)
 
         plist_lines.extend(database_files)
@@ -165,12 +174,13 @@ def generate_plist():
                 for d in dirs
                 if d
                 not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
+                and not d.startswith(".")
             ]
             dirs.sort()
             rel_root = Path(root).relative_to(i18n_dir)
 
             if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/i18n/{rel_root}/"
+                dir_path = f"libexec/sysmanage-agent/i18n/{rel_root.as_posix()}/"
                 if dir_path not in i18n_files:
                     i18n_files.append(dir_path)
 
@@ -178,7 +188,9 @@ def generate_plist():
                 if str(rel_root) == ".":
                     file_path = f"libexec/sysmanage-agent/i18n/{file}"
                 else:
-                    file_path = f"libexec/sysmanage-agent/i18n/{rel_root}/{file}"
+                    file_path = (
+                        f"libexec/sysmanage-agent/i18n/{rel_root.as_posix()}/{file}"
+                    )
                 i18n_files.append(file_path)
 
         plist_lines.extend(i18n_files)
@@ -195,12 +207,13 @@ def generate_plist():
                 for d in dirs
                 if d
                 not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
+                and not d.startswith(".")
             ]
             dirs.sort()
             rel_root = Path(root).relative_to(security_dir)
 
             if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/security/{rel_root}/"
+                dir_path = f"libexec/sysmanage-agent/security/{rel_root.as_posix()}/"
                 if dir_path not in security_files:
                     security_files.append(dir_path)
 
@@ -208,7 +221,9 @@ def generate_plist():
                 if str(rel_root) == ".":
                     file_path = f"libexec/sysmanage-agent/security/{file}"
                 else:
-                    file_path = f"libexec/sysmanage-agent/security/{rel_root}/{file}"
+                    file_path = (
+                        f"libexec/sysmanage-agent/security/{rel_root.as_posix()}/{file}"
+                    )
                 security_files.append(file_path)
 
         plist_lines.extend(security_files)

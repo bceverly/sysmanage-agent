@@ -57,7 +57,10 @@ SUMS = (
         ("FreeBSD", {}, "arm64", "wrong_platform"),
         ("OpenBSD", {}, "amd64", None),
         ("NetBSD", {}, "amd64", None),
-        ("Windows", {}, "AMD64", "wrong_platform"),
+        # Windows (2026-11-30): restate's MSI, on x64 and Arm64.
+        ("Windows", {}, "AMD64", None),
+        ("Windows", {}, "ARM64", None),
+        ("Windows", {}, "x86", "wrong_platform"),
     ],
 )
 def test_where_equip_is_offered(system, info, machine, expected):
@@ -206,7 +209,7 @@ def test_an_unsupported_host_is_refused_before_anything_runs(monkeypatch):
     ran, run = _runner()
     result = asyncio.run(equip.equip("/x", run=run, system="Linux"))
     assert result["reason"] == "unsupported" and ran == []
-    result = asyncio.run(equip.equip("/x", run=run, system="Windows"))
+    result = asyncio.run(equip.equip("/x", run=run, system="SunOS"))
     assert result["reason"] == "unsupported" and ran == []
 
 

@@ -87,9 +87,11 @@ def stage(root: Path) -> None:
 
 
 def payload(root: Path) -> list:
-    """Every file and symlink under ``root``, relative, in a stable order."""
+    """Every file and symlink under ``root``, relative, in a stable order --
+    with forward slashes, as +CONTENTS and the archive need, wherever it is
+    built (Windows CI wrote backslashes, 2026-11-30)."""
     return sorted(
-        str(p.relative_to(root))
+        p.relative_to(root).as_posix()
         for p in root.rglob("*")
         if p.is_file() or p.is_symlink()
     )

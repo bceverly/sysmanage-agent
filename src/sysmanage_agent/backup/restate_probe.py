@@ -30,6 +30,7 @@ not on every registration -- an upgrade changes the mtime and is asked again.
 """
 
 import os
+import platform
 import shutil
 import subprocess  # nosec B404 -- fixed argv, no shell
 import threading
@@ -38,6 +39,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import restate_contract as contract
+from src.sysmanage_agent.backup import windows_backup
 
 REASON_MISSING_TOOL = "missing_tool"
 REASON_WRONG_PLATFORM = "wrong_platform"
@@ -101,11 +103,16 @@ FALLBACK_PATHS = ("/usr/sbin/restate", "/usr/local/sbin/restate",
 
 
 def locate(
-    lookup: Callable = shutil.which, exists: Callable = os.path.exists
+    lookup: Callable = shutil.which,
+    exists: Callable = os.path.exists,
+    system: Optional[str] = None,
 ) -> Optional[str]:
     """restate's path: on the service PATH (systemd's default includes
     /usr/sbin, where the package installs it), else a fixed install
-    location, else None."""
+    location, else None.  Windows: where its installer says (the registry),
+    then Program Files, then the PATH."""
+    if (system or platform.system()) == "Windows":
+        return windows_backup.locate_restate(lookup, exists)
     found = lookup("restate")
     if found:
         return found
@@ -126,7 +133,10 @@ def unavailable_reason(
     runner = job_runner.runner_for(system, systemd)
     if runner is None:
         return REASON_WRONG_PLATFORM
-    executable = locate(lookup, exists)
+    executable = locate(lookup, exists, system)
+    if system == "Windows" and not executable:
+        # Not there yet: Equip for backup installs its MSI.
+        return REASON_MISSING_TOOL
     if system in job_runner.NO_NFSV4 and not (
         executable and contract.captures_remote(features(executable, ask))
     ):

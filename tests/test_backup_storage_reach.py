@@ -80,10 +80,10 @@ def test_ipv6_and_names_are_valid():
     assert storage_reach.valid_address("nas.theeverlys.com")
 
 
-def test_every_agent_but_windows_can_check():
-    assert storage_reach.unavailable_reason(None, "Linux") is None
-    assert storage_reach.unavailable_reason(None, "FreeBSD") is None
-    assert storage_reach.unavailable_reason(None, "Windows") == "wrong_platform"
+def test_every_agent_can_check():
+    # Windows too, since it backs up through restate-proxy (2026-11-30).
+    for system in ("Linux", "FreeBSD", "Windows"):
+        assert storage_reach.unavailable_reason(None, system) is None
 
 
 def test_the_check_is_its_own_capability_and_runs_in_the_express_lane():

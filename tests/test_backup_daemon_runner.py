@@ -70,8 +70,15 @@ def test_runners_by_platform():
     for system in ("OpenBSD", "NetBSD"):
         assert job_runner.runner_for(system) == job_runner.DETACH
         assert job_runner.roles_for(system, job_runner.DETACH) == ("host",)
-    for system in ("Windows", "", None):
+    for system in ("SunOS", "", None):
         assert job_runner.runner_for(system) is None
+    # Windows (2026-11-30): restate.exe started by the agent, a host only,
+    # through restate-proxy only.
+    assert job_runner.runner_for("Windows") == job_runner.WINDOWS
+    assert job_runner.roles_for("Windows", job_runner.WINDOWS) == ("host",)
+    assert "Windows" in job_runner.NO_NFSV4
+    assert job_runner.spawned(job_runner.WINDOWS)
+    assert not job_runner.spawned(job_runner.DETACH)
     # 25.8: FreeBSD backs up as a host too; a Mac only as a host.
     assert job_runner.roles_for("FreeBSD", job_runner.DAEMON) == job_runner.ALL_ROLES
     assert job_runner.roles_for("Linux", job_runner.DETACH) == job_runner.ALL_ROLES

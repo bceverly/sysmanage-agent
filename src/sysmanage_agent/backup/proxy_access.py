@@ -36,10 +36,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from cryptography import x509
 
+from src.sysmanage_agent.backup import restate_paths
 from src.sysmanage_agent.backup.job_validation import PolicyError
 
-TOKEN_DIR = "/etc/restate/tokens"
-CA_DIR = "/etc/restate/proxy-ca"
+# A backed-up host's side: under %ProgramData%\restate on Windows.
+TOKEN_DIR = restate_paths.etc("tokens")
+CA_DIR = restate_paths.etc("proxy-ca")
 GRANTS_DIR = "/etc/restate/proxy.d"
 PROXY_CERT = "/etc/restate/proxy.crt"
 PROXY_KEY = "/etc/restate/proxy.key"

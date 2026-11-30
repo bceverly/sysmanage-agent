@@ -163,7 +163,9 @@ class RegistrationManager:
                 )
                 # Approved and connected: request or renew this host's
                 # certificate if due, and pin the server if not yet pinned.
-                self.certificates.kick()
+                # A new one is presented only by a new connection, so the
+                # agent reconnects when one is issued (see the approval below).
+                self.certificates.kick(reconnect=True)
 
             elif host_id or host_token:
                 self.logger.info(
@@ -211,7 +213,12 @@ class RegistrationManager:
             )
 
             if approval_status == "approved":
-                self.certificates.kick()
+                # The certificate is issued on this connection, which was
+                # opened without one: reconnect once it is stored, or the
+                # server lists the host as "not presented" until the agent
+                # happens to restart (every host moved to production on
+                # 2026-11-30 needed a restart).
+                self.certificates.kick(reconnect=True)
 
             # Re-send system_info so backend sets connection.host_id
             message = self.agent.create_system_info_message()

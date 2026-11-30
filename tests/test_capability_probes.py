@@ -361,7 +361,8 @@ def test_inapplicable_groups_never_make_a_host_limited():
         ("OpenBSD", [], _POSIX_CFG_TOOLS),
         # 25.8: a Mac backs up too, so a fully equipped one has restate.
         ("Darwin", [], _POSIX_CFG_TOOLS | {"restate"}),
-        ("Windows", [], _WINDOWS_CFG_TOOLS),
+        # 2026-11-30: Windows backs up too (through restate-proxy).
+        ("Windows", [], _WINDOWS_CFG_TOOLS | {"restate"}),
     ):
         report = _report_for(system, distro, tools)
         limited = bool(report["unavailable"] or report["partial"])

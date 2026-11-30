@@ -29,6 +29,11 @@ host's repository is an NFSv4 export, so they back up only through
 restate-proxy, over HTTPS -- once their restate captures through it.  Then
 ``detach.py`` drives them as it does macOS, as backed-up hosts only (they
 are never storage hosts: no NFSv4 server for the repositories either).
+
+Windows: the agent runs as LocalSystem and starts ``restate.exe run <job
+file>`` itself, detached and outside its own job object, and watches the
+process by its id and creation time (``backup/windows_backup.py``).  A
+backed-up host only, through restate-proxy only, as OpenBSD and NetBSD.
 """
 
 import os
@@ -39,23 +44,26 @@ from typing import List, Optional, Tuple
 SYSTEMD = "systemd"
 DAEMON = "daemon"
 DETACH = "detach"
+WINDOWS = "windows"
 DAEMON_PATH = "/usr/sbin/daemon"
 DETACH_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "detach.py")
 
 # Which runner drives restate on each platform.system() (Linux: systemd when
 # it is PID 1, else DETACH).  Anything else is not driven, and the backup
 # capability reports wrong_platform.
-RUNNERS = {"FreeBSD": DAEMON, "Darwin": DETACH, "OpenBSD": DETACH, "NetBSD": DETACH}
+RUNNERS = {"FreeBSD": DAEMON, "Darwin": DETACH, "OpenBSD": DETACH, "NetBSD": DETACH,
+           "Windows": WINDOWS}  # fmt: skip
 
 # The roles each runner may drive.  ``self`` (24.13): a storage host backing
 # up its own OS.  Every runner drives all three; a platform may take fewer
 # (PLATFORM_ROLES): macOS is never a storage host (no ZFS or btrfs to
 # prepare, no NFS server set up for it).
 ALL_ROLES = ("host", "storage", "self")
-ROLES = {SYSTEMD: ALL_ROLES, DAEMON: ALL_ROLES, DETACH: ALL_ROLES}
-PLATFORM_ROLES = {"Darwin": ("host",), "OpenBSD": ("host",), "NetBSD": ("host",)}
+ROLES = {SYSTEMD: ALL_ROLES, DAEMON: ALL_ROLES, DETACH: ALL_ROLES, WINDOWS: ALL_ROLES}
+PLATFORM_ROLES = {"Darwin": ("host",), "OpenBSD": ("host",), "NetBSD": ("host",),
+                  "Windows": ("host",)}  # fmt: skip
 # No NFSv4 client: these back up through restate-proxy alone.
-NO_NFSV4 = ("OpenBSD", "NetBSD")
+NO_NFSV4 = ("OpenBSD", "NetBSD", "Windows")
 
 LOG_TAIL_BYTES = 2000
 
@@ -85,6 +93,11 @@ def roles_for(system: Optional[str], runner: Optional[str]) -> Tuple[str, ...]:
 def detached(runner: Optional[str]) -> bool:
     """Watched through a locked pidfile (daemon(8) or detach.py), not systemd."""
     return runner in (DAEMON, DETACH)
+
+
+def spawned(runner: Optional[str]) -> bool:
+    """Watched by process id and creation time (Windows), not a pidfile."""
+    return runner == WINDOWS
 
 
 def run_dir(state_dir: str) -> str:

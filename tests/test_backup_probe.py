@@ -36,7 +36,7 @@ def _reason(found="/usr/sbin/restate", unit=True, system="Linux", fallback=None,
 
 def test_backup_is_not_applicable_where_no_runner_drives_it(monkeypatch):
     monkeypatch.setattr(probe, "features", lambda e, ask=None: GOOD)
-    for system in ("Windows", "SunOS", None):
+    for system in ("SunOS", None):
         assert _reason(system=system) == probe.REASON_WRONG_PLATFORM
 
 

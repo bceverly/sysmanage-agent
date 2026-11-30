@@ -62,6 +62,7 @@ from src.sysmanage_agent.backup import repository_choice
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import self_backup
 from src.sysmanage_agent.backup import signing
+from src.sysmanage_agent.backup import windows_backup
 
 DEFAULT_STATE_DIR = "/var/lib/sysmanage-agent"
 # The driver's own state files, in its state directory.
@@ -88,6 +89,9 @@ def default_state_dir() -> str:
     configured = os.environ.get("SYSMANAGE_BACKUP_STATE_DIR")
     if configured:
         return configured
+    if platform.system() == "Windows":
+        # The database lives under Program Files: state goes to ProgramData.
+        return windows_backup.state_dir()
     database = current_database_path()
     if database:
         return os.path.dirname(os.path.abspath(database))
@@ -107,7 +111,10 @@ def _now() -> str:
 
 
 def _agent_group() -> str:
-    """The agent process's primary group: restate opens its reports to it."""
+    """The agent process's primary group: restate opens its reports to it.
+    None on Windows, where the agent is SYSTEM and reads them as it is."""
+    if platform.system() == "Windows":
+        return ""
     import grp  # pylint: disable=import-outside-toplevel  # Unix only
 
     return grp.getgrgid(os.getgid()).gr_name
@@ -286,6 +293,11 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
     def _ensure_dirs(self) -> None:
         for sub in ("backup", "restore"):
             os.makedirs(posixpath.join(self.state_dir, sub), mode=0o700, exist_ok=True)
+        if platform.system() == "Windows" and not getattr(self, "_protected", False):
+            # ProgramData lets Users read what is made under it: the state
+            # (a waiting proxy token among it) is SYSTEM's and Administrators'.
+            windows_backup.protect(self.state_dir, directory=True)
+            self._protected = True
 
     # ------------------------------------------------------------------
     # privileged helpers
@@ -293,7 +305,8 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
 
     @staticmethod
     def _privileged(argv: List[str]) -> List[str]:
-        if hasattr(os, "geteuid") and os.geteuid() == 0:
+        # Windows has no geteuid: the agent runs as SYSTEM, with no sudo.
+        if not hasattr(os, "geteuid") or os.geteuid() == 0:
             return list(argv)
         return ["sudo", "-n"] + list(argv)
 
@@ -337,8 +350,14 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         self, content: str, dest: str, mode: str = "644"
     ) -> None:
         """Write ``content`` to ``dest`` root-owned (0644, or ``mode``: 600
-        for a proxy token) via ``sudo install``."""
+        for a proxy token) via ``sudo install``.  Windows: written by the
+        agent (SYSTEM) itself, SYSTEM's and Administrators' alone."""
         self._ensure_dirs()
+        if platform.system() == "Windows":
+            await asyncio.get_running_loop().run_in_executor(
+                None, windows_backup.write_file, content, dest
+            )
+            return
         staged = _stage_file(content, self._backup_dir())
         try:
             for argv in self._install_argvs(staged, dest, mode):
@@ -371,7 +390,18 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         return argvs
 
     async def _remove_root_file(self, path: str) -> None:
+        if platform.system() == "Windows":
+            windows_backup.remove_file(path)
+            return
         await self._run(self._privileged(["rm", "-f", "--", path]))
+
+    def _render_job(self, job: Dict[str, Any]) -> str:
+        """A job file's text; on Windows as restate runs it there
+        (windows_backup.adapt_job)."""
+        if platform.system() == "Windows":
+            features = self._features()
+            job = windows_backup.adapt_job(job, windows_backup.vss_available(features))
+        return contract.render_job(job)
 
     # ------------------------------------------------------------------
     # probe
@@ -490,6 +520,9 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             if not contract.supports_command(features, action):
                 del jobs[action]  # this restate cannot run it: no job file
         remote_jobs = _through_proxy(jobs, policy, proxy_state, features)
+        if platform.system() == "Windows":
+            vss = windows_backup.vss_available(features)
+            jobs = {a: windows_backup.adapt_job(job, vss) for a, job in jobs.items()}
         refused = self._cannot_run(policy_id, jobs, remote_jobs, features)
         if refused:
             return refused
@@ -589,7 +622,11 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         from src.database.base import get_database_manager
 
         try:
-            return job_builder.agent_scratch(get_database_manager().database_path)
+            database = get_database_manager().database_path
+            if platform.system() == "Windows":
+                # C:\Program Files\...\agent.db is /Program Files/... to restate.
+                database = windows_backup.restate_form(database)
+            return job_builder.agent_scratch(database)
         except Exception:  # pylint: disable=broad-except
             return []  # no database to leave out of anything
 
@@ -665,6 +702,10 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             policies.setdefault(policy_id, {})["network_excluded"] = excluded
             self._save(POLICIES_FILE, policies)
         remote = action in (policy.get("remote_jobs") or [])
+        if action == "estimate" and platform.system() == "Windows":
+            # An estimate reads the live host and no repository: nothing to
+            # mount, and Windows has no NFS client to mount it with.
+            remote = True
         return await self._start_job(run_id, policy_id, action, remote=remote)
 
     async def _start_browse(
@@ -696,7 +737,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             job = build(params, **common)
             job.update(target["keys"])  # the token file, CA or pin
             await self._install_root_file(
-                contract.render_job(job), contract.job_path(policy_id, action)
+                self._render_job(job), contract.job_path(policy_id, action)
             )
         except (validation.PolicyError, key_files.KeyFetchError, OSError) as error:
             await key_files.remove(keys, self._run, self._privileged)
@@ -745,7 +786,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             if job["restore_root"] != "/":
                 os.makedirs(job["restore_root"], mode=0o700, exist_ok=True)
             await self._install_root_file(
-                contract.render_job(job),
+                self._render_job(job),
                 contract.job_path(policy_id, job_builder.RESTORE_ACTION),
             )
         except (validation.PolicyError, key_files.KeyFetchError, OSError) as error:

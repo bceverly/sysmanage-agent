@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src.sysmanage_agent.backup import job_validation as v
 from src.sysmanage_agent.backup import restate_contract as contract
+from src.sysmanage_agent.backup import restate_paths
 
 RESTORE_ACTION = "restore"
 MAX_PATTERNS = 100
@@ -41,7 +42,7 @@ def _reports(state_dir: str, policy_id: str, action: str, group: str) -> Dict[st
     }
 
 
-RULES_DIR = "/etc/restate/rules.d"
+RULES_DIR = restate_paths.etc("rules.d")
 # The policy's jobs that walk the host's files (its rules apply to them).
 WALKS = ("capture", "estimate")
 # Keys that become the policy's rules file, never job keys.

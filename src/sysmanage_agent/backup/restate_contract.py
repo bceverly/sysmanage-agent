@@ -34,8 +34,12 @@ import posixpath
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-JOBS_DIR = "/etc/restate/jobs.d"
-KEYS_DIR = "/etc/restate/keys"
+from src.sysmanage_agent.backup import restate_paths
+from src.sysmanage_agent.backup import system_packages
+
+# /etc/restate on Unix, %ProgramData%\restate on Windows (restate_paths).
+JOBS_DIR = restate_paths.etc("jobs.d")
+KEYS_DIR = restate_paths.etc("keys")
 UNIT_TEMPLATE = "restate-job@.service"
 # Where a package or a local install puts the unit (any one will do).  A
 # source build's ``make install`` uses /usr/local/lib/systemd/system, which
@@ -250,7 +254,32 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # Captures through it too (restate 3.2.0.0): the server then has
         # this host back up through the proxy, with no NFS mount at all.
         found.append(REMOTE_CAPTURE)
+    found.extend(package_coverage(features))
     return found
+
+
+REINSTALL = "reinstall"
+PACKAGE_LIST = "package_list"
+
+
+_DETECT = object()
+
+
+def package_coverage(
+    features: Optional[Dict[str, Any]], manager: Any = _DETECT
+) -> List[str]:
+    """``reinstall`` when a restore reinstalls this host's own packages,
+    ``package_list`` when restate only lists them (the build sheet's manual
+    step), nothing when this restate does not say
+    (``restore_package_managers``, restate 3.5.0.4): the server shows the
+    host's backup as full or files plus a package list from what restate
+    itself does, not from the OS's name."""
+    if not isinstance((features or {}).get("restore_package_managers"), list):
+        return []
+    if manager is _DETECT:
+        manager = system_packages.system_manager()
+    managers = set(features["restore_package_managers"])
+    return [REINSTALL if manager and manager in managers else PACKAGE_LIST]
 
 
 REMOTE_ABILITY = "remote_repository"

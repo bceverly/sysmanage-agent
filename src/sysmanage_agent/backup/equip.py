@@ -24,9 +24,13 @@ Where restate is packaged, by how this agent installs it:
   the user who owns Homebrew (it refuses root); where Homebrew is not
   installed, Equip is not offered.  The NFS client is in the base system.
 
+* **Windows 10 and 11 (x64 and Arm64)** -- the MSI attached to restate's
+  release for this processor, checked against ``SHA256SUMS`` and installed
+  with ``msiexec`` (``backup/equip_release.py``).  No NFS client: Windows
+  backs up through restate-proxy only.
+
 Not offered: every other Linux (restate is built from source there, by
-hand), and Windows (restate does not run there) -- reason
-``wrong_platform``.
+hand) -- reason ``wrong_platform``.
 
 On Linux under systemd every install step runs in the host's mount
 namespace (``host_mount.in_host_namespace``): the agent's unit gives it a
@@ -85,6 +89,9 @@ DEBIAN_RELEASES = ("12", "13")
 LINUX_ARCHES = {"x86_64": "x86_64", "amd64": "x86_64",
                 "aarch64": "aarch64", "arm64": "aarch64"}  # fmt: skip
 BSD_MACHINES = ("amd64", "x86_64")
+# platform.machine() on Windows: AMD64 or ARM64; restate names them so.
+WINDOWS_ARCHES = {"AMD64": "x86_64", "x86_64": "x86_64",
+                  "ARM64": "aarch64", "aarch64": "aarch64"}  # fmt: skip
 HOMEBREW = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
 INSTALL_SECONDS = 600
 
@@ -151,6 +158,8 @@ def target(
         return Target(system.lower(), found, "amd64")
     if system == "Darwin" and any(exists(path) for path in HOMEBREW):
         return Target(MACOS, "", machine)
+    if system == "Windows" and machine in WINDOWS_ARCHES:
+        return Target(release.WINDOWS, "", WINDOWS_ARCHES[machine])
     return None
 
 
@@ -252,6 +261,9 @@ def asset_name(version: str, release_name: str) -> str:
 
 
 def _privileged(argv: List[str], system: Optional[str] = None) -> List[str]:
+    # Windows: the agent is SYSTEM there, with no sudo.
+    if (system or platform.system()) == "Windows":
+        return list(argv)
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         return list(argv)
     if (system or platform.system()) == "OpenBSD":

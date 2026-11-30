@@ -35,15 +35,12 @@ token, not its address.
 import asyncio
 import hashlib
 import ipaddress
-import platform
 import re
 import ssl
 from typing import Any, Callable, Dict, Optional
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
-
-from src.sysmanage_agent.backup import restate_probe
 
 NFS_PORT = 2049
 CONNECT_SECONDS = 5.0
@@ -73,11 +70,9 @@ def valid_address(address: Any) -> bool:
 def unavailable_reason(
     _lookup: Optional[Callable] = None, system: Optional[str] = None
 ) -> Optional[str]:
-    """Windows never backs up (restate does not run there); everywhere else
-    the check is a plain TCP connection, which every agent can make."""
-    if (system or platform.system()) == "Windows":
-        return restate_probe.REASON_WRONG_PLATFORM
-    return None
+    """Never: the check is a plain TCP connection, which every agent can
+    make -- Windows' too, now that it backs up through restate-proxy."""
+    del system  # every platform can
 
 
 async def _open(connect: Callable, address: str, port: int = NFS_PORT, **tls):

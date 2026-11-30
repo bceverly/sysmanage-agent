@@ -21,6 +21,7 @@ from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import storage_reaudit
+from src.sysmanage_agent.backup import windows_backup
 
 
 def _ops():
@@ -68,6 +69,8 @@ class BackupJobLifecycleMixin:
 
     async def _job_state(self, record: Dict[str, Any]) -> Tuple[bool, Optional[int]]:
         """``(running, exit status)`` of a run; the status only from systemd."""
+        if record.get("process"):
+            return self._process_state(record), None
         if record.get("pidfile"):
             return job_runner.pidfile_locked(record["pidfile"]), None
         state = await self._unit_state(record["unit"])
@@ -77,10 +80,32 @@ class BackupJobLifecycleMixin:
             code = None
         return state.get("ActiveState") in _ops()._ACTIVE, code
 
+    def _process_state(self, record: Dict[str, Any]) -> bool:
+        """Windows: this run's process, or -- before it has one -- any run
+        of the same job still going (the busy check)."""
+        if record.get("pid") is not None:
+            return windows_backup.process_running(record["pid"], record.get("created"))
+        for other in self._load(_ops().INFLIGHT_FILE).values():
+            if (
+                isinstance(other, dict)
+                and other.get("pid") is not None
+                and other.get("policy_id") == record["policy_id"]
+                and other.get("action") == record["action"]
+                and windows_backup.process_running(other["pid"], other.get("created"))
+            ):
+                return True
+        return False
+
     def _new_record(self, policy_id: str, action: str) -> Dict[str, Any]:
         record = {"policy_id": policy_id, "action": action,
                   "started_at": _ops()._now(), "started": time.time()}  # fmt: skip
-        if job_runner.detached(self.runner):
+        if job_runner.spawned(self.runner):
+            # Windows: watched by pid and creation time once started.
+            record["process"] = True
+            record["log"] = job_runner.logfile(
+                self.state_dir, contract.job_name(policy_id, action)
+            )
+        elif job_runner.detached(self.runner):
             name = contract.job_name(policy_id, action)
             record["pidfile"] = job_runner.pidfile(self.state_dir, name)
             record["log"] = job_runner.logfile(self.state_dir, name)
@@ -88,7 +113,28 @@ class BackupJobLifecycleMixin:
             record["unit"] = contract.unit_name(policy_id, action)
         return record
 
+    async def _launch_process(self, record: Dict[str, Any]) -> Tuple[int, str]:
+        """Windows: ``restate.exe run JOBFILE``, detached; its pid and
+        creation time go into the record."""
+        restate = restate_probe.locate(shutil.which)
+        if not restate:
+            return 1, _("restate is not installed on this host.")
+        os.makedirs(job_runner.run_dir(self.state_dir), mode=0o700, exist_ok=True)
+        job = windows_backup.native(
+            contract.job_path(record["policy_id"], record["action"])
+        )
+        try:
+            pid, created = await asyncio.get_running_loop().run_in_executor(
+                None, windows_backup.spawn, [restate, "run", job], record["log"]
+            )
+        except OSError as error:
+            return 1, str(error)
+        record["pid"], record["created"] = pid, created
+        return 0, ""
+
     async def _launch(self, record: Dict[str, Any]) -> Tuple[int, str]:
+        if record.get("process"):
+            return await self._launch_process(record)
         if not record.get("pidfile"):
             argv = ["systemctl", "--no-block", "start", record["unit"]]
             code, _out, err = await self._run(self._privileged(argv))
@@ -184,7 +230,7 @@ class BackupJobLifecycleMixin:
         )
         for run_id, record in self._load(_ops().INFLIGHT_FILE).items():
             if isinstance(record, dict) and (
-                record.get("unit") or record.get("pidfile")
+                record.get("unit") or record.get("pidfile") or record.get("pid")
             ):
                 self._spawn(self._watch(run_id, record, resumed=True))
         storage_reaudit.schedule(self.reaudit_storage)

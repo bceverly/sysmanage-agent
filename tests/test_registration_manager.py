@@ -446,3 +446,21 @@ class TestInitialInventoryDoesNotBlockReceiving:
         assert agent.send_initial_data_updates.call_count == 1
         release.set()
         await asyncio.wait_for(reg_manager._initial_data_task, 2)
+
+
+class TestApprovalPresentsTheCertificate:
+    """An approval issues the host's certificate on a connection opened
+    without one; the agent reconnects so it is presented (production,
+    2026-11-30: every newly approved host showed "not presented")."""
+
+    @pytest.mark.asyncio
+    async def test_approval_asks_to_reconnect_once_issued(self, agent):
+        reg_manager = RegistrationManager(agent)
+        reg_manager.store_host_approval = AsyncMock()
+        reg_manager.certificates.kick = Mock()
+        agent.create_system_info_message = Mock(return_value={})
+        agent.message_handler.queue_outbound_message = AsyncMock()
+        await reg_manager.handle_host_approval(
+            {"data": {"host_id": str(uuid.uuid4()), "approval_status": "approved"}}
+        )
+        reg_manager.certificates.kick.assert_called_once_with(reconnect=True)
