@@ -164,7 +164,11 @@ def _read_sudoers_file(sudoers_path: str) -> Optional[str]:
     try:
         with open(sudoers_path, "r", encoding="utf-8") as sudoers_file:
             return sudoers_file.read()
-    except PermissionError:
+    except OSError:
+        # Unreadable (root-only, the usual case) or not there at all:
+        # pkgsrc's sudo reads /usr/pkg/etc/sudoers.d, so NetBSD has no
+        # /etc/sudoers.d -- FileNotFoundError reported the host unprivileged
+        # without ever asking sudo (2026-11-30).  Either way, ask sudo.
         return None
 
 
@@ -214,24 +218,42 @@ def _parse_sudoers_line(line: str, username: str, required_commands: list) -> se
     if len(parts) <= 1:
         return set()
 
-    command_part = parts[1].strip()
-    return {cmd for cmd in required_commands if cmd in command_part}
+    found = {_grant_name(spec) for spec in parts[1].split(",")}
+    return {name for name in found if name in required_commands or name == _FULL_SUDO}
 
 
-# Service management plus ANY package manager (an RPM host's allowlist names
-# dnf / yum / zypper, never apt -- the old list only looked for apt).
-_PACKAGE_MANAGERS = ("apt", "yum", "dnf", "zypper")
-_REQUIRED_COMMANDS = ("systemctl",) + _PACKAGE_MANAGERS
+# Service management plus ANY package manager, on every platform a packaged
+# agent runs unprivileged on.  The old lists named only Linux's tools
+# (systemctl; apt, yum, dnf, zypper), so a NetBSD agent whose sudoers grants
+# pkgin, pkg_add and /etc/rc.d/* reported itself unprivileged (production,
+# 2026-11-30), and FreeBSD's (service, pkg) and Alpine's (rc-service, apk)
+# allowlists would have too.
+_SERVICE_TOOLS = ("systemctl", "service", "rcctl", "rc-service")
+# A grant on the rc.d scripts themselves (NetBSD: ``/etc/rc.d/* start``).
+_RC_SCRIPTS = "rc.d"
+_PACKAGE_MANAGERS = ("apt", "yum", "dnf", "zypper", "apk", "pkg", "pkgin", "pkg_add")
+_REQUIRED_COMMANDS = _SERVICE_TOOLS + (_RC_SCRIPTS,) + _PACKAGE_MANAGERS
 _FULL_SUDO = "ALL"
+
+
+def _grant_name(spec: str) -> str:
+    """The tool one sudoers command spec grants: ``ALL``, ``rc.d`` for an
+    ``/etc/rc.d/...`` script, else the program's own name."""
+    words = spec.strip().split()
+    command = words[0] if words else ""
+    if command == _FULL_SUDO:
+        return _FULL_SUDO
+    if command.startswith("/etc/rc.d/"):
+        return _RC_SCRIPTS
+    return command.rsplit("/", 1)[-1]
 
 
 def _grants_suffice(granted_commands: set) -> bool:
     """Privileged = service control and a package manager (or full sudo)."""
     if _FULL_SUDO in granted_commands:
         return True
-    return "systemctl" in granted_commands and any(
-        cmd in granted_commands for cmd in _PACKAGE_MANAGERS
-    )
+    controls = any(tool in granted_commands for tool in _SERVICE_TOOLS + (_RC_SCRIPTS,))
+    return controls and any(cmd in granted_commands for cmd in _PACKAGE_MANAGERS)
 
 
 def _sudo_listing() -> Optional[str]:
@@ -257,12 +279,8 @@ def _parse_sudo_listing(listing: str) -> set:
         if _NOPASSWD not in line:
             continue
         for spec in line.split(_NOPASSWD, 1)[1].split(","):
-            command = spec.strip().split(" ", 1)[0]
-            if command == _FULL_SUDO:
-                granted.add(_FULL_SUDO)
-                continue
-            name = command.rsplit("/", 1)[-1]
-            if name in _REQUIRED_COMMANDS:
+            name = _grant_name(spec)
+            if name == _FULL_SUDO or name in _REQUIRED_COMMANDS:
                 granted.add(name)
     return granted
 

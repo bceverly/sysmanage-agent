@@ -1232,102 +1232,14 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Building version: $VERSION"
 
-      - name: Set up NetBSD package structure
+      - name: Build NetBSD package
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          echo "Setting up NetBSD package structure..."
-
-          # Create build directories
-          BUILD_DIR="build/netbsd"
-          PACKAGE_ROOT="$BUILD_DIR/package-root"
-
-          mkdir -p "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent"
-          mkdir -p "$PACKAGE_ROOT/usr/pkg/etc/sysmanage-agent"
-          mkdir -p "$PACKAGE_ROOT/usr/pkg/share/examples/rc.d"
-          mkdir -p "$PACKAGE_ROOT/var/log/sysmanage-agent"
-          mkdir -p "$PACKAGE_ROOT/var/run/sysmanage"
-
-          echo "✓ Package directories created"
-
-          # Copy agent files
-          echo "Copying agent files..."
-          cp -R src "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/"
-          cp main.py "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/"
-          cp requirements.txt "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/"
-          cp alembic.ini "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/"
-          echo "✓ Agent files copied"
-
-          # Copy configuration files
-          echo "Copying configuration files..."
-          cp installer/netbsd/config.yaml.example "$PACKAGE_ROOT/usr/pkg/etc/sysmanage-agent/"
-          cp installer/netbsd/sysmanage_agent.rc "$PACKAGE_ROOT/usr/pkg/share/examples/rc.d/sysmanage_agent"
-          cp installer/netbsd/sysmanage-agent-wrapper.sh "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/"
-          mkdir -p "$PACKAGE_ROOT/usr/pkg/sbin"
-          install -m 0755 installer/common/malware-scan "$PACKAGE_ROOT/usr/pkg/sbin/sysmanage-malware-scan"
-          chmod +x "$PACKAGE_ROOT/usr/pkg/share/examples/rc.d/sysmanage_agent"
-          chmod +x "$PACKAGE_ROOT/usr/pkg/lib/sysmanage-agent/sysmanage-agent-wrapper.sh"
-          echo "✓ Configuration files copied"
-
-          # Copy package metadata files
-          echo "Copying package metadata files..."
-          cp installer/netbsd/+INSTALL "$BUILD_DIR/"
-          cp installer/netbsd/+DESC "$BUILD_DIR/"
-          cp installer/netbsd/+COMMENT "$BUILD_DIR/"
-          cp installer/netbsd/+BUILD_INFO "$BUILD_DIR/"
-          chmod +x "$BUILD_DIR/+INSTALL"
-          echo "✓ Metadata files copied"
-
-      - name: Create packing list with dependencies
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          echo "Creating packing list with dependencies..."
-          BUILD_DIR="build/netbsd"
-          PACKAGE_ROOT="$BUILD_DIR/package-root"
-
-          {
-            echo "@name sysmanage-agent-$VERSION"
-            echo "@comment SysManage Agent - System management agent for NetBSD"
-            echo "@pkgdep python312>=3.12"
-            echo "@pkgdep py312-websockets>=15.0"
-            echo "@pkgdep py312-yaml>=6.0"
-            echo "@pkgdep py312-aiohttp>=3.12"
-            echo "@pkgdep py312-cryptography>=45.0"
-            echo "@pkgdep py312-sqlalchemy>=2.0"
-            echo "@pkgdep py312-alembic>=1.16"
-            cd "$PACKAGE_ROOT" && find . -type f -o -type l | sed 's,^\./,,'
-            cd "$PACKAGE_ROOT" && find . -type d | sed 's,^\./,,' | grep -v '^\.' | sed 's,^,@dirrm ,'
-          } | sort -u > "$BUILD_DIR/+CONTENTS"
-
-          echo "✓ Packing list created with dependencies"
-
-      - name: Create NetBSD package archive
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          echo "Creating NetBSD package archive..."
-          BUILD_DIR="build/netbsd"
-          PACKAGE_ROOT="$BUILD_DIR/package-root"
-
-          cd "$BUILD_DIR"
-
-          # Create the package archive with all metadata and files
-          tar czf "sysmanage-agent-$VERSION.tgz" \
-            +BUILD_INFO \
-            +COMMENT \
-            +DESC \
-            +INSTALL \
-            +CONTENTS \
-            -C package-root .
-
-          if [ $? -eq 0 ]; then
-            echo "✓ Package created successfully"
-            ls -lh "sysmanage-agent-$VERSION.tgz"
-          else
-            echo "ERROR: Package creation failed"
-            exit 1
-          fi
+        # One builder for CI and `make installer-netbsd`
+        # (installer/netbsd/make_package.py): +CONTENTS first, @cwd, every
+        # dependency, the sudoers file.  The hand-rolled archive this replaced
+        # was refused by pkg_add as "misordered package" (2026-11-30).
+        run: python3 installer/netbsd/make_package.py --version "$VERSION" --out build/netbsd
 
       - name: Move package to dist directory
         env:
@@ -1785,6 +1697,12 @@ jobs:
           VERSION="${REF#refs/tags/v}"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Building OpenBSD package for version: $VERSION"
+
+      - name: Generate OpenBSD PLIST
+        # The port's PLIST is the package's file list: a stale one silently
+        # drops every module added since (3.15.0.23 shipped 94 of 249 files,
+        # no backup/ at all, 2026-11-30).  Always build from a fresh one.
+        run: python3 installer/openbsd/generate-plist.py
 
       - name: Build on OpenBSD ${{ matrix.openbsd-version }}
         uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9

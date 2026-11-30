@@ -61,3 +61,41 @@ def test_no_listing_falls_back_to_the_sudo_probe():
     privileged, fallback = _check(None)
     assert privileged is False
     fallback.assert_called_once()
+
+
+def test_netbsd_allowlist_is_privileged():
+    # The NetBSD package's grants (production, 2026-11-30: reported "No").
+    netbsd = (
+        "    (ALL) NOPASSWD: /usr/pkg/bin/pkgin *\n"
+        "    (ALL) NOPASSWD: /usr/sbin/pkg_add *\n"
+        "    (ALL) NOPASSWD: /usr/pkg/bin/rsync\n"
+        "    (ALL) NOPASSWD: /etc/rc.d/* start\n"
+    )
+    assert ap._parse_sudo_listing(netbsd) == {"pkgin", "pkg_add", "rc.d"}
+    assert _check(netbsd)[0] is True
+
+
+def test_freebsd_and_alpine_allowlists_are_privileged():
+    freebsd = "    (ALL) NOPASSWD: /usr/sbin/pkg *, /usr/sbin/service * restart\n"
+    alpine = "    (ALL) NOPASSWD: /sbin/apk *, /sbin/rc-service * start\n"
+    assert _check(freebsd)[0] is True
+    assert _check(alpine)[0] is True
+
+
+def test_a_pkgsrc_path_is_not_a_package_manager():
+    # /usr/pkg/bin/rsync must not count as "pkg".
+    listing = "    (ALL) NOPASSWD: /usr/pkg/bin/rsync, /etc/rc.d/* start\n"
+    assert _check(listing)[0] is False
+
+
+def test_netbsd_sudoers_file_is_privileged():
+    content = (
+        "sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/pkgin *\n"
+        "sysmanage-agent ALL=(ALL) NOPASSWD: /etc/rc.d/* restart\n"
+    )
+    assert ap._grants_suffice(ap._parse_sudoers_content(content, "sysmanage-agent"))
+
+
+def test_a_missing_sudoers_file_still_asks_sudo(tmp_path):
+    # NetBSD: pkgsrc's sudo has no /etc/sudoers.d at all.
+    assert ap._read_sudoers_file(str(tmp_path / "absent")) is None

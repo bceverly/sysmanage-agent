@@ -127,6 +127,61 @@ def _from_os_package_manager() -> str | None:
     out = _try_run(["pkg", "query", "%v", "sysmanage-agent"])
     if out:
         return out
+    # Without these, every packaged OpenBSD, NetBSD, macOS and Windows agent
+    # reported "unknown" (production, 2026-11-30).
+    return _from_pkg_info() or _from_macos_receipt() or _from_windows_registry()
+
+
+def _from_pkg_info() -> str | None:
+    """OpenBSD and NetBSD: ``pkg_info -e`` prints the installed package name
+    (``inst:sysmanage-agent-3.15.0.23p0`` on OpenBSD,
+    ``sysmanage-agent-3.15.0.23`` on NetBSD).  By full path: a non-root
+    NetBSD PATH has no /usr/sbin."""
+    out = _try_run(["/usr/sbin/pkg_info", "-e", "sysmanage-agent-[0-9]*"])
+    if not out:
+        return None
+    name = out.splitlines()[0].strip()
+    name = name[len("inst:") :] if name.startswith("inst:") else name
+    prefix = "sysmanage-agent-"
+    return name[len(prefix) :] if name.startswith(prefix) else None
+
+
+def _from_macos_receipt() -> str | None:
+    """macOS: the installer's receipt for the .pkg (``version: 3.15.0.23``)."""
+    out = _try_run(["/usr/sbin/pkgutil", "--pkg-info", "com.sysmanage.agent"])
+    for line in (out or "").splitlines():
+        key, _sep, value = line.partition(":")
+        if key.strip() == "version" and value.strip():
+            return value.strip()
+    return None
+
+
+_UNINSTALL_KEYS = (
+    r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+    r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+)
+
+
+def _from_windows_registry() -> str | None:
+    """Windows: the MSI / installer's ``DisplayVersion`` under Uninstall."""
+    try:
+        import winreg  # noqa: PLC0415  pylint: disable=import-outside-toplevel
+    except ImportError:
+        return None
+    for path in _UNINSTALL_KEYS:
+        try:
+            root = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path)
+        except OSError:
+            continue
+        with root:
+            for index in range(winreg.QueryInfoKey(root)[0]):
+                try:
+                    with winreg.OpenKey(root, winreg.EnumKey(root, index)) as key:
+                        name = winreg.QueryValueEx(key, "DisplayName")[0]
+                        if name == "SysManage Agent":
+                            return str(winreg.QueryValueEx(key, "DisplayVersion")[0])
+                except OSError:
+                    continue
     return None
 
 

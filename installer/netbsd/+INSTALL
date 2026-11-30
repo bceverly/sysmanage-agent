@@ -1,6 +1,10 @@
 #!/bin/sh
 
 PKG_PREFIX=${PKG_PREFIX:-/usr/pkg}
+# pkg_add runs this as `+INSTALL <pkgname> <stage>`: the stage is the
+# second argument.  Reading only $STAGE meant no step ever ran
+# (no user, no directories, no sudoers; 2026-11-30).
+STAGE=${STAGE:-$2}
 
 case ${STAGE} in
 PRE-INSTALL)
@@ -23,19 +27,47 @@ POST-INSTALL)
 	mkdir -p /var/log/sysmanage-agent
 	mkdir -p /var/run/sysmanage
 	mkdir -p /etc/sysmanage-agent
+	mkdir -p /var/db/sysmanage-agent
 
 	# Set ownership
 	chown -R sysmanage-agent:sysmanage-agent /usr/pkg/lib/sysmanage-agent
 	chown -R sysmanage-agent:sysmanage-agent /var/log/sysmanage-agent
 	chown -R sysmanage-agent:sysmanage-agent /var/run/sysmanage
 	chown -R sysmanage-agent:sysmanage-agent /etc/sysmanage-agent
+	chown sysmanage-agent:sysmanage-agent /var/db/sysmanage-agent
+	chmod 750 /var/db/sysmanage-agent
 
-	# Use existing config or create from example
+	# Use existing config or create from example.  The agent runs as
+	# sysmanage-agent, so it must be able to read the config (it holds the
+	# enrollment token: group-readable, never world-readable).
 	if [ -f /etc/sysmanage-agent.yaml ]; then
+		chgrp sysmanage-agent /etc/sysmanage-agent.yaml
+		chmod 640 /etc/sysmanage-agent.yaml
 		ln -sf /etc/sysmanage-agent.yaml /usr/pkg/etc/sysmanage-agent/config.yaml
 	elif [ ! -f /usr/pkg/etc/sysmanage-agent/config.yaml ]; then
 		cp /usr/pkg/etc/sysmanage-agent/config.yaml.example \
 			/usr/pkg/etc/sysmanage-agent/config.yaml
+	fi
+
+	# The rc.d script (kept if the operator already has one).
+	if [ ! -f /etc/rc.d/sysmanage_agent ]; then
+		install -m 555 ${PKG_PREFIX}/share/examples/rc.d/sysmanage_agent /etc/rc.d/sysmanage_agent
+	fi
+
+	# The agent's sudo rules: without them it cannot update packages,
+	# scan, or do anything else as root.  Checked before it is installed.
+	SUDOERS_D=${PKG_PREFIX}/etc/sudoers.d
+	RULES=${PKG_PREFIX}/share/examples/sudoers.d/sysmanage-agent
+	if [ -x ${PKG_PREFIX}/sbin/visudo ]; then
+		if ${PKG_PREFIX}/sbin/visudo -cf "$RULES" >/dev/null; then
+			mkdir -p "$SUDOERS_D"
+			install -m 0440 -o root -g wheel "$RULES" "$SUDOERS_D/sysmanage-agent"
+		else
+			echo "WARNING: $RULES failed visudo -c; not installed"
+		fi
+	else
+		echo "WARNING: sudo is not installed; install it (pkgin install sudo), then:"
+		echo "  install -m 0440 $RULES $SUDOERS_D/sysmanage-agent"
 	fi
 
 	echo ""
