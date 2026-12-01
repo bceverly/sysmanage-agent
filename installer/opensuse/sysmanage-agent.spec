@@ -1,5 +1,5 @@
 Name:           sysmanage-agent
-Version:        3.15.0.28
+Version:        3.15.0.29
 Release:        0
 Summary:        System management agent for SysManage
 License:        Dual (Open Source / Commercial)
