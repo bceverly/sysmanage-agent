@@ -104,3 +104,19 @@ async def test_a_refused_batch_never_reaches_the_package_manager():
     sent = agent.create_message.call_args.args[1]
     assert sent["failed_packages"][0]["error"] == "Not enough disk space"
     assert sent["updated_packages"] == []
+
+
+def test_a_small_bsd_root_holding_no_packages_is_enough(monkeypatch):
+    """t480, 2026-12-01: a 1 GB OpenBSD root with 280 MB free refused 64
+    updates although they install under /usr (213 GB free)."""
+    monkeypatch.setattr(
+        preflight.os.path, "isdir", lambda p: p in ("/", "/var", "/usr", "/usr/local")
+    )
+    free = {"/": 280 * MIB, "/var": 11 * 1024 * MIB, "/usr": 213 * 1024 * MIB,
+            "/usr/local": 213 * 1024 * MIB}  # fmt: skip
+    usage, device = _disks(free, {"/": 1, "/var": 2, "/usr": 3, "/usr/local": 3})
+    assert preflight.shortage([SYSTEMD], usage=usage, device_of=device) is None
+    free["/"] = 60 * MIB  # a nearly full root is still refused
+    why = preflight.shortage([SYSTEMD], usage=usage, device_of=device)
+    assert why.startswith("Not enough disk space: / has 60 MB free")
+    assert "128 MB" in why

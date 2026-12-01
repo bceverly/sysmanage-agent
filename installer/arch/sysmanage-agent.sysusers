@@ -1,0 +1,4 @@
+# The SysManage agent's own account (systemd-sysusers, read when pacman
+# installs the package).  It reaches root only through
+# /etc/sudoers.d/sysmanage-agent.
+u sysmanage-agent - "SysManage Agent" /nonexistent /usr/bin/nologin

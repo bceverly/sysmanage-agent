@@ -7,11 +7,12 @@ Update Manager module for SysManage agent.
 Handles all update-related operations including package updates and reboot status.
 """
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from src.sysmanage_agent.collection import kernel_state
+from src.sysmanage_agent.collection import boot_unlock, kernel_state
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 from src.sysmanage_agent.operations.update_operations import UpdateOperations
 from src.i18n import _
@@ -126,6 +127,13 @@ class UpdateManager:
             }
             if reason:
                 reboot_data["reboot_required_reason"] = reason
+            # Whether a reboot stops at a disk passphrase prompt (t14's LUKS,
+            # 2026-12-01): the server asks before it sends one.
+            reboot_data[
+                "boot_unlock"
+            ] = await asyncio.get_running_loop().run_in_executor(
+                None, boot_unlock.detect
+            )
 
             reboot_message = self.agent.create_message(
                 "reboot_status_update", reboot_data

@@ -645,37 +645,36 @@ class TestUpdateAgentDispatcher:
         helper.assert_awaited_once()
 
     @pytest.mark.asyncio
-    async def test_windows_returns_unsupported(self, system_control):
+    @pytest.mark.parametrize("system", ["Windows", "Darwin", "OpenBSD", "NetBSD"])
+    async def test_other_platforms_upgrade_from_the_repository(
+        self, system_control, system
+    ):
+        # They refused outright until 2026-12-01 (agent_self_upgrade).
         with patch(
             "src.sysmanage_agent.operations.system_control.platform.system",
-            return_value="Windows",
-        ):
-            result = await system_control.update_agent()
-        assert result["success"] is False
-        assert "Windows" in result["error"]
-
-    @pytest.mark.asyncio
-    async def test_darwin_returns_unsupported(self, system_control):
-        with patch(
-            "src.sysmanage_agent.operations.system_control.platform.system",
-            return_value="Darwin",
-        ):
-            result = await system_control.update_agent()
-        assert result["success"] is False
-        assert "macOS" in result["error"]
+            return_value=system,
+        ), patch.object(
+            system_control,
+            "_update_agent_from_repository",
+            new_callable=AsyncMock,
+            return_value={"success": True},
+        ) as helper:
+            result = await system_control.update_agent({"x": 1})
+        assert result["success"] is True
+        helper.assert_awaited_once_with({"x": 1})
 
     @pytest.mark.asyncio
     async def test_unknown_platform_returns_unsupported(self, system_control):
         with patch(
             "src.sysmanage_agent.operations.system_control.platform.system",
             return_value="Plan9",
+        ), patch(
+            "src.sysmanage_agent.core.version.get_agent_version",
+            return_value="3.15.0.23",
         ):
             result = await system_control.update_agent()
         assert result["success"] is False
-        assert (
-            "plan9" in result["error"].lower()
-            or "unsupported" in result["error"].lower()
-        )
+        assert "plan9" in result["error"].lower()
 
     @pytest.mark.asyncio
     async def test_exception_during_dispatch_returns_failure(self, system_control):

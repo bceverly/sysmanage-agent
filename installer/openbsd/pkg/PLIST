@@ -152,6 +152,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/
 libexec/sysmanage-agent/src/sysmanage_agent/collection/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/antivirus_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_safety.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_unlock.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/certificate_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_antivirus_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence.py
@@ -244,6 +245,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_system.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/user_access_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/virtualization_role_detector.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/windows_cim.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/
 libexec/sysmanage-agent/src/sysmanage_agent/communication/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/child_host_collector.py
@@ -303,6 +305,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/offsite_cloud/s3.py
 libexec/sysmanage-agent/src/sysmanage_agent/offsite_cloud/upload.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/
 libexec/sysmanage-agent/src/sysmanage_agent/operations/__init__.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_self_upgrade.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_upgrade_runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/backup_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/bsd_macos_repository_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/child_host_ops_stub.py

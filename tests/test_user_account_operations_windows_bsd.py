@@ -94,7 +94,7 @@ class TestWindowsUserOperations:
             )
 
         assert result["success"] is True
-        # Should call wmic to set password never expires
+        # Should call Set-LocalUser to set password never expires
         assert mock_run.call_count == 2
 
     @pytest.mark.asyncio
@@ -732,3 +732,16 @@ class TestHelperMethods:
 
         assert result["success"] is False
         assert "Capture error" in result["error"]
+
+
+def test_a_windows_username_is_a_powershell_literal():
+    """wmic replaced by Set-LocalUser (2026-12-01): a quote in the name ends
+    nothing and runs nothing."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.operations.user_account_operations import _ps_literal
+
+    assert _ps_literal("testuser") == "'testuser'"
+    assert _ps_literal("a'; Remove-Item C:\\ -Recurse; '") == (
+        "'a''; Remove-Item C:\\ -Recurse; '''"
+    )
+    assert _ps_literal("o\u2019brien") == "'o\u2019\u2019brien'"

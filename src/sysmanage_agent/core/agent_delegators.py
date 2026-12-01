@@ -70,9 +70,9 @@ class SystemOperationsDelegator:
         """Disable FIPS mode on this host (Phase 14.4)."""
         return await self.system_ops.fips_disable(parameters)
 
-    async def update_agent(self) -> Dict[str, Any]:
+    async def update_agent(self, parameters=None) -> Dict[str, Any]:
         """Update the sysmanage-agent to the latest version."""
-        return await self.system_ops.update_agent()
+        return await self.system_ops.update_agent(parameters)
 
     async def ubuntu_pro_attach(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Attach Ubuntu Pro subscription using provided token."""

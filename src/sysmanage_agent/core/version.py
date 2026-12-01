@@ -129,7 +129,19 @@ def _from_os_package_manager() -> str | None:
         return out
     # Without these, every packaged OpenBSD, NetBSD, macOS and Windows agent
     # reported "unknown" (production, 2026-11-30).
-    return _from_pkg_info() or _from_macos_receipt() or _from_windows_registry()
+    return (
+        _from_pacman()
+        or _from_pkg_info()
+        or _from_macos_receipt()
+        or _from_windows_registry()
+    )
+
+
+def _from_pacman() -> str | None:
+    """Arch: ``pacman -Q sysmanage-agent`` -> ``sysmanage-agent 3.15.0.28-1``."""
+    out = _try_run(["pacman", "-Q", "sysmanage-agent"])
+    parts = (out or "").split()
+    return parts[1] if len(parts) == 2 and parts[0] == "sysmanage-agent" else None
 
 
 def _from_pkg_info() -> str | None:
@@ -137,13 +149,17 @@ def _from_pkg_info() -> str | None:
     (``inst:sysmanage-agent-3.15.0.23p0`` on OpenBSD,
     ``sysmanage-agent-3.15.0.23`` on NetBSD).  By full path: a non-root
     NetBSD PATH has no /usr/sbin."""
-    out = _try_run(["/usr/sbin/pkg_info", "-e", "sysmanage-agent-[0-9]*"])
-    if not out:
-        return None
-    name = out.splitlines()[0].strip()
-    name = name[len("inst:") :] if name.startswith("inst:") else name
+    # Not "sysmanage-agent-[0-9]*": OpenBSD's pkg_info reads -e as a regex
+    # and refuses the bracket ("Unmatched [ in regex"), so t480 reported
+    # "unknown" (2026-12-01).  The version is checked to start with a digit.
+    out = _try_run(["/usr/sbin/pkg_info", "-e", "sysmanage-agent-*"])
     prefix = "sysmanage-agent-"
-    return name[len(prefix) :] if name.startswith(prefix) else None
+    for line in (out or "").splitlines():
+        name = line.strip()
+        name = name[len("inst:") :] if name.startswith("inst:") else name
+        if name.startswith(prefix) and name[len(prefix) : len(prefix) + 1].isdigit():
+            return name[len(prefix) :]
+    return None
 
 
 def _from_macos_receipt() -> str | None:

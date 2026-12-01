@@ -19,6 +19,17 @@ _USER_AND_GROUP_DELETED = _("User %s and default group deleted successfully")
 _USER_DELETED_GROUP_FAILED = _("User %s deleted but default group deletion failed: %s")
 
 
+# PowerShell treats the typographic single quotes as quotes too.
+_PS_QUOTES = ("'", "\u2018", "\u2019", "\u201a", "\u201b")
+
+
+def _ps_literal(value: str) -> str:
+    """``value`` as a single-quoted PowerShell string: nothing in it runs."""
+    for quote in _PS_QUOTES:
+        value = value.replace(quote, quote * 2)
+    return "'" + value + "'"
+
+
 class UserAccountOperations:
     """Handles user account and group management across different platforms."""
 
@@ -421,14 +432,15 @@ class UserAccountOperations:
 
         # Handle additional flags
         if parameters.get("password_never_expires"):
+            # wmic is gone from Windows 11 24H2 (2026-12-01).
             await self._run_command(
                 [
-                    "wmic",
-                    "useraccount",
-                    "where",
-                    f"name='{username}'",
-                    "set",
-                    "PasswordExpires=False",
+                    "powershell",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    f"Set-LocalUser -Name {_ps_literal(username)} "
+                    "-PasswordNeverExpires $true",
                 ],
                 "set password never expires",
             )
@@ -763,7 +775,8 @@ class UserAccountOperations:
     async def _run_command(self, cmd: list, description: str) -> Dict[str, Any]:
         """Run a shell command and return the result."""
         try:
-            self.logger.debug("Running command: %s", " ".join(cmd))
+            # Never the argv: `net user` carries the password.
+            self.logger.debug("Running command: %s (%s)", cmd[0], description)
             process = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,

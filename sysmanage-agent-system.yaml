@@ -179,3 +179,14 @@ collection:
 facts:
   osquery:
     enabled: false
+
+# Agent self-upgrade (Windows, macOS, OpenBSD, NetBSD)
+# ----------------------------------------------------
+# "Update agent" downloads the newest agent package from the SysManage agent
+# repository, checks it against its published SHA-256, and installs it.  An
+# air-gapped site can point this host at its own copy of that repository (the
+# same <channel>/latest.txt and <channel>/packages/<version>/ layout).  Only
+# this file can name the mirror: the server never can, so a compromised
+# server cannot make the agent install a package from a URL of its choosing.
+# agent_upgrade:
+#   repository_url: "https://mirror.example.com/sysmanage/agent"

@@ -148,3 +148,10 @@ netbsd:
 
   # Package repository priority
   prefer_binary_packages: true
+
+# Agent self-upgrade: "Update agent" installs the newest package from the
+# SysManage agent repository after checking its SHA-256.  An air-gapped site
+# can name its own copy of that repository here -- only here: the server
+# never can.
+# agent_upgrade:
+#   repository_url: "https://mirror.example.com/sysmanage/agent"

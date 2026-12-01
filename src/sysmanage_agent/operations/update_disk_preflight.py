@@ -32,6 +32,10 @@ MIN_FREE = 512 * MIB
 # A kernel's initramfs and image are 50-100 MB each, and the old ones stay
 # until autoremove.
 MIN_FREE_BOOT = 256 * MIB
+# A root that holds neither /usr nor /var (the BSD layout: a 1 GB root) only
+# takes a kernel or a syspatch; packages install under /usr/local.  t480,
+# 2026-12-01: 64 updates refused for a 280 MB-free root while /usr had 213 GB.
+MIN_FREE_SPLIT_ROOT = 128 * MIB
 _UNIX_PATHS = ("/", "/var", "/usr", "/usr/local")
 _KERNEL_PREFIXES = ("linux-image", "linux-modules", "kernel", "kernel-core")
 
@@ -43,11 +47,24 @@ def _has_kernel(packages: List[Dict[str, Any]]) -> bool:
     )
 
 
-def _paths(packages: List[Dict[str, Any]]) -> Dict[str, int]:
+def _root_need(device_of: Callable) -> int:
+    """What the root must have free: less when packages never land on it."""
+    try:
+        root = device_of("/")
+        others = {device_of(p) for p in ("/usr", "/var") if os.path.isdir(p)}
+    except OSError:
+        return MIN_FREE
+    return MIN_FREE_SPLIT_ROOT if others and root not in others else MIN_FREE
+
+
+def _paths(
+    packages: List[Dict[str, Any]], device_of: Optional[Callable] = None
+) -> Dict[str, int]:
     """``{path: free bytes needed}`` for this batch on this platform."""
     if os.name == "nt":
         return {os.environ.get("SystemDrive", "C:") + "\\": MIN_FREE}
     wanted = dict.fromkeys(_UNIX_PATHS, MIN_FREE)
+    wanted["/"] = _root_need(device_of or (lambda path: os.stat(path).st_dev))
     if _has_kernel(packages):
         wanted["/boot"] = MIN_FREE_BOOT
     return wanted
@@ -70,7 +87,7 @@ def shortage(
         return None
     device_of = device_of or (lambda path: os.stat(path).st_dev)
     seen = set()
-    for path, need in _paths(packages).items():
+    for path, need in _paths(packages, device_of).items():
         try:
             if not os.path.isdir(path):
                 continue

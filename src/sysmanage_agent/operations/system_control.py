@@ -8,7 +8,9 @@ Handles system control commands like shell execution, reboot, shutdown, and syst
 """
 
 import asyncio
+import functools
 import logging
+import os
 import platform
 import shlex
 import socket
@@ -20,6 +22,28 @@ from src.sysmanage_agent.collection.commercial_antivirus_collection import (
     CommercialAntivirusCollector,
 )
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
+
+# Flatpak: exit after answering; systemd restarts the unit (Restart=on-failure)
+# and its ExecStartPre updates the app first (2026-12-01).
+FLATPAK_APP = "org.sysmanage.Agent"
+FLATPAK_EXIT_CODE = 75  # EX_TEMPFAIL
+FLATPAK_EXIT_DELAY = 5.0
+
+
+def _shutdown_command(flag: str) -> str:
+    """``shutdown <flag> +1`` as this host can run it.
+
+    Was ``sudo shutdown`` everywhere: OpenBSD has no sudo (t480, 2026-12-01:
+    "/bin/sh: sudo: not found" when rebooted from the UI), an agent running
+    as root needs nothing, and a non-root BSD PATH has no /sbin.  The BSDs'
+    doas / sudoers rules grant /sbin/shutdown by that path."""
+    system = platform.system()
+    binary = "shutdown" if system == "Linux" else "/sbin/shutdown"
+    command = f"{binary} {flag} +1"
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid is not None and geteuid() == 0:
+        return command
+    return ("doas -n " if system == "OpenBSD" else "sudo ") + command
 
 
 class SystemControl:
@@ -243,8 +267,8 @@ class SystemControl:
                 # The agent runs as SYSTEM so no elevation needed
                 command = 'shutdown /r /t 60 /c "Reboot initiated by SysManage"'
             else:
-                # Linux/Unix: shutdown -r +1 (reboot in 1 minute)
-                command = "sudo shutdown -r +1"
+                # Unix: shutdown -r +1 (reboot in 1 minute)
+                command = _shutdown_command("-r")
 
             result = await self.execute_shell_command({"command": command})
 
@@ -267,8 +291,8 @@ class SystemControl:
                 # The agent runs as SYSTEM so no elevation needed
                 command = 'shutdown /s /t 60 /c "Shutdown initiated by SysManage"'
             else:
-                # Linux/Unix: shutdown -h +1 (halt in 1 minute)
-                command = "sudo shutdown -h +1"
+                # Unix: shutdown -h +1 (halt in 1 minute)
+                command = _shutdown_command("-h")
 
             result = await self.execute_shell_command({"command": command})
 
@@ -347,7 +371,7 @@ class SystemControl:
         )
         return await self.execute_shell_command({"command": command})
 
-    async def update_agent(self) -> Dict[str, Any]:
+    async def update_agent(self, parameters=None) -> Dict[str, Any]:
         """Update the sysmanage-agent package to the latest version."""
         try:
             system = platform.system().lower()
@@ -355,20 +379,9 @@ class SystemControl:
                 return await self._update_agent_linux()
             if system.startswith("freebsd"):
                 return await self._update_agent_freebsd()
-            if system == "windows":
-                return {
-                    "success": False,
-                    "error": _("Agent update not yet supported on Windows"),
-                }
-            if system == "darwin":
-                return {
-                    "success": False,
-                    "error": _("Agent update not yet supported on macOS"),
-                }
-            return {
-                "success": False,
-                "error": _("Unsupported platform: %s") % system,
-            }
+            # Windows, macOS, OpenBSD, NetBSD: from the agent repository
+            # (they refused outright until 2026-12-01).
+            return await self._update_agent_from_repository(parameters)
         except Exception as error:
             self.logger.error(_("Failed to update agent: %s"), error)
             return {"success": False, "error": str(error)}
@@ -405,6 +418,26 @@ class SystemControl:
 
     async def _update_agent_linux(self) -> Dict[str, Any]:
         """Update agent on Linux using the appropriate package manager."""
+        if os.environ.get("FLATPAK_ID") == FLATPAK_APP:
+            # The sandbox cannot update itself; its user unit runs
+            # ``flatpak update`` before every start (installer/flatpak), so
+            # the agent answers, then exits for systemd to restart it.
+            asyncio.get_running_loop().call_later(
+                FLATPAK_EXIT_DELAY, os._exit, FLATPAK_EXIT_CODE
+            )
+            return {
+                "success": True,
+                "result": _(
+                    "The agent restarts now; Flatpak updates it before it starts again"
+                ),
+            }
+        snap = os.environ.get("SNAP_NAME", "")
+        if snap.startswith("sysmanage-agent"):
+            # snapd does the refresh (and the restart); --no-wait returns
+            # before it stops this agent.
+            return await self._agent_update_command(
+                f"snap refresh --no-wait {shlex.quote(snap)}"
+            )
         distro_id, distro_id_like = self._detect_linux_distro()
         if distro_id is None:
             return {
@@ -425,12 +458,18 @@ class SystemControl:
             command = "sudo zypper --non-interactive update sysmanage-agent"
         elif distro_id == "alpine":
             command = "sudo apk update && sudo apk upgrade sysmanage-agent"
+        elif distro_id == "arch" or "arch" in distro_id_like.split():
+            # The AUR has no binary repository: built here (2026-12-01).
+            return await self._update_agent_from_repository(None, aur=True)
         else:
             return {
                 "success": False,
                 "error": _("Unsupported Linux distribution: %s") % distro_id,
             }
 
+        return await self._agent_update_command(command)
+
+    async def _agent_update_command(self, command: str) -> Dict[str, Any]:
         result = await self.execute_shell_command({"command": command})
         if result["success"]:
             return {
@@ -439,16 +478,56 @@ class SystemControl:
             }
         return result
 
-    async def _update_agent_freebsd(self) -> Dict[str, Any]:
-        """Update agent on FreeBSD using pkg."""
-        command = "sudo pkg update && sudo pkg upgrade -y sysmanage-agent"
-        result = await self.execute_shell_command({"command": command})
-        if result["success"]:
+    async def _update_agent_from_repository(
+        self, parameters, aur: bool = False
+    ) -> Dict[str, Any]:
+        """Download, verify and start installing the newest agent package;
+        the new agent reports its version when it is back up."""
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.core.version import get_agent_version
+        from src.sysmanage_agent.operations import agent_self_upgrade as upgrade
+
+        current = get_agent_version()
+        if current.endswith("-dev"):
+            # A package would not replace the checkout that is running.
+            return {
+                "success": False,
+                "error": _("This agent runs from a source checkout; update it there"),
+            }
+        # The mirror comes from this host's own config, never the command: a
+        # server that could name the URL could have every agent install its
+        # package as root (ROADMAP 28.6).  ``parameters`` is not read.
+        del parameters
+        config = getattr(self.agent_instance, "config", None)
+        local = {"repository_url": config.get("agent_upgrade.repository_url")}
+        try:
+            if aur:
+                job = functools.partial(upgrade.upgrade_from_aur, current)
+            else:
+                job = functools.partial(upgrade.upgrade, local, current)
+            outcome = await asyncio.get_running_loop().run_in_executor(None, job)
+        except (upgrade.UpgradeError, OSError) as error:
+            self.logger.error(_("Agent upgrade failed: %s"), error)
+            return {"success": False, "error": _("Agent upgrade failed: %s") % error}
+        if not outcome["started"]:
             return {
                 "success": True,
-                "result": _("Agent updated successfully"),
+                "result": _("The agent is already at the latest version (%s)")
+                % outcome["version"],
             }
-        return result
+        self.logger.info("Agent upgrade to %s started (%s)", outcome["version"],
+                         outcome["log"])  # fmt: skip
+        return {
+            "success": True,
+            "result": _("Agent upgrade to %s started; the agent restarts when it "
+                        "is installed") % outcome["version"],
+        }  # fmt: skip
+
+    async def _update_agent_freebsd(self) -> Dict[str, Any]:
+        """Update agent on FreeBSD using pkg."""
+        return await self._agent_update_command(
+            "sudo pkg update && sudo pkg upgrade -y sysmanage-agent"
+        )
 
     async def _send_antivirus_status_update(self, antivirus_status: Dict[str, Any]):
         """Send antivirus status update to server."""

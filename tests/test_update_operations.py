@@ -442,3 +442,17 @@ class TestFirmwareNamesAreCheckedByDevice:  # pylint: disable=protected-access
         kind, results = message
         assert kind == "update_apply_result"
         assert results["failed_packages"][0]["package_name"] == "-x"
+
+    def test_a_windows_update_is_checked_by_its_update_id(self):
+        """x13s, 2026-12-01: titles with parentheses were refused although the
+        update installs by its UpdateID."""
+        lenovo = {"package_name": "Lenovo System Driver Update (2.2.111.9)",
+                  "package_manager": "Windows Update",
+                  "bundle_id": "547d7192-340d-4822-8f3e-b7265d53e0b4"}  # fmt: skip
+        hostile = dict(lenovo, bundle_id='x" ; Remove-Item C:\\ ; "')
+        no_id = dict(lenovo, bundle_id=None)
+        packages = self.ops._validate_packages_from_list([lenovo, hostile, no_id])
+        kept, refused = self.ops._drop_unsafe_names(packages)
+        assert [p["bundle_id"] for p in kept] == [lenovo["bundle_id"]]
+        # A bad id, or a bare title with "(", is still refused.
+        assert len(refused) == 2

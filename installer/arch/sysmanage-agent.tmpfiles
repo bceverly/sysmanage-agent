@@ -1,0 +1,4 @@
+# The agent's database and logs (systemd-tmpfiles).
+d /var/lib/sysmanage-agent 0755 sysmanage-agent sysmanage-agent -
+d /var/log/sysmanage-agent 0755 sysmanage-agent sysmanage-agent -
+z /etc/sysmanage-agent.yaml 0640 root sysmanage-agent -

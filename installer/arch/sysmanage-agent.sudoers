@@ -1,0 +1,587 @@
+# SysManage Agent sudoers for Arch Linux (/etc/sudoers.d/sysmanage-agent, 0440).
+#
+# Derived from the openSUSE file (2026-12-01, when the AUR package first got
+# one): pacman replaces zypper and rpm.  Arch merges /usr/sbin into
+# /usr/bin, so the /usr/sbin paths below name the same programs.
+#
+# SysManage Agent Sudoers Configuration for openSUSE Leap / Tumbleweed / SLES
+# This file grants the sysmanage-agent user necessary privileges for system management
+# File location: /etc/sudoers.d/sysmanage-agent
+# Permissions: 0440 (enforced by package installer)
+
+# Allow non-interactive sudo.
+# (``Defaults:sysmanage-agent !requiretty`` was removed -- sudo 1.9.x
+# dropped the ``requiretty`` flag entirely; non-interactive sudo is
+# the default behavior now.)
+
+# Package Management (Zypper -- the native openSUSE/SLES package manager).
+#
+# Bare-binary grant: the repository_mirroring_engine's setup_install
+# plan runs ``zypper --non-interactive install …`` -- the
+# ``--non-interactive`` option sits BEFORE the ``install`` subcommand,
+# so a positional rule like ``/usr/bin/zypper install *`` (which
+# requires ``install`` to be the first argument) never matches and
+# sudo denies the command.  Granting the bare binary matches what the
+# engine's docstring assumes and what apt-get/dnf/pkg do here too.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/pacman *
+
+# Package Management (DNF/YUM) -- available as alternatives on Tumbleweed.
+# Bare-binary grant for the same positional-matching reason.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dnf *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/yum *
+
+# Firmware updates via fwupd (apply_fwupd_updates).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/fwupdmgr update *
+
+# Snap / Flatpak -- supported on openSUSE when installed.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/snap refresh *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/flatpak update -y *
+
+# Repository Management
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dnf config-manager *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/yum-config-manager *
+# sudo 1.9.x rejects wildcards inside command arguments (only
+# end-of-argument wildcards are accepted, and not inside path
+# components).  Bare commands; the agent's own code constrains paths.
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/sed, /usr/bin/sed
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/rm, /usr/bin/rm
+
+# Generic file deployment via ``sudo install`` (used by repository
+# mirror apply, agent config push, and any deploy_files step).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/install
+
+# Repository mirroring tools (Pro+ repository_mirroring_engine).
+# rsync is the snapshot + restore workhorse -- without it,
+# ``snapshot`` plans fail at the live-tree -> .snapshots/<id>/ copy
+# with sudo's "user not allowed to run" error.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/createrepo_c, /usr/sbin/createrepo
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/trickle
+# Memory containment for mirror syncs (repository_mirroring_engine).
+# zypper download / createrepo can parse the full upstream index into
+# RAM and OOM a small mirror host, taking the sysmanage-agent down with
+# it.  The engine wraps the sync in a transient systemd scope
+# (``systemd-run --scope -p MemoryMax=…``) so a runaway sync is
+# contained to a cgroup OOM instead of a machine-wide one.  Bare-binary
+# grant; the engine decides the argv and skips the wrap at run time
+# when this grant is absent, so older hosts simply run uncapped.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemd-run, /bin/systemd-run
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rsync
+
+# Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
+# bundles the staging tree with ``sudo xorriso`` and checksums it with
+# ``sudo sha256sum``.  Bare-binary grants; without them the run dies at
+# BUILDING_ISO with a sudo password prompt.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xorriso
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum
+# Optical-disc burn (build_iso_plan with a burn_device set): ``sudo
+# growisofs`` writes the ISO, ``sudo eject`` ejects the disc.  The
+# CVE/compliance snapshot fetch uses ``sudo curl``.  Bare-binary grants.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/growisofs
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/eject
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/curl
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mkdir, /bin/mkdir
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/find
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chmod, /bin/chmod
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chown, /bin/chown
+
+# Air-gap repository ingestion (Pro+ airgap_repository_engine).  The
+# repository ingestion orchestrator loop-mounts the transferred ISO
+# read-only, rsyncs the verified payload into the local mirror tree,
+# then unmounts.  Bare-binary grants, same philosophy as rsync above.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mount, /bin/mount
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/umount, /bin/umount
+# Backup storage mounts on systemd hosts: the agent's unit has a private
+# mount namespace (PrivateTmp/ProtectHome), so a plain mount(8) is invisible
+# to restate's job unit and the capture lands on the local disk.  systemd-mount
+# asks PID 1 to mount in the host's namespace instead.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemd-mount, /bin/systemd-mount
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemd-umount, /bin/systemd-umount
+
+# Systemd Service Management
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl start *, /bin/systemctl start *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl stop *, /bin/systemctl stop *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart *, /bin/systemctl restart *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl enable *, /bin/systemctl enable *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl disable *, /bin/systemctl disable *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl is-active *, /bin/systemctl is-active *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl daemon-reload, /bin/systemctl daemon-reload
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl start *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl stop *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl enable *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl disable *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl is-active *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl daemon-reload
+
+# Firewall Management (firewalld)
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/firewall-cmd *
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/firewall-cmd *
+
+# SELinux Management
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/setenforce *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/getenforce
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/semanage *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/setsebool *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/getsebool *
+
+# System Power Management
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/shutdown -r *
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/shutdown -h *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/shutdown -r *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/shutdown -h *
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/reboot
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/reboot
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/poweroff
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/poweroff
+
+# Certificate Management
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust extract
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust
+
+# Content Lifecycle Management (Phase 16/19) -- content-view publish, promote
+# and serving.  These three were MISSING, and their absence made the whole
+# feature non-functional on a real agent: every publish/promote/materialize
+# plan opens with ``sudo test -d`` and died on it, so content-view publish had
+# never once succeeded outside a harness that strips sudo.  Found by running
+# the flow end-to-end against a live agent on 2026-08-25.
+#
+#   test  -- existence guard at the head of every plan.  A pure predicate: it
+#            cannot write, execute or modify anything.  ``find`` is already
+#            granted and discloses strictly more.
+#   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
+#            atomic flip that repoints an environment at a version.
+#   nginx -- validating the generated serving config before reload.
+#
+# NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
+# execution and would defeat the bare-binary policy this file exists to
+# enforce; the apt index generation was rewritten to run unprivileged and be
+# placed with ``install`` instead.
+
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ln, /bin/ln
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/nginx, /usr/bin/nginx
+
+# Hardware health reads (Phase 23.1) -- READ-ONLY, exact argument forms.
+# An unprivileged agent cannot read drive health: the NVMe log needs the
+# admin ioctl, smartctl cannot open a disk, lvs cannot take LVM's lock, and
+# btrfs device stats / ipmitool need root -- every drive read "not judged"
+# (2026-10-16).  The agent runs these, and only these, through sudo -n.  Both
+# /usr/sbin and /usr/bin forms: distributions differ (and Fedora merged them).
+# smartctl: one exact form per disk node (sda-sdz, nvme0-nvme15).  sudoers
+# cannot wildcard part of an argument (sudo-rs rejects /dev/*), and a
+# whole-argument * would also allow -s / -t, which change drive settings.
+Cmnd_Alias SYSMANAGE_SMART_READ = /usr/sbin/smartctl -j -H -A /dev/sda, \
+    /usr/sbin/smartctl -j -H -A /dev/sdb, \
+    /usr/sbin/smartctl -j -H -A /dev/sdc, \
+    /usr/sbin/smartctl -j -H -A /dev/sdd, \
+    /usr/sbin/smartctl -j -H -A /dev/sde, \
+    /usr/sbin/smartctl -j -H -A /dev/sdf, \
+    /usr/sbin/smartctl -j -H -A /dev/sdg, \
+    /usr/sbin/smartctl -j -H -A /dev/sdh, \
+    /usr/sbin/smartctl -j -H -A /dev/sdi, \
+    /usr/sbin/smartctl -j -H -A /dev/sdj, \
+    /usr/sbin/smartctl -j -H -A /dev/sdk, \
+    /usr/sbin/smartctl -j -H -A /dev/sdl, \
+    /usr/sbin/smartctl -j -H -A /dev/sdm, \
+    /usr/sbin/smartctl -j -H -A /dev/sdn, \
+    /usr/sbin/smartctl -j -H -A /dev/sdo, \
+    /usr/sbin/smartctl -j -H -A /dev/sdp, \
+    /usr/sbin/smartctl -j -H -A /dev/sdq, \
+    /usr/sbin/smartctl -j -H -A /dev/sdr, \
+    /usr/sbin/smartctl -j -H -A /dev/sds, \
+    /usr/sbin/smartctl -j -H -A /dev/sdt, \
+    /usr/sbin/smartctl -j -H -A /dev/sdu, \
+    /usr/sbin/smartctl -j -H -A /dev/sdv, \
+    /usr/sbin/smartctl -j -H -A /dev/sdw, \
+    /usr/sbin/smartctl -j -H -A /dev/sdx, \
+    /usr/sbin/smartctl -j -H -A /dev/sdy, \
+    /usr/sbin/smartctl -j -H -A /dev/sdz, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme0, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme1, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme2, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme3, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme4, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme5, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme6, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme7, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme8, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme9, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme10, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme11, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme12, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme13, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme14, \
+    /usr/sbin/smartctl -j -H -A /dev/nvme15, \
+    /usr/bin/smartctl -j -H -A /dev/sda, \
+    /usr/bin/smartctl -j -H -A /dev/sdb, \
+    /usr/bin/smartctl -j -H -A /dev/sdc, \
+    /usr/bin/smartctl -j -H -A /dev/sdd, \
+    /usr/bin/smartctl -j -H -A /dev/sde, \
+    /usr/bin/smartctl -j -H -A /dev/sdf, \
+    /usr/bin/smartctl -j -H -A /dev/sdg, \
+    /usr/bin/smartctl -j -H -A /dev/sdh, \
+    /usr/bin/smartctl -j -H -A /dev/sdi, \
+    /usr/bin/smartctl -j -H -A /dev/sdj, \
+    /usr/bin/smartctl -j -H -A /dev/sdk, \
+    /usr/bin/smartctl -j -H -A /dev/sdl, \
+    /usr/bin/smartctl -j -H -A /dev/sdm, \
+    /usr/bin/smartctl -j -H -A /dev/sdn, \
+    /usr/bin/smartctl -j -H -A /dev/sdo, \
+    /usr/bin/smartctl -j -H -A /dev/sdp, \
+    /usr/bin/smartctl -j -H -A /dev/sdq, \
+    /usr/bin/smartctl -j -H -A /dev/sdr, \
+    /usr/bin/smartctl -j -H -A /dev/sds, \
+    /usr/bin/smartctl -j -H -A /dev/sdt, \
+    /usr/bin/smartctl -j -H -A /dev/sdu, \
+    /usr/bin/smartctl -j -H -A /dev/sdv, \
+    /usr/bin/smartctl -j -H -A /dev/sdw, \
+    /usr/bin/smartctl -j -H -A /dev/sdx, \
+    /usr/bin/smartctl -j -H -A /dev/sdy, \
+    /usr/bin/smartctl -j -H -A /dev/sdz, \
+    /usr/bin/smartctl -j -H -A /dev/nvme0, \
+    /usr/bin/smartctl -j -H -A /dev/nvme1, \
+    /usr/bin/smartctl -j -H -A /dev/nvme2, \
+    /usr/bin/smartctl -j -H -A /dev/nvme3, \
+    /usr/bin/smartctl -j -H -A /dev/nvme4, \
+    /usr/bin/smartctl -j -H -A /dev/nvme5, \
+    /usr/bin/smartctl -j -H -A /dev/nvme6, \
+    /usr/bin/smartctl -j -H -A /dev/nvme7, \
+    /usr/bin/smartctl -j -H -A /dev/nvme8, \
+    /usr/bin/smartctl -j -H -A /dev/nvme9, \
+    /usr/bin/smartctl -j -H -A /dev/nvme10, \
+    /usr/bin/smartctl -j -H -A /dev/nvme11, \
+    /usr/bin/smartctl -j -H -A /dev/nvme12, \
+    /usr/bin/smartctl -j -H -A /dev/nvme13, \
+    /usr/bin/smartctl -j -H -A /dev/nvme14, \
+    /usr/bin/smartctl -j -H -A /dev/nvme15
+sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_SMART_READ
+# smartctl through an NVMe-to-USB bridge (2026-11-15): smartctl matches a
+# bridge by USB ID, and an enclosure's ID is the drive maker's, so it guesses
+# ATA and the read fails (a Seagate One Touch on nas, a Realtek bridge).  The
+# agent tries these three bridge types once, only on USB-attached disks whose
+# plain read failed.  Same exact forms as above, read-only (-j -H -A); one
+# alias per bridge type, as sudo caps a list at 128 items.
+Cmnd_Alias SYSMANAGE_SMART_USB_REALTEK = /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sda, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdb, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdc, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdd, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sde, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdf, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdg, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdh, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdi, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdj, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdk, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdl, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdm, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdn, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdo, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdp, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdq, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdr, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sds, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdt, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdu, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdv, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdw, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdx, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdy, \
+    /usr/sbin/smartctl -d sntrealtek -j -H -A /dev/sdz, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sda, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdb, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdc, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdd, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sde, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdf, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdg, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdh, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdi, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdj, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdk, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdl, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdm, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdn, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdo, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdp, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdq, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdr, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sds, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdt, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdu, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdv, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdw, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdx, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdy, \
+    /usr/bin/smartctl -d sntrealtek -j -H -A /dev/sdz
+Cmnd_Alias SYSMANAGE_SMART_USB_JMICRON = /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sda, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdb, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdc, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdd, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sde, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdf, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdg, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdh, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdi, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdj, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdk, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdl, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdm, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdn, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdo, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdp, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdq, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdr, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sds, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdt, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdu, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdv, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdw, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdx, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdy, \
+    /usr/sbin/smartctl -d sntjmicron -j -H -A /dev/sdz, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sda, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdb, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdc, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdd, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sde, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdf, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdg, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdh, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdi, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdj, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdk, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdl, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdm, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdn, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdo, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdp, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdq, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdr, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sds, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdt, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdu, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdv, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdw, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdx, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdy, \
+    /usr/bin/smartctl -d sntjmicron -j -H -A /dev/sdz
+Cmnd_Alias SYSMANAGE_SMART_USB_ASMEDIA = /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sda, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdb, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdc, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdd, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sde, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdf, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdg, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdh, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdi, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdj, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdk, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdl, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdm, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdn, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdo, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdp, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdq, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdr, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sds, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdt, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdu, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdv, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdw, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdx, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdy, \
+    /usr/sbin/smartctl -d sntasmedia -j -H -A /dev/sdz, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sda, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdb, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdc, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdd, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sde, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdf, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdg, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdh, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdi, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdj, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdk, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdl, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdm, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdn, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdo, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdp, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdq, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdr, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sds, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdt, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdu, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdv, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdw, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdx, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdy, \
+    /usr/bin/smartctl -d sntasmedia -j -H -A /dev/sdz
+sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_SMART_USB_REALTEK, SYSMANAGE_SMART_USB_JMICRON, SYSMANAGE_SMART_USB_ASMEDIA
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/lvs --reportformat json -o lv_name\,vg_name\,segtype\,lv_health_status\,sync_percent\,raid_mismatch_count\,lv_attr
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/lvs --reportformat json -o lv_name\,vg_name\,segtype\,lv_health_status\,sync_percent\,raid_mismatch_count\,lv_attr
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs filesystem show *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs filesystem show *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs device stats *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs device stats *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ipmitool sdr elist
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ipmitool sel elist
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ipmitool sel time get
+
+# Antivirus deploy plan (server av_plan_builder): refresh the ClamAV signature
+# database once, before clamd first starts -- on these platforms installing
+# the package does not start the updater, and clamd will not run without a
+# database.  Exactly "freshclam" with NO arguments ("" = none allowed): an
+# argument such as --config-file could point it at an attacker's config.
+# (2026-10-17: the step was refused, "sudo: I'm sorry sysmanage-agent".)
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/freshclam ""
+
+# Hardware identity (Phase 23.2): the three root-only SMBIOS files under
+# /sys/class/dmi/id/ (mode 0400), read with cat -- exact paths, no wildcard,
+# so nothing else is readable.  Without these every packaged agent showed
+# "No machine identified" (2026-10-17).  Both cat paths: usrmerged and not.
+Cmnd_Alias SYSMANAGE_DMI_READ = /usr/bin/cat /sys/class/dmi/id/product_uuid, \
+    /usr/bin/cat /sys/class/dmi/id/product_serial, \
+    /usr/bin/cat /sys/class/dmi/id/board_serial, \
+    /bin/cat /sys/class/dmi/id/product_uuid, \
+    /bin/cat /sys/class/dmi/id/product_serial, \
+    /bin/cat /sys/class/dmi/id/board_serial
+sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_DMI_READ
+
+# Compliance evidence (server ROADMAP 24.4): the only root-only reads the
+# compliance checks need -- the EFFECTIVE sshd settings (sshd -T loads the
+# host keys), the loaded audit rules, and two root-only config files.  Exact
+# argument forms, no wildcard; both usrmerged and split paths.
+Cmnd_Alias SYSMANAGE_COMPLIANCE_READ = /usr/sbin/sshd -T, /sbin/sshd -T, \
+    /usr/sbin/auditctl -l, /sbin/auditctl -l, \
+    /usr/bin/cat /etc/audit/auditd.conf, /bin/cat /etc/audit/auditd.conf, \
+    /usr/bin/cat /etc/aide.conf, /bin/cat /etc/aide.conf
+sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_COMPLIANCE_READ
+
+# Backups with restate (server ROADMAP Phase 24).  The agent starts the fixed
+# restate-job@<policy>.<action> unit restate ships; the job file it runs was
+# validated by the agent and installed root-owned with ``install`` above.
+# ``--no-block`` comes before ``start``, so the ``start *`` rule does not
+# cover it (and sudo refuses a partial wildcard like ``restate-job@*``; this
+# grants nothing ``start *`` does not).  The seal rule lets a NAS's agent
+# snapshot its backup dataset.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl --no-block start *, /bin/systemctl --no-block start *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs snapshot *
+# The btrfs seal takes a read-only snapshot of the repository subvolume
+# (``btrfs subvolume snapshot -r <subvolume> <dir>/sysmanage-<run id>``); the
+# agent validates both paths before it asks.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume snapshot -r *, /usr/sbin/btrfs subvolume snapshot -r *, /sbin/btrfs subvolume snapshot -r *
+# "Prepare storage for this host" (started by an administrator from the
+# Backups page): the repository becomes its own ZFS dataset or btrfs
+# subvolume, exported to that one host only through an /etc/exports.d file
+# (installed with ``install``, then ``exportfs -ra``).  The agent builds every
+# argument from the policy it validated; ownership uses chown/chmod above.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs create *
+# restate-proxy (server ROADMAP 25.5): a storage host's prepare makes the
+# repository of a host that backs up through the proxy, which restate cannot
+# do from the host: ``restate init <repository>`` (a wildcard, as sudo-rs has
+# no regular expressions; the agent builds the path from the policy it
+# validated).  restate init only ever makes a new repository in an empty or
+# missing directory, and refuses anything else.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate init *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate init *
+# ZFS's create and mount run in the host's mount namespace (PID 1's): the
+# agent's unit (PrivateTmp/ProtectHome) has its own, and a dataset mounted
+# there alone left NFS exporting the empty directory beneath it.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs create *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs mount *
+# A moved host's old repository, removed once its keep date passes (server
+# ROADMAP 27.3): its own dataset is destroyed where it is mounted, in the
+# host's mount namespace.  The agent removes only a repository it served
+# itself for that policy; ``rm`` and ``chattr -a`` (append-only and
+# immutable flags, ``chattr -a -i -R``) are granted above and below.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs destroy -r *
+# Equip for backup: the install steps run in the host's mount namespace
+# (the agent's unit has its own, with /root read-only: add-apt-repository
+# failed writing /root/.launchpadlib).  The same commands as above, through
+# nsenter.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- pacman *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- dnf *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume create *, /usr/sbin/btrfs subvolume create *, /sbin/btrfs subvolume create *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/exportfs -ra
+# Then the repository directory is made append-only for the hosts with the
+# append-only flag (chattr +a), never the sticky bit: a Linux NFS client
+# with fs.protected_regular=2 refuses files it made in a sticky directory.
+# chattr -a first, as a flagged directory refuses chown/chmod.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chattr +a *, /bin/chattr +a *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chattr -a *, /bin/chattr -a *
+# Seal retention: after each seal the storage host removes its own seals
+# older than the target's "keep seals for" days, never the newest -- only
+# ``<dataset>@sysmanage-<run id>`` snapshots it listed itself (ZFS, recursive:
+# every host's child dataset was sealed too) or btrfs seals it recorded making.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs destroy -r *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume delete *, /usr/sbin/btrfs subvolume delete *, /sbin/btrfs subvolume delete *
+# The off-site cloud copy (server ROADMAP 27.3): the storage host sends each
+# dataset under its storage path to S3 itself.  ``zfs send`` of one snapshot
+# (``-i`` for an incremental), the copy's own ``@sysmanage-offsite-<time>``
+# snapshots destroyed once newer ones are uploaded, and the Community
+# restore's ``zfs receive -u`` into a NEW dataset (which it refuses to
+# replace).  Trailing wildcards, as sudo-rs has no regular expressions and
+# refuses a wildcard inside an argument (``*@sysmanage-offsite-*`` made the
+# whole file invalid); ``destroy *`` grants nothing ``destroy -r *`` above
+# does not.  The agent builds every argument from names it checked
+# (offsite_cloud/datasets.py).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs send *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs destroy *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs receive -u *
+
+# The antivirus memory floor (ClamAV): SysManage's own swap file, 1 to 8 GB,
+# at one of four exact paths.  Every allowed dd is spelled out in full: sudo-rs
+# (Ubuntu 26.04) allows no wildcard inside arguments, and a trailing one would
+# let a later of= through (dd honors the last).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dd bs=1048576 count=1024 if=/dev/zero of=/sysmanage.swap, /usr/bin/dd bs=1048576 count=2048 if=/dev/zero of=/sysmanage.swap, /usr/bin/dd bs=1048576 count=3072 if=/dev/zero of=/sysmanage.swap, /usr/bin/dd bs=1048576 count=4096 if=/dev/zero of=/sysmanage.swap, /usr/bin/dd bs=1048576 count=5120 if=/dev/zero of=/sysmanage.swap, /usr/bin/dd bs=1048576 count=6144 if=/dev/zero of=/sysmanage.swap, /usr/bin/dd bs=1048576 count=7168 if=/dev/zero of=/sysmanage.swap, /usr/bin/dd bs=1048576 count=8192 if=/dev/zero of=/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dd bs=1048576 count=1024 if=/dev/zero of=/var/sysmanage.swap, /usr/bin/dd bs=1048576 count=2048 if=/dev/zero of=/var/sysmanage.swap, /usr/bin/dd bs=1048576 count=3072 if=/dev/zero of=/var/sysmanage.swap, /usr/bin/dd bs=1048576 count=4096 if=/dev/zero of=/var/sysmanage.swap, /usr/bin/dd bs=1048576 count=5120 if=/dev/zero of=/var/sysmanage.swap, /usr/bin/dd bs=1048576 count=6144 if=/dev/zero of=/var/sysmanage.swap, /usr/bin/dd bs=1048576 count=7168 if=/dev/zero of=/var/sysmanage.swap, /usr/bin/dd bs=1048576 count=8192 if=/dev/zero of=/var/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dd bs=1048576 count=1024 if=/dev/zero of=/home/sysmanage.swap, /usr/bin/dd bs=1048576 count=2048 if=/dev/zero of=/home/sysmanage.swap, /usr/bin/dd bs=1048576 count=3072 if=/dev/zero of=/home/sysmanage.swap, /usr/bin/dd bs=1048576 count=4096 if=/dev/zero of=/home/sysmanage.swap, /usr/bin/dd bs=1048576 count=5120 if=/dev/zero of=/home/sysmanage.swap, /usr/bin/dd bs=1048576 count=6144 if=/dev/zero of=/home/sysmanage.swap, /usr/bin/dd bs=1048576 count=7168 if=/dev/zero of=/home/sysmanage.swap, /usr/bin/dd bs=1048576 count=8192 if=/dev/zero of=/home/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dd bs=1048576 count=1024 if=/dev/zero of=/usr/sysmanage.swap, /usr/bin/dd bs=1048576 count=2048 if=/dev/zero of=/usr/sysmanage.swap, /usr/bin/dd bs=1048576 count=3072 if=/dev/zero of=/usr/sysmanage.swap, /usr/bin/dd bs=1048576 count=4096 if=/dev/zero of=/usr/sysmanage.swap, /usr/bin/dd bs=1048576 count=5120 if=/dev/zero of=/usr/sysmanage.swap, /usr/bin/dd bs=1048576 count=6144 if=/dev/zero of=/usr/sysmanage.swap, /usr/bin/dd bs=1048576 count=7168 if=/dev/zero of=/usr/sysmanage.swap, /usr/bin/dd bs=1048576 count=8192 if=/dev/zero of=/usr/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/dd bs=1048576 count=1024 if=/dev/zero of=/sysmanage.swap, /bin/dd bs=1048576 count=2048 if=/dev/zero of=/sysmanage.swap, /bin/dd bs=1048576 count=3072 if=/dev/zero of=/sysmanage.swap, /bin/dd bs=1048576 count=4096 if=/dev/zero of=/sysmanage.swap, /bin/dd bs=1048576 count=5120 if=/dev/zero of=/sysmanage.swap, /bin/dd bs=1048576 count=6144 if=/dev/zero of=/sysmanage.swap, /bin/dd bs=1048576 count=7168 if=/dev/zero of=/sysmanage.swap, /bin/dd bs=1048576 count=8192 if=/dev/zero of=/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/dd bs=1048576 count=1024 if=/dev/zero of=/var/sysmanage.swap, /bin/dd bs=1048576 count=2048 if=/dev/zero of=/var/sysmanage.swap, /bin/dd bs=1048576 count=3072 if=/dev/zero of=/var/sysmanage.swap, /bin/dd bs=1048576 count=4096 if=/dev/zero of=/var/sysmanage.swap, /bin/dd bs=1048576 count=5120 if=/dev/zero of=/var/sysmanage.swap, /bin/dd bs=1048576 count=6144 if=/dev/zero of=/var/sysmanage.swap, /bin/dd bs=1048576 count=7168 if=/dev/zero of=/var/sysmanage.swap, /bin/dd bs=1048576 count=8192 if=/dev/zero of=/var/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/dd bs=1048576 count=1024 if=/dev/zero of=/home/sysmanage.swap, /bin/dd bs=1048576 count=2048 if=/dev/zero of=/home/sysmanage.swap, /bin/dd bs=1048576 count=3072 if=/dev/zero of=/home/sysmanage.swap, /bin/dd bs=1048576 count=4096 if=/dev/zero of=/home/sysmanage.swap, /bin/dd bs=1048576 count=5120 if=/dev/zero of=/home/sysmanage.swap, /bin/dd bs=1048576 count=6144 if=/dev/zero of=/home/sysmanage.swap, /bin/dd bs=1048576 count=7168 if=/dev/zero of=/home/sysmanage.swap, /bin/dd bs=1048576 count=8192 if=/dev/zero of=/home/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/dd bs=1048576 count=1024 if=/dev/zero of=/usr/sysmanage.swap, /bin/dd bs=1048576 count=2048 if=/dev/zero of=/usr/sysmanage.swap, /bin/dd bs=1048576 count=3072 if=/dev/zero of=/usr/sysmanage.swap, /bin/dd bs=1048576 count=4096 if=/dev/zero of=/usr/sysmanage.swap, /bin/dd bs=1048576 count=5120 if=/dev/zero of=/usr/sysmanage.swap, /bin/dd bs=1048576 count=6144 if=/dev/zero of=/usr/sysmanage.swap, /bin/dd bs=1048576 count=7168 if=/dev/zero of=/usr/sysmanage.swap, /bin/dd bs=1048576 count=8192 if=/dev/zero of=/usr/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/mkswap /sysmanage.swap, /usr/sbin/mkswap /var/sysmanage.swap, /usr/sbin/mkswap /home/sysmanage.swap, /usr/sbin/mkswap /usr/sysmanage.swap, /sbin/mkswap /sysmanage.swap, /sbin/mkswap /var/sysmanage.swap, /sbin/mkswap /home/sysmanage.swap, /sbin/mkswap /usr/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapon /sysmanage.swap, /usr/sbin/swapon /var/sysmanage.swap, /usr/sbin/swapon /home/sysmanage.swap, /usr/sbin/swapon /usr/sysmanage.swap, /sbin/swapon /sysmanage.swap, /sbin/swapon /var/sysmanage.swap, /sbin/swapon /home/sysmanage.swap, /sbin/swapon /usr/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapoff /sysmanage.swap, /usr/sbin/swapoff /var/sysmanage.swap, /usr/sbin/swapoff /home/sysmanage.swap, /usr/sbin/swapoff /usr/sysmanage.swap, /sbin/swapoff /sysmanage.swap, /sbin/swapoff /var/sysmanage.swap, /sbin/swapoff /home/sysmanage.swap, /sbin/swapoff /usr/sysmanage.swap
+
+# Malware scans' rootkit leg (2026-11-25): chkrootkit and rkhunter read what
+# only root can.  These exact arguments only -- nothing that updates their
+# databases or changes the host.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/chkrootkit -q, /usr/bin/chkrootkit -q
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/rkhunter --check --sk --rwo --nocolors, /usr/bin/rkhunter --check --sk --rwo --nocolors
+# Malware scans' ClamAV and YARA legs (2026-11-29): the read-only helper
+# (installer/common/malware-scan, root-owned) with one fixed word, its kind;
+# paths come on its standard input and it builds a scan-only command line,
+# so home directories and /root are scanned without a wildcard grant.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-malware-scan clamd, /usr/sbin/sysmanage-malware-scan clamscan, /usr/sbin/sysmanage-malware-scan feed-clamscan, /usr/sbin/sysmanage-malware-scan feed-yara
+
+# KVM child hosts and clones (Pro+ virtualization_engine, 2026-11-29).  The
+# KVM plans run their shell logic as this user and put ``sudo -n`` on each
+# root command -- there is still NO ``sh`` here.  Before this every KVM plan
+# step was ``sudo sh -c``, so no packaged agent could create, clone or enable
+# a KVM virtual machine.  virt-install, virsh and qemu-img are bare-binary
+# grants, the same policy as the mirroring tools (the engine decides the
+# argv); mv places a finished download; genisoimage / mkisofs / xorrisofs
+# build cloud-init seed discs (whichever the host has; xorriso is above); xz,
+# gunzip and bunzip2 unpack cloud images.  modprobe and usermod are exact
+# forms: the KVM module loaded with nested virtualization or unloaded, and
+# this account added to the libvirt and kvm groups.  Both /usr/bin and /bin
+# (and /usr/sbin and /sbin) forms: distributions differ.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/virt-install, /usr/bin/virsh, /usr/bin/qemu-img
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mv, /bin/mv
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/genisoimage, /usr/bin/mkisofs, /usr/bin/xorrisofs
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xz, /bin/xz, /usr/bin/gunzip, /bin/gunzip, /usr/bin/bunzip2, /bin/bunzip2
+Cmnd_Alias SYSMANAGE_KVM_MODULES = /usr/sbin/modprobe kvm_intel nested\=1, \
+    /usr/sbin/modprobe kvm_amd nested\=1, \
+    /usr/sbin/modprobe -r kvm_intel, \
+    /usr/sbin/modprobe -r kvm_amd, \
+    /usr/sbin/modprobe -r kvm, \
+    /sbin/modprobe kvm_intel nested\=1, \
+    /sbin/modprobe kvm_amd nested\=1, \
+    /sbin/modprobe -r kvm_intel, \
+    /sbin/modprobe -r kvm_amd, \
+    /sbin/modprobe -r kvm
+sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_KVM_MODULES
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG libvirt sysmanage-agent, /usr/sbin/usermod -aG kvm sysmanage-agent

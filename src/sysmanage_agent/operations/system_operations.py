@@ -84,9 +84,9 @@ class SystemOperations:  # pylint: disable=too-many-instance-attributes
         """Disable FIPS mode on this host (Phase 14.4)."""
         return await self.system_control.fips_change(parameters, enable=False)
 
-    async def update_agent(self) -> Dict[str, Any]:
+    async def update_agent(self, parameters=None) -> Dict[str, Any]:
         """Update the sysmanage-agent to the latest version."""
-        return await self.system_control.update_agent()
+        return await self.system_control.update_agent(parameters)
 
     # ========== Package Operations Delegation ==========
 

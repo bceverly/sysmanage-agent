@@ -130,6 +130,16 @@ class UpdateOperations:
         2026-10-19)."""
         if package.get("package_manager") == "fwupd":
             return package.get("device_id") or package.get("bundle_id")
+        if package.get("package_manager") == "Windows Update":
+            # Installed by UpdateID (a GUID) when there is one; its title
+            # "Lenovo System Driver Update (2.2.111.9)" is a label (x13s,
+            # 2026-12-01).  Without an id the title IS what is searched for,
+            # so it is checked as strictly as a name.
+            return (
+                package.get("update_id")
+                or package.get("bundle_id")
+                or (package.get("name"))
+            )
         return package.get("name")
 
     def _drop_unsafe_names(self, packages: list):

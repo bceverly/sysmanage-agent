@@ -60,3 +60,17 @@ def test_windows_registry_off_windows_is_none():
 
     if sys.platform != "win32":
         assert ver._from_windows_registry() is None
+
+
+def test_the_pattern_is_one_openbsd_accepts(monkeypatch):
+    """t480, 2026-12-01: OpenBSD's pkg_info reads -e as a regex, refused
+    "sysmanage-agent-[0-9]*" and the agent reported "unknown"."""
+    seen = []
+
+    def run(argv):
+        seen.append(argv)
+        return "inst:sysmanage-agent-helper-1.0\ninst:sysmanage-agent-3.15.0.28p0"
+
+    monkeypatch.setattr(ver, "_try_run", run)
+    assert ver._from_pkg_info() == "3.15.0.28p0"
+    assert "[" not in seen[0][-1]

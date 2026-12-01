@@ -48,6 +48,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+# Update the app before every start: "Update agent" in SysManage makes the
+# agent exit (status 75) so that this runs -- the sandbox cannot update itself.
+ExecStartPre=-/usr/bin/flatpak update --user -y --noninteractive org.sysmanage.Agent
 ExecStart=/usr/bin/flatpak run org.sysmanage.Agent
 Restart=on-failure
 RestartSec=10

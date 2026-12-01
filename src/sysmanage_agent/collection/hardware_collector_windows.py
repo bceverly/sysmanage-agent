@@ -11,9 +11,9 @@ import subprocess  # nosec B404
 from typing import Any, Dict, List
 
 from src.i18n import _
+from . import windows_cim
 from .hardware_collector_base import HardwareCollectorBase
 
-WMIC_CSV_FORMAT = "/format:csv"
 NONE_VALUE = "(none)"
 
 
@@ -43,18 +43,16 @@ class HardwareCollectorWindows(HardwareCollectorBase):
 
         cpu_info = {}
         try:
-            result = subprocess.run(
-                [
-                    "wmic",
-                    "cpu",
-                    "get",
-                    "Name,Manufacturer,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed",
-                    WMIC_CSV_FORMAT,
-                ],  # nosec B603, B607
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
+            result = windows_cim.query(
+                "cpu",
+                "Win32_Processor",
+                (
+                    "Name",
+                    "Manufacturer",
+                    "NumberOfCores",
+                    "NumberOfLogicalProcessors",
+                    "MaxClockSpeed",
+                ),
             )
             if result.returncode == 0:
                 lines = self._parse_wmic_csv_lines(result.stdout)
@@ -72,18 +70,8 @@ class HardwareCollectorWindows(HardwareCollectorBase):
 
         memory_info = {}
         try:
-            result = subprocess.run(
-                [
-                    "wmic",
-                    "computersystem",
-                    "get",
-                    "TotalPhysicalMemory",
-                    WMIC_CSV_FORMAT,
-                ],  # nosec B603, B607
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
+            result = windows_cim.query(
+                "computersystem", "Win32_ComputerSystem", ("TotalPhysicalMemory",)
             )
             if result.returncode == 0:
                 lines = [
@@ -106,18 +94,10 @@ class HardwareCollectorWindows(HardwareCollectorBase):
     def _collect_physical_disk_drives(self) -> List[Dict[str, Any]]:
         """Collect physical disk drive information from WMIC diskdrive."""
         devices = []
-        result = subprocess.run(
-            [
-                "wmic",
-                "diskdrive",
-                "get",
-                "Size,Model,DeviceID,InterfaceType",
-                WMIC_CSV_FORMAT,
-            ],  # nosec B603, B607
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
+        result = windows_cim.query(
+            "diskdrive",
+            "Win32_DiskDrive",
+            ("Size", "Model", "DeviceID", "InterfaceType"),
         )
         if result.returncode != 0:
             return devices
@@ -149,18 +129,10 @@ class HardwareCollectorWindows(HardwareCollectorBase):
     def _collect_logical_disk_drives(self) -> List[Dict[str, Any]]:
         """Collect logical disk drive information from WMIC logicaldisk."""
         devices = []
-        result = subprocess.run(
-            [
-                "wmic",
-                "logicaldisk",
-                "get",
-                "Size,FreeSpace,FileSystem,DeviceID,VolumeName",
-                WMIC_CSV_FORMAT,
-            ],  # nosec B603, B607
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
+        result = windows_cim.query(
+            "logicaldisk",
+            "Win32_LogicalDisk",
+            ("Size", "FreeSpace", "FileSystem", "DeviceID", "VolumeName"),
         )
         if result.returncode != 0:
             return devices

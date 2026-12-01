@@ -25,6 +25,9 @@ from src.i18n import _
 
 logger = logging.getLogger(__name__)
 
+# A large Chocolatey package (Visual Studio Build Tools) takes most of an hour.
+CHOCO_TIMEOUT = 3600
+
 WINDOWS_UPDATE_LABEL = "Windows Update"
 
 
@@ -203,7 +206,9 @@ class WindowsUpdateApplierMixin:
                     ["choco", "upgrade", package_name, "-y"],
                     capture_output=True,
                     text=True,
-                    timeout=300,
+                    # Five minutes killed visualstudio2022buildtools part-way
+                    # (x13s, 2026-12-01); winget gets 20, Windows Update 30.
+                    timeout=CHOCO_TIMEOUT,
                     check=False,
                 )
 

@@ -149,3 +149,10 @@ script_execution:
     # Require explicit approval for each script execution
     # If true, scripts will be queued for manual approval
     require_approval: false
+
+# Agent self-upgrade: "Update agent" installs the newest package from the
+# SysManage agent repository after checking its SHA-256.  An air-gapped site
+# can name its own copy of that repository here -- only here: the server
+# never can.
+# agent_upgrade:
+#   repository_url: "https://mirror.example.com/sysmanage/agent"
