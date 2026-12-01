@@ -407,6 +407,7 @@ class MessageProcessor:
             "run_query_pack": self.agent.run_query_pack,
             "run_malware_scan": self.agent.run_malware_scan,
             "resync_clock": self.agent.resync_clock,
+            "collect_compliance_evidence": self.agent.collect_compliance_evidence,
             "quarantine_file": self.agent.quarantine_file,
             "restore_file": self.agent.restore_file,
             # Phase 10.2: observability runs through apply_deployment_plan

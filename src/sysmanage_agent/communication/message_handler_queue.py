@@ -19,7 +19,8 @@ import asyncio
 import json
 import threading
 import time
-from typing import Any, Dict
+from datetime import datetime, timezone
+from typing import Any, Dict, List
 
 from src.database.models import Priority, QueueDirection
 from src.i18n import _
@@ -36,7 +37,32 @@ _RECOVERED_SINCE_START = threading.Event()
 # URGENT and run by the express lane as well; only add a command that is
 # quick and safe to run concurrently with any other.
 # list_nfs_peers (25.8) answers while a host holds its connection open.
-EXPRESS_COMMANDS = frozenset({"resync_clock", "check_backup_storage", "list_nfs_peers"})
+EXPRESS_COMMANDS = frozenset(
+    {
+        "resync_clock",
+        "check_backup_storage",
+        "list_nfs_peers",
+        # Run scan waits on it: never behind a long command (2026-11-30).
+        "collect_compliance_evidence",
+    }
+)
+
+
+# How many waiting commands the heartbeat names.
+ACTIVITY_WAITING_MAX = 20
+
+
+def _command_entry(message: Dict[str, Any], when) -> Dict[str, Any]:
+    """One command, as the heartbeat's activity names it."""
+    data = message.get("data") if isinstance(message, dict) else None
+    data = data if isinstance(data, dict) else {}
+    if when is not None and getattr(when, "tzinfo", None) is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return {
+        "command_type": str(data.get("command_type") or "unknown")[:64],
+        "command_id": str(message.get("message_id") or "")[:64],
+        "started_at": when.isoformat() if when is not None else None,
+    }
 
 
 def is_express(message: Dict[str, Any]) -> bool:
@@ -245,6 +271,7 @@ class MessageHandlerQueueMixin:
             )
             return  # Already processed or failed to mark
 
+        running = self._running_commands()
         try:
             # Deserialize message data
             message_data = self.queue_manager.deserialize_message_data(message)
@@ -253,6 +280,9 @@ class MessageHandlerQueueMixin:
                 "Processing queued inbound command: %s (queue_id: %s)",
                 message_data.get("data", {}).get("command_type", "unknown"),
                 message.message_id,
+            )
+            running[message.message_id] = _command_entry(
+                message_data, datetime.now(timezone.utc)
             )
 
             # Process the command
@@ -274,6 +304,44 @@ class MessageHandlerQueueMixin:
                 message.message_id,
                 error,
             )
+        finally:
+            running.pop(message.message_id, None)
+
+    def _running_commands(self) -> Dict[str, Dict[str, Any]]:
+        """The commands being run now, by queue id (the main lane's one, and
+        any express command beside it)."""
+        if not hasattr(self, "_activity_running"):
+            self._activity_running: Dict[str, Dict[str, Any]] = {}
+        return self._activity_running
+
+    def activity(self) -> Dict[str, Any]:
+        """What the agent is doing for the server, for the heartbeat: the
+        command it is running and the ones waiting behind it.  Commands run
+        one at a time, so an update can wait behind a malware scan; the
+        server shows that rather than leaving the update looking stuck
+        (2026-11-30).  Never raises."""
+        running = sorted(
+            self._running_commands().values(), key=lambda e: e.get("started_at") or ""
+        )
+        main = [e for e in running if e.get("command_type") not in EXPRESS_COMMANDS]
+        waiting: List[Dict[str, Any]] = []
+        try:
+            pending = self.queue_manager.dequeue_messages(
+                direction=QueueDirection.INBOUND,
+                limit=ACTIVITY_WAITING_MAX,
+                priority_order=True,
+            )
+            for message in pending:
+                data = self.queue_manager.deserialize_message_data(message)
+                entry = _command_entry(data, getattr(message, "created_at", None))
+                entry["queued_at"] = entry.pop("started_at")
+                waiting.append(entry)
+        except Exception:  # pylint: disable=broad-except
+            waiting = []
+        return {
+            "running": (main or running or [None])[0],
+            "waiting": waiting,
+        }
 
     async def send_message_direct(self, message: Dict[str, Any]) -> bool:
         """

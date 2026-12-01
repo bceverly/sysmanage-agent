@@ -1329,7 +1329,9 @@ installer-pkg:
 		'	<key>EnvironmentVariables</key>' \
 		'	<dict>' \
 		'		<key>PATH</key>' \
-		'		<string>/opt/sysmanage-agent/venv/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>' \
+		'		<string>/opt/sysmanage-agent/venv/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/sbin:/opt/homebrew/bin:/opt/homebrew/sbin</string>' \
+		'		<key>HOME</key>' \
+		'		<string>/var/root</string>' \
 		'	</dict>' \
 		'</dict>' \
 		'</plist>'; \

@@ -46,10 +46,12 @@ def test_restate_lives_under_programdata_on_windows():
     assert restate_paths.root("Windows", ENV) == "C:\\ProgramData\\restate"
     base = restate_paths.root("Windows", ENV)
     assert restate_paths.etc("jobs.d", base) == "C:\\ProgramData\\restate\\jobs.d"
-    assert restate_paths.etc("jobs.d") == "/etc/restate/jobs.d"  # this host: Unix
+    unix = restate_paths.UNIX_ROOT
+    assert restate_paths.etc("jobs.d", unix) == "/etc/restate/jobs.d"
     assert win.state_dir(ENV) == "C:\\ProgramData\\sysmanage-agent"
 
 
+@pytest.mark.skipif(platform.system() == "Windows", reason="Unix paths, Unix host")
 def test_unix_paths_are_unchanged():
     assert contract.JOBS_DIR == "/etc/restate/jobs.d"
     assert (

@@ -87,6 +87,7 @@ def test_a_stopped_windows_time_service_is_started_first():
     )
     assert result["success"] is True
     assert calls == [
+        ["sc", "config", "w32time", "start=", "delayed-auto"],
         ["net", "start", "w32time"],
         ["w32tm", "/config", "/update"],
         ["w32tm", "/resync", "/force"],

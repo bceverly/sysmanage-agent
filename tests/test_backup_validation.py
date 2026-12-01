@@ -11,6 +11,8 @@ the server sends is hostile until proven otherwise.
 import pytest
 
 from src.sysmanage_agent.backup import job_builder as builder
+from src.sysmanage_agent.backup import restate_contract as contract
+from src.sysmanage_agent.backup import restate_paths
 from src.sysmanage_agent.backup import job_validation as v
 
 PID = "3f2a0000-0000-4000-8000-0000000000c1"
@@ -317,7 +319,7 @@ def test_the_agent_fills_the_keys_it_controls():
     capture = jobs["capture"]
     assert capture["command"] == "capture"
     assert capture["repository"] == "/mnt/sysmanage-backup/nas-1a2b3c4d"
-    assert capture["encrypt_to"] == f"/etc/restate/keys/{PID}.asc"
+    assert capture["encrypt_to"] == f"{contract.KEYS_DIR}/{PID}.asc"
     assert capture["result"] == f"/var/lib/a/backup/{PID}.capture.result.json"
     assert capture["progress"] == f"/var/lib/a/backup/{PID}.capture.progress.ndjson"
     assert capture["report_group"] == "sysmanage-agent"
@@ -489,7 +491,7 @@ def test_path_rules_become_a_rules_file_and_never_job_keys():
         assert jobs[action]["rules"] == [builder.rules_path(PID)]
         assert "keep_paths" not in jobs[action] and "skip_paths" not in jobs[action]
     assert "rules" not in jobs["snapshots"]
-    assert builder.rules_path(PID).startswith("/etc/restate/")
+    assert builder.rules_path(PID).startswith(restate_paths.ROOT)
 
 
 def test_no_path_rules_means_no_rules_file():

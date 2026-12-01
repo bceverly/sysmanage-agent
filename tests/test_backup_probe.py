@@ -67,7 +67,7 @@ def test_freebsd_finds_restate_off_the_rc_path(monkeypatch):
     # FreeBSD's rc PATH has no /usr/local/sbin, where restate installs.
     monkeypatch.setattr(probe, "features", lambda e, ask=None: GOOD)
     found = "/usr/local/sbin/restate"
-    assert probe.locate(lambda _n: None, lambda p: p == found) == found
+    assert probe.locate(lambda _n: None, lambda p: p == found, "FreeBSD") == found
     assert _reason(found=None, system="FreeBSD", fallback=found) is None
     assert _reason(found=None, system="FreeBSD") == probe.REASON_MISSING_TOOL
 
@@ -160,10 +160,11 @@ def test_names_and_paths():
     pid = "3f2a0000-0000-4000-8000-0000000000c1"
     assert contract.job_name(pid, "capture") == f"{pid}.capture"
     assert (
-        contract.job_path(pid, "capture") == f"/etc/restate/jobs.d/{pid}.capture.conf"
+        contract.job_path(pid, "capture") == f"{contract.JOBS_DIR}/{pid}.capture.conf"
     )
     assert contract.unit_name(pid, "prune") == f"restate-job@{pid}.prune.service"
-    assert contract.key_path(pid) == f"/etc/restate/keys/{pid}.asc"
+    # This host's restate directory: /etc/restate, or %ProgramData% on Windows CI.
+    assert contract.key_path(pid) == f"{contract.KEYS_DIR}/{pid}.asc"
 
 
 def test_unit_installed_checks_every_unit_dir():

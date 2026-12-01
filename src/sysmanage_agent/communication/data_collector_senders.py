@@ -511,15 +511,24 @@ class DataCollectorSendersMixin:
         server re-scans the host when fresh evidence arrives.  Nothing is
         sent on an OS this agent does not collect it for yet.
         """
+        await self.send_compliance_evidence()
+
+    async def send_compliance_evidence(self) -> str:
+        """Collect and send the evidence; what happened: ``sent``,
+        ``not_sent``, ``not_collected`` (an OS nothing is collected for) or
+        ``not_approved``.  The server's ``collect_compliance_evidence`` calls
+        this, under send_on_change.forced(), so Run scan judges it fresh."""
         host_approval = self.agent.registration_manager.get_host_approval_from_db()
         if not host_approval:
             self.logger.warning(_("Cannot send compliance evidence: no host approval"))
-            return
+            return "not_approved"
         # sshd -T / auditctl / systemctl are subprocesses; off the event loop.
         payload = await asyncio.to_thread(collect_compliance_evidence)
         if payload is None:
-            return
+            return "not_collected"
         payload["host_id"] = str(host_approval.host_id)
         message = self.agent.create_message("compliance_evidence_update", payload)
         if not await self.agent.send_message(message):
             self.logger.warning(_("Failed to send compliance evidence"))
+            return "not_sent"
+        return "sent"

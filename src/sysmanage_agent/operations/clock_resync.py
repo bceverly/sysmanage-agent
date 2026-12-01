@@ -15,8 +15,8 @@ host runs, then reports the service's state afterwards:
                       NetBSD ship it), else restart ntpd (which steps a large
                       offset at start) -- always leaving ntpd running
 * OpenNTPD .......... ``rdate -ncv <server>`` (OpenBSD base)
-* Windows Time ...... start the service when it is stopped (the S0 laptop),
-                      then ``w32tm /resync /force``
+* Windows Time ...... set it to start automatically, start it when it is
+                      stopped (the S0 laptop), then ``w32tm /resync /force``
 * macOS ............. ``sntp -sS <server>``
 * no time service ... the first of sntp / ntpdate / rdate that exists
 
@@ -126,6 +126,9 @@ def plan(  # pylint: disable=too-many-return-statements,too-many-arguments
         return [(["rdate", "-ncv", server], True)]
     if service == ts.W32TIME:
         return [
+            # Kept running from now on: on demand start it had stopped on
+            # x13s, and the clock ran four minutes fast (2026-11-30).
+            (["sc", "config", "w32time", "start=", "delayed-auto"], False),
             # Fails harmlessly when it is already running (2182).
             (["net", "start", "w32time"], False),
             # A just-started service has no time data until it re-reads its

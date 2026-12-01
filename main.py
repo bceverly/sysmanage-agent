@@ -50,6 +50,7 @@ from src.sysmanage_agent.communication.transport_fallback import (
 )
 from src.sysmanage_agent.core import backoff
 from src.sysmanage_agent.core.logging_digest import config_digest
+from src.sysmanage_agent.core.process_env import ensure_home
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
 from src.sysmanage_agent.diagnostics.diagnostic_collector import DiagnosticCollector
 from src.sysmanage_agent.operations.child_host_ops_stub import ChildHostOperations
@@ -953,6 +954,8 @@ class SysManageAgent(
 
 
 if __name__ == "__main__":
+    # launchd gives no HOME, and brew will not run without one.
+    ensure_home()
     # Check for config file in standard locations
     # Priority: 1) Environment variable, 2) Platform-specific system location, 3) Current directory
     config_path = os.getenv("SYSMANAGE_CONFIG")  # pylint: disable=invalid-name

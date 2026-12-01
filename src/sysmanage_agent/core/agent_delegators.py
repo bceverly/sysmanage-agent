@@ -403,6 +403,15 @@ class MiscDelegator:
         Blocking commands, so off the event loop."""
         return await asyncio.to_thread(clock_resync.resync, parameters)
 
+    async def collect_compliance_evidence(
+        self, _parameters: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Send the compliance evidence now, so the server's Run scan judges
+        the host as it is (forced past send-on-change, as every
+        server-requested command is)."""
+        outcome = await self.data_collector.send_compliance_evidence()
+        return {"success": outcome in ("sent", "not_collected"), "evidence": outcome}
+
     async def ensure_swap(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Add SysManage's swap file for the antivirus memory floor, then
         report the hardware again so the server sees the new swap at once."""

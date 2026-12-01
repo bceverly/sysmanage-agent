@@ -210,6 +210,9 @@ class MessageHandler(MessageHandlerQueueMixin):
             "enabled_shells": self.agent.config.get_allowed_shells(),
             "agent_version": get_agent_version(),
         }
+        # What it is running for the server and what waits behind it: an
+        # update queued behind a long scan shows as waiting, not stuck.
+        payload["activity"] = self.activity()
         public_ip = public_ip_fetcher.get()
         if public_ip:
             payload["public_ip"] = public_ip
