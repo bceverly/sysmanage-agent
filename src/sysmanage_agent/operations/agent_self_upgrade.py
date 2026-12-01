@@ -102,6 +102,8 @@ def _fetch(url: str, limit: int) -> bytes:
     # (proven on t480 and netbsd, 2026-12-01).
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
+        # The URL is https:// or a host-config mirror checked by _URL; never file://.
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310
             data = response.read(limit + 1)
     except urllib.error.URLError as error:
@@ -261,10 +263,14 @@ def aur_latest(fetch=_fetch) -> str:
 
 
 def _unpack(archive: str, into: str) -> str:
-    """The snapshot's PKGBUILD directory; nothing may land outside ``into``."""
+    """The snapshot's PKGBUILD directory; nothing may land outside ``into``.
+
+    Each member is checked, then written by hand -- never ``extractall``:
+    only plain files and directories, each resolved inside ``into``."""
     root = os.path.realpath(into)
     with tarfile.open(archive, "r:gz") as tar:
-        for member in tar.getmembers():
+        members = tar.getmembers()
+        for member in members:
             target = os.path.realpath(os.path.join(root, member.name))
             if not target.startswith(root + os.sep) or not (
                 member.isfile() or member.isdir()
@@ -272,7 +278,16 @@ def _unpack(archive: str, into: str) -> str:
                 raise UpgradeError(
                     f"unexpected entry in the AUR snapshot: {member.name}"
                 )
-        tar.extractall(root)  # nosec B202 - every member checked above
+        for member in members:
+            target = os.path.realpath(os.path.join(root, member.name))
+            if member.isdir():
+                os.makedirs(target, mode=0o755, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
+            source = tar.extractfile(member)
+            with source, open(target, "wb") as handle:
+                handle.write(source.read())
+            os.chmod(target, 0o755 if member.mode & 0o111 else 0o644)
     folder = os.path.join(root, "sysmanage-agent")
     if not os.path.isfile(os.path.join(folder, "PKGBUILD")):
         raise UpgradeError("the AUR snapshot has no PKGBUILD")

@@ -124,3 +124,30 @@ def test_an_app_update_is_never_an_os_upgrade(monkeypatch):
     assert (
         big["package_manager"] == "macos-upgrade" and big["current_version"] == "15.6.1"
     )
+
+
+def test_macos_updates_say_they_restart_and_safari_does_not(monkeypatch):
+    """macbookair, 2026-12-01: macOS 15.8.3 and 27.2.1 were stored as needing
+    no restart -- the agent sent ``requires_restart``, the server reads
+    ``requires_reboot``.  macOS itself always restarts to update."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.collection.update_detection_macos import (
+        MacOSUpdateDetector,
+    )
+
+    detector = MacOSUpdateDetector()
+    monkeypatch.setattr(detector, "_collect_current_macos_version", lambda: "15.6.1")
+    monkeypatch.setattr(detector, "_is_macos_major_upgrade", lambda t, v: False)
+    monkeypatch.setattr(
+        MacOSUpdateDetector, "_installed_app_version", staticmethod(lambda t: "18.6")
+    )
+    point = detector._process_softwareupdate_entry(  # pylint: disable=protected-access
+        "macOS Sequoia 15.8.3-24G400",
+        "Title: macOS Sequoia 15.8.3, Version: 15.8.3, Size: 1KiB, Recommended: YES,",
+    )
+    assert point["requires_reboot"] is True
+    safari = detector._process_softwareupdate_entry(  # pylint: disable=protected-access
+        "Safari27.2SequoiaAuto-27.2",
+        "Title: Safari, Version: 27.2, Size: 238722KiB, Recommended: YES,",
+    )
+    assert safari["requires_reboot"] is False

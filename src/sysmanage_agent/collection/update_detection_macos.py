@@ -339,6 +339,9 @@ class MacOSUpdateDetector(MacOSApplyMixin, UpdateDetectorBase):
             and not is_major_upgrade,
             "is_recommended": details["is_recommended"],
             "requires_restart": details["requires_restart"],
+            # What the server reads (2026-12-01: it showed no restart for
+            # macOS 15.8.3).  macOS itself always restarts to update.
+            "requires_reboot": bool(details["requires_restart"] or is_os),
         }
 
     def _detect_macos_app_store_updates(self):
