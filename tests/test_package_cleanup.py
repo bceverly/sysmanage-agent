@@ -166,7 +166,11 @@ def test_apply_reports_a_broken_boot_path():
     assert result["status"] == "boot_path_broken"
 
 
-def test_unsupported_without_apt():
-    with patch.object(pc.shutil, "which", return_value=None):
+def test_unsupported_without_a_package_manager_that_cleans_up():
+    # No apt and no other backend (Alpine): every OS, so the runner's own
+    # package manager (Homebrew on macOS, DISM on Windows) never answers.
+    with patch.object(pc.shutil, "which", return_value=None), patch.object(
+        pc.backends, "detect", return_value=None
+    ):
         result = asyncio.run(pc.PackageCleanup(None).execute({"mode": "plan"}))
     assert result["status"] == "unsupported"

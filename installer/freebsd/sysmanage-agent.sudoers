@@ -199,6 +199,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create [A-Za-z0-9_.:/-]+/cloud-ph
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^send( -i [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z)? [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z$
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^destroy [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z$
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^receive -u [A-Za-z0-9_.:/-]+$
+# A restore onto a pool created again (its parents are gone): exactly
+# ``zfs create -p <dataset>`` -- creates, never destroys or changes one.
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create -p [A-Za-z0-9_.:/-]+$
 
 # The antivirus memory floor (ClamAV): SysManage's own swap file at one of
 # four exact paths, through memory disk md99 (fstab: md99 none swap

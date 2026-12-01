@@ -85,8 +85,10 @@ def test_freebsd_sudoers_regex_accepts_exactly_the_planned_command():
     patterns = [
         rx
         for rx in patterns
-        if rx.startswith(("^create", "^set")) and "cloud-photos" not in rx
-    ]  # 24.12's own rule: test_cloud_backup
+        if rx.startswith(("^create", "^set"))
+        and "cloud-photos" not in rx
+        and not rx.startswith("^create -p ")
+    ]  # 24.12's own rule: test_cloud_backup; the cloud restore's parents below
     assert len(patterns) == 2
     for steps in (_plan("FreeBSD", "zfs", {MOUNT: "tank/backups"}),
                   _plan("FreeBSD", "zfs", {REPO: "tank/backups/t14-1"})):  # fmt: skip
@@ -235,3 +237,14 @@ def test_linux_sudoers_let_prepare_set_the_append_only_flag(flavor):
     for flag in ("+a", "-a"):
         assert f"/usr/bin/chattr {flag} *" in rules
     assert not any(argv[1:2] == ["1770"] for argv in PROTECT)
+
+
+def test_freebsd_lets_a_cloud_restore_create_only_parents():
+    # Pool-dies drill (2026-12-01): exactly ``zfs create -p <dataset>``.
+    with open(SUDOERS, encoding="utf-8") as handle:
+        rules = handle.read()
+    (rule,) = re.findall(r"/sbin/zfs (\^create -p \S+\$)$", rules, re.M)
+    assert re.fullmatch(rule, "create -p tank/backups")
+    for line in ("create -p tank/a; rm -rf /", "create -o mountpoint=/ tank/x",
+                 "destroy -r tank", "create -p -o mountpoint=/etc tank/x"):  # fmt: skip
+        assert not re.fullmatch(rule, line), line

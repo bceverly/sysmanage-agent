@@ -79,6 +79,13 @@ class FakeZfs:
                 name, snap = target.split("@")
                 self.snapshots.setdefault(name, set()).add(snap)
             return ""
+        if argv[:3] == ["zfs", "create", "-p"]:
+            parts = argv[3].split("/")
+            for i in range(1, len(parts) + 1):
+                self.filesystems.setdefault(
+                    "/".join(parts[:i]), "/" + "/".join(parts[:i])
+                )
+            return ""
         if argv[:2] == ["zfs", "destroy"]:
             name, snap = argv[2].split("@")
             self.snapshots[name].discard(snap)
@@ -326,6 +333,49 @@ def test_a_restore_never_writes_over_an_existing_dataset(tmp_path):
     result = Restore(_restore_job(first["streams"], "tank/backups"), KEY, directory, zfs,
                      client).run()  # fmt: skip
     assert result["status"] == "failed" and "already exists" in result["errors"][0]
+
+
+def test_a_restore_onto_a_pool_created_again_makes_its_parents(tmp_path):
+    # Pool-dies drill (2026-12-01): ``tank/backups/restate`` restored under
+    # its old name onto a new, empty ``tank`` -- zfs receive refuses a
+    # dataset without its parent, so the parents come first.
+    zfs, client = FakeZfs(), FakeS3()
+    first = _upload(tmp_path, zfs, client, storage_path=WEB, storage_class="STANDARD")
+    zfs.filesystems = {"tank": "/tank"}
+    directory = runfiles.ensure(str(tmp_path / "restore"))
+    result = Restore(_restore_job(first["streams"], "tank/backups/restate"), KEY,
+                     directory, zfs, client).run()  # fmt: skip
+    assert result["status"] == "ok", result
+    assert (["zfs", "create", "-p", "tank/backups"], True) in zfs.commands
+    assert ["zfs", "create", "-p", "tank/backups/restate"] not in [
+        c for c, _ in zfs.commands
+    ]
+
+
+def test_a_refused_receive_says_why_not_broken_pipe(tmp_path):
+    zfs, client = FakeZfs(), FakeS3()
+    first = _upload(tmp_path, zfs, client, storage_path=WEB, storage_class="STANDARD")
+
+    def refusing(argv):
+        zfs.commands.append((list(argv), True))
+        proc = FakeProc(
+            code=1, err=b"cannot receive new filesystem stream: out of space"
+        )
+
+        def closed(_data):
+            raise BrokenPipeError(32, "Broken pipe")
+
+        proc.stdin.write = closed
+        return proc
+
+    zfs.stream_in = refusing
+    directory = runfiles.ensure(str(tmp_path / "restore"))
+    result = Restore(_restore_job(first["streams"]), KEY, directory, zfs, client).run()
+    assert result["status"] == "failed"
+    assert (
+        "out of space" in result["errors"][0]
+        and "Broken pipe" not in result["errors"][0]
+    )
 
 
 def test_a_part_changed_in_the_bucket_is_refused(tmp_path):

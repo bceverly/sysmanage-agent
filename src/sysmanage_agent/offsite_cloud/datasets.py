@@ -159,3 +159,16 @@ def destroy(dataset: str, snapshot: str) -> List[str]:
 
 def receive(dataset: str) -> List[str]:
     return ["zfs", "receive", "-u", valid_dataset(dataset)]
+
+
+def parent(dataset: str) -> Optional[str]:
+    """``tank/backups`` for ``tank/backups/restate``; None for a pool's root."""
+    head, _sep, _tail = valid_dataset(dataset).rpartition("/")
+    return head or None
+
+
+def create_parents(dataset: str) -> List[str]:
+    """``zfs receive`` refuses a dataset whose parent is missing -- as every
+    parent is on a pool created again after it was lost (pool-dies drill,
+    2026-12-01: ``tank/backups/restate`` onto a new ``tank``)."""
+    return ["zfs", "create", "-p", valid_dataset(dataset)]

@@ -115,8 +115,17 @@ class Restore:  # pylint: disable=too-many-instance-attributes
             self.sleep(int(self.job.get("poll_seconds") or POLL_SECONDS))
 
     def _exists(self) -> bool:
-        found = ds.filesystems(self.zfs.run(ds.list_filesystems(), privileged=False))
-        return self.target in found
+        return self.target in self._filesystems()
+
+    def _filesystems(self) -> Dict[str, str]:
+        return ds.filesystems(self.zfs.run(ds.list_filesystems(), privileged=False))
+
+    def _make_parents(self) -> None:
+        """A restore under the dataset's old name onto a pool created again
+        has no parents yet: create them (never the dataset itself)."""
+        above = ds.parent(self.target)
+        if above and above not in self._filesystems():
+            self.zfs.run(ds.create_parents(above))
 
     def _receive_stream(self, stream: Dict[str, Any], spool: str) -> None:
         proc = self.zfs.stream_in(ds.receive(self.target))
@@ -135,16 +144,20 @@ class Restore:  # pylint: disable=too-many-instance-attributes
                 )
         except BaseException as error:  # stop zfs receive, which then discards
             failure = error
-            raise
-        finally:
-            try:
-                proc.stdin.close()
-            except BrokenPipeError:
-                pass
-            err = proc.stderr.read().decode("utf-8", "replace").strip()
-            code = proc.wait()
-            if failure is None and code != 0:
-                raise ZfsError(f"zfs receive: {err or code}")
+        try:
+            proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        err = proc.stderr.read().decode("utf-8", "replace").strip()
+        code = proc.wait()
+        if isinstance(failure, BrokenPipeError) and code != 0:
+            # zfs receive stopped reading: its own message is the reason,
+            # never "Broken pipe" (pool-dies drill, 2026-12-01).
+            raise ZfsError(f"zfs receive: {err or code}") from failure
+        if failure is not None:
+            raise failure
+        if code != 0:
+            raise ZfsError(f"zfs receive: {err or code}")
 
     def _fetch(self, part: Dict[str, Any], spool: str) -> None:
         digest = hashlib.sha256()
@@ -170,6 +183,7 @@ class Restore:  # pylint: disable=too-many-instance-attributes
                     f"{self.target} already exists; restore into a new dataset"
                 )
             self.thaw()
+            self._make_parents()
             spool = os.path.join(
                 runfiles.ensure(os.path.join(self.dir, runfiles.SPOOL)), "part"
             )
