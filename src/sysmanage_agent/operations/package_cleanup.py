@@ -20,7 +20,10 @@ keeping safe.  So:
   simulating that list and refusing if apt would take anything else with it;
 * afterwards every protected kernel must still have its image and initramfs.
 
-Debian and Ubuntu (apt) today; elsewhere the result says "unsupported".
+Debian and Ubuntu use apt here; every other platform goes through its own
+package manager in ``package_cleanup_backends`` with the same rules (2026-12-01:
+dnf, zypper, pacman, FreeBSD pkg, NetBSD pkgin, OpenBSD pkg_delete, Homebrew,
+the Windows component store).
 Results go back as ``package_cleanup_result`` (``run_id`` names the run).
 """
 
@@ -33,6 +36,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from src.i18n import _
 from src.sysmanage_agent.collection import kernel_state
+from src.sysmanage_agent.operations import package_cleanup_backends as backends
 
 logger = logging.getLogger(__name__)
 
@@ -117,42 +121,74 @@ def build_plan(
         if abi and abi in keep:
             kept.append({"name": name, "kernel": abi, "reason": "protected"})
             continue
+        if not abi and backends.agent_needs(name):  # sudo, python3-*, ...
+            kept.append({"name": name, "kernel": None, "reason": "agent_needs"})
+            continue
         if abi or name in autoremove:
             remove.append({"name": name, "kernel": abi,
                            "reason": "old_kernel" if abi else "unneeded"})  # fmt: skip
     return remove, kept
 
 
-def boot_path_problems(keep: Set[str], boot_dir: str = "/boot") -> List[str]:
+_DEBIAN_BOOT = ("vmlinuz-{release}", "initrd.img-{release}")
+
+
+def boot_path_problems(
+    keep: Set[str],
+    boot_dir: str = "/boot",
+    files: Tuple[str, ...] = _DEBIAN_BOOT,
+    modules_dir: str = "/usr/lib/modules",
+) -> List[str]:
     """Protected kernels whose image or initramfs is missing after removal."""
     problems = []
     for release in kernel_state.installed_releases(boot_dir):
         if abi_of(release) not in keep:
             continue
-        for name in (f"vmlinuz-{release}", f"initrd.img-{release}"):
-            if not os.path.exists(os.path.join(boot_dir, name)):
+        for name in (f.format(release=release) for f in files):
+            places = [os.path.join(boot_dir, name)]
+            if name.startswith("vmlinuz-"):
+                # Fedora and Arch package the image here; /boot gets a copy
+                # from the boot loader's tooling, or none (BLS, containers).
+                places.append(os.path.join(modules_dir, release, "vmlinuz"))
+            if not any(os.path.exists(p) for p in places):
                 problems.append(name)
     if not any(abi_of(r) in keep for r in kernel_state.installed_releases(boot_dir)):
         problems.append(_("no protected kernel is installed"))
     return problems
 
 
+def _uses_apt(system: str) -> bool:
+    return system == "Linux" and bool(
+        shutil.which("apt-get") and shutil.which("dpkg-query")
+    )
+
+
 def unavailable_reason(_lookup=None, system: Optional[str] = None) -> Optional[str]:
-    """Capability probe: the cleanup applies to apt hosts only today, so any
-    other host is ``wrong_platform`` (not applicable, never "limited")."""
+    """Capability probe: apt, or a package manager with a backend; a host
+    with neither (Alpine keeps only a cache) is ``wrong_platform``."""
     import platform  # pylint: disable=import-outside-toplevel
 
-    if (system or platform.system()) != "Linux":
-        return "wrong_platform"
-    if not (shutil.which("apt-get") and shutil.which("dpkg-query")):
-        return "wrong_platform"
-    return None
+    system = system or platform.system()
+    if _uses_apt(system) or backends.detect(None, system) is not None:
+        return None
+    return "wrong_platform"
 
 
 def _unsupported_text() -> Optional[str]:
     if unavailable_reason():
-        return _("Package cleanup needs apt (Debian or Ubuntu)")
+        return _("This host's package manager has no cleanup")
     return None
+
+
+def split_unneeded(names: List[str]) -> Tuple[List[str], List[Dict[str, Any]]]:
+    """``(removable, kept)``: never a package the agent itself relies on."""
+    removable, kept = [], []
+    for name in names:
+        if backends.agent_needs(name):
+            kept.append({"name": name, "kernel": None, "reason": "agent_needs"})
+        else:
+            removable.append(name)
+    return removable, kept
 
 
 class PackageCleanup:
@@ -235,12 +271,90 @@ class PackageCleanup:
             return dict(result, status="boot_path_broken", error=", ".join(problems))
         return dict(result, status="done")
 
+    def _backend(self) -> Optional[backends.Backend]:
+        import platform  # pylint: disable=import-outside-toplevel
+
+        system = platform.system()
+        return None if _uses_apt(system) else backends.detect(self._run, system)
+
+    async def _plan_with(self, backend, keep: Set[str]) -> Dict[str, Any]:
+        """The same plan as apt's, in another package manager's words."""
+        removable, kept = split_unneeded(await backend.unneeded())
+        remove = [{"name": n, "kernel": None, "reason": "unneeded"} for n in removable]
+        if backend.kernels_side_by_side:
+            for ident in await backend.kernel_packages():
+                abi = abi_of(ident)
+                if not abi:
+                    continue
+                if abi in keep:
+                    kept.append({"name": ident, "kernel": abi, "reason": "protected"})
+                else:
+                    remove.append(
+                        {"name": ident, "kernel": abi, "reason": "old_kernel"}
+                    )
+        if remove:
+            error = await self._simulate_with(backend, [p["name"] for p in remove])
+            if error:
+                return {"status": "refused", "error": error,
+                        "packages": remove, "kept": kept}  # fmt: skip
+        return {"status": "planned", "packages": remove, "kept": kept}
+
+    @staticmethod
+    async def _simulate_with(backend, names: List[str]) -> Optional[str]:
+        """Refused when removing ``names`` would take anything else.  A
+        simulation may print a package's name where the plan holds its full
+        version (dnf, zypper): that name is one of ours."""
+        removed, error = await backend.simulate(names)
+        if removed is None:
+            return error or _("The package manager's simulation failed")
+
+        def ours(name: str) -> bool:
+            return any(n == name or n.startswith(name + "-") for n in names)
+
+        extra = [n for n in removed if not ours(n)]
+        if extra:
+            return _("the package manager would also remove: %s") % ", ".join(
+                extra[:20]
+            )
+        return None
+
+    async def _apply_with(self, backend, keep: Set[str], approved: List[str],
+                          approve_plan: bool) -> Dict[str, Any]:  # fmt: skip
+        fresh = await self._plan_with(backend, keep)
+        if fresh["status"] != "planned":
+            return fresh
+        planned = {p["name"]: p for p in fresh["packages"]}
+        names = list(planned) if approve_plan else [n for n in approved if n in planned]
+        if not names:
+            return {"status": "done", "packages": [], "kept": fresh["kept"]}
+        error = await self._simulate_with(backend, names)
+        result = {"packages": [planned[n] for n in names], "kept": fresh["kept"]}
+        if error:
+            return dict(result, status="refused", error=error)
+        code, out = await backend.run(backend.remove_argv(names))
+        if code != 0:
+            return dict(result, status="failed", error=out.strip()[-2000:])
+        if backend.kernels_side_by_side:
+            problems = boot_path_problems(keep, files=backend.boot_files)
+            if problems:
+                return dict(
+                    result, status="boot_path_broken", error=", ".join(problems)
+                )
+        return dict(result, status="done")
+
     async def execute(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         reason = _unsupported_text()
         if reason:
             return {"status": "unsupported", "error": reason}
         keep = protected_abis(parameters.get("protected_releases") or [])
+        backend = self._backend()
         try:
+            if backend is not None:
+                if parameters.get("mode") == "apply":
+                    approved = [str(n) for n in parameters.get("approved") or []]
+                    return await self._apply_with(backend, keep, approved,
+                                                  bool(parameters.get("approve_plan")))  # fmt: skip
+                return await self._plan_with(backend, keep)
             if parameters.get("mode") == "apply":
                 approved = [str(n) for n in parameters.get("approved") or []]
                 return await self.apply(

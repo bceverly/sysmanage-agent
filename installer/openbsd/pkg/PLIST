@@ -333,6 +333,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/lxd_firewall_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/malware_scan_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/network_discovery_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_backends.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_compliance_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_installation_helpers.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_manager_operations.py

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-01 09:35-0500\n"
+"POT-Creation-Date: 2026-12-01 12:39-0500\n"
 "Language: hi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -1608,30 +1608,30 @@ msgstr "Homebrew JSON आउटपुट पार्स करने में 
 msgid "Failed to detect Homebrew updates: %s"
 msgstr "Homebrew की अपडेट्स पता नहीं चल सके: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:380
+#: src/sysmanage_agent/collection/update_detection_macos.py:383
 #, python-format
 msgid "Failed to detect Mac App Store updates: %s"
 msgstr "Mac App Store अपडेट का निहितार्थ नहीं पता चल सका: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:411
+#: src/sysmanage_agent/collection/update_detection_macos.py:414
 #, python-format
 msgid "Failed to detect MacPorts updates: %s"
 msgstr "MacPorts अपडेट का निहितार्थ नहीं पता चल सका: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:467
+#: src/sysmanage_agent/collection/update_detection_macos.py:470
 #, python-format
 msgid "Failed to update package %s: %s"
 msgstr "पैकेज %s अपडेट करने में विफल: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:523
+#: src/sysmanage_agent/collection/update_detection_macos.py:526
 msgid "macOS upgrade failed"
 msgstr "macOS अपग्रेड विफल हो गया"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:538
+#: src/sysmanage_agent/collection/update_detection_macos.py:541
 msgid "macOS upgrade timed out after 2 hours"
 msgstr "macOS अपग्रेड 2 घंटों के बाद टाइमआउट हो गया"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:638
+#: src/sysmanage_agent/collection/update_detection_macos.py:641
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "macOS संस्करण अपग्रेड का निहितार्थ नहीं पता चल सका: %s"
@@ -2757,7 +2757,7 @@ msgstr ""
 " करें"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/core/version.py:268
+#: src/sysmanage_agent/core/version.py:272
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Agent version का निर्धारण नहीं कर सका, 'unknown' का प्रयोग कर रहे हैं"
 
@@ -3420,24 +3420,33 @@ msgstr "नेटवर्क खोज रिपोर्ट नहीं भ�
 msgid "Failed to send network discovery report"
 msgstr "नेटवर्क खोज रिपोर्ट भेजने में विफल"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:136
+#: src/sysmanage_agent/operations/package_cleanup.py:153
 msgid "no protected kernel is installed"
 msgstr "कोई संरक्षित कर्नेल इंस्टॉल नहीं है"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:154
-msgid "Package cleanup needs apt (Debian or Ubuntu)"
-msgstr "पैकेज क्लीनअप के लिए apt आवश्यक है (Debian या Ubuntu)"
+#: src/sysmanage_agent/operations/package_cleanup.py:176
+msgid "This host's package manager has no cleanup"
+msgstr "इस होस्ट के पैकेज मैनेजर में कोई क्लीनअप नहीं है"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:174
+#: src/sysmanage_agent/operations/package_cleanup.py:207
 msgid "timed out"
 msgstr "समय समाप्त हो गया"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:208
+#: src/sysmanage_agent/operations/package_cleanup.py:241
 #, python-format
 msgid "apt would also remove: %s"
 msgstr "apt यह भी हटाएगा: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:269
+#: src/sysmanage_agent/operations/package_cleanup.py:306
+msgid "The package manager's simulation failed"
+msgstr "पैकेज मैनेजर का सिमुलेशन विफल रहा"
+
+#: src/sysmanage_agent/operations/package_cleanup.py:313
+#, python-format
+msgid "the package manager would also remove: %s"
+msgstr "पैकेज मैनेजर इसे भी हटा देगा: %s"
+
+#: src/sysmanage_agent/operations/package_cleanup.py:380
 msgid "run_id is required"
 msgstr "run_id आवश्यक है"
 
@@ -3840,136 +3849,136 @@ msgstr ""
 msgid "This host is a container; its swap is the host machine's."
 msgstr "यह होस्ट एक कंटेनर है; इसका स्वैप होस्ट मशीन का है।"
 
-#: src/sysmanage_agent/operations/system_control.py:48
+#: src/sysmanage_agent/operations/system_control.py:64
 msgid "No command specified"
 msgstr "कोई command निर्दिष्ट नहीं किया गया"
 
-#: src/sysmanage_agent/operations/system_control.py:71
+#: src/sysmanage_agent/operations/system_control.py:87
 #, python-format
 msgid "Command timed out after %d seconds: %s"
 msgstr "%d सेकंड के बाद कमांड का समय समाप्त हो गया: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:75
+#: src/sysmanage_agent/operations/system_control.py:91
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "%d सेकंड के बाद कमांड का समय समाप्त हो गया"
 
-#: src/sysmanage_agent/operations/system_control.py:122
+#: src/sysmanage_agent/operations/system_control.py:138
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "असमर्थित FIPS मेथड: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:161
+#: src/sysmanage_agent/operations/system_control.py:177
 #, python-format
 msgid "Failed to collect/send antivirus status: %s"
 msgstr "एन्टीवायरस स्थिति का इकट्ठा/प्रेज़्म करने में विफल: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:176
+#: src/sysmanage_agent/operations/system_control.py:192
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
 msgstr "कॉमर्शियल एंटीवायरस स्थिति का संग्रह/प्रेषण फ़ैल गया: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:185
+#: src/sysmanage_agent/operations/system_control.py:201
 #, python-format
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "Graylog स्थिति का इकट्ठा/प्रेषण फ़ैल गया: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:202
+#: src/sysmanage_agent/operations/system_control.py:218
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "सिस्टम को अद्ययन करने में विफल होगया: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:210
+#: src/sysmanage_agent/operations/system_control.py:226
 msgid "No service name specified"
 msgstr "कोई सेवा नाम निर्दिष्ट नहीं"
 
-#: src/sysmanage_agent/operations/system_control.py:219
+#: src/sysmanage_agent/operations/system_control.py:235
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "सेवा %s को पुनः प्रारंभ करने में विफल: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:262
+#: src/sysmanage_agent/operations/system_control.py:278
 msgid "System reboot scheduled in 1 minute"
 msgstr "सिस्टम रीबूट 1 मिनट में निर्धारित"
 
-#: src/sysmanage_agent/operations/system_control.py:266
+#: src/sysmanage_agent/operations/system_control.py:282
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "सिस्टम रीबूट करने में विफल: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:286
+#: src/sysmanage_agent/operations/system_control.py:302
 msgid "System shutdown scheduled in 1 minute"
 msgstr "सिस्टम शटडाउन 1 मिनट में निर्धारित"
 
-#: src/sysmanage_agent/operations/system_control.py:290
+#: src/sysmanage_agent/operations/system_control.py:306
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "सिस्टम को बंद करने में विफलता: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:323
+#: src/sysmanage_agent/operations/system_control.py:339
 msgid "dnf-system-upgrade requires a target version"
 msgstr "dnf-system-upgrade को लक्ष्य संस्करण आवश्यक है"
 
-#: src/sysmanage_agent/operations/system_control.py:336
+#: src/sysmanage_agent/operations/system_control.py:352
 msgid "freebsd-update requires a target version"
 msgstr "freebsd-update को लक्ष्य संस्करण आवश्यक है"
 
-#: src/sysmanage_agent/operations/system_control.py:347
+#: src/sysmanage_agent/operations/system_control.py:363
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "अज्ञात उत्पादन-अपग्रेड विधि: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:370
+#: src/sysmanage_agent/operations/system_control.py:386
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "एजेंट अपडेट विफल: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:415
+#: src/sysmanage_agent/operations/system_control.py:431
 msgid "The agent restarts now; Flatpak updates it before it starts again"
 msgstr ""
 "एजेंट अब फिर से शुरू हो रहा है; Flatpak इसे फिर से शुरू होने से पहले अपडेट "
 "करता है"
 
-#: src/sysmanage_agent/operations/system_control.py:429
+#: src/sysmanage_agent/operations/system_control.py:445
 msgid "Cannot detect Linux distribution"
 msgstr "Linux वितरण का पता नहीं लगाया जा सकता"
 
-#: src/sysmanage_agent/operations/system_control.py:451
+#: src/sysmanage_agent/operations/system_control.py:467
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "असमर्थित Linux वितरण: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:461
+#: src/sysmanage_agent/operations/system_control.py:477
 msgid "Agent updated successfully"
 msgstr "एजेंट सफलतापूर्वक अपडेट किया गया"
 
-#: src/sysmanage_agent/operations/system_control.py:479
+#: src/sysmanage_agent/operations/system_control.py:495
 msgid "This agent runs from a source checkout; update it there"
 msgstr "यह एजेंट एक स्रोत चेकआउट से चलता है; उसे वहाँ अद्यतन करें"
 
-#: src/sysmanage_agent/operations/system_control.py:494
-#: src/sysmanage_agent/operations/system_control.py:495
+#: src/sysmanage_agent/operations/system_control.py:510
+#: src/sysmanage_agent/operations/system_control.py:511
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "एजेंट अपग्रेड में विफलता: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:499
+#: src/sysmanage_agent/operations/system_control.py:515
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "एजेंट पहले से ही नवीनतम संस्करण (%s) पर है"
 
-#: src/sysmanage_agent/operations/system_control.py:506
+#: src/sysmanage_agent/operations/system_control.py:522
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr ""
 "एजेंट का %s में अपग्रेड शुरू हो गया है; स्थापित होने पर एजेंट पुनः आरंभ होगा"
 
-#: src/sysmanage_agent/operations/system_control.py:533
+#: src/sysmanage_agent/operations/system_control.py:549
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "एंटीवायरस स्थिति अद्ययन को भेजने में विफल होगया: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:584
+#: src/sysmanage_agent/operations/system_control.py:600
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "कॉमर्शियल एंटीवायरस स्थिति अद्ययन को भेजने में विफलता: %s"
@@ -4062,17 +4071,17 @@ msgstr ""
 "कम से कम %(need)s चाहिए।  कुछ भी नहीं बदला गया; कुछ जगह खाली करें या डिस्क "
 "बढ़ाएँ, फिर दोबारा अपडेट करें।"
 
-#: src/sysmanage_agent/operations/update_manager.py:28
+#: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
 msgstr "कर्नेल %(installed)s इंस्टॉल है; %(running)s चल रहा है"
 
-#: src/sysmanage_agent/operations/update_manager.py:98
+#: src/sysmanage_agent/operations/update_manager.py:99
 #, python-format
 msgid "Failed to check reboot status: %s"
 msgstr "पुनरारंभ की स्थिति जाँच करने में विफल: %s"
 
-#: src/sysmanage_agent/operations/update_manager.py:138
+#: src/sysmanage_agent/operations/update_manager.py:146
 #, python-format
 msgid "Failed to send reboot status update: %s"
 msgstr "रीबॉट स्थिति अद्ययन को भेजने में विफलता: %s"
@@ -4487,6 +4496,9 @@ msgstr "WSL स्थिति जाँच में समयबाहुल�
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "WSL समर्थन की जाँच में त्रुटि: %s"
+
+#~ msgid "Package cleanup needs apt (Debian or Ubuntu)"
+#~ msgstr "पैकेज क्लीनअप के लिए apt आवश्यक है (Debian या Ubuntu)"
 
 #~ msgid "Agent update not yet supported on Windows"
 #~ msgstr "एजेंट अपडेट अभी Windows पर समर्थित नहीं है"

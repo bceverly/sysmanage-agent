@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-01 09:35-0500\n"
+"POT-Creation-Date: 2026-12-01 12:39-0500\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -1591,30 +1591,30 @@ msgstr "Failed to parse Homebrew JSON output"
 msgid "Failed to detect Homebrew updates: %s"
 msgstr "Failed to detect Homebrew updates: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:380
+#: src/sysmanage_agent/collection/update_detection_macos.py:383
 #, python-format
 msgid "Failed to detect Mac App Store updates: %s"
 msgstr "Failed to detect Mac App Store updates: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:411
+#: src/sysmanage_agent/collection/update_detection_macos.py:414
 #, python-format
 msgid "Failed to detect MacPorts updates: %s"
 msgstr "Failed to detect MacPorts updates: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:467
+#: src/sysmanage_agent/collection/update_detection_macos.py:470
 #, python-format
 msgid "Failed to update package %s: %s"
 msgstr "Failed to update package %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:523
+#: src/sysmanage_agent/collection/update_detection_macos.py:526
 msgid "macOS upgrade failed"
 msgstr "macOS upgrade failed"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:538
+#: src/sysmanage_agent/collection/update_detection_macos.py:541
 msgid "macOS upgrade timed out after 2 hours"
 msgstr "macOS upgrade timed out after 2 hours"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:638
+#: src/sysmanage_agent/collection/update_detection_macos.py:641
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "Failed to detect macOS version upgrades: %s"
@@ -2726,7 +2726,7 @@ msgid "Configuration found; restart the SysManage Agent service to apply it"
 msgstr "Configuration found; restart the SysManage Agent service to apply it"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/core/version.py:268
+#: src/sysmanage_agent/core/version.py:272
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Could not determine agent version, using 'unknown'"
 
@@ -3380,24 +3380,33 @@ msgstr "Cannot send network discovery report: no host approval"
 msgid "Failed to send network discovery report"
 msgstr "Failed to send network discovery report"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:136
+#: src/sysmanage_agent/operations/package_cleanup.py:153
 msgid "no protected kernel is installed"
 msgstr "no protected kernel is installed"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:154
-msgid "Package cleanup needs apt (Debian or Ubuntu)"
-msgstr "Package cleanup needs apt (Debian or Ubuntu)"
+#: src/sysmanage_agent/operations/package_cleanup.py:176
+msgid "This host's package manager has no cleanup"
+msgstr "This host's package manager has no cleanup"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:174
+#: src/sysmanage_agent/operations/package_cleanup.py:207
 msgid "timed out"
 msgstr "timed out"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:208
+#: src/sysmanage_agent/operations/package_cleanup.py:241
 #, python-format
 msgid "apt would also remove: %s"
 msgstr "apt would also remove: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:269
+#: src/sysmanage_agent/operations/package_cleanup.py:306
+msgid "The package manager's simulation failed"
+msgstr "The package manager's simulation failed"
+
+#: src/sysmanage_agent/operations/package_cleanup.py:313
+#, python-format
+msgid "the package manager would also remove: %s"
+msgstr "the package manager would also remove: %s"
+
+#: src/sysmanage_agent/operations/package_cleanup.py:380
 msgid "run_id is required"
 msgstr "run_id is required"
 
@@ -3793,133 +3802,133 @@ msgstr "On OpenBSD a swap file is added only by an agent running as root."
 msgid "This host is a container; its swap is the host machine's."
 msgstr "This host is a container; its swap is the host machine's."
 
-#: src/sysmanage_agent/operations/system_control.py:48
+#: src/sysmanage_agent/operations/system_control.py:64
 msgid "No command specified"
 msgstr "No command specified"
 
-#: src/sysmanage_agent/operations/system_control.py:71
+#: src/sysmanage_agent/operations/system_control.py:87
 #, python-format
 msgid "Command timed out after %d seconds: %s"
 msgstr "Command timed out after %d seconds: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:75
+#: src/sysmanage_agent/operations/system_control.py:91
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "Command timed out after %d seconds"
 
-#: src/sysmanage_agent/operations/system_control.py:122
+#: src/sysmanage_agent/operations/system_control.py:138
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "Unsupported FIPS method: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:161
+#: src/sysmanage_agent/operations/system_control.py:177
 #, python-format
 msgid "Failed to collect/send antivirus status: %s"
 msgstr "Failed to collect/send antivirus status: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:176
+#: src/sysmanage_agent/operations/system_control.py:192
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
 msgstr "Failed to collect/send commercial antivirus status: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:185
+#: src/sysmanage_agent/operations/system_control.py:201
 #, python-format
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "Failed to collect/send Graylog status: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:202
+#: src/sysmanage_agent/operations/system_control.py:218
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "Failed to update system: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:210
+#: src/sysmanage_agent/operations/system_control.py:226
 msgid "No service name specified"
 msgstr "No service name specified"
 
-#: src/sysmanage_agent/operations/system_control.py:219
+#: src/sysmanage_agent/operations/system_control.py:235
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "Failed to restart service %s: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:262
+#: src/sysmanage_agent/operations/system_control.py:278
 msgid "System reboot scheduled in 1 minute"
 msgstr "System reboot scheduled in 1 minute"
 
-#: src/sysmanage_agent/operations/system_control.py:266
+#: src/sysmanage_agent/operations/system_control.py:282
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "Failed to reboot system: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:286
+#: src/sysmanage_agent/operations/system_control.py:302
 msgid "System shutdown scheduled in 1 minute"
 msgstr "System shutdown scheduled in 1 minute"
 
-#: src/sysmanage_agent/operations/system_control.py:290
+#: src/sysmanage_agent/operations/system_control.py:306
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "Failed to shutdown system: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:323
+#: src/sysmanage_agent/operations/system_control.py:339
 msgid "dnf-system-upgrade requires a target version"
 msgstr "dnf-system-upgrade requires a target version"
 
-#: src/sysmanage_agent/operations/system_control.py:336
+#: src/sysmanage_agent/operations/system_control.py:352
 msgid "freebsd-update requires a target version"
 msgstr "freebsd-update requires a target version"
 
-#: src/sysmanage_agent/operations/system_control.py:347
+#: src/sysmanage_agent/operations/system_control.py:363
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "Unknown release-upgrade method: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:370
+#: src/sysmanage_agent/operations/system_control.py:386
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "Failed to update agent: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:415
+#: src/sysmanage_agent/operations/system_control.py:431
 msgid "The agent restarts now; Flatpak updates it before it starts again"
 msgstr "The agent restarts now; Flatpak updates it before it starts again"
 
-#: src/sysmanage_agent/operations/system_control.py:429
+#: src/sysmanage_agent/operations/system_control.py:445
 msgid "Cannot detect Linux distribution"
 msgstr "Cannot detect Linux distribution"
 
-#: src/sysmanage_agent/operations/system_control.py:451
+#: src/sysmanage_agent/operations/system_control.py:467
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "Unsupported Linux distribution: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:461
+#: src/sysmanage_agent/operations/system_control.py:477
 msgid "Agent updated successfully"
 msgstr "Agent updated successfully"
 
-#: src/sysmanage_agent/operations/system_control.py:479
+#: src/sysmanage_agent/operations/system_control.py:495
 msgid "This agent runs from a source checkout; update it there"
 msgstr "This agent runs from a source checkout; update it there"
 
-#: src/sysmanage_agent/operations/system_control.py:494
-#: src/sysmanage_agent/operations/system_control.py:495
+#: src/sysmanage_agent/operations/system_control.py:510
+#: src/sysmanage_agent/operations/system_control.py:511
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "Agent upgrade failed: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:499
+#: src/sysmanage_agent/operations/system_control.py:515
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "The agent is already at the latest version (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:506
+#: src/sysmanage_agent/operations/system_control.py:522
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "Agent upgrade to %s started; the agent restarts when it is installed"
 
-#: src/sysmanage_agent/operations/system_control.py:533
+#: src/sysmanage_agent/operations/system_control.py:549
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Failed to send antivirus status update: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:584
+#: src/sysmanage_agent/operations/system_control.py:600
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "Failed to send commercial antivirus status update: %s"
@@ -4012,17 +4021,17 @@ msgstr ""
 "least %(need)s.  Nothing was changed; free some space or grow the disk, then "
 "update again."
 
-#: src/sysmanage_agent/operations/update_manager.py:28
+#: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
 msgstr "Kernel %(installed)s is installed; %(running)s is running"
 
-#: src/sysmanage_agent/operations/update_manager.py:98
+#: src/sysmanage_agent/operations/update_manager.py:99
 #, python-format
 msgid "Failed to check reboot status: %s"
 msgstr "Failed to check reboot status: %s"
 
-#: src/sysmanage_agent/operations/update_manager.py:138
+#: src/sysmanage_agent/operations/update_manager.py:146
 #, python-format
 msgid "Failed to send reboot status update: %s"
 msgstr "Failed to send reboot status update: %s"
@@ -4431,6 +4440,9 @@ msgstr "WSL status check timed out"
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "Error checking WSL support: %s"
+
+#~ msgid "Package cleanup needs apt (Debian or Ubuntu)"
+#~ msgstr "Package cleanup needs apt (Debian or Ubuntu)"
 
 #~ msgid "Agent update not yet supported on Windows"
 #~ msgstr "Agent update not yet supported on Windows"
