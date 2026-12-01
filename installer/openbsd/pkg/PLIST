@@ -194,6 +194,9 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_quarantine.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_legs.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_mounts.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_select.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_shared_data.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_bpf.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_discovery_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_names.py
@@ -278,6 +281,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/fact_schema.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/fact_store.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/inflight_reconcile.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/logging_digest.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/process_env.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/schedule_jitter.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/server_endpoint.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/unconfigured.py

@@ -298,6 +298,19 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
             assert result["success"] is False
             assert "Service error" in result["error"]
 
+    @pytest.fixture(autouse=True)
+    def _host_ready_to_reboot(self):
+        """Reboot tests never consult the machine running them: the CI
+        runner's own dpkg can be busy (boot_safety is tested on its own)."""
+        with patch(
+            "src.sysmanage_agent.operations.system_control.SystemControl"
+            "._ready_to_reboot",
+            new_callable=AsyncMock,
+            return_value={"ok": True, "reason": None, "repaired": False,
+                          "output": ""},
+        ):  # fmt: skip
+            yield
+
     @pytest.mark.asyncio
     async def test_reboot_system_success(self):
         """Test successful system reboot."""
