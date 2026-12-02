@@ -1736,6 +1736,7 @@ installer-deb:
 	cp installer/ubuntu/*.service "$$BUILD_DIR/installer/ubuntu/"; \
 	mkdir -p "$$BUILD_DIR/installer/common"; \
 	cp "installer/common/ensure-venv.sh" "$$BUILD_DIR/installer/common/"; \
+	cp "installer/common/drill-firewall" "$$BUILD_DIR/installer/common/"; \
 	cp installer/ubuntu/*.sudoers "$$BUILD_DIR/installer/ubuntu/"; \
 	cp installer/ubuntu/*.example "$$BUILD_DIR/installer/ubuntu/"; \
 	echo "✓ Packaging files copied"; \
