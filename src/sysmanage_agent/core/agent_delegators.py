@@ -533,6 +533,10 @@ class MiscDelegator:
         """iCloud Contacts or Calendars by vdirsyncer (27.5)."""
         return await self._cloud_backup().kinds.cloud_dav_run(parameters)
 
+    async def cloud_notes_run(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        """iCloud Notes from iCloud itself by pyicloud, reads only (27.5)."""
+        return await self._cloud_backup().kinds.cloud_notes_run(parameters)
+
     async def cloud_notes_export(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """iCloud Notes exported on a Mac signed into the Apple ID (27.5)."""
         return await self._cloud_backup().kinds.cloud_notes_export(parameters)

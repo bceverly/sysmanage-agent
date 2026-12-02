@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-01 18:09-0500\n"
+"POT-Creation-Date: 2026-12-02 12:49-0500\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -238,11 +238,11 @@ msgstr ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:173
+#: src/sysmanage_agent/backup/clone_mixin.py:181
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr "The build sheet has no virtual machine to make from this snapshot."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:185
+#: src/sysmanage_agent/backup/clone_mixin.py:202
 msgid "restate wrote no installer seed for the clone."
 msgstr "restate wrote no installer seed for the clone."
 
@@ -805,7 +805,7 @@ msgid "Failed to get BSD storage info: %s"
 msgstr "Failed to get BSD storage info: %s"
 
 # KVM Networking Configuration strings
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:616
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:621
 #, python-format
 msgid "Failed to get BSD network info: %s"
 msgstr "Failed to get BSD network info: %s"
@@ -2052,7 +2052,7 @@ msgid "Error collecting/sending clock status: %s"
 msgstr "Error collecting/sending clock status: %s"
 
 #: src/sysmanage_agent/communication/data_collector.py:413
-#: src/sysmanage_agent/communication/data_collector_senders.py:470
+#: src/sysmanage_agent/communication/data_collector_senders.py:474
 #, python-format
 msgid "Error collecting/sending hardware health: %s"
 msgstr "Error collecting/sending hardware health: %s"
@@ -2097,106 +2097,106 @@ msgstr "Error sending package delta: %s"
 msgid "Error sending paginated packages for batch %s: %s"
 msgstr "Error sending paginated packages for batch %s: %s"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:67
+#: src/sysmanage_agent/communication/data_collector_senders.py:68
 msgid "Failed to send periodic software inventory data"
 msgstr "Failed to send periodic software inventory data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:93
+#: src/sysmanage_agent/communication/data_collector_senders.py:94
 msgid "Failed to send periodic user access data"
 msgstr "Failed to send periodic user access data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:119
+#: src/sysmanage_agent/communication/data_collector_senders.py:120
 msgid "Failed to send periodic hardware data"
 msgstr "Failed to send periodic hardware data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:139
+#: src/sysmanage_agent/communication/data_collector_senders.py:140
 #, python-format
 msgid "Periodic certificate collection failed: %s"
 msgstr "Periodic certificate collection failed: %s"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:159
+#: src/sysmanage_agent/communication/data_collector_senders.py:160
 #, python-format
 msgid "Periodic role collection failed: %s"
 msgstr "Periodic role collection failed: %s"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:183
+#: src/sysmanage_agent/communication/data_collector_senders.py:184
 msgid "Failed to send periodic OS version data"
 msgstr "Failed to send periodic OS version data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:204
+#: src/sysmanage_agent/communication/data_collector_senders.py:205
 #, python-format
 msgid "Failed to collect third-party repositories: %s"
 msgstr "Failed to collect third-party repositories: %s"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:238
+#: src/sysmanage_agent/communication/data_collector_senders.py:242
 msgid "Failed to send third-party repository data"
 msgstr "Failed to send third-party repository data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:272
+#: src/sysmanage_agent/communication/data_collector_senders.py:276
 msgid "Failed to send antivirus status data"
 msgstr "Failed to send antivirus status data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:275
+#: src/sysmanage_agent/communication/data_collector_senders.py:279
 msgid "Cannot send antivirus status data: no host approval"
 msgstr "Cannot send antivirus status data: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:311
+#: src/sysmanage_agent/communication/data_collector_senders.py:315
 msgid "Failed to send firewall status data"
 msgstr "Failed to send firewall status data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:313
+#: src/sysmanage_agent/communication/data_collector_senders.py:317
 msgid "Cannot send firewall status data: no host approval"
 msgstr "Cannot send firewall status data: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:347
+#: src/sysmanage_agent/communication/data_collector_senders.py:351
 msgid "Failed to send Graylog status data"
 msgstr "Failed to send Graylog status data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:349
+#: src/sysmanage_agent/communication/data_collector_senders.py:353
 msgid "Cannot send Graylog status data: no host approval"
 msgstr "Cannot send Graylog status data: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:357
+#: src/sysmanage_agent/communication/data_collector_senders.py:361
 msgid "Cannot send process data: no host approval"
 msgstr "Cannot send process data: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:387
+#: src/sysmanage_agent/communication/data_collector_senders.py:391
 msgid "Failed to send process status data"
 msgstr "Failed to send process status data"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:398
+#: src/sysmanage_agent/communication/data_collector_senders.py:402
 msgid "Cannot send host metrics: no host approval"
 msgstr "Cannot send host metrics: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:410
+#: src/sysmanage_agent/communication/data_collector_senders.py:414
 msgid "Failed to send host metrics"
 msgstr "Failed to send host metrics"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:423
+#: src/sysmanage_agent/communication/data_collector_senders.py:427
 msgid "Cannot send clock status: no host approval"
 msgstr "Cannot send clock status: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:430
+#: src/sysmanage_agent/communication/data_collector_senders.py:434
 msgid "Failed to send clock status"
 msgstr "Failed to send clock status"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:459
+#: src/sysmanage_agent/communication/data_collector_senders.py:463
 msgid "Failed to send package manager health"
 msgstr "Failed to send package manager health"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:484
+#: src/sysmanage_agent/communication/data_collector_senders.py:488
 msgid "Cannot send hardware health: no host approval"
 msgstr "Cannot send hardware health: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:504
+#: src/sysmanage_agent/communication/data_collector_senders.py:508
 msgid "Failed to send hardware health"
 msgstr "Failed to send hardware health"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:523
+#: src/sysmanage_agent/communication/data_collector_senders.py:527
 msgid "Cannot send compliance evidence: no host approval"
 msgstr "Cannot send compliance evidence: no host approval"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:532
+#: src/sysmanage_agent/communication/data_collector_senders.py:536
 msgid "Failed to send compliance evidence"
 msgstr "Failed to send compliance evidence"
 
@@ -2399,77 +2399,77 @@ msgstr "Failed to create task from queue_outbound_message: %s"
 msgid "Error in inbound queue processor: %s"
 msgstr "Error in inbound queue processor: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:260
+#: src/sysmanage_agent/communication/message_handler_queue.py:304
 #, python-format
 msgid "Error in express queue processor: %s"
 msgstr "Error in express queue processor: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:269
+#: src/sysmanage_agent/communication/message_handler_queue.py:313
 #, python-format
 msgid "Could not mark inbound message %s as processing"
 msgstr "Could not mark inbound message %s as processing"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:303
+#: src/sysmanage_agent/communication/message_handler_queue.py:347
 #, python-format
 msgid "Error processing inbound message %s: %s"
 msgstr "Error processing inbound message %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:357
+#: src/sysmanage_agent/communication/message_handler_queue.py:401
 msgid "Cannot send message: not connected to server"
 msgstr "Cannot send message: not connected to server"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:370
+#: src/sysmanage_agent/communication/message_handler_queue.py:414
 #, python-format
 msgid "Failed to send message directly: %s"
 msgstr "Failed to send message directly: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:402
+#: src/sysmanage_agent/communication/message_handler_queue.py:446
 #, python-format
 msgid "Error in queue processor: %s"
 msgstr "Error in queue processor: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:481
+#: src/sysmanage_agent/communication/message_handler_queue.py:525
 #, python-format
 msgid "Error processing queued message %s: %s"
 msgstr "Error processing queued message %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:499
+#: src/sysmanage_agent/communication/message_handler_queue.py:543
 #, python-format
 msgid "The server did not confirm %d message(s); sending them again"
 msgstr "The server did not confirm %d message(s); sending them again"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:503
-#: src/sysmanage_agent/communication/message_handler_queue.py:542
+#: src/sysmanage_agent/communication/message_handler_queue.py:547
+#: src/sysmanage_agent/communication/message_handler_queue.py:586
 #, python-format
 msgid "Error requeuing unconfirmed messages: %s"
 msgstr "Error requeuing unconfirmed messages: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:512
+#: src/sysmanage_agent/communication/message_handler_queue.py:556
 #, python-format
 msgid "The server refused message %s; it will not be sent again"
 msgstr "The server refused message %s; it will not be sent again"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:564
+#: src/sysmanage_agent/communication/message_handler_queue.py:608
 #, python-format
 msgid "Error recovering stuck messages: %s"
 msgstr "Error recovering stuck messages: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:595
+#: src/sysmanage_agent/communication/message_handler_queue.py:639
 #, python-format
 msgid "Failed to create outbound queue processing task: %s"
 msgstr "Failed to create outbound queue processing task: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:613
+#: src/sysmanage_agent/communication/message_handler_queue.py:657
 #, python-format
 msgid "Failed to create express queue processing task: %s"
 msgstr "Failed to create express queue processing task: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:631
+#: src/sysmanage_agent/communication/message_handler_queue.py:676
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
 msgstr "Failed to create inbound queue processing task: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:722
+#: src/sysmanage_agent/communication/message_handler_queue.py:767
 #, python-format
 msgid "Error pruning completed queue messages: %s"
 msgstr "Error pruning completed queue messages: %s"
@@ -2522,145 +2522,145 @@ msgstr "Error during package collection: %s"
 msgid "Package collection scheduler error: %s"
 msgstr "Package collection scheduler error: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:342
+#: src/sysmanage_agent/core/agent_utils.py:344
 #, python-format
 msgid "Failed to build capability report: %s"
 msgstr "Failed to build capability report: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:479
+#: src/sysmanage_agent/core/agent_utils.py:486
 #, python-format
 msgid "Script execution UUID %s already processed, skipping duplicate"
 msgstr "Script execution UUID %s already processed, skipping duplicate"
 
-#: src/sysmanage_agent/core/agent_utils.py:484
+#: src/sysmanage_agent/core/agent_utils.py:491
 msgid "Already processed"
 msgstr "Already processed"
 
-#: src/sysmanage_agent/core/agent_utils.py:508
+#: src/sysmanage_agent/core/agent_utils.py:515
 msgid "Generic command nested too deeply"
 msgstr "Generic command nested too deeply"
 
-#: src/sysmanage_agent/core/agent_utils.py:524
+#: src/sysmanage_agent/core/agent_utils.py:531
 msgid "Generic command missing nested command_type"
 msgstr "Generic command missing nested command_type"
 
-#: src/sysmanage_agent/core/agent_utils.py:536
+#: src/sysmanage_agent/core/agent_utils.py:543
 #, python-format
 msgid "Unknown command type: %s"
 msgstr "Unknown command type: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:595
+#: src/sysmanage_agent/core/agent_utils.py:602
 #, python-format
 msgid "Failed to queue script execution result: %s"
 msgstr "Failed to queue script execution result: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:614
+#: src/sysmanage_agent/core/agent_utils.py:621
 #, python-format
 msgid "Error checking execution UUID: %s"
 msgstr "Error checking execution UUID: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:628
+#: src/sysmanage_agent/core/agent_utils.py:635
 msgid "No execution UUID provided, cannot track"
 msgstr "No execution UUID provided, cannot track"
 
-#: src/sysmanage_agent/core/agent_utils.py:643
+#: src/sysmanage_agent/core/agent_utils.py:650
 #, python-format
 msgid "Execution UUID %s already exists in database"
 msgstr "Execution UUID %s already exists in database"
 
-#: src/sysmanage_agent/core/agent_utils.py:668
+#: src/sysmanage_agent/core/agent_utils.py:675
 #, python-format
 msgid "Error storing execution UUID: %s"
 msgstr "Error storing execution UUID: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:690
+#: src/sysmanage_agent/core/agent_utils.py:697
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr "Invalid or missing action. Must be one of: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:695
-#: src/sysmanage_agent/core/agent_utils.py:891
+#: src/sysmanage_agent/core/agent_utils.py:702
+#: src/sysmanage_agent/core/agent_utils.py:898
 msgid "No services specified"
 msgstr "No services specified"
 
-#: src/sysmanage_agent/core/agent_utils.py:705
+#: src/sysmanage_agent/core/agent_utils.py:712
 msgid "Service control requires privileged mode"
 msgstr "Service control requires privileged mode"
 
-#: src/sysmanage_agent/core/agent_utils.py:727
+#: src/sysmanage_agent/core/agent_utils.py:734
 #, python-format
 msgid "Service %(action)s completed for %(count)d services"
 msgstr "Service %(action)s completed for %(count)d services"
 
-#: src/sysmanage_agent/core/agent_utils.py:732
+#: src/sysmanage_agent/core/agent_utils.py:739
 #, python-format
 msgid "Error in service control handler: %s"
 msgstr "Error in service control handler: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:772
-#: src/sysmanage_agent/core/agent_utils.py:862
+#: src/sysmanage_agent/core/agent_utils.py:779
+#: src/sysmanage_agent/core/agent_utils.py:869
 msgid "Unknown error"
 msgstr "Unknown error"
 
-#: src/sysmanage_agent/core/agent_utils.py:777
+#: src/sysmanage_agent/core/agent_utils.py:784
 #, python-format
 msgid "Service %s timed out after 30 seconds"
 msgstr "Service %s timed out after 30 seconds"
 
-#: src/sysmanage_agent/core/agent_utils.py:779
+#: src/sysmanage_agent/core/agent_utils.py:786
 #, python-format
 msgid "Service control timeout for %s: %s"
 msgstr "Service control timeout for %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:785
+#: src/sysmanage_agent/core/agent_utils.py:792
 #, python-format
 msgid "Service control error for %s: %s"
 msgstr "Service control error for %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:847
+#: src/sysmanage_agent/core/agent_utils.py:854
 #, python-format
 msgid "Invalid service name: %s"
 msgstr "Invalid service name: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:867
+#: src/sysmanage_agent/core/agent_utils.py:874
 #, python-format
 msgid "Service %s successful"
 msgstr "Service %s successful"
 
-#: src/sysmanage_agent/core/agent_utils.py:870
+#: src/sysmanage_agent/core/agent_utils.py:877
 #, python-format
 msgid "Failed to %s service %s: %s"
 msgstr "Failed to %s service %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:880
+#: src/sysmanage_agent/core/agent_utils.py:887
 #, python-format
 msgid "Failed to update roles after service control: %s"
 msgstr "Failed to update roles after service control: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:899
+#: src/sysmanage_agent/core/agent_utils.py:906
 msgid "Service status check requires privileged mode"
 msgstr "Service status check requires privileged mode"
 
-#: src/sysmanage_agent/core/agent_utils.py:915
+#: src/sysmanage_agent/core/agent_utils.py:922
 #, python-format
 msgid "Service status check completed for %d services"
 msgstr "Service status check completed for %d services"
 
-#: src/sysmanage_agent/core/agent_utils.py:920
+#: src/sysmanage_agent/core/agent_utils.py:927
 #, python-format
 msgid "Error in service status handler: %s"
 msgstr "Error in service status handler: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:961
+#: src/sysmanage_agent/core/agent_utils.py:968
 msgid "Service status check timed out after 10 seconds"
 msgstr "Service status check timed out after 10 seconds"
 
-#: src/sysmanage_agent/core/agent_utils.py:963
+#: src/sysmanage_agent/core/agent_utils.py:970
 #, python-format
 msgid "Service status timeout for %s: %s"
 msgstr "Service status timeout for %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:973
+#: src/sysmanage_agent/core/agent_utils.py:980
 #, python-format
 msgid "Service status error for %s: %s"
 msgstr "Service status error for %s: %s"
@@ -2742,7 +2742,7 @@ msgid "Configuration found; restart the SysManage Agent service to apply it"
 msgstr "Configuration found; restart the SysManage Agent service to apply it"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/core/version.py:272
+#: src/sysmanage_agent/core/version.py:274
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Could not determine agent version, using 'unknown'"
 
@@ -3351,27 +3351,31 @@ msgstr "Could not persist IP forwarding setting: %s"
 msgid "UFW rule failed: %s - %s"
 msgstr "UFW rule failed: %s - %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:67
+#: src/sysmanage_agent/operations/malware_scan_operations.py:79
 msgid "The scan request has no run id."
 msgstr "The scan request has no run id."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:72
-#: src/sysmanage_agent/operations/malware_scan_operations.py:104
+#: src/sysmanage_agent/operations/malware_scan_operations.py:84
+#: src/sysmanage_agent/operations/malware_scan_operations.py:140
 msgid "A malware scan is already running on this host."
 msgstr "A malware scan is already running on this host."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:82
-#: src/sysmanage_agent/operations/malware_scan_operations.py:141
+#: src/sysmanage_agent/operations/malware_scan_operations.py:117
+msgid "The malware scan did not finish in time."
+msgstr "The malware scan did not finish in time."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:119
+#: src/sysmanage_agent/operations/malware_scan_operations.py:177
 #, python-format
 msgid "Malware scan failed: %s"
 msgstr "Malware scan failed: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:191
+#: src/sysmanage_agent/operations/malware_scan_operations.py:227
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "Quarantine of %s refused: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:205
+#: src/sysmanage_agent/operations/malware_scan_operations.py:241
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "Restore of %s refused: %s"
@@ -3396,33 +3400,33 @@ msgstr "Cannot send network discovery report: no host approval"
 msgid "Failed to send network discovery report"
 msgstr "Failed to send network discovery report"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:156
+#: src/sysmanage_agent/operations/package_cleanup.py:168
 msgid "no protected kernel is installed"
 msgstr "no protected kernel is installed"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:179
+#: src/sysmanage_agent/operations/package_cleanup.py:191
 msgid "This host's package manager has no cleanup"
 msgstr "This host's package manager has no cleanup"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:210
+#: src/sysmanage_agent/operations/package_cleanup.py:222
 msgid "timed out"
 msgstr "timed out"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:244
+#: src/sysmanage_agent/operations/package_cleanup.py:259
 #, python-format
 msgid "apt would also remove: %s"
 msgstr "apt would also remove: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:309
+#: src/sysmanage_agent/operations/package_cleanup.py:334
 msgid "The package manager's simulation failed"
 msgstr "The package manager's simulation failed"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:316
+#: src/sysmanage_agent/operations/package_cleanup.py:341
 #, python-format
 msgid "the package manager would also remove: %s"
 msgstr "the package manager would also remove: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:383
+#: src/sysmanage_agent/operations/package_cleanup.py:421
 msgid "run_id is required"
 msgstr "run_id is required"
 
@@ -4052,64 +4056,64 @@ msgstr "Failed to check reboot status: %s"
 msgid "Failed to send reboot status update: %s"
 msgstr "Failed to send reboot status update: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:79
+#: src/sysmanage_agent/operations/update_operations.py:82
 #, python-format
 msgid "Failed to check updates: %s"
 msgstr "Failed to check updates: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:104
+#: src/sysmanage_agent/operations/update_operations.py:107
 msgid "No packages specified for update"
 msgstr "No packages specified for update"
 
-#: src/sysmanage_agent/operations/update_operations.py:117
+#: src/sysmanage_agent/operations/update_operations.py:120
 msgid "Updates started in background"
 msgstr "Updates started in background"
 
-#: src/sysmanage_agent/operations/update_operations.py:121
+#: src/sysmanage_agent/operations/update_operations.py:124
 #, python-format
 msgid "Failed to start updates: %s"
 msgstr "Failed to start updates: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:205
+#: src/sysmanage_agent/operations/update_operations.py:212
 #, python-format
 msgid "No package manager specified for %s"
 msgstr "No package manager specified for %s"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/operations/update_operations.py:237
+#: src/sysmanage_agent/operations/update_operations.py:244
 #, python-format
 msgid "Could not determine package manager for %s"
 msgstr "Could not determine package manager for %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:262
-#: src/sysmanage_agent/operations/update_operations.py:266
+#: src/sysmanage_agent/operations/update_operations.py:269
+#: src/sysmanage_agent/operations/update_operations.py:273
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "Failed to upgrade the agent after updates: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:279
+#: src/sysmanage_agent/operations/update_operations.py:286
 msgid "Failed to send update results, will retry..."
 msgstr "Failed to send update results, will retry..."
 
-#: src/sysmanage_agent/operations/update_operations.py:289
+#: src/sysmanage_agent/operations/update_operations.py:296
 #, python-format
 msgid "Failed to send update results after %d attempts"
 msgstr "Failed to send update results after %d attempts"
 
-#: src/sysmanage_agent/operations/update_operations.py:317
+#: src/sysmanage_agent/operations/update_operations.py:324
 msgid "Could not send fresh update list - not connected"
 msgstr "Could not send fresh update list - not connected"
 
-#: src/sysmanage_agent/operations/update_operations.py:371
+#: src/sysmanage_agent/operations/update_operations.py:378
 msgid "No valid packages found for update"
 msgstr "No valid packages found for update"
 
-#: src/sysmanage_agent/operations/update_operations.py:397
+#: src/sysmanage_agent/operations/update_operations.py:404
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "Failed to rescan for updates after batch: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:403
+#: src/sysmanage_agent/operations/update_operations.py:410
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "Background update process failed: %s"

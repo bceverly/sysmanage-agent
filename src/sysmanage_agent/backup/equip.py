@@ -27,7 +27,9 @@ Where restate is packaged, by how this agent installs it:
 * **Windows 10 and 11 (x64 and Arm64)** -- the MSI attached to restate's
   release for this processor, checked against ``SHA256SUMS`` and installed
   with ``msiexec`` (``backup/equip_release.py``).  No NFS client: Windows
-  backs up through restate-proxy only.
+  backs up through restate-proxy only.  Where Microsoft Defender runs,
+  restate's process is excluded from its real-time scanning
+  (``backup/av_exclusion.py``).
 
 Not offered: every other Linux (restate is built from source there, by
 hand) -- reason ``wrong_platform``.
@@ -56,6 +58,7 @@ Failures come back as reason codes the server translates: ``unsupported``,
 import asyncio
 import os
 import platform
+import shutil
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 # Unix-only: the agent also runs on Windows, where pwd does not exist.
@@ -64,9 +67,11 @@ try:
 except ImportError:  # pragma: no cover - Windows
     pwd = None  # type: ignore[assignment]
 
+from src.sysmanage_agent.backup import av_exclusion
 from src.sysmanage_agent.backup import equip_release as release
 from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import restate_probe
+from src.sysmanage_agent.backup import windows_backup
 
 # Kept here for callers and tests that name them on this module.
 RELEASES_URL = release.RELEASES_URL
@@ -365,13 +370,17 @@ async def equip(  # pylint: disable=too-many-arguments
     stat: Callable = os.stat,
     proxy: bool = False,
     local: bool = False,
+    exclude: Callable = av_exclusion.exclude_restate,
 ) -> Dict[str, object]:
     """Install restate (and the NFS client) on this host; ``{"success": True,
     "installed"}`` or a failure with its reason code and the tool's last
     output.  ``proxy``: this storage host serves a restate-proxy target, so
     restate-proxy is installed too (Ubuntu, Fedora, Debian, FreeBSD -- where
     a storage host can be).  ``local``: an air-gapped site, so from the host's own
-    repositories only (see local_steps)."""
+    repositories only (see local_steps).  On Windows a successful install
+    also excludes restate's process from Microsoft Defender's real-time
+    scanning (``exclude``, backup/av_exclusion.py): the result then carries
+    ``defender_exclusion`` and ``antivirus_exclusions``."""
     system = system or platform.system()
     found = target(system, release_text=release_text, exists=exists)
     if found is None:
@@ -384,8 +393,11 @@ async def equip(  # pylint: disable=too-many-arguments
         return await _steps(run, fedora_steps(proxy), "copr")
     if found.kind == MACOS:
         return await _equip_macos(run, exists, stat)
-    return await release.install(
+    result = await release.install(
         found.kind, found.release, found.arch, state_dir, run, fetch,
         _linux_privileged if system == "Linux" else lambda argv: _privileged(argv, system),
         proxy=proxy,
     )  # fmt: skip
+    if found.kind == release.WINDOWS and result.get("success"):
+        result.update(await exclude(windows_backup.locate_restate(shutil.which)))
+    return result

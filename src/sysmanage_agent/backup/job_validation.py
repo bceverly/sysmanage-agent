@@ -454,7 +454,8 @@ def check_target(
     if role == "host" and not managed:
         # The share at the mount point, or -- one export per host -- the
         # host's own repository mounted at <mount_point>/<repo_dir>.
-        # (managed: the agent mounts that export itself while a job runs.)
+        # (managed: the agent mounts that export itself while a job runs, or
+        # the host captures through restate-proxy and mounts nothing.)
         mounts = mount_table() if mount_table else mount_types(mountinfo())
         _check_nfs_mounted(mounts, mount_point, repo_dir)
     elif role in ("storage", SELF) and not isdir(mount_point):
@@ -573,10 +574,21 @@ def check_policy(params: Any, *, mountinfo: Callable[[], str], **fs) -> Dict[str
         if role == "host" and isinstance(target, dict)
         else None
     )
-    mount_point, repository = check_target(
-        role, params.get("target"), mountinfo=mountinfo, managed=nfs is not None, **fs
+    proxy = _check_proxy(
+        role, target.get("proxy") if isinstance(target, dict) else None
     )
-    proxy = target.get("proxy") if isinstance(target, dict) else None
+    # A host that captures through restate-proxy mounts nothing, so there is
+    # no NFS mount to demand -- its target may carry no nfs block at all
+    # while the storage host has not exported the repository (production,
+    # x13s, 2026-12-02).  A genuine NFS target still needs its mount.
+    captures_by_proxy = role == "host" and bool(proxy and proxy.get("capture"))
+    mount_point, repository = check_target(
+        role,
+        params.get("target"),
+        mountinfo=mountinfo,
+        managed=nfs is not None or captures_by_proxy,
+        **fs,
+    )
     return {
         "policy_id": policy_id,
         "role": role,
@@ -591,7 +603,7 @@ def check_policy(params: Any, *, mountinfo: Callable[[], str], **fs) -> Dict[str
         "jobs": {action: check_job(role, action, job) for action, job in jobs.items()},
         # restate-proxy (25.5): where a host reads its repository over HTTPS,
         # or the grants a storage host writes for one host.
-        "proxy": _check_proxy(role, proxy),
+        "proxy": proxy,
         # Off-site copies (27.3): the storage host's replicas, or None when
         # the server sent none (an older server).
         "replicas": _check_replicas(role, params.get("replicas")),

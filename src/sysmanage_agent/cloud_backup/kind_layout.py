@@ -7,9 +7,10 @@ them (server ROADMAP 27.5).  Every name the server sent is checked here
 again.
 
 * Each kind has its own directory inside the account's ``icloud-<8 hex>``
-  under the cloud root: ``drive``, ``contacts``, ``calendars``.  A Drive file
-  that changed in iCloud replaces the local one, which is kept first under
-  ``drive-earlier/<UTC time of the run>``: nothing downloaded is deleted.
+  under the cloud root: ``drive``, ``contacts``, ``calendars``, ``notes``.  A
+  Drive file or a note that changed in iCloud replaces the local one, which
+  is kept first under ``drive-earlier`` / ``notes-earlier/<UTC time of the
+  run>``: nothing downloaded is deleted.
 * Each kind's own state -- rclone's ENCRYPTED configuration (which holds the
   sign-in) and cache, vdirsyncer's configuration and status -- is in the
   account's private session directory (24.12), never on the backup storage,
@@ -26,14 +27,16 @@ from typing import Any, Callable, Dict, List, Optional
 
 from src.sysmanage_agent.cloud_backup import layout
 
-DRIVE, CONTACTS, CALENDARS = "drive", "contacts", "calendars"
-STORAGE_KINDS = (DRIVE, CONTACTS, CALENDARS)
+DRIVE, CONTACTS, CALENDARS, NOTES = "drive", "contacts", "calendars", "notes"
+STORAGE_KINDS = (DRIVE, CONTACTS, CALENDARS, NOTES)
 DAV_KINDS = (CONTACTS, CALENDARS)
 ACTIONS = {DRIVE: ("connect", "download"), CONTACTS: ("check", "download"),
-           CALENDARS: ("check", "download")}  # fmt: skip
+           CALENDARS: ("check", "download"), NOTES: ("check", "download")}  # fmt: skip
 # The kinds' directories inside an account's: Photos' own counting skips them.
-KIND_DIRS = ("drive", "drive-earlier", "contacts", "calendars")
+KIND_DIRS = ("drive", "drive-earlier", "contacts", "calendars", "notes",
+             "notes-earlier")  # fmt: skip
 EARLIER = "drive-earlier"
+NOTES_EARLIER = "notes-earlier"
 REMOTE = "icloud"
 
 # rclone subcommands and options that delete or move anything, anywhere: never
@@ -81,7 +84,9 @@ def kind_job(
         "storage_path": storage,
         "account_dir": account,
         "directory": posixpath.join(account, which),
-        "earlier": posixpath.join(account, EARLIER),
+        "earlier": posixpath.join(
+            account, NOTES_EARLIER if which == NOTES else EARLIER
+        ),
         "session_dir": session,
     }
 

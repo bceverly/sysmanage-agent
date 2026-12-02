@@ -8,7 +8,10 @@
   (``connect`` with the two-factor code, ``download``);
 * ``cloud_dav_run`` -- on the storage host: Contacts or Calendars by
   vdirsyncer (``check``, ``download``);
-* ``cloud_notes_export`` -- on a managed Mac: Notes (``check``, ``export``).
+* ``cloud_notes_run`` -- on the storage host: Notes from iCloud itself by
+  pyicloud, reads only (``check``, ``download``);
+* ``cloud_notes_export`` -- on a managed Mac: Notes from its own database,
+  the fallback (``check``, ``export``).
 
 Each handler checks what the server sent and answers at once; the work runs
 in the background and ends with one ``cloud_backup_result`` (progress as
@@ -24,7 +27,7 @@ import posixpath
 from typing import Any, Dict, Optional
 
 from src.sysmanage_agent.cloud_backup import dav, drive, kind_layout, kind_tools
-from src.sysmanage_agent.cloud_backup import layout, notes
+from src.sysmanage_agent.cloud_backup import layout, notes, notes_cloud
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
 from src.sysmanage_agent.cloud_backup import tool
 
@@ -197,6 +200,43 @@ class KindOperations:
             progress=lambda data: self.photos._progress(run_id, data),  # pylint: disable=protected-access
         )  # fmt: skip
         result["tool_version"] = found.get("version")
+        return result
+
+    # --- Notes, from iCloud --------------------------------------------------------------
+
+    async def cloud_notes_run(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            job = await asyncio.to_thread(self._job, parameters, (kind_layout.NOTES,))
+        except layout.LayoutError as error:
+            return self.photos._refusal(
+                "invalid_request", str(error)
+            )  # pylint: disable=protected-access
+        found = await asyncio.to_thread(
+            kind_tools.installed, self.state_dir, kind_tools.PYICLOUD, _read_text
+        )
+        if found is None:
+            return self.photos._refusal(tool.REASON_MISSING_TOOL,  # pylint: disable=protected-access
+                                        "pyicloud is not installed: press Enable "
+                                        "iCloud backup again")  # fmt: skip
+        return self._start(job, self._notes_cloud(job, found))
+
+    async def _notes_cloud(
+        self, job: Dict[str, Any], found: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        run_id = job["run_id"]
+        await self._place(job)
+        await self.photos._progress(  # pylint: disable=protected-access
+            run_id, {"phase": "checking" if job["action"] == "check" else "downloading"}
+        )
+        result = await notes_cloud.run(
+            found["python"], job,
+            secret=lambda which: self._secret(run_id, which),
+            progress=lambda data: self.photos._progress(run_id, data),  # pylint: disable=protected-access
+        )  # fmt: skip
+        result["tool_version"] = found.get("version")
+        if job["action"] == "download":
+            items, size = await asyncio.to_thread(tree_size, job["directory"])
+            result.update(items_local=items, bytes_local=size)
         return result
 
     # --- Notes, on a Mac ---------------------------------------------------------------

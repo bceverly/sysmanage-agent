@@ -22,7 +22,7 @@ Each source is ``{"url": ..., "kind": "apt" | "dnf" | "zypper"}``, once.
 
 import configparser
 import glob
-import os
+import posixpath
 import re
 from typing import Callable, Dict, Iterable, List, Optional
 
@@ -107,12 +107,12 @@ def collect(read: Reader = _read, listing: Callable[[str], List[str]] = glob.glo
                 found.append(entry)
 
     add(_one_line(read(APT_LIST) or ""), "apt")
-    for path in sorted(listing(os.path.join(APT_DIR, "*.list"))):
+    for path in sorted(listing(posixpath.join(APT_DIR, "*.list"))):
         add(_one_line(read(path) or ""), "apt")
-    for path in sorted(listing(os.path.join(APT_DIR, "*.sources"))):
+    for path in sorted(listing(posixpath.join(APT_DIR, "*.sources"))):
         add(_deb822(read(path) or ""), "apt")
-    for path in sorted(listing(os.path.join(YUM_DIR, "*.repo"))):
+    for path in sorted(listing(posixpath.join(YUM_DIR, "*.repo"))):
         add(_ini(read(path) or "", ("baseurl", "mirrorlist", "metalink")), "dnf")
-    for path in sorted(listing(os.path.join(ZYPP_DIR, "*.repo"))):
+    for path in sorted(listing(posixpath.join(ZYPP_DIR, "*.repo"))):
         add(_ini(read(path) or "", ("baseurl",)), "zypper")
     return found

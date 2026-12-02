@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from src.database.models import Priority, QueueDirection
+from src.database.models import Priority, QueueDirection, QueueStatus
 from src.i18n import _
 from src.sysmanage_agent.communication import delivery_confirmation as delivery
 from src.sysmanage_agent.communication import send_on_change
@@ -234,8 +234,52 @@ class MessageHandlerQueueMixin:
         except Exception as error:
             self.logger.error(_("Error in inbound queue processor: %s"), error)
         finally:
-            self.inbound_queue_processor_running = False
+            # A worker replaced as abandoned (below) must not clear the flag
+            # its replacement now holds.
+            if self._is_current_inbound_worker():
+                self.inbound_queue_processor_running = False
             self.logger.debug("Inbound queue processing stopped")
+
+    def _is_current_inbound_worker(self) -> bool:
+        task = getattr(self, "inbound_processing_task", None)
+        try:
+            current = asyncio.current_task()
+        except RuntimeError:
+            return True
+        return task is None or task is current or task.done()
+
+    def _replace_abandoned_inbound_worker(self) -> bool:
+        """Recovery gave up on the command the inbound worker is waiting on
+        (it is no longer in_progress): that worker will never pick up another
+        command, so it is cancelled and the caller starts a new one.  x13s,
+        2026-12-02: a malware scan that never returned held sixteen commands
+        until the agent was restarted, because a reconnect only said "already
+        running, not starting another"."""
+        if not self.inbound_queue_processor_running:
+            return False
+        running = self._running_commands()
+        waiting_on = [
+            message_id for message_id, entry in running.items()
+            if entry.get("command_type") not in EXPRESS_COMMANDS
+        ]  # fmt: skip
+        abandoned = [
+            message_id for message_id in waiting_on
+            if (found := self.queue_manager.get_message(message_id)) is None
+            or found.status != QueueStatus.IN_PROGRESS.value
+        ]  # fmt: skip
+        if not waiting_on or len(abandoned) != len(waiting_on):
+            return False
+        self.logger.warning(
+            "Inbound worker abandoned on %s; starting a new one", abandoned
+        )
+        task = getattr(self, "inbound_processing_task", None)
+        if task is not None and not task.done():
+            task.cancel()
+        for message_id in abandoned:
+            running.pop(message_id, None)
+        self.inbound_processing_task = None
+        self.inbound_queue_processor_running = False
+        return True
 
     async def process_express_queue(self):
         """The express lane: URGENT inbound commands only (``EXPRESS_COMMANDS``),
@@ -614,6 +658,7 @@ class MessageHandlerQueueMixin:
                 )
 
         # Start inbound queue processing task (to handle any pending commands)
+        self._replace_abandoned_inbound_worker()
         if not self.inbound_queue_processor_running:
             self.logger.info(
                 "Creating inbound queue processing task from on_connection_established"

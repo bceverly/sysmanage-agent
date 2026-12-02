@@ -830,6 +830,7 @@ ar	f1310cd771d4ddb4	model
 ar	f132d9f28058db47	model
 ar	f18ea685dd648966	model
 ar	f29afad8c6133dd8	model
+ar	f320fe8df12a94ab	model
 ar	f3722a07ae130c4b	model
 ar	f4560bb51b52b781	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ar	f46456d76f749b46	model
@@ -1236,6 +1237,7 @@ de	675353c97816b292	model
 de	677b416980db4b14	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 de	679357b74efc4397	model
 de	67a20b0335cce7e4	model
+de	67aa1cf0d8302b93	model
 de	6826b15ca09447c7	model
 de	694aae730f0ce52a	model
 de	6953bbbc4afad2c9	model
@@ -2282,6 +2284,7 @@ es	9b2751e249d23a05	model
 es	9b34bc2869427ae2	model
 es	9bc0c84d1f9f74ac	model
 es	9bdc9c528507eeb9	model
+es	9c30603e1188b23d	model
 es	9c572dcbcde5ea86	model
 es	9cb93c922b3f855a	model
 es	9cdf264878bd9a64	model
@@ -3481,6 +3484,7 @@ fr	f71d9e9dd403d14c	human Hand-translated (kernel and package cleanup, 27.8)
 fr	f76e47e15f83c995	model
 fr	f79bac7f9a948d5e	model
 fr	f7a9e1ab1b12663f	model
+fr	f8a01c38a41a36d1	model
 fr	f900b6b86e111c2c	model
 fr	f974f74229fcf631	model
 fr	f9e3216d1b150f0e	model
@@ -3556,6 +3560,7 @@ hi	0e8a9614e0746531	model
 hi	0efc51eca9b7bb6f	model
 hi	0f0e1d6e57e2c2a3	model
 hi	0f119bbafe8419d9	model
+hi	0f296adbacbacbc2	model
 hi	0fe231adb49d22e1	model
 hi	0fee301563d68475	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	10a0c0e940f77ac0	model
@@ -4934,6 +4939,7 @@ it	989c691f7bdc9d43	model
 it	9942ffc2958b4bfe	model
 it	996aa48ffb9e3b74	model
 it	99d6b718a954f8b9	model
+it	9a100c7f12599e57	model
 it	9a16f007745d9286	model
 it	9a45cf8512ff54ea	model
 it	9a57274f513e327b	model
@@ -5580,6 +5586,7 @@ ja	5d8345128e28f5c7	model
 ja	5d84ffad140ed41c	model
 ja	5daa0288c263f81d	model
 ja	5dd9c0506ff0eccd	model
+ja	5e4ca3f9561279de	model
 ja	5e4ebfdabc36e1a9	model
 ja	5ef49efdd00261f8	model
 ja	5f0818cec32e5ae2	model
@@ -6439,6 +6446,7 @@ ko	602d969dcbac288a	model
 ko	60e6331d0b85378a	model
 ko	6109d972117e333e	model
 ko	615a658b01ad1d94	model
+ko	61626554367dc1f4	model
 ko	6168a0015c95c819	model
 ko	619cbf7986165eb1	model
 ko	62647e1fb610cf22	model
@@ -7799,6 +7807,7 @@ nl	e682d91b63a9579d	model
 nl	e6c4e5ad5e1a5537	model
 nl	e6d27b4caded0318	model
 nl	e6e140a9c487d2ad	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+nl	e7264e514b7f5809	model
 nl	e72eb381c8601223	model
 nl	e73ad2b77fc800aa	model
 nl	e7472d7a5b07a1da	model
@@ -8565,6 +8574,7 @@ pt	c4d20b223db764a2	model
 pt	c50b468c7f3e6bba	model
 pt	c57ec4e6b9978222	model
 pt	c58812989c62260b	model
+pt	c5c587ac84991ba6	model
 pt	c6135c00e742849e	model
 pt	c63969268b1a4e31	model
 pt	c6a3eb9b8c6e3192	model
@@ -9004,6 +9014,7 @@ ru	47b12d78a9811ddb	model
 ru	47eda3a5aa43a76f	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ru	47fd474df520ccb7	model
 ru	4827599a57a17792	model
+ru	48443376220dddd2	model
 ru	48830a58ddf344e1	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ru	49419220362df0d8	model
 ru	4964a6642e575886	model
@@ -10094,6 +10105,7 @@ zh_CN	85d622a5774e746c	model
 zh_CN	8602dca2f50103d7	model
 zh_CN	86592d0ec5097401	model
 zh_CN	8681d016aa907182	human Hand-translated (kernel and package cleanup, 27.8)
+zh_CN	8698f9f15efb6b75	model
 zh_CN	86c0fc7876ac2f52	model
 zh_CN	86d5c50ba37722b3	model
 zh_CN	8783ef43fd635d82	model
@@ -10669,6 +10681,7 @@ zh_TW	2d4ba001ea08e1af	model
 zh_TW	2d934dee5aec3f72	model
 zh_TW	2dd829df2c5af74f	model
 zh_TW	2dda392aac05a6bc	model
+zh_TW	2df0d7cd75efb8fc	model
 zh_TW	2e25498f61a3d61b	model
 zh_TW	2e496bdd74e041b8	model
 zh_TW	2e922ded09a6a310	model

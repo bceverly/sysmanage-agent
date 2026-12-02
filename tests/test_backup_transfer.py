@@ -237,7 +237,7 @@ def test_probes_are_checked():
 @pytest.mark.asyncio
 async def test_probes_look_and_report(tmp_path):
     target = tmp_path / "hostname"
-    target.write_text("web01\n", encoding="utf-8")
+    target.write_bytes(b"web01\n")  # bytes: Windows text mode writes \r\n
     ran = []
 
     async def run(argv):

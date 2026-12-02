@@ -129,10 +129,18 @@ def _linux_nfs_versions(run: Callable, read: Callable) -> Optional[set]:
     return found or None
 
 
-def baseline(system: str, account: str, run=_run, read=_read) -> List[Dict[str, Any]]:
-    """The storage host's own NFS and account set-up."""
-    found = _freebsd_baseline(run, read) if system == "FreeBSD" else []
-    if system == "Linux":
+def baseline(
+    system: str, account: str, run=_run, read=_read, *, nfs: bool = True
+) -> List[Dict[str, Any]]:
+    """The storage host's own NFS and account set-up.  ``nfs``: false for a
+    repository whose host captures through restate-proxy and mounts
+    nothing -- the NFS server is then none of its business, and a storage
+    host whose hosts have all moved to the proxy may turn it off.  (The
+    server reports the NFS findings of the repositories still on NFS.)"""
+    found: List[Dict[str, Any]] = []
+    if nfs and system == "FreeBSD":
+        found = _freebsd_baseline(run, read)
+    elif nfs and system == "Linux":
         found = _linux_baseline(run, read)
     try:
         pwd.getpwnam(account)
@@ -435,8 +443,8 @@ def audit(
 ) -> List[Dict[str, Any]]:
     """Every finding for one repository on this storage host.  ``export``:
     false for a host that backs up through restate-proxy (25.5), which has
-    no export to find fault with, and whose repository is said to be made
-    or not (``repository_made``)."""
+    no export to find fault with, needs no NFS server on this host, and
+    whose repository is said to be made or not (``repository_made``)."""
     system = system or platform.system()
     if not export:
         # Through restate-proxy the repository is what Prepare storage
@@ -444,7 +452,7 @@ def audit(
         # no-repository), and there is nothing under it to check yet.
         if not os.path.isdir(repository):
             return (
-                baseline(system, account)
+                baseline(system, account, nfs=export)
                 + [_finding("repository_made", ERROR)]
                 + space_findings(repository, read_text)
             )
@@ -457,7 +465,7 @@ def audit(
     )
     made = [] if export else [_finding("repository_made", OK)]
     return (
-        baseline(system, account)
+        baseline(system, account, nfs=export)
         + made
         + filesystem
         + exports

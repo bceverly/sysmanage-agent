@@ -251,3 +251,43 @@ def test_inode_flags_are_read_without_opening_the_path(tmp_path):
     found = storage_fs.file_attributes(str(tmp_path))
     assert found is None or isinstance(found, int)
     assert storage_fs.file_attributes(str(tmp_path / "missing")) is None
+
+
+NFS_CODES = {"nfs_server", "nfs_v4", "nfs_v4_only", "nfs_local_locks", "nfs_v4_root"}
+
+
+@pytest.fixture
+def nfs_off(account, monkeypatch, tmp_path):
+    """A storage host whose NFS server is off; everything else is quiet."""
+    off = [a._finding(code, a.ERROR) for code in sorted(NFS_CODES)]
+    monkeypatch.setattr(a, "_linux_baseline", lambda run, read: list(off))
+    monkeypatch.setattr(a, "_freebsd_baseline", lambda run, read: list(off))
+    monkeypatch.setattr(a, "filesystem_findings",
+                        lambda repo, read: [a._finding("own_filesystem", a.OK)])  # fmt: skip
+    monkeypatch.setattr(a, "export_findings", lambda *x, **k: [])
+    monkeypatch.setattr(a, "layout_findings", lambda *x, **k: [])
+    monkeypatch.setattr(a, "space_findings", lambda *x, **k: [])
+    return tmp_path
+
+
+@pytest.mark.parametrize("system", ["Linux", "FreeBSD"])
+@pytest.mark.parametrize("made", [True, False])
+def test_a_proxy_only_repository_has_no_nfs_findings(nfs_off, system, made):
+    # every host on the target captures through restate-proxy: the storage
+    # host may turn its NFS server off without an error
+    repository = str(nfs_off / ("h-1" if made else "missing"))
+    if made:
+        os.mkdir(repository)
+    found = _codes(a.audit(repository, client=None, account="restate",
+                           read_text=lambda p: "", system=system, export=False))  # fmt: skip
+    assert not NFS_CODES & set(found)
+    assert found["service_account"] == "ok"
+    assert found["repository_made"] == ("ok" if made else "error")
+
+
+@pytest.mark.parametrize("system", ["Linux", "FreeBSD"])
+def test_an_nfs_repository_keeps_its_nfs_findings(nfs_off, system):
+    found = _codes(a.audit(str(nfs_off), client="192.168.4.20", account="restate",
+                           read_text=lambda p: "", system=system, export=True))  # fmt: skip
+    assert {found[code] for code in NFS_CODES} == {"error"}
+    assert "repository_made" not in found

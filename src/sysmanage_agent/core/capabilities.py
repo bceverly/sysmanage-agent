@@ -197,10 +197,12 @@ CAPABILITY_GROUPS: Dict[str, tuple] = {
     "cloud_backup_enable": ("cloud_backup_enable", "cloud_backup_remove"),
     "cloud_backup": ("cloud_backup_run",),
     # 27.5 the rest of iCloud: Drive (rclone) and Contacts / Calendars
-    # (vdirsyncer) on the storage host once Enable installed them; Notes on
-    # a Mac signed into the Apple ID.
+    # (vdirsyncer) and Notes from iCloud (pyicloud, reads only) on the storage
+    # host once Enable installed them; Notes from a Mac signed into the
+    # Apple ID, the fallback.
     "cloud_drive": ("cloud_drive_run",),
     "cloud_dav": ("cloud_dav_run",),
+    "cloud_notes_icloud": ("cloud_notes_run",),
     "cloud_notes": ("cloud_notes_export",),
     # 27.3 the off-site cloud copy (S3 Glacier Deep Archive) on the storage
     # host: check, upload and the Community restore.

@@ -104,6 +104,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/
 libexec/sysmanage-agent/src/sysmanage_agent/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/
 libexec/sysmanage-agent/src/sysmanage_agent/backup/__init__.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/av_exclusion.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/clone.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/clone_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/detach.py
@@ -157,6 +158,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/kind_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/kind_tools.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/layout.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/notes.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/notes_cloud.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/notes_cloud_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/notes_export_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/prompt_runner.py

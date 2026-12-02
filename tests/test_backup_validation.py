@@ -598,3 +598,37 @@ def test_a_good_nfs_source_is_normalized():
     got = v.check_nfs_source({"server": "fe80::1", "path": "/restate/t14-1"})
     assert got == {"server": "fe80::1", "path": "/restate/t14-1"}
     assert v.check_nfs_source(None) is None
+
+
+_PROXY_URL = "https://nas.example.lan:8443/v1/5e000000-0000-4000-8000-0000000000b2"
+_NO_MOUNTS = {"linux": {}, "windows": {"mount_table": lambda: {}, "system": "Windows"},
+              "macos": {"mount_table": lambda: {}, "system": "Darwin"}}  # fmt: skip
+
+
+def _proxy_target(capture, mount_point="/mnt/sysmanage-backup"):
+    return {"mount_point": mount_point, "repo_dir": "nas-1a2b3c4d",
+            "proxy": {"url": _PROXY_URL, "capture": capture}}  # fmt: skip
+
+
+@pytest.mark.parametrize("system", sorted(_NO_MOUNTS))
+def test_a_proxy_capture_host_needs_no_nfs_mount(system):
+    # production, x13s, 2026-12-02: no nfs block yet, nothing mounted
+    policy = _check(_params(target=_proxy_target(True)), mountinfo="",
+                    **_NO_MOUNTS[system])  # fmt: skip
+    assert policy["nfs"] is None and policy["proxy"]["capture"] is True
+    assert policy["repository"] == "/mnt/sysmanage-backup/nas-1a2b3c4d"
+
+
+@pytest.mark.parametrize("system", sorted(_NO_MOUNTS))
+def test_an_nfs_target_without_its_mount_is_still_refused(system):
+    with pytest.raises(v.PolicyError, match="NFS mount"):
+        _check(_params(), mountinfo="", **_NO_MOUNTS[system])
+    # a proxy that only reads (restore and browse) still needs the mount
+    with pytest.raises(v.PolicyError, match="NFS mount"):
+        _check(_params(target=_proxy_target(False)), mountinfo="",
+               **_NO_MOUNTS[system])  # fmt: skip
+
+
+def test_a_proxy_capture_flag_must_still_be_a_boolean():
+    with pytest.raises(v.PolicyError, match="capture must be true or false"):
+        _check(_params(target=_proxy_target("yes")), mountinfo="")

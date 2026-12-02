@@ -197,13 +197,16 @@ _REASONED_LOCATORS: Dict[str, Callable[..., Optional[str]]] = {
     "cloud_backup_enable": cloud_tool.enable_unavailable_reason,
     "cloud_backup_remove": cloud_tool.enable_unavailable_reason,
     "cloud_backup_run": lambda _lookup, system: _cloud_run_reason(system),
-    # 27.5: Drive and Contacts / Calendars once Enable installed their tools;
-    # Notes on a Mac.
+    # 27.5: Drive, Contacts / Calendars and Notes from iCloud once Enable
+    # installed their tools; Notes from a Mac on a Mac.
     "cloud_drive_run": lambda _lookup, system: _cloud_kind_reason(
         cloud_kind_tools.drive_unavailable_reason, system
     ),
     "cloud_dav_run": lambda _lookup, system: _cloud_kind_reason(
         cloud_kind_tools.dav_unavailable_reason, system
+    ),
+    "cloud_notes_run": lambda _lookup, system: _cloud_kind_reason(
+        cloud_kind_tools.notes_cloud_unavailable_reason, system
     ),
     "cloud_notes_export": cloud_kind_tools.notes_unavailable_reason,
     # 27.3: the off-site cloud copy runs where ZFS does (Linux, FreeBSD).

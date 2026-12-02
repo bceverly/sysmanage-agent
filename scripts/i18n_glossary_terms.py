@@ -515,6 +515,29 @@ TERMS: Dict[str, Dict[str, Dict[str, object]]] = {
         # The SIMPLIFIED character in a Traditional Chinese catalog.
         "forbid": {"zh_TW": ["幂等"]},
     },
+    "storage host": {
+        # Catalog census 2026-12-02 (all four repositories): hi 550 / 17 / 1,
+        # ko 291 / 42 / 11.  The Hindi minority forms read as "warehouse
+        # host"; the Korean ones are fluent but split the term, and 저장소
+        # also means "repository", so they are not forbidden there.
+        "canonical": {
+            "hi": "स्टोरेज होस्ट",
+            "ko": "스토리지 호스트",
+            "ar": "مضيف التخزين",
+        },
+        "forbid": {"hi": ["संग्रहण होस्ट", "भंडारण होस्ट"]},
+    },
+    "seal": {
+        # A backup made immutable by a read-only snapshot, and the vault's
+        # lock: ko 봉인 (305 uses).  시얼 is a phonetic garble.
+        "canonical": {"ko": "봉인", "ar": "ختم", "hi": "सील"},
+        "forbid": {"ko": ["시얼"]},
+    },
+    "connect": {
+        # The account's Connect button: ar اتصال (the app's label, 1,420
+        # uses).  اتصل is also right in "contact support", so not forbidden.
+        "canonical": {"ar": "اتصال", "ko": "연결", "hi": "कनेक्ट करें"},
+    },
     "tenant": {
         # Catalog majority across all four repositories (census 2026-10-12).
         # ar مستأجر is the established IT term (as in Azure's Arabic UI).

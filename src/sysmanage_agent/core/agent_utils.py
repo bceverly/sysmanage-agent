@@ -255,7 +255,9 @@ class MessageProcessor:
         # emit a synthetic command_result instead of leaving the server's
         # row in DISPATCHED forever.  Inject the id under a leading-
         # underscore key so it can't collide with a real plan parameter.
-        if command_type == "apply_deployment_plan" and command_id:
+        # A malware scan answers later, as this command's result (x13s,
+        # 2026-12-02: a scan held on the queue blocked every other command).
+        if command_type in ("apply_deployment_plan", "run_malware_scan") and command_id:
             parameters = dict(parameters)
             parameters["_message_id"] = command_id
 
@@ -425,6 +427,7 @@ class MessageProcessor:
             # 27.5: Drive, Contacts / Calendars, Notes.
             "cloud_drive_run": self.agent.cloud_drive_run,
             "cloud_dav_run": self.agent.cloud_dav_run,
+            "cloud_notes_run": self.agent.cloud_notes_run,
             "cloud_notes_export": self.agent.cloud_notes_export,
             # 27.3: the off-site cloud copy (S3 Glacier Deep Archive).
             "offsite_cloud_run": self.agent.offsite_cloud_run,
