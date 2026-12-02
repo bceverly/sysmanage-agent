@@ -40,6 +40,10 @@ def generate_plist():
 
     # Add main.py
     plist_lines.append("libexec/sysmanage-agent/main.py")
+    # The restore drill network helper (root's alone, installed by do-install).
+    plist_lines.append("@mode 0755")
+    plist_lines.append("sbin/sysmanage-drill-firewall")
+    plist_lines.append("@mode")
 
     # Add alembic.ini if it exists
     if (repo_root / "alembic.ini").exists():

@@ -268,6 +268,8 @@ def get_agent_version() -> str:
         logger.info("Agent version from git: %s", git_out)
         return git_out
 
-    _CACHED_VERSION["value"] = "unknown"
+    # Not cached: the Windows MSI starts the service before it writes the
+    # Uninstall entry read above, so the first answer can be "unknown" and
+    # the next one right (x13s reported "unknown" until restarted, 2026-12-02).
     logger.warning(_("Could not determine agent version, using 'unknown'"))
-    return _CACHED_VERSION["value"]
+    return "unknown"

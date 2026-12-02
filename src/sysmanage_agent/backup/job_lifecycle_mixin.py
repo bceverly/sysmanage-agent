@@ -21,6 +21,7 @@ from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import storage_reaudit
+from src.sysmanage_agent.backup import transfer
 from src.sysmanage_agent.backup import windows_backup
 
 
@@ -328,6 +329,8 @@ class BackupJobLifecycleMixin:
             await self._clone_cleanup(
                 run_id, record["policy_id"], grant="clone" not in result
             )
+        if action == transfer.ACTION:
+            await self._transfer_cleanup(run_id, record["policy_id"])
 
     def _forget(self, run_id: str) -> None:
         inflight = self._load(_ops().INFLIGHT_FILE)

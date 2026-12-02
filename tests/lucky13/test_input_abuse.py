@@ -30,7 +30,10 @@ from src.sysmanage_agent.operations.hostname_operations import HostnameOperation
 from src.sysmanage_agent.operations.package_installation_helpers import (
     validate_packages,
 )
-from src.sysmanage_agent.operations.package_name_guard import package_name_problem
+from src.sysmanage_agent.operations.package_name_guard import (
+    label_problem,
+    package_name_problem,
+)
 
 LONG = "A" * 100_000
 HOSTILE = {
@@ -173,3 +176,18 @@ async def test_1_13_hostile_commands_are_answered_not_crashed_on(label):
     processor = _processor()
     await asyncio.wait_for(processor.handle_command(HOSTILE_MESSAGES[label]), 30)
     processor.agent.send_message.assert_awaited()  # an answer went back
+
+
+MAC_LABELS = ["macOS Sequoia 15.8.3-24H241", "Safari18.6SequoiaAuto-18.6",
+              "Command Line Tools for Xcode-16.4", "BridgeOSUpdateCustomer (1.0)"]  # fmt: skip
+
+
+@pytest.mark.parametrize("label", MAC_LABELS)
+def test_softwareupdate_labels_pass_the_label_check(label):
+    """macbookair, 2026-12-02: macOS updates were refused for their spaces."""
+    assert label_problem(label) is None, label
+
+
+@pytest.mark.parametrize("label", sorted(HOSTILE))
+def test_1_3_5_13_hostile_labels_are_refused(label):
+    assert label_problem(HOSTILE[label]) is not None, label

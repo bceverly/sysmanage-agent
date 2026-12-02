@@ -25,6 +25,10 @@ package manager in ``package_cleanup_backends`` with the same rules (2026-12-01:
 dnf, zypper, pacman, FreeBSD pkg, NetBSD pkgin, OpenBSD pkg_delete, Homebrew,
 the Windows component store).
 Results go back as ``package_cleanup_result`` (``run_id`` names the run).
+A fleet cleanup policy (S5) may add ``never_remove`` patterns, turn orphan
+removal off and ask for the package cache to be cleaned
+(``package_cleanup_policy``, ``package_cleanup_caches``); without them the
+cleanup plans exactly what it did before.
 """
 
 import asyncio
@@ -37,6 +41,9 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from src.i18n import _
 from src.sysmanage_agent.collection import kernel_state
 from src.sysmanage_agent.operations import package_cleanup_backends as backends
+from src.sysmanage_agent.operations import package_cleanup_caches as caches
+from src.sysmanage_agent.operations import package_cleanup_policy as policies
+from src.sysmanage_agent.operations.package_cleanup_policy import Policy
 
 logger = logging.getLogger(__name__)
 
@@ -108,9 +115,13 @@ def protected_abis(releases: Iterable[str]) -> Set[str]:
 
 
 def build_plan(
-    autoremove: List[str], installed: List[str], keep: Set[str]
+    autoremove: List[str],
+    installed: List[str],
+    keep: Set[str],
+    policy: Optional[Policy] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """``(remove, kept)``: what goes, and each kernel package kept and why."""
+    """``(remove, kept)``: what goes, and each kernel package kept and why
+    (a ``policy`` keeps more: ``never_remove``, ``orphans_off``)."""
     remove, kept, seen = [], [], set()
     candidates = list(autoremove) + [n for n in installed if is_kernel_package(n)]
     for name in candidates:
@@ -127,7 +138,8 @@ def build_plan(
         if abi or name in autoremove:
             remove.append({"name": name, "kernel": abi,
                            "reason": "old_kernel" if abi else "unneeded"})  # fmt: skip
-    return remove, kept
+    remove, by_policy = policies.split_by_policy(remove, policy)
+    return remove, kept + by_policy
 
 
 _DEBIAN_BOOT = ("vmlinuz-{release}", "initrd.img-{release}")
@@ -210,22 +222,25 @@ class PackageCleanup:
             return 124, _("timed out")
         return proc.returncode, (out or b"").decode("utf-8", "replace")
 
-    async def _installed(self) -> List[str]:
-        code, out = await self._run(
-            ["dpkg-query", "-W", "-f=${Package}\t${db:Status-Abbrev}\n"]
-        )
+    async def _installed(self) -> Tuple[List[str], Dict[str, int]]:
+        """The installed packages' names, and their sizes in bytes."""
+        code, out = await self._run(["dpkg-query", "-W",
+            "-f=${Package}\t${db:Status-Abbrev}\t${Installed-Size}\n"])  # fmt: skip
         if code != 0:
             raise RuntimeError(out.strip() or "dpkg-query")
-        return [line.split("\t")[0] for line in out.splitlines()
-                if "\t" in line and line.split("\t")[1].startswith("ii")]  # fmt: skip
+        names = [line.split("\t")[0] for line in out.splitlines()
+                 if "\t" in line and line.split("\t")[1].startswith("ii")]  # fmt: skip
+        return names, policies.dpkg_sizes(out)
 
-    async def plan(self, keep: Set[str]) -> Dict[str, Any]:
+    async def plan(
+        self, keep: Set[str], policy: Optional[Policy] = None
+    ) -> Dict[str, Any]:
         code, out = await self._run(["apt-get", "-s", "autoremove", "--purge"])
         if code != 0:
             return {"status": "failed", "error": out.strip()[-2000:]}
-        remove, kept = build_plan(
-            simulated_removals(out), await self._installed(), keep
-        )
+        installed, sizes = await self._installed()
+        remove, kept = build_plan(simulated_removals(out), installed, keep, policy)
+        policies.add_sizes(remove, sizes)
         if remove:
             check = await self._simulate([p["name"] for p in remove])
             if check.get("error"):
@@ -245,11 +260,15 @@ class PackageCleanup:
         return {}
 
     async def apply(
-        self, keep: Set[str], approved: List[str], approve_plan: bool = False
+        self,
+        keep: Set[str],
+        approved: List[str],
+        approve_plan: bool = False,
+        policy: Optional[Policy] = None,
     ) -> Dict[str, Any]:
         """Remove ``approved`` -- or, after an automatic update run
         (``approve_plan``), this fresh plan -- and nothing else."""
-        fresh = await self.plan(keep)
+        fresh = await self.plan(keep, policy)
         if fresh["status"] != "planned":
             return fresh
         planned = {p["name"]: p for p in fresh["packages"]}
@@ -277,7 +296,9 @@ class PackageCleanup:
         system = platform.system()
         return None if _uses_apt(system) else backends.detect(self._run, system)
 
-    async def _plan_with(self, backend, keep: Set[str]) -> Dict[str, Any]:
+    async def _plan_with(
+        self, backend, keep: Set[str], policy: Optional[Policy] = None
+    ) -> Dict[str, Any]:
         """The same plan as apt's, in another package manager's words."""
         removable, kept = split_unneeded(await backend.unneeded())
         remove = [{"name": n, "kernel": None, "reason": "unneeded"} for n in removable]
@@ -292,7 +313,11 @@ class PackageCleanup:
                     remove.append(
                         {"name": ident, "kernel": abi, "reason": "old_kernel"}
                     )
+        remove, by_policy = policies.split_by_policy(remove, policy)
+        kept += by_policy
         if remove:
+            policies.add_sizes(remove, await policies.package_sizes(
+                backend.run, backend.name, [p["name"] for p in remove]))  # fmt: skip
             error = await self._simulate_with(backend, [p["name"] for p in remove])
             if error:
                 return {"status": "refused", "error": error,
@@ -319,8 +344,9 @@ class PackageCleanup:
         return None
 
     async def _apply_with(self, backend, keep: Set[str], approved: List[str],
-                          approve_plan: bool) -> Dict[str, Any]:  # fmt: skip
-        fresh = await self._plan_with(backend, keep)
+                          approve_plan: bool,
+                          policy: Optional[Policy] = None) -> Dict[str, Any]:  # fmt: skip
+        fresh = await self._plan_with(backend, keep, policy)
         if fresh["status"] != "planned":
             return fresh
         planned = {p["name"]: p for p in fresh["packages"]}
@@ -342,28 +368,40 @@ class PackageCleanup:
                 )
         return dict(result, status="done")
 
-    async def execute(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
-        reason = _unsupported_text()
-        if reason:
-            return {"status": "unsupported", "error": reason}
+    async def _cleanup(self, backend, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        """The plan or the apply, by this host's package manager."""
         keep = protected_abis(parameters.get("protected_releases") or [])
-        backend = self._backend()
+        policy = Policy.from_parameters(parameters)
+        approved = [str(n) for n in parameters.get("approved") or []]
+        approve_plan = bool(parameters.get("approve_plan"))
         try:
+            if parameters.get("mode") != "apply":
+                if backend is not None:
+                    return await self._plan_with(backend, keep, policy)
+                return await self.plan(keep, policy)
             if backend is not None:
-                if parameters.get("mode") == "apply":
-                    approved = [str(n) for n in parameters.get("approved") or []]
-                    return await self._apply_with(backend, keep, approved,
-                                                  bool(parameters.get("approve_plan")))  # fmt: skip
-                return await self._plan_with(backend, keep)
-            if parameters.get("mode") == "apply":
-                approved = [str(n) for n in parameters.get("approved") or []]
-                return await self.apply(
-                    keep, approved, bool(parameters.get("approve_plan"))
-                )
-            return await self.plan(keep)
+                return await self._apply_with(backend, keep, approved,
+                                              approve_plan, policy)  # fmt: skip
+            return await self.apply(keep, approved, approve_plan, policy)
         except Exception as error:  # pylint: disable=broad-except
             logger.exception("package cleanup failed")
             return {"status": "failed", "error": str(error)[:2000]}
+
+    async def execute(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        reason = _unsupported_text()
+        backend, kind = None, None
+        if reason:
+            result: Dict[str, Any] = {"status": "unsupported", "error": reason}
+        else:
+            backend = self._backend()
+            kind = backend.name if backend is not None else "apt"
+            result = await self._cleanup(backend, parameters)
+        result["reclaimable_bytes"] = policies.reclaimable(result.get("packages") or [])
+        result.update(await caches.cache_step(
+            kind, backend.run if backend is not None else self._run, backend,
+            "apply" if parameters.get("mode") == "apply" else "plan",
+            bool(parameters.get("clean_caches")), result))  # fmt: skip
+        return result
 
     async def _report(self, parameters: Dict[str, Any]) -> None:
         result = await self.execute(parameters)

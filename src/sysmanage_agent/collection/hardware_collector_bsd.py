@@ -274,7 +274,10 @@ class HardwareCollectorBSD(HardwareCollectorBase):
     def _should_skip_bsd_filesystem(self, device_name: str, mount_point: str) -> bool:
         """Determine if a BSD filesystem should be skipped from storage inventory."""
         # Skip special/virtual filesystems
-        skip_devices = ["tmpfs", "kernfs", "procfs", "mfs", "fdesc"]
+        # ptyfs (NetBSD's /dev/pts) is 1 KiB of 1 KiB, so it read "100% full"
+        # and paged as a full disk (production, 2026-12-02).
+        skip_devices = ["tmpfs", "kernfs", "procfs", "mfs", "fdesc", "ptyfs",
+                        "devfs", "linprocfs", "linsysfs"]  # fmt: skip
         # Known system mount points to skip during storage inventory
         # NOSONAR - these are system paths to skip, not paths we write to
         skip_mounts = ["/dev", "/proc", "/sys", "/tmp"]  # nosec B108  # NOSONAR
@@ -287,10 +290,12 @@ class HardwareCollectorBSD(HardwareCollectorBase):
             if skip_dev in device_lower:
                 return True
 
-        # Skip by mount point
+        # Skip by mount point, and anything mounted under /dev (/dev/pts, /dev/fd)
         for skip_mount in skip_mounts:
             if mount_lower == skip_mount:
                 return True
+        if mount_lower.startswith("/dev/"):
+            return True
 
         return False
 

@@ -62,11 +62,21 @@ class BackupCloneMixin:
                 await self._install_root_file(
                     contract.render_job(job), contract.job_path(policy_id, action)
                 )
+            first = clone.SHEET_ACTION
+            if request["target"] == "metal":
+                # Other hardware has no virt-install line to size: the seed
+                # alone, and no sheet output left over says so at the end.
+                first = clone.ACTION
+                sheet_out = clone.output_path(
+                    self.state_dir, policy_id, clone.SHEET_ACTION
+                )
+                if os.path.exists(sheet_out):
+                    await self._remove_root_file(sheet_out)
         except (validation.PolicyError, key_files.KeyFetchError, OSError) as error:
             await key_files.remove(keys, self._run, self._privileged)
             await self._clone_cleanup(run_id, policy_id, grant=True)
             return self._refusal(key_files.refusal_code(error), str(error))
-        answer = await self._start_job(run_id, policy_id, clone.SHEET_ACTION, keys=keys)
+        answer = await self._start_job(run_id, policy_id, first, keys=keys)
         if not answer.get("success"):
             await self._clone_cleanup(run_id, policy_id, grant=True)
         return answer
@@ -85,6 +95,14 @@ class BackupCloneMixin:
             "url": ServerEndpoint(config).base_url(),
             "verify_ssl": server.get("verify_ssl", True) is not False,
         })  # fmt: skip
+
+    def _seed_server(self) -> Optional[str]:
+        """The server URL the seed's first boot enrolls with (this agent's
+        own): a restore drill's sandbox may reach it and nothing else."""
+        try:
+            return self._with_own_server({})["server"]["url"]
+        except (AttributeError, KeyError, TypeError):
+            return None
 
     async def _write_clone_files(
         self, run_id: str, policy: Dict[str, Any], request: Dict[str, Any]
@@ -165,8 +183,21 @@ class BackupCloneMixin:
             return out
         seed = _read(clone.output_path(self.state_dir, policy_id, clone.ACTION),
                      clone.MAX_SEED_BYTES)  # fmt: skip
-        if status == "ok" and seed and shape and len(seed) <= clone.MAX_SEED_BYTES:
-            out["clone"] = {"seed": seed, "vm": shape}
+        fits = bool(seed) and len(seed) <= clone.MAX_SEED_BYTES
+        if status == "ok" and fits and shape:
+            out["clone"] = {
+                "seed": seed,
+                "vm": shape,
+                "server_url": self._seed_server(),
+            }
+        elif status == "ok" and fits and sheet is None:
+            # A rebuild on other hardware (target metal): no sheet was made.
+            out["clone"] = {
+                "seed": seed,
+                "vm": None,
+                "target": "metal",
+                "server_url": self._seed_server(),
+            }
         elif status == "ok":
             out["message"] = _("restate wrote no installer seed for the clone.")
         return out

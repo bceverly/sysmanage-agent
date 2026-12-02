@@ -240,6 +240,7 @@ jobs:
           mkdir -p "../sysmanage-agent-$VERSION/installer/common"
           cp installer/common/ensure-venv.sh "../sysmanage-agent-$VERSION/installer/common/"
           cp installer/common/malware-scan "../sysmanage-agent-$VERSION/installer/common/"
+          cp installer/common/drill-firewall "../sysmanage-agent-$VERSION/installer/common/"
           cp installer/ubuntu/*.sudoers ../sysmanage-agent-$VERSION/installer/ubuntu/
           cp installer/ubuntu/*.example ../sysmanage-agent-$VERSION/installer/ubuntu/
 
@@ -406,6 +407,7 @@ jobs:
           mkdir -p "$TAR_DIR/installer/common"
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
           cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
+          cp "installer/common/drill-firewall" "$TAR_DIR/installer/common/"
           cp installer/centos/*.sudoers "$TAR_DIR/installer/centos/"
           cp installer/centos/*.example "$TAR_DIR/installer/centos/"
           cp installer/centos/sysmanage-agent.spec "$TAR_DIR/installer/centos/"
@@ -581,6 +583,7 @@ jobs:
           mkdir -p "$TAR_DIR/installer/common"
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
           cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
+          cp "installer/common/drill-firewall" "$TAR_DIR/installer/common/"
           cp installer/opensuse/*.sudoers "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/*.example "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/sysmanage-agent.spec "$TAR_DIR/installer/opensuse/"
@@ -1106,6 +1109,10 @@ jobs:
           # The read-only malware scan helper, root's alone (malware_scan_helper)
           mkdir -p usr/local/sbin
           install -m 0755 $GITHUB_WORKSPACE/installer/common/malware-scan usr/local/sbin/sysmanage-malware-scan
+          # The restore drill network helper (bhyve), root's alone; FreeBSD's
+          # python is python3.12 (no python3 link), so its first line says so.
+          sed '1s|.*|#!/usr/local/bin/python3.12 -IS|' $GITHUB_WORKSPACE/installer/common/drill-firewall-pf > usr/local/sbin/sysmanage-drill-firewall
+          chmod 0755 usr/local/sbin/sysmanage-drill-firewall
 
           # Create SBOM placeholder
           echo '{"bomFormat": "CycloneDX", "specVersion": "1.4", "version": 1}' > usr/local/share/doc/sysmanage-agent/sbom/sysmanage-agent-sbom.json
@@ -3614,6 +3621,7 @@ jobs:
           mkdir -p "/tmp/$TAR_NAME/installer/common"
           cp $WORKSPACE/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
+          cp $WORKSPACE/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/opensuse/*.sudoers /tmp/$TAR_NAME/installer/opensuse/ || true
           cp $WORKSPACE/installer/opensuse/*.example /tmp/$TAR_NAME/installer/opensuse/ || true
 
@@ -3881,6 +3889,7 @@ jobs:
           mkdir -p "/tmp/$TAR_NAME/installer/common"
           cp $WORKSPACE/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
+          cp $WORKSPACE/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/opensuse/*.sudoers /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
           cp $WORKSPACE/installer/opensuse/*.example /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
 

@@ -1,0 +1,223 @@
+#!/usr/bin/python3 -IS
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""drill-firewall -- the allow-list of a SysManage restore drill's sandbox VM.
+
+A drill clones a host's snapshot into a VM on a libvirt network of its own,
+``smd-<id12>`` (bridge ``smd<id12>``, NAT for IPv4 and IPv6).  This file, run
+as root through one sudoers rule, keeps that VM away from everything but the
+places a drill needs: the storage host's restate-proxy, the package sources
+the host uses, and the SysManage server.  The rules live in their own
+nftables table, ``inet sysmanage_drill``; nothing else is touched.
+
+  drill-firewall apply  ID PORT=ADDR[,ADDR...] ...   (the drill's allow-list)
+  drill-firewall add    ID PORT=ADDR[,ADDR...] ...   (more addresses, kept)
+  drill-firewall remove ID
+
+ID is the drill's 32 hex digits.  Each PORT (TCP) gets a set of IPv4 and a
+set of IPv6 addresses, ``d<ID>_p<PORT>_4`` / ``_6``, that the network's
+dnsmasq also fills (``nftset``) as the VM resolves the allowed names -- so a
+CDN's changing addresses stay reachable and nothing else does.  From a drill
+bridge the VM may reach only those (and the hypervisor's DHCP, DNS and IPv6
+neighbor discovery on its own network); nothing may open a connection to
+it.  Every argument is checked here: the caller never writes an nft rule.
+This file must stay owned by root and writable by root alone.
+"""
+
+import ipaddress
+import os
+import re
+import subprocess
+import sys
+
+TABLE = "inet sysmanage_drill"
+BRIDGES = "smd*"
+MAX_PORTS = 16
+MAX_ADDRS = 64
+NFT = ("/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft")
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_GROUP = re.compile(r"^([0-9]{1,5})=(.*)$")
+
+BASE = f"""table {TABLE} {{
+    map drills {{ type ifname : verdict; }}
+    chain forward {{
+        type filter hook forward priority -10; policy accept;
+        iifname "{BRIDGES}" iifname vmap @drills
+        iifname "{BRIDGES}" drop
+        oifname "{BRIDGES}" ct state established,related accept
+        oifname "{BRIDGES}" drop
+    }}
+    chain input {{
+        type filter hook input priority -10; policy accept;
+        iifname "{BRIDGES}" udp dport {{ 53, 67, 547 }} accept
+        iifname "{BRIDGES}" tcp dport 53 accept
+        iifname "{BRIDGES}" icmpv6 type {{ nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert }} accept
+        iifname "{BRIDGES}" iifname vmap @drills
+        iifname "{BRIDGES}" drop
+    }}
+}}
+"""
+
+
+class Refused(Exception):
+    pass
+
+
+def bridge(drill: str) -> str:
+    return "smd" + drill[:12]
+
+
+def check_id(value: str) -> str:
+    if not _ID.match(value):
+        raise Refused("the drill id must be 32 lowercase hex digits")
+    return value
+
+
+def check_address(text: str):
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError as error:
+        raise Refused(f"not an IP address: {text!r}") from error
+    if (addr.is_loopback or addr.is_link_local or addr.is_multicast
+            or addr.is_unspecified or addr.is_reserved):  # fmt: skip
+        raise Refused(f"refused destination {addr}")
+    return addr
+
+
+def groups(args):
+    """``{port: ([v4], [v6])}`` from ``PORT=ADDR,...`` arguments."""
+    if not 1 <= len(args) <= MAX_PORTS:
+        raise Refused(f"give 1 to {MAX_PORTS} PORT=ADDR,... groups")
+    out = {}
+    for arg in args:
+        match = _GROUP.match(arg)
+        if (
+            not match
+            or not 1 <= int(match.group(1)) <= 65535
+            or match.group(1)[0] == "0"
+        ):
+            raise Refused(f"a group must be PORT=ADDR[,ADDR...]: {arg!r}")
+        port = int(match.group(1))
+        addrs = [check_address(a) for a in match.group(2).split(",") if a]
+        if len(addrs) > MAX_ADDRS or port in out:
+            raise Refused(f"too many addresses, or port {port} twice")
+        out[port] = (sorted({str(a) for a in addrs if a.version == 4}),
+                     sorted({str(a) for a in addrs if a.version == 6}))  # fmt: skip
+    return out
+
+
+def set_name(drill: str, port: int, family: int) -> str:
+    return f"d{drill}_p{port}_{family}"
+
+
+def elements(drill, port, v4, v6):
+    lines = []
+    for family, addrs in ((4, v4), (6, v6)):
+        if addrs:
+            lines.append(f"add element {TABLE} {set_name(drill, port, family)} "
+                         f"{{ {', '.join(addrs)} }}")  # fmt: skip
+    return lines
+
+
+def apply_script(drill, ports):
+    chain = f"d_{drill}"
+    lines = [f"add chain {TABLE} {chain}", f"flush chain {TABLE} {chain}"]
+    for port, (v4, v6) in sorted(ports.items()):
+        for family, kind in ((4, "ipv4_addr"), (6, "ipv6_addr")):
+            name = set_name(drill, port, family)
+            lines += [
+                f"add set {TABLE} {name} {{ type {kind}; }}",
+                f"flush set {TABLE} {name}",
+            ]
+        lines += elements(drill, port, v4, v6)
+        lines += [
+            f"add rule {TABLE} {chain} ip daddr @{set_name(drill, port, 4)} tcp dport {port} accept",
+            f"add rule {TABLE} {chain} ip6 daddr @{set_name(drill, port, 6)} tcp dport {port} accept",
+        ]  # fmt: skip
+    lines += [f"add rule {TABLE} {chain} drop",
+              f"add element {TABLE} drills {{ \"{bridge(drill)}\" : jump {chain} }}"]  # fmt: skip
+    return "\n".join(lines) + "\n"
+
+
+def add_script(drill, ports):
+    lines = []
+    for port, (v4, v6) in sorted(ports.items()):
+        lines += elements(drill, port, v4, v6)
+    return "\n".join(lines) + "\n"
+
+
+def printing() -> bool:
+    return bool(os.environ.get("SYSMANAGE_DRILL_FIREWALL_PRINT")) and os.geteuid() != 0
+
+
+def nft(script: str, quiet_fail: bool = False) -> None:
+    if printing():
+        sys.stdout.write(script)
+        return
+    tool = next((path for path in NFT if os.path.exists(path)), None)
+    if tool is None:
+        raise Refused("nft (nftables) is not installed")
+    done = subprocess.run([tool, "-f", "-"], input=script, text=True, capture_output=True,
+                          check=False, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"})  # fmt: skip
+    if done.returncode != 0 and not quiet_fail:
+        raise Refused("nft refused the drill's rules: " + done.stderr.strip()[:300])
+
+
+def base() -> None:
+    if not printing():
+        tool = next((path for path in NFT if os.path.exists(path)), "nft")
+        present = subprocess.run([tool, "list", "table", "inet", "sysmanage_drill"],
+                                 capture_output=True, check=False).returncode == 0  # fmt: skip
+        if present:
+            return
+    nft(BASE)
+
+
+def forget(drill: str) -> None:
+    """A drill's bridge out of the map, its chain and sets gone: idempotent."""
+    if printing():
+        return
+    nft(f'delete element {TABLE} drills {{ "{bridge(drill)}" }}\n', quiet_fail=True)
+    nft(
+        f"flush chain {TABLE} d_{drill}\ndelete chain {TABLE} d_{drill}\n",
+        quiet_fail=True,
+    )
+    tool = next((path for path in NFT if os.path.exists(path)), "nft")
+    listed = subprocess.run([tool, "list", "sets", "inet"], capture_output=True, text=True,
+                            check=False).stdout  # fmt: skip
+    for name in sorted(set(re.findall(rf"set (d{drill}_p\d+_[46]) ", listed))):
+        nft(f"delete set {TABLE} {name}\n", quiet_fail=True)
+
+
+def main(argv) -> int:
+    if not argv:
+        raise Refused("usage: drill-firewall apply|add ID PORT=ADDR,... | remove ID")
+    action, rest = argv[0], argv[1:]
+    if action == "remove" and len(rest) == 1:
+        drill = check_id(rest[0])
+        forget(drill)
+        print(f"drill-firewall: drill {drill} removed")
+        return 0
+    if action in ("apply", "add") and len(rest) >= 2:
+        drill = check_id(rest[0])
+        ports = groups(rest[1:])
+        if action == "apply":
+            base()
+            forget(drill)
+            nft(apply_script(drill, ports))
+        else:
+            nft(add_script(drill, ports))
+        allowed = "; ".join(f"{p}: {', '.join(v4 + v6) or '(names only)'}"
+                            for p, (v4, v6) in sorted(ports.items()))  # fmt: skip
+        print(f"drill-firewall: drill {drill} ({bridge(drill)}) may reach {allowed}")
+        return 0
+    raise Refused("usage: drill-firewall apply|add ID PORT=ADDR,... | remove ID")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Refused as error:
+        print(f"drill-firewall: {error}", file=sys.stderr)
+        sys.exit(64)

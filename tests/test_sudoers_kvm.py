@@ -49,3 +49,16 @@ def test_no_shell_is_ever_granted(distro):
     for line in _grants(distro):
         if "NOPASSWD" in line or "Cmnd_Alias" in line:
             assert not re.search(r"/(?:ba|da|z|k)?sh(?=[\s,]|$)", line), line
+
+
+@pytest.mark.parametrize("distro", LINUX + ("arch",))
+def test_drill_firewall_is_the_helper_only_never_nft(distro):
+    """A restore drill's allow-list (27.2) is written by the root-owned
+    helper, which checks its arguments: no nft grant is added for it (the
+    Alpine file's older ``nft *`` belongs to the firewall feature)."""
+    granted = " ".join(_grants(distro))
+    assert "/usr/sbin/sysmanage-drill-firewall apply *" in granted
+    assert "/usr/sbin/sysmanage-drill-firewall add *" in granted
+    assert "/usr/sbin/sysmanage-drill-firewall remove *" in granted
+    if distro != "alpine":
+        assert not re.search(r"/nft(?=[\s,]|$)", granted)

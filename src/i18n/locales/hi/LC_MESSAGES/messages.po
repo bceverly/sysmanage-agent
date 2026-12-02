@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-01 12:39-0500\n"
+"POT-Creation-Date: 2026-12-01 18:09-0500\n"
 "Language: hi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -236,7 +236,7 @@ msgid ""
 msgstr ""
 "इस कनेक्शन का प्रमाणपत्र सर्वर के हस्ताक्षरित विवरण में सूचीबद्ध नहीं है"
 
-#: src/sysmanage_agent/backup/clone.py:102
+#: src/sysmanage_agent/backup/clone.py:110
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
@@ -244,11 +244,11 @@ msgstr ""
 "यह restate किसी स्नैपशॉट से वर्चुअल मशीन नहीं बना सकता; restate को 3.5.0.2 "
 "या उसके बाद के संस्करण में अपग्रेड करें।"
 
-#: src/sysmanage_agent/backup/clone_mixin.py:163
+#: src/sysmanage_agent/backup/clone_mixin.py:173
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr "बिल्ड शीट में इस स्नैपशॉट से बनाने के लिए कोई वर्चुअल मशीन नहीं है।"
 
-#: src/sysmanage_agent/backup/clone_mixin.py:171
+#: src/sysmanage_agent/backup/clone_mixin.py:185
 msgid "restate wrote no installer seed for the clone."
 msgstr "restate ने क्लोन के लिए कोई इंस्टॉलर सीड नहीं लिखा।"
 
@@ -267,20 +267,20 @@ msgstr "%(where)s पर बैकअप स्टोरेज नई फ़ा�
 msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr "%(where)s पर बैकअप स्टोरेज में लॉकिंग काम नहीं करती: %(error)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:121
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:144
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:122
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:145
 msgid "restate is not installed on this host."
 msgstr "इस होस्ट पर restate इंस्टॉल नहीं है।"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:181
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:182
 msgid "That backup job is already running."
 msgstr "यह बैकअप जॉब पहले से चल रहा है।"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:197
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:198
 msgid "The backup job could not be started."
 msgstr "बैकअप जॉब शुरू नहीं किया जा सका।"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:297
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:298
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
@@ -289,7 +289,7 @@ msgstr ""
 "restate परिणाम लिखने से पहले रुक गया (निकास कोड %(code)s), और इसका लॉग "
 "%(log)s खाली है: चलते समय इसे रोका गया, या मशीन फिर से शुरू हुई"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:306
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:307
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
@@ -298,7 +298,7 @@ msgstr ""
 "restate परिणाम लिखने से पहले रुक गया (निकास कोड %(code)s); इस होस्ट पर "
 "journalctl -u %(unit)s देखें"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:360
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:363
 msgid "Could not queue the backup report"
 msgstr "बैकअप रिपोर्ट को क्यू में नहीं डाला जा सका"
 
@@ -420,7 +420,7 @@ msgstr ""
 "अपग्रेड करें।"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:614
+#: src/sysmanage_agent/operations/backup_operations.py:621
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "restate का यह संस्करण इनका समर्थन नहीं करता: %s"
@@ -598,6 +598,23 @@ msgstr "इस स्टोरेज होस्ट ने कभी भी उ
 #, python-format
 msgid "%s does not hold a restate repository; it was left alone."
 msgstr "%s में कोई restate रिपॉजिटरी नहीं है; इसे बिना बदले छोड़ दिया गया।"
+
+#: src/sysmanage_agent/backup/transfer.py:105
+msgid ""
+"This storage host's restate-proxy cannot grant one restore of one snapshot; "
+"upgrade restate to 3.5.0.3 or later."
+msgstr ""
+"इस स्टोरेज होस्ट का restate-proxy एक स्नैपशॉट की एक पुनर्स्थापना की अनुमति "
+"नहीं दे सकता; restate को 3.5.0.3 या बाद के संस्करण में अपग्रेड करें।"
+
+#: src/sysmanage_agent/backup/transfer.py:152
+msgid ""
+"This restate cannot restore another host's snapshot through restate-proxy as"
+" a copy of this host; upgrade restate to 3.5.0.2 or later."
+msgstr ""
+"यह restate किसी अन्य होस्ट के स्नैपशॉट को restate-proxy के माध्यम से इस "
+"होस्ट की प्रति के रूप में पुनर्स्थापित नहीं कर सकता; restate को 3.5.0.2 या "
+"बाद के संस्करण में अपग्रेड करें।"
 
 #: src/sysmanage_agent/collection/antivirus_collection.py:72
 #, python-format
@@ -2833,30 +2850,30 @@ msgstr "एजेंट लॉग एकलेक्ट करने में �
 msgid "Error collecting error logs: %s"
 msgstr "अंतर्रेखा लॉग एकत्र करने में त्रुटि: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:226
+#: src/sysmanage_agent/operations/backup_operations.py:232
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr ""
 "Mac केवल बैकअप लिया जाने वाला होस्ट हो सकता है, बैकअप स्टोरेज होस्ट नहीं।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:227
+#: src/sysmanage_agent/operations/backup_operations.py:233
 msgid "This platform cannot take that backup role."
 msgstr "यह प्लेटफ़ॉर्म बैकअप की वह भूमिका नहीं निभा सकता।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:428
+#: src/sysmanage_agent/operations/backup_operations.py:435
 msgid "That backup action is not configured on this host."
 msgstr "यह बैकअप एक्शन इस होस्ट पर कॉन्फ़िगर नहीं है।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:436
+#: src/sysmanage_agent/operations/backup_operations.py:443
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate इस होस्ट पर उपयोगी नहीं है: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:471
+#: src/sysmanage_agent/operations/backup_operations.py:478
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "बैकअप जॉब्स इंस्टॉल नहीं किए जा सके: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:577
+#: src/sysmanage_agent/operations/backup_operations.py:584
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
@@ -2864,7 +2881,7 @@ msgstr ""
 "यह होस्ट अपने बैकअप एन्क्रिप्ट नहीं कर सकता: restate को gpg नहीं मिलता। "
 "GnuPG इंस्टॉल करें, फिर बैकअप नीति दोबारा भेजी जाएगी।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:596
+#: src/sysmanage_agent/operations/backup_operations.py:603
 msgid ""
 "This host has no NFSv4 client, so it backs up only through restate-proxy; "
 "its target uses NFS."
@@ -2872,7 +2889,7 @@ msgstr ""
 "इस होस्ट पर NFSv4 क्लाइंट नहीं है, इसलिए यह केवल restate-proxy के माध्यम से "
 "बैकअप लेता है; इसका टारगेट NFS का उपयोग करता है।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:726
+#: src/sysmanage_agent/operations/backup_operations.py:740
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "यह restate %s को जॉब के रूप में नहीं चला सकता; restate अपग्रेड करें।"
@@ -3420,33 +3437,33 @@ msgstr "नेटवर्क खोज रिपोर्ट नहीं भ�
 msgid "Failed to send network discovery report"
 msgstr "नेटवर्क खोज रिपोर्ट भेजने में विफल"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:153
+#: src/sysmanage_agent/operations/package_cleanup.py:156
 msgid "no protected kernel is installed"
 msgstr "कोई संरक्षित कर्नेल इंस्टॉल नहीं है"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:176
+#: src/sysmanage_agent/operations/package_cleanup.py:179
 msgid "This host's package manager has no cleanup"
 msgstr "इस होस्ट के पैकेज मैनेजर में कोई क्लीनअप नहीं है"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:207
+#: src/sysmanage_agent/operations/package_cleanup.py:210
 msgid "timed out"
 msgstr "समय समाप्त हो गया"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:241
+#: src/sysmanage_agent/operations/package_cleanup.py:244
 #, python-format
 msgid "apt would also remove: %s"
 msgstr "apt यह भी हटाएगा: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:306
+#: src/sysmanage_agent/operations/package_cleanup.py:309
 msgid "The package manager's simulation failed"
 msgstr "पैकेज मैनेजर का सिमुलेशन विफल रहा"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:313
+#: src/sysmanage_agent/operations/package_cleanup.py:316
 #, python-format
 msgid "the package manager would also remove: %s"
 msgstr "पैकेज मैनेजर इसे भी हटा देगा: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:380
+#: src/sysmanage_agent/operations/package_cleanup.py:383
 msgid "run_id is required"
 msgstr "run_id आवश्यक है"
 

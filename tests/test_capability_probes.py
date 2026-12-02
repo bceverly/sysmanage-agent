@@ -285,6 +285,13 @@ def _restate_present_means_usable(monkeypatch):
     from src.sysmanage_agent.core import capability_probes as probes
 
     monkeypatch.setattr(probes, "_cloud_run_reason", lambda system: None)
+
+    # ... and so its rclone and vdirsyncer (27.5): only the platform decides.
+    def _kind_tool_present(reason_of, system):
+        reason = reason_of("/nonexistent", lambda _path: None, system)
+        return None if reason == "missing_tool" else reason
+
+    monkeypatch.setattr(probes, "_cloud_kind_reason", _kind_tool_present)
     # Nor may the machine's NFS client decide: CI runners have none, and a
     # fully equipped host has one (the missing-client case is tested in
     # test_backup_probe.py).

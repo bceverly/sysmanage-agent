@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-01 12:39-0500\n"
+"POT-Creation-Date: 2026-12-01 18:09-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -219,17 +219,17 @@ msgid ""
 "lists"
 msgstr "此連線上的憑證不在伺服器簽署聲明所列的憑證中"
 
-#: src/sysmanage_agent/backup/clone.py:102
+#: src/sysmanage_agent/backup/clone.py:110
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
 msgstr "此 restate 無法從快照建立虛擬機器；請將 restate 升級到 3.5.0.2 或更新版本。"
 
-#: src/sysmanage_agent/backup/clone_mixin.py:163
+#: src/sysmanage_agent/backup/clone_mixin.py:173
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr "建置清單中沒有可從此快照建立的虛擬機器。"
 
-#: src/sysmanage_agent/backup/clone_mixin.py:171
+#: src/sysmanage_agent/backup/clone_mixin.py:185
 msgid "restate wrote no installer seed for the clone."
 msgstr "restate 未為複製寫入安裝程式種子檔。"
 
@@ -248,34 +248,34 @@ msgstr "%(where)s 處的備份儲存無法寫入新檔案：%(error)s"
 msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr "%(where)s 處的備份儲存上鎖定無法運作：%(error)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:121
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:144
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:122
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:145
 msgid "restate is not installed on this host."
 msgstr "此主機上未安裝restate。"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:181
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:182
 msgid "That backup job is already running."
 msgstr "該備份作業已在執行中。"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:197
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:198
 msgid "The backup job could not be started."
 msgstr "無法啟動備份作業。"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:297
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:298
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
 " is empty: it was stopped, or the machine restarted, while it ran"
 msgstr "restate 在寫入結果之前停止（結束代碼 %(code)s），其記錄檔 %(log)s 為空：它在執行時被停止，或者機器重新啟動了"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:306
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:307
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
 "%(unit)s on this host"
 msgstr "restate 在寫入結果之前已停止（結束代碼 %(code)s）；請在此主機上查看 journalctl -u %(unit)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:360
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:363
 msgid "Could not queue the backup report"
 msgstr "無法將備份報告加入佇列"
 
@@ -385,7 +385,7 @@ msgid ""
 msgstr "此 restate 無法透過 restate-proxy 讀取異地副本；請升級 restate。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:614
+#: src/sysmanage_agent/operations/backup_operations.py:621
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "此版本的 restate 不支援：%s"
@@ -540,6 +540,20 @@ msgstr "此儲存主機從未為該策略保存過這個存儲庫。"
 #, python-format
 msgid "%s does not hold a restate repository; it was left alone."
 msgstr "%s 不包含 restate 存儲庫；已保持原樣。"
+
+#: src/sysmanage_agent/backup/transfer.py:105
+msgid ""
+"This storage host's restate-proxy cannot grant one restore of one snapshot; "
+"upgrade restate to 3.5.0.3 or later."
+msgstr "此儲存主機的 restate-proxy 無法授予對單一快照的單次還原；請將 restate 升級至 3.5.0.3 或更新版本。"
+
+#: src/sysmanage_agent/backup/transfer.py:152
+msgid ""
+"This restate cannot restore another host's snapshot through restate-proxy as"
+" a copy of this host; upgrade restate to 3.5.0.2 or later."
+msgstr ""
+"此 restate 無法透過 restate-proxy 將另一台主機的快照還原為本主機的副本；請將 restate 升級至 3.5.0.2 "
+"或更新版本。"
 
 #: src/sysmanage_agent/collection/antivirus_collection.py:72
 #, python-format
@@ -2732,41 +2746,41 @@ msgstr "收集代理日誌時發生錯誤：%s"
 msgid "Error collecting error logs: %s"
 msgstr "收集錯誤日誌時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:226
+#: src/sysmanage_agent/operations/backup_operations.py:232
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr "Mac 只能作為受備份主機，不能作為備份儲存主機。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:227
+#: src/sysmanage_agent/operations/backup_operations.py:233
 msgid "This platform cannot take that backup role."
 msgstr "此平台無法擔任該備份角色。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:428
+#: src/sysmanage_agent/operations/backup_operations.py:435
 msgid "That backup action is not configured on this host."
 msgstr "此主機上未設定該備份操作。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:436
+#: src/sysmanage_agent/operations/backup_operations.py:443
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate在此主機上不可用：%s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:471
+#: src/sysmanage_agent/operations/backup_operations.py:478
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "無法安裝備份作業：%s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:577
+#: src/sysmanage_agent/operations/backup_operations.py:584
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
 msgstr "此主機無法加密其備份：restate 找不到 gpg。安裝 GnuPG 後，備份策略會重新傳送。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:596
+#: src/sysmanage_agent/operations/backup_operations.py:603
 msgid ""
 "This host has no NFSv4 client, so it backs up only through restate-proxy; "
 "its target uses NFS."
 msgstr "此主機沒有 NFSv4 用戶端，因此只能透過 restate-proxy 備份；它的目標使用 NFS。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:726
+#: src/sysmanage_agent/operations/backup_operations.py:740
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "此 restate 無法將 %s 作為工作執行；請升級 restate。"
@@ -3304,33 +3318,33 @@ msgstr "無法傳送網路探索報告：主機未獲核准"
 msgid "Failed to send network discovery report"
 msgstr "傳送網路探索報告失敗"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:153
+#: src/sysmanage_agent/operations/package_cleanup.py:156
 msgid "no protected kernel is installed"
 msgstr "未安裝受保護的核心"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:176
+#: src/sysmanage_agent/operations/package_cleanup.py:179
 msgid "This host's package manager has no cleanup"
 msgstr "此主機的套件管理器沒有清理功能"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:207
+#: src/sysmanage_agent/operations/package_cleanup.py:210
 msgid "timed out"
 msgstr "已逾時"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:241
+#: src/sysmanage_agent/operations/package_cleanup.py:244
 #, python-format
 msgid "apt would also remove: %s"
 msgstr "apt 還會移除：%s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:306
+#: src/sysmanage_agent/operations/package_cleanup.py:309
 msgid "The package manager's simulation failed"
 msgstr "套件管理器的模擬失敗"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:313
+#: src/sysmanage_agent/operations/package_cleanup.py:316
 #, python-format
 msgid "the package manager would also remove: %s"
 msgstr "套件管理器也會移除：%s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:380
+#: src/sysmanage_agent/operations/package_cleanup.py:383
 msgid "run_id is required"
 msgstr "run_id 為必填項目"
 

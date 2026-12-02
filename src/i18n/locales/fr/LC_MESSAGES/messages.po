@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-01 12:39-0500\n"
+"POT-Creation-Date: 2026-12-01 18:09-0500\n"
 "Language: fr\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -253,7 +253,7 @@ msgstr ""
 "Le certificat de cette connexion ne figure pas dans la déclaration signée du"
 " serveur"
 
-#: src/sysmanage_agent/backup/clone.py:102
+#: src/sysmanage_agent/backup/clone.py:110
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
@@ -261,13 +261,13 @@ msgstr ""
 "Ce restate ne peut pas créer de machine virtuelle à partir d'un instantané ;"
 " mettez restate à jour en version 3.5.0.2 ou ultérieure."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:163
+#: src/sysmanage_agent/backup/clone_mixin.py:173
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr ""
 "La fiche de reconstruction ne contient aucune machine virtuelle à créer à "
 "partir de cet instantané."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:171
+#: src/sysmanage_agent/backup/clone_mixin.py:185
 msgid "restate wrote no installer seed for the clone."
 msgstr ""
 "restate n'a écrit aucun fichier d'amorçage d'installateur pour le clone."
@@ -293,20 +293,20 @@ msgstr ""
 "Le verrouillage ne fonctionne pas sur le stockage de sauvegarde sur "
 "%(where)s : %(error)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:121
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:144
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:122
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:145
 msgid "restate is not installed on this host."
 msgstr "restate n'est pas installé sur cet hôte."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:181
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:182
 msgid "That backup job is already running."
 msgstr "Cette tâche de sauvegarde est déjà en cours d'exécution."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:197
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:198
 msgid "The backup job could not be started."
 msgstr "La tâche de sauvegarde n'a pas pu être lancée."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:297
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:298
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
@@ -316,7 +316,7 @@ msgstr ""
 "et son journal %(log)s est vide : il a été arrêté, ou la machine a "
 "redémarré, pendant son exécution"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:306
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:307
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
@@ -325,7 +325,7 @@ msgstr ""
 "restate s'est arrêté (sortie %(code)s) avant d'écrire un résultat ; voir "
 "journalctl -u %(unit)s sur cet hôte"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:360
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:363
 msgid "Could not queue the backup report"
 msgstr "Impossible de mettre le rapport de sauvegarde en file d'attente"
 
@@ -453,7 +453,7 @@ msgstr ""
 "restate à jour."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:614
+#: src/sysmanage_agent/operations/backup_operations.py:621
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "Cette version de restate ne prend pas en charge : %s"
@@ -637,6 +637,24 @@ msgstr ""
 #, python-format
 msgid "%s does not hold a restate repository; it was left alone."
 msgstr "%s ne contient pas de dépôt restate ; il a été laissé intact."
+
+#: src/sysmanage_agent/backup/transfer.py:105
+msgid ""
+"This storage host's restate-proxy cannot grant one restore of one snapshot; "
+"upgrade restate to 3.5.0.3 or later."
+msgstr ""
+"Le restate-proxy de cet hôte de stockage ne peut pas accorder une seule "
+"restauration d'un seul instantané ; mettez restate à jour vers la version "
+"3.5.0.3 ou ultérieure."
+
+#: src/sysmanage_agent/backup/transfer.py:152
+msgid ""
+"This restate cannot restore another host's snapshot through restate-proxy as"
+" a copy of this host; upgrade restate to 3.5.0.2 or later."
+msgstr ""
+"Ce restate ne peut pas restaurer l'instantané d'un autre hôte via restate-"
+"proxy en tant que copie de cet hôte ; mettez restate à jour vers la version "
+"3.5.0.2 ou ultérieure."
 
 #: src/sysmanage_agent/collection/antivirus_collection.py:72
 #, python-format
@@ -2913,31 +2931,31 @@ msgstr "Erreur de collecte des journaux d'agent : %s"
 msgid "Error collecting error logs: %s"
 msgstr "Erreur de collecte des journaux d'erreur : %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:226
+#: src/sysmanage_agent/operations/backup_operations.py:232
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr ""
 "Un Mac ne peut être qu'un hôte sauvegardé, pas un hôte de stockage des "
 "sauvegardes."
 
-#: src/sysmanage_agent/operations/backup_operations.py:227
+#: src/sysmanage_agent/operations/backup_operations.py:233
 msgid "This platform cannot take that backup role."
 msgstr "Cette plateforme ne peut pas assumer ce rôle de sauvegarde."
 
-#: src/sysmanage_agent/operations/backup_operations.py:428
+#: src/sysmanage_agent/operations/backup_operations.py:435
 msgid "That backup action is not configured on this host."
 msgstr "Cette action de sauvegarde n'est pas configurée sur cet hôte."
 
-#: src/sysmanage_agent/operations/backup_operations.py:436
+#: src/sysmanage_agent/operations/backup_operations.py:443
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate n'est pas utilisable sur cet hôte : %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:471
+#: src/sysmanage_agent/operations/backup_operations.py:478
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "Impossible d'installer les tâches de sauvegarde : %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:577
+#: src/sysmanage_agent/operations/backup_operations.py:584
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
@@ -2945,7 +2963,7 @@ msgstr ""
 "Cet hôte ne peut pas chiffrer ses sauvegardes : restate ne trouve pas gpg. "
 "Installez GnuPG, et la politique de sauvegarde est envoyée à nouveau."
 
-#: src/sysmanage_agent/operations/backup_operations.py:596
+#: src/sysmanage_agent/operations/backup_operations.py:603
 msgid ""
 "This host has no NFSv4 client, so it backs up only through restate-proxy; "
 "its target uses NFS."
@@ -2953,7 +2971,7 @@ msgstr ""
 "Cet hôte n'a pas de client NFSv4, il ne fait donc des sauvegardes que via "
 "restate-proxy ; sa cible utilise NFS."
 
-#: src/sysmanage_agent/operations/backup_operations.py:726
+#: src/sysmanage_agent/operations/backup_operations.py:740
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr ""
@@ -3503,33 +3521,33 @@ msgstr ""
 msgid "Failed to send network discovery report"
 msgstr "Échec de l'envoi du rapport de découverte réseau"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:153
+#: src/sysmanage_agent/operations/package_cleanup.py:156
 msgid "no protected kernel is installed"
 msgstr "aucun noyau protégé n'est installé"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:176
+#: src/sysmanage_agent/operations/package_cleanup.py:179
 msgid "This host's package manager has no cleanup"
 msgstr "Le gestionnaire de paquets de cet hôte n'a pas de nettoyage"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:207
+#: src/sysmanage_agent/operations/package_cleanup.py:210
 msgid "timed out"
 msgstr "délai dépassé"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:241
+#: src/sysmanage_agent/operations/package_cleanup.py:244
 #, python-format
 msgid "apt would also remove: %s"
 msgstr "apt supprimerait aussi : %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:306
+#: src/sysmanage_agent/operations/package_cleanup.py:309
 msgid "The package manager's simulation failed"
 msgstr "La simulation du gestionnaire de paquets a échoué"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:313
+#: src/sysmanage_agent/operations/package_cleanup.py:316
 #, python-format
 msgid "the package manager would also remove: %s"
 msgstr "le gestionnaire de paquets supprimerait également : %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:380
+#: src/sysmanage_agent/operations/package_cleanup.py:383
 msgid "run_id is required"
 msgstr "run_id est requis"
 

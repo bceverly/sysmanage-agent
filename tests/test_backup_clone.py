@@ -224,6 +224,7 @@ async def test_a_clone_runs_the_sheet_then_the_seed_and_reports_once(cloning, tm
     assert report["action"] == "clone" and report["status"] == "ok"
     assert report["result"]["clone"]["vm"]["disks_gib"] == [12, 3]
     assert report["result"]["clone"]["seed"].startswith("#cloud-config")
+    assert report["result"]["clone"]["server_url"] == "https://sm.lab"  # the seed's
     # This run's files go; the grant stays for the installer.
     assert ops.fake.ran("rm", "-rf", "--", clone.work_dir(RID))
     assert not ops.fake.ran("rm", "-f", "--", files["grant"])

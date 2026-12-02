@@ -50,6 +50,7 @@ from src.sysmanage_agent.backup.proxy_mixin import BackupProxyMixin
 from src.sysmanage_agent.backup.replica_mixin import BackupReplicaMixin
 from src.sysmanage_agent.backup.retire_mixin import BackupRetireMixin
 from src.sysmanage_agent.backup.self_backup_mixin import SelfBackupMixin
+from src.sysmanage_agent.backup.transfer_mixin import BackupTransferMixin
 from src.sysmanage_agent.backup.storage_actions_mixin import (
     BackupStorageActionsMixin,
 )
@@ -58,6 +59,8 @@ from src.sysmanage_agent.backup import storage_fs
 from src.sysmanage_agent.backup import storage_prepare
 from src.sysmanage_agent.backup import storage_retire
 from src.sysmanage_agent.backup import replicas
+from src.sysmanage_agent.backup import drill_probe
+from src.sysmanage_agent.backup import transfer
 from src.sysmanage_agent.backup import repository_choice
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import self_backup
@@ -220,6 +223,9 @@ def _saved_proxy(proxy: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     return {**proxy, "ca": True} if proxy.get("ca") else dict(proxy)
 
 
+_UNCONFIGURED_ACTIONS = (transfer.GRANT_ACTION, transfer.ACTION, drill_probe.ACTION)
+
+
 def _wrong_platform(role: str) -> str:
     """Why this platform cannot take ``role``."""
     if platform.system() == "Darwin" and role != "host":
@@ -253,6 +259,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
     BackupReplicaMixin,
     BackupRetireMixin,
     BackupCloneMixin,
+    BackupTransferMixin,
 ):
     """The agent's half of Phase 24: the restate driver."""
 
@@ -655,7 +662,9 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
 
     async def backup_run(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Start one action of a configured policy; report when it ends."""
-        refusal = self._unusable()
+        # A drill's probes only look at this machine: restate is not needed.
+        probing = (parameters or {}).get("action") == drill_probe.ACTION
+        refusal = None if probing else self._unusable()
         if refusal:
             return refusal
         try:
@@ -668,6 +677,11 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         role = (policy or {}).get("role")
         if action == replicas.COPY_ACTION and "replica_id" in parameters:
             return await self._start_replica_copy(run_id, policy_id, policy, parameters)
+        if action in _UNCONFIGURED_ACTIONS:
+            # A restore onto this host of another host's snapshot, the storage
+            # host's grant for it, or a restore drill's probes (27.2): none
+            # needs this host configured for the policy the run is under.
+            return await self._start_unconfigured(run_id, policy_id, policy, parameters)
         if action == storage_retire.ACTION:
             # A moved host's old repository (27.3); checked against what
             # this agent itself served for the policy.

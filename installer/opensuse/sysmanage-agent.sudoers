@@ -567,6 +567,13 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-malware-scan clamd, /usr
 # this account added to the libvirt and kvm groups.  Both /usr/bin and /bin
 # (and /usr/sbin and /sbin) forms: distributions differ.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/virt-install, /usr/bin/virsh, /usr/bin/qemu-img
+
+# A SysManage restore drill's sandbox VM may reach only the storage host's
+# restate-proxy, the package mirror and the SysManage server: the allow-list
+# lives in its own nftables table, written by a root-owned helper that checks
+# every argument (a drill id, PORT=address groups, IPv4 and IPv6, no
+# loopback, link-local or multicast) and builds the rules itself -- nft is never granted directly.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-drill-firewall apply *, /usr/sbin/sysmanage-drill-firewall add *, /usr/sbin/sysmanage-drill-firewall remove *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mv, /bin/mv
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/genisoimage, /usr/bin/mkisofs, /usr/bin/xorrisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xz, /bin/xz, /usr/bin/gunzip, /bin/gunzip, /usr/bin/bunzip2, /bin/bunzip2

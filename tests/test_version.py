@@ -200,6 +200,23 @@ class TestUnknownFallback:
         ):
             assert version.get_agent_version() == "unknown"
 
+    def test_unknown_is_not_cached(self):
+        """The MSI writes its Uninstall entry after starting the service:
+        a first "unknown" must not stick (x13s, 2026-12-02)."""
+        _reset_cache()
+        with patch(
+            "src.sysmanage_agent.core.version.pkg_version",
+            side_effect=importlib.metadata.PackageNotFoundError(),
+        ), patch(
+            "src.sysmanage_agent.core.version._from_os_package_manager",
+            side_effect=[None, "3.15.0.32"],
+        ), patch(
+            "src.sysmanage_agent.core.version.subprocess.run",
+            side_effect=FileNotFoundError(),
+        ):
+            assert version.get_agent_version() == "unknown"
+            assert version.get_agent_version() == "3.15.0.32"
+
 
 class TestCaching:
     """The first successful resolution is cached for the process lifetime."""

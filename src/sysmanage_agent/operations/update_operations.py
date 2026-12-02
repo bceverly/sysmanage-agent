@@ -17,7 +17,10 @@ from src.i18n import _
 from src.sysmanage_agent.operations import update_disk_preflight as disk_preflight
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 from src.sysmanage_agent.communication import send_on_change
-from src.sysmanage_agent.operations.package_name_guard import package_name_problem
+from src.sysmanage_agent.operations.package_name_guard import (
+    label_problem,
+    package_name_problem,
+)
 
 # The agent's own package: upgraded last, on its own (2026-11-19).
 SELF_PACKAGE = "sysmanage-agent"
@@ -148,7 +151,11 @@ class UpdateOperations:
         failed, never dropped silently."""
         kept, refused = [], []
         for package in packages:
-            problem = package_name_problem(self._command_name(package))
+            if package.get("package_manager") == "mac_app_store":
+                # softwareupdate installs by label, a title with spaces.
+                problem = label_problem(package.get("bundle_id") or package.get("name"))
+            else:
+                problem = package_name_problem(self._command_name(package))
             if problem:
                 self.logger.warning(
                     "Refusing package %r: %s", package.get("name"), problem

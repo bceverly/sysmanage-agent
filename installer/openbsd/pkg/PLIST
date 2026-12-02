@@ -12,6 +12,9 @@
 @comment Application files
 libexec/sysmanage-agent/
 libexec/sysmanage-agent/main.py
+@mode 0755
+sbin/sysmanage-drill-firewall
+@mode
 libexec/sysmanage-agent/alembic.ini
 libexec/sysmanage-agent/src/
 libexec/sysmanage-agent/src/__init__.py
@@ -104,6 +107,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/clone.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/clone_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/detach.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/drill_probe.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/equip.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/equip_release.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/host_mount.py
@@ -141,11 +145,21 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_reaudit.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_retire.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_space.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/system_packages.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/transfer.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/transfer_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/windows_backup.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/__init__.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/dav.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/drive.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/kind_layout.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/kind_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/kind_tools.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/layout.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/notes.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/notes_export_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/prompt_runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/tool.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/
@@ -213,6 +227,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/package_collector_windows
 libexec/sysmanage-agent/src/sysmanage_agent/collection/package_delta.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/package_holds.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/package_manager_health.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/package_sources.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/pro_status_cache.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/process_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/public_ip_fetcher.py
@@ -334,6 +349,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/malware_scan_operations.p
 libexec/sysmanage-agent/src/sysmanage_agent/operations/network_discovery_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_backends.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_caches.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_policy.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_compliance_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_installation_helpers.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_manager_operations.py

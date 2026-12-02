@@ -426,6 +426,23 @@ class TestFirmwareNamesAreCheckedByDevice:  # pylint: disable=protected-access
         kept, refused = self.ops._drop_unsafe_names(packages)
         assert not kept and refused[0]["package_name"] == "-o APT::evil"
 
+    def test_a_macos_update_is_checked_by_its_label(self):
+        """macbookair, 2026-12-02: "macOS Sequoia 15.8.3" was refused for its
+        spaces; softwareupdate installs by label as one argv item."""
+        mac = {"package_name": "macOS Sequoia 15.8.3",
+               "bundle_id": "macOS Sequoia 15.8.3-24H241",
+               "package_manager": "mac_app_store"}  # fmt: skip
+        packages = self.ops._validate_packages_from_list([mac])
+        kept, refused = self.ops._drop_unsafe_names(packages)
+        assert not refused and kept[0]["bundle_id"] == mac["bundle_id"]
+
+    def test_a_hostile_macos_label_is_still_refused(self):
+        packages = [
+            {"name": "x", "bundle_id": "--all", "package_manager": "mac_app_store"}
+        ]
+        kept, refused = self.ops._drop_unsafe_names(packages)
+        assert not kept and refused[0]["package_manager"] == "mac_app_store"
+
     @pytest.mark.asyncio
     async def test_a_refused_batch_still_answers_the_server(self):
         """Nothing runnable is not silence: the refusal goes back as a failure,

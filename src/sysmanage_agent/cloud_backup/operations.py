@@ -12,7 +12,10 @@
   operator's two-factor code), ``download`` (incremental, ``--until-found``),
   ``reconcile`` (a full pass) or ``libraries``.
 * ``cloud_backup_remove`` -- forget an account's sign-in: its session
-  directory goes.  Its photos stay where they are.
+  directory goes (Drive's encrypted rclone configuration and vdirsyncer's
+  status with it, 27.5).  Its photos and files stay where they are.
+* 27.5: Drive, Contacts, Calendars and Notes are ``kind_operations``; Enable
+  installs their tools too (``kind_tools``).
 
 Each handler checks what the server sent and answers at once; the work runs
 in the background and ends with one ``cloud_backup_result`` (progress comes
@@ -32,9 +35,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import storage_prepare
+from src.sysmanage_agent.cloud_backup import kind_layout, kind_tools
 from src.sysmanage_agent.cloud_backup import layout
 from src.sysmanage_agent.cloud_backup import runner
 from src.sysmanage_agent.cloud_backup import tool
+from src.sysmanage_agent.cloud_backup.kind_operations import KindOperations
 
 logger = logging.getLogger(__name__)
 
@@ -68,9 +73,12 @@ def _blocking_run(argv: List[str], timeout: int) -> Tuple[int, str]:
 
 def library_size(directory: str) -> Tuple[int, int]:
     """``(photos and videos, bytes)`` under an account's directory; the
-    XMP sidecars count toward bytes only."""
+    XMP sidecars count toward bytes only, and the other kinds' directories
+    beside the photos (27.5: drive, contacts, calendars) not at all."""
     count = total = 0
-    for root, _dirs, files in os.walk(directory):
+    for root, dirs, files in os.walk(directory):
+        if root == directory:
+            dirs[:] = [d for d in dirs if d not in kind_layout.KIND_DIRS]
         for name in files:
             try:
                 total += os.lstat(posixpath.join(root, name)).st_size
@@ -90,6 +98,8 @@ class CloudBackupOperations:
         self._tasks: set = set()
         self._busy: set = set()
         self._startup: Optional[asyncio.Future] = None
+        # 27.5: Drive, Contacts, Calendars and Notes.
+        self.kinds = KindOperations(self)
 
     # --- helpers -------------------------------------------------------------
 
@@ -149,7 +159,7 @@ class CloudBackupOperations:
     # --- the server, over HTTPS -------------------------------------------------
 
     async def _ask(
-        self, path: str, run_id: str, session_factory=None
+        self, path: str, run_id: str, session_factory=None, extra=None
     ) -> Dict[str, Any]:
         """POST the run id with this host's credentials (as the backup key
         fetch does); the JSON answer.  Never logged."""
@@ -170,7 +180,7 @@ class CloudBackupOperations:
         )
         async with factory() as session, session.post(
             endpoint.rest_url(path),
-            json={"host_id": host_id, "run_id": run_id},
+            json={"host_id": host_id, "run_id": run_id, **(extra or {})},
             headers={"Authorization": f"Bearer {token}",
                      "X-Host-Token": host_token or ""},  # fmt: skip
             proxy=endpoint.proxy(),
@@ -293,6 +303,12 @@ class CloudBackupOperations:
             self._sessions()
             result.update(
                 status=runner.OK, cloud_root=root, detail=f"cloud root: {kind}"
+            )
+            # 27.5: rclone (Drive) and vdirsyncer (Contacts, Calendars), each
+            # on its own: one that cannot be installed says why, and leaves
+            # Photos and the other enabled.
+            result["tools"] = await loop.run_in_executor(
+                None, kind_tools.install_storage_tools, self.state_dir, _blocking_run
             )
         except tool.ToolError as error:
             result.update(reason=error.reason, message=str(error), detail=str(error))

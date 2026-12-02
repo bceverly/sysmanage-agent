@@ -96,6 +96,9 @@ LAUNCH_EOF
     # /usr/sbin/sysmanage-malware-scan (Arch's /usr/sbin is /usr/bin)
     install -Dm 0755 installer/common/malware-scan \
         "${pkgdir}/usr/bin/sysmanage-malware-scan"
+    # The restore drill allow-list helper (/usr/sbin is /usr/bin on Arch).
+    install -Dm 0755 installer/common/drill-firewall \
+        "${pkgdir}/usr/bin/sysmanage-drill-firewall"
 
     # Example config -- package owns this path via the ``backup=()`` entry
     # so pacman keeps user edits on upgrade.

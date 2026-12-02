@@ -1,0 +1,118 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""Every enabled package source this host installs from (server 27.2).
+
+The third-party repository report names PPAs, COPRs and the like; a restore
+drill needs ALL of them -- the main archive and any mirror too -- because a
+sandbox copy of this host may reach only the package sources the host itself
+uses.  Read from the package manager's own files, nothing run:
+
+* apt: ``/etc/apt/sources.list`` and ``sources.list.d/*.list`` (one-line
+  ``deb`` / ``deb-src`` entries) and ``*.sources`` (deb822 ``URIs:``,
+  skipped when ``Enabled: no``);
+* dnf / yum: ``/etc/yum.repos.d/*.repo`` ``baseurl``, ``mirrorlist`` and
+  ``metalink``, skipped when ``enabled=0``;
+* zypper: ``/etc/zypp/repos.d/*.repo`` ``baseurl``, skipped when
+  ``enabled=0``.
+
+Each source is ``{"url": ..., "kind": "apt" | "dnf" | "zypper"}``, once.
+"""
+
+import configparser
+import glob
+import os
+import re
+from typing import Callable, Dict, Iterable, List, Optional
+
+APT_LIST = "/etc/apt/sources.list"
+APT_DIR = "/etc/apt/sources.list.d"
+YUM_DIR = "/etc/yum.repos.d"
+ZYPP_DIR = "/etc/zypp/repos.d"
+MAX_SOURCES = 200
+
+Reader = Callable[[str], Optional[str]]
+
+
+def _read(path: str) -> Optional[str]:
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            return handle.read(1 << 20)
+    except OSError:
+        return None
+
+
+def _one_line(text: str) -> List[str]:
+    """``deb [options] URI suite...`` lines: their URIs."""
+    urls = []
+    for line in text.splitlines():
+        words = line.split("#", 1)[0].split()
+        if not words or words[0] not in ("deb", "deb-src"):
+            continue
+        rest = words[1:]
+        if rest and rest[0].startswith("["):
+            # ``[arch=amd64 signed-by=...]``: up to the word that closes it.
+            end = next(
+                (i for i, word in enumerate(rest) if word.endswith("]")), len(rest)
+            )
+            rest = rest[end + 1 :]
+        if rest:
+            urls.append(rest[0])
+    return urls
+
+
+def _deb822(text: str) -> List[str]:
+    """deb822 stanzas: the URIs of every stanza not ``Enabled: no``."""
+    urls = []
+    for stanza in re.split(r"\n\s*\n", text):
+        fields: Dict[str, str] = {}
+        for line in stanza.splitlines():
+            if line.startswith("#") or ":" not in line or line[:1].isspace():
+                continue
+            key, value = line.split(":", 1)
+            fields[key.strip().lower()] = value.strip()
+        if fields.get("enabled", "yes").lower() in ("no", "false", "0"):
+            continue
+        urls += fields.get("uris", "").split()
+    return urls
+
+
+def _ini(text: str, keys: Iterable[str]) -> List[str]:
+    """``.repo`` files: the URLs of every enabled section."""
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return []
+    urls = []
+    for section in parser.sections():
+        if parser.get(section, "enabled", fallback="1").strip() in ("0", "no", "false"):
+            continue
+        for key in keys:
+            urls += parser.get(section, key, fallback="").split()
+    return urls
+
+
+def collect(read: Reader = _read, listing: Callable[[str], List[str]] = glob.glob) -> List[
+    Dict[str, str]
+]:  # fmt: skip
+    """This host's enabled package sources."""
+    found: List[Dict[str, str]] = []
+
+    def add(urls: Iterable[str], kind: str) -> None:
+        for url in urls:
+            entry = {"url": url, "kind": kind}
+            if entry not in found and len(found) < MAX_SOURCES:
+                found.append(entry)
+
+    add(_one_line(read(APT_LIST) or ""), "apt")
+    for path in sorted(listing(os.path.join(APT_DIR, "*.list"))):
+        add(_one_line(read(path) or ""), "apt")
+    for path in sorted(listing(os.path.join(APT_DIR, "*.sources"))):
+        add(_deb822(read(path) or ""), "apt")
+    for path in sorted(listing(os.path.join(YUM_DIR, "*.repo"))):
+        add(_ini(read(path) or "", ("baseurl", "mirrorlist", "metalink")), "dnf")
+    for path in sorted(listing(os.path.join(ZYPP_DIR, "*.repo"))):
+        add(_ini(read(path) or "", ("baseurl",)), "zypper")
+    return found

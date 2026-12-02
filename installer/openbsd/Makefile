@@ -70,6 +70,9 @@ do-install:
 	test -f ${WRKSRC}/sbom/sysmanage-agent-sbom.json && \
 		${INSTALL_DATA} ${WRKSRC}/sbom/sysmanage-agent-sbom.json \
 			${PREFIX}/share/doc/sysmanage-agent/sbom/ || true
+	# The restore drill network helper (vmm), root's alone.
+	${INSTALL_SCRIPT} ${WRKSRC}/installer/common/drill-firewall-pf \
+		${PREFIX}/sbin/sysmanage-drill-firewall
 	${INSTALL_DATA_DIR} ${DESTDIR}/etc/rc.d
 	${INSTALL_SCRIPT} ${FILESDIR}/sysmanage_agent.rc \
 		${DESTDIR}/etc/rc.d/sysmanage_agent

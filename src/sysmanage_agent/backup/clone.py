@@ -47,6 +47,14 @@ MAX_SHEET_BYTES = 4 * 1024 * 1024
 _NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 # A locally administered address in QEMU's own range: the VM's new MAC.
 _MAC = re.compile(r"^52:54:00(?::[0-9a-f]{2}){3}$")
+# A machine's own (unicast) MAC: the one that boots the installer over PXE.
+_METAL_MAC = re.compile(r"^[0-9a-f][02468ace](?::[0-9a-f]{2}){5}$")
+TARGETS = ("vm", "metal")
+# ``new``: a copy with an identity of its own (``--as`` its name), enrolled as
+# a NEW host.  ``keep``: a dead host rebuilt as itself on other hardware -- no
+# copies file, so the restore keeps the host's identity, and the first boot
+# takes over the host's own record with a one-time re-enroll code.
+IDENTITIES = ("new", "keep")
 _TOKEN = re.compile(r"^[A-Za-z0-9_.:-]{16,256}$")
 _SERVER_URL = re.compile(
     r"^https?://[A-Za-z0-9.\-\[\]:]{1,300}(?:/[A-Za-z0-9._~/-]*)?$"
@@ -120,24 +128,49 @@ def _check_server(value: Any) -> Dict[str, Any]:
     return {"url": url, "verify_ssl": verify}
 
 
-def _check_enroll(value: Any) -> Dict[str, str]:
-    """The copy's enrollment token (its tenant) and auto-approve token."""
-    if not isinstance(value, dict) or set(value) - {
-        "enrollment_token",
-        "auto_approve_token",
-    }:
+_ENROLL_KEYS = ("enrollment_token", "auto_approve_token", "reenroll_code")
+
+
+def _check_enroll(
+    value: Any, identity: str = "new", target: str = "vm"
+) -> Dict[str, str]:
+    """The copy's enrollment token (its tenant) and auto-approve token; for
+    a rebuild that keeps the host's identity, its one-time re-enroll code."""
+    if not isinstance(value, dict) or set(value) - set(_ENROLL_KEYS):
         raise v.PolicyError("enroll must have enrollment_token and auto_approve_token")
     out = {}
-    for key in ("enrollment_token", "auto_approve_token"):
+    for key in _ENROLL_KEYS:
         token = value.get(key)
         if token in (None, ""):
             continue
         if not isinstance(token, str) or not _TOKEN.match(token):
             raise v.PolicyError(f"enroll {key} is not a token")
         out[key] = token
-    if "auto_approve_token" not in out:
+    if identity == "keep":
+        if "reenroll_code" not in out:
+            raise v.PolicyError(
+                "a rebuild that keeps the identity needs a reenroll_code"
+            )
+    elif "reenroll_code" in out:
+        raise v.PolicyError(
+            "only a rebuild that keeps the identity takes a reenroll_code"
+        )
+    elif target == "vm" and "auto_approve_token" not in out:
         raise v.PolicyError("enroll needs an auto_approve_token")
     return out
+
+
+def _check_target(params: Dict[str, Any]) -> Tuple[str, str]:
+    target = params.get("target", "vm")
+    identity = params.get("identity", "new")
+    if target not in TARGETS:
+        raise v.PolicyError("target must be vm or metal")
+    if identity not in IDENTITIES:
+        raise v.PolicyError("identity must be new or keep")
+    if identity == "keep" and target != "metal":
+        # A VM copy of a host is a new host; only a rebuild is the host itself.
+        raise v.PolicyError("only a rebuild on metal keeps the host's identity")
+    return target, identity
 
 
 def _check_hours(value: Any) -> int:
@@ -159,9 +192,13 @@ def check_request(params: Any, run_id: str) -> Dict[str, Any]:
     name = params.get("name")
     if not isinstance(name, str) or not _NAME.match(name):
         raise v.PolicyError("name must be a host name (letters, digits, hyphens)")
+    target, identity = _check_target(params)
     mac = params.get("mac")
-    if not isinstance(mac, str) or not _MAC.match(mac):
-        raise v.PolicyError("mac must be a 52:54:00:xx:xx:xx address")
+    if not isinstance(mac, str) or not (_MAC if target == "vm" else _METAL_MAC).match(
+        mac
+    ):
+        raise v.PolicyError("mac must be a 52:54:00:xx:xx:xx address" if target == "vm"
+                            else "mac must be a machine's unicast MAC address")  # fmt: skip
     proxy = proxy_access.check_host_proxy(params.get("proxy"))
     if proxy is None or set(proxy) - {"url", "pin_sha256", "ca"}:
         raise v.PolicyError("proxy must have url, and optionally pin_sha256 or ca")
@@ -173,8 +210,10 @@ def check_request(params: Any, run_id: str) -> Dict[str, Any]:
         "mac": mac,
         "proxy": proxy,
         "server": _check_server(params.get("server")),
-        "enroll": _check_enroll(params.get("enroll")),
+        "enroll": _check_enroll(params.get("enroll"), identity, target),
         "hours": _check_hours(params.get("hours")),
+        "target": target,
+        "identity": identity,
     }
 
 
@@ -195,14 +234,17 @@ def first_boot(request: Dict[str, Any]) -> str:
         "server:",
         f"  url: {_yaml_str(server['url'])}",
         f"  verify_ssl: {'true' if server['verify_ssl'] else 'false'}",
-        "auto_approve:",
-        f"  token: {_yaml_str(enroll['auto_approve_token'])}",
     ]
-    if enroll.get("enrollment_token"):
+    if enroll.get("auto_approve_token"):
         lines += [
-            "security:",
-            f"  enrollment_token: {_yaml_str(enroll['enrollment_token'])}",
+            "auto_approve:",
+            f"  token: {_yaml_str(enroll['auto_approve_token'])}",
         ]
+    security = [(key, enroll[key]) for key in ("enrollment_token", "reenroll_code")
+                if enroll.get(key)]  # fmt: skip
+    if security:
+        lines.append("security:")
+        lines += [f"  {key}: {_yaml_str(value)}" for key, value in security]
     config = "\n".join(lines)
     return (
         "#!/bin/sh\n"
@@ -275,20 +317,23 @@ def jobs(  # pylint: disable=too-many-arguments
     """``(build sheet job, autoinstall job)``."""
     files = paths(run_id)
     ref = f"{repository}::{request['snapshot']}"
-    sheet = {"command": "buildsheet", "snapshot": ref, "target": "vm",
+    target = request.get("target", "vm")
+    sheet = {"command": "buildsheet", "snapshot": ref, "target": target,
              "output": output_path(state_dir, policy_id, SHEET_ACTION)}  # fmt: skip
     sheet.update(job_builder._reports(  # pylint: disable=protected-access
         state_dir, policy_id, SHEET_ACTION, group))  # fmt: skip
     auto = {
         "command": "autoinstall",
         "snapshot": ref,
-        "target": "vm",
-        "clones": files["clones"],
+        "target": target,
         "first_boot": [files["first_boot"]],
         "image_from": request["proxy"]["url"],
         "image_token_file": files["token"],
         "output": output_path(state_dir, policy_id, ACTION),
     }
+    if request.get("identity", "new") == "new":
+        # One copy, by its MAC: restored ``--as`` its name.
+        auto["clones"] = files["clones"]
     if request["proxy"].get("ca"):
         auto["image_ca_file"] = files["ca"]
     if request["proxy"].get("pin_sha256"):
@@ -356,13 +401,16 @@ def _grant_expires(text: Optional[str]) -> Optional[datetime]:
     return None
 
 
-def expired_grants(
+def expired_grants(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     listdir: Callable[[str], List[str]],
     read_text: Callable[[str], Optional[str]],
     now: Optional[datetime] = None,
+    prefix: str = "clone-",
+    label_prefix: str = LABEL_PREFIX,
 ) -> List[str]:
-    """This agent's clone grants that have expired: spent or not, they open
-    nothing now, and are removed."""
+    """This agent's clone grants (or, with ``prefix`` and ``label_prefix``,
+    its transfer grants) that have expired: spent or not, they open nothing
+    now, and are removed."""
     now = now or datetime.now(timezone.utc)
     try:
         names = listdir(proxy_access.GRANTS_DIR)
@@ -370,11 +418,11 @@ def expired_grants(
         return []
     stale = []
     for name in sorted(names):
-        if not (name.startswith("clone-") and name.endswith(".conf")):
+        if not (name.startswith(prefix) and name.endswith(".conf")):
             continue
         path = posixpath.join(proxy_access.GRANTS_DIR, name)
         text = read_text(path)
-        if not (proxy_access.grant_label(text) or "").startswith(LABEL_PREFIX):
+        if not (proxy_access.grant_label(text) or "").startswith(label_prefix):
             continue
         expires = _grant_expires(text)
         if expires is None or expires <= now:

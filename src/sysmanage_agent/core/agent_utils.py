@@ -422,6 +422,10 @@ class MessageProcessor:
             "cloud_backup_enable": self.agent.cloud_backup_enable,
             "cloud_backup_run": self.agent.cloud_backup_run,
             "cloud_backup_remove": self.agent.cloud_backup_remove,
+            # 27.5: Drive, Contacts / Calendars, Notes.
+            "cloud_drive_run": self.agent.cloud_drive_run,
+            "cloud_dav_run": self.agent.cloud_dav_run,
+            "cloud_notes_export": self.agent.cloud_notes_export,
             # 27.3: the off-site cloud copy (S3 Glacier Deep Archive).
             "offsite_cloud_run": self.agent.offsite_cloud_run,
             # 27.8: old kernels and unneeded packages, removed safely.

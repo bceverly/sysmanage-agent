@@ -1,0 +1,329 @@
+#!/usr/local/bin/python3 -IS
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-drill-firewall (FreeBSD bhyve, OpenBSD vmm) -- a SysManage
+restore drill's own network and its pf allow-list.
+
+The BSD counterpart of the Linux helper.  A drill's sandbox VM gets a
+network of its own, NAT out for IPv4 and IPv6, and may reach only its
+allow-list: the storage host's restate-proxy, the source's own package
+sources, the tenant mirror and the SysManage server.  Run as root through
+one sudoers (FreeBSD) / doas (OpenBSD) rule; never pfctl or a shell for
+the caller.
+
+  sysmanage-drill-firewall apply  ID PORT=ADDR[,ADDR...] ...
+  sysmanage-drill-firewall add    ID PORT=ADDR[,ADDR...] ...   (kept, none removed)
+  sysmanage-drill-firewall remove ID
+
+* the network: FreeBSD a bridge(4) named ``smd<id12>`` (vm-bhyve attaches the
+  VM with a manual switch on it); OpenBSD a veb(4) with a vport(4) for the
+  host's address (vmd's switch uses the veb) -- 10.231.<n>.1/24 and a ULA
+  fdXX:XXXX:XXXX::1/64 from the drill id; a dnsmasq of the drill's own
+  answers DHCP, DHCPv6, router advertisements and DNS on it alone;
+* the filter: pf anchor ``sysmanage_drill/<id>``: from the drill network, TCP
+  only to the per-port tables ``t<PORT>_4`` / ``t<PORT>_6`` (plus DHCP, DNS
+  and neighbor discovery to the host on that network); everything else in is
+  blocked, the hypervisor and the LAN included, and nothing may open a
+  connection to the VM; NAT out (IPv4 and IPv6) on the default route's
+  interface.  Changing addresses are followed by the server re-resolving the
+  names and calling ``add``.
+* refused, with why, and nothing made: pf not enabled, the main ruleset not
+  hooking the anchors (``anchor "sysmanage_drill/*"``, and on FreeBSD
+  ``nat-anchor "sysmanage_drill/*"``), IP forwarding off, dnsmasq missing.
+
+Every argument is checked here; this file must stay owned by root and
+writable by root alone.
+"""
+
+import ipaddress
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+
+ANCHOR = "sysmanage_drill"
+STATE_DIR = "/var/db/sysmanage-drill"
+PATHS = "/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin"
+MAX_PORTS = 16
+MAX_ADDRS = 64
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_GROUP = re.compile(r"^([1-9][0-9]{0,4})=(.*)$")
+
+
+class Refused(Exception):
+    pass
+
+
+def kind() -> str:
+    """``freebsd`` or ``openbsd`` (tests name one in print mode)."""
+    named = os.environ.get("SYSMANAGE_DRILL_FIREWALL_PLATFORM") if printing() else None
+    found = (named or platform.system()).lower()
+    if found not in ("freebsd", "openbsd"):
+        raise Refused("this helper is for FreeBSD and OpenBSD hypervisors")
+    return found
+
+
+def printing() -> bool:
+    return bool(os.environ.get("SYSMANAGE_DRILL_FIREWALL_PRINT")) and os.geteuid() != 0
+
+
+def check_id(value: str) -> str:
+    if not _ID.match(value):
+        raise Refused("the drill id must be 32 lowercase hex digits")
+    return value
+
+
+def check_address(text: str):
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError as error:
+        raise Refused(f"not an IP address: {text!r}") from error
+    if (addr.is_loopback or addr.is_link_local or addr.is_multicast
+            or addr.is_unspecified or addr.is_reserved):  # fmt: skip
+        raise Refused(f"refused destination {addr}")
+    return addr
+
+
+def groups(args):
+    """``{port: ([v4], [v6])}`` from ``PORT=ADDR,...`` arguments."""
+    if not 1 <= len(args) <= MAX_PORTS:
+        raise Refused(f"give 1 to {MAX_PORTS} PORT=ADDR,... groups")
+    out = {}
+    for arg in args:
+        match = _GROUP.match(arg)
+        if not match or int(match.group(1)) > 65535:
+            raise Refused(f"a group must be PORT=ADDR[,ADDR...]: {arg!r}")
+        port = int(match.group(1))
+        addrs = [check_address(a) for a in match.group(2).split(",") if a]
+        if len(addrs) > MAX_ADDRS or port in out:
+            raise Refused(f"too many addresses, or port {port} twice")
+        out[port] = (sorted({str(a) for a in addrs if a.version == 4}),
+                     sorted({str(a) for a in addrs if a.version == 6}))  # fmt: skip
+    return out
+
+
+def subnets(drill: str):
+    """``(v4 gateway, v4 net, v6 gateway, v6 net)`` from the drill id."""
+    octet = int(drill[12:14], 16)
+    ula = f"fd{drill[14:16]}:{drill[16:20]}:{drill[20:24]}"
+    return f"10.231.{octet}.1", f"10.231.{octet}.0/24", f"{ula}::1", f"{ula}::/64"
+
+
+def run(argv, check=True, data=None) -> str:
+    """One fixed command as root (never a shell); its output."""
+    if printing():
+        sys.stdout.write("# " + " ".join(argv) + "\n" + (data or ""))
+        return ""
+    done = subprocess.run(argv, input=data, capture_output=True, text=True, check=False,
+                          env={"PATH": PATHS})  # fmt: skip
+    if check and done.returncode != 0:
+        raise Refused(f"{argv[0]} failed: {(done.stderr or done.stdout).strip()[:300]}")
+    return done.stdout
+
+
+def preflight(system: str) -> None:
+    """pf on, its anchors hooked, forwarding on, dnsmasq there -- or no drill."""
+    if printing():
+        return
+    if "Status: Enabled" not in run(["pfctl", "-s", "info"], check=False):
+        raise Refused("pf is not enabled on this hypervisor; the drill does not run "
+                      "without its firewall")  # fmt: skip
+    hooks = [("rules", f'anchor "{ANCHOR}/*"')]
+    if system == "freebsd":
+        hooks.append(("nat", f'nat-anchor "{ANCHOR}/*"'))
+    for what, hook in hooks:
+        if hook not in run(["pfctl", "-s", what], check=False):
+            raise Refused(f"pf.conf does not load the drills' anchor: add the line "
+                          f"'{hook}' to /etc/pf.conf and reload pf")  # fmt: skip
+    for name in ("net.inet.ip.forwarding", "net.inet6.ip6.forwarding"):
+        if run(["sysctl", "-n", name], check=False).strip() != "1":
+            raise Refused(f"IP forwarding is off ({name}); the drill network needs it")
+    if not any(
+        os.path.exists(f"{d}/dnsmasq") for d in ("/usr/local/sbin", "/usr/sbin")
+    ):
+        raise Refused(
+            "dnsmasq is not installed (pkg install dnsmasq / pkg_add dnsmasq)"
+        )
+
+
+def egress(family: str) -> str:
+    """The default route's interface for ``-inet`` / ``-inet6``, or ""."""
+    if printing():
+        return "em0" if family == "-inet" else ""
+    out = run(["route", "-n", "get", family, "default"], check=False)
+    found = re.search(r"interface:\s*(\S+)", out)
+    return (
+        found.group(1) if found and re.match(r"^[a-z]+[0-9]+$", found.group(1)) else ""
+    )
+
+
+def load_state(drill: str) -> dict:
+    try:
+        with open(f"{STATE_DIR}/{drill}.json", encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(drill: str, state: dict) -> None:
+    if printing():
+        return
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    with open(f"{STATE_DIR}/{drill}.json", "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+
+
+def make_network(system: str, drill: str) -> dict:
+    """The drill's interfaces (made once): ``{"iface", "members"}``."""
+    state = load_state(drill)
+    if state.get("iface"):
+        return state
+    gw4, _net4, gw6, _net6 = subnets(drill)
+    if system == "freebsd":
+        iface = "smd" + drill[:12]
+        run(["ifconfig", "bridge", "create", "name", iface])
+        made = [iface]
+    else:
+        unit = 100 + int(drill[24:28], 16) % 800  # the drill's own veb/vport unit
+        iface, bridge = f"vport{unit}", f"veb{unit}"
+        run(["ifconfig", iface, "create"])
+        run(["ifconfig", bridge, "create"])
+        run(["ifconfig", bridge, "add", iface, "up"])
+        made = [iface, bridge]
+    run(["ifconfig", iface, "inet", f"{gw4}/24", "up"])
+    run(["ifconfig", iface, "inet6", f"{gw6}/64"])
+    state = {"iface": iface, "made": made, "switch": made[-1]}
+    save_state(drill, state)
+    return state
+
+
+def dnsmasq_conf(drill: str, iface: str) -> str:
+    gw4, _n4, gw6, _n6 = subnets(drill)
+    base4, base6 = gw4.rsplit(".", 1)[0], gw6[:-1]
+    return (f"interface={iface}\nbind-interfaces\nno-hosts\n"
+            f"dhcp-range={base4}.10,{base4}.250,12h\n"
+            f"dhcp-range={base6}100,{base6}1ff,64,12h\nenable-ra\n"
+            f"pid-file=/var/run/sysmanage-drill-{drill}.pid\n")  # fmt: skip
+
+
+def start_dnsmasq(drill: str, iface: str) -> None:
+    conf = f"{STATE_DIR}/{drill}.dnsmasq.conf"
+    if printing():
+        sys.stdout.write(dnsmasq_conf(drill, iface))
+        return
+    if os.path.exists(f"/var/run/sysmanage-drill-{drill}.pid"):
+        return
+    with open(conf, "w", encoding="utf-8") as handle:
+        handle.write(dnsmasq_conf(drill, iface))
+    run(["dnsmasq", f"--conf-file={conf}"])
+
+
+def rules(system: str, drill: str, iface: str, ports) -> str:
+    """The anchor's ruleset: tables, NAT out, the allow-list, then blocks."""
+    _gw4, net4, _gw6, net6 = subnets(drill)
+    lines = []
+    for port, (v4, v6) in sorted(ports.items()):
+        for family, addrs in ((4, v4), (6, v6)):
+            lines.append(f"table <t{port}_{family}> persist "
+                         f"{{ {' '.join(addrs)} }}" if addrs else
+                         f"table <t{port}_{family}> persist")  # fmt: skip
+    for family, net, out in (
+        ("inet", net4, egress("-inet")),
+        ("inet6", net6, egress("-inet6")),
+    ):
+        if not out:
+            continue
+        if system == "freebsd":
+            lines.append(f"nat on {out} {family} from {net} to any -> ({out})")
+        else:
+            lines.append(
+                f"pass out quick on {out} {family} from {net} to any nat-to ({out})"
+            )
+    lines += [
+        f"pass in quick on {iface} inet proto udp from any port 68 to any port 67",
+        f"pass in quick on {iface} inet6 proto udp to port 547",
+        f"pass in quick on {iface} inet6 proto icmp6 icmp6-type {{ routersol neighbrsol neighbradv }}",
+        f"pass in quick on {iface} proto {{ tcp udp }} to ({iface}) port 53",
+    ]  # fmt: skip
+    for port in sorted(ports):
+        lines += [f"pass in quick on {iface} inet proto tcp to <t{port}_4> port {port}",
+                  f"pass in quick on {iface} inet6 proto tcp to <t{port}_6> port {port}"]  # fmt: skip
+    lines += [
+        f"block in quick on {iface} all",
+        f"pass out quick on {iface} inet proto udp from port 67 to port 68",
+        f"pass out quick on {iface} inet6 proto udp from port 547",
+        f"pass out quick on {iface} inet6 proto icmp6",
+        f"block out quick on {iface} all",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def apply(drill: str, ports) -> str:
+    system = kind()
+    preflight(system)
+    state = make_network(system, drill)
+    run(["pfctl", "-a", f"{ANCHOR}/{drill}", "-f", "-"],
+        data=rules(system, drill, state["iface"], ports))  # fmt: skip
+    start_dnsmasq(drill, state["iface"])
+    return state.get("switch", "")
+
+
+def add(drill: str, ports) -> None:
+    kind()
+    for port, (v4, v6) in sorted(ports.items()):
+        for family, addrs in ((4, v4), (6, v6)):
+            if addrs:
+                run(["pfctl", "-a", f"{ANCHOR}/{drill}", "-t", f"t{port}_{family}",
+                     "-T", "add", *addrs])  # fmt: skip
+
+
+def remove(drill: str) -> None:
+    """dnsmasq stopped, the anchor flushed, the interfaces destroyed."""
+    kind()
+    pid_file = f"/var/run/sysmanage-drill-{drill}.pid"
+    if not printing() and os.path.exists(pid_file):
+        try:
+            with open(pid_file, encoding="utf-8") as handle:
+                os.kill(int(handle.read().strip()), 15)
+        except (OSError, ValueError):
+            pass
+        os.unlink(pid_file)
+    run(["pfctl", "-a", f"{ANCHOR}/{drill}", "-F", "all"], check=False)
+    for iface in reversed(load_state(drill).get("made", [])):
+        run(["ifconfig", iface, "destroy"], check=False)
+    for path in (f"{STATE_DIR}/{drill}.json", f"{STATE_DIR}/{drill}.dnsmasq.conf"):
+        if not printing() and os.path.exists(path):
+            os.unlink(path)
+
+
+def main(argv) -> int:
+    if not argv:
+        raise Refused(
+            "usage: sysmanage-drill-firewall apply|add ID PORT=ADDR,... | remove ID"
+        )
+    action, rest = argv[0], argv[1:]
+    if action == "remove" and len(rest) == 1:
+        remove(check_id(rest[0]))
+        print(f"sysmanage-drill-firewall: drill {rest[0]} removed")
+        return 0
+    if action in ("apply", "add") and len(rest) >= 2:
+        drill = check_id(rest[0])
+        ports = groups(rest[1:])
+        switch = apply(drill, ports) if action == "apply" else add(drill, ports)
+        print(f"sysmanage-drill-firewall: drill {drill} ready"
+              + (f" on switch {switch}" if switch else ""))  # fmt: skip
+        return 0
+    raise Refused(
+        "usage: sysmanage-drill-firewall apply|add ID PORT=ADDR,... | remove ID"
+    )
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Refused as error:
+        print(f"sysmanage-drill-firewall: {error}", file=sys.stderr)
+        sys.exit(64)

@@ -525,6 +525,18 @@ class MiscDelegator:
         """Forget an iCloud account's sign-in (its photos are kept)."""
         return await self._cloud_backup().cloud_backup_remove(parameters)
 
+    async def cloud_drive_run(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        """iCloud Drive by rclone: sign in or download (27.5)."""
+        return await self._cloud_backup().kinds.cloud_drive_run(parameters)
+
+    async def cloud_dav_run(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        """iCloud Contacts or Calendars by vdirsyncer (27.5)."""
+        return await self._cloud_backup().kinds.cloud_dav_run(parameters)
+
+    async def cloud_notes_export(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        """iCloud Notes exported on a Mac signed into the Apple ID (27.5)."""
+        return await self._cloud_backup().kinds.cloud_notes_export(parameters)
+
     def _offsite_cloud(self):
         """The off-site cloud copy's commands (27.3), made on first use."""
         ops = getattr(self, "_offsite_cloud_ops", None)

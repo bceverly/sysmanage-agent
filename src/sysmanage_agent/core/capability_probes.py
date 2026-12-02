@@ -46,6 +46,7 @@ from src.sysmanage_agent.backup import equip as backup_equip
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import nfs_peers
 from src.sysmanage_agent.backup import storage_reach
+from src.sysmanage_agent.cloud_backup import kind_tools as cloud_kind_tools
 from src.sysmanage_agent.cloud_backup import tool as cloud_tool
 from src.sysmanage_agent.collection import package_manager_health
 from src.sysmanage_agent.offsite_cloud import operations as offsite_operations
@@ -196,6 +197,15 @@ _REASONED_LOCATORS: Dict[str, Callable[..., Optional[str]]] = {
     "cloud_backup_enable": cloud_tool.enable_unavailable_reason,
     "cloud_backup_remove": cloud_tool.enable_unavailable_reason,
     "cloud_backup_run": lambda _lookup, system: _cloud_run_reason(system),
+    # 27.5: Drive and Contacts / Calendars once Enable installed their tools;
+    # Notes on a Mac.
+    "cloud_drive_run": lambda _lookup, system: _cloud_kind_reason(
+        cloud_kind_tools.drive_unavailable_reason, system
+    ),
+    "cloud_dav_run": lambda _lookup, system: _cloud_kind_reason(
+        cloud_kind_tools.dav_unavailable_reason, system
+    ),
+    "cloud_notes_export": cloud_kind_tools.notes_unavailable_reason,
     # 27.3: the off-site cloud copy runs where ZFS does (Linux, FreeBSD).
     "offsite_cloud_run": offsite_operations.unavailable_reason,
     "package_cleanup": package_cleanup.unavailable_reason,
@@ -230,6 +240,21 @@ def _cloud_run_reason(system: Optional[str]) -> Optional[str]:
     return cloud_tool.run_unavailable_reason(
         backup_operations.default_state_dir(), read_text, system
     )
+
+
+def _cloud_kind_reason(reason_of: Callable, system: Optional[str]) -> Optional[str]:
+    """27.5: a kind's tool installed by Enable (a file read, as above)."""
+    # pylint: disable=import-outside-toplevel
+    from src.sysmanage_agent.operations import backup_operations  # noqa: PLC0415
+
+    def read_text(path: str) -> Optional[str]:
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                return handle.read()
+        except OSError:
+            return None
+
+    return reason_of(backup_operations.default_state_dir(), read_text, system)
 
 
 def _distro_ids(os_release_path: str = "/etc/os-release") -> frozenset:

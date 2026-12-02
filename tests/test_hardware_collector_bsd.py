@@ -255,6 +255,15 @@ class TestShouldSkipBsdFilesystem:
         """Test skipping /dev mount."""
         assert collector._should_skip_bsd_filesystem("devfs", "/dev") is True
 
+    def test_skip_netbsd_ptyfs(self, collector):
+        """NetBSD's ptyfs on /dev/pts read 100% full (production, 2026-12-02)."""
+        assert collector._should_skip_bsd_filesystem("ptyfs", "/dev/pts") is True
+
+    def test_skip_anything_mounted_under_dev(self, collector):
+        """fdescfs on FreeBSD's /dev/fd, whatever its device name."""
+        assert collector._should_skip_bsd_filesystem("fdescfs", "/dev/fd") is True
+        assert collector._should_skip_bsd_filesystem("other", "/dev/x") is True
+
     def test_dont_skip_root(self, collector):
         """Test not skipping root filesystem."""
         assert collector._should_skip_bsd_filesystem("/dev/ada0p2", "/") is False

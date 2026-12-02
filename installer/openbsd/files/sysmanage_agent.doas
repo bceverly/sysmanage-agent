@@ -49,6 +49,10 @@ permit nopass _sysmanage as root cmd /sbin/pfctl
 # System Power Management.
 permit nopass _sysmanage as root cmd /sbin/shutdown
 permit nopass _sysmanage as root cmd /sbin/reboot
+# A SysManage restore drill's sandbox (vmm, 2026-12-02): its own veb/vport,
+# dnsmasq and pf anchor sysmanage_drill/<id>, made only by the root-owned
+# helper, which checks every argument and builds the pf rules itself.
+permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-drill-firewall
 permit nopass _sysmanage as root cmd /sbin/halt
 
 # Compliance evidence (2026-11-23): the SysManage BSD baseline reads the

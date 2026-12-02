@@ -27,6 +27,7 @@ from src.sysmanage_agent.communication import send_on_change
 from src.sysmanage_agent.collection.compliance_evidence import (
     collect_compliance_evidence,
 )
+from src.sysmanage_agent.collection import package_sources
 from src.sysmanage_agent.collection.hardware_health import collect_hardware_health
 from src.sysmanage_agent.collection.time_service import collect_time_status
 
@@ -210,6 +211,9 @@ class DataCollectorSendersMixin:
         # Create message data
         repo_info = {
             "repositories": repositories,
+            # Every enabled source, the main archive and mirrors too: a
+            # restore drill's sandbox may reach these and nothing else.
+            "package_sources": package_sources.collect(),
             "count": len(repositories),
             "hostname": self.agent.registration.get_system_info()["hostname"],
         }
