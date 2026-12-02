@@ -14,12 +14,13 @@ import os
 import platform
 import shlex
 import socket
-from typing import Any, Dict
+from typing import Any, Dict, List, Union
 
 from src.sysmanage_agent.collection.antivirus_collection import AntivirusCollector
 from src.i18n import _
 from src.sysmanage_agent.collection.commercial_antivirus_collection import (
     CommercialAntivirusCollector,
+    status_message as commercial_status_message,
 )
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 
@@ -177,16 +178,16 @@ class SystemControl:
                     _("Failed to collect/send antivirus status: %s"), str(error)
                 )
 
-            # Collect and send commercial antivirus status
+            # Collect and send commercial antivirus status: every product,
+            # and an empty report too (it clears a product uninstalled).
             try:
                 commercial_antivirus_collector = CommercialAntivirusCollector()
-                commercial_antivirus_status = (
-                    commercial_antivirus_collector.collect_commercial_antivirus_status()
+                commercial_antivirus_products = await asyncio.to_thread(
+                    commercial_antivirus_collector.collect_commercial_antivirus_products
                 )
-                if commercial_antivirus_status:
-                    await self._send_commercial_antivirus_status_update(
-                        commercial_antivirus_status
-                    )
+                await self._send_commercial_antivirus_status_update(
+                    commercial_antivirus_products
+                )
             except Exception as error:
                 self.logger.warning(
                     _("Failed to collect/send commercial antivirus status: %s"),
@@ -549,49 +550,20 @@ class SystemControl:
             self.logger.error(_("Failed to send antivirus status update: %s"), error)
 
     async def _send_commercial_antivirus_status_update(
-        self, commercial_antivirus_status: Dict[str, Any]
+        self, commercial_antivirus_products: Union[List[Dict[str, Any]], Dict[str, Any]]
     ):
-        """Send commercial antivirus status update to server."""
+        """Send every commercial antivirus product to the server (one
+        product's dict is still accepted)."""
         try:
+            products = commercial_antivirus_products
+            if isinstance(products, dict):
+                products = [products] if products.get("product_name") else []
             system_info = self.agent_instance.registration.get_system_info()
             message = self.agent_instance.create_message(
                 "commercial_antivirus_status_update",
-                {
-                    "hostname": system_info.get("hostname") or socket.gethostname(),
-                    "product_name": commercial_antivirus_status.get("product_name"),
-                    "product_version": commercial_antivirus_status.get(
-                        "product_version"
-                    ),
-                    "service_enabled": commercial_antivirus_status.get(
-                        "service_enabled"
-                    ),
-                    "antispyware_enabled": commercial_antivirus_status.get(
-                        "antispyware_enabled"
-                    ),
-                    "antivirus_enabled": commercial_antivirus_status.get(
-                        "antivirus_enabled"
-                    ),
-                    "realtime_protection_enabled": commercial_antivirus_status.get(
-                        "realtime_protection_enabled"
-                    ),
-                    "full_scan_age": commercial_antivirus_status.get("full_scan_age"),
-                    "quick_scan_age": commercial_antivirus_status.get("quick_scan_age"),
-                    "full_scan_end_time": commercial_antivirus_status.get(
-                        "full_scan_end_time"
-                    ),
-                    "quick_scan_end_time": commercial_antivirus_status.get(
-                        "quick_scan_end_time"
-                    ),
-                    "signature_last_updated": commercial_antivirus_status.get(
-                        "signature_last_updated"
-                    ),
-                    "signature_version": commercial_antivirus_status.get(
-                        "signature_version"
-                    ),
-                    "tamper_protection_enabled": commercial_antivirus_status.get(
-                        "tamper_protection_enabled"
-                    ),
-                },
+                commercial_status_message(
+                    products, system_info.get("hostname") or socket.gethostname()
+                ),
             )
             await self.agent_instance.send_message(message)
             self.logger.info("Sent commercial antivirus status update to server")

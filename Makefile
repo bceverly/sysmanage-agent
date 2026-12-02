@@ -1755,19 +1755,20 @@ installer-deb:
 	echo "Building package..."; \
 	cd "$$BUILD_DIR" && dpkg-buildpackage -us -uc -b 2>&1 | tee build.log; \
 	BUILD_STATUS=$$?; \
-	DEB_FILE="$$OUTPUT_DIR/sysmanage-agent_$$VERSION-1_all.deb"; \
+	DEB_ARCH=$$(dpkg --print-architecture); \
+	DEB_FILE="$$OUTPUT_DIR/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.deb"; \
 	if [ $$BUILD_STATUS -eq 0 ]; then \
 		echo ""; \
 		echo "✓ Package built successfully!"; \
 		echo ""; \
 		echo "Moving package and metadata to output directory..."; \
-		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_all.deb" "$$DEB_FILE"; \
-		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_amd64.buildinfo" "$$OUTPUT_DIR/" 2>/dev/null || true; \
-		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_amd64.changes" "$$OUTPUT_DIR/" 2>/dev/null || true; \
+		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.deb" "$$DEB_FILE"; \
+		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.buildinfo" "$$OUTPUT_DIR/" 2>/dev/null || true; \
+		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.changes" "$$OUTPUT_DIR/" 2>/dev/null || true; \
 		echo "✓ Package and metadata moved to $$OUTPUT_DIR"; \
 		echo ""; \
 		echo "Running lintian quality checks..."; \
-		cd "$$OUTPUT_DIR" && lintian "sysmanage-agent_$$VERSION-1_all.deb" 2>&1 || true; \
+		cd "$$OUTPUT_DIR" && lintian "$$DEB_FILE" 2>&1 || true; \
 		echo ""; \
 		echo "Signing DEB package with GPG..."; \
 		if gpg --list-keys E033E691377F0AE3 >/dev/null 2>&1; then \

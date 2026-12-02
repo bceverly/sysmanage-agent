@@ -133,10 +133,57 @@ def test_other_products_are_reported_never_changed():
         "Norton 360", "Norton 360"])  # fmt: skip
     result = _exclude(shell)
     assert result["antivirus_exclusions"] == [
-        {"product": "CrowdStrike Falcon Sensor", "status": av.MANUAL},
-        {"product": "SentinelOne Agent", "status": av.MANUAL},
+        {"product": "CrowdStrike Falcon Sensor", "status": av.MANUAL,
+         "vendor": "crowdstrike", "exclude": EXE},
+        {"product": "SentinelOne Agent", "status": av.MANUAL,
+         "vendor": "sentinelone", "exclude": EXE},
         {"product": "Norton 360", "status": av.NOT_SUPPORTED},
+    ]  # fmt: skip
+
+
+def test_a_console_product_with_no_known_vendor_names_none():
+    entries = av.others(
+        ["Cortex XDR", "McAfee Endpoint Security", "Symantec Endpoint"], EXE
+    )
+    assert entries[0] == {"product": "Cortex XDR", "status": av.MANUAL}
+    assert entries[1]["vendor"] == "trellix" and entries[2]["vendor"] == "symantec"
+
+
+def test_linux_and_macos_console_products_come_from_detection():
+    detected = [
+        {"product_name": "CrowdStrike Falcon", "vendor": "crowdstrike"},
+        {"product_name": "Microsoft Defender for Endpoint", "vendor": "defender"},
+        {"product_name": "CrowdStrike Falcon", "vendor": "crowdstrike"},
+        {"product_name": "", "vendor": "sophos"},
     ]
+    assert av.console_products(detected, "/usr/sbin/restate") == [
+        {"product": "CrowdStrike Falcon", "status": av.MANUAL,
+         "vendor": "crowdstrike", "exclude": "/usr/sbin/restate"},
+    ]  # fmt: skip
+    assert "exclude" not in av.console_products(detected, None)[0]
+
+
+def test_a_linux_equip_lists_console_products(monkeypatch):
+    async def install(*_args):
+        return {"success": True, "installed": "ppa"}
+
+    monkeypatch.setattr(equip, "_install", install)
+    monkeypatch.setattr(equip.restate_probe, "locate", lambda: "/usr/sbin/restate")
+    detect = lambda: [
+        {"product_name": "Sophos Protection for Linux", "vendor": "sophos"}
+    ]  # noqa: E731
+    result = asyncio.run(equip.equip("/tmp/x", system="Linux", detect=detect))
+    assert result["antivirus_exclusions"][0]["exclude"] == "/usr/sbin/restate"
+
+    def broken():
+        raise RuntimeError("no")
+
+    assert "antivirus_exclusions" not in asyncio.run(
+        equip.equip("/tmp/x", system="Linux", detect=broken)
+    )
+    assert "antivirus_exclusions" not in asyncio.run(
+        equip.equip("/tmp/x", system="Linux")
+    )
 
 
 def test_powershell_by_its_full_path():

@@ -371,6 +371,32 @@ async def equip(  # pylint: disable=too-many-arguments
     proxy: bool = False,
     local: bool = False,
     exclude: Callable = av_exclusion.exclude_restate,
+    detect: Optional[Callable] = None,
+) -> Dict[str, object]:
+    """``_install`` (below); then, on Linux and macOS, the console-managed
+    antivirus products to exclude restate in (``detect``: the agent's
+    commercial antivirus detection; None in a test that does not ask)."""
+    system = system or platform.system()
+    result = await _install(
+        state_dir, run, fetch, system, release_text, exists, stat, proxy, local,
+        exclude,
+    )  # fmt: skip
+    if system == "Windows" or detect is None:
+        return result
+    return await _console_exclusions(result, detect)
+
+
+async def _install(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    state_dir: str,
+    run: Callable,
+    fetch: Callable,
+    system: str,
+    release_text: Optional[str],
+    exists: Callable,
+    stat: Callable,
+    proxy: bool,
+    local: bool,
+    exclude: Callable,
 ) -> Dict[str, object]:
     """Install restate (and the NFS client) on this host; ``{"success": True,
     "installed"}`` or a failure with its reason code and the tool's last
@@ -381,7 +407,6 @@ async def equip(  # pylint: disable=too-many-arguments
     also excludes restate's process from Microsoft Defender's real-time
     scanning (``exclude``, backup/av_exclusion.py): the result then carries
     ``defender_exclusion`` and ``antivirus_exclusions``."""
-    system = system or platform.system()
     found = target(system, release_text=release_text, exists=exists)
     if found is None:
         return _failed("unsupported")
@@ -401,3 +426,27 @@ async def equip(  # pylint: disable=too-many-arguments
     if found.kind == release.WINDOWS and result.get("success"):
         result.update(await exclude(windows_backup.locate_restate(shutil.which)))
     return result
+
+
+async def _console_exclusions(result: Dict[str, object], detect: Callable):
+    """Linux and macOS: after a good Equip, the console-managed products
+    (CrowdStrike, SentinelOne, Sophos, Trellix, Symantec) the operator must
+    exclude restate in -- never changed here.  Never fails Equip."""
+    if not result.get("success"):
+        return result
+    try:
+        detected = await asyncio.to_thread(detect)
+    except Exception:  # pylint: disable=broad-exception-caught
+        return result
+    found = av_exclusion.console_products(detected or [], restate_probe.locate())
+    if found:
+        result["antivirus_exclusions"] = found
+    return result
+
+
+def detect_commercial() -> List[Dict[str, object]]:
+    """The commercial products the agent detects on this host."""
+    # pylint: disable=import-outside-toplevel
+    from src.sysmanage_agent.collection import commercial_av_vendors
+
+    return commercial_av_vendors.detect(platform.system())

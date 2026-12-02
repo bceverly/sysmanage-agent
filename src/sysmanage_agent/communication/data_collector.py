@@ -392,6 +392,10 @@ class DataCollector(DataCollectorCatalogMixin, DataCollectorSendersMixin):
                 _("Error collecting/sending antivirus status: %s"),
             ),
             (
+                self._send_commercial_antivirus_status_update,
+                _("Failed to collect/send commercial antivirus status: %s"),
+            ),
+            (
                 self._send_firewall_status_update,
                 _("Error collecting/sending firewall status: %s"),
             ),

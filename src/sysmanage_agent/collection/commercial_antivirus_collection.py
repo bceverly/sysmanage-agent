@@ -4,7 +4,15 @@
 
 """
 Commercial antivirus detection module for SysManage Agent.
-Handles detection of commercial antivirus software (e.g., Microsoft Defender, McAfee, Symantec).
+
+Every commercial product a host runs, not one (2026-12-02): Microsoft
+Defender (Windows; Defender for Endpoint ``mdatp`` on macOS and Linux) and,
+through ``commercial_av_vendors``, CrowdStrike Falcon, SentinelOne, Sophos,
+Trellix / McAfee and Symantec.  A host can run several -- Defender in
+passive mode beside CrowdStrike, say -- so the report is a list, the product
+protecting the host first; its first entry is also sent in the message's own
+fields, which is all a server from before the list reads.  Detection runs
+on every host on every collection: never behind a setting.
 """
 
 import json
@@ -12,11 +20,56 @@ import logging
 import platform
 import subprocess  # nosec B404
 from datetime import datetime
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.collection import commercial_av_vendors as vendors
+from src.sysmanage_agent.collection import malware_scan_legs as scan_legs
 
 POWERSHELL_EXE = "powershell.exe"
+
+# Defender's AMRunningMode, as the server's ``mode`` values.
+_DEFENDER_MODES = {
+    "normal": "normal",
+    "passive mode": "passive",
+    "sxs passive mode": "passive",
+    "edr block mode": "edr_block",
+}
+# Every field of one product in the status message, in its order.
+FIELDS = (
+    "product_name", "product_version", "service_enabled", "antispyware_enabled",
+    "antivirus_enabled", "realtime_protection_enabled", "full_scan_age",
+    "quick_scan_age", "full_scan_end_time", "quick_scan_end_time",
+    "signature_last_updated", "signature_version", "tamper_protection_enabled",
+    "vendor", "on_demand_scan", "mode",
+)  # fmt: skip
+
+
+def protecting_first(products: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The product protecting the host first: active before passive, then
+    one whose protection is on, keeping the detection order otherwise."""
+
+    def rank(product: Dict[str, Any]) -> tuple:
+        return (
+            product.get("mode") == "passive",
+            product.get("antivirus_enabled") is not True,
+        )
+
+    return sorted(products, key=rank)
+
+
+def status_message(products: List[Dict[str, Any]], hostname: str) -> Dict[str, Any]:
+    """The ``commercial_antivirus_status_update`` payload: the first
+    product's fields (an older server reads only these; all None when there
+    is none, which clears the host's record) and every product in
+    ``products``."""
+    first = products[0] if products else {}
+    message: Dict[str, Any] = {"hostname": hostname}
+    message.update({field: first.get(field) for field in FIELDS})
+    message["products"] = [
+        {field: product.get(field) for field in FIELDS} for product in products
+    ]
+    return message
 
 
 class CommercialAntivirusCollector:
@@ -28,30 +81,37 @@ class CommercialAntivirusCollector:
 
     def collect_commercial_antivirus_status(self) -> Optional[Dict[str, Optional[str]]]:
         """
-        Collect commercial antivirus status information for the current system.
-
-        Returns:
-            dict: Dictionary containing commercial antivirus status fields or None if not detected
+        The product protecting this host (the first of
+        ``collect_commercial_antivirus_products``), or None when none is
+        detected.
         """
+        products = self.collect_commercial_antivirus_products()
+        return products[0] if products else None
+
+    def collect_commercial_antivirus_products(self) -> List[Dict[str, Any]]:
+        """Every commercial product detected here, the one protecting the
+        host first; [] when there is none."""
         self.logger.info("Starting commercial antivirus detection")
-
+        products: List[Dict[str, Any]] = []
         try:
+            defender = None
             if self.system == "Windows":
-                return self._detect_windows_commercial_antivirus()
-            if self.system == "Darwin":  # macOS
-                return self._detect_macos_commercial_antivirus()
-            # For other systems, return None to indicate no commercial AV
-            self.logger.info(
-                "Commercial antivirus detection not applicable for %s",
-                self.system,
-            )
-            return None
-
+                defender = self._detect_windows_commercial_antivirus()
+            elif self.system in ("Darwin", "Linux"):
+                defender = self._detect_macos_commercial_antivirus()
+            if defender:
+                products.append(defender)
         except Exception as error:
             self.logger.error(
                 _("Error detecting commercial antivirus: %s"), error, exc_info=True
             )
-            return None
+        try:
+            products.extend(vendors.detect(self.system))
+        except Exception as error:
+            self.logger.error(
+                _("Error detecting commercial antivirus: %s"), error, exc_info=True
+            )
+        return protecting_first(products)
 
     def _detect_windows_commercial_antivirus(self) -> Optional[Dict]:
         """
@@ -150,6 +210,12 @@ class CommercialAntivirusCollector:
                 ),
                 "signature_version": status_data.get("AntivirusSignatureVersion"),
                 "tamper_protection_enabled": status_data.get("IsTamperProtected"),
+                "vendor": "defender",
+                "mode": _DEFENDER_MODES.get(
+                    str(status_data.get("AMRunningMode") or "").strip().lower()
+                ),
+                # The vendor leg runs MpCmdRun (malware_scan_legs).
+                "on_demand_scan": scan_legs.find_defender() is not None,
             }
 
             self.logger.info(
@@ -248,7 +314,8 @@ class CommercialAntivirusCollector:
 
     def _detect_macos_commercial_antivirus(self) -> Optional[Dict]:
         """
-        Detect Microsoft Defender on macOS systems using mdatp CLI.
+        Detect Microsoft Defender for Endpoint on macOS and Linux with its
+        ``mdatp`` CLI.
 
         Returns:
             dict with commercial antivirus information or None if not detected
@@ -317,6 +384,14 @@ class CommercialAntivirusCollector:
                 "signature_last_updated": signature_last_updated,
                 "signature_version": signature_version,
                 "tamper_protection_enabled": None,  # Not directly exposed in mdatp health
+                "vendor": "defender",
+                "mode": (
+                    "passive"
+                    if health_data.get("passive_mode_enabled") is True
+                    else "normal"
+                ),
+                # The vendor leg runs ``mdatp scan custom`` (malware_scan_legs).
+                "on_demand_scan": True,
             }
 
             self.logger.info(

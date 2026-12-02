@@ -253,6 +253,16 @@ GLOSSARY: Dict[str, str] = {
     "malware": "hostile software",
     "signature": "a detection pattern for malware. NOT a handwritten name",
     "quarantine": "isolating a suspect file so it cannot run",
+    # Commercial antivirus (2026-12-02).
+    "process exclusion": "an antivirus setting that stops real-time scanning "
+    "of the files one program opens. NOT expelling or banning a process",
+    "passive mode": "an antivirus product installed but leaving protection "
+    "to another product on the same host. NOT a grammatical passive voice",
+    "on-demand scan": "a malware scan started when asked, not running all "
+    "the time. NOT a scan someone demanded or ordered",
+    "management console": "the vendor's central web console where an "
+    "endpoint security product's policies are set. NOT a game console or a "
+    "terminal window",
     "firewall": "software controlling network traffic",
     "role": "a named set of permissions. NOT a part in a play",
     "policy": "a set of rules the product enforces on hosts or users. NOT an "
@@ -266,6 +276,10 @@ GLOSSARY: Dict[str, str] = {
     "host. NOT a stamp, NOT an animal",
     "sealed": "for backups, made immutable by a read-only filesystem snapshot; "
     "for the vault, locked. NOT closed in an envelope",
+    "storage host": "the managed machine that holds the backups of other "
+    "hosts. NOT a warehouse, and NOT a repository",
+    "connect": "sign an account in to the service it belongs to, as a "
+    "button label. NOT telephoning, and NOT plugging in a cable",
     "prune": "delete old backup snapshots beyond the retention count. NOT "
     "cutting plants",
     "off-site": "kept at another site, in another building or city. NOT "

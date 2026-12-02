@@ -455,8 +455,9 @@ class MiscDelegator:
         # An air-gapped site (25.9): from the host's own repositories only.
         local = (parameters or {}).get("local") is True
         return await equip.equip(
-            backup_operations.default_state_dir(), proxy=proxy, local=local
-        )
+            backup_operations.default_state_dir(), proxy=proxy, local=local,
+            detect=equip.detect_commercial,
+        )  # fmt: skip
 
     async def repair_package_manager(
         self, _parameters: Dict[str, Any]

@@ -316,6 +316,27 @@ class DataCollectorSendersMixin:
         else:
             self.logger.warning(_("Cannot send firewall status data: no host approval"))
 
+    async def _send_commercial_antivirus_status_update(self):
+        """Every commercial antivirus product on this host (2026-12-02):
+        detected on every collection, sent when it changed."""
+        # pylint: disable=import-outside-toplevel
+        from src.sysmanage_agent.collection import commercial_antivirus_collection
+
+        collector = commercial_antivirus_collection.CommercialAntivirusCollector()
+        products = await asyncio.to_thread(
+            collector.collect_commercial_antivirus_products
+        )
+        host_approval = self.agent.registration_manager.get_host_approval_from_db()
+        if not host_approval:
+            return
+        data = commercial_antivirus_collection.status_message(
+            products, self.agent.registration.get_system_info()["hostname"]
+        )
+        data["host_id"] = str(host_approval.host_id)
+        await self.agent.send_message(
+            self.agent.create_message("commercial_antivirus_status_update", data)
+        )
+
     async def _send_graylog_status_update(self):
         """Send Graylog attachment status update."""
         self.logger.debug("AGENT_DEBUG: Collecting Graylog attachment status data")

@@ -62,6 +62,7 @@ SNAPSHOT_TYPES = frozenset({
     "host_certificates_update", "role_data", "os_version_update",
     "reboot_status_update", "third_party_repository_update",
     "antivirus_status_update", "firewall_status_update", "graylog_status_update",
+    "commercial_antivirus_status_update",
     "child_host_list_update", "fips_compliance_update", "package_updates_update",
     "process_status_update", "host_metrics", "time_status_update",
     "hardware_health_update", "compliance_evidence_update",

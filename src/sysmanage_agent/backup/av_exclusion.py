@@ -23,6 +23,16 @@ neither fails Equip -- the result says ``blocked`` instead.
 Other antivirus products (Security Center's list, Windows client editions
 only) are reported, never changed: an endpoint product whose exclusions are
 set in its management console is ``manual``; any other is ``not_supported``.
+
+WHAT TO EXCLUDE, AND WHERE (2026-12-02)
+---------------------------------------
+For CrowdStrike Falcon, SentinelOne, Sophos, Trellix / McAfee and Symantec
+a ``manual`` entry also names the product's ``vendor`` and the executable
+to ``exclude`` (restate's own path), so the Backups page can say which
+process to add in which console.  On Linux and macOS -- where Security
+Center does not exist -- the same entries come from the agent's own
+detection of those products (``console_products``): their exclusions are
+set centrally too, and restate is never excluded locally there.
 """
 
 import asyncio
@@ -64,6 +74,14 @@ CONSOLE_MANAGED = (
     "bitdefender gravityzone", "eset", "webroot", "cisco secure endpoint",
 )  # fmt: skip
 _DEFENDER_NAMES = ("windows defender", "microsoft defender")
+# A console product's vendor, from a fragment of its name (Security Center's
+# display name or the agent's own detection).
+VENDOR_MARKS = (
+    ("crowdstrike", "crowdstrike"), ("sentinelone", "sentinelone"),
+    ("sentinel agent", "sentinelone"), ("sophos", "sophos"),
+    ("trellix", "trellix"), ("mcafee", "trellix"), ("symantec", "symantec"),
+)  # fmt: skip
+CONSOLE_VENDORS = ("crowdstrike", "sentinelone", "sophos", "trellix", "symantec")
 
 
 def valid_exe(path: object) -> bool:
@@ -127,14 +145,48 @@ def classify(product: str) -> str:
     return MANUAL if any(mark in name for mark in CONSOLE_MANAGED) else NOT_SUPPORTED
 
 
-def others(products: List[str]) -> List[Dict[str, str]]:
-    """Every product but Defender itself, once each, with its status."""
+def vendor_of(product: str) -> Optional[str]:
+    """The console vendor a product name belongs to, or None."""
+    name = product.lower()
+    return next((vendor for mark, vendor in VENDOR_MARKS if mark in name), None)
+
+
+def _entry(product: str, status: str, exclude: Optional[str]) -> Dict[str, str]:
+    entry = {"product": product, "status": status}
+    vendor = vendor_of(product) if status == MANUAL else None
+    if vendor:
+        entry["vendor"] = vendor
+        if exclude:
+            entry["exclude"] = exclude
+    return entry
+
+
+def others(products: List[str], exclude: Optional[str] = None) -> List[Dict[str, str]]:
+    """Every product but Defender itself, once each, with its status (and,
+    for a console vendor's, the vendor and ``exclude``, restate's path)."""
     seen: Dict[str, Dict[str, str]] = {}
     for product in products:
         if any(mark in product.lower() for mark in _DEFENDER_NAMES):
             continue
-        seen.setdefault(product, {"product": product, "status": classify(product)})
+        seen.setdefault(product, _entry(product, classify(product), exclude))
     return list(seen.values())
+
+
+def console_products(
+    detected: List[Dict[str, object]], restate: Optional[str]
+) -> List[Dict[str, str]]:
+    """Linux and macOS: the console-managed products the agent detected
+    (commercial_antivirus_collection), each ``manual`` with restate's path."""
+    out: Dict[str, Dict[str, str]] = {}
+    for product in detected:
+        name = str(product.get("product_name") or "")
+        if name and product.get("vendor") in CONSOLE_VENDORS:
+            entry = {"product": name, "status": MANUAL,
+                     "vendor": str(product["vendor"])}  # fmt: skip
+            if restate and restate.startswith("/"):
+                entry["exclude"] = restate
+            out.setdefault(name, entry)
+    return list(out.values())
 
 
 def _missing(paths: List[str], excluded: List[str]) -> List[str]:
@@ -154,16 +206,18 @@ async def exclude_restate(
         return {"defender_exclusion": FAILED, "antivirus_exclusions": [],
                 "defender_exclusion_detail": f"not restate.exe: {restate_exe!r}"}  # fmt: skip
     try:
-        return await _exclude(executables(str(restate_exe), exists), run)
+        return await _exclude(executables(str(restate_exe), exists), run, restate_exe)
     except OSError as error:  # PowerShell missing or not startable
         return {"defender_exclusion": FAILED, "antivirus_exclusions": [],
                 "defender_exclusion_detail": str(error)[-800:]}  # fmt: skip
 
 
-async def _exclude(paths: List[str], run: Callable) -> Dict[str, object]:
+async def _exclude(
+    paths: List[str], run: Callable, restate_exe: Optional[str] = None
+) -> Dict[str, object]:
     code, out = await run(argv(READ_SCRIPT), {})
     defender, excluded, products = parse(out)
-    result: Dict[str, object] = {"antivirus_exclusions": others(products)}
+    result: Dict[str, object] = {"antivirus_exclusions": others(products, restate_exe)}
     if code:
         return {**result, "defender_exclusion": FAILED,
                 "defender_exclusion_detail": out[-800:]}  # fmt: skip
