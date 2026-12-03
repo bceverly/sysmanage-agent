@@ -410,6 +410,11 @@ async def test_a_run_reports_its_result_for_every_exit_code(
     assert {"phase": "write", "paths": 12} in [
         p["progress"] for p in _sent(agent, "backup_progress")
     ]
+    # The restate the run uses goes with its progress, so a run under a
+    # newly installed restate is not shown with the old version (x13s).
+    assert {p["restate_version"] for p in _sent(agent, "backup_progress")} == {
+        "2.0.0.0"
+    }
     assert RID not in ops._load("inflight.json")
 
 

@@ -276,6 +276,11 @@ class BackupJobLifecycleMixin:
 
     async def _watch(self, run_id: str, record: Dict[str, Any], resumed: bool) -> None:
         seen_active, offset, last_sent = resumed, 0, 0.0
+        # Which restate this run uses, sent with its progress: the server
+        # otherwise learned it only from the finished run, so a run going on
+        # under a newly installed restate showed the old version (x13s,
+        # 2026-12-03).  Read once: the run keeps the binary it started with.
+        version = (self._features() or {}).get("version")
         while True:
             await asyncio.sleep(_ops().POLL_SECONDS)
             active, unit_exit = await self._job_state(record)
@@ -284,7 +289,7 @@ class BackupJobLifecycleMixin:
                 last_sent = time.time()
                 await self._send("backup_progress", {"run_id": run_id,
                     "policy_id": record["policy_id"], "action": record["action"],
-                    "progress": progress})  # fmt: skip
+                    "progress": progress, "restate_version": version})  # fmt: skip
             seen_active = seen_active or active
             waited = time.time() - float(record.get("started") or 0)
             # A result file means it ran (the old one was cleared before the
