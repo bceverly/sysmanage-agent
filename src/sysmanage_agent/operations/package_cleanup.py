@@ -43,6 +43,7 @@ from src.sysmanage_agent.collection import kernel_state
 from src.sysmanage_agent.operations import package_cleanup_backends as backends
 from src.sysmanage_agent.operations import package_cleanup_caches as caches
 from src.sysmanage_agent.operations import package_cleanup_policy as policies
+from src.sysmanage_agent.operations import package_cleanup_snaps as snaps
 from src.sysmanage_agent.operations.package_cleanup_policy import Policy
 
 logger = logging.getLogger(__name__)
@@ -401,7 +402,13 @@ class PackageCleanup:
         else:
             backend = self._backend()
             kind = backend.name if backend is not None else "apt"
-            result = await self._cleanup(backend, parameters)
+            # Disabled snap revisions ride along (package_cleanup_snaps): the
+            # package manager never sees their names.
+            approved = [str(n) for n in parameters.get("approved") or []]
+            result = await self._cleanup(backend, dict(
+                parameters, approved=[n for n in approved if not snaps.is_snap(n)]))  # fmt: skip
+            await snaps.step(self._run, parameters, Policy.from_parameters(parameters),
+                             result, [n for n in approved if snaps.is_snap(n)])  # fmt: skip
         result["reclaimable_bytes"] = policies.reclaimable(result.get("packages") or [])
         result.update(await caches.cache_step(
             kind, backend.run if backend is not None else self._run, backend,

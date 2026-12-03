@@ -12,6 +12,7 @@ by its new MAC, restored with --as) and enrolls as a NEW host.
 
 # pylint: disable=protected-access,redefined-outer-name
 
+import subprocess
 import json
 from datetime import datetime, timezone
 
@@ -122,6 +123,20 @@ def test_the_first_boot_enrolls_a_new_host_and_never_the_sources():
     csv = clone.clones_csv(clone.check_request(_request(), RID))
     assert csv.splitlines() == ["name,mac,serial,address,gateway,dns",
                                 "web01-copy,52:54:00:12:ab:cd,,,,"]  # fmt: skip
+
+
+def test_the_first_boot_refreshes_apt_before_installing_the_agent(tmp_path):
+    """autoupd-lab3 drill, 2026-12-03: the restored PPA source was never
+    fetched, so a bare install found no sysmanage-agent and the copy never
+    enrolled."""
+    script = clone.first_boot(clone.check_request(_request(), RID))
+    assert script.index("apt-get update") < script.index(
+        "apt-get install -y sysmanage-agent"
+    )
+    assert "for try in 1 2 3" in script
+    path = tmp_path / "fb.sh"
+    path.write_text(script)
+    assert subprocess.run(["sh", "-n", str(path)], check=False).returncode == 0
 
 
 def test_the_jobs_read_the_snapshot_where_it_is_and_seed_from_the_proxy():

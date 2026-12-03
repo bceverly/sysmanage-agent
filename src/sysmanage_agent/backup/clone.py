@@ -259,7 +259,16 @@ def first_boot(request: Dict[str, Any]) -> str:
         "SYSMANAGE_CLONE_EOF\n"
         "if ! dpkg-query -W -f '${Status}' sysmanage-agent 2>/dev/null"
         " | grep -q 'install ok installed'; then\n"
-        "  DEBIAN_FRONTEND=noninteractive apt-get install -y sysmanage-agent\n"
+        # The restore put the source's apt sources back (the SysManage PPA
+        # among them), but the installer only fetched the archive's lists:
+        # without an update apt cannot find the agent (autoupd-lab3 drill,
+        # 2026-12-03).  Retried, since the copy's network may still be
+        # coming up.
+        "  for try in 1 2 3; do\n"
+        "    apt-get update && DEBIAN_FRONTEND=noninteractive"
+        " apt-get install -y sysmanage-agent && break\n"
+        "    sleep 20\n"
+        "  done\n"
         "fi\n"
         "if getent group sysmanage-agent >/dev/null; then\n"
         "  chown sysmanage-agent:sysmanage-agent /etc/sysmanage-agent.yaml\n"

@@ -461,6 +461,16 @@ class TestCollectWindowsUpdatePowershellCmd:
         assert '-KBArticleID "KB12345"' in cmd
         assert "Update not found with UpdateID 'KB12345'" in cmd
 
+    def test_command_with_a_guid_update_id(self, windows_detector):
+        """Detection stores Windows Update's UpdateID GUID; it must go to
+        -UpdateID (as -KBArticleID it matched nothing: x13s, 2026-12-03)."""
+        guid = "547d7192-340d-4822-8f3e-b7265d53e0b4"
+        cmd = windows_detector._collect_windows_update_powershell_cmd(guid, "Driver")
+        assert f'-UpdateID "{guid}"' in cmd
+        assert "-KBArticleID" not in cmd
+        # a no-match is reported, never a silent bare "failed"
+        assert f"ERROR: Update not found with UpdateID '{guid}'" in cmd
+
     def test_command_without_update_id(self, windows_detector):
         """Test PowerShell command generation without update_id."""
         cmd = windows_detector._collect_windows_update_powershell_cmd(

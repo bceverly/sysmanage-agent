@@ -211,6 +211,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/kernel_state.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/linux_system_update_detectors.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/linux_update_applicators.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/linux_update_detectors.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_incremental.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_quarantine.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_helper.py
@@ -358,6 +359,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_backends.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_caches.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_policy.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_snaps.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_compliance_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_installation_helpers.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_manager_operations.py

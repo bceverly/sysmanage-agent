@@ -583,3 +583,15 @@ def _fresh_pro_status_cache():
     pro_status_cache.invalidate()
     yield
     pro_status_cache.invalidate()
+
+
+@pytest.fixture(autouse=True)
+def _no_host_snapd(monkeypatch):
+    """A package cleanup never reads the test machine's own snaps (27.8): a
+    developer's workstation has snapd, CI runners may not.  The snap tests
+    turn it back on."""
+    from src.sysmanage_agent.operations import (  # pylint: disable=import-outside-toplevel
+        package_cleanup_snaps,
+    )
+
+    monkeypatch.setattr(package_cleanup_snaps, "has_snapd", lambda: False)

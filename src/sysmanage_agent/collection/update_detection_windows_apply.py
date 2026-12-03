@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import platform
+import re
 import subprocess  # nosec B404
 import time
 from typing import Any, Dict, List
@@ -29,6 +30,10 @@ logger = logging.getLogger(__name__)
 CHOCO_TIMEOUT = 3600
 
 WINDOWS_UPDATE_LABEL = "Windows Update"
+
+
+# A KB article number ("KB5034441" or "5034441"), not an UpdateID GUID.
+_KB = re.compile(r"^(KB)?[0-9]{4,8}$", re.IGNORECASE)
 
 
 class WindowsUpdateApplierMixin:
@@ -277,7 +282,13 @@ class WindowsUpdateApplierMixin:
         if update_id:
             search_field = "Identity.UpdateID"
             search_value = update_id
-            ps_module_flag = f'-KBArticleID "{update_id}"'
+            # Detection stores Windows Update's own UpdateID (a GUID); only a
+            # real KB number may go to -KBArticleID.  A GUID there matched
+            # nothing, so Install-WindowsUpdate installed nothing, printed
+            # nothing, and every update "failed" with no reason (x13s,
+            # 2026-12-03).
+            flag = "-KBArticleID" if _KB.match(str(update_id)) else "-UpdateID"
+            ps_module_flag = f'{flag} "{update_id}"'
             not_found_msg = f"Update not found with UpdateID '{update_id}'"
         else:
             search_field = "Title"
@@ -289,7 +300,14 @@ class WindowsUpdateApplierMixin:
                     try {{
                         if (Get-Module -ListAvailable -Name PSWindowsUpdate) {{
                             Import-Module PSWindowsUpdate -ErrorAction SilentlyContinue
-                            Install-WindowsUpdate {ps_module_flag} -AcceptAll -IgnoreReboot
+                            $wu = @(Install-WindowsUpdate {ps_module_flag} -AcceptAll -IgnoreReboot | Where-Object {{ $_ }})
+                            if ($wu.Count -eq 0) {{
+                                Write-Output "ERROR: {not_found_msg}"
+                            }} elseif (@($wu | Where-Object {{ $_.Result -eq "Failed" }}).Count -gt 0) {{
+                                Write-Output "FAILED: $(($wu | ForEach-Object {{ $_.Result }}) -join ',')"
+                            }} else {{
+                                Write-Output "SUCCESS"
+                            }}
                         }} else {{
                             # Fallback to COM object
                             $session = New-Object -ComObject Microsoft.Update.Session

@@ -726,11 +726,11 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             policies = self._load(POLICIES_FILE)
             policies.setdefault(policy_id, {})["network_excluded"] = excluded
             self._save(POLICIES_FILE, policies)
-        remote = action in (policy.get("remote_jobs") or [])
-        if action == "estimate" and platform.system() == "Windows":
-            # An estimate reads the live host and no repository: nothing to
-            # mount, and Windows has no NFS client to mount it with.
-            remote = True
+        # An estimate reads the live host and no repository: nothing to mount
+        # on any OS.  Mounting anyway failed a first backup through
+        # restate-proxy on a Linux host with no NFS client ("This host has no
+        # NFS client", lab autoupd-lab2 / -lab3, 2026-12-03).
+        remote = action == "estimate" or action in (policy.get("remote_jobs") or [])
         return await self._start_job(run_id, policy_id, action, remote=remote)
 
     async def _start_browse(

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-03 07:10-0500\n"
+"POT-Creation-Date: 2026-12-03 10:36-0500\n"
 "Language: ja\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -82,8 +82,8 @@ msgstr "このホストの証明書を読み込めなかったため、提示し
 
 #: src/security/client_tls.py:114
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on "
-"this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on"
+" this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
 "server.tls_inspection が true です。このホストではサーバーの TLS 証明書をピン留めしません。TLS "
@@ -153,9 +153,9 @@ msgstr "サーバーの TLS 証明書が変更されましたが、サーバー�
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different "
-"certificate. If this server really was replaced, re-pin deliberately: delete "
-"%s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different"
+" certificate. If this server really was replaced, re-pin deliberately: "
+"delete %s or run the agent's reset command, then restart the agent."
 msgstr ""
 "サーバーの TLS 証明書が変更され、その変更を検証できませんでした "
 "(%s)。考えられる原因は、プロキシまたは別のサーバーが異なる証明書を提示していることです。このサーバーが本当に置き換えられた場合は、意図的にピン留めし直してください。%s"
@@ -163,8 +163,8 @@ msgstr ""
 
 #: src/security/server_identity.py:176
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's "
-"identity and is now trusted"
+"The server's TLS certificate changed; the new one is signed by this server's"
+" identity and is now trusted"
 msgstr "サーバーの TLS 証明書が変更されました。新しい証明書はこのサーバーのアイデンティティによって署名されており、信頼されるようになりました"
 
 #: src/security/server_identity.py:204
@@ -203,7 +203,8 @@ msgid "The server's identity certificate uses an unsupported key type"
 msgstr "サーバーのアイデンティティ証明書はサポートされていない鍵の種類を使用しています"
 
 #: src/security/server_pinning.py:212
-msgid "The server identity statement is not signed by its identity certificate"
+msgid ""
+"The server identity statement is not signed by its identity certificate"
 msgstr "サーバーのアイデンティティのステートメントは、そのアイデンティティ証明書で署名されていません"
 
 #: src/security/server_pinning.py:224
@@ -249,29 +250,16 @@ msgstr "%(where)s のバックアップストレージに新しいファイル�
 msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr "%(where)s のバックアップストレージでロックが機能しません: %(error)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:122
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:145
-msgid "restate is not installed on this host."
-msgstr "このホストにはrestateがインストールされていません。"
-
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:182
-msgid "That backup job is already running."
-msgstr "そのバックアップジョブはすでに実行中です。"
-
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:198
-msgid "The backup job could not be started."
-msgstr "バックアップジョブを開始できませんでした。"
-
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:298
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:64
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
-"is empty: it was stopped, or the machine restarted, while it ran"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
+" is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
 "restate は結果を書き込む前に停止しました（終了コード %(code)s）。ログ %(log)s "
 "は空です。実行中に停止されたか、マシンが再起動されました"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:307
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:72
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
@@ -280,7 +268,20 @@ msgstr ""
 "restate は結果を書き込む前に停止しました（終了コード %(code)s）。このホストで journalctl -u %(unit)s "
 "を確認してください"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:363
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:146
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:169
+msgid "restate is not installed on this host."
+msgstr "このホストにはrestateがインストールされていません。"
+
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:206
+msgid "That backup job is already running."
+msgstr "そのバックアップジョブはすでに実行中です。"
+
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:222
+msgid "The backup job could not be started."
+msgstr "バックアップジョブを開始できませんでした。"
+
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:374
 msgid "Could not queue the backup report"
 msgstr "バックアップレポートをキューに追加できませんでした"
 
@@ -344,8 +345,8 @@ msgid ""
 "on RHEL and Fedora)."
 msgstr ""
 "このホストには NFS "
-"クライアントがないため、バックアップストレージをマウントできません。「バックアップ対応にする」をクリックするか、インストールしてください (Debian "
-"と Ubuntu では nfs-common、RHEL と Fedora では nfs-utils)。"
+"クライアントがないため、バックアップストレージをマウントできません。「バックアップ対応にする」をクリックするか、インストールしてください (Debian"
+" と Ubuntu では nfs-common、RHEL と Fedora では nfs-utils)。"
 
 #: src/sysmanage_agent/backup/mount_mixin.py:101
 #, python-format
@@ -376,8 +377,8 @@ msgstr "%s のバックアップストレージをアンマウントできませ
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the "
-"previous one."
+"An off-site copy holds the current repository only; it cannot be read as the"
+" previous one."
 msgstr "オフサイトコピーは現在のリポジトリのみを保持しています。以前のリポジトリとして読み取ることはできません。"
 
 #: src/sysmanage_agent/backup/offsite.py:129
@@ -388,7 +389,8 @@ msgstr "そのオフサイトコピーは、このバックアップポリシー
 msgid ""
 "This restate cannot read an off-site copy through restate-proxy; upgrade "
 "restate."
-msgstr "この restate は restate-proxy 経由でオフサイトコピーを読み取れません。restate をアップグレードしてください。"
+msgstr ""
+"この restate は restate-proxy 経由でオフサイトコピーを読み取れません。restate をアップグレードしてください。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
 #: src/sysmanage_agent/operations/backup_operations.py:621
@@ -398,13 +400,14 @@ msgstr "このrestateは以下の機能をサポートしていません: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run "
-"for it."
+"This backup policy has a copy job of its own, so an off-site copy cannot run"
+" for it."
 msgstr "このバックアップポリシーには独自のコピージョブがあるため、オフサイトコピーを実行できません。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade restate."
+"This restate cannot copy a snapshot to another storage host; upgrade "
+"restate."
 msgstr "この restate は別のストレージホストにスナップショットをコピーできません。restate をアップグレードしてください。"
 
 #: src/sysmanage_agent/backup/retire_mixin.py:101
@@ -476,11 +479,11 @@ msgstr ""
 msgid ""
 "%(path)s already holds files but is not its own btrfs subvolume, and "
 "preparing never moves backups. Either 1) rename it (for example to "
-"%(path)s.old), prepare again, and copy its contents into the new subvolume as"
-" root; or 2) remove it if those backups are no longer needed."
+"%(path)s.old), prepare again, and copy its contents into the new subvolume "
+"as root; or 2) remove it if those backups are no longer needed."
 msgstr ""
-"%(path)s にはすでにファイルがありますが、独自の btrfs サブボリュームではありません。準備ではバックアップを移動しません。1) 名前を変更し"
-" (例: %(path)s.old)、もう一度準備して、その内容を root で新しいサブボリュームにコピーするか、2) "
+"%(path)s にはすでにファイルがありますが、独自の btrfs サブボリュームではありません。準備ではバックアップを移動しません。1) "
+"名前を変更し (例: %(path)s.old)、もう一度準備して、その内容を root で新しいサブボリュームにコピーするか、2) "
 "それらのバックアップが不要なら削除してください。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:212
@@ -509,8 +512,8 @@ msgstr "%(system)s ではストレージの準備はサポートされていま�
 #, python-format
 msgid ""
 "The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
-"dataset would not land at the repository. Create a dataset mounted there (zfs"
-" create -o mountpoint=%(path)s POOL/NAME), then prepare again."
+"dataset would not land at the repository. Create a dataset mounted there "
+"(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
 msgstr ""
 "ストレージパス %(path)s には ZFS "
 "データセットがマウントされていないため、子データセットはリポジトリの位置に作成されません。そこにマウントされるデータセットを作成してから (zfs "
@@ -568,8 +571,8 @@ msgstr ""
 
 #: src/sysmanage_agent/backup/transfer.py:152
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as "
-"a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as"
+" a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
 "この restate は、別のホストのスナップショットを restate-proxy 経由でこのホストのコピーとして復元できません。restate を "
 "3.5.0.2 以降にアップグレードしてください。"
@@ -642,7 +645,8 @@ msgstr "Windows 証明書ストア %s のクエリに失敗しました: %s"
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first %d"
+"Certificate bundle %s holds more than %d certificates; reporting the first "
+"%d"
 msgstr "証明書バンドル %s は %d 以上の証明書を保持しています；最初の %d を報告します"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
@@ -1604,8 +1608,8 @@ msgstr "macOSバージョンアップグレードの検出に失敗しました:
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
 msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Install it"
-" from System Settings > General > Software Update on the Mac."
+"This Mac needs a volume owner's password to install macOS updates. Install "
+"it from System Settings > General > Software Update on the Mac."
 msgstr ""
 "この Mac で macOS アップデートをインストールするには、ボリュームの所有者のパスワードが必要です。Mac "
 "本体の「システム設定」>「一般」>「ソフトウェアアップデート」からインストールしてください。"
@@ -2220,16 +2224,16 @@ msgstr "ポーリングされたメッセージ%sの処理中にエラーが発�
 
 #: src/sysmanage_agent/communication/http_polling.py:222
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
-"must complete first."
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
+" must complete first."
 msgstr "HTTP フォールバックを使用できません: このエージェントには保存された host_id がありません。登録を最初に行う必要があります。"
 
 #: src/sysmanage_agent/communication/http_polling.py:232
 #, python-format
 msgid ""
-"Using HTTP polling instead of a WebSocket: this network refused the WebSocket"
-" upgrade. Commands will arrive with up to a few seconds of delay. Allow "
-"WebSocket upgrades to %s to restore immediate delivery."
+"Using HTTP polling instead of a WebSocket: this network refused the "
+"WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
+"Allow WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
 "WebSocket の代わりに HTTP ポーリングを使用しています: このネットワークは WebSocket "
 "アップグレードを拒否しました。コマンドは最大数秒の遅延で到着します。WebSocket アップグレードを %s に許可するように設定してください。"
@@ -2270,7 +2274,8 @@ msgstr "メッセージタイムスタンプを解析できませんでした。
 
 #: src/sysmanage_agent/communication/message_handler.py:428
 #: src/sysmanage_agent/communication/message_handler.py:799
-msgid "Host registration is pending approval. Will continue periodic attempts."
+msgid ""
+"Host registration is pending approval. Will continue periodic attempts."
 msgstr "ホスト登録が承認待ちです。定期的な試行を継続します"
 
 #: src/sysmanage_agent/communication/message_handler.py:439
@@ -2291,8 +2296,8 @@ msgstr "このホストの登録は拒否されました。%d 秒後にサーバ
 #: src/sysmanage_agent/communication/message_handler.py:501
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
-"WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
+" WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
 "サーバーから host_not_registered (ストライク %(n)d/%(limit)d) が報告されました -- "
@@ -2339,8 +2344,8 @@ msgstr "WEBSOCKET_UNKNOWN_ERROR: メッセージ受信者エラー: %s"
 
 #: src/sysmanage_agent/communication/message_handler.py:727
 msgid ""
-"Message receiver: websocket cleared by concurrent disconnect; exiting receive"
-" loop to allow reconnect"
+"Message receiver: websocket cleared by concurrent disconnect; exiting "
+"receive loop to allow reconnect"
 msgstr "メッセージ受信者：WebSocketの同時切断によりクリア；再接続を許可するため、受信ループから退出します"
 
 #: src/sysmanage_agent/communication/message_handler.py:762
@@ -2820,12 +2825,12 @@ msgstr ""
 
 #: src/sysmanage_agent/operations/backup_operations.py:603
 msgid ""
-"This host has no NFSv4 client, so it backs up only through restate-proxy; its"
-" target uses NFS."
+"This host has no NFSv4 client, so it backs up only through restate-proxy; "
+"its target uses NFS."
 msgstr ""
 "このホストにはNFSv4クライアントがないため、restate-proxy経由でのみバックアップします。このホストのターゲットはNFSを使用しています。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:740
+#: src/sysmanage_agent/operations/backup_operations.py:751
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "この restate では %s をジョブとして実行できません。restate を更新してください。"
@@ -3318,31 +3323,31 @@ msgstr "IP フォワーディング設定を保存できませんでした：%s"
 msgid "UFW rule failed: %s - %s"
 msgstr "UFW ルールが失敗しました: %s - %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:79
+#: src/sysmanage_agent/operations/malware_scan_operations.py:81
 msgid "The scan request has no run id."
 msgstr "スキャン要求に実行 ID がありません。"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:84
-#: src/sysmanage_agent/operations/malware_scan_operations.py:140
+#: src/sysmanage_agent/operations/malware_scan_operations.py:86
+#: src/sysmanage_agent/operations/malware_scan_operations.py:142
 msgid "A malware scan is already running on this host."
 msgstr "このホストではすでにマルウェアスキャンが実行中です。"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:117
+#: src/sysmanage_agent/operations/malware_scan_operations.py:119
 msgid "The malware scan did not finish in time."
 msgstr "マルウェアスキャンが時間内に完了しませんでした。"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:119
-#: src/sysmanage_agent/operations/malware_scan_operations.py:177
+#: src/sysmanage_agent/operations/malware_scan_operations.py:121
+#: src/sysmanage_agent/operations/malware_scan_operations.py:179
 #, python-format
 msgid "Malware scan failed: %s"
 msgstr "マルウェアスキャンに失敗しました: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:227
+#: src/sysmanage_agent/operations/malware_scan_operations.py:229
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "%s の隔離が拒否されました: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:241
+#: src/sysmanage_agent/operations/malware_scan_operations.py:243
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "%s の復元が拒否されました: %s"
@@ -3367,35 +3372,40 @@ msgstr "ネットワーク検出レポートを送信できません: ホスト�
 msgid "Failed to send network discovery report"
 msgstr "ネットワーク検出レポートの送信に失敗しました"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:168
+#: src/sysmanage_agent/operations/package_cleanup.py:175
 msgid "no protected kernel is installed"
 msgstr "保護対象のカーネルがインストールされていません"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:191
+#: src/sysmanage_agent/operations/package_cleanup.py:198
 msgid "This host's package manager has no cleanup"
 msgstr "このホストのパッケージマネージャーにはクリーンアップがありません"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:222
+#: src/sysmanage_agent/operations/package_cleanup.py:229
 msgid "timed out"
 msgstr "タイムアウトしました"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:259
+#: src/sysmanage_agent/operations/package_cleanup.py:266
 #, python-format
 msgid "apt would also remove: %s"
 msgstr "apt は次も削除します: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:334
+#: src/sysmanage_agent/operations/package_cleanup.py:341
 msgid "The package manager's simulation failed"
 msgstr "パッケージマネージャーのシミュレーションに失敗しました"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:341
+#: src/sysmanage_agent/operations/package_cleanup.py:348
 #, python-format
 msgid "the package manager would also remove: %s"
 msgstr "パッケージマネージャーは次も削除します: %s"
 
-#: src/sysmanage_agent/operations/package_cleanup.py:421
+#: src/sysmanage_agent/operations/package_cleanup.py:434
 msgid "run_id is required"
 msgstr "run_id は必須です"
+
+#: src/sysmanage_agent/operations/package_cleanup_snaps.py:133
+#, python-format
+msgid "Could not remove snap revisions: %s"
+msgstr "snap のリビジョンを削除できませんでした: %s"
 
 #: src/sysmanage_agent/operations/package_compliance_operations.py:78
 msgid "profile_id is required"
@@ -3507,8 +3517,8 @@ msgid ""
 "/bin/bash -c \"$(curl -fsSL "
 "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 msgstr ""
-"Homebrew のインストールには手動操作が必要です。次のコマンドでインストールしてください: /bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+"Homebrew のインストールには手動操作が必要です。次のコマンドでインストールしてください: /bin/bash -c \"$(curl -fsSL"
+" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -3751,7 +3761,8 @@ msgstr "スワップサイズは整数の MB 単位で指定する必要があ�
 
 #: src/sysmanage_agent/operations/swap_file.py:80
 #, python-format
-msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid ""
+"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr "スワップサイズは、%(low)dから%(high)dMBまでの整数のGB数でなければなりません。"
 
 #: src/sysmanage_agent/operations/swap_file.py:129
@@ -3992,8 +4003,8 @@ msgstr "Ubuntu Pro変更後のOSアップデート送信に失敗しました：
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
-"update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
+" update again."
 msgstr ""
 "ディスク容量が不足しています: %(path)s の空きは %(free)s で、この更新には少なくとも %(need)s "
 "が必要です。何も変更していません。空き容量を確保するかディスクを拡張してから、もう一度更新してください。"
@@ -4277,8 +4288,8 @@ msgstr "アナウンスメントの受信中にエラーが発生しました: %
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this "
-"host on the server."
+"The agent does not replace it on its own; an administrator should check this"
+" host on the server."
 msgstr ""
 "サーバーは、このホストの証明書をこのホストに対して無効として拒否しました "
 "(%s)。エージェントは自動では置き換えません。管理者がサーバー上でこのホストを確認する必要があります。"
@@ -4313,8 +4324,8 @@ msgstr "サーバーは別の鍵に対する証明書を発行しました"
 #: src/sysmanage_agent/registration/host_certificate.py:285
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset "
-"deliberately."
+"changed server TLS certificate will not be accepted until the pins are reset"
+" deliberately."
 msgstr ""
 "新しいホスト証明書は、ピン留めされたものとは別の CA によって発行されました。ピンを意図的にリセットするまで、変更されたサーバーの TLS "
 "証明書は受け入れられません。"
@@ -4332,9 +4343,9 @@ msgstr "まだ証明書はありません。このホストは承認されてい
 #: src/sysmanage_agent/registration/host_certificate.py:314
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive "
-"it (%s). Something between the agent and the server may be removing it; the "
-"agent keeps the certificate and asks again later."
+"The server says this host's certificate is still current but did not receive"
+" it (%s). Something between the agent and the server may be removing it; the"
+" agent keeps the certificate and asks again later."
 msgstr ""
 "サーバーは、このホストの証明書はまだ有効だが受け取っていないと報告しています "
 "(%s)。エージェントとサーバーの間にある何かが証明書を取り除いている可能性があります。エージェントは証明書を保持し、後で再度要求します。"
@@ -4601,7 +4612,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "コミュニティリポジトリ API 経由で Chocolatey カタログを取得中"
 
 #, python-format
-#~ msgid "Successfully collected %d packages from Chocolatey community repository"
+#~ msgid ""
+#~ "Successfully collected %d packages from Chocolatey community repository"
 #~ msgstr "Chocolatey コミュニティリポジトリから %d 個のパッケージを正常に収集"
 
 #, python-format
@@ -5155,7 +5167,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgid "Collecting Windows System Event Log (this may take 10-30 seconds)..."
 #~ msgstr "Windowsシステムイベントログの収集（10-30秒かかる可能性があります）..."
 
-#~ msgid "Collecting Windows Security Event Log (may require admin privileges)..."
+#~ msgid ""
+#~ "Collecting Windows Security Event Log (may require admin privileges)..."
 #~ msgstr "Windowsセキュリティイベントログの収集（管理者権限が必要な場合があります）..."
 
 #, python-format
@@ -5521,8 +5534,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "WSL は利用可能ですが、完全に有効化されていません"
 
 #~ msgid ""
-#~ "Server reports host is not registered. Clearing stored host_id and triggering"
-#~ " re-registration..."
+#~ "Server reports host is not registered. Clearing stored host_id and "
+#~ "triggering re-registration..."
 #~ msgstr "サーバーはホストが登録されていないことを報告しました。保存されている host_id をクリアし、再登録をトリガーします..."
 
 #, python-format
@@ -5633,8 +5646,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s, "
-#~ "licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
+#~ " licensed: %s)"
 #~ msgstr ""
 #~ "macOS で Microsoft Defender for Endpoint を検出 (バージョン: %s、有効: %s、ライセンス: %s)"
 
