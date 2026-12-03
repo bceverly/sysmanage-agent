@@ -321,9 +321,22 @@ def test_within_refuses_every_way_out(tmp_path):
 # --- sign-in, refusals --------------------------------------------------------------
 
 
+@pytest.fixture(name="stand_in_guard")
+def _stand_in_guard(monkeypatch):
+    """The sign-in tests drive a fake service; the real read-only adapter
+    imports requests, which the BSD CI legs do not install (pyicloud does
+    not run there).  The adapter itself is tested above, with requests."""
+    marker = object()
+    monkeypatch.setattr(helper, "read_only_adapter", lambda: marker)
+    return marker
+
+
 class _Api:
     def __init__(self, adp=False, two_factor=False):
-        self.session = SimpleNamespace(mount=lambda *_a: None)
+        self.mounted = []
+        self.session = SimpleNamespace(
+            mount=lambda prefix, adapter: self.mounted.append((prefix, adapter))
+        )
         self.params, self.adp, self.two_factor = {}, adp, two_factor
         self.code_requested = None
 
@@ -363,6 +376,7 @@ def _run(api, fake, action="check", tmp_path=None):
     return result, out
 
 
+@pytest.mark.usefixtures("stand_in_guard")
 def test_advanced_data_protection_is_refused_with_the_mac_as_the_way():
     result, _out = _run(_Api(adp=True), FakeNotes())
     assert result["status"] == "failed"
@@ -370,13 +384,17 @@ def test_advanced_data_protection_is_refused_with_the_mac_as_the_way():
     assert "Mac" in result["message"]
 
 
+@pytest.mark.usefixtures("stand_in_guard")
 def test_a_sign_in_wanting_a_code_is_needs_sign_in_and_asks_for_none():
     api = _Api(two_factor=True)
     result, _out = _run(api, FakeNotes())
     assert (result["status"], result["reason"]) == ("needs_sign_in", "session_expired")
     assert api.code_requested is False  # pyicloud's own request was replaced
+    # The read-only guard is on every https and http request before sign-in.
+    assert [prefix for prefix, _adapter in api.mounted] == ["https://", "http://"]
 
 
+@pytest.mark.usefixtures("stand_in_guard")
 def test_a_check_reads_the_cursor_only(tmp_path):
     fake = FakeNotes()
     result, out = _run(_Api(), fake, tmp_path=tmp_path)
@@ -384,6 +402,7 @@ def test_a_check_reads_the_cursor_only(tmp_path):
     assert fake.exported == [] and json.loads(out[-1])["result"] == result
 
 
+@pytest.mark.usefixtures("stand_in_guard")
 def test_a_download_reports_locked_notes(tmp_path):
     fake = FakeNotes()
     fake.changes[None] = [_event(_summary("eeeeeeee-5", "Diary", locked=True))]
