@@ -89,8 +89,8 @@ def parse_status(text: str) -> Dict[str, Dict[str, str]]:
     for raw in (text or "").splitlines():
         kind, sep, rest = raw.strip().partition(":")
         if sep and kind in out:
-            key, bar, value = rest.rpartition("|")
-            if bar:
+            key, separator, value = rest.rpartition("|")
+            if separator:
                 out[kind][
                     key.strip().lower() if kind == "VER" else key.strip()
                 ] = value.strip()

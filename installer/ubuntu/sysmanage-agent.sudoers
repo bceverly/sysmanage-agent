@@ -597,6 +597,18 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/rkhunter --check --sk --rwo --noco
 # so home directories and /root are scanned without a wildcard grant.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-malware-scan clamd, /usr/sbin/sysmanage-malware-scan clamscan, /usr/sbin/sysmanage-malware-scan feed-clamscan, /usr/sbin/sysmanage-malware-scan feed-yara
 
+# Commercial antivirus status (2026-12-02): each vendor's own read-only
+# status tool, with these exact arguments only.  Refused, the field is left
+# unknown and the product is still reported from its files and processes.
+sysmanage-agent ALL=(ALL) NOPASSWD: /opt/CrowdStrike/falconctl -g --version, /opt/CrowdStrike/falconctl -g --rfm-state
+sysmanage-agent ALL=(ALL) NOPASSWD: /opt/sentinelone/bin/sentinelctl version, /opt/sentinelone/bin/sentinelctl control status
+sysmanage-agent ALL=(ALL) NOPASSWD: /opt/sophos-spl/bin/sophosctl status
+sysmanage-agent ALL=(ALL) NOPASSWD: /opt/McAfee/ens/tp/bin/mfetpcli --version, /opt/McAfee/ens/tp/bin/mfetpcli --getoasconfig --summary
+sysmanage-agent ALL=(ALL) NOPASSWD: /opt/Symantec/symantec_antivirus/sav info -a, /opt/Symantec/symantec_antivirus/sav info -d
+# Sophos's own on-demand scan (the vendor leg): the read-only helper with its
+# two vendor kinds; paths on its standard input, as for the kinds above.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-malware-scan vendor-sophos, /usr/sbin/sysmanage-malware-scan vendor-savscan
+
 # KVM child hosts and clones (Pro+ virtualization_engine, 2026-11-29).  The
 # KVM plans run their shell logic as this user and put ``sudo -n`` on each
 # root command -- there is still NO ``sh`` here.  Before this every KVM plan

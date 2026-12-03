@@ -169,9 +169,10 @@ def test_a_linux_equip_lists_console_products(monkeypatch):
 
     monkeypatch.setattr(equip, "_install", install)
     monkeypatch.setattr(equip.restate_probe, "locate", lambda: "/usr/sbin/restate")
-    detect = lambda: [
-        {"product_name": "Sophos Protection for Linux", "vendor": "sophos"}
-    ]  # noqa: E731
+
+    def detect():
+        return [{"product_name": "Sophos Protection for Linux", "vendor": "sophos"}]
+
     result = asyncio.run(equip.equip("/tmp/x", system="Linux", detect=detect))
     assert result["antivirus_exclusions"][0]["exclude"] == "/usr/sbin/restate"
 

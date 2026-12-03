@@ -30,7 +30,10 @@ Symantec          status.sh, /proc/sisap;      the app's Info.plist;
 Windows is ``commercial_av_windows``.  On Linux the status tools need root:
 the agent runs them through ``sudo -n`` with exact-argument rules in its
 sudoers file (refused = the field stays unknown, the product is still
-reported from its install path and processes).  On macOS the agent is root.
+reported from its install path and processes).  Two take no arguments
+(``savdstatus``, Symantec's ``status.sh``) and run as the agent's own user:
+a sudoers rule naming a command alone allows it ANY arguments.  On macOS the
+agent is root.
 
 ON-DEMAND SCANS
 ---------------
@@ -151,8 +154,10 @@ class Probe:
         self._processes = processes or _process_names
         self._names: Optional[Set[str]] = None
         self.reader = reader or _read
-        geteuid = getattr(os, "geteuid", None)
-        self.euid = euid if euid is not None else (geteuid() if geteuid else 0)
+        if euid is None:
+            # Windows has no geteuid: the agent runs as LocalSystem there.
+            euid = os.geteuid() if hasattr(os, "geteuid") else 0
+        self.euid = euid
 
     def run(self, argv: List[str]) -> str:
         """The command's standard output, or "" when it did not run."""
@@ -242,7 +247,9 @@ def sophos_linux(probe: Probe) -> List[Dict[str, object]]:
             on_demand_scan=probe.exists(SOPHOS_AVSCANNER),
         ))  # fmt: skip
     if probe.exists(SAVDSTATUS):
-        status = parse.parse_savdstatus(probe.root([SAVDSTATUS]))
+        # No sudo for a command without arguments: a sudoers rule naming
+        # it alone would let it run with ANY arguments.  As the agent's user.
+        status = parse.parse_savdstatus(probe.run([SAVDSTATUS]))
         found.append(product(
             "Sophos Anti-Virus for Linux", "sophos", None,
             _first(status["active"], probe.process("savd")), status["on_access"],
@@ -270,7 +277,9 @@ def trellix_linux(probe: Probe) -> Optional[Dict[str, object]]:
 def symantec_linux(probe: Probe) -> List[Dict[str, object]]:
     found = []
     if probe.exists(SYMANTEC_AGENT_DIR) or probe.exists(SYMANTEC_STATUS):
-        status = parse.parse_symantec_status(probe.root([SYMANTEC_STATUS]))
+        # As the agent's user, for the same reason as savdstatus; without
+        # its answer the daemons' processes say whether it runs.
+        status = parse.parse_symantec_status(probe.run([SYMANTEC_STATUS]))
         running = status["daemons"].get("sisamdagent")  # the antimalware daemon
         found.append(product(
             "Symantec Agent for Linux", "symantec", status["version"],
