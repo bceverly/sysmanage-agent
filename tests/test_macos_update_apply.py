@@ -151,3 +151,33 @@ def test_macos_updates_say_they_restart_and_safari_does_not(monkeypatch):
         "Title: Safari, Version: 27.2, Size: 238722KiB, Recommended: YES,",
     )
     assert safari["requires_reboot"] is False
+
+
+def test_a_password_prompt_on_apple_silicon_is_explained():
+    """macbookair, 2026-12-03: softwareupdate prepared 15.8.3 for 12 minutes,
+    then asked "Password:" and quit; the server was told only that."""
+    results = {"failed_packages": [
+        {"package_name": "macOS Sequoia 15.8.3", "package_manager": "mac_app_store",
+         "error": "Password: "},
+        {"package_name": "macOS 27.2.1", "package_manager": "macos-upgrade",
+         "error": "Password:"},
+        {"package_name": "wget", "package_manager": "homebrew", "error": "Password: "},
+    ]}  # fmt: skip
+    mac_apply.explain_owner_password(results, machine="arm64")
+    first, second, other = results["failed_packages"]
+    assert first["reason"] == second["reason"] == "needs_volume_owner"
+    assert "volume owner" in first["error"] and "Software Update" in first["error"]
+    assert "reason" not in other and other["error"] == "Password: "
+
+
+def test_an_intel_mac_or_another_error_is_left_as_it_was():
+    for machine, error in (("x86_64", "Password: "), ("arm64", "No updates found")):
+        results = {"failed_packages": [{"package_name": "macOS Sequoia 15.8.3",
+                                        "package_manager": "mac_app_store",
+                                        "error": error}]}  # fmt: skip
+        mac_apply.explain_owner_password(results, machine=machine)
+        assert results["failed_packages"][0] == {
+            "package_name": "macOS Sequoia 15.8.3",
+            "package_manager": "mac_app_store",
+            "error": error,
+        }

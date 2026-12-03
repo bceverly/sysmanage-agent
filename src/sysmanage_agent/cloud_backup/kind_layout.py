@@ -148,6 +148,13 @@ def rclone_copy(
         "--use-json-log", "--log-level", "INFO",
         "--stats", "30s", "--stats-log-level", "NOTICE",
         "--retries", "3", "--low-level-retries", "10",
+        # iCloud lists a Keynote, Pages or Numbers document (and other
+        # packages, such as a Contacts .abbu archive) at one size and serves
+        # it zipped at another, so rclone threw each away as "corrupted on
+        # transfer: sizes differ" and the run failed (production, 2026-12-03:
+        # 455 of 458 files copied).  iCloud Drive gives rclone no checksum
+        # either, so a file is matched by its modification time alone.
+        "--ignore-size",
     ])  # fmt: skip
 
 

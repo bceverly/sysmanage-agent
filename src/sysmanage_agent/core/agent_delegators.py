@@ -454,9 +454,11 @@ class MiscDelegator:
         proxy = (parameters or {}).get("proxy") is True
         # An air-gapped site (25.9): from the host's own repositories only.
         local = (parameters or {}).get("local") is True
+        # "Repair or upgrade restate": the newest over the installed one.
+        upgrade = (parameters or {}).get("upgrade") is True
         return await equip.equip(
             backup_operations.default_state_dir(), proxy=proxy, local=local,
-            detect=equip.detect_commercial,
+            detect=equip.detect_commercial, upgrade=upgrade,
         )  # fmt: skip
 
     async def repair_package_manager(

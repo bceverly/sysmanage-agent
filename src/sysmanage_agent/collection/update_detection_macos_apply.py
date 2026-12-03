@@ -20,6 +20,7 @@ AttributeError.  This adds it, and the managers it routes to:
 
 import logging
 import os
+import platform
 import re
 import subprocess  # nosec B404
 from typing import Dict, List, Optional, Tuple
@@ -29,6 +30,35 @@ from src.i18n import _
 from .update_apply_batch import run_batch
 
 logger = logging.getLogger(__name__)
+
+
+# The macOS updates softwareupdate installs (point releases and upgrades).
+_OS_MANAGERS = ("mac_app_store", "macos-upgrade")
+
+
+def owner_password_refusal(error: str, machine: Optional[str] = None) -> bool:
+    """softwareupdate stopped at a password prompt on an Apple Silicon Mac:
+    installing macOS there needs a volume owner's password (or an MDM
+    server's authorization), even as root.  macbookair, 2026-12-03: the
+    download and preparation ran for 12 minutes, then the install asked
+    "Password:" and quit, and that prompt was all the server was told."""
+    machine = machine if machine is not None else platform.machine()
+    return machine == "arm64" and "password" in (error or "").lower()
+
+
+def explain_owner_password(results: Dict, machine: Optional[str] = None) -> None:
+    """Replace a bare password prompt in a failed macOS update with what it
+    means and what to do."""
+    for entry in results.get("failed_packages") or []:
+        if entry.get("package_manager") in _OS_MANAGERS and owner_password_refusal(
+            entry.get("error", ""), machine
+        ):
+            entry["reason"] = "needs_volume_owner"
+            entry["error"] = _(
+                "This Mac needs a volume owner's password to install macOS "
+                "updates. Install it from System Settings > General > "
+                "Software Update on the Mac."
+            )
 
 
 def _mas_line(line: str) -> Optional[Tuple[str, str, str, str]]:
@@ -188,5 +218,6 @@ class MacOSApplyMixin:
                     _("Failed to apply %s updates: %s"), manager, str(error)
                 )
                 self._fail_all(results, manager, pkg_list, str(error))
+        explain_owner_password(results)
         results["requires_reboot"] = self._needs_reboot(packages)
         return results

@@ -127,7 +127,7 @@ def rpm_sizes(output: str) -> Dict[str, int]:
     return sizes
 
 
-_PACMAN_SIZE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?i?B)\s*$")
+_PACMAN_SIZE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\s*$")
 
 
 def human_bytes(text: str) -> Optional[int]:

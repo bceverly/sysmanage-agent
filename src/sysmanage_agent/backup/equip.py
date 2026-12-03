@@ -209,12 +209,20 @@ def fedora_steps(proxy: bool = False) -> List[List[str]]:
 # repository, which the host already uses -- no PPA, COPR, GitHub release or
 # Homebrew, none of which it can reach.  The package manager installs by name,
 # through the rules each platform's sudoers already grants it.
-def local_steps(kind: str, proxy: bool = False) -> Optional[List[List[str]]]:
+def local_steps(
+    kind: str, proxy: bool = False, upgrade: bool = False
+) -> Optional[List[List[str]]]:
     """Install restate (and restate-proxy for a proxy target's storage host)
     from the host's configured repositories; None where there is no such
     repository (macOS: Homebrew's formula comes from the internet).  The NFS
-    client is a step of its own (local_nfs_step)."""
+    client is a step of its own (local_nfs_step).  ``upgrade`` ("Repair or
+    upgrade restate"): where the package manager leaves an installed package
+    alone, ask it to upgrade (apk ``-u``, OpenBSD ``pkg_add -u``); apt, dnf,
+    zypper, pkg and pkgin install the newest by themselves."""
     extra = [PROXY_PACKAGE] if proxy else []
+    apk_add = ["apk", "add", "-u"] if upgrade else ["apk", "add"]
+    # doas matches the command as typed: the absolute path its rule names.
+    pkg_add = ["/usr/sbin/pkg_add", "-u"] if upgrade else ["/usr/sbin/pkg_add"]
     steps = {
         # apt and apk install from their cached indexes only: refresh first,
         # or a package the site's repository gained since the host's last
@@ -229,10 +237,10 @@ def local_steps(kind: str, proxy: bool = False) -> Optional[List[List[str]]]:
         release.EL: [["dnf", "install", "-y", "restate", *extra]],
         release.LEAP: [["zypper", "--non-interactive", "install", "restate"]],
         release.TUMBLEWEED: [["zypper", "--non-interactive", "install", "restate"]],
-        release.ALPINE: [["apk", "update"], ["apk", "add", "restate"]],
+        release.ALPINE: [["apk", "update"], [*apk_add, "restate"]],
         release.FREEBSD: [["pkg", "install", "-y", "restate", *extra]],
         release.NETBSD: [["pkgin", "-y", "install", "restate"]],
-        release.OPENBSD: [["pkg_add", "restate"]],
+        release.OPENBSD: [[*pkg_add, "restate"]],
     }  # fmt: skip
     return steps.get(kind)
 
@@ -336,8 +344,10 @@ async def _equip_macos(run: Callable, exists: Callable, stat: Callable):
     return {"success": True, "installed": "homebrew"}
 
 
-async def _equip_local(run: Callable, kind: str, proxy: bool, system: str):
-    steps = local_steps(kind, proxy)
+async def _equip_local(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    run: Callable, kind: str, proxy: bool, system: str, upgrade: bool = False
+):
+    steps = local_steps(kind, proxy, upgrade)
     if steps is None:
         return _failed(
             "no_local_package", "restate has no package in a local repository here"
@@ -372,14 +382,17 @@ async def equip(  # pylint: disable=too-many-arguments
     local: bool = False,
     exclude: Callable = av_exclusion.exclude_restate,
     detect: Optional[Callable] = None,
+    upgrade: bool = False,
 ) -> Dict[str, object]:
     """``_install`` (below); then, on Linux and macOS, the console-managed
     antivirus products to exclude restate in (``detect``: the agent's
-    commercial antivirus detection; None in a test that does not ask)."""
+    commercial antivirus detection; None in a test that does not ask).
+    ``upgrade``: "Repair or upgrade restate" on a host that has it already
+    -- the newest published restate over the installed one."""
     system = system or platform.system()
     result = await _install(
         state_dir, run, fetch, system, release_text, exists, stat, proxy, local,
-        exclude,
+        exclude, upgrade=upgrade,
     )  # fmt: skip
     if system == "Windows" or detect is None:
         return result
@@ -397,6 +410,8 @@ async def _install(  # pylint: disable=too-many-arguments,too-many-positional-ar
     proxy: bool,
     local: bool,
     exclude: Callable,
+    *,
+    upgrade: bool = False,
 ) -> Dict[str, object]:
     """Install restate (and the NFS client) on this host; ``{"success": True,
     "installed"}`` or a failure with its reason code and the tool's last
@@ -411,7 +426,8 @@ async def _install(  # pylint: disable=too-many-arguments,too-many-positional-ar
     if found is None:
         return _failed("unsupported")
     if local:
-        return await _equip_local(run, found.kind, proxy, system)
+        result = await _equip_local(run, found.kind, proxy, system, upgrade)
+        return await _restart_proxy(result, proxy, system)
     if found.kind == UBUNTU:
         return await _steps(run, ubuntu_steps(proxy), "ppa")
     if found.kind == FEDORA:
@@ -421,11 +437,56 @@ async def _install(  # pylint: disable=too-many-arguments,too-many-positional-ar
     result = await release.install(
         found.kind, found.release, found.arch, state_dir, run, fetch,
         _linux_privileged if system == "Linux" else lambda argv: _privileged(argv, system),
-        proxy=proxy,
+        proxy=proxy, upgrade=upgrade,
     )  # fmt: skip
     if found.kind == release.WINDOWS and result.get("success"):
         result.update(await exclude(windows_backup.locate_restate(shutil.which)))
+    return await _restart_proxy(result, proxy, system)
+
+
+async def _restart_proxy(result: Dict[str, object], proxy: bool, system: str):
+    """FreeBSD's pkg never restarts a service: after a good install that
+    included restate-proxy, a running proxy is restarted onto the new binary
+    (from a release package or the site's own repository alike)."""
+    if proxy and system == "FreeBSD" and result.get("success"):
+        result["proxy_restart"] = await restart_running_proxy(system)
     return result
+
+
+FREEBSD_PROXY_SERVICE = "restate_proxy"
+
+
+async def _quiet(argv: List[str]) -> int:
+    """Run with its output going nowhere: a service restart leaves a daemon(8)
+    holding the stdout it was started with, so a captured one never ends
+    (see BackupOperations._run_daemon_start)."""
+    proc = await asyncio.create_subprocess_exec(
+        *argv,
+        stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+        cwd="/",
+    )
+    return await proc.wait()
+
+
+async def restart_running_proxy(system: str) -> Optional[str]:
+    """After Equip upgraded restate-proxy on FreeBSD: restart the service if
+    it is running, so the new binary serves.  pkg(8) replaces the file but
+    leaves the running daemon on the old one (lab, 2026-12-03: Equip put
+    4.1.0.2 on the FreeBSD storage host and the 4.0.0.8 proxy started on
+    2026-12-01 kept serving), where a Debian package restarts an enabled
+    unit itself.  Not running: nothing to do -- the storage configure
+    starts it.  ``restarted``, ``restart_failed`` or None."""
+    status = await _quiet(
+        _privileged(["service", FREEBSD_PROXY_SERVICE, "status"], system)
+    )
+    if status != 0:
+        return None
+    code = await _quiet(
+        _privileged(["service", FREEBSD_PROXY_SERVICE, "restart"], system)
+    )
+    return "restarted" if code == 0 else "restart_failed"
 
 
 async def _console_exclusions(result: Dict[str, object], detect: Callable):

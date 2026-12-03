@@ -77,10 +77,13 @@ class DavRun:
                               f"the server: {error}") from error  # fmt: skip
         return self._password
 
-    async def on_line(self, line: str) -> None:
+    async def on_line(  # NOSONAR - async required by caller interface
+        self, line: str
+    ) -> None:
         # discover lists iCloud's side under "<remote>:", then the local one.
-        if line and not line[0].isspace() and line.rstrip().endswith(":"):
-            self._listing = line.rstrip()[:-1] == self._remote
+        heading = line.rstrip()
+        if line and not line[0].isspace() and heading.endswith(":"):
+            self._listing = heading == self._remote + ":"
         match = _COLLECTION.match(line) if self._listing else None
         if match:
             name = match.group(2) or match.group(1)

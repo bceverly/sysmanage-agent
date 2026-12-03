@@ -56,7 +56,8 @@ def _exclude(shell, path=EXE, exists=lambda p: False):
      ("C:\\Program Files\\restate\\evil.exe", False),
      ("C:\\x\\notrestate.exe", False), ("C:\\x\"; Remove-Item\\restate.exe", False),
      ("C:\\x\nrestate.exe", False), ("C:\\x\\..\\restate.exe", True), (None, False),
-     ("/usr/local/bin/restate", False)],
+     ("/usr/local/bin/restate", False), ("d:\\x\\restate.exe", True),
+     ("1:\\x\\restate.exe", False), ("_:\\x\\restate.exe", False)],
 )  # fmt: skip
 def test_only_an_absolute_restate_exe_is_accepted(path, ok):
     assert av.valid_exe(path) is ok
@@ -164,7 +165,7 @@ def test_linux_and_macos_console_products_come_from_detection():
 
 
 def test_a_linux_equip_lists_console_products(monkeypatch):
-    async def install(*_args):
+    async def install(*_args, **_kwargs):
         return {"success": True, "installed": "ppa"}
 
     monkeypatch.setattr(equip, "_install", install)

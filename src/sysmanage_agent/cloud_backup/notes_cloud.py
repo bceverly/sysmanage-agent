@@ -180,7 +180,7 @@ async def run(  # pylint: disable=too-many-locals
         elif isinstance(message, dict) and isinstance(message.get("result"), dict):
             found.update(message["result"])
 
-    async def on_err(line: str) -> None:
+    async def on_err(line: str) -> None:  # NOSONAR - async required by caller interface
         tail.append(scrub(line)[-pr.LINE_LIMIT :])
 
     process = await asyncio.create_subprocess_exec(

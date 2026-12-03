@@ -194,10 +194,81 @@ def test_the_runner_stops_at_the_first_failed_step():
     assert "stopping" in out.getvalue()
 
 
-def test_the_runner_refuses_an_unreadable_plan(tmp_path):
-    plan = tmp_path / "plan.json"
+def _upgrade_workdir(tmp_path, monkeypatch):
+    """An upgrade workdir where ``_workdir`` makes one, under a temporary
+    directory of the test's own."""
+    monkeypatch.setattr(runner.tempfile, "gettempdir", lambda: str(tmp_path))
+    workdir = tmp_path / (runner.WORKDIR_PREFIX + "abc")
+    workdir.mkdir()
+    return workdir
+
+
+def test_the_runner_refuses_an_unreadable_plan(tmp_path, monkeypatch):
+    plan = _upgrade_workdir(tmp_path, monkeypatch) / "plan.json"
     plan.write_text(json.dumps({"steps": ["sh -c id"]}), encoding="utf-8")
     assert runner.main(["x", str(plan)]) == 2
+    plan.write_text(json.dumps(["not", "a", "plan"]), encoding="utf-8")
+    assert runner.main(["x", str(plan)]) == 2
+
+
+def test_the_runner_runs_a_plan_in_its_workdir(tmp_path, monkeypatch):
+    workdir = _upgrade_workdir(tmp_path, monkeypatch)
+    plan = workdir / "plan.json"
+    plan.write_text(json.dumps({"steps": [["true"]], "cwd": str(workdir)}),
+                    encoding="utf-8")  # fmt: skip
+    monkeypatch.setattr(runner, "SETTLE_SECONDS", 0)
+    with patch.object(runner, "run_steps", return_value=0) as run_steps:
+        assert runner.main(["x", str(plan)]) == 0
+    run_steps.assert_called_once_with([["true"]], cwd=os.path.realpath(workdir))
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "elsewhere/plan.json",  # not an upgrade workdir
+        runner.WORKDIR_PREFIX + "abc/other.json",  # not the plan
+        runner.WORKDIR_PREFIX + "abc/../elsewhere/plan.json",  # climbs out
+        runner.WORKDIR_PREFIX + "abc/deeper/plan.json",  # not directly in it
+    ],
+)
+def test_the_runner_refuses_a_plan_outside_an_upgrade_workdir(
+    tmp_path, monkeypatch, where
+):
+    _upgrade_workdir(tmp_path, monkeypatch)
+    plan = tmp_path / where
+    plan.parent.mkdir(parents=True, exist_ok=True)
+    plan.write_text(json.dumps({"steps": [["id"]]}), encoding="utf-8")
+    monkeypatch.setattr(runner, "run_steps", Mock(side_effect=AssertionError))
+    assert runner.main(["x", str(plan)]) == 2
+
+
+def test_the_runner_refuses_a_plan_linked_from_outside(tmp_path, monkeypatch):
+    workdir = _upgrade_workdir(tmp_path, monkeypatch)
+    outside = tmp_path / "evil.json"
+    outside.write_text(json.dumps({"steps": [["id"]]}), encoding="utf-8")
+    try:
+        (workdir / "plan.json").symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("no symlinks here")
+    monkeypatch.setattr(runner, "run_steps", Mock(side_effect=AssertionError))
+    assert runner.main(["x", str(workdir / "plan.json")]) == 2
+
+
+def test_the_runner_refuses_a_plan_working_outside_its_workdir(tmp_path, monkeypatch):
+    plan = _upgrade_workdir(tmp_path, monkeypatch) / "plan.json"
+    plan.write_text(json.dumps({"steps": [["id"]], "cwd": str(tmp_path)}),
+                    encoding="utf-8")  # fmt: skip
+    monkeypatch.setattr(runner, "run_steps", Mock(side_effect=AssertionError))
+    assert runner.main(["x", str(plan)]) == 2
+
+
+def test_the_upgrade_workdir_is_one_the_runner_accepts():
+    workdir = up._workdir("linux")  # pylint: disable=protected-access
+    try:
+        plan = os.path.join(workdir, runner.PLAN_NAME)
+        assert runner.plan_path(plan) == os.path.realpath(plan)
+    finally:
+        os.rmdir(workdir)
 
 
 def _control():
@@ -298,13 +369,64 @@ def test_arch_compares_pkgrel_and_refuses_root(tmp_path):
             up.upgrade_from_aur("3.15.0.28-1", fetch=_aur(_snapshot()))
 
 
-def test_a_snapshot_cannot_write_outside_its_folder(tmp_path):
+def _linked_snapshot(name, kind, linkname):
+    """A snapshot with one link member besides its PKGBUILD."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        body = b"pkgname=sysmanage-agent\n"
+        info = tarfile.TarInfo("sysmanage-agent/PKGBUILD")
+        info.size = len(body)
+        tar.addfile(info, io.BytesIO(body))
+        link = tarfile.TarInfo(name)
+        link.type, link.linkname = kind, linkname
+        tar.addfile(link)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize("with_data_filter", [True, False])
+@pytest.mark.parametrize(
+    "snapshot",
+    [
+        _snapshot([("../../etc/evil", b"x")]),
+        _snapshot([("sysmanage-agent/../../evil", b"x")]),
+        _snapshot([("/etc/evil", b"x")]),
+        _snapshot([("sysmanage-agent/\\..\\..\\evil", b"x")]),
+        _linked_snapshot("sysmanage-agent/up", tarfile.SYMTYPE, "../../etc"),
+        _linked_snapshot("sysmanage-agent/up", tarfile.SYMTYPE, "/etc/passwd"),
+        _linked_snapshot("sysmanage-agent/hard", tarfile.LNKTYPE, "/etc/passwd"),
+        _linked_snapshot("sysmanage-agent/fifo", tarfile.FIFOTYPE, ""),
+    ],
+    ids=["dotdot", "inner-dotdot", "absolute", "backslashes", "symlink-up",
+         "symlink-absolute", "hardlink", "fifo"],  # fmt: skip
+)
+def test_a_snapshot_cannot_write_outside_its_folder(
+    tmp_path, monkeypatch, snapshot, with_data_filter
+):
+    if not with_data_filter:
+        monkeypatch.delattr(up.tarfile, "data_filter", raising=False)
     archive = tmp_path / "s.tar.gz"
-    archive.write_bytes(_snapshot([("../../etc/evil", b"x")]))
+    archive.write_bytes(snapshot)
+    into = tmp_path / "a" / "b" / "w"
+    into.mkdir(parents=True)
     with pytest.raises(up.UpgradeError, match="unexpected entry"):
-        up._unpack(
-            str(archive), str(tmp_path / "w")
-        )  # pylint: disable=protected-access
+        up._unpack(str(archive), str(into))  # pylint: disable=protected-access
+    assert sorted(p.name for p in tmp_path.rglob("*")) == ["a", "b", "s.tar.gz", "w"]
+
+
+@pytest.mark.parametrize("with_data_filter", [True, False])
+def test_a_good_snapshot_unpacks_with_or_without_the_data_filter(
+    tmp_path, monkeypatch, with_data_filter
+):
+    if not with_data_filter:
+        monkeypatch.delattr(up.tarfile, "data_filter", raising=False)
+    archive = tmp_path / "s.tar.gz"
+    archive.write_bytes(_snapshot([("sysmanage-agent/sub/file.install", b"y")]))
+    folder = up._unpack(  # pylint: disable=protected-access
+        str(archive), str(tmp_path / "w")
+    )
+    assert folder == os.path.join(os.path.realpath(tmp_path / "w"), "sysmanage-agent")
+    assert (tmp_path / "w/sysmanage-agent/sub/file.install").read_bytes() == b"y"
+    assert (tmp_path / "w/sysmanage-agent/PKGBUILD").is_file()
 
 
 def test_the_runner_finds_the_built_package_and_works_in_its_folder(tmp_path):

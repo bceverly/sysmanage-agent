@@ -49,7 +49,7 @@ PATH_VARIABLE = "SYSMANAGE_EXCLUDE_PROCESS"
 SECONDS = 60
 
 _EXE = re.compile(
-    r"^[A-Za-z]:\\(?:[^\\/:*?\"<>|\r\n\x00]+\\)*restate(?:-proxy)?\.exe$", re.I
+    r"^[a-z]:\\(?:[^\\/:*?\"<>|\r\n\x00]+\\)*restate(?:-proxy)?\.exe$", re.I
 )
 
 # What Defender excludes now, and every other product Security Center knows.

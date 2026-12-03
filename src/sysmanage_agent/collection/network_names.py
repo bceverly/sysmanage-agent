@@ -230,11 +230,7 @@ def mdns_names(payload: bytes, src: str) -> List[str]:
     except (_Malformed, struct.error, ValueError, IndexError):
         return []
     response = bool(flags & 0x8000)
-    addresses: Dict[str, Set[str]] = {}
-    for _section, name, rtype, _offset, rdata in records:
-        address = _address(rtype, rdata)
-        if address is not None:
-            addresses.setdefault(name.lower(), set()).add(address)
+    addresses = _addresses_by_name(records)
     found: List[str] = []
     for _section, name, rtype, offset, rdata in records:
         try:
@@ -333,26 +329,40 @@ def mdns_instances(payload: bytes, src: str) -> List[str]:
         return []
     if not flags & 0x8000:
         return []
-    addresses: Dict[str, Set[str]] = {}
-    for _section, name, rtype, _offset, rdata in records:
-        address = _address(rtype, rdata)
-        if address is not None:
-            addresses.setdefault(name.lower(), set()).add(address)
+    addresses = _addresses_by_name(records)
     found: List[str] = []
     for _section, name, rtype, offset, rdata in records:
         if rtype != _TYPE_SRV or len(rdata) <= 6:
             continue
-        try:
-            target, _end = _read_name(payload, offset + 6)
-        except (_Malformed, struct.error, ValueError, IndexError):
-            continue
-        known = addresses.get(target.lower(), set())
-        if not known or not all(_same(a, src) for a in known):
+        if not _srv_host_is(payload, offset, addresses, src):
             continue  # its host is not proven to be the sender
         instance = _instance_of(name)
         if instance and instance.lower() not in (f.lower() for f in found):
             found.append(instance)
     return found[:MAX_NAMES_PER_PACKET]
+
+
+def _addresses_by_name(records) -> Dict[str, Set[str]]:
+    """Each record's name (lowercased) -> the addresses its A / AAAA give."""
+    addresses: Dict[str, Set[str]] = {}
+    for _section, name, rtype, _offset, rdata in records:
+        address = _address(rtype, rdata)
+        if address is not None:
+            addresses.setdefault(name.lower(), set()).add(address)
+    return addresses
+
+
+def _srv_host_is(
+    payload: bytes, offset: int, addresses: Dict[str, Set[str]], src: str
+) -> bool:
+    """An SRV record's target host has addresses here, and every one is
+    ``src``."""
+    try:
+        target, _end = _read_name(payload, offset + 6)
+    except (_Malformed, struct.error, ValueError, IndexError):
+        return False
+    known = addresses.get(target.lower(), set())
+    return bool(known) and all(_same(a, src) for a in known)
 
 
 def llmnr_names(payload: bytes, src: str) -> List[str]:

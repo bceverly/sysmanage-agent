@@ -273,12 +273,33 @@ async def test_the_server_flag_reaches_equip(monkeypatch):
 
     monkeypatch.setattr(equip, "equip", fake_equip)
     delegator = agent_delegators.AgentDelegatorMixin.equip_backup
+    flags = ("proxy", "local", "upgrade")
+
     await delegator(object(), {"proxy": True})
-    assert seen == {"proxy": True, "local": False}
-    await delegator(object(), {"proxy": "yes", "local": "yes"})
-    assert seen == {"proxy": False, "local": False}
+    assert {k: seen[k] for k in flags} == {
+        "proxy": True,
+        "local": False,
+        "upgrade": False,
+    }
+    await delegator(object(), {"proxy": "yes", "local": "yes", "upgrade": "yes"})
+    assert {k: seen[k] for k in flags} == {
+        "proxy": False,
+        "local": False,
+        "upgrade": False,
+    }
     await delegator(object(), {"local": True})  # an air-gapped site (25.9)
-    assert seen == {"proxy": False, "local": True}
+    assert {k: seen[k] for k in flags} == {
+        "proxy": False,
+        "local": True,
+        "upgrade": False,
+    }
+    await delegator(object(), {"upgrade": True})  # Repair or upgrade restate
+    assert {k: seen[k] for k in flags} == {
+        "proxy": False,
+        "local": False,
+        "upgrade": True,
+    }
+    assert seen["detect"] is equip.detect_commercial
 
 
 @pytest.mark.asyncio

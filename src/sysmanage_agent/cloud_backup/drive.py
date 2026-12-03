@@ -35,7 +35,7 @@ _CONFIG_PASSWORD_CONTEXT = re.compile(r"configuration password", re.IGNORECASE)
 _APPLE_PASSWORD_CONTEXT = re.compile(r"(Enter|Confirm) the password", re.IGNORECASE)
 # rclone's stdout is no terminal, so it prints no "name>" before reading a
 # line: a question is known by the lines it printed before going quiet.
-_OPTION = re.compile(r"^Option ([A-Za-z0-9_]+)\.$")
+_OPTION = re.compile(r"^Option (\w+)\.$", re.ASCII)
 _ASKS = ("Enter a ", "Choose a number from below", "Press Enter")
 # Option questions and their fixed answers (the Apple ID is the job's own).
 _FIXED = {"service": "drive"}
@@ -167,7 +167,9 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
         except Exception:  # pylint: disable=broad-except
             pass  # progress is a courtesy
 
-    async def on_line(self, line: str) -> None:
+    async def on_line(  # NOSONAR - async required by caller interface
+        self, line: str
+    ) -> None:
         """Count one line of rclone's JSON log (or plain text), keep it."""
         message, level = line, None
         if line.startswith("{"):
@@ -184,7 +186,7 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
         pr.keep(self.outcome, line if level is None else f"{level}: {message}")
 
     def _count(self, entry: Dict[str, Any], message: str) -> None:
-        if message.startswith("Copied (new)") or message.startswith("Copied (replaced"):
+        if message.startswith(("Copied (new)", "Copied (replaced")):
             self.outcome.downloaded += 1
         if isinstance(entry.get("stats"), dict):
             self.stats = entry["stats"]
@@ -195,7 +197,7 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
         if outcome.status is not None:
             return
         text = "\n".join(outcome.tail)
-        if outcome.exit_code == 0:
+        if outcome.exit_code == 0 or self._partial(text):
             outcome.failed = int(self.stats.get("errors") or 0)
             outcome.present = max(0, int(self.stats.get("checks") or 0))
             outcome.stop(pr.OK, "some_failed" if outcome.failed else None,
@@ -203,6 +205,26 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
                          "are tried again next time" if outcome.failed else None)  # fmt: skip
             return
         judge_failure(outcome, text, self.job["action"])
+
+    def _partial(self, text: str) -> bool:
+        """rclone exits 1 when any file failed, however many were copied: a
+        download that copied files and failed only some, for no reason that
+        stops every file (sign-in, Apple busy, no network), is a good run
+        with those files counted and tried again next time -- not "Failed"
+        for the whole of iCloud Drive."""
+        lowered = text.lower()
+        stopping = (
+            SIGN_IN_MARKERS + APPLE_BUSY_MARKERS + WEB_ACCESS_MARKERS + NETWORK_MARKERS
+        )
+        return (
+            self.job["action"] == "download"
+            and self.outcome.exit_code == 1
+            and int(self.stats.get("errors") or 0) > 0
+            and int(self.stats.get("transfers") or 0)
+            + int(self.stats.get("checks") or 0)
+            > 0
+            and not any(m.lower() in lowered for m in stopping)
+        )
 
 
 def _last_option(recent) -> Optional[str]:

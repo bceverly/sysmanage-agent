@@ -129,10 +129,14 @@ FAKE_RCLONE = textwrap.dedent(r'''
             print(json.dumps({"level": "info", "msg": "Copied (new)",
                               "object": f"Documents/file{index}.txt"}), flush=True)
         print(json.dumps({"level": "debug", "msg": "a debug line"}), flush=True)
+        for index in range(scenario.get("errors", 0)):
+            print(json.dumps({"level": "error", "msg": "corrupted on transfer: sizes "
+                              "differ src() 325793 vs dst() 306618",
+                              "object": f"Keynote/deck{index}.key"}), flush=True)
         print(json.dumps({"level": "notice", "msg": "stats", "stats": {
             "transfers": scenario.get("new", 0), "checks": scenario.get("present", 0),
-            "errors": 0}}), flush=True)
-        sys.exit(0)
+            "errors": scenario.get("errors", 0)}}), flush=True)
+        sys.exit(1 if scenario.get("errors") else 0)
     sys.exit(2)
     ''').lstrip()
 
@@ -295,6 +299,24 @@ def test_drive_download_needs_only_the_key_and_never_deletes(tmp_path):
     )
     assert "a debug line" not in outcome["detail"]
     _no_secret_anywhere(job, outcome, server)
+
+
+def test_a_drive_download_that_failed_some_files_is_a_good_run(tmp_path):
+    """rclone exits 1 when any file fails: production's first Drive run
+    copied 455 of 458 files and read "Failed" (2026-12-03)."""
+    rclone = _script(tmp_path, "rclone", FAKE_RCLONE)
+    job = _job(tmp_path, "drive", "download")
+    with open(
+        os.path.join(job["session_dir"], "rclone.conf"), "w", encoding="utf-8"
+    ) as handle:
+        handle.write("ENC:" + KEY + "\n")
+    _scenario(job, new=455, present=0, errors=3)
+    outcome = _drive(rclone, job, _Server())
+    assert outcome["status"] == "ok" and outcome["reason"] == "some_failed", outcome
+    assert (outcome["downloaded"], outcome["failed"]) == (455, 3)
+    assert outcome["exit_code"] == 1
+    # iCloud serves packages (Keynote, Pages, .abbu) zipped at another size.
+    assert "--ignore-size" in _seen(job)[0]["argv"]
 
 
 def test_an_expired_drive_sign_in_is_needs_sign_in(tmp_path):
@@ -493,6 +515,66 @@ def test_the_helper_exports_icloud_notes_and_leaves_locked_ones_out(tmp_path):
     assert not any("Local only" in p.name for p in (out / "Notes" / "Family").iterdir())
     again = notes_export_helper.export(parser, str(out), str(tmp_path))
     assert again["written"] == 0  # unchanged notes are not written again
+
+
+class _Attachment:
+    def __init__(self, name):
+        self.id, self.name, self.saved = 7, name, []
+
+    def get_suggested_filename(self):
+        return self.name
+
+    def save_attachment(self, target, notes_container_path=None):
+        assert notes_container_path
+        self.saved.append(target)
+        with open(target, "wb") as handle:
+            handle.write(b"x")
+        return True
+
+
+@pytest.mark.parametrize(
+    "title, folder, attachment",
+    [
+        ("../../../escaped", "Notes", "a.txt"),
+        ("..", "../../..", ".."),
+        ("evil\x00name/../../x", "Notes/../../../etc", "../../x\x00y"),
+        ("/etc/passwd", "/etc", "/etc/shadow"),
+        ("..\\..\\x", "..\\..", "..\\x"),
+    ],
+)
+def test_the_export_writes_nothing_outside_its_root(
+    tmp_path, title, folder, attachment
+):
+    out = tmp_path / "a" / "b" / "out"
+    note = _note("../../9", title, folder=folder)
+    note.attachments = [_Attachment(attachment)]
+    summary = notes_export_helper.export(
+        SimpleNamespace(notes=[note]), str(out), str(tmp_path)
+    )
+    assert summary["written"] == 1 and summary["attachments"] == 1
+    root = os.path.realpath(out)
+    written = [os.path.join(base, n) for base, _d, names in os.walk(tmp_path)
+               for n in names]  # fmt: skip
+    assert written and all(path.startswith(root + os.sep) for path in written)
+    assert all(saved.startswith(root + os.sep) for saved in note.attachments[0].saved)
+
+
+def test_the_export_refuses_a_path_through_a_link_out(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "Notes").symlink_to(tmp_path)
+    with pytest.raises(ValueError):
+        notes_export_helper.export(
+            SimpleNamespace(notes=[_note(1, "x", folder="Notes")]), str(out), "c"
+        )
+    assert not list(tmp_path.glob("x*"))
+
+
+@pytest.mark.parametrize("name", ["..", ".", "a/b", "a\x00b", "/abs", "", None])
+def test_a_safe_name_is_one_plain_component(name):
+    text = notes_export_helper.safe(name)
+    assert text not in ("", ".", "..")
+    assert "/" not in text and "\x00" not in text and "\\" not in text
 
 
 def test_an_export_reads_a_copy_and_reports_locked_notes(tmp_path):

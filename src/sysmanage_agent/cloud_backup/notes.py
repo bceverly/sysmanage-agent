@@ -131,7 +131,7 @@ def _load_plist(path: str) -> Optional[Dict[str, Any]]:
     try:
         with open(path, "rb") as handle:
             value = plistlib.load(handle)
-    except (OSError, ValueError, plistlib.InvalidFileException):
+    except (OSError, ValueError):  # plistlib.InvalidFileException is a ValueError
         return None
     return value if isinstance(value, dict) else None
 
@@ -199,8 +199,8 @@ def export_with(
     """Copy the database and export it (blocking); the result for the server."""
     prepare_output(job["directory"])
     outcome = pr.Outcome()
+    # mkdtemp makes the directory 0700 (its owner only) already.
     with tempfile.TemporaryDirectory(dir=scratch_root) as scratch:
-        os.chmod(scratch, 0o700)
         database = copy_database(container, scratch)
         code, output = run(
             export_argv(python, database, container, job["directory"]), EXPORT_SECONDS

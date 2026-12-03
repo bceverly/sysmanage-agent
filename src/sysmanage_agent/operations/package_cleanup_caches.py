@@ -42,9 +42,7 @@ CACHES: Dict[str, Tuple[Tuple[str, ...], str, bool]] = {
     "zypper": (("/var/cache/zypp/packages",), ".rpm", True),
     "pkg": (("/var/cache/pkg",), ".pkg", True),
 }
-_BREW_FREE = re.compile(
-    r"would free approximately ([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB)\b"
-)
+_BREW_FREE = re.compile(r"would free approximately (\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB)\b")
 # Homebrew's disk_usage_readable divides by 1024 and prints KB / MB / GB.
 _BREW_UNITS = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4}
 
@@ -58,24 +56,36 @@ def cached_bytes(roots: Tuple[str, ...], suffix: str, recursive: bool) -> Option
     counted twice (FreeBSD's cache links name.pkg to name-hash.pkg).  None
     when a directory cannot be read."""
 
-    def fail(error):
-        raise error
-
     total = 0
     try:
         for root in roots:
-            if not os.path.isdir(root):
-                continue
-            walked = os.walk(root, onerror=fail) if recursive else [
-                (root, [], os.listdir(root))
-            ]  # fmt: skip
-            for folder, _dirs, files in walked:
-                for name in files:
-                    path = os.path.join(folder, name)
-                    if name.endswith(suffix) and not os.path.islink(path):
-                        total += os.lstat(path).st_size
+            if os.path.isdir(root):
+                for folder, _dirs, files in _listing(root, recursive):
+                    total += _suffix_bytes(folder, files, suffix)
     except OSError:
         return None
+    return total
+
+
+def _listing(root: str, recursive: bool):
+    """``os.walk``'s triples for ``root`` (only its own level unless
+    ``recursive``); an unreadable directory raises."""
+
+    def fail(error):
+        raise error
+
+    if recursive:
+        return os.walk(root, onerror=fail)
+    return [(root, [], os.listdir(root))]
+
+
+def _suffix_bytes(folder: str, files: List[str], suffix: str) -> int:
+    """Bytes of the ``suffix`` files in ``folder``, symlinks left out."""
+    total = 0
+    for name in files:
+        path = os.path.join(folder, name)
+        if name.endswith(suffix) and not os.path.islink(path):
+            total += os.lstat(path).st_size
     return total
 
 

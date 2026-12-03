@@ -29,9 +29,20 @@ ICLOUD = "iCloud"
 
 
 def safe(name, fallback="Untitled", limit=80):
-    """A file or folder name: no separators, no dots in front, bounded."""
-    text = _UNSAFE.sub("_", (name or "").strip()).strip(" .")
+    """A file or folder name: no separators (``/``, ``\\``), no NUL, no dots
+    in front (so never ``.`` or ``..``), bounded."""
+    text = _UNSAFE.sub("_", ("" if name is None else str(name)).strip()).strip(" .")
     return (text or fallback)[:limit]
+
+
+def inside(root, *parts):
+    """``root`` joined with ``parts`` and resolved; ValueError unless that
+    is below ``root`` -- what every written path goes through."""
+    base = os.path.realpath(root)
+    path = os.path.realpath(os.path.join(base, *parts))
+    if path != base and not path.startswith(base + os.sep):
+        raise ValueError(f"{os.path.join(*parts)!r} is outside {base}")
+    return path
 
 
 def markdown(note):
@@ -64,11 +75,11 @@ def _write_if_changed(path, text):
 def _attachments(note, folder, stem, container, summary):
     if not note.attachments:
         return
-    where = os.path.join(folder, f"{stem} files")
+    where = inside(folder, f"{stem} files")
     os.makedirs(where, mode=0o700, exist_ok=True)
     for attachment in note.attachments:
         name = safe(attachment.get_suggested_filename(), f"attachment-{attachment.id}")
-        target = os.path.join(where, name)
+        target = inside(where, name)
         if os.path.exists(target):
             summary["attachments"] += 1
             continue
@@ -84,6 +95,7 @@ def export(parser, output, container):
     summary = {"notes": 0, "written": 0, "locked": 0, "attachments": 0,
                "attachments_missing": 0, "folders": 0}  # fmt: skip
     folders = set()
+    root = os.path.realpath(output)
     for note in parser.notes:
         if note.account is None or note.account.name != ICLOUD:
             continue  # "On My Mac" and other accounts are not this Apple ID's
@@ -91,11 +103,11 @@ def export(parser, output, container):
             summary["locked"] += 1
             continue
         path = note.folder.get_path() if note.folder else "Notes"
-        folder = os.path.join(output, *[safe(p) for p in path.split("/") if p])
+        folder = inside(root, *[safe(p) for p in path.split("/") if p])
         os.makedirs(folder, mode=0o700, exist_ok=True)
         folders.add(folder)
-        stem = f"{safe(note.title)} ({note.note_id})"
-        if _write_if_changed(os.path.join(folder, f"{stem}.md"), markdown(note)):
+        stem = f"{safe(note.title)} ({safe(note.note_id, 'note')})"
+        if _write_if_changed(inside(folder, f"{stem}.md"), markdown(note)):
             summary["written"] += 1
         summary["notes"] += 1
         _attachments(note, folder, stem, container, summary)

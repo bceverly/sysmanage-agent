@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-02 12:49-0500\n"
+"POT-Creation-Date: 2026-12-03 07:10-0500\n"
 "Language: nl\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -178,8 +178,8 @@ msgstr ""
 "Het TLS-certificaat van de server is gewijzigd en de wijziging kon niet "
 "worden geverifieerd (%s). De waarschijnlijke oorzaak is een proxy, of een "
 "andere server, die een ander certificaat aanbiedt. Als deze server echt is "
-"vervangen, pin dan bewust opnieuw: verwijder %s of voer het resetcommando "
-"van de agent uit en herstart daarna de agent."
+"vervangen, pin dan bewust opnieuw: verwijder %s of voer het resetcommando van"
+" de agent uit en herstart daarna de agent."
 
 #: src/security/server_identity.py:176
 msgid ""
@@ -205,9 +205,9 @@ msgid ""
 "SHA-256 %s). The connection was refused. The agent is checking whether the "
 "server has signed the new certificate."
 msgstr ""
-"De server bood een TLS-certificaat aan dat deze agent niet heeft gepind "
-"(SPKI SHA-256 %s). De verbinding is geweigerd. De agent controleert of de "
-"server het nieuwe certificaat heeft ondertekend."
+"De server bood een TLS-certificaat aan dat deze agent niet heeft gepind (SPKI"
+" SHA-256 %s). De verbinding is geweigerd. De agent controleert of de server "
+"het nieuwe certificaat heeft ondertekend."
 
 #: src/security/server_pinning.py:145 src/security/server_pinning.py:153
 msgid "The server identity statement has no valid expiry"
@@ -386,8 +386,8 @@ msgid ""
 "on RHEL and Fedora)."
 msgstr ""
 "Deze host heeft geen NFS-client en kan zijn back-upopslag dus niet koppelen. "
-"Klik op \"Uitrusten voor back-up\" of installeer hem (nfs-common op Debian "
-"en Ubuntu, nfs-utils op RHEL en Fedora)."
+"Klik op \"Uitrusten voor back-up\" of installeer hem (nfs-common op Debian en"
+" Ubuntu, nfs-utils op RHEL en Fedora)."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:101
 #, python-format
@@ -530,14 +530,14 @@ msgstr ""
 msgid ""
 "%(path)s already holds files but is not its own btrfs subvolume, and "
 "preparing never moves backups. Either 1) rename it (for example to "
-"%(path)s.old), prepare again, and copy its contents into the new subvolume "
-"as root; or 2) remove it if those backups are no longer needed."
+"%(path)s.old), prepare again, and copy its contents into the new subvolume as"
+" root; or 2) remove it if those backups are no longer needed."
 msgstr ""
 "%(path)s bevat al bestanden maar is geen eigen btrfs-subvolume, en "
 "voorbereiden verplaatst nooit back-ups. Ofwel 1) hernoem het (bijvoorbeeld "
 "naar %(path)s.old), bereid opnieuw voor en kopieer de inhoud als root naar "
-"het nieuwe subvolume; ofwel 2) verwijder het als die back-ups niet meer "
-"nodig zijn."
+"het nieuwe subvolume; ofwel 2) verwijder het als die back-ups niet meer nodig"
+" zijn."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:212
 msgid ""
@@ -567,8 +567,8 @@ msgstr "Opslag voorbereiden wordt niet ondersteund op %(system)s."
 #, python-format
 msgid ""
 "The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
-"dataset would not land at the repository. Create a dataset mounted there "
-"(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
+"dataset would not land at the repository. Create a dataset mounted there (zfs"
+" create -o mountpoint=%(path)s POOL/NAME), then prepare again."
 msgstr ""
 "Op het opslagpad %(path)s is geen ZFS-dataset gekoppeld, dus een "
 "onderliggende dataset zou niet op de repository terechtkomen. Maak daar een "
@@ -654,8 +654,8 @@ msgid ""
 "Not safe to reboot: kernel %s has no initramfs, so the host may not boot. "
 "Repair the package manager first."
 msgstr ""
-"Niet veilig om te herstarten: kernel %s heeft geen initramfs, dus de host "
-"kan mogelijk niet opstarten. Repareer eerst de pakketbeheerder."
+"Niet veilig om te herstarten: kernel %s heeft geen initramfs, dus de host kan"
+" mogelijk niet opstarten. Repareer eerst de pakketbeheerder."
 
 #: src/sysmanage_agent/collection/boot_safety.py:199
 #, python-format
@@ -672,7 +672,7 @@ msgid "Unsupported platform for certificate collection: %s"
 msgstr "Niet-ondersteunde platform voor certificaatverzameling: %s"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:62
-#: src/sysmanage_agent/communication/data_collector.py:550
+#: src/sysmanage_agent/communication/data_collector.py:554
 #, python-format
 msgid "Error collecting certificates: %s"
 msgstr "Fout bij verzamelen van certificaten: %s"
@@ -707,8 +707,8 @@ msgstr "Mislukt om Windows-certificaatopslag op te halen %s: %s"
 msgid ""
 "Certificate bundle %s holds more than %d certificates; reporting the first %d"
 msgstr ""
-"Certificaatbundel %s bevat meer dan %d certificaten; rapportage van de "
-"eerste %d"
+"Certificaatbundel %s bevat meer dan %d certificaten; rapportage van de eerste"
+" %d"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
 #, python-format
@@ -720,60 +720,61 @@ msgstr "Time-out bij extraheren van certificaatinfo uit: %s"
 msgid "OpenSSL/LibreSSL not found, skipping certificate: %s"
 msgstr "OpenSSL/LibreSSL niet gevonden, certificaat overgeslagen: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:52
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:106
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:112
 #, python-format
 msgid "Error detecting commercial antivirus: %s"
 msgstr "Fout bij detecteren van commerciële antivirussoftware: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:103
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:163
 #, python-format
 msgid "Failed to get Microsoft Defender status: %s"
 msgstr "Mislukt om Microsoft Defender-toestand op te halen: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:165
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:231
 #, python-format
 msgid "Failed to parse Microsoft Defender status JSON: %s"
 msgstr "Mislukt om Microsoft Defender-status JSON-tekenreeks te parsen: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:169
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:235
 msgid "Timeout while querying Microsoft Defender status"
 msgstr "Time-out bij opvragen Microsoft Defender-status"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:173
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:239
 #, python-format
 msgid "Error detecting Microsoft Defender: %s"
 msgstr "Fout bij detecteren van Microsoft Defender: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:209
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:275
 #, python-format
 msgid "Could not parse datetime string: %s"
 msgstr "Kan datetime-string niet parsen: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:215
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:281
 #, python-format
 msgid "Error parsing datetime %s: %s"
 msgstr "Fout bij ontleden van datetime %s: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:279
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:346
 #, python-format
 msgid "Failed to get Microsoft Defender health status: %s"
 msgstr "Mislukt om Microsoft Defender-gesondheidstoestand op te halen: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:333
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:408
 msgid "Timeout while querying Microsoft Defender status on macOS"
 msgstr "Time-out bij opvragen Microsoft Defender-status op macOS"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:338
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:413
 #, python-format
 msgid "Error detecting Microsoft Defender on macOS: %s"
 msgstr "Fout bij detecteren van Microsoft Defender op macOS: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:378
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:453
 #, python-format
 msgid "Could not parse macOS datetime string: %s"
 msgstr "Kan macOS-datetime-string niet parsen: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:384
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:459
 #, python-format
 msgid "Error parsing macOS datetime %s: %s"
 msgstr "Fout bij ontleden van macOS-datetime %s: %s"
@@ -1494,7 +1495,7 @@ msgstr "Mislukt om winget-pakketten te verzamelen: %s"
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
 #: src/sysmanage_agent/collection/update_detection_linux.py:333
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:188
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:218
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "Kan %s-updates niet toepassen: %s"
@@ -1670,12 +1671,21 @@ msgstr "macOS-upgrade verstreken na 2 uur"
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "Mislukt om macOS-versieopwaarderingen te detecteren: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:93
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
+msgid ""
+"This Mac needs a volume owner's password to install macOS updates. Install it"
+" from System Settings > General > Software Update on the Mac."
+msgstr ""
+"Deze Mac heeft het wachtwoord van een volume-eigenaar nodig om macOS-updates "
+"te installeren. Installeer de update op de Mac via Systeeminstellingen > "
+"Algemeen > Software-update."
+
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
 #, python-format
 msgid "Failed to detect App Store updates: %s"
 msgstr "Mislukt bij het detecteren van App Store-updates: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:128
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:158
 msgid "Software Update no longer lists this update."
 msgstr "Software Update geeft deze update niet meer weer."
 
@@ -1921,7 +1931,7 @@ msgstr "Mislukt om gegevens van kind-hosts te verzenden"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:477
 #: src/sysmanage_agent/communication/child_host_reporter.py:388
-#: src/sysmanage_agent/communication/data_collector.py:425
+#: src/sysmanage_agent/communication/data_collector.py:429
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "Fout bij verzamelen/senden van child-hostsdata: %s"
@@ -2063,59 +2073,65 @@ msgid "Error collecting/sending antivirus status: %s"
 msgstr "Fout bij verzamelen/senden van antivirusstatus: %s"
 
 #: src/sysmanage_agent/communication/data_collector.py:396
+#: src/sysmanage_agent/operations/system_control.py:193
+#, python-format
+msgid "Failed to collect/send commercial antivirus status: %s"
+msgstr "Mislukt om commerciële antivirus-status op te halen/door te sturen: %s"
+
+#: src/sysmanage_agent/communication/data_collector.py:400
 #, python-format
 msgid "Error collecting/sending firewall status: %s"
 msgstr "Fout bij verzamelen/senden van firewall-status: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:400
+#: src/sysmanage_agent/communication/data_collector.py:404
 #, python-format
 msgid "Error collecting/sending Graylog status: %s"
 msgstr "Fout bij verzamelen/senden van Graylog-status: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:402
+#: src/sysmanage_agent/communication/data_collector.py:406
 #, python-format
 msgid "Error collecting/sending process data: %s"
 msgstr "Fout bij verzamelen/verzenden van procesgegevens: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:405
+#: src/sysmanage_agent/communication/data_collector.py:409
 #, python-format
 msgid "Error collecting/sending host metrics: %s"
 msgstr "Fout bij verzamelen/verzenden van hostmetrieken: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:409
+#: src/sysmanage_agent/communication/data_collector.py:413
 #, python-format
 msgid "Error collecting/sending clock status: %s"
 msgstr "Fout bij het verzamelen/verzenden van de klokstatus: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:413
-#: src/sysmanage_agent/communication/data_collector_senders.py:474
+#: src/sysmanage_agent/communication/data_collector.py:417
+#: src/sysmanage_agent/communication/data_collector_senders.py:495
 #, python-format
 msgid "Error collecting/sending hardware health: %s"
 msgstr "Fout bij het verzamelen/verzenden van de hardwarestatus: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:417
+#: src/sysmanage_agent/communication/data_collector.py:421
 #, python-format
 msgid "Error collecting/sending package manager health: %s"
 msgstr ""
 "Fout bij het verzamelen/verzenden van de gezondheid van de pakketbeheerder: "
 "%s"
 
-#: src/sysmanage_agent/communication/data_collector.py:421
+#: src/sysmanage_agent/communication/data_collector.py:425
 #, python-format
 msgid "Error collecting/sending compliance evidence: %s"
 msgstr "Fout bij het verzamelen/verzenden van compliancebewijs: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:461
+#: src/sysmanage_agent/communication/data_collector.py:465
 #, python-format
 msgid "Data collector error: %s"
 msgstr "Data-collectiefout: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:489
+#: src/sysmanage_agent/communication/data_collector.py:493
 #, python-format
 msgid "Initial data collection error: %s"
 msgstr "Fout bij initiële gegevensverzameling: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:596
+#: src/sysmanage_agent/communication/data_collector.py:600
 #, python-format
 msgid "Error collecting roles: %s"
 msgstr "Fout bij verzamelen van rollen: %s"
@@ -2187,55 +2203,55 @@ msgstr "Mislukt om firewall-statusgegevens te verzenden"
 msgid "Cannot send firewall status data: no host approval"
 msgstr "Kan firewall-statusgegevens niet verzenden: geen hostgoedkeuring"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:351
+#: src/sysmanage_agent/communication/data_collector_senders.py:372
 msgid "Failed to send Graylog status data"
 msgstr "Mislukt om Graylog-statusgegevens te verzenden"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:353
+#: src/sysmanage_agent/communication/data_collector_senders.py:374
 msgid "Cannot send Graylog status data: no host approval"
 msgstr "Kan Graylog-statusgegevens niet verzenden: geen hostgoedkeuring"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:361
+#: src/sysmanage_agent/communication/data_collector_senders.py:382
 msgid "Cannot send process data: no host approval"
 msgstr "Kan procesgegevens niet verzenden: geen host-goedkeuring"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:391
+#: src/sysmanage_agent/communication/data_collector_senders.py:412
 msgid "Failed to send process status data"
 msgstr "Verzenden van processtatusgegevens mislukt"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:402
+#: src/sysmanage_agent/communication/data_collector_senders.py:423
 msgid "Cannot send host metrics: no host approval"
 msgstr "Kan hostmetrieken niet verzenden: geen hostgoedkeuring"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:414
+#: src/sysmanage_agent/communication/data_collector_senders.py:435
 msgid "Failed to send host metrics"
 msgstr "Verzenden van hostmetrieken mislukt"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:427
+#: src/sysmanage_agent/communication/data_collector_senders.py:448
 msgid "Cannot send clock status: no host approval"
 msgstr "Kan geen klokstatus verzenden: geen goedkeuring van de host"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:434
+#: src/sysmanage_agent/communication/data_collector_senders.py:455
 msgid "Failed to send clock status"
 msgstr "Niet gelukt om de klokstatus te verzenden"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:463
+#: src/sysmanage_agent/communication/data_collector_senders.py:484
 msgid "Failed to send package manager health"
 msgstr "Kon geen gezondheid van de pakketbeheerder verzenden"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:488
+#: src/sysmanage_agent/communication/data_collector_senders.py:509
 msgid "Cannot send hardware health: no host approval"
 msgstr "Kan de hardwarestatus niet verzenden: geen hostgoedkeuring"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:508
+#: src/sysmanage_agent/communication/data_collector_senders.py:529
 msgid "Failed to send hardware health"
 msgstr "Verzenden van de hardwarestatus mislukt"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:527
+#: src/sysmanage_agent/communication/data_collector_senders.py:548
 msgid "Cannot send compliance evidence: no host approval"
 msgstr "Kan compliancebewijs niet verzenden: host niet goedgekeurd"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:536
+#: src/sysmanage_agent/communication/data_collector_senders.py:557
 msgid "Failed to send compliance evidence"
 msgstr "Verzenden van compliancebewijs mislukt"
 
@@ -2289,9 +2305,9 @@ msgstr ""
 #: src/sysmanage_agent/communication/http_polling.py:232
 #, python-format
 msgid ""
-"Using HTTP polling instead of a WebSocket: this network refused the "
-"WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
-"Allow WebSocket upgrades to %s to restore immediate delivery."
+"Using HTTP polling instead of a WebSocket: this network refused the WebSocket"
+" upgrade. Commands will arrive with up to a few seconds of delay. Allow "
+"WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
 "Gebruik HTTP polling in plaats van een WebSocket: dit netwerk weigert de "
 "WebSocket-upgrade. Commando's zullen met maximaal enkele seconden vertraging "
@@ -2412,11 +2428,11 @@ msgstr "WEBSOCKET_UNKNOWN_ERROR: Berichtontvanger fout: %s"
 
 #: src/sysmanage_agent/communication/message_handler.py:727
 msgid ""
-"Message receiver: websocket cleared by concurrent disconnect; exiting "
-"receive loop to allow reconnect"
+"Message receiver: websocket cleared by concurrent disconnect; exiting receive"
+" loop to allow reconnect"
 msgstr ""
-"Berichtontvanger: websocket gecleared door gelijktijdig verbroken "
-"verbinding; ontvanklusuren afsluiten om herverbinding te toestaan"
+"Berichtontvanger: websocket gecleared door gelijktijdig verbroken verbinding;"
+" ontvanklusuren afsluiten om herverbinding te toestaan"
 
 #: src/sysmanage_agent/communication/message_handler.py:762
 #, python-format
@@ -2752,8 +2768,8 @@ msgid ""
 "enrollment_token found at '%s' is ignored; it must be under the top-level "
 "'security' section"
 msgstr ""
-"enrollment_token gevonden op '%s' wordt genegeerd; het moet in de 'security'-"
-"sectie op het hoogste niveau staan"
+"enrollment_token gevonden op '%s' wordt genegeerd; het moet in de "
+"'security'-sectie op het hoogste niveau staan"
 
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
 #, python-format
@@ -2906,8 +2922,8 @@ msgstr ""
 
 #: src/sysmanage_agent/operations/backup_operations.py:603
 msgid ""
-"This host has no NFSv4 client, so it backs up only through restate-proxy; "
-"its target uses NFS."
+"This host has no NFSv4 client, so it backs up only through restate-proxy; its"
+" target uses NFS."
 msgstr ""
 "Deze host heeft geen NFSv4-client, dus het maakt alleen back-ups via restate-"
 "proxy; zijn doel gebruikt NFS."
@@ -3596,13 +3612,13 @@ msgstr "Homebrew is al geœtalleerd"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: /"
-"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
-"install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 msgstr ""
-"Homebrew-installatie vereist handmatige interventie. Installeer met: /bin/"
-"bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/"
-"HEAD/install.sh)\""
+"Homebrew-installatie vereist handmatige interventie. Installeer met: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -3890,136 +3906,131 @@ msgstr ""
 msgid "This host is a container; its swap is the host machine's."
 msgstr "Deze host is een container; zijn swap is die van de hostmachine."
 
-#: src/sysmanage_agent/operations/system_control.py:64
+#: src/sysmanage_agent/operations/system_control.py:65
 msgid "No command specified"
 msgstr "Geen opdracht gespecificeerd"
 
-#: src/sysmanage_agent/operations/system_control.py:87
+#: src/sysmanage_agent/operations/system_control.py:88
 #, python-format
 msgid "Command timed out after %d seconds: %s"
 msgstr "Opdracht verlopen na %d seconden: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:91
+#: src/sysmanage_agent/operations/system_control.py:92
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "Opdracht verlopen na %d seconden"
 
-#: src/sysmanage_agent/operations/system_control.py:138
+#: src/sysmanage_agent/operations/system_control.py:139
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "Niet-ondersteunde FIPS methode: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:177
+#: src/sysmanage_agent/operations/system_control.py:178
 #, python-format
 msgid "Failed to collect/send antivirus status: %s"
 msgstr "Mislukt om antivirus-status op te halen/door te sturen: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:192
-#, python-format
-msgid "Failed to collect/send commercial antivirus status: %s"
-msgstr "Mislukt om commerciële antivirus-status op te halen/door te sturen: %s"
-
-#: src/sysmanage_agent/operations/system_control.py:201
+#: src/sysmanage_agent/operations/system_control.py:202
 #, python-format
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "Mislukt om Graylog-status op te halen/door te sturen: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:218
+#: src/sysmanage_agent/operations/system_control.py:219
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "Mislukt om systeem bij te werken: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:226
+#: src/sysmanage_agent/operations/system_control.py:227
 msgid "No service name specified"
 msgstr "Geen servicenaam opgegeven"
 
-#: src/sysmanage_agent/operations/system_control.py:235
+#: src/sysmanage_agent/operations/system_control.py:236
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "Kan service %s niet opnieuw starten: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:278
+#: src/sysmanage_agent/operations/system_control.py:279
 msgid "System reboot scheduled in 1 minute"
 msgstr "Systeemherstart over 1 minuut gepland"
 
-#: src/sysmanage_agent/operations/system_control.py:282
+#: src/sysmanage_agent/operations/system_control.py:283
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "Kan systeem niet opnieuw opstarten: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:302
+#: src/sysmanage_agent/operations/system_control.py:303
 msgid "System shutdown scheduled in 1 minute"
 msgstr "Systeemafsluiting over 1 minuut gepland"
 
-#: src/sysmanage_agent/operations/system_control.py:306
+#: src/sysmanage_agent/operations/system_control.py:307
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "Mislukt om systeem af te sluiten: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:339
+#: src/sysmanage_agent/operations/system_control.py:340
 msgid "dnf-system-upgrade requires a target version"
 msgstr "dnf-system-upgrade vereist een doelversie"
 
-#: src/sysmanage_agent/operations/system_control.py:352
+#: src/sysmanage_agent/operations/system_control.py:353
 msgid "freebsd-update requires a target version"
 msgstr "freebsd-update vereist een doelversie"
 
-#: src/sysmanage_agent/operations/system_control.py:363
+#: src/sysmanage_agent/operations/system_control.py:364
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "Onbekende release-upgrade methode: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:386
+#: src/sysmanage_agent/operations/system_control.py:387
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "Agent bijwerken mislukt: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:431
+#: src/sysmanage_agent/operations/system_control.py:432
 msgid "The agent restarts now; Flatpak updates it before it starts again"
 msgstr ""
 "De agent start nu opnieuw; Flatpak werkt hem bij voordat hij weer start"
 
-#: src/sysmanage_agent/operations/system_control.py:445
+#: src/sysmanage_agent/operations/system_control.py:446
 msgid "Cannot detect Linux distribution"
 msgstr "Kan Linux-distributie niet detecteren"
 
-#: src/sysmanage_agent/operations/system_control.py:467
+#: src/sysmanage_agent/operations/system_control.py:468
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "Niet-ondersteunde Linux-distributie: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:477
+#: src/sysmanage_agent/operations/system_control.py:478
 msgid "Agent updated successfully"
 msgstr "Agent succesvol bijgewerkt"
 
-#: src/sysmanage_agent/operations/system_control.py:495
+#: src/sysmanage_agent/operations/system_control.py:496
 msgid "This agent runs from a source checkout; update it there"
 msgstr "Deze agent draait vanaf een broncheckout; update deze daar"
 
-#: src/sysmanage_agent/operations/system_control.py:510
 #: src/sysmanage_agent/operations/system_control.py:511
+#: src/sysmanage_agent/operations/system_control.py:512
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "Agent-upgrade mislukt: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:515
+#: src/sysmanage_agent/operations/system_control.py:516
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "De agent is al op de laatste versie (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:522
+#: src/sysmanage_agent/operations/system_control.py:523
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr ""
 "Agent-upgrade naar %s gestart; de agent start opnieuw wanneer deze is "
 "geïnstalleerd"
 
-#: src/sysmanage_agent/operations/system_control.py:549
+#: src/sysmanage_agent/operations/system_control.py:550
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Mislukt om antivirus status bijwerking te verzenden: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:600
+#: src/sysmanage_agent/operations/system_control.py:572
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "Mislukt om commerciële antivirus status bijwerking te verzenden: %s"
@@ -4109,8 +4120,8 @@ msgid ""
 "update again."
 msgstr ""
 "Onvoldoende schijfruimte: %(path)s heeft %(free)s vrij en deze update heeft "
-"minstens %(need)s nodig.  Er is niets gewijzigd; maak ruimte vrij of "
-"vergroot de schijf en werk daarna opnieuw bij."
+"minstens %(need)s nodig.  Er is niets gewijzigd; maak ruimte vrij of vergroot"
+" de schijf en werk daarna opnieuw bij."
 
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
@@ -4414,8 +4425,8 @@ msgid ""
 "The server refused this host's certificate because it has expired (%s); "
 "requesting a new certificate now."
 msgstr ""
-"De server heeft het certificaat van deze host geweigerd omdat het is "
-"verlopen (%s); er wordt nu een nieuw certificaat aangevraagd."
+"De server heeft het certificaat van deze host geweigerd omdat het is verlopen"
+" (%s); er wordt nu een nieuw certificaat aangevraagd."
 
 #: src/sysmanage_agent/registration/host_certificate.py:202
 #, python-format
@@ -4567,8 +4578,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "Certificate-based authentication requires manual host approval"
 #~ msgstr ""
-#~ "Certificaat-gebaseerde authenticatie vereist handmatige goedkeuring van "
-#~ "host"
+#~ "Certificaat-gebaseerde authenticatie vereist handmatige goedkeuring van host"
 
 #~ msgid "Please approve this host in the SysManage web interface"
 #~ msgstr "Goedkeuring van deze host in de SysManage-webinterface vereist"
@@ -4586,8 +4596,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Error fetching winget page %d (collected %d packages so far): %s"
 #~ msgstr ""
-#~ "Fout bij ophalen van winget-pagina %d (tot nu toe %d pakketten "
-#~ "verzameld): %s"
+#~ "Fout bij ophalen van winget-pagina %d (tot nu toe %d pakketten verzameld): %s"
 
 #, python-format
 #~ msgid "Error fetching page at skip %d: %s"
@@ -4598,8 +4607,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
 #~ msgstr ""
-#~ "Uitzending %s: vernieuwing van inventaris gevraagd, maar data_collector "
-#~ "mist send_software_inventory_update"
+#~ "Uitzending %s: vernieuwing van inventaris gevraagd, maar data_collector mist "
+#~ "send_software_inventory_update"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -4628,8 +4637,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Message %s failed (attempt %d/%d), scheduled for retry in %d seconds"
 #~ msgstr ""
-#~ "Bericht %s mislukt (poging %d/%d), ingepland voor herhaalde poging over "
-#~ "%d seconden"
+#~ "Bericht %s mislukt (poging %d/%d), ingepland voor herhaalde poging over %d "
+#~ "seconden"
 
 #, python-format
 #~ msgid "Cleaned up %d old messages"
@@ -4638,8 +4647,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 # Message Queue Recovery
 #, python-format
 #~ msgid "Recovered stuck message %s (type: %s), will retry"
-#~ msgstr ""
-#~ "Vastgelopen bericht %s (type: %s) hersteld, wordt opnieuw geprobeerd"
+#~ msgstr "Vastgelopen bericht %s (type: %s) hersteld, wordt opnieuw geprobeerd"
 
 #, python-format
 #~ msgid "Recovered %d stuck messages"
@@ -4733,10 +4741,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Chocolatey-catalogus wordt opgehaald via community-repository-API"
 
 #, python-format
-#~ msgid ""
-#~ "Successfully collected %d packages from Chocolatey community repository"
-#~ msgstr ""
-#~ "%d pakketten succesvol verzameld uit Chocolatey community-repository"
+#~ msgid "Successfully collected %d packages from Chocolatey community repository"
+#~ msgstr "%d pakketten succesvol verzameld uit Chocolatey community-repository"
 
 #, python-format
 #~ msgid "Process snapshot truncated from %d to %d (cap)"
@@ -4755,8 +4761,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Gevonden pakket: %s v%s (%s)"
 
 #, python-format
-#~ msgid ""
-#~ "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "Dubbele rol overslaan: %s met dienst %s (hebben al pakket %s)"
 
 #, python-format
@@ -4815,8 +4820,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ "Update detection completed: %d updates found (%d security, %d system, %d "
 #~ "application)"
 #~ msgstr ""
-#~ "Updatedetectie voltooid: %d updates gevonden (%d beveiliging, %d systeem, "
-#~ "%d toepassing)"
+#~ "Updatedetectie voltooid: %d updates gevonden (%d beveiliging, %d systeem, %d "
+#~ "toepassing)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -4915,8 +4920,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Updating .wslconfig to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ "Bijwerken van .wslconfig om automatische afsluiting van WSL te voorkomen "
-#~ "op %s"
+#~ "Bijwerken van .wslconfig om automatische afsluiting van WSL te voorkomen op "
+#~ "%s"
 
 #~ msgid ".wslconfig saved successfully"
 #~ msgstr ".wslconfig succesvol opgeslagen"
@@ -4926,8 +4931,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "WSL shutdown complete, new settings will apply on next start"
 #~ msgstr ""
-#~ "WSL afsluiten voltooid, nieuwe instellingen zullen van toepassing zijn "
-#~ "bij de volgende opstart"
+#~ "WSL afsluiten voltooid, nieuwe instellingen zullen van toepassing zijn bij de"
+#~ " volgende opstart"
 
 #~ msgid "Starting WSL keep-alive processes"
 #~ msgstr "Start WSL keep-alive processen"
@@ -4977,16 +4982,14 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Found and sent %d certificates during initial collection"
-#~ msgstr ""
-#~ "Tijdens de initiële verzameling %d certificaten gevonden en verzonden"
+#~ msgstr "Tijdens de initiële verzameling %d certificaten gevonden en verzonden"
 
 #~ msgid "No certificates found during initial collection"
 #~ msgstr "Geen certificaten gevonden op het systeem"
 
 #, python-format
 #~ msgid "Found and sent %d server roles during initial collection"
-#~ msgstr ""
-#~ "Tijdens de initiële verzameling %d serverrollen gevonden en verzonden"
+#~ msgstr "Tijdens de initiële verzameling %d serverrollen gevonden en verzonden"
 
 #~ msgid "No server roles found during initial collection"
 #~ msgstr "Tijdens initiële verzameling geen serverrollen gevonden"
@@ -5016,19 +5019,18 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Sent batch with %d packages from %s (batch %s, packages %d-%d)"
-#~ msgstr ""
-#~ "Batch met %d pakketten vanaf %s verzonden (batch %s, pakketten %d-%d)"
+#~ msgstr "Batch met %d pakketten vanaf %s verzonden (batch %s, pakketten %d-%d)"
 
 #, python-format
 #~ msgid "Completed packages batch %s"
 #~ msgstr "Voltooide pakketbatch %s"
 
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates "
-#~ "may not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates may "
+#~ "not be accessible"
 #~ msgstr ""
-#~ "Certificaatverzameling wordt uitgevoerd in modus zonder privileges - "
-#~ "sommige certificaten zijn mogelijk niet toegankelijk"
+#~ "Certificaatverzameling wordt uitgevoerd in modus zonder privileges - sommige "
+#~ "certificaten zijn mogelijk niet toegankelijk"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "Verzamelen van SSL-certificaten uit systeem"
@@ -5062,8 +5064,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Ongeldige foutbericht [%s] genegeerd van %s (registratie om %s)"
 
 #~ msgid "Stored host_id cleared from database"
-#~ msgstr ""
-#~ "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
+#~ msgstr "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
 
 #~ msgid "Disconnecting to trigger re-registration..."
 #~ msgstr "Verbinding verbreken om herregistratie te triggeren..."
@@ -5086,8 +5087,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "Creating queue processing task from queue_outbound_message"
 #~ msgstr ""
-#~ "Taak voor het verwerken van berichten aanmaken vanaf "
-#~ "queue_outbound_message"
+#~ "Taak voor het verwerken van berichten aanmaken vanaf queue_outbound_message"
 
 #, python-format
 #~ msgid "Task created from queue_outbound_message: %s"
@@ -5129,8 +5129,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgid "Recovered %d stuck messages on connection establishment"
 #~ msgstr "%d vastgelopen berichten hersteld"
 
-#~ msgid ""
-#~ "Creating outbound queue processing task from on_connection_established"
+#~ msgid "Creating outbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Taak voor het verwerken van uitgaande berichten aanmaken vanaf "
 #~ "on_connection_established"
@@ -5142,8 +5141,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgid "Outbound queue processor already running, not starting another"
 #~ msgstr "Uitgaande wachtrijverwerker is al actief, start geen nieuwe"
 
-#~ msgid ""
-#~ "Creating inbound queue processing task from on_connection_established"
+#~ msgid "Creating inbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Taak voor het verwerken van binnenkomende berichten aanmaken vanaf "
 #~ "on_connection_established"
@@ -5309,8 +5307,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr ""
 #~ "Verzamelen van Windows System Event Log (dit kan 10-30 seconden duren)..."
 
-#~ msgid ""
-#~ "Collecting Windows Security Event Log (may require admin privileges)..."
+#~ msgid "Collecting Windows Security Event Log (may require admin privileges)..."
 #~ msgstr ""
 #~ "Verzamelen van Windows Security Event Log (kan adminrechten vereisen)..."
 
@@ -5340,8 +5337,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Synced custom metrics: %d active, %d skipped (invalid)"
 #~ msgstr ""
-#~ "Aangepaste metrieken gesynchroniseerd: %d actief, %d overgeslagen "
-#~ "(ongeldig)"
+#~ "Aangepaste metrieken gesynchroniseerd: %d actief, %d overgeslagen (ongeldig)"
 
 #, python-format
 #~ msgid "Loaded %d persisted custom metric(s) at startup"
@@ -5358,8 +5354,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Removing GPG key %s (fingerprint %s) for target=%s, has_private=%s"
 #~ msgstr ""
-#~ "GPG-sleutel %s (vingerafdruk %s) verwijderen voor target=%s, "
-#~ "has_private=%s"
+#~ "GPG-sleutel %s (vingerafdruk %s) verwijderen voor target=%s, has_private=%s"
 
 #~ msgid "NAT rules already configured in before.rules"
 #~ msgstr "NAT-regels zijn al geconfigureerd in before.rules"
@@ -5384,18 +5379,15 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Installing package %s (installation_id: %s, requested_by: %s)"
-#~ msgstr ""
-#~ "Pakket %s wordt geïnstalleerd (installation_id: %s, requested_by: %s)"
+#~ msgstr "Pakket %s wordt geïnstalleerd (installation_id: %s, requested_by: %s)"
 
 #, python-format
 #~ msgid "Installing %d packages for request %s (requested_by: %s)"
-#~ msgstr ""
-#~ "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
+#~ msgstr "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
 
 #, python-format
 #~ msgid "Uninstalling %d packages for request %s (requested_by: %s)"
-#~ msgstr ""
-#~ "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
+#~ msgstr "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
 
 #, python-format
 #~ msgid "Installing packages with apt-get: %s"
@@ -5627,8 +5619,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "libvirt-pakketten succesvol geïnstalleerd"
 
 #~ msgid "No valid certificates found, checking host approval status..."
-#~ msgstr ""
-#~ "Geen geldige certificaten gevonden, hostgoedkeuistatus controleren..."
+#~ msgstr "Geen geldige certificaten gevonden, hostgoedkeuistatus controleren..."
 
 #, python-format
 #~ msgid "Retrieved server fingerprint for validation: %s"
@@ -5651,11 +5642,10 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Inschrijving ontvangen maar goedkeuring nog niet afgerond"
 
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come "
-#~ "separately"
+#~ "Registration success but no host_id provided - approval may come separately"
 #~ msgstr ""
-#~ "Inschrijving succesvol maar geen host_id verstrekt - goedkeuring kan "
-#~ "apart komen"
+#~ "Inschrijving succesvol maar geen host_id verstrekt - goedkeuring kan apart "
+#~ "komen"
 
 #, python-format
 #~ msgid "Received host approval notification: host_id=%s, status=%s"
@@ -5666,23 +5656,20 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Host-goedkeuringsinformatie succesvol opgeslagen. Host ID: %s"
 
 #~ msgid "Queued system_info after approval to update backend connection"
-#~ msgstr ""
-#~ "Systeeminfo na goedkeuring van update naar backendverbinding verzenden"
+#~ msgstr "Systeeminfo na goedkeuring van update naar backendverbinding verzenden"
 
 #, python-format
 #~ msgid "Deleted %d old host approval record(s) before storing new approval"
 #~ msgstr ""
-#~ "%d oude host-goedkeuringsrecord(s) verwijderd voordat nieuwe goedkeuring "
-#~ "is opgeslagen"
+#~ "%d oude host-goedkeuringsrecord(s) verwijderd voordat nieuwe goedkeuring is "
+#~ "opgeslagen"
 
 #, python-format
 #~ msgid "Host approval record stored in database: host_id=%s, status=%s"
-#~ msgstr ""
-#~ "Host-goedkeuringsrecord opgeslagen in database: host_id=%s, status=%s"
+#~ msgstr "Host-goedkeuringsrecord opgeslagen in database: host_id=%s, status=%s"
 
 #~ msgid "Host approval records and related data cleared from database"
-#~ msgstr ""
-#~ "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
+#~ msgstr "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
 
 #~ msgid "Corrupt database entries cleaned up"
 #~ msgstr "Gestoorde databaseteksten zijn opgeruimd"
@@ -5698,11 +5685,11 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "WSL is beschikbaar maar niet volledig ingeschakeld"
 
 #~ msgid ""
-#~ "Server reports host is not registered. Clearing stored host_id and "
-#~ "triggering re-registration..."
+#~ "Server reports host is not registered. Clearing stored host_id and triggering"
+#~ " re-registration..."
 #~ msgstr ""
-#~ "Server meldt dat de host niet geregistreerd is. Opgehaalde host_id wissen "
-#~ "en hernieuwde registratie activeren..."
+#~ "Server meldt dat de host niet geregistreerd is. Opgehaalde host_id wissen en "
+#~ "hernieuwde registratie activeren..."
 
 #, python-format
 #~ msgid "[BANNER] %s"
@@ -5750,8 +5737,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Automatische migratie is ingeschakeld"
 
 #~ msgid "Auto-migration is disabled, skipping migrations"
-#~ msgstr ""
-#~ "Automatische migratie is uitgeschakeld, migraties worden overgeslagen"
+#~ msgstr "Automatische migratie is uitgeschakeld, migraties worden overgeslagen"
 
 #, python-format
 #~ msgid "Enqueued message: id=%s, type=%s, direction=%s, priority=%s"
@@ -5813,8 +5799,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
-#~ "%s, licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s, "
+#~ "licensed: %s)"
 #~ msgstr ""
 #~ "Microsoft Defender for Endpoint gedetecteerd op macOS (versie: %s, "
 #~ "ingeschakeld: %s, gelicentieerd: %s)"
@@ -5841,8 +5827,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "PowerShell not found (not on Windows or PowerShell not installed)"
 #~ msgstr ""
-#~ "PowerShell niet gevonden (niet op Windows of PowerShell niet "
-#~ "geïnstalleerd)"
+#~ "PowerShell niet gevonden (niet op Windows of PowerShell niet geïnstalleerd)"
 
 #, python-format
 #~ msgid "Applying OpenBSD upgrade: %s"
@@ -5873,8 +5858,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Huidige OpenBSD-versie: %s"
 
 #~ msgid "Fetching https://www.openbsd.org/ to check for updates"
-#~ msgstr ""
-#~ "https://www.openbsd.org/ wordt opgehaald om te controleren op updates"
+#~ msgstr "https://www.openbsd.org/ wordt opgehaald om te controleren op updates"
 
 #, python-format
 #~ msgid "OpenBSD upgrade available: %s -> %s"
@@ -5909,8 +5893,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Chocolatey command result: returncode=%d, stdout='%s', stderr='%s'"
-#~ msgstr ""
-#~ "Chocolatey-opdrachtresultaat: returncode=%d, stdout='%s', stderr='%s'"
+#~ msgstr "Chocolatey-opdrachtresultaat: returncode=%d, stdout='%s', stderr='%s'"
 
 #, python-format
 #~ msgid "Windows Update command result: returncode=%d, output='%s'"
@@ -6093,8 +6076,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ "OpenBSD autoinstall in progress. The VM will automatically install and "
 #~ "reboot. This may take 10-15 minutes."
 #~ msgstr ""
-#~ "OpenBSD autoinstall bezig. De VM wordt automatisch geïnstalleerd en "
-#~ "opnieuw opgestart. Dit kan 10-15 minuten duren."
+#~ "OpenBSD autoinstall bezig. De VM wordt automatisch geïnstalleerd en opnieuw "
+#~ "opgestart. Dit kan 10-15 minuten duren."
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
 #~ msgstr "Autoinstall HTTP-verzoek: %s van %s"

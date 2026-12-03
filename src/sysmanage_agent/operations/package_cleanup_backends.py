@@ -42,7 +42,8 @@ _RPM_KERNEL = ("kernel", "kernel-core", "kernel-modules", "kernel-modules-core",
                "kernel-devel-matched", "kernel-default", "kernel-default-devel",
                "kernel-default-extra", "kernel-default-optional", "kernel-longterm",
                "kernel-longterm-devel")  # fmt: skip
-_BSD_VERSION = re.compile(r"-[0-9][^-]*$")
+PKG_DELETE = "/usr/sbin/pkg_delete"
+_BSD_VERSION = re.compile(r"-\d[^-]*$", re.ASCII)
 
 
 def base_name(name: str) -> str:
@@ -84,7 +85,9 @@ class Backend:
     async def unneeded(self) -> List[str]:
         raise NotImplementedError
 
-    async def kernel_packages(self) -> List[str]:
+    async def kernel_packages(  # NOSONAR - async required by caller interface
+        self,
+    ) -> List[str]:
         return []
 
     async def simulate(self, names: List[str]) -> Tuple[Optional[List[str]], str]:
@@ -248,14 +251,14 @@ class NetBsd(Backend):
     async def simulate(self, names: List[str]) -> Tuple[Optional[List[str]], str]:
         # pkg_delete refuses a package something still needs: that refusal is
         # the check (it removes exactly what it is given, never more).
-        code, out = await self.run(elevated(["/usr/sbin/pkg_delete", "-n"] + names,
+        code, out = await self.run(elevated([PKG_DELETE, "-n"] + names,
                                             self.system))  # fmt: skip
         if code != 0:
             return None, out.strip()[-2000:]
         return list(names), ""
 
     def remove_argv(self, names: List[str]) -> List[str]:
-        return elevated(["/usr/sbin/pkg_delete"] + names, self.system)
+        return elevated([PKG_DELETE] + names, self.system)
 
 
 class OpenBsd(Backend):
@@ -273,14 +276,14 @@ class OpenBsd(Backend):
         return [n for n in leaves.split() if n not in kept]
 
     async def simulate(self, names: List[str]) -> Tuple[Optional[List[str]], str]:
-        code, out = await self.run(elevated(["/usr/sbin/pkg_delete", "-n"] + names,
+        code, out = await self.run(elevated([PKG_DELETE, "-n"] + names,
                                             self.system))  # fmt: skip
         if code != 0:
             return None, out.strip()[-2000:]
         return list(names), ""
 
     def remove_argv(self, names: List[str]) -> List[str]:
-        return elevated(["/usr/sbin/pkg_delete"] + names, self.system)
+        return elevated([PKG_DELETE] + names, self.system)
 
 
 def _brew_owner() -> Optional[str]:

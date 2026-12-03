@@ -63,25 +63,29 @@ def _result(required, method=None, devices=None, note=None) -> Dict[str, Any]:
     return out
 
 
+def _asks_at_boot(line: str) -> Optional[str]:
+    """The device of one crypttab line that asks for a passphrase at boot,
+    else None."""
+    fields = line.split("#", 1)[0].split()
+    if len(fields) < 2:
+        return None
+    keyfile = fields[2] if len(fields) > 2 else ""
+    options = fields[3].split(",") if len(fields) > 3 else []
+    if "noauto" in options:
+        return None
+    if keyfile.lower() not in _NO_KEY:
+        return None  # a key file opens it
+    if any(opt.startswith(_AUTO_UNLOCK) for opt in options):
+        return None
+    return fields[0]
+
+
 def linux(read: Callable = _read, exists: Callable = os.path.exists) -> Dict[str, Any]:
     """LUKS (or plain dm-crypt) volumes that ask for a passphrase at boot."""
     text = read("/etc/crypttab")
     if text is None:
         return _result(False)  # no crypttab: nothing is unlocked at boot
-    devices = []
-    for line in text.splitlines():
-        fields = line.split("#", 1)[0].split()
-        if len(fields) < 2:
-            continue
-        keyfile = fields[2] if len(fields) > 2 else ""
-        options = fields[3].split(",") if len(fields) > 3 else []
-        if "noauto" in options:
-            continue
-        if keyfile.lower() not in _NO_KEY:
-            continue  # a key file opens it
-        if any(opt.startswith(_AUTO_UNLOCK) for opt in options):
-            continue
-        devices.append(fields[0])
+    devices = [dev for dev in map(_asks_at_boot, text.splitlines()) if dev]
     if not devices:
         return _result(False)
     clevis = exists("/usr/bin/clevis")
@@ -116,6 +120,33 @@ def windows(run: Callable = _run) -> Dict[str, Any]:
     return _result(asks, "bitlocker" if asks else None, [drive] if asks else [])
 
 
+# ``name = "YES"`` in loader.conf: the name is a whole word, matched from
+# its start (``\b``) so a long run of word characters is tried once.
+_LOADER_YES = re.compile(r"\b(\w+)\s*=\s*\"?YES", re.I)
+
+
+def _flags_of(block: str) -> Optional[str]:
+    """What follows ``Flags:`` (and any whitespace) at the start of a line,
+    to the end of that line; None without one."""
+    found = re.search(r"^Flags:", block, re.M)
+    if not found:
+        return None
+    return block[found.end() :].lstrip().split("\n", 1)[0]
+
+
+def _keyfile_loaded(loader: str) -> bool:
+    """A ``geli_<..>keyfile<..>_load="YES"`` line in loader.conf."""
+    for found in _LOADER_YES.finditer(loader):
+        name = found.group(1).lower()
+        if not name.endswith("_load"):
+            continue
+        head = name[: -len("_load")]
+        start = head.find("geli_")
+        if start >= 0 and "keyfile" in head[start + len("geli_") :]:
+            return True
+    return False
+
+
 def freebsd(run: Callable = _run, read: Callable = _read) -> Dict[str, Any]:
     out = run(["/sbin/geli", "list"])
     if out is None:
@@ -124,13 +155,11 @@ def freebsd(run: Callable = _run, read: Callable = _read) -> Dict[str, Any]:
     devices = []
     for block in out.split("Geom name: ")[1:]:
         name = block.split()[0]
-        flags = re.search(r"^Flags:\s*(.*)$", block, re.M)
-        if not flags or "BOOT" not in flags.group(1).upper():
+        flags = _flags_of(block)
+        if flags is None or "BOOT" not in flags.upper():
             continue
         provider = name[: -len(".eli")] if name.endswith(".eli") else name
-        if re.search(r"geli_\w*keyfile\w*_load\s*=\s*\"?YES", loader, re.I) and (
-            provider.replace("/", "_") in loader
-        ):
+        if _keyfile_loaded(loader) and provider.replace("/", "_") in loader:
             continue
         devices.append(provider)
     return _result(bool(devices), "geli" if devices else None, devices)

@@ -241,7 +241,9 @@ class KindOperations:
 
     # --- Notes, on a Mac ---------------------------------------------------------------
 
-    async def cloud_notes_export(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+    async def cloud_notes_export(  # NOSONAR - async required by caller interface
+        self, parameters: Dict[str, Any]
+    ) -> Dict[str, Any]:
         try:
             job = notes.notes_job(parameters)
         except layout.LayoutError as error:

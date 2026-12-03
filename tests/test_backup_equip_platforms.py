@@ -328,7 +328,7 @@ def test_openbsds_doas_admits_pkg_add_by_its_absolute_path():
          [["apk", "update"], ["apk", "add", "restate"], ["apk", "add", "nfs-utils"]]),
         ("FreeBSD", None, "15.0-RELEASE", "amd64",
          [["pkg", "install", "-y", "restate", "restate-proxy"]]),
-        ("OpenBSD", None, "8.0", "amd64", [["pkg_add", "restate"]]),
+        ("OpenBSD", None, "8.0", "amd64", [["/usr/sbin/pkg_add", "restate"]]),
     ],
     ids=["ubuntu", "fedora", "debian", "alpine", "freebsd", "openbsd"],
 )  # fmt: skip
@@ -337,6 +337,8 @@ def test_an_air_gapped_site_installs_from_its_own_repositories(
 ):
     result = host.go(system, info, machine=machine, release_text=release_text,
                      proxy=True, local=True)  # fmt: skip
+    # FreeBSD restarts a running proxy after the install (none runs here).
+    assert result.pop("proxy_restart", None) is None
     assert result == {"success": True, "installed": "local"}
     assert [_bare(a) for a in host.ran] == expected
     assert not host.fetched  # no PPA, COPR or GitHub: nothing from the internet
@@ -394,3 +396,42 @@ def test_an_air_gapped_mac_says_there_is_no_local_package(host, monkeypatch):
     result = host.go("Darwin", local=True)
     assert result["success"] is False and result["reason"] == "no_local_package"
     assert not host.ran and not host.fetched
+
+
+@pytest.mark.parametrize(
+    "system,info,release_text,machine,expected",
+    [
+        ("Linux", {"ID": "alpine", "VERSION_ID": "3.23.0"}, None, "x86_64",
+         [["apk", "update"], ["apk", "add", "-u", "restate"]]),
+        ("OpenBSD", None, "8.0", "amd64", [["/usr/sbin/pkg_add", "-u", "restate"]]),
+        ("Linux", {"ID": "ubuntu", "VERSION_ID": "26.04"}, None, "x86_64",
+         [["apt-get", "update"], ["apt-get", "install", "-y", "restate"]]),
+    ],
+    ids=["alpine", "openbsd", "ubuntu"],
+)  # fmt: skip
+def test_repair_or_upgrade_asks_the_site_repository_to_upgrade(
+    host, system, info, release_text, machine, expected
+):
+    """apk and OpenBSD's pkg_add leave an installed package alone unless told
+    to upgrade; apt (and dnf, zypper, pkg, pkgin) install the newest anyway."""
+    result = host.go(system, info, machine=machine, release_text=release_text,
+                     local=True, upgrade=True)  # fmt: skip
+    assert result["success"] is True
+    assert [_bare(a) for a in host.ran][: len(expected)] == expected
+
+
+def test_the_bsd_release_packages_update_an_installed_restate():
+    assert release.install_steps(release.OPENBSD, ["/p"], upgrade=True)[0] == [
+        "/usr/sbin/pkg_add", "-u", "-D", "unsigned", "/p",
+    ]  # fmt: skip
+    assert release.install_steps(release.NETBSD, ["/p"], upgrade=True)[0] == [
+        "/usr/sbin/pkg_add", "-U", "/p",
+    ]  # fmt: skip
+    assert release.install_steps(release.NETBSD, ["/p"])[0] == [
+        "/usr/sbin/pkg_add",
+        "/p",
+    ]
+    # The others install a newer package over the old by themselves.
+    assert release.install_steps(release.FREEBSD, ["/p"], upgrade=True) == (
+        release.install_steps(release.FREEBSD, ["/p"])
+    )

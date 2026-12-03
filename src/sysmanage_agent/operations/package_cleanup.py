@@ -53,7 +53,7 @@ _SIM_LINE = re.compile(r"^(?:Remv|Purg) (\S+)")
 # Runs of version characters, in which the "major.minor.patch-abi" a kernel
 # package carries in its name is looked for (one character class, so the
 # scan stays linear; the shape is checked in plain code, _abi_at).
-_VERSION_RUN = re.compile(r"[0-9][0-9.-]*")
+_VERSION_RUN = re.compile(r"\d[\d.-]*", re.ASCII)
 TIMEOUT = 1800
 
 
@@ -114,6 +114,22 @@ def protected_abis(releases: Iterable[str]) -> Set[str]:
     return {a for a in found if a}
 
 
+def _judge(
+    name: str, autoremove: List[str], keep: Set[str]
+) -> Tuple[bool, Optional[Dict[str, Any]]]:
+    """``(removed?, entry)`` for one candidate; entry None when it is
+    neither removed nor worth saying why it stays."""
+    abi = abi_of(name) if is_kernel_package(name) else None
+    if abi and abi in keep:
+        return False, {"name": name, "kernel": abi, "reason": "protected"}
+    if not abi and backends.agent_needs(name):  # sudo, python3-*, ...
+        return False, {"name": name, "kernel": None, "reason": "agent_needs"}
+    if abi or name in autoremove:
+        return True, {"name": name, "kernel": abi,
+                      "reason": "old_kernel" if abi else "unneeded"}  # fmt: skip
+    return False, None
+
+
 def build_plan(
     autoremove: List[str],
     installed: List[str],
@@ -122,22 +138,12 @@ def build_plan(
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """``(remove, kept)``: what goes, and each kernel package kept and why
     (a ``policy`` keeps more: ``never_remove``, ``orphans_off``)."""
-    remove, kept, seen = [], [], set()
+    remove, kept = [], []
     candidates = list(autoremove) + [n for n in installed if is_kernel_package(n)]
-    for name in candidates:
-        if name in seen:
-            continue
-        seen.add(name)
-        abi = abi_of(name) if is_kernel_package(name) else None
-        if abi and abi in keep:
-            kept.append({"name": name, "kernel": abi, "reason": "protected"})
-            continue
-        if not abi and backends.agent_needs(name):  # sudo, python3-*, ...
-            kept.append({"name": name, "kernel": None, "reason": "agent_needs"})
-            continue
-        if abi or name in autoremove:
-            remove.append({"name": name, "kernel": abi,
-                           "reason": "old_kernel" if abi else "unneeded"})  # fmt: skip
+    for name in dict.fromkeys(candidates):  # each once, in order
+        goes, entry = _judge(name, autoremove, keep)
+        if entry is not None:
+            (remove if goes else kept).append(entry)
     remove, by_policy = policies.split_by_policy(remove, policy)
     return remove, kept + by_policy
 

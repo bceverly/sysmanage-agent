@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-02 12:49-0500\n"
+"POT-Creation-Date: 2026-12-03 07:10-0500\n"
 "Language: ru\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -204,8 +204,8 @@ msgid ""
 "server has signed the new certificate."
 msgstr ""
 "Сервер предъявил TLS-сертификат, который этот агент не закреплял (SPKI "
-"SHA-256 %s). Подключение отклонено. Агент проверяет, подписал ли сервер "
-"новый сертификат."
+"SHA-256 %s). Подключение отклонено. Агент проверяет, подписал ли сервер новый"
+" сертификат."
 
 #: src/security/server_pinning.py:145 src/security/server_pinning.py:153
 msgid "The server identity statement has no valid expiry"
@@ -300,8 +300,8 @@ msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
 "is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
-"restate остановился (код выхода %(code)s), не записав результат, и его "
-"журнал %(log)s пуст: его остановили или машину перезапустили во время работы"
+"restate остановился (код выхода %(code)s), не записав результат, и его журнал"
+" %(log)s пуст: его остановили или машину перезапустили во время работы"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:307
 #, python-format
@@ -531,8 +531,8 @@ msgstr ""
 msgid ""
 "%(path)s already holds files but is not its own btrfs subvolume, and "
 "preparing never moves backups. Either 1) rename it (for example to "
-"%(path)s.old), prepare again, and copy its contents into the new subvolume "
-"as root; or 2) remove it if those backups are no longer needed."
+"%(path)s.old), prepare again, and copy its contents into the new subvolume as"
+" root; or 2) remove it if those backups are no longer needed."
 msgstr ""
 "%(path)s уже содержит файлы, но не является отдельным подтомом btrfs, а "
 "подготовка никогда не перемещает резервные копии. Либо 1) переименуйте его "
@@ -568,8 +568,8 @@ msgstr "Подготовка хранилища не поддерживаетс�
 #, python-format
 msgid ""
 "The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
-"dataset would not land at the repository. Create a dataset mounted there "
-"(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
+"dataset would not land at the repository. Create a dataset mounted there (zfs"
+" create -o mountpoint=%(path)s POOL/NAME), then prepare again."
 msgstr ""
 "По пути хранения %(path)s не смонтирован набор данных ZFS, поэтому дочерний "
 "набор данных не окажется на месте репозитория. Создайте набор данных, "
@@ -648,8 +648,8 @@ msgid ""
 "Not safe to reboot: %s is only partly installed, so the host may not boot. "
 "Repair the package manager first."
 msgstr ""
-"Не безопасно перезагружать: %s установлен только частично, поэтому хост "
-"может не загрузиться. Сначала исправьте менеджер пакетов."
+"Не безопасно перезагружать: %s установлен только частично, поэтому хост может"
+" не загрузиться. Сначала исправьте менеджер пакетов."
 
 #: src/sysmanage_agent/collection/boot_safety.py:168
 #, python-format
@@ -657,8 +657,8 @@ msgid ""
 "Not safe to reboot: kernel %s has no initramfs, so the host may not boot. "
 "Repair the package manager first."
 msgstr ""
-"Не безопасно перезагружать: ядро %s не имеет initramfs, поэтому хост может "
-"не загрузиться. Сначала исправьте менеджер пакетов."
+"Не безопасно перезагружать: ядро %s не имеет initramfs, поэтому хост может не"
+" загрузиться. Сначала исправьте менеджер пакетов."
 
 #: src/sysmanage_agent/collection/boot_safety.py:199
 #, python-format
@@ -675,7 +675,7 @@ msgid "Unsupported platform for certificate collection: %s"
 msgstr "Неподдерживаемая платформа для сборки сертификатов: %s"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:62
-#: src/sysmanage_agent/communication/data_collector.py:550
+#: src/sysmanage_agent/communication/data_collector.py:554
 #, python-format
 msgid "Error collecting certificates: %s"
 msgstr "Ошибка сбора сертификатов: %s"
@@ -722,60 +722,61 @@ msgstr "Тайм-аут при извлечении информации о се
 msgid "OpenSSL/LibreSSL not found, skipping certificate: %s"
 msgstr "OpenSSL/LibreSSL не найден, сертификат пропущен: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:52
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:106
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:112
 #, python-format
 msgid "Error detecting commercial antivirus: %s"
 msgstr "Ошибка обнаружения коммерческого антивируса: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:103
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:163
 #, python-format
 msgid "Failed to get Microsoft Defender status: %s"
 msgstr "Не удалось получить статус Microsoft Defender: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:165
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:231
 #, python-format
 msgid "Failed to parse Microsoft Defender status JSON: %s"
 msgstr "Не удалось распарсить JSON статуса Microsoft Defender: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:169
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:235
 msgid "Timeout while querying Microsoft Defender status"
 msgstr "Тайм-аут при запросе статуса Microsoft Defender"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:173
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:239
 #, python-format
 msgid "Error detecting Microsoft Defender: %s"
 msgstr "Ошибка обнаружения Microsoft Defender: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:209
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:275
 #, python-format
 msgid "Could not parse datetime string: %s"
 msgstr "Не удалось распарсить строку даты и времени: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:215
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:281
 #, python-format
 msgid "Error parsing datetime %s: %s"
 msgstr "Ошибка разбора datetime %s: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:279
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:346
 #, python-format
 msgid "Failed to get Microsoft Defender health status: %s"
 msgstr "Не удалось получить статус здоровья Microsoft Defender: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:333
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:408
 msgid "Timeout while querying Microsoft Defender status on macOS"
 msgstr "Тайм-аут при запросе статуса Microsoft Defender на macOS"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:338
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:413
 #, python-format
 msgid "Error detecting Microsoft Defender on macOS: %s"
 msgstr "Ошибка обнаружения Microsoft Defender на macOS: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:378
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:453
 #, python-format
 msgid "Could not parse macOS datetime string: %s"
 msgstr "Не удалось распарсить строку даты и времени macOS: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:384
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:459
 #, python-format
 msgid "Error parsing macOS datetime %s: %s"
 msgstr "Ошибка разбора datetime macOS %s: %s"
@@ -1497,7 +1498,7 @@ msgstr "Не удалось собрать пакеты winget: %s"
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
 #: src/sysmanage_agent/collection/update_detection_linux.py:333
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:188
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:218
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "Не удалось применить обновления %s: %s"
@@ -1677,12 +1678,21 @@ msgstr "обновление macOS истекло после 2 часов"
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "Не удалось обнаружить обновление версии macOS: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:93
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
+msgid ""
+"This Mac needs a volume owner's password to install macOS updates. Install it"
+" from System Settings > General > Software Update on the Mac."
+msgstr ""
+"Этому Mac нужен пароль владельца тома, чтобы устанавливать обновления macOS. "
+"Установите обновление на самом Mac: Системные настройки > Основные > "
+"Обновление ПО."
+
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
 #, python-format
 msgid "Failed to detect App Store updates: %s"
 msgstr "Не удалось обнаружить обновления App Store: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:128
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:158
 msgid "Software Update no longer lists this update."
 msgstr ""
 "Плагин «Обновление программного обеспечения» больше не отображает этот "
@@ -1932,7 +1942,7 @@ msgstr "Не удалось отправить данные дочерних х�
 
 #: src/sysmanage_agent/communication/child_host_collector.py:477
 #: src/sysmanage_agent/communication/child_host_reporter.py:388
-#: src/sysmanage_agent/communication/data_collector.py:425
+#: src/sysmanage_agent/communication/data_collector.py:429
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "Ошибка сбора/отправки данных дочерних хостов: %s"
@@ -2074,57 +2084,63 @@ msgid "Error collecting/sending antivirus status: %s"
 msgstr "Ошибка сбора/отправки статуса антивируса: %s"
 
 #: src/sysmanage_agent/communication/data_collector.py:396
+#: src/sysmanage_agent/operations/system_control.py:193
+#, python-format
+msgid "Failed to collect/send commercial antivirus status: %s"
+msgstr "Не удалось собрать/отправить коммерческий статус антивируса: %s"
+
+#: src/sysmanage_agent/communication/data_collector.py:400
 #, python-format
 msgid "Error collecting/sending firewall status: %s"
 msgstr "Ошибка сбора/отправки статуса брандмауэра: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:400
+#: src/sysmanage_agent/communication/data_collector.py:404
 #, python-format
 msgid "Error collecting/sending Graylog status: %s"
 msgstr "Ошибка сбора/отправки статуса Graylog: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:402
+#: src/sysmanage_agent/communication/data_collector.py:406
 #, python-format
 msgid "Error collecting/sending process data: %s"
 msgstr "Ошибка при сборе/отправке данных о процессах: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:405
+#: src/sysmanage_agent/communication/data_collector.py:409
 #, python-format
 msgid "Error collecting/sending host metrics: %s"
 msgstr "Ошибка при сборе или отправке метрик хоста: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:409
+#: src/sysmanage_agent/communication/data_collector.py:413
 #, python-format
 msgid "Error collecting/sending clock status: %s"
 msgstr "Ошибка при сборе/отправке статуса часов: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:413
-#: src/sysmanage_agent/communication/data_collector_senders.py:474
+#: src/sysmanage_agent/communication/data_collector.py:417
+#: src/sysmanage_agent/communication/data_collector_senders.py:495
 #, python-format
 msgid "Error collecting/sending hardware health: %s"
 msgstr "Ошибка при сборе/отправке состояния оборудования: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:417
+#: src/sysmanage_agent/communication/data_collector.py:421
 #, python-format
 msgid "Error collecting/sending package manager health: %s"
 msgstr "Ошибка при сборе/отправке данных о состоянии менеджера пакетов: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:421
+#: src/sysmanage_agent/communication/data_collector.py:425
 #, python-format
 msgid "Error collecting/sending compliance evidence: %s"
 msgstr "Ошибка при сборе/отправке данных о соответствии: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:461
+#: src/sysmanage_agent/communication/data_collector.py:465
 #, python-format
 msgid "Data collector error: %s"
 msgstr "Ошибка сборщика данных: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:489
+#: src/sysmanage_agent/communication/data_collector.py:493
 #, python-format
 msgid "Initial data collection error: %s"
 msgstr "Ошибка сбора начальных данных: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:596
+#: src/sysmanage_agent/communication/data_collector.py:600
 #, python-format
 msgid "Error collecting roles: %s"
 msgstr "Ошибка сбора ролей: %s"
@@ -2199,56 +2215,56 @@ msgid "Cannot send firewall status data: no host approval"
 msgstr ""
 "Не удалось отправить данные статуса брандмауэра: отсутствует одобрение хоста"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:351
+#: src/sysmanage_agent/communication/data_collector_senders.py:372
 msgid "Failed to send Graylog status data"
 msgstr "Не удалось отправить данные статуса Graylog"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:353
+#: src/sysmanage_agent/communication/data_collector_senders.py:374
 msgid "Cannot send Graylog status data: no host approval"
 msgstr ""
 "Не удалось отправить данные статуса Graylog: отсутствует одобрение хоста"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:361
+#: src/sysmanage_agent/communication/data_collector_senders.py:382
 msgid "Cannot send process data: no host approval"
 msgstr "Невозможно отправить данные о процессах: узел не одобрен"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:391
+#: src/sysmanage_agent/communication/data_collector_senders.py:412
 msgid "Failed to send process status data"
 msgstr "Не удалось отправить данные о состоянии процессов"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:402
+#: src/sysmanage_agent/communication/data_collector_senders.py:423
 msgid "Cannot send host metrics: no host approval"
 msgstr "Не удалось отправить метрики хоста: хост не одобрен"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:414
+#: src/sysmanage_agent/communication/data_collector_senders.py:435
 msgid "Failed to send host metrics"
 msgstr "Не удалось отправить метрики хоста"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:427
+#: src/sysmanage_agent/communication/data_collector_senders.py:448
 msgid "Cannot send clock status: no host approval"
 msgstr "Не удалось отправить статус часов: отсутствие одобрения хоста"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:434
+#: src/sysmanage_agent/communication/data_collector_senders.py:455
 msgid "Failed to send clock status"
 msgstr "Не удалось отправить статус часов"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:463
+#: src/sysmanage_agent/communication/data_collector_senders.py:484
 msgid "Failed to send package manager health"
 msgstr "Не удалось отправить данные о состоянии менеджера пакетов"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:488
+#: src/sysmanage_agent/communication/data_collector_senders.py:509
 msgid "Cannot send hardware health: no host approval"
 msgstr "Невозможно отправить состояние оборудования: хост не одобрен"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:508
+#: src/sysmanage_agent/communication/data_collector_senders.py:529
 msgid "Failed to send hardware health"
 msgstr "Не удалось отправить состояние оборудования"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:527
+#: src/sysmanage_agent/communication/data_collector_senders.py:548
 msgid "Cannot send compliance evidence: no host approval"
 msgstr "Невозможно отправить данные о соответствии: хост не одобрен"
 
-#: src/sysmanage_agent/communication/data_collector_senders.py:536
+#: src/sysmanage_agent/communication/data_collector_senders.py:557
 msgid "Failed to send compliance evidence"
 msgstr "Не удалось отправить данные о соответствии"
 
@@ -2302,9 +2318,9 @@ msgstr ""
 #: src/sysmanage_agent/communication/http_polling.py:232
 #, python-format
 msgid ""
-"Using HTTP polling instead of a WebSocket: this network refused the "
-"WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
-"Allow WebSocket upgrades to %s to restore immediate delivery."
+"Using HTTP polling instead of a WebSocket: this network refused the WebSocket"
+" upgrade. Commands will arrive with up to a few seconds of delay. Allow "
+"WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
 "Используется HTTP-опрос вместо WebSocket: эта сеть отклонила обновление на "
 "WebSocket. Команды будут приходить с задержкой до нескольких секунд. "
@@ -2345,8 +2361,8 @@ msgstr "Ошибка сервера [%s]: %s"
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr ""
-"Не удалось распарсить метку времени сообщения для проверки устаревших "
-"данных: %s"
+"Не удалось распарсить метку времени сообщения для проверки устаревших данных:"
+" %s"
 
 #: src/sysmanage_agent/communication/message_handler.py:428
 #: src/sysmanage_agent/communication/message_handler.py:799
@@ -2379,8 +2395,8 @@ msgid ""
 msgstr ""
 "Сервер сообщил о ошибке host_not_registered (недействительно %(n)d/%(limit)d "
 "раза) -- переподключаюсь БЕЗ сброса host_id, чтобы сервер мог повторно "
-"определить этот хост из индекса его арендатора; перезарегистрирую только "
-"если ошибка сохранится."
+"определить этот хост из индекса его арендатора; перезарегистрирую только если"
+" ошибка сохранится."
 
 #: src/sysmanage_agent/communication/message_handler.py:514
 #, python-format
@@ -2424,11 +2440,11 @@ msgstr "WEBSOCKET_UNKNOWN_ERROR: Ошибка приемника сообщен�
 
 #: src/sysmanage_agent/communication/message_handler.py:727
 msgid ""
-"Message receiver: websocket cleared by concurrent disconnect; exiting "
-"receive loop to allow reconnect"
+"Message receiver: websocket cleared by concurrent disconnect; exiting receive"
+" loop to allow reconnect"
 msgstr ""
-"Приемник сообщений: websocket очищен параллельным отключением; выход из "
-"цикла приема для возможности повторного подключения"
+"Приемник сообщений: websocket очищен параллельным отключением; выход из цикла"
+" приема для возможности повторного подключения"
 
 #: src/sysmanage_agent/communication/message_handler.py:762
 #, python-format
@@ -2920,8 +2936,8 @@ msgstr ""
 
 #: src/sysmanage_agent/operations/backup_operations.py:603
 msgid ""
-"This host has no NFSv4 client, so it backs up only through restate-proxy; "
-"its target uses NFS."
+"This host has no NFSv4 client, so it backs up only through restate-proxy; its"
+" target uses NFS."
 msgstr ""
 "На этом хосте нет клиента NFSv4, поэтому он создаёт резервные копии только "
 "через restate-proxy; его цель резервного копирования использует NFS."
@@ -3607,13 +3623,13 @@ msgstr "Homebrew уже установлен"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: /"
-"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
-"install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 msgstr ""
-"Установка Homebrew требует ручного вмешательства. Установите с помощью: /bin/"
-"bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/"
-"HEAD/install.sh)\""
+"Установка Homebrew требует ручного вмешательства. Установите с помощью: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -3895,134 +3911,129 @@ msgstr ""
 msgid "This host is a container; its swap is the host machine's."
 msgstr "Этот хост является контейнером; его обмен относится к хост-машине."
 
-#: src/sysmanage_agent/operations/system_control.py:64
+#: src/sysmanage_agent/operations/system_control.py:65
 msgid "No command specified"
 msgstr "Не указано ни одной команды"
 
-#: src/sysmanage_agent/operations/system_control.py:87
+#: src/sysmanage_agent/operations/system_control.py:88
 #, python-format
 msgid "Command timed out after %d seconds: %s"
 msgstr "Превышено время ожидания команды через %d секунд: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:91
+#: src/sysmanage_agent/operations/system_control.py:92
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "Превышено время ожидания команды через %d секунд"
 
-#: src/sysmanage_agent/operations/system_control.py:138
+#: src/sysmanage_agent/operations/system_control.py:139
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "Неподдерживаемый метод FIPS: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:177
+#: src/sysmanage_agent/operations/system_control.py:178
 #, python-format
 msgid "Failed to collect/send antivirus status: %s"
 msgstr "Не удалось собрать/отправить статус антивируса: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:192
-#, python-format
-msgid "Failed to collect/send commercial antivirus status: %s"
-msgstr "Не удалось собрать/отправить коммерческий статус антивируса: %s"
-
-#: src/sysmanage_agent/operations/system_control.py:201
+#: src/sysmanage_agent/operations/system_control.py:202
 #, python-format
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "Не удалось собрать/отправить статус Graylog: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:218
+#: src/sysmanage_agent/operations/system_control.py:219
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "Не удалось обновить систему: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:226
+#: src/sysmanage_agent/operations/system_control.py:227
 msgid "No service name specified"
 msgstr "Имя службы не указано"
 
-#: src/sysmanage_agent/operations/system_control.py:235
+#: src/sysmanage_agent/operations/system_control.py:236
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "Не удалось перезапустить службу %s: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:278
+#: src/sysmanage_agent/operations/system_control.py:279
 msgid "System reboot scheduled in 1 minute"
 msgstr "Перезагрузка системы запланирована через 1 минуту"
 
-#: src/sysmanage_agent/operations/system_control.py:282
+#: src/sysmanage_agent/operations/system_control.py:283
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "Не удалось перезагрузить систему: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:302
+#: src/sysmanage_agent/operations/system_control.py:303
 msgid "System shutdown scheduled in 1 minute"
 msgstr "Выключение системы запланировано через 1 минуту"
 
-#: src/sysmanage_agent/operations/system_control.py:306
+#: src/sysmanage_agent/operations/system_control.py:307
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "Не удалось остановить систему: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:339
+#: src/sysmanage_agent/operations/system_control.py:340
 msgid "dnf-system-upgrade requires a target version"
 msgstr "dnf-system-upgrade требует целевую версию"
 
-#: src/sysmanage_agent/operations/system_control.py:352
+#: src/sysmanage_agent/operations/system_control.py:353
 msgid "freebsd-update requires a target version"
 msgstr "freebsd-update требует целевую версию"
 
-#: src/sysmanage_agent/operations/system_control.py:363
+#: src/sysmanage_agent/operations/system_control.py:364
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "Неизвестный метод обновления выпуска: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:386
+#: src/sysmanage_agent/operations/system_control.py:387
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "Не удалось обновить агент: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:431
+#: src/sysmanage_agent/operations/system_control.py:432
 msgid "The agent restarts now; Flatpak updates it before it starts again"
 msgstr ""
 "Агент перезапускается сейчас; Flatpak обновляет его перед повторным запуском"
 
-#: src/sysmanage_agent/operations/system_control.py:445
+#: src/sysmanage_agent/operations/system_control.py:446
 msgid "Cannot detect Linux distribution"
 msgstr "Не удаётся определить дистрибутив Linux"
 
-#: src/sysmanage_agent/operations/system_control.py:467
+#: src/sysmanage_agent/operations/system_control.py:468
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "Неподдерживаемый дистрибутив Linux: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:477
+#: src/sysmanage_agent/operations/system_control.py:478
 msgid "Agent updated successfully"
 msgstr "Агент успешно обновлён"
 
-#: src/sysmanage_agent/operations/system_control.py:495
+#: src/sysmanage_agent/operations/system_control.py:496
 msgid "This agent runs from a source checkout; update it there"
 msgstr "Этот агент запускается из исходного репозитория; обновите его там"
 
-#: src/sysmanage_agent/operations/system_control.py:510
 #: src/sysmanage_agent/operations/system_control.py:511
+#: src/sysmanage_agent/operations/system_control.py:512
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "Не удалось обновить агент: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:515
+#: src/sysmanage_agent/operations/system_control.py:516
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "Агент уже находится на последней версии (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:522
+#: src/sysmanage_agent/operations/system_control.py:523
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "Обновление агента до %s началось; агент перезапустится после установки"
 
-#: src/sysmanage_agent/operations/system_control.py:549
+#: src/sysmanage_agent/operations/system_control.py:550
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Не удалось отправить статус антивируса: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:600
+#: src/sysmanage_agent/operations/system_control.py:572
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "Не удалось отправить коммерческий статус антивируса: %s"
@@ -4112,8 +4123,8 @@ msgid ""
 "update again."
 msgstr ""
 "Недостаточно места на диске: на %(path)s свободно %(free)s, а этому "
-"обновлению нужно не менее %(need)s.  Ничего не изменено; освободите место "
-"или увеличьте диск и повторите обновление."
+"обновлению нужно не менее %(need)s.  Ничего не изменено; освободите место или"
+" увеличьте диск и повторите обновление."
 
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
@@ -4416,8 +4427,8 @@ msgid ""
 "The server refused this host's certificate because it has expired (%s); "
 "requesting a new certificate now."
 msgstr ""
-"Сервер отклонил сертификат этого хоста, так как срок его действия истёк "
-"(%s); сейчас запрашивается новый сертификат."
+"Сервер отклонил сертификат этого хоста, так как срок его действия истёк (%s);"
+" сейчас запрашивается новый сертификат."
 
 #: src/sysmanage_agent/registration/host_certificate.py:202
 #, python-format
@@ -4594,8 +4605,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
 #~ msgstr ""
-#~ "Рассылка %s: запрос на обновление инвентаря, но data_collector "
-#~ "отсутствует send_software_inventory_update"
+#~ "Рассылка %s: запрос на обновление инвентаря, но data_collector отсутствует "
+#~ "send_software_inventory_update"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -4624,8 +4635,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Message %s failed (attempt %d/%d), scheduled for retry in %d seconds"
 #~ msgstr ""
-#~ "Сообщение %s не удалось (попытка %d/%d), повтор запланирован через %d "
-#~ "секунд"
+#~ "Сообщение %s не удалось (попытка %d/%d), повтор запланирован через %d секунд"
 
 #, python-format
 #~ msgid "Cleaned up %d old messages"
@@ -4634,8 +4644,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 # Message Queue Recovery
 #, python-format
 #~ msgid "Recovered stuck message %s (type: %s), will retry"
-#~ msgstr ""
-#~ "Зависшее сообщение %s (тип: %s) восстановлено, будет повторная попытка"
+#~ msgstr "Зависшее сообщение %s (тип: %s) восстановлено, будет повторная попытка"
 
 #, python-format
 #~ msgid "Recovered %d stuck messages"
@@ -4729,8 +4738,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Получение каталога Chocolatey через API репозитория сообщества"
 
 #, python-format
-#~ msgid ""
-#~ "Successfully collected %d packages from Chocolatey community repository"
+#~ msgid "Successfully collected %d packages from Chocolatey community repository"
 #~ msgstr "Успешно собрано %d пакетов из репозитория сообщества Chocolatey"
 
 #, python-format
@@ -4750,8 +4758,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Обнаружен пакет %s: %s v%s"
 
 #, python-format
-#~ msgid ""
-#~ "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "Пропуск повторяющейся роли: %s с сервисом %s (уже имеем пакет %s)"
 
 #, python-format
@@ -4792,8 +4799,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Detected bhyve Host role: FreeBSD %s, %d VMs, UEFI=%s"
-#~ msgstr ""
-#~ "Обнаружена роль хоста bhyve: FreeBSD %s, %d виртуальных машин, UEFI=%s"
+#~ msgstr "Обнаружена роль хоста bhyve: FreeBSD %s, %d виртуальных машин, UEFI=%s"
 
 #, python-format
 #~ msgid "Collected %d programs from Windows Registry"
@@ -4811,8 +4817,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Update detection completed: %d updates found (%d security, %d system, %d "
 #~ "application)"
 #~ msgstr ""
-#~ "Обнаружение обновлений завершено: найдено %d обновлений (%d безопасности, "
-#~ "%d системных, %d приложений)"
+#~ "Обнаружение обновлений завершено: найдено %d обновлений (%d безопасности, %d "
+#~ "системных, %d приложений)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -4905,14 +4911,13 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid ".wslconfig not found, creating to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ ".wslconfig не найден, создание для предотвращения автоматического "
-#~ "выключения WSL в %s"
+#~ ".wslconfig не найден, создание для предотвращения автоматического выключения "
+#~ "WSL в %s"
 
 #, python-format
 #~ msgid "Updating .wslconfig to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ "Обновление .wslconfig для предотвращения автоматического отключения WSL в "
-#~ "%s"
+#~ "Обновление .wslconfig для предотвращения автоматического отключения WSL в %s"
 
 #~ msgid ".wslconfig saved successfully"
 #~ msgstr ".wslconfig успешно сохранен"
@@ -4938,8 +4943,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "WSL distribution %s no longer exists, stopping keep-alive"
 #~ msgstr ""
-#~ "Распределение WSL %s больше не существует, остановка поддержания "
-#~ "активности"
+#~ "Распределение WSL %s больше не существует, остановка поддержания активности"
 
 #~ msgid "Initial data updates sent successfully"
 #~ msgstr "Начальные обновления данных успешно отправлены"
@@ -4956,8 +4960,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Отправка начальных данных доступа пользователей..."
 
 #~ msgid "Sending initial software inventory data..."
-#~ msgstr ""
-#~ "Отправка начальных данных инвентаризации программного обеспечения..."
+#~ msgstr "Отправка начальных данных инвентаризации программного обеспечения..."
 
 # OS Version Update Messages
 #~ msgid "Sending initial update check..."
@@ -4976,16 +4979,14 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Found and sent %d certificates during initial collection"
-#~ msgstr ""
-#~ "Найдено и отправлено %d сертификатов во время первичной сборки данных"
+#~ msgstr "Найдено и отправлено %d сертификатов во время первичной сборки данных"
 
 #~ msgid "No certificates found during initial collection"
 #~ msgstr "В системе не найдено сертификатов"
 
 #, python-format
 #~ msgid "Found and sent %d server roles during initial collection"
-#~ msgstr ""
-#~ "Найдено и отправлено %d ролей сервера во время первичной сборки данных"
+#~ msgstr "Найдено и отправлено %d ролей сервера во время первичной сборки данных"
 
 #~ msgid "No server roles found during initial collection"
 #~ msgstr "Во время первичной сборки не найдено ролей сервера"
@@ -5023,11 +5024,11 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Завершено выполнение пакета команд %s"
 
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates "
-#~ "may not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates may "
+#~ "not be accessible"
 #~ msgstr ""
-#~ "Сбор сертификатов в непривилегированном режиме - некоторые сертификаты "
-#~ "могут быть недоступны"
+#~ "Сбор сертификатов в непривилегированном режиме - некоторые сертификаты могут "
+#~ "быть недоступны"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "Сбор SSL-сертификатов с системы"
@@ -5059,8 +5060,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Ignoring stale error message [%s] from %s (registration at %s)"
 #~ msgstr ""
-#~ "Игнорирование устаревшего сообщения об ошибке [%s] от %s (регистрация в "
-#~ "%s)"
+#~ "Игнорирование устаревшего сообщения об ошибке [%s] от %s (регистрация в %s)"
 
 #~ msgid "Stored host_id cleared from database"
 #~ msgstr "Записи одобрения узла и связанные данные удалены из БД"
@@ -5127,8 +5127,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgid "Recovered %d stuck messages on connection establishment"
 #~ msgstr "Восстановлено %d зависших сообщений"
 
-#~ msgid ""
-#~ "Creating outbound queue processing task from on_connection_established"
+#~ msgid "Creating outbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Создание задачи обработки исходящей очереди из on_connection_established"
 
@@ -5139,8 +5138,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgid "Outbound queue processor already running, not starting another"
 #~ msgstr "Выходящий обработчик очереди уже запущен, не начинать новый"
 
-#~ msgid ""
-#~ "Creating inbound queue processing task from on_connection_established"
+#~ msgid "Creating inbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Создание задачи обработки входящей очереди из on_connection_established"
 
@@ -5184,8 +5182,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Queued script execution result for execution_id: %s"
-#~ msgstr ""
-#~ "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
+#~ msgstr "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
 
 #, python-format
 #~ msgid "Stored execution UUID %s for tracking"
@@ -5310,8 +5307,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Сбор данных из системного журнала событий Windows (это может занять 10-30 "
 #~ "секунд)..."
 
-#~ msgid ""
-#~ "Collecting Windows Security Event Log (may require admin privileges)..."
+#~ msgid "Collecting Windows Security Event Log (may require admin privileges)..."
 #~ msgstr ""
 #~ "Сбор данных из журнала безопасности Windows (может потребовать привилегий "
 #~ "администратора)..."
@@ -5365,8 +5361,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Правила NAT уже настроены в before.rules"
 
 #~ msgid "UFW not installed; skipping LXD bridge firewall config"
-#~ msgstr ""
-#~ "UFW не установлен; пропускаем конфигурацию брандмауэра для моста LXD"
+#~ msgstr "UFW не установлен; пропускаем конфигурацию брандмауэра для моста LXD"
 
 #, python-format
 #~ msgid "Configuring UFW firewall for LXD bridge: %s"
@@ -5466,8 +5461,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Updated OS information sent to server after Ubuntu Pro change"
 #~ msgstr ""
-#~ "Обновленная информация об ОС отправлена на сервер после изменения Ubuntu "
-#~ "Pro"
+#~ "Обновленная информация об ОС отправлена на сервер после изменения Ubuntu Pro"
 
 #, python-format
 #~ msgid "Sending reboot status update: %s"
@@ -5479,8 +5473,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Received update request: package='%s', manager='%s', bundle_id='%s'"
-#~ msgstr ""
-#~ "Получен запрос обновления: package='%s', manager='%s', bundle_id='%s'"
+#~ msgstr "Получен запрос обновления: package='%s', manager='%s', bundle_id='%s'"
 
 #, python-format
 #~ msgid "Using detected package manager '%s' for %s"
@@ -5492,8 +5485,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Waiting for reconnection to send update results (attempt %d/%d)"
 #~ msgstr ""
-#~ "Ожидание переподключения для отправки результатов обновления (попытка %d/"
-#~ "%d)"
+#~ "Ожидание переподключения для отправки результатов обновления (попытка %d/%d)"
 
 #~ msgid "Rescanning for available updates after batch completion"
 #~ msgstr "Повторное сканирование доступных обновлений после завершения пакета"
@@ -5561,8 +5553,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Script execution enabled from config: %s"
-#~ msgstr ""
-#~ "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
+#~ msgstr "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
 
 #, python-format
 #~ msgid "Basic info script_execution_enabled: %s"
@@ -5630,8 +5621,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "No valid certificates found, checking host approval status..."
 #~ msgstr ""
-#~ "Не найдено действительных сертификатов, проверка статуса одобрения "
-#~ "хоста..."
+#~ "Не найдено действительных сертификатов, проверка статуса одобрения хоста..."
 
 #, python-format
 #~ msgid "Retrieved server fingerprint for validation: %s"
@@ -5648,18 +5638,16 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Запрошено одобрение узла для host_id: %s"
 
 #~ msgid "Registration confirmed, sending initial inventory data..."
-#~ msgstr ""
-#~ "Отправка начальных данных инвентаризации программного обеспечения..."
+#~ msgstr "Отправка начальных данных инвентаризации программного обеспечения..."
 
 #~ msgid "Registration received but approval pending"
 #~ msgstr "Регистрация получена, но ожидается одобрение"
 
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come "
-#~ "separately"
+#~ "Registration success but no host_id provided - approval may come separately"
 #~ msgstr ""
-#~ "Успешная регистрация, но не предоставлен ID хоста - одобрение может "
-#~ "прийти отдельно"
+#~ "Успешная регистрация, но не предоставлен ID хоста - одобрение может прийти "
+#~ "отдельно"
 
 #, python-format
 #~ msgid "Received host approval notification: host_id=%s, status=%s"
@@ -5671,8 +5659,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Queued system_info after approval to update backend connection"
 #~ msgstr ""
-#~ "Системная информация отправлена после одобрения для обновления соединения "
-#~ "с сервером"
+#~ "Системная информация отправлена после одобрения для обновления соединения с "
+#~ "сервером"
 
 #, python-format
 #~ msgid "Deleted %d old host approval record(s) before storing new approval"
@@ -5699,11 +5687,11 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "WSL доступен, но не полностью включён"
 
 #~ msgid ""
-#~ "Server reports host is not registered. Clearing stored host_id and "
-#~ "triggering re-registration..."
+#~ "Server reports host is not registered. Clearing stored host_id and triggering"
+#~ " re-registration..."
 #~ msgstr ""
-#~ "Сервер сообщает, что хост не зарегистрирован. Очищаю сохраненный host_id "
-#~ "и запускаю перерегистрацию..."
+#~ "Сервер сообщает, что хост не зарегистрирован. Очищаю сохраненный host_id и "
+#~ "запускаю перерегистрацию..."
 
 #, python-format
 #~ msgid "[BANNER] %s"
@@ -5814,11 +5802,11 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
-#~ "%s, licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s, "
+#~ "licensed: %s)"
 #~ msgstr ""
-#~ "Обнаружен Microsoft Defender for Endpoint на macOS (версия: %s, включен: "
-#~ "%s, лицензирован: %s)"
+#~ "Обнаружен Microsoft Defender for Endpoint на macOS (версия: %s, включен: %s, "
+#~ "лицензирован: %s)"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -5907,8 +5895,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Chocolatey command result: returncode=%d, stdout='%s', stderr='%s'"
-#~ msgstr ""
-#~ "Результат команды Chocolatey: returncode=%d, stdout='%s', stderr='%s'"
+#~ msgstr "Результат команды Chocolatey: returncode=%d, stdout='%s', stderr='%s'"
 
 #, python-format
 #~ msgid "Windows Update command result: returncode=%d, output='%s'"
@@ -6067,8 +6054,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Обнаружение обновлений прошивки fwupd"
 
 #~ msgid "Could not refresh fwupd metadata (may need privileges)"
-#~ msgstr ""
-#~ "Не удалось обновить метаданные fwupd (могут потребоваться привилегии)"
+#~ msgstr "Не удалось обновить метаданные fwupd (могут потребоваться привилегии)"
 
 #~ msgid "No firmware updates available"
 #~ msgstr "Обновления прошивки недоступны"
@@ -6133,8 +6119,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Could not encrypt password, using plain text (NOT RECOMMENDED)"
 #~ msgstr ""
-#~ "Не удалось зашифровать пароль, используется открытый текст (НЕ "
-#~ "РЕКОМЕНДУЕТСЯ)"
+#~ "Не удалось зашифровать пароль, используется открытый текст (НЕ РЕКОМЕНДУЕТСЯ)"
 
 #~ msgid "Port already in use"
 #~ msgstr "Порт уже используется"
@@ -6322,8 +6307,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid " - configuration saved to /etc/modprobe.d/kvm.conf for persistence"
 #~ msgstr ""
-#~ " - конфигурация сохранена в /etc/modprobe.d/kvm.conf для сохранения "
-#~ "настроек"
+#~ " - конфигурация сохранена в /etc/modprobe.d/kvm.conf для сохранения настроек"
 
 # FreeBSD KVM Support
 #~ msgid "Decompressing xz archive: %s"
@@ -6396,8 +6380,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Virtualization status update queued for sending to server"
 #~ msgstr ""
-#~ "Обновление статуса виртуализации добавлено в очередь для отправки на "
-#~ "сервер"
+#~ "Обновление статуса виртуализации добавлено в очередь для отправки на сервер"
 
 #~ msgid "qemu-img not found, will try to install: %s"
 #~ msgstr "qemu-img не найден, попытка установки: %s"

@@ -674,7 +674,6 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             return self._refusal("invalid_request", str(error))
         action = parameters.get("action")
         policy = self._policy(policy_id)
-        role = (policy or {}).get("role")
         if action == replicas.COPY_ACTION and "replica_id" in parameters:
             return await self._start_replica_copy(run_id, policy_id, policy, parameters)
         if action in _UNCONFIGURED_ACTIONS:
@@ -688,6 +687,18 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             return self._start_retire(run_id, policy_id, parameters)
         if action not in _allowed_actions(policy):
             return self._not_configured()
+        return await self._start_allowed(run_id, policy_id, policy, parameters)
+
+    async def _start_allowed(
+        self,
+        run_id: str,
+        policy_id: str,
+        policy: Dict[str, Any],
+        parameters: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """An action this host's copy of the policy allows, by its kind."""
+        action = parameters.get("action")
+        role = policy.get("role")
         if action == "seal":
             return self._start_seal(run_id, policy_id, policy.get("seal") or {})
         if action in job_builder.BROWSE_JOBS:

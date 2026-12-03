@@ -227,3 +227,78 @@ def test_the_freebsd_sudoers_rule_admits_exactly_the_equip_command():
     for bad in ("add -f /tmp/evil.pkg", f"add -f /var/db/sysmanage-agent/equip/{NAME} /tmp/x",
                 "add -f /var/db/sysmanage-agent/equip/../evil.pkg"):  # fmt: skip
         assert not re.fullmatch(rules[0], bad), bad
+
+
+def _quiet_recorder(monkeypatch, status=0, restart=0):
+    calls = []
+
+    async def quiet(argv):
+        calls.append(argv)
+        return status if argv[-1] == "status" else restart
+
+    monkeypatch.setattr(equip, "_quiet", quiet)
+    return calls
+
+
+def test_a_freebsd_upgrade_restarts_a_running_proxy(monkeypatch, tmp_path):
+    """Found 2026-12-03 (lab): Equip upgraded restate-proxy to 4.1.0.2 on the
+    FreeBSD storage host, and the proxy started two days earlier kept serving
+    from the old binary -- pkg(8) never restarts a service."""
+    monkeypatch.setattr(equip.platform, "machine", lambda: "amd64")
+    _ran, run = _runner()
+    _fetched, fetch = _fetcher(package=PACKAGE)
+    calls = _quiet_recorder(monkeypatch)
+
+    async def install(*_args, **_kwargs):
+        return {"success": True, "installed": "4.1.0.2"}
+
+    monkeypatch.setattr(equip.release, "install", install)
+    result = asyncio.run(equip.equip(str(tmp_path), run=run, fetch=fetch, system="FreeBSD",
+                                     release_text="14.4-RELEASE-p8", proxy=True))  # fmt: skip
+    assert result["proxy_restart"] == "restarted"
+    assert [c[-3:] for c in calls] == [["service", "restate_proxy", "status"],
+                                       ["service", "restate_proxy", "restart"]]  # fmt: skip
+
+
+def test_a_stopped_proxy_is_left_to_the_storage_configure(monkeypatch, tmp_path):
+    monkeypatch.setattr(equip.platform, "machine", lambda: "amd64")
+    _ran, run = _runner()
+    _fetched, fetch = _fetcher()
+    calls = _quiet_recorder(monkeypatch, status=1)
+
+    async def install(*_args, **_kwargs):
+        return {"success": True, "installed": "4.1.0.2"}
+
+    monkeypatch.setattr(equip.release, "install", install)
+    result = asyncio.run(equip.equip(str(tmp_path), run=run, fetch=fetch, system="FreeBSD",
+                                     release_text="14.4-RELEASE-p8", proxy=True))  # fmt: skip
+    assert result["proxy_restart"] is None and len(calls) == 1
+
+
+def test_no_restart_without_the_proxy_a_failed_install_or_off_freebsd(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(equip.platform, "machine", lambda: "amd64")
+    _ran, run = _runner()
+    _fetched, fetch = _fetcher()
+    calls = _quiet_recorder(monkeypatch)
+    result = asyncio.run(equip.equip(str(tmp_path), run=run, fetch=fetch,
+                                     system="FreeBSD", release_text="14.4-RELEASE-p8"))  # fmt: skip
+    assert "proxy_restart" not in result
+
+    async def failed(*_args, **_kwargs):
+        return {"success": False, "reason": "install_failed"}
+
+    monkeypatch.setattr(equip.release, "install", failed)
+    result = asyncio.run(equip.equip(str(tmp_path), run=run, fetch=fetch, system="FreeBSD",
+                                     release_text="14.4-RELEASE-p8", proxy=True))  # fmt: skip
+    assert "proxy_restart" not in result and calls == []
+
+
+def test_the_freebsd_sudoers_admits_the_proxy_restart():
+    import os  # pylint: disable=import-outside-toplevel
+
+    path = os.path.join(os.path.dirname(__file__), "..", "installer", "freebsd",
+                        "sysmanage-agent.sudoers")  # fmt: skip
+    with open(path, encoding="utf-8") as handle:
+        assert "NOPASSWD: /usr/sbin/service" in handle.read()

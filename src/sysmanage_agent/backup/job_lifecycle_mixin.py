@@ -50,6 +50,30 @@ def _record_flags(previous, remote, offsite, keys) -> Dict[str, Any]:
     return flags
 
 
+def _no_result(record: Dict[str, Any], code: Optional[int]) -> Dict[str, Any]:
+    """Why a run ended with no result file, as well as it can be told."""
+    if record.get("log"):
+        # No result file: what restate said is the only clue to why.
+        tail = job_runner.log_tail(record["log"])
+        if tail:
+            return {"message": tail}
+        # Detached (daemon(8), detach.py): no systemd journal to point
+        # at, and restate wrote nothing -- it was stopped from outside
+        # (lab, OpenBSD, 2026-11-10: the message named journalctl).
+        return {"message": _(
+            "restate stopped (exit %(code)s) before writing a result, and "
+            "its log %(log)s is empty: it was stopped, or the machine "
+            "restarted, while it ran"
+        ) % {"code": code, "log": record["log"]}}  # fmt: skip
+    # systemd keeps restate's output in the journal, which the
+    # agent does not read; say where the reason is.
+    unit = contract.unit_name(record["policy_id"], record["action"])
+    return {"message": _(
+        "restate stopped (exit %(code)s) before writing a result; "
+        "see journalctl -u %(unit)s on this host"
+    ) % {"code": code, "unit": unit}}  # fmt: skip
+
+
 class BackupJobLifecycleMixin:
     """Launch, watch, finish and report runs; needs BackupOperations' state
     files, privileged helpers and mount handling."""
@@ -286,27 +310,8 @@ class BackupJobLifecycleMixin:
         status, code = contract.outcome(result, unit_exit)
         if await self._clone_step(run_id, record, status):
             return  # the clone's build sheet is in: its seed's job runs now
-        if result is None and record.get("log"):
-            # No result file: what restate said is the only clue to why.
-            tail = job_runner.log_tail(record["log"])
-            result = {"message": tail} if tail else None
-        if result is None and record.get("log"):
-            # Detached (daemon(8), detach.py): no systemd journal to point
-            # at, and restate wrote nothing -- it was stopped from outside
-            # (lab, OpenBSD, 2026-11-10: the message named journalctl).
-            result = {"message": _(
-                "restate stopped (exit %(code)s) before writing a result, and "
-                "its log %(log)s is empty: it was stopped, or the machine "
-                "restarted, while it ran"
-            ) % {"code": code, "log": record["log"]}}  # fmt: skip
         if result is None:
-            # systemd keeps restate's output in the journal, which the
-            # agent does not read; say where the reason is.
-            unit = contract.unit_name(record["policy_id"], record["action"])
-            result = {"message": _(
-                "restate stopped (exit %(code)s) before writing a result; "
-                "see journalctl -u %(unit)s on this host"
-            ) % {"code": code, "unit": unit}}  # fmt: skip
+            result = _no_result(record, code)
         action = record["action"]
         if action in (clone.SHEET_ACTION, clone.ACTION):
             # One report for both jobs, as the clone run; ok only with a seed.
@@ -325,6 +330,12 @@ class BackupJobLifecycleMixin:
             record.get("key_files") or [], self._run, self._privileged
         )
         await self._release_mount(run_id, record["policy_id"], record)
+        await self._action_cleanup(run_id, record, action, result)
+
+    async def _action_cleanup(
+        self, run_id: str, record: Dict[str, Any], action: str, result: Dict[str, Any]
+    ) -> None:
+        """What a clone or a transfer leaves to undo once it is reported."""
         if action == clone.ACTION:
             await self._clone_cleanup(
                 run_id, record["policy_id"], grant="clone" not in result

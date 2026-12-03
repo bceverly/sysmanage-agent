@@ -172,6 +172,9 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_safety.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_unlock.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/certificate_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_antivirus_collection.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_av_parsers.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_av_vendors.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_av_windows.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence_bsd.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence_macos.py
@@ -214,6 +217,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_legs.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_mounts.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_select.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_vendors.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_shared_data.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_bpf.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_discovery_collection.py

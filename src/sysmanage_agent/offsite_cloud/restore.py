@@ -27,7 +27,7 @@ import datetime
 import hashlib
 import os
 import time
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Tuple
 
 from src.sysmanage_agent.offsite_cloud import crypto
 from src.sysmanage_agent.offsite_cloud import datasets as ds
@@ -38,6 +38,16 @@ from src.sysmanage_agent.offsite_cloud.upload import Zfs, ZfsError
 OK, FAILED, INTERRUPTED = "ok", "failed", "interrupted"
 POLL_SECONDS = 15 * 60
 MAX_WAIT = datetime.timedelta(days=4)
+
+
+def _finish_receive(proc) -> Tuple[str, int]:
+    """End ``zfs receive``'s input and wait for it: ``(stderr, exit code)``."""
+    try:
+        proc.stdin.close()
+    except BrokenPipeError:
+        pass
+    err = proc.stderr.read().decode("utf-8", "replace").strip()
+    return err, proc.wait()
 
 
 class RestoreError(RuntimeError):
@@ -129,7 +139,6 @@ class Restore:  # pylint: disable=too-many-instance-attributes
 
     def _receive_stream(self, stream: Dict[str, Any], spool: str) -> None:
         proc = self.zfs.stream_in(ds.receive(self.target))
-        failure = None
         try:
             for part in sorted(stream["parts"], key=lambda p: p["index"]):
                 self._fetch(part, spool)
@@ -142,20 +151,17 @@ class Restore:  # pylint: disable=too-many-instance-attributes
                 self._status(
                     "receiving", snapshot=stream["snapshot"], part=part["index"]
                 )
-        except BaseException as error:  # stop zfs receive, which then discards
-            failure = error
-        try:
-            proc.stdin.close()
-        except BrokenPipeError:
-            pass
-        err = proc.stderr.read().decode("utf-8", "replace").strip()
-        code = proc.wait()
-        if isinstance(failure, BrokenPipeError) and code != 0:
-            # zfs receive stopped reading: its own message is the reason,
-            # never "Broken pipe" (pool-dies drill, 2026-12-01).
-            raise ZfsError(f"zfs receive: {err or code}") from failure
-        if failure is not None:
-            raise failure
+        except BrokenPipeError as error:
+            err, code = _finish_receive(proc)
+            if code != 0:
+                # zfs receive stopped reading: its own message is the reason,
+                # never "Broken pipe" (pool-dies drill, 2026-12-01).
+                raise ZfsError(f"zfs receive: {err or code}") from error
+            raise
+        except BaseException:
+            _finish_receive(proc)  # stop zfs receive, which then discards
+            raise
+        err, code = _finish_receive(proc)
         if code != 0:
             raise ZfsError(f"zfs receive: {err or code}")
 

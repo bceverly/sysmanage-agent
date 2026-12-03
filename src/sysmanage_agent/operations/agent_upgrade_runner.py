@@ -14,13 +14,49 @@ first that fails; its output goes to ``upgrade.log`` beside the plan.
 
 import glob
 import json
+import os
 import subprocess  # nosec B404 - argv lists from the agent's own plan
 import sys
+import tempfile
 import time
-from typing import List
+from typing import List, Optional
 
 SETTLE_SECONDS = 5
 STEP_TIMEOUT = 1800
+# ``agent_self_upgrade._workdir`` makes ``<tmp>/<WORKDIR_PREFIX>XXXX/``; the
+# plan is ``PLAN_NAME`` in it, and only such a plan is run.
+WORKDIR_PREFIX = "sysmanage-agent-upgrade-"
+PLAN_NAME = "plan.json"
+
+
+def _inside(root: str, path: str) -> bool:
+    """True when ``path`` (resolved) is ``root`` or below it."""
+    return path == root or path.startswith(root + os.sep)
+
+
+def plan_path(given: str, temp_root: Optional[str] = None) -> Optional[str]:
+    """``given`` resolved, when it is ``PLAN_NAME`` in an upgrade workdir
+    directly under the temporary directory; else None."""
+    root = os.path.realpath(temp_root or tempfile.gettempdir())
+    path = os.path.realpath(given)
+    workdir = os.path.dirname(path)
+    if (
+        os.path.basename(path) != PLAN_NAME
+        or os.path.dirname(workdir) != root
+        or not os.path.basename(workdir).startswith(WORKDIR_PREFIX)
+    ):
+        return None
+    return path
+
+
+def plan_cwd(plan: dict, workdir: str) -> Optional[str]:
+    """The plan's ``cwd`` resolved (``workdir`` when it names none); None
+    when it is anywhere but the workdir or below it."""
+    cwd = plan.get("cwd", workdir)
+    if not isinstance(cwd, str):
+        return None
+    resolved = os.path.realpath(cwd)
+    return resolved if _inside(workdir, resolved) else None
 
 
 def _expand(argv: List[str]) -> List[str]:
@@ -57,22 +93,28 @@ def run_steps(steps: List[List[str]], run=subprocess.run, out=sys.stdout,
     return 0
 
 
+def _readable(plan) -> bool:
+    steps = plan.get("steps") if isinstance(plan, dict) else None
+    return isinstance(steps, list) and all(
+        isinstance(s, list) and all(isinstance(a, str) for a in s) for s in steps
+    )
+
+
 def main(argv: List[str]) -> int:
-    """Read the plan named on the command line and run it."""
-    if len(argv) != 2:
+    """Read the plan named on the command line and run it: only a plan in
+    an upgrade workdir (``plan_path``), working nowhere outside it."""
+    path = plan_path(argv[1]) if len(argv) == 2 else None
+    if path is None:
         print("usage: agent_upgrade_runner PLAN.json", file=sys.stderr)
         return 2
-    with open(argv[1], encoding="utf-8") as handle:
+    with open(path, encoding="utf-8") as handle:
         plan = json.load(handle)
-    steps = plan.get("steps") or []
-    cwd = plan.get("cwd") if isinstance(plan.get("cwd"), str) else None
-    if not all(
-        isinstance(s, list) and all(isinstance(a, str) for a in s) for s in steps
-    ):
+    cwd = plan_cwd(plan, os.path.dirname(path)) if _readable(plan) else None
+    if cwd is None:
         print("unreadable plan", file=sys.stderr)
         return 2
     time.sleep(SETTLE_SECONDS)
-    return run_steps(steps, cwd=cwd)
+    return run_steps(plan["steps"], cwd=cwd)
 
 
 if __name__ == "__main__":

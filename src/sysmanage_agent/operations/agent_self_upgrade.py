@@ -42,6 +42,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.operations.agent_upgrade_runner import WORKDIR_PREFIX
+
 DEFAULT_REPOSITORY = "https://repo.sysmanage.org/agent"
 MAX_PACKAGE_BYTES = 512 * 1024 * 1024
 TASK_NAME = "SysManageAgentUpgrade"
@@ -151,7 +153,9 @@ def as_declared(package: str) -> str:
     names = [
         line[6:].strip() for line in text.splitlines() if line.startswith("@name ")
     ]
-    if not names or not re.fullmatch(r"sysmanage-agent-[0-9][A-Za-z0-9.]*", names[0]):
+    if not names or not re.fullmatch(
+        r"sysmanage-agent-\d[A-Za-z0-9.]*", names[0], re.ASCII
+    ):
         raise UpgradeError(
             f"{os.path.basename(package)} is not a sysmanage-agent package"
         )
@@ -242,7 +246,7 @@ def _workdir(system: str) -> str:
                             "SysManage", "upgrade")  # fmt: skip
         os.makedirs(base, exist_ok=True)
         return tempfile.mkdtemp(prefix="u", dir=base)
-    return tempfile.mkdtemp(prefix="sysmanage-agent-upgrade-")
+    return tempfile.mkdtemp(prefix=WORKDIR_PREFIX)
 
 
 AUR_INFO = "https://aur.archlinux.org/rpc/v5/info?arg[]=sysmanage-agent"
@@ -262,32 +266,55 @@ def aur_latest(fetch=_fetch) -> str:
     return version
 
 
+def _member_target(root: str, member: tarfile.TarInfo) -> str:
+    """Where ``member`` lands under ``root``.  UpgradeError for anything that
+    could reach outside it: an absolute name, a ``..``, a NUL, a symlink, a
+    hardlink or a device -- only plain files and directories are wanted."""
+    name = member.name.replace("\\", "/")
+    parts = [part for part in name.split("/") if part not in ("", ".")]
+    if (
+        not (member.isfile() or member.isdir())
+        or name.startswith("/")
+        or os.path.isabs(member.name)
+        or os.path.splitdrive(member.name)[0]
+        or ".." in parts
+        or "\0" in name
+    ):
+        raise UpgradeError(f"unexpected entry in the AUR snapshot: {member.name}")
+    target = os.path.realpath(os.path.join(root, *parts))
+    if target != root and not target.startswith(root + os.sep):
+        raise UpgradeError(f"unexpected entry in the AUR snapshot: {member.name}")
+    return target
+
+
+def _extract_by_hand(tar: tarfile.TarFile, checked) -> None:
+    """Pythons without tarfile's ``data`` filter (before 3.10.12 / 3.11.4):
+    each checked member written by hand, never ``extractall``."""
+    for member, target in checked:
+        if member.isdir():
+            os.makedirs(target, mode=0o755, exist_ok=True)
+            continue
+        os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
+        source = tar.extractfile(member)
+        with source, open(target, "wb") as handle:
+            handle.write(source.read())
+        os.chmod(target, 0o755 if member.mode & 0o111 else 0o644)
+
+
 def _unpack(archive: str, into: str) -> str:
     """The snapshot's PKGBUILD directory; nothing may land outside ``into``.
 
-    Each member is checked, then written by hand -- never ``extractall``:
-    only plain files and directories, each resolved inside ``into``."""
+    Every member is checked first (``_member_target``); then tarfile's
+    ``data`` filter extracts them where this Python has it, which checks
+    each again, and they are written by hand where it does not."""
     root = os.path.realpath(into)
     with tarfile.open(archive, "r:gz") as tar:
         members = tar.getmembers()
-        for member in members:
-            target = os.path.realpath(os.path.join(root, member.name))
-            if not target.startswith(root + os.sep) or not (
-                member.isfile() or member.isdir()
-            ):
-                raise UpgradeError(
-                    f"unexpected entry in the AUR snapshot: {member.name}"
-                )
-        for member in members:
-            target = os.path.realpath(os.path.join(root, member.name))
-            if member.isdir():
-                os.makedirs(target, mode=0o755, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
-            source = tar.extractfile(member)
-            with source, open(target, "wb") as handle:
-                handle.write(source.read())
-            os.chmod(target, 0o755 if member.mode & 0o111 else 0o644)
+        checked = [(member, _member_target(root, member)) for member in members]
+        if hasattr(tarfile, "data_filter"):
+            tar.extractall(root, members=members, filter="data")
+        else:
+            _extract_by_hand(tar, checked)
     folder = os.path.join(root, "sysmanage-agent")
     if not os.path.isfile(os.path.join(folder, "PKGBUILD")):
         raise UpgradeError("the AUR snapshot has no PKGBUILD")

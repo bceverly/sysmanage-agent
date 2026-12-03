@@ -257,6 +257,67 @@ def test_a_note_that_fails_is_tried_again_then_counted(tmp_path):
     assert fake.exported.count("bbbbbbbb-2") == helper.MAX_TRIES
 
 
+@pytest.mark.parametrize(
+    "output, earlier",
+    [
+        ("notes", "/abs/notes-earlier"),  # relative output
+        ("/abs/notes", "notes-earlier"),  # relative earlier
+        ("/abs/x/../notes", "/abs/notes-earlier"),  # climbs in output
+        ("/abs/notes", "/abs/notes/../../etc"),  # climbs out in earlier
+        ("/abs/notes", "/etc/cron.d"),  # earlier elsewhere
+        ("/abs/notes", "/abs/notes"),  # earlier is output
+        ("/abs/notes", "/abs/deeper/notes-earlier"),  # not beside output
+        (None, "/abs/notes-earlier"),
+    ],
+)
+def test_a_job_whose_paths_are_out_of_place_is_refused(tmp_path, output, earlier):
+    def placed(path):
+        return path.replace("/abs", str(tmp_path)) if isinstance(path, str) else path
+
+    job = {"output": placed(output), "earlier": placed(earlier), "action": "download"}
+    with pytest.raises(ValueError):
+        helper.job_paths(job)
+    with pytest.raises(ValueError):
+        helper.export_changes(helper.ReadNotes(FakeNotes()), job)
+    assert not os.path.exists(os.path.join(str(tmp_path), helper.INDEX))
+
+
+def test_a_refused_job_is_a_failed_run_that_wrote_nothing(tmp_path):
+    job = {**_job(tmp_path), "earlier": "/etc", "apple_id": "me@example.com",
+           "password": PASSWORD, "cookie_dir": "/x"}  # fmt: skip
+    quiet = SimpleNamespace(write=lambda _line: None, flush=lambda: None)
+    result = helper.run(job, _Api(), _notes_class(FakeNotes()), quiet)
+    assert (result["status"], result["reason"]) == ("failed", "tool_failed")
+    assert _files(job["output"]) == set()
+
+
+def test_an_index_entry_pointing_outside_the_output_is_never_written(tmp_path):
+    job = _job(tmp_path)
+    index = {"notes": {}, "locked": [],
+             "retry": {"bbbbbbbb-2": {"relative": "../../escaped", "tries": 1}}}  # fmt: skip
+    with open(os.path.join(job["output"], helper.INDEX), "w", encoding="utf-8") as out:
+        json.dump(index, out)
+    fake = FakeNotes()
+    fake.bodies["bbbbbbbb-2"] = ("<p>bread</p>", {})
+    summary = helper.export_changes(helper.ReadNotes(fake), job)
+    assert summary["failed"] == 1 and fake.exported == []
+    assert not (tmp_path.parent / "escaped.html").exists()
+    assert _files(str(tmp_path)) == {"notes/" + helper.INDEX}
+
+
+def test_within_refuses_every_way_out(tmp_path):
+    (tmp_path / "in").mkdir()
+    assert helper.within(str(tmp_path / "in"), "a", "b.html") == os.path.join(
+        os.path.realpath(tmp_path / "in"), "a", "b.html"
+    )
+    for parts in (["..", "x"], ["/etc/passwd"], ["a/../../x"]):
+        with pytest.raises(ValueError):
+            helper.within(str(tmp_path / "in"), *parts)
+    (tmp_path / "in" / "link").symlink_to(tmp_path)
+    with pytest.raises(ValueError):
+        helper.within(str(tmp_path / "in"), "link", "x.html")
+
+
 # --- sign-in, refusals --------------------------------------------------------------
 
 

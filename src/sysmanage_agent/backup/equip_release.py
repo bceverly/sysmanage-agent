@@ -153,15 +153,21 @@ def local_name(kind: str, version: str, name: str) -> str:
     return f"restate-{version}.tgz" if kind == OPENBSD else name
 
 
-def install_steps(kind: str, paths: List[str]) -> List[List[str]]:
-    """The commands that install the saved package(s) and the NFS client."""
+def install_steps(
+    kind: str, paths: List[str], upgrade: bool = False
+) -> List[List[str]]:
+    """The commands that install the saved package(s) and the NFS client.
+    ``upgrade``: the BSDs' pkg_add refuses a package whose older version is
+    installed unless told to update (OpenBSD ``-u``, NetBSD ``-U``); every
+    other installer here installs the newer package over the old."""
     if kind == FREEBSD:
         return [["pkg", "add", "-f", path] for path in paths]
     if kind == OPENBSD:
         # doas matches the command as typed: the absolute path its rule names.
-        return [["/usr/sbin/pkg_add", "-D", "unsigned", paths[0]]]
+        flags = ["-u"] if upgrade else []
+        return [["/usr/sbin/pkg_add", *flags, "-D", "unsigned", paths[0]]]
     if kind == NETBSD:
-        return [["/usr/sbin/pkg_add", paths[0]]]
+        return [["/usr/sbin/pkg_add", *(["-U"] if upgrade else []), paths[0]]]
     if kind == WINDOWS:
         return [["msiexec", "/i", ntpath.normpath(paths[0]), "/qn", "/norestart"]]
     if kind == ALPINE:
@@ -231,8 +237,10 @@ async def install(  # pylint: disable=too-many-arguments
     get: Callable,
     privileged: Callable[[List[str]], List[str]],
     proxy: bool = False,
+    upgrade: bool = False,
 ) -> Dict[str, object]:
-    """Download, check and install this host's release package(s)."""
+    """Download, check and install this host's release package(s)
+    (``upgrade``: over an older installed restate)."""
     try:
         version, packages, failure = await _download(get, kind, release, arch, proxy)
     except OSError as error:
@@ -247,7 +255,7 @@ async def install(  # pylint: disable=too-many-arguments
         await asyncio.get_running_loop().run_in_executor(
             None, _write_packages, paths, list(packages.values())
         )
-        for argv in install_steps(kind, paths):
+        for argv in install_steps(kind, paths, upgrade):
             code, out = await run(privileged(argv))
             if code and not (kind == WINDOWS and code in MSI_SUCCESS):
                 return failed("install_failed", out)

@@ -45,6 +45,7 @@ import urllib.parse
 from datetime import datetime, timezone
 
 INDEX = ".sysmanage-notes.json"
+PAGE = ".html"
 SCRATCH = ".sysmanage-scratch"
 NO_FOLDER = "Notes"
 PROGRESS_EVERY = 25
@@ -248,6 +249,34 @@ def folder_paths(folders):
     return paths
 
 
+def within(root, *parts):
+    """``root`` joined with ``parts`` and resolved; ValueError unless that
+    is ``root`` or below it (no ``..``, absolute part or symlink out)."""
+    base = os.path.realpath(root)
+    path = os.path.realpath(os.path.join(base, *parts))
+    if path != base and not path.startswith(base + os.sep):
+        raise ValueError(f"{os.path.join(*parts)!r} is outside {base}")
+    return path
+
+
+def job_paths(job):
+    """The job's ``output`` and ``earlier`` resolved: both absolute, with
+    no ``..``, and ``earlier`` beside ``output`` in its account directory
+    (``icloud-<id>/notes`` and ``icloud-<id>/notes-earlier``)."""
+    given = [job.get("output"), job.get("earlier")]
+    if not all(
+        isinstance(path, str) and os.path.isabs(path) and ".." not in path.split(os.sep)
+        for path in given
+    ):
+        raise ValueError("the job's output and earlier must be absolute paths")
+    output = os.path.realpath(given[0])
+    account = os.path.dirname(output)
+    earlier = within(account, given[1])
+    if os.path.dirname(earlier) != account or earlier == output:
+        raise ValueError("the job's earlier must be beside its output")
+    return output, earlier
+
+
 def load_index(output):
     try:
         with open(os.path.join(output, INDEX), encoding="utf-8") as handle:
@@ -278,9 +307,7 @@ def place_for(index, output, note, folders):
     if held in (wanted, f"{wanted} ({note.id[:8]})"):
         return held
     taken = set(index["notes"].values())
-    if wanted not in taken and not os.path.exists(
-        os.path.join(output, wanted + ".html")
-    ):
+    if wanted not in taken and not os.path.exists(os.path.join(output, wanted + PAGE)):
         return wanted
     return f"{wanted} ({note.id[:8]})"
 
@@ -295,7 +322,7 @@ def _same_file(left, right):
 def _keep_earlier(path, output, earlier, stamp):
     """Move a file about to be replaced to ``notes-earlier/<stamp>/``."""
     relative = os.path.relpath(path, output)
-    kept = os.path.join(earlier, stamp, relative)
+    kept = within(os.path.join(earlier, stamp), relative)
     os.makedirs(os.path.dirname(kept), mode=0o750, exist_ok=True)
     shutil.move(path, kept)
 
@@ -308,12 +335,10 @@ def place(exported, output, relative, earlier, stamp):
         for name in files:
             source = os.path.join(source_root, name)
             inside = os.path.relpath(source, exported)
-            if inside.endswith(".html") and os.sep not in inside:
-                target = os.path.join(output, relative + ".html")
+            if inside.endswith(PAGE) and os.sep not in inside:
+                target = within(output, relative + PAGE)
             else:
-                target = os.path.join(
-                    output, relative + " files", inside.split(os.sep, 1)[1]
-                )
+                target = within(output, relative + " files", inside.split(os.sep, 1)[1])
             if os.path.exists(target):
                 if _same_file(source, target):
                     continue
@@ -340,12 +365,12 @@ def _export_one(  # pylint: disable=too-many-arguments,too-many-positional-argum
     with tempfile.TemporaryDirectory(dir=scratch_root) as scratch:
         stem = os.path.basename(relative)
         notes.export_note(note_id, scratch, os.path.join(scratch, stem + " files"))
-        pages = [n for n in os.listdir(scratch) if n.endswith(".html")]
+        pages = [n for n in os.listdir(scratch) if n.endswith(PAGE)]
         if len(pages) != 1:
             raise ValueError("the export wrote no page")
-        if pages[0] != stem + ".html":
+        if pages[0] != stem + PAGE:
             os.replace(
-                os.path.join(scratch, pages[0]), os.path.join(scratch, stem + ".html")
+                os.path.join(scratch, pages[0]), os.path.join(scratch, stem + PAGE)
             )
         return place(scratch, output, relative, earlier, stamp)
 
@@ -355,9 +380,9 @@ class _Run:
 
     def __init__(self, notes, job, progress):
         self.notes, self.job, self.progress = notes, job, progress
-        self.output, self.earlier = job["output"], job["earlier"]
+        self.output, self.earlier = job_paths(job)
         self.stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
-        self.index = load_index(job["output"])
+        self.index = load_index(self.output)
         self.index.setdefault("retry", {})
         self.locked = set(self.index["locked"])
         self.counts = {"seen": 0, "written": 0, "unchanged": 0, "failed": 0,
@@ -383,6 +408,7 @@ class _Run:
     def export(self, note_id, relative):
         retry = self.index["retry"]
         try:
+            within(self.output, relative + PAGE)  # an index entry from before
             changed = _export_one(
                 self.notes, note_id, self.output, relative, self.earlier, self.stamp
             )
@@ -407,12 +433,16 @@ class _Run:
     def retry_earlier_failures(self, done):
         """Notes that failed on an earlier run (the cursor has moved past
         them), tried again up to ``MAX_TRIES`` times."""
-        for note_id, held in list(self.index["retry"].items()):
-            if note_id in done or not isinstance(held, dict):
-                continue
-            if int(held.get("tries", 0)) >= MAX_TRIES:
-                continue
-            self.export(note_id, str(held.get("relative")))
+        # Picked before any is tried: ``export`` changes ``retry``.
+        due = [
+            (note_id, str(held.get("relative")))
+            for note_id, held in self.index["retry"].items()
+            if note_id not in done
+            and isinstance(held, dict)
+            and int(held.get("tries", 0)) < MAX_TRIES
+        ]
+        for note_id, relative in due:
+            self.export(note_id, relative)
 
     def summary(self, cursor):
         self.index["locked"] = sorted(self.locked)
