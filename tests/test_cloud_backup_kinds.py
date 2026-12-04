@@ -301,6 +301,23 @@ def test_drive_download_needs_only_the_key_and_never_deletes(tmp_path):
     _no_secret_anywhere(job, outcome, server)
 
 
+def test_a_running_drive_copy_tells_the_server_it_is_alive(tmp_path, monkeypatch):
+    """rclone's stats lines become progress: before, a Drive copy sent none,
+    so one longer than the server's silence limit was failed as stuck."""
+    rclone = _script(tmp_path, "rclone", FAKE_RCLONE)
+    job = _job(tmp_path, "drive", "download")
+    with open(
+        os.path.join(job["session_dir"], "rclone.conf"), "w", encoding="utf-8"
+    ) as handle:
+        handle.write("ENC:" + KEY + "\n")
+    _scenario(job, new=3, present=7)
+    server = _Server()
+    assert _drive(rclone, job, server)["status"] == "ok"
+    alive = [p for p in server.progress if p["phase"] == "downloading"]
+    assert alive and alive[-1]["present"] == 7
+    _no_secret_anywhere(job, {}, server)
+
+
 def test_a_drive_download_that_failed_some_files_is_a_good_run(tmp_path):
     """rclone exits 1 when any file fails: production's first Drive run
     copied 455 of 458 files and read "Failed" (2026-12-03)."""

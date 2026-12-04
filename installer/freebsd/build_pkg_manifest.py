@@ -100,6 +100,36 @@ def file_entries(staging: Path) -> dict:
     return entries
 
 
+# Directories every FreeBSD system already has (hier(7) / BSD.local.dist);
+# the package never claims them, so deinstalling it never tries to remove them.
+SYSTEM_DIRS = frozenset(
+    {
+        "/usr",
+        "/usr/local",
+        "/usr/local/bin",
+        "/usr/local/etc",
+        "/usr/local/etc/rc.d",
+        "/usr/local/lib",
+        "/usr/local/sbin",
+        "/usr/local/share",
+    }
+)
+
+
+def directory_entries(staging: Path) -> dict:
+    """Every staged directory the package creates, keyed by its installed
+    path.  Without them pkg extracted each directory the system lacked with
+    "Directory ... not specified in the manifest, skipping" (lab, 2026-12-04:
+    the alembic, doc and sbom directories on an upgrade from 3.5.1.10)."""
+    entries = {}
+    for path in sorted((staging / "usr").rglob("*")):
+        installed = "/" + str(path.relative_to(staging))
+        if path.is_dir() and installed not in SYSTEM_DIRS:
+            path.chmod(0o755)
+            entries[installed] = {"uname": "root", "gname": "wheel", "perm": "0755"}
+    return entries
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print(__doc__.strip().splitlines()[-1])
@@ -122,6 +152,7 @@ def main() -> int:
         "licenses": ["AGPLv3"],
         "deps": {name: {"origin": origin} for name, origin in DEPS.items()},
         "files": files,
+        "directories": directory_entries(staging),
         "scripts": {
             "post-install": (HERE / "post-install.sh").read_text(encoding="utf-8"),
             "pre-deinstall": "#!/bin/sh\nservice sysmanage_agent stop 2>/dev/null || true\n",

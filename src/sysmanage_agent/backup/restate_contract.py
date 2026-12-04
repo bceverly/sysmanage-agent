@@ -30,6 +30,7 @@ The contract was agreed with the restate project on 2026-10-20 for restate
 
 import json
 import os
+import platform
 import posixpath
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -83,6 +84,7 @@ BOOL_KEYS = frozenset(
         "check_first",
         "allow_unverified",
         "syslog",
+        "keep_network",
     }
 )
 INT_KEYS = frozenset(
@@ -188,14 +190,40 @@ def features_usable(features: Optional[Dict[str, Any]]) -> bool:
 # snapshots too; the server places a hold only where the storage host's
 # restate lists it (``storage_abilities``), and an older restate refuses the
 # key outright rather than pruning a held snapshot.
+# ``keep_network`` (4.1.0.2): a restore onto another host keeps that host's
+# network settings itself; without it they are left out by name (transfer).
 GATED_KEYS = frozenset(
-    {"create", "plan", "keep_yearly", "include_mount", "hook_option", "keep_snapshot"}
+    {
+        "create",
+        "plan",
+        "keep_yearly",
+        "include_mount",
+        "hook_option",
+        "keep_snapshot",
+        "keep_network",
+    }
 )
 
 
 def supports(features: Optional[Dict[str, Any]], key: str) -> bool:
     """Whether this restate lists ``key`` among its job keys."""
     return key in set((features or {}).get("job_keys") or [])
+
+
+# ``keep_network`` (restate 4.1.0.2): a restore leaves out the image's
+# network settings -- netplan, NetworkManager, systemd-networkd, ifupdown and
+# /etc/sysconfig on Linux, SystemConfiguration on macOS -- so the machine
+# keeps its own.  restate knows no BSD's (they live in rc.conf, with the rest
+# of the system's settings).
+KEEP_NETWORK_SYSTEMS = frozenset({"Linux", "Darwin"})
+
+
+def keeps_network(
+    features: Optional[Dict[str, Any]], system: Optional[str] = None
+) -> bool:
+    """Whether this restate's ``keep_network`` keeps this system's network."""
+    system = system if system is not None else platform.system()
+    return system in KEEP_NETWORK_SYSTEMS and supports(features, "keep_network")
 
 
 def supports_command(features: Optional[Dict[str, Any]], command: str) -> bool:

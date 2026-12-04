@@ -39,9 +39,13 @@ TRANSFER_DIR = "/etc/restate/transfer"
 DEFAULT_HOURS = 6
 MAX_HOURS = 24
 
-# This host's own network settings are never replaced by the snapshot's: a
-# static address the source had would put two live hosts on one address
-# (restate classes these as state, which ``--as`` keeps).
+# This host's own network settings, kept unless the operator chose the
+# snapshot's (``keep_network``): a static address the source had would put
+# two live hosts on one address (restate classes these as state, which
+# ``--as`` restores).  Where this host's restate has ``keep_network``
+# (4.1.0.2) it leaves out its own list of them; these are left out by name
+# where it has not -- an older restate, or a BSD, whose network settings
+# restate does not know.
 NETWORK_CONFIG = (
     "/etc/netplan",
     "/etc/network/interfaces",
@@ -49,8 +53,12 @@ NETWORK_CONFIG = (
     "/etc/NetworkManager/system-connections",
     "/etc/systemd/network",
     "/etc/sysconfig/network-scripts",
+    "/etc/sysconfig/network",
     "/etc/cloud/cloud.cfg.d",
 )
+# Not in restate's ``keep_network`` list: cloud-init's settings, which can
+# write a network configuration of their own at boot.
+BEYOND_KEEP_NETWORK = ("/etc/cloud/cloud.cfg.d",)
 GRANT_KEYS = frozenset({"snapshot", "once", "expires"})
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _TOKEN = re.compile(r"^rsp_[A-Za-z0-9_-]{20,200}$")
@@ -171,8 +179,12 @@ def check_request(params: Any, run_id: str) -> Dict[str, Any]:
     if not isinstance(name, str) or not _NAME.match(name):
         raise v.PolicyError("as must be a host name (letters, digits, hyphens)")
     flags = [params.get(k, False) for k in ("packages", "allow_unverified")]
+    # A server from before the choice always kept this host's network.
+    flags.append(params.get("keep_network", True))
     if not all(isinstance(flag, bool) for flag in flags):
-        raise v.PolicyError("packages and allow_unverified must be true or false")
+        raise v.PolicyError(
+            "packages, allow_unverified and keep_network must be true or false"
+        )
     return {
         "run_id": run_id,
         "snapshot": v.check_snapshot(params.get("snapshot")),
@@ -181,15 +193,31 @@ def check_request(params: Any, run_id: str) -> Dict[str, Any]:
         "as": name,
         "packages": flags[0],
         "allow_unverified": flags[1],
+        "keep_network": flags[2],
         "trusted_key": v.check_key(params.get("trusted_key"), "trusted_key"),
     }
 
 
+def network_keys(keep: bool, features: Optional[Dict[str, Any]],
+                 system: Optional[str] = None) -> Dict[str, Any]:  # fmt: skip
+    """How the restore keeps this host's network settings: restate's own
+    ``keep_network`` where it has it for this system, else each path left
+    out by name; nothing when the operator chose the snapshot's."""
+    if not keep:
+        return {"exclude": []}
+    if contract.keeps_network(features, system):
+        return {"keep_network": True, "exclude": list(BEYOND_KEEP_NETWORK)}
+    return {"exclude": list(NETWORK_CONFIG)}
+
+
 def job(request: Dict[str, Any], *, policy_id: str, state_dir: str, group: str,
-        keys: List[str]) -> Dict[str, Any]:  # fmt: skip
+        keys: List[str], features: Optional[Dict[str, Any]] = None,
+        system: Optional[str] = None) -> Dict[str, Any]:  # fmt: skip
     """The whole snapshot restored into place, as a copy with this host's
-    identity; the agent's own state left out, as for any restore in place."""
+    identity; the agent's own state left out, as for any restore in place,
+    and this host's network settings unless the operator chose otherwise."""
     files = paths(request["run_id"])
+    network = network_keys(request.get("keep_network", True), features, system)
     out: Dict[str, Any] = {
         "command": job_builder.RESTORE_ACTION,
         "repository": request["proxy"]["url"],
@@ -198,7 +226,8 @@ def job(request: Dict[str, Any], *, policy_id: str, state_dir: str, group: str,
         "restore_root": "/",
         "check_first": True,
         "as": request["as"],
-        "exclude": [state_dir.rstrip("/") or "/", *NETWORK_CONFIG],
+        "exclude": [state_dir.rstrip("/") or "/", *network.pop("exclude")],
+        **network,
     }
     if request["proxy"].get("ca"):
         out["repository_ca_file"] = files["ca"]

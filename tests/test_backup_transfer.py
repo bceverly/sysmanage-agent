@@ -91,6 +91,53 @@ def test_the_restore_is_the_whole_snapshot_as_this_host():
     assert TOKEN not in contract.render_job(job)
 
 
+def _job(features=None, system="Linux", **over):
+    request = transfer.check_request(_transfer(trusted_key=None, **over), RID)
+    return transfer.job(request, policy_id=PID, state_dir="/var/lib/sysmanage-agent",
+                        group="sysmanage-agent", keys=[], features=features,
+                        system=system)  # fmt: skip
+
+
+KEEPS = {"job_keys": ["as", "keep_network"]}
+
+
+def test_keep_network_defaults_on_and_is_checked():
+    assert transfer.check_request(_transfer(), RID)["keep_network"] is True
+    assert transfer.check_request(_transfer(keep_network=False), RID)[
+        "keep_network"] is False  # fmt: skip
+    with pytest.raises(v.PolicyError):
+        transfer.check_request(_transfer(keep_network="no"), RID)
+
+
+def test_a_restate_with_keep_network_keeps_this_hosts_network_itself():
+    job = _job(KEEPS)
+    assert job["keep_network"] is True
+    # cloud-init's settings are not in restate's list: left out by name.
+    assert job["exclude"] == ["/var/lib/sysmanage-agent", "/etc/cloud/cloud.cfg.d"]
+    assert "keep_network = true" in contract.render_job(job)
+
+
+def test_an_older_restate_or_a_bsd_leaves_the_network_out_by_name():
+    for job in (_job({"job_keys": ["as"]}), _job(KEEPS, system="FreeBSD")):
+        assert "keep_network" not in job
+        assert job["exclude"] == ["/var/lib/sysmanage-agent", *transfer.NETWORK_CONFIG]
+
+
+def test_unchecked_the_snapshots_network_settings_come_back():
+    for features in (KEEPS, {"job_keys": ["as"]}):
+        job = _job(features, keep_network=False)
+        assert "keep_network" not in job
+        assert job["exclude"] == ["/var/lib/sysmanage-agent"]
+
+
+def test_keep_network_is_this_systems_only():
+    assert contract.keeps_network(KEEPS, "Linux")
+    assert contract.keeps_network(KEEPS, "Darwin")
+    assert not contract.keeps_network(KEEPS, "OpenBSD")
+    assert not contract.keeps_network({"job_keys": ["as"]}, "Linux")
+    assert not contract.keeps_network(None, "Linux")
+
+
 def test_the_storage_grant_is_one_restore_of_one_snapshot():
     request = transfer.check_grant(
         {"snapshot": "20261128T030000Z", "token_sha256": "b" * 64, "hours": 2}, RID

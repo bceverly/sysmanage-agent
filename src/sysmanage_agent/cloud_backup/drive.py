@@ -21,12 +21,16 @@ sign-in against a real Apple ID is still to be proven (the 27.5 spike).
 
 import json
 import re
+import time
 from typing import Any, Awaitable, Callable, Dict, Optional
 
 from src.sysmanage_agent.cloud_backup import kind_layout
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
 
 CODE_POLL_SECONDS = 3
+# How often a running copy tells the server it is alive (rclone's stats come
+# every 30 s; the server fails a run silent for hours).
+PROGRESS_SECONDS = 60
 CODE_WAIT_SECONDS = 15 * 60
 
 # What rclone 1.76.0 prints when it waits for an answer.
@@ -85,6 +89,7 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
         self._held: Dict[str, str] = {}
         self.code_given = False
         self.stats: Dict[str, Any] = {}
+        self._reported_at = 0.0
 
     async def _secret(self, which: str) -> str:
         """Each secret fetched once per job, then held in memory only."""
@@ -181,9 +186,25 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
                 message = str(entry.get("msg", ""))
                 level = entry.get("level")
                 self._count(entry, message)
+                if isinstance(entry.get("stats"), dict):
+                    await self._heartbeat()
         if level == "debug":
             return
         pr.keep(self.outcome, line if level is None else f"{level}: {message}")
+
+    async def _heartbeat(self) -> None:
+        """Tell the server the copy is alive, at most every PROGRESS_SECONDS.
+
+        rclone prints its stats every 30 s; before this nothing reached the
+        server during a download, so a first full copy that ran longer than
+        the server's 12-hour silence limit was failed as stuck while rclone
+        was still copying (2026-12-04)."""
+        now = time.monotonic()
+        if now - self._reported_at < PROGRESS_SECONDS:
+            return
+        self._reported_at = now
+        self.outcome.present = max(0, int(self.stats.get("checks") or 0))
+        await self._report("downloading")
 
     def _count(self, entry: Dict[str, Any], message: str) -> None:
         if message.startswith(("Copied (new)", "Copied (replaced")):

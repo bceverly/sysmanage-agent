@@ -105,7 +105,12 @@ class BackupTransferMixin:
             keys = await self._decrypt_keys(run_id, params or {})
             await self._write_transfer_files(request)
             job = transfer.job(request, policy_id=policy_id, state_dir=self.state_dir,
-                               group=_agent_group(), keys=keys)  # fmt: skip
+                               group=_agent_group(), keys=keys,
+                               features=self._features())  # fmt: skip
+            self.logger.info(
+                "Transfer %s: keep this host's network %s (restate keep_network %s)",
+                run_id, request["keep_network"], bool(job.get("keep_network")),
+            )  # fmt: skip
             await self._install_root_file(
                 contract.render_job(job), contract.job_path(policy_id, transfer.ACTION)
             )

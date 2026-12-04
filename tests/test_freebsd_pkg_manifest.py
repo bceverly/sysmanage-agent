@@ -77,6 +77,26 @@ def test_every_file_is_listed_with_its_checksum_and_mode(tmp_path, monkeypatch):
     assert "files" not in compact and compact["flatsize"] > 0
 
 
+def test_the_package_owns_its_directories_but_not_the_systems(tmp_path, monkeypatch):
+    staging = _stage(tmp_path / "staging")
+    (staging / "usr/local/share/doc/sysmanage-agent/sbom").mkdir(parents=True)
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.12.1.99"])
+    assert _load().main() == 0
+    directories = json.loads((staging / "+MANIFEST").read_text())["directories"]
+    assert set(directories) == {
+        "/usr/local/etc/sudoers.d",
+        "/usr/local/lib/sysmanage-agent",
+        "/usr/local/share/doc",
+        "/usr/local/share/doc/sysmanage-agent",
+        "/usr/local/share/doc/sysmanage-agent/sbom",
+    }
+    assert directories["/usr/local/lib/sysmanage-agent"] == {
+        "uname": "root",
+        "gname": "wheel",
+        "perm": "0755",
+    }
+
+
 def test_dependencies_are_the_current_python_flavor(tmp_path, monkeypatch):
     staging = _stage(tmp_path / "staging")
     monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.12.1.99"])
