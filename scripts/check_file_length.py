@@ -16,7 +16,7 @@ with no arguments the tracked-file set comes from ``git ls-files``.
 """
 
 import re
-import subprocess  # nosec B404 - fixed argv (git ls-files), no shell
+import subprocess  # nosec B404  # fixed argv (git ls-files), no shell
 import sys
 from pathlib import Path
 
@@ -31,7 +31,7 @@ EXEMPT = re.compile(r"(^|/)scripts/|-i18n\.ts$")
 
 def tracked_files() -> list:
     """Repo-relative paths of tracked source files, minus the exemptions."""
-    result = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
+    result = subprocess.run(  # nosec B603 B607  # fixed argv, no shell
         ["git", "ls-files"] + PATTERNS,
         capture_output=True,
         text=True,

@@ -33,7 +33,7 @@ def _try_run(argv: list[str]) -> str | None:
 def _try_run_in(argv: list[str], cwd) -> str | None:
     """``_try_run`` with an explicit working directory."""
     try:
-        result = subprocess.run(  # nosec B603 - args are hardcoded constants
+        result = subprocess.run(  # nosec B603  # args are hardcoded constants
             argv,
             capture_output=True,
             text=True,
@@ -251,7 +251,7 @@ def get_agent_version() -> str:
         logger.info("Agent version from package metadata: %s", _CACHED_VERSION["value"])
         return _CACHED_VERSION["value"]
     except Exception:  # pylint: disable=broad-except
-        pass  # nosec B110 - expected fallthrough
+        pass  # nosec B110  # expected fallthrough
 
     # 2. OS package manager (.deb / .rpm / FreeBSD pkg)
     os_pkg_version = _from_os_package_manager()

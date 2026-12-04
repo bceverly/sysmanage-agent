@@ -22,6 +22,7 @@ from src.database.queue_manager import MessageQueueManager
 from src.sysmanage_agent.collection import kernel_state
 from src.i18n import _
 from src.security import client_tls
+from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.collection import public_ip_fetcher
 from src.sysmanage_agent.communication import delivery_confirmation as delivery
 from src.sysmanage_agent.communication import send_on_change
@@ -213,6 +214,12 @@ class MessageHandler(MessageHandlerQueueMixin):
         # What it is running for the server and what waits behind it: an
         # update queued behind a long scan shows as waiting, not stuck.
         payload["activity"] = self.activity()
+        # restate and restate-proxy: the server's Backups pages follow an
+        # upgrade without reconfiguring the host (2026-12-04).
+        try:
+            payload["backup_tools"] = restate_probe.tool_versions()
+        except Exception as error:  # pylint: disable=broad-except
+            self.logger.debug("restate versions not read: %s", error)
         public_ip = public_ip_fetcher.get()
         if public_ip:
             payload["public_ip"] = public_ip

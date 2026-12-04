@@ -147,6 +147,9 @@ NEVER_TRANSLATE: Tuple[str, ...] = (
     # Backups (Phase 24), 2026-10-20: "restate" came back as "reafirmar",
     # "переустановка", "重述" -- it is the product's name, never the verb.
     "restate",
+    # 2026-12-04: "restate-proxy" came back as "Restatieren Sie den Proxy",
+    # "reestablecer-proxy", "重申代理" -- also a product name.
+    "restate-proxy",
     "ZFS",
     "NFS",
     "btrfs",

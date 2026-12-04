@@ -32,7 +32,7 @@ import os
 import plistlib
 import re
 import stat
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -100,7 +100,7 @@ Section = Tuple[Optional[Any], str]
 
 def _run(argv: List[str]) -> Tuple[int, str]:
     try:
-        proc = subprocess.run(  # nosec B603 -- fixed argv
+        proc = subprocess.run(  # nosec B603  # fixed argv
             argv, capture_output=True, text=True, timeout=_TIMEOUT, check=False
         )
     except (OSError, subprocess.TimeoutExpired):

@@ -26,7 +26,7 @@ as the network-mount rules) and refreshed before each capture.
 """
 
 import posixpath
-import subprocess  # nosec B404 - fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from src.sysmanage_agent.backup import network_mounts
@@ -160,7 +160,7 @@ def read_mounts(system: str) -> List[Mount]:
     typed = system in ("OpenBSD", "NetBSD")
     argv = _mount_argv(system)
     try:
-        out = subprocess.run(  # nosec B603 B607 - fixed argv
+        out = subprocess.run(  # nosec B603 B607  # fixed argv
             argv, capture_output=True, text=True, timeout=30, check=False
         )
     except (OSError, subprocess.SubprocessError):

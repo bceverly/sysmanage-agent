@@ -15,7 +15,7 @@ first that fails; its output goes to ``upgrade.log`` beside the plan.
 import glob
 import json
 import os
-import subprocess  # nosec B404 - argv lists from the agent's own plan
+import subprocess  # nosec B404  # argv lists from the agent's own plan
 import sys
 import tempfile
 import time
@@ -59,16 +59,42 @@ def plan_cwd(plan: dict, workdir: str) -> Optional[str]:
     return resolved if _inside(workdir, resolved) else None
 
 
-def _expand(argv: List[str]) -> List[str]:
-    """``glob:PATTERN`` -> the one file it matches (a build's output, whose
-    name is known only once it is built); anything else as it is."""
+def _within(root: str, path: str) -> bool:
+    """True when ``path`` is ``root`` or below it (False across drives)."""
+    try:
+        return os.path.commonpath([root, path]) == root
+    except ValueError:
+        return False
+
+
+def _contained(root: str, pattern: str) -> str:
+    """The one file ``pattern`` matches, resolved; it must lie inside
+    ``root`` (the step's folder).  A relative pattern is taken from
+    ``root``; one with a ``..`` part, one aimed elsewhere, or a match whose
+    real path leaves ``root`` is refused, so a plan cannot point a step
+    anywhere else."""
+    joined = os.path.normpath(os.path.join(root, pattern))
+    if ".." in pattern.replace("\\", "/").split("/") or not _within(root, joined):
+        raise OSError(f"{pattern} is outside {root}")
+    found = sorted(glob.glob(joined))
+    if len(found) != 1:
+        raise OSError(f"{pattern} matched {len(found)} files, not one")
+    path = os.path.realpath(found[0])
+    if not _within(root, path):
+        raise OSError(f"{pattern} is outside {root}")
+    return path
+
+
+def _expand(argv: List[str], cwd: Optional[str]) -> List[str]:
+    """``glob:PATTERN`` -> the one file it matches inside ``cwd`` (a
+    build's output, whose name is known only once it is built); anything
+    else as it is.  With no ``cwd`` there is nowhere to look."""
     out = []
     for arg in argv:
         if arg.startswith("glob:"):
-            found = sorted(glob.glob(arg[len("glob:") :]))
-            if len(found) != 1:
-                raise OSError(f"{arg[5:]} matched {len(found)} files, not one")
-            arg = found[0]
+            if not cwd:
+                raise OSError(f"{arg[5:]}: no folder to look in")
+            arg = _contained(os.path.realpath(cwd), arg[len("glob:") :])
         out.append(arg)
     return out
 
@@ -79,7 +105,7 @@ def run_steps(steps: List[List[str]], run=subprocess.run, out=sys.stdout,
     for argv in steps:
         print("$ " + " ".join(argv), file=out, flush=True)
         try:
-            argv = _expand(argv)
+            argv = _expand(argv, cwd)
             done = run(argv, capture_output=True, text=True, timeout=STEP_TIMEOUT,
                        check=False, cwd=cwd)  # fmt: skip  # nosec B603
         except (OSError, subprocess.SubprocessError) as error:

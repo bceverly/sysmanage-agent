@@ -274,7 +274,7 @@ def test_drive_sign_in_answers_every_question_on_stdin(tmp_path):
     with open(os.path.join(job["session_dir"], "rclone.conf"), encoding="utf-8") as h:
         assert h.read().startswith("ENC:")  # encrypted with the run's key
     for call in _seen(job):
-        assert "--ask-password=true" in call["argv"]
+        assert "--ask-password" in call["argv"]
         assert not any(t in kind_layout.DELETING_COMMANDS for t in call["argv"])
 
 

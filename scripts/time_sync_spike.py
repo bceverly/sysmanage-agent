@@ -39,7 +39,7 @@ import shutil
 import socket
 import statistics
 import struct
-import subprocess  # nosec B404 -- fixed, absolute-path commands only
+import subprocess  # nosec B404  # fixed, absolute-path commands only
 import sys
 import time
 
@@ -81,7 +81,7 @@ def _recv(stream):
 def serve(port):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as lsock:
         lsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        lsock.bind(("0.0.0.0", port))  # nosec B104 -- lab spike only
+        lsock.bind(("0.0.0.0", port))  # nosec B104  # lab spike only
         lsock.listen()
         print(f"spike server on :{port}", flush=True)
         while True:
@@ -121,7 +121,7 @@ def client(server, rounds, max_hold):
             t2 = time.time()  # stamped on receipt
             # Queue residence: the real agent sends its reply with the NEXT
             # heartbeat, seconds later.  The formula must not care.
-            time.sleep(random.uniform(0, max_hold))  # nosec B311 -- not crypto
+            time.sleep(random.uniform(0, max_hold))  # nosec B311  # not crypto
             t3 = time.time()  # stamped as it leaves
             _send(conn, {"t1": msg["t1"], "t2": t2, "t3": t3})
         result = _recv(stream)
@@ -196,7 +196,7 @@ def services():
         if path is None:
             continue
         try:
-            out = subprocess.run(  # nosec B603 -- fixed argv, resolved path
+            out = subprocess.run(  # nosec B603  # fixed argv, resolved path
                 [path, *command[1:]],
                 capture_output=True,
                 text=True,

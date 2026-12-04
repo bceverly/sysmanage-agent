@@ -20,6 +20,9 @@ from .hardware_collector_base import HardwareCollectorBase
 
 logger = logging.getLogger(__name__)
 
+# A system mount skipped in storage inventory; nothing writes there.
+_TMP_MOUNT = "/tmp"  # NOSONAR  # nosec B108  # a path skipped, never written
+
 
 def parse_swapctl_total_kb(text: str):
     """Total swap in KB from ``swapctl -sk`` (OpenBSD: ``total: 1048576
@@ -279,8 +282,7 @@ class HardwareCollectorBSD(HardwareCollectorBase):
         skip_devices = ["tmpfs", "kernfs", "procfs", "mfs", "fdesc", "ptyfs",
                         "devfs", "linprocfs", "linsysfs"]  # fmt: skip
         # Known system mount points to skip during storage inventory
-        # NOSONAR - these are system paths to skip, not paths we write to
-        skip_mounts = ["/dev", "/proc", "/sys", "/tmp"]  # nosec B108  # NOSONAR
+        skip_mounts = ["/dev", "/proc", "/sys", _TMP_MOUNT]
 
         device_lower = device_name.lower()
         mount_lower = mount_point.lower()

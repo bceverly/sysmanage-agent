@@ -33,7 +33,7 @@ import json
 import os
 import platform
 import re
-import subprocess  # nosec B404 - fixed argv lists, no shell
+import subprocess  # nosec B404  # fixed argv lists, no shell
 import sys
 import tarfile
 import tempfile
@@ -212,7 +212,7 @@ def start_runner(workdir: str, steps: List[List[str]], popen=subprocess.Popen,
              plan],
             cwd=_agent_root(), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
             start_new_session=True, close_fds=True,
-        )  # fmt: skip  # nosec B603 - our own interpreter and module
+        )  # fmt: skip  # nosec B603  # our own interpreter and module
 
 
 def windows_task(workdir: str, package: str, run=subprocess.run) -> None:

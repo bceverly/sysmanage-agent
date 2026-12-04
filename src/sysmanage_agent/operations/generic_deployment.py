@@ -511,7 +511,7 @@ class GenericDeployment(GenericDeploymentPlanMixin):
     def _sha256_of_file(path: str) -> str:
         """Return the SHA-256 hex digest of a file's bytes on disk."""
         digest = hashlib.sha256()
-        # nosec B108 - server-supplied path, agent controls write
+        # nosec B108  # server-supplied path, agent controls write
         with open(path, "rb") as fobj:
             for chunk in iter(lambda: fobj.read(65536), b""):
                 digest.update(chunk)

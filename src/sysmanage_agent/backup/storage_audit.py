@@ -24,7 +24,7 @@ import os
 import platform
 import posixpath
 import stat
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Callable, Dict, List, Optional
 
 # Unix-only: the agent also runs on Windows, where these modules do not
@@ -53,7 +53,7 @@ def _finding(code: str, level: str, **params) -> Dict[str, Any]:
 
 def _run(argv: List[str]) -> Optional[str]:
     try:
-        done = subprocess.run(  # nosec B603 -- fixed argv
+        done = subprocess.run(  # nosec B603  # fixed argv
             argv, capture_output=True, text=True, timeout=TIMEOUT, check=False
         )
     except (OSError, subprocess.SubprocessError):

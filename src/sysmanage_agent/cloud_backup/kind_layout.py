@@ -113,7 +113,7 @@ def rclone_base(executable: str, job: Dict[str, Any]) -> List[str]:
         executable,
         "--config", posixpath.join(session, "rclone.conf"),
         "--cache-dir", posixpath.join(session, "cache"),
-        "--ask-password=true",
+        "--ask-password",  # a bool flag: on, so the config key is read from stdin
     ]  # fmt: skip
 
 

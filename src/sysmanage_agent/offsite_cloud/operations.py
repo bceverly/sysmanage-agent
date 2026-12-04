@@ -27,7 +27,7 @@ import logging
 import os
 import platform
 import shutil
-import subprocess  # nosec B404 - the agent's own runner, fixed argv
+import subprocess  # nosec B404  # the agent's own runner, fixed argv
 import sys
 import uuid
 from typing import Any, Dict, List, Optional
@@ -74,7 +74,7 @@ def _dataset_sizes() -> Optional[List[Dict[str, Any]]]:
         return None
     argv = ds.list_sizes()
     try:
-        done = subprocess.run(  # nosec B603 - fixed argv from datasets.py
+        done = subprocess.run(  # nosec B603  # fixed argv from datasets.py
             [zfs] + argv[1:],
             capture_output=True,
             text=True,
@@ -193,7 +193,7 @@ class OffsiteCloudOperations:
     def _start(directory: str, zfs: str, secrets: Dict[str, Any]) -> None:
         with open(os.path.join(directory, runfiles.LOG), "ab") as log:
             # pylint: disable-next=consider-using-with
-            proc = subprocess.Popen(  # nosec B603 - the agent's own runner
+            proc = subprocess.Popen(  # nosec B603  # the agent's own runner
                 [sys.executable, "-m", "src.sysmanage_agent.offsite_cloud.runner",
                  directory, zfs],
                 stdin=subprocess.PIPE, stdout=log, stderr=log, cwd=AGENT_ROOT,

@@ -363,7 +363,7 @@ class TestDatabaseCleanupActuallyRuns:
         from sqlalchemy import text  # noqa: PLC0415
 
         return session.execute(
-            text(f"SELECT COUNT(*) FROM {table}")  # nosec B608 - fixed table names
+            text(f"SELECT COUNT(*) FROM {table}")  # nosec B608  # fixed table names
         ).fetchone()[0]
 
     @pytest.mark.asyncio

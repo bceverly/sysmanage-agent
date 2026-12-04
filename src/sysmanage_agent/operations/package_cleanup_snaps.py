@@ -31,7 +31,7 @@ REASON = "snap_revision"
 SNAPS_DIR = "/var/lib/snapd/snaps"
 # snap names: lower-case letters, digits and hyphens; revisions are numbers
 # (an "x1" revision is a sideloaded one, kept out: nothing can bring it back).
-_ITEM = re.compile(r"^snap:([a-z0-9][a-z0-9-]{0,39})@([0-9]{1,12})$")
+_ITEM = re.compile(r"^snap:([a-z0-9][a-z0-9-]{0,39})@(\d{1,12})$", re.ASCII)
 
 
 def is_snap(name: str) -> bool:

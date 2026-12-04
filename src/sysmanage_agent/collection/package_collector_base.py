@@ -191,7 +191,7 @@ class BasePackageCollector:
                 check=False,
             )
             return result.returncode == 0
-        except Exception:  # nosec B112
+        except Exception:
             return False
 
     def _get_homebrew_owner(self) -> str:

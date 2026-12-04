@@ -36,7 +36,7 @@ import re
 import select
 import shutil
 import struct
-import subprocess  # nosec B404 - fixed argv, absolute path, no shell
+import subprocess  # nosec B404  # fixed argv, absolute path, no shell
 import threading
 from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
@@ -194,7 +194,7 @@ def _ifconfig(name: str) -> Optional[str]:
     if binary is None:
         return None
     try:
-        result = subprocess.run(  # nosec B603 - fixed argv, absolute path
+        result = subprocess.run(  # nosec B603  # fixed argv, absolute path
             [binary, name],
             capture_output=True,
             text=True,

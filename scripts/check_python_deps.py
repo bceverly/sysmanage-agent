@@ -40,7 +40,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import re
-import subprocess  # nosec B404 -- runs pip-audit, fixed argv, no shell
+import subprocess  # nosec B404  # runs pip-audit, fixed argv, no shell
 import sys
 from importlib import metadata
 from pathlib import Path
@@ -162,7 +162,7 @@ def run_pip_audit(ignores: List[str], strict: bool) -> int:
         argv.append("--strict")
     for vid in ignores:
         argv += ["--ignore-vuln", vid]
-    return subprocess.call(argv)  # nosec B603 -- fixed argv, no shell
+    return subprocess.call(argv)  # nosec B603  # fixed argv, no shell
 
 
 def main(argv: Optional[List[str]] = None) -> int:

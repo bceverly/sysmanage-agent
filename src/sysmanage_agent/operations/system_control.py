@@ -202,6 +202,17 @@ class SystemControl:
                     _("Failed to collect/send Graylog status: %s"), str(error)
                 )
 
+            # A heartbeat now: it carries restate's and restate-proxy's
+            # versions, so Request Host Data refreshes the Backups pages.
+            try:
+                handler = self.agent_instance.message_handler
+                await handler.send_message(handler.create_heartbeat_message())
+            except Exception as error:  # pylint: disable=broad-except
+                # The regular heartbeat follows within a minute.
+                self.logger.debug(
+                    "Heartbeat after Request Host Data not sent: %s", error
+                )
+
             return {"success": True, "result": "System info refresh initiated"}
         except Exception as error:
             return {"success": False, "error": str(error)}

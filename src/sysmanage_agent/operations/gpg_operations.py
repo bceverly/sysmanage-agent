@@ -99,9 +99,9 @@ class GpgOperations:
             return gnupghome
         # Create it as the target user so ownership + perms are correct.
         try:
-            import subprocess  # nosec B404 pylint: disable=import-outside-toplevel
+            import subprocess  # nosec B404  # pylint: disable=import-outside-toplevel
 
-            subprocess.run(  # nosec B603 B607 - fixed argv, no shell
+            subprocess.run(  # nosec B603 B607  # fixed argv, no shell
                 [
                     "su",
                     "-s",

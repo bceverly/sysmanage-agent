@@ -176,6 +176,28 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             assert message["data"]["enabled_shells"] == ["bash", "sh"]
             assert "timestamp" in message["data"]
 
+    def test_heartbeat_carries_restate_versions(self):
+        """restate and restate-proxy ride every heartbeat (2026-12-04)."""
+        with patch(
+            "src.sysmanage_agent.communication.message_handler.restate_probe.tool_versions",
+            return_value={"restate": "4.1.0.5", "restate_proxy": None},
+        ):
+            message = self.handler.create_heartbeat_message()
+        assert message["data"]["backup_tools"] == {
+            "restate": "4.1.0.5",
+            "restate_proxy": None,
+        }
+
+    def test_heartbeat_without_restate_versions_when_the_probe_fails(self):
+        """A failed probe leaves the field out; the heartbeat still goes."""
+        with patch(
+            "src.sysmanage_agent.communication.message_handler.restate_probe.tool_versions",
+            side_effect=OSError("gone"),
+        ):
+            message = self.handler.create_heartbeat_message()
+        assert "backup_tools" not in message["data"]
+        assert message["data"]["agent_status"] == "healthy"
+
     def test_create_heartbeat_message_not_privileged(self):
         """Test create_heartbeat_message when not running privileged."""
         with patch(

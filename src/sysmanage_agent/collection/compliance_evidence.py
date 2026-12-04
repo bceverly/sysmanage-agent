@@ -43,7 +43,7 @@ import platform
 import posixpath  # the paths here are Linux paths on every OS: see _pam_texts
 import shutil
 import stat
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -174,7 +174,7 @@ def _read(path: str) -> Tuple[Optional[str], str]:
 def _run(argv: List[str]) -> Tuple[int, str]:
     """``(returncode, stdout + stderr)``; -1 when it could not run at all."""
     try:
-        result = subprocess.run(  # nosec B603 -- fixed argv, no shell
+        result = subprocess.run(  # nosec B603  # fixed argv, no shell
             argv, capture_output=True, text=True, timeout=_TIMEOUT, check=False
         )
     except (OSError, subprocess.SubprocessError) as exc:

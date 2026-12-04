@@ -14,6 +14,7 @@
 
 # pylint: disable=protected-access,redefined-outer-name
 
+import asyncio
 import hashlib
 import json
 
@@ -253,6 +254,17 @@ async def test_probes_look_and_report(tmp_path):
     assert found[1]["ok"] is False
     assert found[2]["sha256"] == hashlib.sha256(b"web01\n").hexdigest()
     assert found[3]["sha256"] is None and found[3]["error"]
+
+
+@pytest.mark.asyncio
+async def test_a_port_probe_that_times_out_says_so(monkeypatch):
+    async def hang(*_args):
+        raise asyncio.TimeoutError()
+
+    monkeypatch.setattr(drill_probe.asyncio, "open_connection", hang)
+    # pylint: disable-next=protected-access
+    found = await drill_probe._port({"kind": "port", "port": 22})
+    assert found["ok"] is False and found["error"] == "timeout"
 
 
 @pytest.mark.asyncio

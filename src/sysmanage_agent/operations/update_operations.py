@@ -15,6 +15,7 @@ from typing import Any, Dict
 from src.database import run_ledger
 from src.i18n import _
 from src.sysmanage_agent.operations import update_disk_preflight as disk_preflight
+from src.sysmanage_agent.collection import restate_release_updates
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 from src.sysmanage_agent.communication import send_on_change
 from src.sysmanage_agent.operations.package_name_guard import (
@@ -353,6 +354,9 @@ class UpdateOperations:
                 )
 
             valid_packages, refused = self._drop_unsafe_names(valid_packages)
+            # restate from its GitHub release: Equip's upgrade, not a
+            # package manager (collection/restate_release_updates.py).
+            valid_packages, restate = restate_release_updates.split(valid_packages)
             # Room on disk first (2026-11-20): a batch that runs out part-way
             # leaves the package manager half-configured.  Refused whole, the
             # agent's own upgrade too, before anything is touched.
@@ -371,13 +375,16 @@ class UpdateOperations:
                         executor,
                         lambda: update_detector.apply_updates(packages=valid_packages),
                     )
-            elif refused or own:
+            elif refused or own or restate:
                 # Nothing to run, but the server is waiting on these: answer.
                 update_results = {"updated_packages": [], "failed_packages": []}
             else:
                 self.logger.error(_("No valid packages found for update"))
                 return
             update_results.setdefault("failed_packages", []).extend(refused)
+            done, failed = await restate_release_updates.apply(restate)
+            update_results.setdefault("updated_packages", []).extend(done)
+            update_results["failed_packages"].extend(failed)
             # The agent's own package is upgraded last, below: answered as
             # applied now, since the agent restarts when it is.  If that
             # upgrade fails, the next update scan lists it again.

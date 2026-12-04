@@ -29,7 +29,7 @@ only, and nothing from the agent is imported: it runs under ``-I``.
 import os
 import re
 import signal
-import subprocess  # nosec B404 - runs the one fixed command it is given
+import subprocess  # nosec B404  # runs the one fixed command it is given
 import sys
 
 ALREADY_RUNNING = 3
@@ -141,7 +141,7 @@ def _detach_output(log_path: str) -> None:
 def _supervise(pid_handle: int, command: list) -> int:
     """In the detached child: run COMMAND, pass signals on, return its exit."""
     # pylint: disable-next=consider-using-with  # waited on below, not scoped
-    child = subprocess.Popen(command)  # nosec B603 - fixed argv, no shell
+    child = subprocess.Popen(command)  # nosec B603  # fixed argv, no shell
     os.ftruncate(pid_handle, 0)
     os.write(pid_handle, f"{child.pid}\n".encode())
 

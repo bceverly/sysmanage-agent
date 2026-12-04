@@ -30,7 +30,7 @@ import platform
 import re
 import shutil
 import stat
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.sysmanage_agent.collection import compliance_evidence_parsers as parse
@@ -104,7 +104,7 @@ def _tool(name: str) -> str:
 
 def _run(argv: List[str]) -> Tuple[int, str]:
     try:
-        proc = subprocess.run(  # nosec B603 -- fixed argv
+        proc = subprocess.run(  # nosec B603  # fixed argv
             argv, capture_output=True, text=True, timeout=_TIMEOUT, check=False
         )
     except (OSError, subprocess.TimeoutExpired):

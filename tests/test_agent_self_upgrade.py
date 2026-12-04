@@ -512,3 +512,40 @@ def test_reboot_runs_shutdown_as_each_platform_allows(system, euid, expected):
         assert (
             module._shutdown_command("-r") == expected
         )  # pylint: disable=protected-access
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "../outside-*.pkg",  # climbs out with ..
+        "sub/../../outside-*.pkg",
+        "OUTSIDE",  # absolute, aimed elsewhere (filled in below)
+        "link/outside-*.pkg",  # a symlink inside that leads out
+    ],
+)
+def test_the_runner_refuses_a_glob_that_leaves_its_folder(tmp_path, pattern):
+    root = tmp_path / "work"
+    (root / "sub").mkdir(parents=True)
+    (tmp_path / "outside-1.pkg").write_bytes(b"x")
+    if pattern.startswith("link/"):
+        if os.name == "nt":
+            pytest.skip("symlinks need privileges on Windows")
+        os.symlink(tmp_path, root / "link")
+    if pattern == "OUTSIDE":
+        pattern = str(tmp_path / "outside-*.pkg")
+    run = Mock(side_effect=AssertionError("must not run"))
+    out = io.StringIO()
+    steps = [["pacman", "-U", "glob:" + pattern]]
+    assert runner.run_steps(steps, run, out, cwd=str(root)) == 1
+    assert "outside" in out.getvalue()
+    run.assert_not_called()
+
+
+def test_the_runner_takes_a_relative_glob_from_its_folder(tmp_path):
+    (tmp_path / "sysmanage-agent-1-any.pkg.tar.zst").write_bytes(b"x")
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, "", ""))
+    steps = [["pacman", "-U", "glob:sysmanage-agent-*.pkg.tar.*"]]
+    assert runner.run_steps(steps, run, io.StringIO(), cwd=str(tmp_path)) == 0
+    assert run.call_args.args[0][-1] == os.path.join(
+        os.path.realpath(tmp_path), "sysmanage-agent-1-any.pkg.tar.zst"
+    )

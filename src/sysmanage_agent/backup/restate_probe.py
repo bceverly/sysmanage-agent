@@ -32,7 +32,7 @@ not on every registration -- an upgrade changes the mtime and is asked again.
 import os
 import platform
 import shutil
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 import threading
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -57,7 +57,7 @@ _cache: Dict[Tuple[str, int, int], Optional[Dict[str, Any]]] = {}
 
 def _ask(executable: str) -> Optional[Dict[str, Any]]:
     try:
-        completed = subprocess.run(  # nosec B603 -- fixed argv
+        completed = subprocess.run(  # nosec B603  # fixed argv
             [executable, "features", "--json"],
             capture_output=True,
             text=True,
@@ -197,7 +197,7 @@ def locate_proxy(
 
 def _ask_proxy(executable: str) -> Optional[Dict[str, Any]]:
     try:
-        completed = subprocess.run(  # nosec B603 -- fixed argv
+        completed = subprocess.run(  # nosec B603  # fixed argv
             [executable, "--features"],
             capture_output=True,
             text=True,
@@ -223,3 +223,26 @@ def proxy_features(
     proxy, or one too old to say."""
     executable = locate_proxy(lookup, exists)
     return features(executable, ask) if executable else None
+
+
+def tool_versions(
+    restate: Callable = None, proxy: Callable = None
+) -> Dict[str, Optional[str]]:
+    """``{"restate": version, "restate_proxy": version}`` -- None where not
+    installed (or too old to say).  Sent on every heartbeat and on Request
+    Host Data, so the server's Backups pages follow an upgrade without the
+    host being reconfigured (2026-12-04).  Both answers are cached per
+    installed binary: restate is asked once per version, not per heartbeat."""
+
+    def _version(found: Optional[Dict[str, Any]]) -> Optional[str]:
+        version = (found or {}).get("version")
+        return str(version) if version else None
+
+    def _restate() -> Optional[Dict[str, Any]]:
+        executable = locate()
+        return features(executable) if executable else None
+
+    return {
+        "restate": _version((restate or _restate)()),
+        "restate_proxy": _version((proxy or proxy_features)()),
+    }

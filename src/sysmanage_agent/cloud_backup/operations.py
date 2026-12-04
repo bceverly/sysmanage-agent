@@ -30,7 +30,7 @@ import os
 import platform
 import posixpath
 import shutil
-import subprocess  # nosec B404 - fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.sysmanage_agent.backup import host_mount
@@ -62,7 +62,7 @@ def _first(paths: Tuple[str, ...]) -> str:
 def _blocking_run(argv: List[str], timeout: int) -> Tuple[int, str]:
     """For ``tool.install`` (off the event loop): exit code and output."""
     try:
-        done = subprocess.run(  # nosec B603 - argv built by tool.py
+        done = subprocess.run(  # nosec B603  # argv built by tool.py
             argv, capture_output=True, text=True, timeout=timeout, check=False,
             cwd="/",
         )  # fmt: skip

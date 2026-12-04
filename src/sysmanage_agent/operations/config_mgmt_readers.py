@@ -89,7 +89,7 @@ _TagTolerantLoader.add_multi_constructor("", _ignore_tag)
 
 def _load_yaml(handle) -> Optional[Any]:
     """Parse a YAML report, tolerating engine-specific tags."""
-    return yaml.load(handle, Loader=_TagTolerantLoader)  # nosec B506 - see class
+    return yaml.load(handle, Loader=_TagTolerantLoader)  # nosec B506  # see class
 
 
 def _load_newest(workdir: str, rules: Dict[str, Any], parse=json.load) -> Optional[Any]:

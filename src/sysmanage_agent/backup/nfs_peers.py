@@ -19,7 +19,7 @@ connections to the local port 2049 are listed, never anything else.
 
 import ipaddress
 import platform
-import subprocess  # nosec B404 - one fixed argv, no shell
+import subprocess  # nosec B404  # one fixed argv, no shell
 from typing import Any, Callable, Dict, List, Optional
 
 NFS_PORT = 2049
@@ -98,7 +98,7 @@ def _read(path: str) -> str:
 
 def _netstat() -> str:
     try:
-        done = subprocess.run(  # nosec B603 B607 - fixed argv
+        done = subprocess.run(  # nosec B603 B607  # fixed argv
             ["netstat", "-an", "-p", "tcp"],
             capture_output=True, text=True, timeout=30, check=False,
         )  # fmt: skip

@@ -55,10 +55,12 @@ DARWIN_HOST_ROOTS = BACKUP_ROOTS + ("/Volumes",)
 # has /tank/backups, not /srv/backups) -- but never a system tree: a
 # root-on-ZFS system mounts datasets at /, /usr, /var and the rest, and the
 # storage host runs restate as root over the path.
+# A deny-list entry: /tmp is never a backup root.
+_TMP_TREE = "/tmp"  # NOSONAR  # nosec B108  # a path refused, never written
 SYSTEM_TREES = (
     "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/lib64",
     "/libexec", "/opt", "/proc", "/root", "/run", "/sbin", "/sys",
-    "/tmp",  # NOSONAR  # nosec B108 - a deny-list: paths never a backup root
+    _TMP_TREE,
     "/usr", "/var",
 )  # fmt: skip
 RULES_ROOTS = ("/etc/restate", "/usr/share/restate")

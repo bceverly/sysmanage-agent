@@ -41,7 +41,7 @@ import os
 import platform
 import re
 import shutil
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Callable, Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -161,7 +161,7 @@ def _tool(name: str) -> str:
 def _run(argv) -> Tuple[Optional[str], str]:
     """``(stdout, status)`` for one command; EPERM reads as unprivileged."""
     try:
-        result = subprocess.run(  # nosec B603 -- fixed argv, no shell
+        result = subprocess.run(  # nosec B603  # fixed argv, no shell
             argv,
             capture_output=True,
             text=True,
@@ -227,7 +227,7 @@ def _sudo_read(path: str) -> Tuple[Optional[str], str]:
     if not os.path.isabs(cat) or not shutil.which("sudo"):
         return None, UNPRIVILEGED
     try:
-        result = subprocess.run(  # nosec B603 -- fixed argv, no shell
+        result = subprocess.run(  # nosec B603  # fixed argv, no shell
             ["sudo", "-n", cat, path],
             capture_output=True,
             text=True,

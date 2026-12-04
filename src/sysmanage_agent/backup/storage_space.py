@@ -25,7 +25,7 @@ audit:
 
 import os
 import shutil
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Callable, Dict, List, Optional
 
 TIMEOUT = 10
@@ -34,7 +34,7 @@ _ZFS_CANDIDATES = ("/sbin/zfs", "/usr/sbin/zfs", "/usr/local/sbin/zfs")
 
 def _run(argv: List[str]) -> Optional[str]:
     try:
-        done = subprocess.run(  # nosec B603 -- fixed argv
+        done = subprocess.run(  # nosec B603  # fixed argv
             argv, capture_output=True, text=True, timeout=TIMEOUT, check=False
         )
     except (OSError, subprocess.SubprocessError):

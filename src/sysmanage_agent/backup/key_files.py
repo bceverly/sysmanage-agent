@@ -40,7 +40,8 @@ BSD_KEY_DIR = "/var/run/sysmanage-agent/backup-keys"
 SYSTEM = platform.system()
 # tmpfs, so the key never reaches a disk: stage() makes a 0600 file there
 # with mkstemp (O_EXCL, random name), so no other user can plant the path.
-_STAGE_DIRS = ("/dev/shm", "/run/shm")  # NOSONAR  # nosec B108
+_DEV_SHM = "/dev/shm"  # NOSONAR  # nosec B108  # tmpfs; the file is made with mkstemp
+_STAGE_DIRS = (_DEV_SHM, "/run/shm")
 _KEY_NAME = re.compile(r"^[0-9a-f-]{36}-\d{1,2}\.key$")
 # The armor header's marker, without the dashes that make a secret scanner
 # take this check for a key.

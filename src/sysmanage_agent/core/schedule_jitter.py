@@ -27,12 +27,12 @@ def jittered(seconds: float, spread: float = SPREAD) -> float:
     """``seconds`` varied by up to +/-``spread`` (a fraction)."""
     return seconds * random.uniform(
         1.0 - spread, 1.0 + spread
-    )  # nosec B311 - spreading load, not security
+    )  # nosec B311  # spreading load, not security
 
 
 def connect_splay(limit: float = CONNECT_SPLAY_SECONDS) -> float:
     """How long to wait before the first collection after a connect."""
-    return random.uniform(0.0, limit)  # nosec B311 - spreading load, not security
+    return random.uniform(0.0, limit)  # nosec B311  # spreading load, not security
 
 
 # When a busy server asked us to spread our first reports (server 22.2

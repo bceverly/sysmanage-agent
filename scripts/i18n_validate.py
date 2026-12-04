@@ -28,7 +28,7 @@ from __future__ import annotations
 import argparse
 import re
 import shutil
-import subprocess  # nosec B404 - calls pinned gettext binaries
+import subprocess  # nosec B404  # calls pinned gettext binaries
 import sys
 from pathlib import Path
 
@@ -186,7 +186,7 @@ def _run_pybabel_extract(out_path: Path) -> None:
         "--no-wrap",
         "src",
     ]
-    subprocess.run(  # nosec B603 - pinned argv
+    subprocess.run(  # nosec B603  # pinned argv
         cmd,
         check=True,
         cwd=str(REPO_ROOT),

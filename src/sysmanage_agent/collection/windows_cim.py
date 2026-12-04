@@ -16,7 +16,7 @@ callers' parsers read either the same way.
 import json
 import os
 import platform
-import subprocess  # nosec B404 - fixed argv lists, no shell
+import subprocess  # nosec B404  # fixed argv lists, no shell
 from typing import Any, Iterable, List
 
 POWERSHELL = "powershell"
@@ -58,7 +58,7 @@ def _cim(wmi_class: str, props: List[str], timeout: int):
         text=True,
         timeout=timeout,
         check=False,
-    )  # nosec B603, B607 - fixed class and property names
+    )  # nosec B603 B607  # fixed class and property names
     if result.returncode != 0:
         return result
     try:

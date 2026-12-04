@@ -29,7 +29,7 @@ import datetime
 import hashlib
 import json
 import os
-import subprocess  # nosec B404 - fixed zfs argv, no shell
+import subprocess  # nosec B404  # fixed zfs argv, no shell
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -60,7 +60,7 @@ class Zfs:
 
     def run(self, argv: List[str], privileged: bool = True) -> str:
         full = self._argv(argv) if privileged else [self.path] + list(argv[1:])
-        done = subprocess.run(  # nosec B603 - argv from datasets.py
+        done = subprocess.run(  # nosec B603  # argv from datasets.py
             full, capture_output=True, text=True, check=False, cwd="/", timeout=600
         )
         if done.returncode != 0:
@@ -70,13 +70,13 @@ class Zfs:
         return done.stdout or ""
 
     def stream(self, argv: List[str]) -> subprocess.Popen:
-        return subprocess.Popen(  # nosec B603 - argv from datasets.py
+        return subprocess.Popen(  # nosec B603  # argv from datasets.py
             self._argv(argv), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd="/"
         )
 
     def stream_in(self, argv: List[str]) -> subprocess.Popen:
         """A command that reads a stream (``zfs receive``)."""
-        return subprocess.Popen(  # nosec B603 - argv from datasets.py
+        return subprocess.Popen(  # nosec B603  # argv from datasets.py
             self._argv(argv), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE, cwd="/",
         )  # fmt: skip

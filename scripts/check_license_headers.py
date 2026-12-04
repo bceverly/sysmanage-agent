@@ -33,7 +33,7 @@ import argparse
 import datetime
 import os
 import re
-import subprocess  # nosec B404 - fixed argv (git ls-files), no shell
+import subprocess  # nosec B404  # fixed argv (git ls-files), no shell
 import sys
 from pathlib import Path
 
@@ -147,7 +147,7 @@ def fixed(text: str, path: str, kind: str, year: int) -> str:
 
 
 def _git_files() -> list:
-    result = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
+    result = subprocess.run(  # nosec B603 B607  # fixed argv, no shell
         ["git", "ls-files"], capture_output=True, text=True, check=True
     )
     return result.stdout.splitlines()

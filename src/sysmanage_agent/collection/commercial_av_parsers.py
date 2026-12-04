@@ -143,6 +143,29 @@ def parse_sentinelctl_windows(text: str) -> Dict[str, Optional[bool]]:
 # ---------------------------------------------------------------------------
 
 
+def _version_in(text: str) -> Optional[str]:
+    match = _VERSION.search(text)
+    return match.group(1) if match else None
+
+
+# sophosctl rows: name -> the key its version (from the value) or its state
+# (from the status) goes in.
+_SOPHOS_VERSIONS = {"base-component": "base_version", "anti-virus-plugin": "av_version"}
+_SOPHOS_STATES = {"onaccess health": "on_access", "sophos anti-virus": "av_service"}
+
+
+def _sophosctl_row(line: str, out: Dict[str, object]) -> None:
+    """One ``Name  Status  [Value]`` row into ``out``, when it is one."""
+    cells = re.split(r"\s{2,}", line)
+    if len(cells) < 2:
+        return
+    name, status = cells[0].lower(), cells[1]
+    if name in _SOPHOS_VERSIONS:
+        out[_SOPHOS_VERSIONS[name]] = _version_in(cells[2] if len(cells) > 2 else "")
+    elif name in _SOPHOS_STATES:
+        out[_SOPHOS_STATES[name]] = _bool(status)
+
+
 def parse_sophosctl(text: str) -> Dict[str, object]:
     """Sophos Protection for Linux ``sophosctl status``: ``{"healthy",
     "base_version", "av_version", "on_access", "av_service"}``.  The output
@@ -154,22 +177,8 @@ def parse_sophosctl(text: str) -> Dict[str, object]:
         line = re.sub(r"[─-╿●]", " ", raw).strip()
         if line.lower().startswith("overall health:"):
             out["healthy"] = _bool(line.partition(":")[2])
-            continue
-        cells = re.split(r"\s{2,}", line)
-        if len(cells) < 2:
-            continue
-        name, status = cells[0].lower(), cells[1]
-        value = cells[2] if len(cells) > 2 else ""
-        if name == "base-component":
-            match = _VERSION.search(value)
-            out["base_version"] = match.group(1) if match else None
-        elif name == "anti-virus-plugin":
-            match = _VERSION.search(value)
-            out["av_version"] = match.group(1) if match else None
-        elif name == "onaccess health":
-            out["on_access"] = _bool(status)
-        elif name == "sophos anti-virus":
-            out["av_service"] = _bool(status)
+        else:
+            _sophosctl_row(line, out)
     return out
 
 
@@ -195,6 +204,19 @@ def parse_savdstatus(text: str) -> Dict[str, Optional[bool]]:
 # ---------------------------------------------------------------------------
 
 
+def _mfetpcli_dat(raw: str, out: Dict[str, Optional[str]]) -> None:
+    """A line naming the DAT: its date (the first one seen) or else its
+    version (the first one seen)."""
+    date = _DMY.search(raw)
+    if date and not out["dat_date"]:
+        day, month, year = (int(g) for g in date.groups())
+        out["dat_date"] = _iso(day, month, year)
+        return
+    match = re.search(r"\b(\d+(?:\.\d+)*)\b", raw.partition(":")[2] or raw)
+    if match and not out["dat_version"]:
+        out["dat_version"] = match.group(1)
+
+
 def parse_mfetpcli_version(text: str) -> Dict[str, Optional[str]]:
     """ENS for Linux ``mfetpcli --version``: the product version, the DAT
     version and the DAT date (dd-mm-yyyy).  Trellix documents what it
@@ -206,19 +228,11 @@ def parse_mfetpcli_version(text: str) -> Dict[str, Optional[str]]:
     for raw in (text or "").splitlines():
         lower = raw.lower()
         if "dat" in lower.split() or "dat version" in lower or "dat date" in lower:
-            date = _DMY.search(raw)
-            if date and not out["dat_date"]:
-                day, month, year = (int(g) for g in date.groups())
-                out["dat_date"] = _iso(day, month, year)
-                continue
-            match = re.search(r"\b(\d+(?:\.\d+)*)\b", raw.partition(":")[2] or raw)
-            if match and not out["dat_version"]:
-                out["dat_version"] = match.group(1)
+            _mfetpcli_dat(raw, out)
         elif "engine" in lower or "license" in lower:
             continue
         elif "version" in lower and not out["version"]:
-            match = _VERSION.search(raw)
-            out["version"] = match.group(1) if match else None
+            out["version"] = _version_in(raw)
     return out
 
 

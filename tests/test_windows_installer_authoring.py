@@ -20,7 +20,7 @@ import importlib.util
 import re
 import shutil
 import sys
-import subprocess  # nosec B404 - runs local build tooling only
+import subprocess  # nosec B404  # runs local build tooling only
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -220,7 +220,7 @@ def test_icon_matches_its_svg_source():
         pytest.skip("Pillow not installed; cannot re-render the icon")
 
     script = REPO / "scripts" / "build_windows_icon.py"
-    result = subprocess.run(  # nosec B603 - fixed local script, no user input
+    result = subprocess.run(  # nosec B603  # fixed local script, no user input
         [sys.executable, str(script), "--check"],
         capture_output=True,
         text=True,
@@ -258,7 +258,7 @@ def test_installer_powershell_parses():
         'if ($e -and $e.Count -gt 0) { $bad++; Write-Output "FAIL $f"; '
         "foreach ($x in $e) { Write-Output $x.Message } } }; exit $bad"
     )
-    result = subprocess.run(  # nosec B603 - fixed argv, paths from the repo
+    result = subprocess.run(  # nosec B603  # fixed argv, paths from the repo
         [pwsh, "-NoProfile", "-Command", checker],
         capture_output=True,
         text=True,

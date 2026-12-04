@@ -32,7 +32,7 @@ import os
 import platform
 import re
 import shutil
-import subprocess  # nosec B404 - fixed argv lists, no shell
+import subprocess  # nosec B404  # fixed argv lists, no shell
 from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ def _binary(name: str) -> Optional[str]:
 
 def _run(argv: List[str]) -> Optional[str]:
     try:
-        result = subprocess.run(  # nosec B603 - fixed argv, absolute path
+        result = subprocess.run(  # nosec B603  # fixed argv, absolute path
             argv, capture_output=True, text=True, timeout=_TIMEOUT, check=False
         )
     except (OSError, subprocess.SubprocessError) as error:

@@ -33,7 +33,7 @@ import csv
 import io
 import logging
 import os
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 import tempfile
 from typing import Any, Dict, Optional, Tuple
 
@@ -178,7 +178,7 @@ def parse_secedit(text: str) -> Dict[str, Any]:
 
 
 def _run(argv) -> subprocess.CompletedProcess:
-    return subprocess.run(  # nosec B603 -- fixed argv
+    return subprocess.run(  # nosec B603  # fixed argv
         argv, capture_output=True, timeout=_TIMEOUT, check=False
     )
 

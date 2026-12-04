@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict
 
 from src.i18n import _
+from src.sysmanage_agent.collection import restate_release_updates
 from src.sysmanage_agent.collection.update_detection_bsd import BSDUpdateDetector
 from src.sysmanage_agent.collection.update_detection_linux import LinuxUpdateDetector
 from src.sysmanage_agent.collection.update_detection_macos import MacOSUpdateDetector
@@ -115,6 +116,9 @@ class UpdateDetector:
         try:
             # Delegate to platform-specific detector
             self.detector.detect_updates()
+            # restate installed from its release: no package manager says
+            # when it is behind (collection/restate_release_updates.py).
+            self.detector.available_updates.extend(restate_release_updates.available())
 
             # Categorize updates
             security_updates = [

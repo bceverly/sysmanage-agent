@@ -16,7 +16,7 @@ Windows runners.
 import os
 import platform
 import shutil
-import subprocess  # nosec B404 -- only used to check installed binaries
+import subprocess  # nosec B404  # only used to check installed binaries
 
 import pytest
 

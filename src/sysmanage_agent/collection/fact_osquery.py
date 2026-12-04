@@ -42,7 +42,7 @@ import json
 import logging
 import platform
 import shutil
-import subprocess  # nosec B404 - fixed argv, no shell; see _run
+import subprocess  # nosec B404  # fixed argv, no shell; see _run
 from typing import Any, Dict, List, Optional, Sequence, Set
 
 from src.sysmanage_agent.core.fact_schema import (
@@ -150,7 +150,7 @@ def _run(sql: str, binary: Optional[str] = None) -> List[Dict[str, Any]]:
     path = binary or osquery_path()
     if not path:
         raise FileNotFoundError("osqueryi not found")
-    result = subprocess.run(  # nosec B603 - fixed argv, no shell
+    result = subprocess.run(  # nosec B603  # fixed argv, no shell
         [path, *_FLAGS, sql],
         capture_output=True,
         text=True,

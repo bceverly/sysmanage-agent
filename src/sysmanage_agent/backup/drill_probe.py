@@ -66,7 +66,9 @@ async def _port(probe: Dict[str, Any]) -> Dict[str, Any]:
         _reader, writer = await asyncio.wait_for(
             asyncio.open_connection("127.0.0.1", probe["port"]), PORT_TIMEOUT
         )
-    except (OSError, asyncio.TimeoutError) as error:
+    except asyncio.TimeoutError:  # its own class before 3.11, OSError's after
+        return dict(probe, ok=False, error="timeout")
+    except OSError as error:
         return dict(probe, ok=False, error=str(error)[:200] or "timeout")
     writer.close()
     try:

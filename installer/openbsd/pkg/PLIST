@@ -240,6 +240,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/pro_status_cache.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/process_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/public_ip_fetcher.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/query_pack_runner.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/restate_release_updates.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/role_detection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/role_detection_package_managers.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/role_detection_service_status.py

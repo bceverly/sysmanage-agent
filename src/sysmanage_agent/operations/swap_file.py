@@ -38,7 +38,7 @@ import os
 import platform
 import posixpath
 import re
-import subprocess  # nosec B404 -- fixed argvs, no shell
+import subprocess  # nosec B404  # fixed argvs, no shell
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.i18n import _
@@ -205,7 +205,7 @@ def _elevated(argv: List[str]) -> List[str]:
 
 def _run(argv: List[str], timeout: int = 1800) -> Tuple[int, str]:
     full = _elevated(argv)
-    result = subprocess.run(  # nosec B603 -- fixed argv
+    result = subprocess.run(  # nosec B603  # fixed argv
         full, capture_output=True, text=True, timeout=timeout, check=False
     )
     return result.returncode, (result.stderr or result.stdout or "").strip()
@@ -224,7 +224,7 @@ def _mounts(system: str) -> Dict[str, str]:
         return parse_linux_mounts(_read("/proc/self/mounts"))
     code, out = 0, ""
     try:
-        result = subprocess.run(  # nosec B603 B607 -- fixed argv
+        result = subprocess.run(  # nosec B603 B607  # fixed argv
             ["mount"], capture_output=True, text=True, timeout=30, check=False
         )
         code, out = result.returncode, result.stdout
@@ -244,7 +244,7 @@ def in_container() -> bool:
     if os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv"):
         return True
     try:
-        result = subprocess.run(  # nosec B603 B607 -- fixed argv
+        result = subprocess.run(  # nosec B603 B607  # fixed argv
             ["systemd-detect-virt", "--container", "--quiet"],
             capture_output=True, timeout=10, check=False,
         )  # fmt: skip

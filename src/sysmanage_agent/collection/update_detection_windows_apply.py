@@ -33,7 +33,7 @@ WINDOWS_UPDATE_LABEL = "Windows Update"
 
 
 # A KB article number ("KB5034441" or "5034441"), not an UpdateID GUID.
-_KB = re.compile(r"^(KB)?[0-9]{4,8}$", re.IGNORECASE)
+_KB = re.compile(r"^(KB)?\d{4,8}$", re.IGNORECASE | re.ASCII)
 
 
 class WindowsUpdateApplierMixin:

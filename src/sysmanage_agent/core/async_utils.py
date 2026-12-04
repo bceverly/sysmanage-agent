@@ -11,6 +11,7 @@ the event loop.
 """
 
 import asyncio
+import contextlib
 import subprocess  # nosec B404 # Required for CalledProcessError
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Union
@@ -70,11 +71,10 @@ async def run_command_async(
 
     except asyncio.TimeoutError:
         # Try to kill the process if it timed out
-        try:
+        # Errors killing a process that already timed out are ignored.
+        with contextlib.suppress(Exception):
             process.kill()
             await process.wait()
-        except Exception:  # nosec B110 # Ignore errors killing timed-out process
-            pass
         raise
 
 

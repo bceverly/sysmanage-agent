@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     # the runtime interpreter skips it entirely (TYPE_CHECKING is
     # always False at runtime).  Bandit's B405 rule does a textual
     # match on the import statement without flow analysis, so the
-    # ``# nosec B405`` annotation documents that no actual XML parse
+    # ``# nosec B405  # `` annotation documents that no actual XML parse
     # ever uses this import -- the runtime parser is defusedxml
     # (``DET.fromstring`` above).
     import xml.etree.ElementTree as ET  # nosec B405  # noqa: N811  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml

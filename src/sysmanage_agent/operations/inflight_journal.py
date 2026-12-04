@@ -258,7 +258,7 @@ def _is_pid_alive_posix(pid: int) -> bool:
         # nosec B606  # NOSONAR python:S4831
         # ``signal=0`` is the POSIX-documented no-op liveness probe;
         # no signal is delivered.  See kill(2) on any POSIX system.
-        os.kill(pid, 0)  # nosec B606  # NOSONAR
+        os.kill(pid, 0)  # NOSONAR
     except ProcessLookupError:
         return False
     except PermissionError:

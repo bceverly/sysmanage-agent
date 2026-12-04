@@ -465,7 +465,7 @@ class LinuxPackageCollector(BasePackageCollector):
 
             return None
 
-        except Exception:  # nosec B112
+        except Exception:
             # If parsing fails for a line, skip it and continue processing
             # This is safe because we're parsing text output that may have malformed lines
             return None

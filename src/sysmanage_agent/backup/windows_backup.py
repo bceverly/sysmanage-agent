@@ -26,7 +26,7 @@ drive ``/D:/...``.
 import ntpath
 import os
 import re
-import subprocess  # nosec B404 -- fixed argv, no shell
+import subprocess  # nosec B404  # fixed argv, no shell
 import tempfile
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
@@ -126,7 +126,7 @@ def protect_argv(path: str, directory: bool = False) -> List[str]:
 
 def protect(path: str, directory: bool = False, run: Callable = subprocess.run) -> None:
     """Give ``path`` the protected ACL; PermissionError when icacls fails."""
-    done = run(  # nosec B603 -- fixed argv
+    done = run(  # nosec B603  # fixed argv
         protect_argv(path, directory), capture_output=True, text=True, check=False
     )
     if done.returncode != 0:

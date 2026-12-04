@@ -30,7 +30,7 @@ Each platform's own encryption, judged from its configuration:
 import os
 import platform
 import re
-import subprocess  # nosec B404 - fixed argv lists, no shell
+import subprocess  # nosec B404  # fixed argv lists, no shell
 from typing import Any, Callable, Dict, List, Optional
 
 _AUTO_UNLOCK = ("tpm2-device", "fido2-device", "pkcs11-uri", "keyscript")
@@ -47,7 +47,7 @@ def _read(path: str) -> Optional[str]:
 
 def _run(argv: List[str]) -> Optional[str]:
     try:
-        done = subprocess.run(  # nosec B603 - fixed argv
+        done = subprocess.run(  # nosec B603  # fixed argv
             argv, capture_output=True, text=True, timeout=15, check=False
         )
     except (OSError, subprocess.SubprocessError):

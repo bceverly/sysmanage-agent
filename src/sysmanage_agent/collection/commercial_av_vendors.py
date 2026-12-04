@@ -50,7 +50,7 @@ import logging
 import os
 import plistlib
 import shutil
-import subprocess  # nosec B404 - fixed argv lists, no shell
+import subprocess  # nosec B404  # fixed argv lists, no shell
 from typing import Callable, Dict, List, Optional, Set
 
 from src.sysmanage_agent.collection import commercial_av_parsers as parse
@@ -118,7 +118,7 @@ def product(  # pylint: disable=too-many-arguments
 
 
 def _run(argv: List[str], timeout: int) -> subprocess.CompletedProcess:
-    return subprocess.run(  # nosec B603 - fixed argv, absolute vendor paths
+    return subprocess.run(  # nosec B603  # fixed argv, absolute vendor paths
         argv, capture_output=True, text=True, timeout=timeout, check=False,
         errors="replace",
     )  # fmt: skip
@@ -320,7 +320,7 @@ def _bundle_version(app: str, reader: Callable = None) -> Optional[str]:
         else:
             with open(os.path.join(app, "Contents", "Info.plist"), "rb") as handle:
                 data = plistlib.load(handle)
-    except (OSError, ValueError, plistlib.InvalidFileException):
+    except (OSError, ValueError):  # plistlib.InvalidFileException is a ValueError
         return None
     version = data.get("CFBundleShortVersionString") or data.get("CFBundleVersion")
     return str(version) if version else None
