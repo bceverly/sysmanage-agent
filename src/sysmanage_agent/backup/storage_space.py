@@ -136,3 +136,25 @@ def measure(path: str, fstype: Optional[str], run: Callable = _run,
     if found:
         found = dict(found, path=path, filesystem=fstype or found["filesystem"])
     return found
+
+
+# More names than this under one storage path is not a listing the server
+# can trust to be whole: it gets none.
+MAX_ENTRIES = 4096
+
+
+def entries(
+    path: Any, listdir: Optional[Callable[[str], List[str]]] = None
+) -> Optional[List[str]]:
+    """The names directly under a storage path -- each backed-up host's
+    repository is one -- so the server stops counting a repository against a
+    pool quota once it is gone (27.4).  None when the path cannot be read or
+    holds too many to send whole: the server then changes nothing."""
+    if not isinstance(path, str) or not path.startswith("/"):
+        return None
+    try:
+        names = (listdir or os.listdir)(path)
+    except OSError:
+        return None
+    names = sorted(n for n in names if isinstance(n, str) and not n.startswith("."))
+    return names if len(names) <= MAX_ENTRIES else None

@@ -73,8 +73,13 @@ def _contained(root: str, pattern: str) -> str:
     ``root``; one with a ``..`` part, one aimed elsewhere, or a match whose
     real path leaves ``root`` is refused, so a plan cannot point a step
     anywhere else."""
-    joined = os.path.normpath(os.path.join(root, pattern))
-    if ".." in pattern.replace("\\", "/").split("/") or not _within(root, joined):
+    if ".." in pattern.replace("\\", "/").split("/"):
+        raise OSError(f"{pattern} is outside {root}")
+    # Resolved before the glob, and checked with the prefix test, so the
+    # pattern itself can never reach outside root (a symlinked folder in it
+    # included); the match is checked again below.
+    joined = os.path.realpath(os.path.join(root, pattern))
+    if not joined.startswith(os.path.join(root, "")):
         raise OSError(f"{pattern} is outside {root}")
     found = sorted(glob.glob(joined))
     if len(found) != 1:

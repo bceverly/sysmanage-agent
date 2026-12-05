@@ -154,6 +154,33 @@ def export_line(repository: str, address: str, uid: int, gid: int) -> str:
     )
 
 
+def peek_argv(repository: str) -> List[str]:
+    """Run privileged: lists at most one entry of the repository (exit 0;
+    nothing printed means empty), or fails when it does not exist."""
+    return ["find", repository, "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"]
+
+
+def peeked_listdir(repository: str, answer: Tuple[int, str, str]) -> Callable:
+    """``os.listdir`` with the repository itself answered by ``peek_argv``'s
+    ``(code, out, err)``: the agent's own account cannot even look for a
+    repository under a pool root only restate may enter (restate-proxy's,
+    0700; lab, 2026-12-05: a new encrypted repository was refused as
+    "unreadable" before it existed)."""
+    code, out, err = answer
+    wanted = posixpath.normpath(repository)
+
+    def listdir(path: str) -> List[str]:
+        if posixpath.normpath(path) != wanted:
+            return os.listdir(path)
+        if code == 0:
+            return [line for line in out.splitlines() if line]
+        if "No such file" in err:
+            raise FileNotFoundError(path)
+        raise PermissionError(err.strip() or path)
+
+    return listdir
+
+
 def _empty(path: str, listdir: Callable) -> Optional[bool]:
     """True/False, or None when the directory does not exist."""
     try:

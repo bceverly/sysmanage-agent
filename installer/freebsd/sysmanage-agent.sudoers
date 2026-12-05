@@ -162,6 +162,13 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg ^add -f /var/db/sysmanag
 # another property.  (Ownership uses the chown/chmod grants above.)
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create -o sharenfs=-mapall=[a-z_][a-z0-9_-]*:[a-z_][a-z0-9_-]* [0-9a-fA-F.:]+ [A-Za-z0-9_.:/-]+$
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^set sharenfs=-mapall=[a-z_][a-z0-9_-]*:[a-z_][a-z0-9_-]* [0-9a-fA-F.:]+ [A-Za-z0-9_.:/-]+$
+# A repository exported to no one -- reached through restate-proxy, or the
+# storage host's own backup -- is created with no option: exactly
+# ``zfs create <dataset>/<name>-<8 hex>`` (or its ``-enc`` successor), the
+# shape the destroy rule below removes.  Without it a packaged (non-root)
+# agent could not prepare one (lab, 2026-12-05: "sudo: a password is
+# required" for proxylab/autoupd-lab3-53fd8725-enc).
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create [A-Za-z0-9_.:/-]+/[A-Za-z0-9_.-]+-[0-9a-f]{8}(-[a-z]+)?$
 # Pro+ backup keys for ONE job (restore / verify of an encrypted repository,
 # signing on the storage host): FreeBSD has no /run and no tmpfs mounted, so
 # the agent mounts a root-owned tmpfs of its own (mount is allowed above),

@@ -9,6 +9,7 @@ Split out of ``operations/backup_operations.py`` (which composes it).
 
 import asyncio
 import os
+import posixpath
 import shutil
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -21,6 +22,7 @@ from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import storage_reaudit
+from src.sysmanage_agent.backup import storage_space
 from src.sysmanage_agent.backup import transfer
 from src.sysmanage_agent.backup import windows_backup
 
@@ -48,6 +50,20 @@ def _record_flags(previous, remote, offsite, keys) -> Dict[str, Any]:
     if keys:
         flags["key_files"] = list(keys)  # removed when the run ends
     return flags
+
+
+def _job_facts(policy: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """What a capture's job file names as it starts: the repository it
+    writes into and whether it encrypts.  Reported with the result, so the
+    server records where the snapshot really went, never where its newest
+    job files would have put it (27.4 lab, 2026-12-04)."""
+    repository = (policy or {}).get("repository")
+    if not isinstance(repository, str) or not repository:
+        return None
+    return {
+        "repo_dir": posixpath.basename(repository.rstrip("/")),
+        "encrypted": bool(policy.get("encrypt_key")),
+    }
 
 
 def _no_result(record: Dict[str, Any], code: Optional[int]) -> Dict[str, Any]:
@@ -201,6 +217,9 @@ class BackupJobLifecycleMixin:
     ) -> Dict[str, Any]:  # fmt: skip
         record = self._new_record(policy_id, action)
         record.update(_record_flags(previous, remote, offsite, keys))
+        facts = _job_facts(self._policy(policy_id)) if action == "capture" else None
+        if facts:
+            record["job"] = facts
         if (await self._job_state(record))[0]:
             return {"success": False, "run_id": run_id, "reason": "busy",
                     "error": _("That backup job is already running.")}  # fmt: skip
@@ -328,7 +347,8 @@ class BackupJobLifecycleMixin:
             {"run_id": run_id, "policy_id": record["policy_id"], "action": action,
              "status": status, "exit": code, "result": result,
              "started_at": record.get("started_at"), "finished_at": _ops()._now(),
-             "restate_version": features.get("version")},  # fmt: skip
+             "restate_version": features.get("version"),
+             **({"job": record["job"]} if record.get("job") else {})},  # fmt: skip
             then=lambda: self._forget(run_id),
         )
         await key_files.remove(
@@ -359,6 +379,11 @@ class BackupJobLifecycleMixin:
         policy = self._policy(str(data.get("policy_id") or ""))
         if policy and policy.get("role") == "storage":
             data = dict(data, storage_audit=await self._storage_findings(policy))
+            # What is in the target's directory: a repository left there
+            # counts against a pool quota until it is gone (27.4).
+            entries = storage_space.entries(policy.get("mount_point"))
+            if entries is not None:
+                data["storage_entries"] = entries
         await self._send("backup_result", data, then)
 
     async def _send(self, message_type: str, data: Dict[str, Any], then=None) -> None:

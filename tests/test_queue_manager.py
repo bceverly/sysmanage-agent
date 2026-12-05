@@ -493,3 +493,28 @@ class TestMessageQueueManager:
 
 if __name__ == "__main__":
     pytest.main([__file__])
+
+
+def test_recovery_never_takes_a_command_this_process_is_running(tmp_path):
+    """Lab, 2026-12-04: a clone install still running after 28 minutes was
+    put back to pending on a reconnect and ran a second time."""
+    db_manager = DatabaseManager(str(tmp_path / "agent.db"))
+    manager = MessageQueueManager()
+    manager.db_manager = db_manager
+    manager.db_manager.create_tables()
+    try:
+        ids = [
+            manager.enqueue_message(
+                message_type="command",
+                message_data={"n": n},
+                direction=QueueDirection.INBOUND,
+            )
+            for n in range(2)
+        ]
+        for message_id in ids:
+            manager.mark_processing(message_id)
+        assert manager.recover_stuck_messages(stale_minutes=0, keep={ids[0]}) == 1
+        assert manager.get_message(ids[0]).status == QueueStatus.IN_PROGRESS.value
+        assert manager.get_message(ids[1]).status == QueueStatus.PENDING.value
+    finally:
+        manager.db_manager.close()

@@ -67,7 +67,37 @@ def _command_entry(message: Dict[str, Any], when) -> Dict[str, Any]:
 
 def is_express(message: Dict[str, Any]) -> bool:
     data = message.get("data") if isinstance(message, dict) else None
-    return isinstance(data, dict) and data.get("command_type") in EXPRESS_COMMANDS
+    if not isinstance(data, dict):
+        return False
+    if data.get("command_type") in EXPRESS_COMMANDS:
+        return True
+    # A deployment plan the server marks express: short, and safe beside any
+    # other (a canceled clone's teardown must not wait two hours behind the
+    # install it ends, 2026-12-04).
+    params = data.get("parameters")
+    plan = params.get("plan") if isinstance(params, dict) else None
+    return (
+        data.get("command_type") == "apply_deployment_plan"
+        and isinstance(plan, dict)
+        and plan.get("express") is True
+    )
+
+
+# A main-lane command running longer than this when the agent reconnects is
+# set aside: a new worker takes the commands behind it while it runs on.
+# It is never canceled and never run again -- it is still running.
+LONG_COMMAND_MINUTES = 10
+
+
+def _running_since(entry: Dict[str, Any]) -> float:
+    """Seconds since the command started (0 when unknown)."""
+    try:
+        started = datetime.fromisoformat(entry.get("started_at") or "")
+    except (TypeError, ValueError):
+        return 0.0
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - started).total_seconds()
 
 
 class MessageHandlerQueueMixin:
@@ -223,6 +253,8 @@ class MessageHandlerQueueMixin:
                     # Will be restarted when new messages arrive
                     break
 
+                if not self._is_current_inbound_worker():
+                    break  # set aside on a long command; its successor runs on
                 for message in messages:
                     if not self.agent.running:
                         break  # Agent shutting down
@@ -249,34 +281,40 @@ class MessageHandlerQueueMixin:
         return task is None or task is current or task.done()
 
     def _replace_abandoned_inbound_worker(self) -> bool:
-        """Recovery gave up on the command the inbound worker is waiting on
-        (it is no longer in_progress): that worker will never pick up another
-        command, so it is cancelled and the caller starts a new one.  x13s,
+        """The inbound worker has been on one command for longer than
+        ``LONG_COMMAND_MINUTES`` (or the command's row is no longer
+        in_progress): a new worker takes the commands queued behind it.  x13s,
         2026-12-02: a malware scan that never returned held sixteen commands
         until the agent was restarted, because a reconnect only said "already
-        running, not starting another"."""
+        running, not starting another".
+
+        The old worker is NOT canceled and its command is NOT run again: it
+        is still running, and its result is still sent when it ends.  Lab,
+        2026-12-04: canceling it (after recovery had put a 28-minute clone
+        install back to pending) ran the plan a second time ("refuse to
+        replace an existing VM") and lost the first run's result for good.
+        The old worker stops once its command ends."""
         if not self.inbound_queue_processor_running:
             return False
         running = self._running_commands()
-        waiting_on = [
-            message_id for message_id, entry in running.items()
+        waiting_on = {
+            message_id: entry for message_id, entry in running.items()
             if entry.get("command_type") not in EXPRESS_COMMANDS
-        ]  # fmt: skip
-        abandoned = [
-            message_id for message_id in waiting_on
-            if (found := self.queue_manager.get_message(message_id)) is None
+        }  # fmt: skip
+        long_ago = LONG_COMMAND_MINUTES * 60
+        aside = [
+            message_id for message_id, entry in waiting_on.items()
+            if _running_since(entry) >= long_ago
+            or (found := self.queue_manager.get_message(message_id)) is None
             or found.status != QueueStatus.IN_PROGRESS.value
         ]  # fmt: skip
-        if not waiting_on or len(abandoned) != len(waiting_on):
+        if not waiting_on or len(aside) != len(waiting_on):
             return False
         self.logger.warning(
-            "Inbound worker abandoned on %s; starting a new one", abandoned
+            "Inbound worker busy on %s; it runs on, and a new worker takes the "
+            "commands behind it",
+            aside,
         )
-        task = getattr(self, "inbound_processing_task", None)
-        if task is not None and not task.done():
-            task.cancel()
-        for message_id in abandoned:
-            running.pop(message_id, None)
         self.inbound_processing_task = None
         self.inbound_queue_processor_running = False
         return True
@@ -596,8 +634,10 @@ class MessageHandlerQueueMixin:
         stale_minutes = 10 if _RECOVERED_SINCE_START.is_set() else 0
         _RECOVERED_SINCE_START.set()
         try:
+            # Never a command this process is still running: it would run
+            # twice, and the first run's result be lost (lab, 2026-12-04).
             recovered = self.queue_manager.recover_stuck_messages(
-                stale_minutes=stale_minutes
+                stale_minutes=stale_minutes, keep=set(self._running_commands())
             )
             if recovered > 0:
                 self.logger.info(

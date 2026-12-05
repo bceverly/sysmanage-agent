@@ -265,6 +265,20 @@ class BackupStorageActionsMixin:
             raise PermissionError(f"restate init {repository}: {err or code}")
         await self._checked(storage_prepare.init_owner_argv(repository, owner))
 
+    async def _repository_lister(self, repository: str):
+        """``os.listdir``, or -- when the agent may not look -- one that asks
+        through the privileged ``find`` (storage_prepare.peeked_listdir)."""
+        try:
+            os.listdir(repository)
+        except PermissionError:
+            answer = await self._run(
+                self._privileged(storage_prepare.peek_argv(repository))
+            )
+            return storage_prepare.peeked_listdir(repository, answer)
+        except OSError:
+            pass
+        return os.listdir
+
     async def _checked(self, argv: List[str]) -> None:
         code, _out, err = await self._run(self._privileged(argv))
         if code != 0:
@@ -287,6 +301,7 @@ class BackupStorageActionsMixin:
                 ],
                 datasets=await self._zfs_datasets(),
                 is_subvolume=self._is_subvolume,
+                listdir=await self._repository_lister(policy["repository"]),
             )
             await self._prepare_steps(policy_id, steps)
             status, code = "ok", 0

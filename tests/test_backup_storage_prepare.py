@@ -89,12 +89,30 @@ def test_freebsd_sudoers_regex_accepts_exactly_the_planned_command():
         and "cloud-photos" not in rx
         and not rx.startswith("^create -p ")
     ]  # 24.12's own rule: test_cloud_backup; the cloud restore's parents below
-    assert len(patterns) == 2
+    assert len(patterns) == 3
     for steps in (_plan("FreeBSD", "zfs", {MOUNT: "tank/backups"}),
                   _plan("FreeBSD", "zfs", {REPO: "tank/backups/t14-1"})):  # fmt: skip
         line = " ".join(steps["commands"][0][1:])
         assert any(re.fullmatch(rx, line) for rx in patterns), line
-    assert not any(re.fullmatch(rx, "set mountpoint=/ tank/x") for rx in patterns)
+    # A repository reached through restate-proxy: created with no export
+    # (lab, 2026-12-05: refused by sudo for a packaged agent).
+    proxied = p.plan(
+        dict(POLICY, repository="/srv/backups/proxylab/lab3-53fd8725-enc",
+             mount_point="/srv/backups/proxylab",
+             proxy={"enabled": True, "export": False}),
+        system="FreeBSD", fstype="zfs",
+        datasets={"/srv/backups/proxylab": "tank/proxylab"},
+        is_subvolume=lambda _p: False, listdir=_missing,
+    )  # fmt: skip
+    line = " ".join(proxied["commands"][0][1:])
+    assert line == "create tank/proxylab/lab3-53fd8725-enc"
+    assert any(re.fullmatch(rx, line) for rx in patterns), line
+    for bad in (
+        "set mountpoint=/ tank/x",
+        "create tank/usr/local",
+        "create -o mountpoint=/ tank/x-53fd8725",
+    ):
+        assert not any(re.fullmatch(rx, bad) for rx in patterns), bad
 
 
 def test_an_existing_dataset_is_only_re_exported():
@@ -248,3 +266,69 @@ def test_freebsd_lets_a_cloud_restore_create_only_parents():
     for line in ("create -p tank/a; rm -rf /", "create -o mountpoint=/ tank/x",
                  "destroy -r tank", "create -p -o mountpoint=/etc tank/x"):  # fmt: skip
         assert not re.fullmatch(rule, line), line
+
+
+# --- a repository under a pool root the agent may not enter (restate-proxy) ---
+
+PEEK = p.peek_argv(REPO)
+
+
+def test_the_peek_lists_at_most_one_entry_of_the_repository():
+    assert PEEK == ["find", REPO, "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"]
+
+
+def test_a_peeked_listing_answers_for_the_repository_alone(tmp_path):
+    assert p.peeked_listdir(REPO, (0, "", ""))(REPO) == []
+    assert p.peeked_listdir(REPO, (0, f"{REPO}/x\n", ""))(REPO + "/") == [f"{REPO}/x"]
+    with pytest.raises(FileNotFoundError):
+        p.peeked_listdir(REPO, (1, "", f"find: {REPO}: No such file or directory"))(
+            REPO
+        )
+    with pytest.raises(PermissionError):
+        p.peeked_listdir(REPO, (1, "", "sudo: a password is required"))(REPO)
+    (tmp_path / "f").write_text("")
+    assert p.peeked_listdir(REPO, (0, "", ""))(str(tmp_path)) == ["f"]
+
+
+def test_a_new_repository_under_a_closed_pool_root_is_created():
+    # lab, 2026-12-05: /srv/backups/proxylab is restate's 0700, so the agent's
+    # own listing was denied for a repository that did not exist yet.
+    missing = p.peeked_listdir(
+        REPO, (1, "", f"find: {REPO}: No such file or directory")
+    )
+    steps = _plan("FreeBSD", "zfs", {MOUNT: "tank/backups"}, listdir=missing)
+    assert steps["commands"][0][:2] == ["zfs", "create"]
+    full = p.peeked_listdir(REPO, (0, f"{REPO}/data\n", ""))
+    with pytest.raises(p.PrepareRefused) as refused:
+        _plan("FreeBSD", "zfs", {MOUNT: "tank/backups"}, listdir=full)
+    assert refused.value.code == "not_empty"
+
+
+@pytest.mark.asyncio
+async def test_prepare_asks_through_the_privileged_find_only_when_denied(monkeypatch):
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.backup.storage_actions_mixin import (
+        BackupStorageActionsMixin,
+    )
+
+    ran = []
+
+    async def run(argv):
+        ran.append(argv)
+        return 1, "", f"find: {REPO}: No such file or directory"
+
+    agent = SimpleNamespace(_run=run, _privileged=lambda argv: ["sudo", "-n"] + argv)
+    lister = BackupStorageActionsMixin._repository_lister
+
+    def denied(path):
+        raise PermissionError(path)
+
+    monkeypatch.setattr(os, "listdir", denied)
+    listdir = await lister(agent, REPO)
+    assert ran == [["sudo", "-n"] + PEEK]
+    with pytest.raises(FileNotFoundError):
+        listdir(REPO)
+
+    ran.clear()
+    monkeypatch.setattr(os, "listdir", _missing)
+    assert await lister(agent, REPO) is os.listdir and not ran

@@ -11,7 +11,7 @@ import json
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Set, Union
 
 from sqlalchemy import and_, asc, case, desc, func, or_, text
 
@@ -566,7 +566,9 @@ class MessageQueueManager:
             )
             return {}
 
-    def recover_stuck_messages(self, stale_minutes: int = 10) -> int:
+    def recover_stuck_messages(
+        self, stale_minutes: int = 10, keep: Optional[Set[str]] = None
+    ) -> int:
         """
         Recover messages stuck in 'in_progress' status.
 
@@ -580,10 +582,13 @@ class MessageQueueManager:
 
         Args:
             stale_minutes: Consider messages stale after this many minutes
+            keep: Message ids this process is running now: never recovered,
+                however long they have run (a 2-hour VM install is not stuck)
 
         Returns:
             int: Number of messages recovered/cleaned up
         """
+        keep = keep or set()
         cutoff_time = datetime.now(timezone.utc) - timedelta(minutes=stale_minutes)
         recovered_count = 0
 
@@ -604,6 +609,8 @@ class MessageQueueManager:
             )
 
             for message in stuck_messages:
+                if message.message_id in keep:
+                    continue
                 message.retry_count += 1
 
                 if message.retry_count < message.max_retries:

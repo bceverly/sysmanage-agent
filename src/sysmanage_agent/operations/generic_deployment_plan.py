@@ -19,6 +19,7 @@ circular import.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import os
 import tempfile
 import uuid
@@ -29,6 +30,13 @@ from src.sysmanage_agent.operations import inflight_journal
 from src.sysmanage_agent.operations import script_approval
 from src.sysmanage_agent.operations.generic_deployment_helpers import (
     _decode_command_output,
+)
+
+# The message id of the plan the CURRENT task runs.  Per task, not per
+# object: an express plan (a clone's teardown) runs beside a long one (the
+# clone's install), and each journals its own subprocess (2026-12-04).
+_PLAN_MESSAGE_ID: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "plan_message_id", default=None
 )
 
 
@@ -150,6 +158,7 @@ class GenericDeploymentPlanMixin:
         # subprocess in the plan runs, and a clean exit clears it.
         message_id = parameters.get("_message_id")
         self._current_plan_message_id = message_id
+        plan_token = _PLAN_MESSAGE_ID.set(message_id)
         results: Dict[str, Any] = {}
         errors: list = []
         warnings: list = []
@@ -179,6 +188,7 @@ class GenericDeploymentPlanMixin:
             if message_id:
                 inflight_journal.journal_clear(message_id)
             self._current_plan_message_id = None
+            _PLAN_MESSAGE_ID.reset(plan_token)
 
     async def _phase_install_packages(
         self,
@@ -506,7 +516,7 @@ class GenericDeploymentPlanMixin:
         heartbeat watchdog so an agent restart mid-subprocess can clear
         the server's DISPATCHED row instead of hanging forever.
         """
-        message_id = self._current_plan_message_id
+        message_id = _PLAN_MESSAGE_ID.get()
         if message_id:
             inflight_journal.journal_write(
                 message_id=message_id,
