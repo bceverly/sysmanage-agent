@@ -32,6 +32,7 @@ from src.sysmanage_agent.collection.role_detection import RoleDetector
 from src.sysmanage_agent.communication.data_collector import DataCollector
 from src.sysmanage_agent.communication.hardware_event_loop import HardwareEventLoop
 from src.sysmanage_agent.communication.message_handler import MessageHandler
+from src.sysmanage_agent.communication import tls_report
 from src.sysmanage_agent.core.agent_delegators import AgentDelegatorMixin
 from src.sysmanage_agent.core.agent_lifecycle import AgentLifecycleMixin
 from src.sysmanage_agent.core.agent_utils import (
@@ -136,6 +137,7 @@ class SysManageAgent(
         # Initialize agent properties
         self.agent_id = str(uuid.uuid4())
         self.websocket = None
+        self.tls_report = None  # the negotiated key exchange (28.18)
         self.connected = False
         self.running = False
         self.connection_failures = 0
@@ -500,8 +502,15 @@ class SysManageAgent(
 
             async with aiohttp.ClientSession(
                 timeout=timeout, **endpoint.session_kwargs()
-            ) as session, session.get(f"{http_url}/") as response:
-                return response.status == 200
+            ) as session:
+                # A server that refuses classical key exchange: stop before
+                # the WebSocket carries this host's token (28.18).
+                refused = await tls_report.probe(session, endpoint)
+                if refused:
+                    self.logger.error(refused)
+                    return False
+                async with session.get(f"{http_url}/") as response:
+                    return response.status == 200
         except Exception as error:
             self.logger.debug("Server health check failed: %s", error)
             return False
@@ -847,6 +856,7 @@ class SysManageAgent(
             self.running = True
             self.connection_failures = 0
             self.logger.info("Connected to server successfully")
+            self._note_key_exchange(websocket)
 
             try:
                 await self.message_handler.on_connection_established()
@@ -868,6 +878,11 @@ class SysManageAgent(
             except asyncio.CancelledError:
                 self.logger.debug("Connection tasks cancelled")
                 raise
+
+    def _note_key_exchange(self, websocket):
+        """Remember the negotiated key exchange for the heartbeat (28.18)."""
+        self.tls_report = tls_report.from_connection(websocket)
+        tls_report.log(self.logger, self.tls_report)
 
     async def run(self):
         """Main agent execution loop."""

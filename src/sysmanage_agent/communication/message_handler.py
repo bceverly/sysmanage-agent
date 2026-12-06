@@ -214,6 +214,10 @@ class MessageHandler(MessageHandlerQueueMixin):
         # What it is running for the server and what waits behind it: an
         # update queued behind a long scan shows as waiting, not stuck.
         payload["activity"] = self.activity()
+        # The key exchange the connection negotiated (post-quantum, 28.18).
+        report = getattr(self.agent, "tls_report", None)
+        if isinstance(report, dict):
+            payload["tls"] = report
         # restate and restate-proxy: the server's Backups pages follow an
         # upgrade without reconfiguring the host (2026-12-04).
         try:
