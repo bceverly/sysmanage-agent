@@ -146,9 +146,12 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-malware-scan clamd, 
 # job file that is not root's and in a directory only root can change.  Needs
 # sudo 1.9.10 or later (pkgsrc ships 1.9.17).  Without this every NetBSD
 # backup failed with "sudo: a password is required" (production, 2026-11-30).
+# ``verify`` is the scheduled full-read check, which runs on the backed-up
+# host because only it can hold the repository's keys; it was missing here,
+# so every NetBSD verification failed the same way (production, 2026-12-05).
 # restate's release package installs in /usr/local/sbin; pkgsrc's in /usr/pkg.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff)\.conf$
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff)\.conf$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff|verify)\.conf$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff|verify)\.conf$
 # An encrypted repository's key is read from a root-owned RAM file system the
 # agent makes for it (backup/key_files.py): exactly this tmpfs, nowhere else.
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount_tmpfs -m 0755 -s 8M tmpfs /var/run/sysmanage-agent/backup-keys

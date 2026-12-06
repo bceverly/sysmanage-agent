@@ -421,8 +421,9 @@ def test_repair_or_upgrade_asks_the_site_repository_to_upgrade(
 
 
 def test_the_bsd_release_packages_update_an_installed_restate():
+    # Never -u with a file: OpenBSD then "finds" nothing and exits 0.
     assert release.install_steps(release.OPENBSD, ["/p"], upgrade=True)[0] == [
-        "/usr/sbin/pkg_add", "-u", "-D", "unsigned", "/p",
+        "/usr/sbin/pkg_add", "-D", "unsigned", "/p",
     ]  # fmt: skip
     assert release.install_steps(release.NETBSD, ["/p"], upgrade=True)[0] == [
         "/usr/sbin/pkg_add", "-U", "/p",

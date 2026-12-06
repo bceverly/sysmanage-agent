@@ -157,15 +157,18 @@ def install_steps(
     kind: str, paths: List[str], upgrade: bool = False
 ) -> List[List[str]]:
     """The commands that install the saved package(s) and the NFS client.
-    ``upgrade``: the BSDs' pkg_add refuses a package whose older version is
-    installed unless told to update (OpenBSD ``-u``, NetBSD ``-U``); every
-    other installer here installs the newer package over the old."""
+    ``upgrade``: NetBSD's pkg_add refuses a package whose older version is
+    installed unless told to update (``-U``).  OpenBSD's must NOT be told:
+    ``pkg_add -u FILE`` looks the file up as a package name, prints "Problem
+    finding FILE" and exits 0 having changed nothing, while ``pkg_add FILE``
+    updates an older installed version itself (t480, 2026-12-06: every
+    "upgrade" left restate 3.5.0.3 and reported success).  Every other
+    installer here installs the newer package over the old."""
     if kind == FREEBSD:
         return [["pkg", "add", "-f", path] for path in paths]
     if kind == OPENBSD:
         # doas matches the command as typed: the absolute path its rule names.
-        flags = ["-u"] if upgrade else []
-        return [["/usr/sbin/pkg_add", *flags, "-D", "unsigned", paths[0]]]
+        return [["/usr/sbin/pkg_add", "-D", "unsigned", paths[0]]]
     if kind == NETBSD:
         return [["/usr/sbin/pkg_add", *(["-U"] if upgrade else []), paths[0]]]
     if kind == WINDOWS:

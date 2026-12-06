@@ -152,7 +152,16 @@ async def apply(packages: List[Dict], run_equip: Optional[Callable] = None):
         return [], [{"package_name": name, "package_manager": MANAGER, "error": error}
                     for name in names]  # fmt: skip
     keys = dict(TOOLS)
-    return [{"package_name": name, "package_manager": MANAGER,
-             "old_version": before.get(keys.get(name, "restate")),
-             "new_version": after.get(keys.get(name, "restate"))}
-            for name in names], []  # fmt: skip
+    done, failed = [], []
+    for name in names:
+        old = before.get(keys.get(name, "restate"))
+        new = after.get(keys.get(name, "restate"))
+        # An installer can exit 0 having changed nothing (OpenBSD's pkg_add
+        # -u FILE did, 2026-12-06): updated only when the version moved.
+        if newer(new, old):
+            done.append({"package_name": name, "package_manager": MANAGER,
+                         "old_version": old, "new_version": new})  # fmt: skip
+        else:
+            failed.append({"package_name": name, "package_manager": MANAGER,
+                           "error": f"still {new or 'not installed'} after the upgrade"})  # fmt: skip
+    return done, failed

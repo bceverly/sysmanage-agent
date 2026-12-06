@@ -146,5 +146,20 @@ async def test_a_failed_upgrade_fails_each_package_with_the_reason():
 
 
 @pytest.mark.asyncio
+async def test_an_upgrade_that_changed_nothing_is_a_failure():
+    """OpenBSD's pkg_add -u FILE printed "Problem finding" and exited 0, so
+    every t480 upgrade reported success on 3.5.0.3 (2026-12-06)."""
+    run = AsyncMock(return_value={"success": True, "installed": "4.1.0.7"})
+    with patch.object(rru.restate_probe, "tool_versions",
+                      return_value={"restate": "3.5.0.3", "restate_proxy": None}):  # fmt: skip
+        done, failed = await rru.apply(
+            [{"name": "restate", "package_manager": "restate-release"}], run_equip=run
+        )
+    assert done == []
+    assert failed == [{"package_name": "restate", "package_manager": "restate-release",
+                       "error": "still 3.5.0.3 after the upgrade"}]  # fmt: skip
+
+
+@pytest.mark.asyncio
 async def test_nothing_to_apply_does_nothing():
     assert await rru.apply([]) == ([], [])

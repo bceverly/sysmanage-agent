@@ -10,7 +10,7 @@ It had no restate grant at all, so every NetBSD backup failed with
 import re
 from pathlib import Path
 
-from src.sysmanage_agent.backup import key_files
+from src.sysmanage_agent.backup import job_builder, job_validation, key_files
 
 SUDOERS = (
     Path(__file__).resolve().parents[1]
@@ -45,3 +45,16 @@ def test_key_tmpfs_matches_what_the_agent_runs():
     mount = key_files.ramfs_mount_argvs("NetBSD")[1]
     assert mount[0] == "mount_tmpfs"
     assert " ".join(mount[1:]) in _rules("/sbin/mount_tmpfs")
+
+
+def test_every_host_job_the_agent_writes_is_granted():
+    """A host job missing from the list fails only in production: ``verify``
+    was, and every NetBSD verification died on a password prompt
+    (2026-12-05)."""
+    actions = set(job_validation.HOST_ACTIONS) | set(job_builder.BROWSE_JOBS)
+    actions.add("restore")
+    for restate in ("/usr/local/sbin/restate", "/usr/pkg/sbin/restate"):
+        pattern = _rules(restate)[0]
+        for action in sorted(actions):
+            job = JOB.replace(".capture.", f".{action}.")
+            assert re.match(pattern, f"run {job}"), (restate, action)
