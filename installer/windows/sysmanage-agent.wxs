@@ -60,8 +60,7 @@
     <!-- Embed CAB file in MSI -->
     <MediaTemplate EmbedCab="yes" />
 
-    <!-- Python 3.9+ will be checked and installed automatically by check-python.ps1 custom action -->
-    <!-- No launch condition needed as we auto-install Python if missing -->
+    <!-- Python ships inside the MSI (PYTHONFOLDER); check-python.ps1 finds it -->
 
     <!-- Directory structure -->
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -75,6 +74,12 @@
           enumerates nothing.
         -->
         <Directory Id="DSCFOLDER" Name="dsc" />
+        <!--
+          The pinned Python (OpenSSL 3.5: post-quantum key exchange), staged
+          into installer\windows\python by build-msi.ps1.  The agent's venv is
+          built from it; the machine's own Python, if any, is not used.
+        -->
+        <Directory Id="PYTHONFOLDER" Name="python" />
       </Directory>
     </StandardDirectory>
 
@@ -158,6 +163,10 @@
       <Files Include="dsc\**" />
     </ComponentGroup>
 
+    <ComponentGroup Id="PythonComponents" Directory="PYTHONFOLDER">
+      <Files Include="python\**" />
+    </ComponentGroup>
+
     <ComponentGroup Id="SourceFilesComponent" Directory="INSTALLFOLDER">
       <Component Id="SourceZip" Guid="A7B8C9D0-E1F2-4A5B-8C9D-0E1F2A3B4C5D">
         <File Id="SrcZipFile" Source="src.zip" KeyPath="yes" />
@@ -192,6 +201,7 @@
     <Feature Id="ProductFeature" Title="SysManage Agent" Level="1">
       <ComponentGroupRef Id="ProductComponents" />
       <ComponentGroupRef Id="DscComponents" />
+      <ComponentGroupRef Id="PythonComponents" />
       <ComponentGroupRef Id="SourceFilesComponent" />
       <ComponentGroupRef Id="ConfigFiles" />
       <ComponentGroupRef Id="WindowsService" />

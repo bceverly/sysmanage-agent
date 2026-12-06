@@ -16,7 +16,12 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 # Disable automatic Python dependency generation
 # We manually specify python311 in Requires
 %global __requires_exclude ^python\\(abi\\)
-%global __provides_exclude_from ^%{_libdir}/sysmanage-agent/venv/.*$
+# The bundled Python and the venv are private to the agent: they must not
+# provide libraries to the rest of the system, and their own libraries
+# (libpython inside the bundle, found through its rpath) are not system
+# requirements (ROADMAP 28.18).
+%global __provides_exclude_from ^/opt/sysmanage-agent/(python|\\.venv)/.*$
+%global __requires_exclude_from ^/opt/sysmanage-agent/(python|\\.venv)/.*$
 
 # Handle different Python package names across distributions
 # openSUSE uses python311-* packages
@@ -116,14 +121,20 @@ install -m 755 installer/common/ensure-venv.sh %{buildroot}/opt/sysmanage-agent/
 
 # Copy vendor directory for offline installation
 cp -r vendor %{buildroot}/opt/sysmanage-agent/
+# The pinned Python's archives are for the build, not the package.
+rm -rf %{buildroot}/opt/sysmanage-agent/vendor/python
 
 # Create virtualenv and install Python dependencies from vendor directory
 # Use python3.11 for openSUSE and EL8, python3 for Fedora/RHEL 9+/Amazon Linux
+# The system Python when it can do post-quantum key exchange, else the
+# pinned one with OpenSSL 3.5 (installer/python/venv-python.sh; 28.18).
 %if 0%{?suse_version} || 0%{?el8}
-python3.11 -m venv %{buildroot}/opt/sysmanage-agent/.venv
+VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent python3.11)
 %else
-python3 -m venv %{buildroot}/opt/sysmanage-agent/.venv
+VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent python3)
 %endif
+"$VENV_PYTHON" -m venv %{buildroot}/opt/sysmanage-agent/.venv
+"%{buildroot}/opt/sysmanage-agent/.venv/bin/python3" -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 %{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --upgrade pip --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
 %{buildroot}/opt/sysmanage-agent/.venv/bin/pip install -r requirements-prod.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
 
@@ -131,6 +142,12 @@ python3 -m venv %{buildroot}/opt/sysmanage-agent/.venv
 sed -i 's|%{buildroot}||g' %{buildroot}/opt/sysmanage-agent/.venv/pyvenv.cfg
 # Also fix any hardcoded paths in activation scripts
 find %{buildroot}/opt/sysmanage-agent/.venv/bin -type f -exec sed -i 's|%{buildroot}||g' {} \;
+# ...and the interpreter links, which point into the build root when the
+# venv was made from the bundled Python (rpmbuild refuses those).
+for link in %{buildroot}/opt/sysmanage-agent/.venv/bin/python*; do
+    target=$(readlink "$link") || continue
+    case "$target" in %{buildroot}/*) ln -sfn "${target#%{buildroot}}" "$link";; esac
+done
 
 # Remove development files (headers, source files) to reduce package size and avoid rpmlint errors
 find %{buildroot}/opt/sysmanage-agent/.venv -type f \( -name "*.h" -o -name "*.c" -o -name "*.cpp" -o -name "*.hpp" \) -delete
@@ -210,10 +227,15 @@ chmod 750 /etc/sysmanage-agent
 # beside it -- vendor/ first, then the network -- and swapped in only
 # when it works.  It used to be deleted first, which left no agent at
 # all when the rebuild could not reach PyPI (air gap, 2026-11-24).
+# A rebuild uses the bundled Python when the package carries one (28.18).
 %if 0%{?suse_version} || 0%{?el8}
-sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent python3.11
+AGENT_PYTHON=/opt/sysmanage-agent/python/bin/python3
+[ -x "$AGENT_PYTHON" ] || AGENT_PYTHON=python3.11
+sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent "$AGENT_PYTHON"
 %else
-sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent python3
+AGENT_PYTHON=/opt/sysmanage-agent/python/bin/python3
+[ -x "$AGENT_PYTHON" ] || AGENT_PYTHON=python3
+sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent "$AGENT_PYTHON"
 %endif
 chown -R sysmanage-agent:sysmanage-agent /opt/sysmanage-agent/.venv
 

@@ -171,7 +171,7 @@ try {
 # still hosts the service leaves a half-removed directory that the next
 # install then fails to overwrite.  The configuration in C:\ProgramData\SysManage
 # is the operator's and is never touched.
-$Leftovers = @('.venv', 'src', '__pycache__')
+$Leftovers = @('.venv', 'src', '__pycache__', 'python')
 if ($PurgeRuntime) {
     $Leftovers += @('logs', 'agent.db', 'agent.db-wal', 'agent.db-shm', 'agent.db-journal')
 }

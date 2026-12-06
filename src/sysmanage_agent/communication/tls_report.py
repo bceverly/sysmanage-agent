@@ -27,10 +27,10 @@ def _headers(websocket) -> Optional[Any]:
     return headers
 
 
-def from_connection(websocket) -> Dict[str, Optional[str]]:
-    """``{"group": ..., "library": ...}``; ``group`` is None when the server
-    does not say (its nginx is older than 1.21.5, or its package predates
-    this)."""
+def from_connection(websocket, policy=None) -> Dict[str, Optional[str]]:
+    """``{"group": ..., "library": ..., "policy": ...}``; ``group`` is None
+    when the server does not say (its nginx is older than 1.21.5, or its
+    package predates this).  ``policy`` is what crypto_policy.apply() did."""
     group = None
     headers = _headers(websocket)
     if headers is not None:
@@ -38,13 +38,20 @@ def from_connection(websocket) -> Dict[str, Optional[str]]:
             group = headers.get(HEADER) or None
         except Exception:  # pylint: disable=broad-except
             group = None
-    return {"group": group, "library": ssl.OPENSSL_VERSION}
+    return {"group": group, "library": ssl.OPENSSL_VERSION, "policy": policy}
 
 
 def log(logger, report: Dict[str, Optional[str]]) -> None:
     """Say which key exchange the connection uses; warn when it is classical."""
     group = report.get("group")
-    if group and not is_post_quantum(group):
+    if group and not is_post_quantum(group) and report.get("policy") == "fips":
+        logger.warning(
+            "Connected with classical key exchange (%s): this host is in FIPS "
+            "mode, so the agent keeps its system crypto policy, which offers "
+            "no post-quantum group.",
+            group,
+        )
+    elif group and not is_post_quantum(group):
         logger.warning(
             "Connected with classical key exchange (%s, %s): traffic recorded "
             "today could be decrypted by a future quantum computer. Upgrade "

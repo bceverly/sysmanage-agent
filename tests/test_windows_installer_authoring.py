@@ -134,9 +134,10 @@ def test_bootstrap_never_exits_non_zero():
 def test_bundle_chains_prerequisites_before_the_agent():
     """Order is the entire point of the bundle.
 
-    Burn installs each chain entry in its own transaction, so Python must come
-    BEFORE the MSI; afterwards would leave the MSI's detect pass finding
-    nothing and deferring to a task it did not need.
+    Burn installs each chain entry in its own transaction, so the runtime must
+    come BEFORE the MSI; afterwards would leave the MSI's detect pass finding
+    nothing and deferring to a task it did not need.  Python is not chained:
+    the MSI carries the pinned build (ROADMAP 28.18).
     """
     root = ET.parse(BUNDLE_WXS).getroot()
     chain = root.find(f".//{{{WIX_NS['w']}}}Chain")
@@ -144,9 +145,8 @@ def test_bundle_chains_prerequisites_before_the_agent():
     ids = [child.get("Id") for child in chain]
     assert ids == [
         "VcRedist",
-        "Python",
         "SysManageAgentMsi",
-    ], f"unexpected chain order {ids}; prerequisites must precede the agent MSI"
+    ], f"unexpected chain order {ids}; the runtime must precede the agent MSI"
 
 
 def test_bundle_embeds_its_prerequisites():
@@ -179,16 +179,25 @@ def test_bundle_leaves_python_behind_on_uninstall():
             ), f"{child.get('Id')} must be Permanent so uninstall leaves it"
 
 
-def test_bundle_does_not_reinstall_an_existing_python():
-    """The agent's floor is 3.9, so any 3.9+ must satisfy the prerequisite.
+def test_the_msi_carries_the_pinned_python_and_uses_it_first():
+    """Post-quantum key exchange needs OpenSSL 3.5 (ROADMAP 28.18).
 
-    Detecting only the version we ship would put a second interpreter on a
-    machine that already had a working one, and then the two would argue about
-    PATH.
+    python.org's Windows Python links OpenSSL 3.0, so the MSI ships the pinned
+    build and every place that picks an interpreter takes it first.
     """
-    body = _text(BUNDLE_WXS)
-    for minor in (9, 10, 11, 12, 13):
-        assert f"HavePython3{minor}" in body, f"no search for Python 3.{minor}"
+    wxs = _text(MSI_WXS)
+    assert '<Directory Id="PYTHONFOLDER" Name="python" />' in wxs
+    assert '<ComponentGroupRef Id="PythonComponents" />' in wxs
+    assert "python\\**" in wxs
+    build = _text(WINDOWS / "build-msi.ps1")
+    assert "pinned_python.py" in build and "aarch64-pc-windows-msvc" in build
+    for script, needle in (
+        ("bootstrap-state.ps1", "SysManage Agent\\python\\python.exe"),
+        ("install.ps1", '"python\\python.exe"'),
+    ):
+        assert needle in _text(WINDOWS / script), script
+    find = _text(WINDOWS / "bootstrap-state.ps1").split("function Find-SmPython", 1)[1]
+    assert find.index("$bundled") < find.index("foreach ($cmd")
 
 
 # ---------------------------------------------------------------------------

@@ -189,12 +189,13 @@ coverage.json
 # Installer build outputs
 installer/dist/
 installer/windows/src.zip
-# Prerequisite installers the bundle embeds (VC++ redist + Python, ~55 MB).
+# The prerequisite installer the bundle embeds (VC++ redist).
 # build-bundle.ps1 downloads and signature-verifies them on demand.
 installer/windows/prereq/
 installer/windows/nssm.exe
 # DSC v3 payload, fetched per-architecture by build-msi.ps1 (~11 MiB).
 installer/windows/dsc/
+installer/windows/python/
 *.deb
 *.rpm
 *.tar.gz

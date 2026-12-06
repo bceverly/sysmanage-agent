@@ -7,13 +7,15 @@
 
     WHY A BUNDLE EXISTS AT ALL
     ==========================
-    The agent needs Python 3.9+ and the VC++ 2015-2022 runtime.  Neither can be
-    installed from inside the agent MSI: both are Windows Installer packages,
+    The agent needs the VC++ 2015-2022 runtime (Python itself ships inside the
+    MSI since ROADMAP 28.18: the pinned build, with OpenSSL 3.5 for
+    post-quantum key exchange).  The runtime cannot be installed from inside
+    the agent MSI: it is a Windows Installer package,
     the MSI holds the Windows Installer mutex while its custom actions run, and
     a nested install is refused with 1618 (ERROR_INSTALL_ALREADY_RUNNING).
     Chaining prerequisites is exactly what Burn is for - it installs each
-    package in its own transaction, in order, so Python is genuinely present
-    before the agent MSI's custom actions look for it.
+    package in its own transaction, in order, so the runtime is genuinely
+    present before the agent MSI's custom actions look for it.
 
     THE MSI STILL HAS TO STAND ALONE
     ================================
@@ -22,20 +24,17 @@
     installs the MSI, and the Pro+ provisioning path installs the MSI.  So the
     MSI keeps its own deferred-bootstrap scheduled task (bootstrap-task.ps1)
     rather than relying on this.  Where both apply, the bundle wins the race:
-    Python is already installed by the time the MSI runs, check-python.ps1's
+    the runtime is already installed by the time the MSI runs, check-python.ps1's
     detect-only pass is satisfied, and no task is ever registered.
 
     PREREQUISITES ARE EMBEDDED, NOT DOWNLOADED
     ==========================================
-    Deliberate, and it costs ~55 MB.  SysManage supports air-gapped estates as
-    a first-class scenario, and a bundle that reaches out to python.org mid-
-    install is useless in exactly the environments that most need a single
-    self-contained installer.  It also removes the most common cause of the
-    original failure: no route to python.org.  build-bundle.ps1 fetches both
-    payloads at BUILD time and verifies each one's Authenticode signature and
-    signer before packaging; the Python payload can additionally be pinned by
-    SHA-256, but the VC++ one cannot, because its aka.ms URL always serves the
-    current build.
+    Deliberate.  SysManage supports air-gapped estates as a first-class
+    scenario, and a bundle that downloads mid-install is useless in exactly
+    the environments that most need a single self-contained installer.
+    build-bundle.ps1 fetches the runtime at BUILD time and verifies its
+    Authenticode signature and signer before packaging (it cannot be pinned
+    by SHA-256: its aka.ms URL always serves the current build).
   -->
 
   <Bundle Name="SysManage Agent"
@@ -52,36 +51,6 @@
           SuppressOptionsUI="yes" />
     </BootstrapperApplication>
 
-    <!--
-      Is a usable Python already here?
-
-      The agent's floor is 3.9, not 3.12, so this checks every interpreter we
-      would accept rather than only the one we ship.  Installing a second
-      Python onto a machine that already has a perfectly good 3.11 would be
-      rude, slow, and a support burden when two interpreters disagree about
-      which one owns the PATH.
-
-      Per-machine installs only (HKLM): the agent runs as a SYSTEM service, so
-      a per-user Python in some administrator's profile is not reachable by it
-      and must not count as satisfying the prerequisite.
-    -->
-    <util:RegistrySearch Id="Python39"  Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.9\InstallPath"  Result="exists" Variable="HavePython39" />
-    <util:RegistrySearch Id="Python310" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.10\InstallPath" Result="exists" Variable="HavePython310" />
-    <util:RegistrySearch Id="Python311" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.11\InstallPath" Result="exists" Variable="HavePython311" />
-    <util:RegistrySearch Id="Python312" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.12\InstallPath" Result="exists" Variable="HavePython312" />
-    <util:RegistrySearch Id="Python313" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.13\InstallPath" Result="exists" Variable="HavePython313" />
-    <util:RegistrySearch Id="Python314" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.14\InstallPath" Result="exists" Variable="HavePython314" />
-    <!--
-      ARM64 Pythons register under "<version>-arm64" (python.org's installer
-      for Windows on ARM): without these an ARM64 machine with a good Python
-      was "missing" one, the bundle ran the bundled 3.12 installer anyway, and
-      a newer 3.12 already present made it fail with 1638 (x13s, 2026-11-29).
-    -->
-    <util:RegistrySearch Id="Python310Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.10-arm64\InstallPath" Result="exists" Variable="HavePython310Arm64" />
-    <util:RegistrySearch Id="Python311Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.11-arm64\InstallPath" Result="exists" Variable="HavePython311Arm64" />
-    <util:RegistrySearch Id="Python312Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.12-arm64\InstallPath" Result="exists" Variable="HavePython312Arm64" />
-    <util:RegistrySearch Id="Python313Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.13-arm64\InstallPath" Result="exists" Variable="HavePython313Arm64" />
-    <util:RegistrySearch Id="Python314Arm64" Root="HKLM" Key="SOFTWARE\Python\PythonCore\3.14-arm64\InstallPath" Result="exists" Variable="HavePython314Arm64" />
 
     <!-- VC++ 2015-2022 runtime, needed by the cryptography wheel. -->
     <util:RegistrySearch Id="VcRuntimeInstalled"
@@ -112,36 +81,13 @@
       </ExePackage>
 
       <!--
-        2. Python.
+        2. The agent itself.
 
-        InstallAllUsers=1 because the agent runs as a SYSTEM service and a
-        per-user interpreter would be invisible to it.  PrependPath=1 because
-        the agent's own scripts locate the interpreter through PATH.
-
-        Permanent="yes": uninstalling the agent must not remove a Python that
-        other software on the box may since have started depending on.  Leaving
-        an interpreter behind is a much smaller sin than breaking an unrelated
-        application.
-      -->
-      <ExePackage Id="Python"
-                  DisplayName="Python $(var.PythonVersion)"
-                  SourceFile="$(var.PythonPath)"
-                  Permanent="yes"
-                  Vital="yes"
-                  Compressed="yes"
-                  InstallArguments="/quiet InstallAllUsers=1 PrependPath=1 Include_test=0 Include_launcher=1"
-                  DetectCondition="HavePython312 OR HavePython312Arm64"
-                  InstallCondition="NOT (HavePython39 OR HavePython310 OR HavePython311 OR HavePython312 OR HavePython313 OR HavePython314 OR HavePython310Arm64 OR HavePython311Arm64 OR HavePython312Arm64 OR HavePython313Arm64 OR HavePython314Arm64)">
-        <ExitCode Value="3010" Behavior="success" />
-      </ExePackage>
-
-      <!--
-        3. The agent itself.
-
-        By the time this runs, Burn has committed the packages above in their
-        own transactions, so check-python.ps1's detect-only pass finds Python
-        and the MSI finishes the venv and the service in-transaction - no
-        deferred task, and the service is running when the bundle returns.
+        By the time this runs, Burn has committed the runtime above in its own
+        transaction, and the MSI carries its own Python, so check-python.ps1's
+        detect-only pass is satisfied and the MSI finishes the venv and the
+        service in-transaction - no deferred task, and the service is running
+        when the bundle returns.
       -->
       <MsiPackage Id="SysManageAgentMsi"
                   SourceFile="$(var.MsiPath)"

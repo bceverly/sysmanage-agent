@@ -29,6 +29,7 @@ on:
       - "requirements-prod.txt"
       - "scripts/update-requirements-prod.py"
       - ".github/workflows/riscv64-wheels.yml"
+      - "installer/python/pinned_python.py"
 
 permissions:
   contents: read
@@ -63,7 +64,7 @@ jobs:
         uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
         with:
           path: riscv64-wheels
-          key: riscv64-wheels-${{ matrix.release }}-${{ hashFiles('requirements-prod.txt') }}-${{ steps.key.outputs.month }}
+          key: riscv64-wheels-${{ matrix.release }}-${{ hashFiles('requirements-prod.txt', 'installer/python/pinned_python.py') }}-${{ steps.key.outputs.month }}
 
       - name: Enable riscv64 emulation
         if: steps.cache.outputs.cache-hit != 'true'
@@ -87,7 +88,14 @@ jobs:
             curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
               | sh -s -- -y --profile minimal
             . "$HOME/.cargo/env"
-            python3 -m venv /tmp/v
+            # Wheels for the Python the package will run on: the pinned one
+            # where the python3 of this series cannot do post-quantum key exchange
+            # (ROADMAP 28.18; debian/rules makes the same decision).
+            PY=python3
+            if [ "$(python3 installer/python/pinned_python.py decide --python /usr/bin/python3)" = bundle ]; then
+              PY=$(python3 installer/python/pinned_python.py fetch --dest /tmp/pinned)
+            fi
+            "$PY" -m venv /tmp/v
             /tmp/v/bin/pip install -q --upgrade pip wheel
             # Every requirement, transitive ones included: PyPI riscv64 wheels
             # where they exist, built from source where they do not.

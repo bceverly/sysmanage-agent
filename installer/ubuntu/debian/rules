@@ -4,6 +4,26 @@
 # Uncomment this to turn on verbose mode.
 #export DH_VERBOSE=1
 
+APP := debian/sysmanage-agent/opt/sysmanage-agent
+
+# The Python the agent runs on (post-quantum, ROADMAP 28.18).  The system
+# python3 when it links OpenSSL 3.5 or later; otherwise a pinned
+# python-build-standalone build (OpenSSL 3.5) under /opt/sysmanage-agent/python.
+# In order: SYSMANAGE_AGENT_PYTHON (the GitHub .deb is one package for every
+# Debian and Ubuntu release, so it always bundles), the choice the source
+# package was vendored for (vendor/python/choice), else this builder's own
+# python3 decides -- a Launchpad builder runs the target series.
+AGENT_PYTHON := $(or $(SYSMANAGE_AGENT_PYTHON),$(shell cat vendor/python/choice 2>/dev/null),$(shell python3 installer/python/pinned_python.py decide --python /usr/bin/python3))
+# Decided once: debhelper runs this makefile several times.
+export SYSMANAGE_AGENT_PYTHON := $(AGENT_PYTHON)
+ifeq ($(AGENT_PYTHON),bundle)
+VENV_PYTHON := $(APP)/python/bin/python3
+# Launchpad builds have no network: the source package carries the archive.
+PINNED_FROM := $(if $(wildcard vendor/python/cpython-*),--from vendor/python)
+else
+VENV_PYTHON := /usr/bin/python3
+endif
+
 %:
 	dh $@
 
@@ -31,7 +51,11 @@ override_dh_auto_install:
 
 	# Create virtualenv and install production Python dependencies from vendor directory
 	# (Launchpad builds have no network access, so we use pre-downloaded wheels)
-	python3 -m venv debian/sysmanage-agent/opt/sysmanage-agent/.venv
+	@echo "Agent Python: $(AGENT_PYTHON) ($(VENV_PYTHON))"
+ifeq ($(AGENT_PYTHON),bundle)
+	python3 installer/python/pinned_python.py fetch --dest $(APP) $(PINNED_FROM)
+endif
+	$(VENV_PYTHON) -m venv $(APP)/.venv
 	# Upgrade pip from the vendored wheel first: older series' pip rejects
 	# riscv64 manylinux wheels (see the Launchpad vendor step).
 	debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --find-links=vendor --upgrade pip
@@ -41,8 +65,18 @@ override_dh_auto_install:
 	# it stripped the postinst keeps this venv instead of deleting it and
 	# rebuilding from PyPI -- which left no agent on an air-gapped host
 	# (2026-11-24).
+	# The TLS library the agent will use (in the build log).
+	$(APP)/.venv/bin/python3 -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 	grep -rlI "$(CURDIR)/debian/sysmanage-agent" debian/sysmanage-agent/opt/sysmanage-agent/.venv \
 		| xargs -r sed -i "s|$(CURDIR)/debian/sysmanage-agent||g"
+	# ...and the interpreter links: with the bundled Python they point into
+	# the build tree too.
+	for link in $(APP)/.venv/bin/python*; do \
+		target=$$(readlink "$$link"); \
+		case "$$target" in "$(CURDIR)/debian/sysmanage-agent"*) \
+			ln -sfn "$${target#$(CURDIR)/debian/sysmanage-agent}" "$$link";; esac; \
+	done
+	echo "$(AGENT_PYTHON)" > $(APP)/python-choice
 	install -m 755 installer/common/ensure-venv.sh debian/sysmanage-agent/opt/sysmanage-agent/ensure-venv.sh
 
 	# Copy example config
@@ -72,6 +106,18 @@ override_dh_auto_install:
 # which comes after its daemon-reload has loaded the new unit's KillMode.
 override_dh_installsystemd:
 	dh_installsystemd --no-start --no-stop-on-upgrade
+
+# The bundled Python is the pinned upstream build, byte for byte: stripping
+# or splitting it would change what its sha256 vouched for, and its private
+# libpython is found through its own rpath, not the system's.
+override_dh_strip:
+	dh_strip -Xopt/sysmanage-agent/python
+
+override_dh_dwz:
+	dh_dwz -Xopt/sysmanage-agent/python
+
+override_dh_shlibdeps:
+	dh_shlibdeps -Xopt/sysmanage-agent/python
 
 override_dh_fixperms:
 	dh_fixperms

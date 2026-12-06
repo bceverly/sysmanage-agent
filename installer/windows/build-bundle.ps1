@@ -5,9 +5,10 @@
 #
 # Build the SysManage Agent WiX Bundle (Burn).
 #
-# The bundle chains  VC++ runtime -> Python -> agent MSI  so each installs in
-# its own Windows Installer transaction.  That is the only way prerequisites
-# can be installed at all: from inside the MSI they are refused with 1618.
+# The bundle chains  VC++ runtime -> agent MSI  so each installs in its own
+# Windows Installer transaction.  That is the only way a prerequisite can be
+# installed at all: from inside the MSI it is refused with 1618.  Python is
+# not a prerequisite: the MSI carries the pinned build (ROADMAP 28.18).
 #
 # Usage:
 #   .\build-bundle.ps1                       # x64, MSI auto-discovered
@@ -23,23 +24,10 @@ param(
     [string]$Architecture = "x64",
 
     [Parameter(Mandatory = $false)]
-    [string]$MsiPath = "",
-
-    # Optional integrity pin for the Python installer.  python.org serves
-    # immutable versioned URLs, so a hash CAN be pinned here; it is off by
-    # default only because the value has to be refreshed with every version
-    # bump and a stale pin fails the build for the wrong reason.
-    [Parameter(Mandatory = $false)]
-    [string]$PythonSha256 = ""
+    [string]$MsiPath = ""
 )
 
 $ErrorActionPreference = "Stop"
-
-# Keep in step with check-python.ps1's Install-Python.  Both install the same
-# interpreter; if they drift, a bundle install and an MSI install produce
-# machines with different Pythons, which is the kind of difference nobody
-# notices until a wheel fails to build on one of them.
-$PythonVersion = "3.12.8"
 
 Write-Host "=== Building SysManage Agent Bundle ($Architecture) ===" -ForegroundColor Cyan
 Write-Host ""
@@ -177,26 +165,21 @@ function Get-Prereq {
 }
 
 Write-Host ""
-Write-Host "Fetching prerequisites (embedded, so the bundle works air-gapped)..." -ForegroundColor Cyan
+Write-Host "Fetching the prerequisite (embedded, so the bundle works air-gapped)..." -ForegroundColor Cyan
 
 if ($Architecture -eq "arm64") {
     $VcArch = "arm64"
     $VcUrl = "https://aka.ms/vs/17/release/vc_redist.arm64.exe"
-    $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-arm64.exe"
 } else {
     $VcArch = "x64"
     $VcUrl = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-    $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-amd64.exe"
 }
 
 $VcRedistPath = Join-Path $PrereqDir "vc_redist.$VcArch.exe"
-$PythonPath = Join-Path $PrereqDir "python-$PythonVersion-$VcArch.exe"
 
 Write-Host "Visual C++ Redistributable ($VcArch):"
 Get-Prereq -Url $VcUrl -OutFile $VcRedistPath -ExpectSubjectLike "*Microsoft Corporation*"
 
-Write-Host "Python $PythonVersion ($VcArch):"
-Get-Prereq -Url $PythonUrl -OutFile $PythonPath -ExpectSubjectLike "*Python Software Foundation*" -Sha256 $PythonSha256
 
 # ------------------------------------------------------------------ build ---
 $OutputExe = Join-Path $OutputDir "sysmanage-agent-$VERSION-windows-$Architecture.exe"
@@ -215,8 +198,6 @@ try {
         "-d", "VERSION=$VERSION"
         "-d", "MsiPath=$MsiPath"
         "-d", "VcRedistPath=$VcRedistPath"
-        "-d", "PythonPath=$PythonPath"
-        "-d", "PythonVersion=$PythonVersion"
         "-d", "VcArch=$VcArch"
     )
     & wix @wixArgs

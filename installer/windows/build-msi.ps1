@@ -415,6 +415,36 @@ if (-not (Test-Path $DscExe)) {
 }
 Write-Host ""
 
+# The pinned Python (ROADMAP 28.18).  python.org's Windows installers link
+# OpenSSL 3.0, which cannot negotiate post-quantum key exchange; the pinned
+# python-build-standalone build carries OpenSSL 3.5.  It ships inside the MSI
+# (C:\Program Files\SysManage Agent\python), so the agent needs no Python
+# on the machine and no download at install time: air-gap clean, and the MSI
+# alone is a complete install.  installer/python/pinned_python.py holds the
+# pin and checks its sha256; the archive follows -Architecture, as DSC does.
+Write-Host "Staging the pinned Python..." -ForegroundColor Cyan
+$PyTriple = if ($Architecture -eq "arm64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
+$PinnedHelper = Join-Path $CurrentDir "installer\python\pinned_python.py"
+$PyStage = Join-Path $CurrentDir "installer\windows"
+$PyExe = Join-Path $PyStage "python\python.exe"
+$pyStaged = $false
+for ($attempt = 1; ($attempt -le 3) -and (-not $pyStaged); $attempt++) {
+    & python $PinnedHelper fetch --dest $PyStage --triple $PyTriple
+    $pyStaged = ($LASTEXITCODE -eq 0) -and (Test-Path $PyExe)
+    if (-not $pyStaged -and $attempt -lt 3) {
+        Write-Host "  Attempt $attempt failed; retrying in $($attempt * 10) seconds..." -ForegroundColor Yellow
+        Start-Sleep -Seconds ($attempt * 10)
+    }
+}
+if (-not $pyStaged) {
+    # Hard-fail: an MSI without it would fall back to whatever Python the
+    # machine has, and so to classical key exchange, without saying so.
+    Write-Host "ERROR: could not stage the pinned Python ($PyTriple)" -ForegroundColor Red
+    exit 1
+}
+Write-Host "[OK] Pinned Python ($PyTriple) ready for bundling" -ForegroundColor Green
+Write-Host ""
+
 # Create ZIP of src directory for packaging
 Write-Host "Preparing source files for packaging..." -ForegroundColor Cyan
 $SrcDir = Join-Path $CurrentDir "src"

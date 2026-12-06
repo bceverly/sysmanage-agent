@@ -17,6 +17,13 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict
 
+# Before anything loads OpenSSL: ML-KEM under a system crypto policy (28.18).
+from src.sysmanage_agent import crypto_policy
+
+# Only as the agent itself: it may re-execute the process (never a test run).
+CRYPTO_POLICY = crypto_policy.apply() if __name__ == "__main__" else "not-applied"
+
+# pylint: disable=wrong-import-position
 import aiohttp
 import websockets
 import yaml
@@ -881,7 +888,7 @@ class SysManageAgent(
 
     def _note_key_exchange(self, websocket):
         """Remember the negotiated key exchange for the heartbeat (28.18)."""
-        self.tls_report = tls_report.from_connection(websocket)
+        self.tls_report = tls_report.from_connection(websocket, CRYPTO_POLICY)
         tls_report.log(self.logger, self.tls_report)
 
     async def run(self):

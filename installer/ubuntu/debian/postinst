@@ -27,7 +27,13 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
 	# built beside it and swapped in only when it works.  It used to be
 	# deleted and rebuilt from PyPI, which left no agent at all on an
 	# air-gapped host (2026-11-24).
-	sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent python3
+	# A rebuild uses the Python the package chose: the bundled one when the
+	# system's cannot do post-quantum key exchange (ROADMAP 28.18).
+	AGENT_PYTHON=python3
+	if [ -x /opt/sysmanage-agent/python/bin/python3 ]; then
+		AGENT_PYTHON=/opt/sysmanage-agent/python/bin/python3
+	fi
+	sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent "$AGENT_PYTHON"
 	chown -R sysmanage-agent:sysmanage-agent /opt/sysmanage-agent/.venv
 
 	# Create config file if it doesn't exist

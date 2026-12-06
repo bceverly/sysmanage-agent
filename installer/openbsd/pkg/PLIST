@@ -102,6 +102,7 @@ libexec/sysmanage-agent/src/security/server_identity.py
 libexec/sysmanage-agent/src/security/server_pinning.py
 libexec/sysmanage-agent/src/sysmanage_agent/
 libexec/sysmanage-agent/src/sysmanage_agent/__init__.py
+libexec/sysmanage-agent/src/sysmanage_agent/crypto_policy.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/
 libexec/sysmanage-agent/src/sysmanage_agent/backup/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/av_exclusion.py
@@ -287,6 +288,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/communication/message_logging_helper
 libexec/sysmanage-agent/src/sysmanage_agent/communication/network_utils.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/receive_pump.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/send_on_change.py
+libexec/sysmanage-agent/src/sysmanage_agent/communication/tls_report.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/transport_fallback.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/
 libexec/sysmanage-agent/src/sysmanage_agent/core/__init__.py

@@ -18,7 +18,12 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 # We manually specify python3 version in Requires (3.11 on EL8, 3.12 on EL9 and
 # Amazon Linux 2023, the system python3 elsewhere)
 %global __requires_exclude ^python\\(abi\\)
-%global __provides_exclude_from ^%{_libdir}/sysmanage-agent/venv/.*$
+# The bundled Python and the venv are private to the agent: they must not
+# provide libraries to the rest of the system, and their own libraries
+# (libpython inside the bundle, found through its rpath) are not system
+# requirements (ROADMAP 28.18).
+%global __provides_exclude_from ^/opt/sysmanage-agent/(python|\\.venv)/.*$
+%global __requires_exclude_from ^/opt/sysmanage-agent/(python|\\.venv)/.*$
 
 # EL8 ships Python 3.6 as default; use the python3.11 AppStream packages instead
 %if 0%{?el8}
@@ -117,11 +122,17 @@ install -m 755 installer/common/ensure-venv.sh %{buildroot}/opt/sysmanage-agent/
 if [ -d vendor ]; then
     cp -r vendor %{buildroot}/opt/sysmanage-agent/
 fi
+# The pinned Python's archives are for the build, not the package.
+rm -rf %{buildroot}/opt/sysmanage-agent/vendor/python
 
 # Create virtualenv and install Python dependencies
 # If vendor directory exists (COPR builds), use offline installation
 # If not (local Makefile builds), skip pip install here - will happen in %post with network
-%{python3_bin} -m venv %{buildroot}/opt/sysmanage-agent/.venv
+# The system Python when it can do post-quantum key exchange, else the
+# pinned one with OpenSSL 3.5 (installer/python/venv-python.sh; 28.18).
+VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent %{python3_bin})
+"$VENV_PYTHON" -m venv %{buildroot}/opt/sysmanage-agent/.venv
+"%{buildroot}/opt/sysmanage-agent/.venv/bin/python3" -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 if [ -d %{_builddir}/%{name}-%{version}/vendor ]; then
     %{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --upgrade pip --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
     %{buildroot}/opt/sysmanage-agent/.venv/bin/pip install -r requirements-prod.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
@@ -131,6 +142,12 @@ fi
 sed -i 's|%{buildroot}||g' %{buildroot}/opt/sysmanage-agent/.venv/pyvenv.cfg
 # Also fix any hardcoded paths in activation scripts
 find %{buildroot}/opt/sysmanage-agent/.venv/bin -type f -exec sed -i 's|%{buildroot}||g' {} \;
+# ...and the interpreter links, which point into the build root when the
+# venv was made from the bundled Python (rpmbuild refuses those).
+for link in %{buildroot}/opt/sysmanage-agent/.venv/bin/python*; do
+    target=$(readlink "$link") || continue
+    case "$target" in %{buildroot}/*) ln -sfn "${target#%{buildroot}}" "$link";; esac
+done
 
 # Install example config
 install -m 644 installer/centos/sysmanage-agent.yaml.example %{buildroot}/etc/sysmanage-agent/
@@ -179,7 +196,10 @@ chmod 750 /etc/sysmanage-agent
 # beside it -- vendor/ first, then the network -- and swapped in only
 # when it works.  It used to be deleted first, which left no agent at
 # all when the rebuild could not reach PyPI (air gap, 2026-11-24).
-sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent %{python3_bin}
+# A rebuild uses the bundled Python when the package carries one (28.18).
+AGENT_PYTHON=/opt/sysmanage-agent/python/bin/python3
+[ -x "$AGENT_PYTHON" ] || AGENT_PYTHON=%{python3_bin}
+sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent "$AGENT_PYTHON"
 chown -R sysmanage-agent:sysmanage-agent /opt/sysmanage-agent/.venv
 
 # Create config file if it doesn't exist

@@ -122,9 +122,17 @@ try {
     Write-Log "Searching for Python 3.9+..."
     Write-Stage "07" "Python search loop entry"
     $PythonExe = $null
+    # The pinned Python the MSI carries (OpenSSL 3.5: post-quantum key
+    # exchange, ROADMAP 28.18) always wins; the search is for older MSIs.
+    $BundledPython = Join-Path $InstallDir "python\python.exe"
+    if (Test-Path $BundledPython) {
+        $PythonExe = $BundledPython
+        Write-Log "Using the bundled Python: $BundledPython"
+    }
     $PythonCommands = @("python", "python3", "py")
 
     foreach ($cmd in $PythonCommands) {
+        if ($PythonExe) { break }
         try {
             $testPath = (Get-Command $cmd -ErrorAction SilentlyContinue).Source
             if ($testPath) {

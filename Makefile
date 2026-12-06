@@ -1367,10 +1367,10 @@ installer-pkg:
 		'# Use sysctl to detect actual hardware, not uname which may report x86_64 under Rosetta' \
 		'ACTUAL_ARCH=$$(sysctl -n machdep.cpu.brand_string | grep -q "Apple" && echo "arm64" || uname -m)' \
 		'echo "Detected architecture: $$ACTUAL_ARCH"' \
-		'# The agent needs Python 3.10+ (its dependencies ship security fixes only' \
-		'# for 3.10+).  A stock Mac has the Xcode tools Python 3.9, so the helper' \
-		'# installs a pinned, sha256-verified Python under /opt/sysmanage-agent/python' \
-		'# when the system one is too old, and prints the interpreter to use.' \
+		'# The agent needs Python 3.10+ linked to OpenSSL 3.5+ or LibreSSL 4.3+' \
+		'# (security fixes; post-quantum key exchange).  Apple and python.org Pythons' \
+		'# do not qualify, so the helper installs a pinned, sha256-verified Python' \
+		'# under /opt/sysmanage-agent/python and prints the interpreter to use.' \
 		'if [ "$$ACTUAL_ARCH" = "arm64" ]; then' \
 		'	AGENT_PY=$$(arch -arm64 /bin/sh ./install-python-macos.sh)' \
 		'else' \
@@ -3794,12 +3794,10 @@ deploy-copr:
 	cp "$$WORKSPACE/requirements-prod.txt" "/tmp/$$TAR_NAME/"; \
 	cp "$$WORKSPACE/README.md" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/README.md"; \
 	cp "$$WORKSPACE/LICENSE" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/LICENSE"; \
-	mkdir -p "/tmp/$$TAR_NAME/installer/opensuse"; \
-	cp "$$WORKSPACE/installer/opensuse/"*.service "/tmp/$$TAR_NAME/installer/opensuse/" 2>/dev/null || true; \
-	mkdir -p "/tmp/$$TAR_NAME/installer/common"; \
-	cp "$$WORKSPACE/installer/common/ensure-venv.sh" "/tmp/$$TAR_NAME/installer/common/"; \
-	cp "$$WORKSPACE/installer/opensuse/"*.sudoers "/tmp/$$TAR_NAME/installer/opensuse/" 2>/dev/null || true; \
-	cp "$$WORKSPACE/installer/opensuse/"*.example "/tmp/$$TAR_NAME/installer/opensuse/" 2>/dev/null || true; \
+	mkdir -p "/tmp/$$TAR_NAME/installer/centos" "/tmp/$$TAR_NAME/installer/common" "/tmp/$$TAR_NAME/installer/python"; \
+	cp "$$WORKSPACE/installer/centos/"*.service "$$WORKSPACE/installer/centos/"*.sudoers "$$WORKSPACE/installer/centos/"*.example "/tmp/$$TAR_NAME/installer/centos/"; \
+	cp "$$WORKSPACE/installer/common/ensure-venv.sh" "$$WORKSPACE/installer/common/malware-scan" "$$WORKSPACE/installer/common/drill-firewall" "/tmp/$$TAR_NAME/installer/common/"; \
+	cp "$$WORKSPACE/installer/python/pinned_python.py" "$$WORKSPACE/installer/python/venv-python.sh" "/tmp/$$TAR_NAME/installer/python/"; \
 	cd /tmp; \
 	tar czf "sysmanage-agent-$$VERSION.tar.gz" "$$TAR_NAME/"; \
 	echo "Created source tarball: sysmanage-agent-$$VERSION.tar.gz"; \
@@ -3900,6 +3898,9 @@ deploy-copr:
 		fi; \
 	done; \
 	\
+	for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do \
+		python3 "$$WORKSPACE/installer/python/pinned_python.py" download --dest /tmp/vendor/python --triple "$$triple" || exit 1; \
+	done; \
 	cd /tmp; \
 	tar czf "sysmanage-agent-vendor-$$VERSION.tar.gz" vendor/; \
 	echo "Created vendor tarball: sysmanage-agent-vendor-$$VERSION.tar.gz"; \
@@ -3911,7 +3912,7 @@ deploy-copr:
 	cp "/tmp/sysmanage-agent-vendor-$$VERSION.tar.gz" ~/rpmbuild/SOURCES/; \
 	\
 	echo "Creating SRPM..."; \
-	cp "$$WORKSPACE/installer/opensuse/sysmanage-agent.spec" ~/rpmbuild/SOURCES/; \
+	cp "$$WORKSPACE/installer/centos/sysmanage-agent.spec" ~/rpmbuild/SOURCES/; \
 	cd ~/rpmbuild/SOURCES; \
 	sed -i "s/^Version:.*/Version:        $$VERSION/" sysmanage-agent.spec; \
 	rpmbuild -bs sysmanage-agent.spec --define "_topdir $$HOME/rpmbuild"; \

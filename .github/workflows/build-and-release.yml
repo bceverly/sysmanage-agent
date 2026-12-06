@@ -239,6 +239,8 @@ jobs:
           cp installer/ubuntu/*.service ../sysmanage-agent-$VERSION/installer/ubuntu/
           mkdir -p "../sysmanage-agent-$VERSION/installer/common"
           cp installer/common/ensure-venv.sh "../sysmanage-agent-$VERSION/installer/common/"
+          mkdir -p "../sysmanage-agent-$VERSION/installer/python"
+          cp installer/python/pinned_python.py "../sysmanage-agent-$VERSION/installer/python/"
           cp installer/common/malware-scan "../sysmanage-agent-$VERSION/installer/common/"
           cp installer/common/drill-firewall "../sysmanage-agent-$VERSION/installer/common/"
           cp installer/ubuntu/*.sudoers ../sysmanage-agent-$VERSION/installer/ubuntu/
@@ -263,8 +265,10 @@ jobs:
         run: |
           cd ../sysmanage-agent-$VERSION
 
-          # Build the package
-          dpkg-buildpackage -us -uc -b
+          # One .deb for every Debian and Ubuntu release (the APT suite is
+          # "stable"), so it always carries the pinned Python with OpenSSL
+          # 3.5: post-quantum key exchange everywhere (ROADMAP 28.18).
+          SYSMANAGE_AGENT_PYTHON=bundle dpkg-buildpackage -us -uc -b
 
           # Move built package back to workspace
           mv ../sysmanage-agent_*.deb "$GITHUB_WORKSPACE/"
@@ -411,6 +415,22 @@ jobs:
           cp installer/centos/*.sudoers "$TAR_DIR/installer/centos/"
           cp installer/centos/*.example "$TAR_DIR/installer/centos/"
           cp installer/centos/sysmanage-agent.spec "$TAR_DIR/installer/centos/"
+          mkdir -p "$TAR_DIR/installer/python"
+          cp installer/python/pinned_python.py installer/python/venv-python.sh "$TAR_DIR/installer/python/"
+
+          # Wheels for the pinned Python (the spec installs them offline).
+          # This step used to make no vendor tarball at all, so the RPM
+          # shipped an empty venv and %post fetched everything from PyPI.
+          VENDOR_DIR="/tmp/vendor-$VERSION/vendor"
+          mkdir -p "$VENDOR_DIR"
+          PY=$(python3 installer/python/pinned_python.py version)
+          pip3 download pip -d "$VENDOR_DIR" --only-binary=:all: --python-version "$PY"
+          pip3 download -r requirements-prod.txt -d "$VENDOR_DIR" \
+            --python-version "$PY" \
+            --platform manylinux2014_${{ matrix.arch }} \
+            --platform manylinux_2_17_${{ matrix.arch }} \
+            --only-binary=:all:
+          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-$VERSION.tar.gz -C "/tmp/vendor-$VERSION" vendor
 
           # Create tarball
           cd /tmp
@@ -449,7 +469,13 @@ jobs:
           # define %{el9}; without it the spec fell into its generic branch and
           # built the agent from EL9's python3 (3.9).  Define it so the RPM uses
           # python3.12, which the vendored cp312 wheels match.
-          rpmbuild -bb --nodeps --define "el9 1" ~/rpmbuild/SPECS/sysmanage-agent.spec
+          #
+          # Built on Ubuntu for every EL9 minor release, so it always carries
+          # the pinned Python (ROADMAP 28.18): older minors' python3.12 links
+          # OpenSSL 3.2.  On every EL9 the system crypto policy still decides
+          # the groups offered (even the pinned Python reads
+          # /etc/ssl/openssl.cnf), and its DEFAULT offers no ML-KEM.
+          SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "el9 1" ~/rpmbuild/SPECS/sysmanage-agent.spec
 
           # Find the built RPM
           RPM_FILE=$(find ~/rpmbuild/RPMS -name "sysmanage-agent-$VERSION-*.rpm" | head -1)
@@ -587,6 +613,8 @@ jobs:
           cp installer/opensuse/*.sudoers "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/*.example "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/sysmanage-agent.spec "$TAR_DIR/installer/opensuse/"
+          mkdir -p "$TAR_DIR/installer/python"
+          cp installer/python/pinned_python.py installer/python/venv-python.sh "$TAR_DIR/installer/python/"
 
           # Create tarball
           cd /tmp
@@ -602,9 +630,10 @@ jobs:
           mkdir -p /tmp/vendor
           # Download pip wheel (needed to upgrade old pip in build chroot)
           pip3 download pip -d /tmp/vendor --only-binary=:all:
-          # cp311: openSUSE's spec builds the agent with python311.
-          pip3 download -r requirements-prod.txt -d /tmp/vendor --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all: --python-version 311
-          pip3 download -r requirements-prod.txt -d /tmp/vendor --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all: --python-version 311
+          # This RPM always carries the pinned Python (Build RPM package
+          # below), so its wheels are for that Python, not python311.
+          PY=$(python3 installer/python/pinned_python.py version)
+          pip3 download -r requirements-prod.txt -d /tmp/vendor --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all: --python-version "$PY"
 
           # Also download for any platform (for pure Python packages)
           pip3 download -r requirements-prod.txt -d /tmp/vendor --no-deps 2>/dev/null || true
@@ -642,8 +671,10 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          # Use --nodeps to skip dependency checking since we're building on Ubuntu
-          rpmbuild -bb --nodeps ~/rpmbuild/SPECS/sysmanage-agent.spec
+          # Use --nodeps to skip dependency checking since we're building on Ubuntu.
+          # One RPM for Leap, Tumbleweed and SLES alike, so it always carries
+          # the pinned Python with OpenSSL 3.5 (ROADMAP 28.18).
+          SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps ~/rpmbuild/SPECS/sysmanage-agent.spec
 
           # Find the built RPM
           RPM_FILE=$(find ~/rpmbuild/RPMS -name "sysmanage-agent-$VERSION-*.rpm" | head -1)
@@ -937,11 +968,11 @@ jobs:
           Write-Host "SHA256 checksum generated:"
           Get-Content $checksumFile
 
-      # The bundle chains VC++ -> Python -> the agent MSI, each in its own
-      # Windows Installer transaction.  That is the only way the prerequisites
-      # can be installed at all: from inside the MSI they are refused with 1618
-      # (ERROR_INSTALL_ALREADY_RUNNING), which is why a plain MSI install on a
-      # host without Python used to report success and register no service.
+      # The bundle chains VC++ -> the agent MSI, each in its own Windows
+      # Installer transaction.  That is the only way the runtime can be
+      # installed at all: from inside the MSI it is refused with 1618
+      # (ERROR_INSTALL_ALREADY_RUNNING).  Python is not chained: the MSI
+      # carries the pinned build (OpenSSL 3.5, post-quantum; ROADMAP 28.18).
       #
       # The MSI is still published alongside it: winget and `msiexec /i` consume
       # the MSI, and it finishes itself via a deferred scheduled task.
@@ -2883,7 +2914,7 @@ jobs:
 
           ### Windows (x64)
           Recommended: the bundled installer (.exe).  It carries Python and the
-          Visual C++ runtime inside it, so it needs no network and the service is
+          Visual C++ runtime, so it needs no network and the service is
           running by the time it returns.
           \`\`\`powershell
           # Download and install (PowerShell as Administrator)
@@ -2895,9 +2926,9 @@ jobs:
           Restart-Service SysManageAgent
           \`\`\`
 
-          The .msi is also published, for winget and for existing automation.  On a
-          host without Python it finishes in the background shortly after msiexec
-          exits; check \`HKLM:\\SOFTWARE\\SysManage\\Agent\\BootstrapState\`.
+          The .msi is also published, for winget and for existing automation.  It
+          carries its own Python; on a host without the Visual C++ runtime it
+          finishes in the background shortly after msiexec exits; check \`HKLM:\\SOFTWARE\\SysManage\\Agent\\BootstrapState\`.
           \`\`\`powershell
           Invoke-WebRequest -Uri "https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-windows-x64.msi" -OutFile "sysmanage-agent-${VERSION}-windows-x64.msi"
           Start-Process msiexec.exe -ArgumentList "/i sysmanage-agent-${VERSION}-windows-x64.msi /qn" -Wait -Verb RunAs
@@ -2905,7 +2936,7 @@ jobs:
 
           ### Windows (ARM64)
           Recommended: the bundled installer (.exe).  It carries Python and the
-          Visual C++ runtime inside it, so it needs no network and the service is
+          Visual C++ runtime, so it needs no network and the service is
           running by the time it returns.
           \`\`\`powershell
           # Download and install (PowerShell as Administrator)
@@ -2917,9 +2948,9 @@ jobs:
           Restart-Service SysManageAgent
           \`\`\`
 
-          The .msi is also published, for winget and for existing automation.  On a
-          host without Python it finishes in the background shortly after msiexec
-          exits; check \`HKLM:\\SOFTWARE\\SysManage\\Agent\\BootstrapState\`.
+          The .msi is also published, for winget and for existing automation.  It
+          carries its own Python; on a host without the Visual C++ runtime it
+          finishes in the background shortly after msiexec exits; check \`HKLM:\\SOFTWARE\\SysManage\\Agent\\BootstrapState\`.
           \`\`\`powershell
           Invoke-WebRequest -Uri "https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-windows-arm64.msi" -OutFile "sysmanage-agent-${VERSION}-windows-arm64.msi"
           Start-Process msiexec.exe -ArgumentList "/i sysmanage-agent-${VERSION}-windows-arm64.msi /qn" -Wait -Verb RunAs
@@ -3301,6 +3332,24 @@ jobs:
               ;;
           esac
 
+          # Post-quantum (ROADMAP 28.18): the series' own python3 is asked
+          # whether it links OpenSSL 3.5+.  If not, the package bundles the
+          # pinned Python, so the source carries its archive for every arch
+          # Launchpad builds (its builders have no network), the wheels are
+          # for that Python, and debian/rules reads the same choice.
+          CHOICE=$(docker run --rm -v "$PWD/installer/python:/p:ro" "ubuntu:$RELEASE" sh -c \
+            'apt-get update -qq >/dev/null && apt-get install -y -qq python3 >/dev/null && python3 /p/pinned_python.py decide --python /usr/bin/python3')
+          echo "Ubuntu $RELEASE: agent Python is '$CHOICE'"
+          case "$CHOICE" in system|bundle) ;; *) echo "::error::no Python decision for $RELEASE"; exit 1 ;; esac
+          mkdir -p vendor/python
+          echo "$CHOICE" > vendor/python/choice
+          if [ "$CHOICE" = bundle ]; then
+            PYTHON_VERSION=$(python3 installer/python/pinned_python.py version)
+            for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu riscv64-unknown-linux-gnu; do
+              python3 installer/python/pinned_python.py download --dest vendor/python --triple "$triple"
+            done
+          fi
+
           echo "Downloading wheels for Python $PYTHON_VERSION (Ubuntu $RELEASE)..."
 
           # A current pip, installed into the build venv first (debian/rules):
@@ -3632,6 +3681,8 @@ jobs:
           cp $WORKSPACE/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/opensuse/*.sudoers /tmp/$TAR_NAME/installer/opensuse/ || true
           cp $WORKSPACE/installer/opensuse/*.example /tmp/$TAR_NAME/installer/opensuse/ || true
+          mkdir -p "/tmp/$TAR_NAME/installer/python"
+          cp $WORKSPACE/installer/python/pinned_python.py $WORKSPACE/installer/python/venv-python.sh "/tmp/$TAR_NAME/installer/python/"
 
           # Create tarball
           cd /tmp
@@ -3650,6 +3701,17 @@ jobs:
           pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # Also download source distributions for pure Python packages that may not have wheels
           pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 311 --no-binary :all: 2>/dev/null || true
+          # Post-quantum (ROADMAP 28.18): each OBS target decides for itself
+          # (installer/python/venv-python.sh).  SLE and Leap 15's python311
+          # links an OpenSSL older than 3.5, so they bundle the pinned Python:
+          # its archives and its (3.12) wheels travel here, OBS having no
+          # network.  A target whose python311 can do it keeps python311.
+          PY=$(python3 $WORKSPACE/installer/python/pinned_python.py version)
+          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            python3 $WORKSPACE/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
+          done
 
           cd /tmp
           tar czf sysmanage-agent-vendor-$VERSION.tar.gz vendor/
@@ -3891,15 +3953,20 @@ jobs:
           cp $WORKSPACE/README.md /tmp/$TAR_NAME/ || touch /tmp/$TAR_NAME/README.md
           cp $WORKSPACE/LICENSE /tmp/$TAR_NAME/ || touch /tmp/$TAR_NAME/LICENSE
 
-          # Copy installer files (using opensuse files which work for RHEL/Fedora too)
-          mkdir -p /tmp/$TAR_NAME/installer/opensuse
-          cp $WORKSPACE/installer/opensuse/*.service /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
+          # Copr builds Fedora, EPEL and Amazon Linux: the CentOS spec and its
+          # files.  It used the openSUSE spec, whose non-SUSE branch built
+          # EPEL 9 and Amazon Linux 2023 with their python3 (3.9), for which
+          # no wheels are vendored (2026-12-06).
+          mkdir -p /tmp/$TAR_NAME/installer/centos
+          cp $WORKSPACE/installer/centos/*.service /tmp/$TAR_NAME/installer/centos/
           mkdir -p "/tmp/$TAR_NAME/installer/common"
           cp $WORKSPACE/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
           cp $WORKSPACE/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
-          cp $WORKSPACE/installer/opensuse/*.sudoers /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
-          cp $WORKSPACE/installer/opensuse/*.example /tmp/$TAR_NAME/installer/opensuse/ 2>/dev/null || true
+          cp $WORKSPACE/installer/centos/*.sudoers /tmp/$TAR_NAME/installer/centos/
+          cp $WORKSPACE/installer/centos/*.example /tmp/$TAR_NAME/installer/centos/
+          mkdir -p "/tmp/$TAR_NAME/installer/python"
+          cp $WORKSPACE/installer/python/pinned_python.py $WORKSPACE/installer/python/venv-python.sh "/tmp/$TAR_NAME/installer/python/"
 
           # Create tarball
           cd /tmp
@@ -3965,6 +4032,15 @@ jobs:
           pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           echo "Total wheels after Python 3.14: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
+          # The pinned Python (OpenSSL 3.5), for the chroots whose own Python
+          # cannot do post-quantum key exchange -- each chroot decides for
+          # itself (installer/python/venv-python.sh), and Copr builders have
+          # no network, so the archives travel in the vendor tarball.  Its
+          # wheels are the 3.12 ones above (ROADMAP 28.18).
+          for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            python3 $WORKSPACE/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
+          done
+
           # Verify all required packages are present
           echo ""
           echo "Verifying all required packages in vendor directory..."
@@ -4010,7 +4086,7 @@ jobs:
           echo "Creating SRPM for version $VERSION"
 
           # Copy and update spec file
-          cp $WORKSPACE/installer/opensuse/sysmanage-agent.spec ~/rpmbuild/SOURCES/
+          cp $WORKSPACE/installer/centos/sysmanage-agent.spec ~/rpmbuild/SOURCES/
           cd ~/rpmbuild/SOURCES
 
           # Update version in spec file

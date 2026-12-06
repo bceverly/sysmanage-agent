@@ -20,7 +20,8 @@
 #   else goes to stderr.  Exits nonzero when no suitable Python can be had.
 #
 # Order:
-#   1. python3 (or python3.N) on PATH when it is 3.10 or newer -> use it
+#   1. python3 (or python3.N) on PATH when it is 3.10 or newer and links
+#      OpenSSL 3.5+ or LibreSSL 4.3+ (post-quantum key exchange) -> use it
 #   2. a Python this script installed earlier, still the pinned build
 #   3. the pinned archive from $SYSMANAGE_PYTHON_BUNDLE
 #   4. the pinned archive downloaded from python-build-standalone's
@@ -65,19 +66,28 @@ esac
 ARCHIVE="cpython-${PBS_PYTHON}+${PBS_TAG}-${TRIPLE}-install_only_stripped.tar.gz"
 STAMP="$PREFIX/.sysmanage-agent-python"
 
-# 1. A new enough system Python.
+# 1. A system Python new enough AND linked to a TLS library that can do
+#    post-quantum key exchange (OpenSSL 3.5+ or LibreSSL 4.3+; ROADMAP 28.18):
+#    the same rule as installer/python/pinned_python.py's decide.  Homebrew's
+#    Python usually qualifies; python.org's (OpenSSL 3.0) and Apple's
+#    (LibreSSL 3.x) do not, so those Macs get the pinned build.
+CAPABLE='import re, ssl, sys
+m = re.match(r"(OpenSSL|LibreSSL) (\d+)\.(\d+)", ssl.OPENSSL_VERSION)
+floor = (3, 5) if m and m.group(1) == "OpenSSL" else (4, 3)
+sys.exit(sys.version_info < (3, MINOR) or not m or (int(m.group(2)), int(m.group(3))) < floor)'
+CAPABLE="$(printf '%s' "$CAPABLE" | sed "s/MINOR/$MIN_MINOR/")"
 for candidate in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
 	path="$(command -v "$candidate" 2>/dev/null)" || continue
-	if "$path" -c "import sys; sys.exit(sys.version_info < (3, $MIN_MINOR))" 2>/dev/null; then
+	if "$path" -I -c "$CAPABLE" 2>/dev/null; then
 		printf '%s\n' "$path"
 		exit 0
 	fi
 done
 
 if [ -z "$TRIPLE" ]; then
-	warn "this system's Python is older than 3.$MIN_MINOR, and there is no"
-	warn "bundled Python for the $(uname -m) architecture."
-	warn "Install Python 3.$MIN_MINOR or newer as python3, then reinstall the agent."
+	warn "no Python here is 3.$MIN_MINOR+ with OpenSSL 3.5+ (or LibreSSL 4.3+), and"
+	warn "there is no bundled Python for the $(uname -m) architecture."
+	warn "Install such a Python as python3, then reinstall the agent."
 	exit 1
 fi
 
@@ -118,7 +128,7 @@ if [ -f "$BUNDLE_DIR/$ARCHIVE" ]; then
 	say "Using the bundled Python $PBS_PYTHON ($BUNDLE_DIR)"
 	cp "$BUNDLE_DIR/$ARCHIVE" "$WORK/$ARCHIVE" || exit 1
 else
-	say "This system's Python is older than 3.$MIN_MINOR; downloading Python $PBS_PYTHON"
+	say "No Python here is 3.$MIN_MINOR+ with post-quantum TLS; downloading Python $PBS_PYTHON"
 	if ! download "$PBS_URL/$ARCHIVE" "$WORK/$ARCHIVE"; then
 		warn "could not download $PBS_URL/$ARCHIVE"
 		warn "On a Mac without internet access, use the air-gap bundle, or"

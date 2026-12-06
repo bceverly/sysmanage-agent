@@ -1,0 +1,156 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""Post-quantum key exchange under a system-wide crypto policy (ROADMAP 28.18).
+
+RHEL 9 and its rebuilds, Amazon Linux 2023 and other Red Hat-family systems
+choose the TLS key exchange groups system-wide (crypto-policies), and their
+DEFAULT policy offers no ML-KEM group even though their OpenSSL 3.5 has it:
+the agent's connection to the server stayed classical (found on Rocky 9,
+2026-12-06).  Even a bundled Python obeys it, as it reads the system's
+openssl.cnf.
+
+Decided 2026-12-06 (Bryan, option 1): the agent adds ML-KEM to the policy for
+its OWN connections only.  It writes a private copy of the system OpenSSL
+configuration whose crypto-policy include points at a copy of the policy with
+X25519MLKEM768 put first, and points OPENSSL_CONF at it for this process.
+Every other setting the administrator's policy makes (protocols, ciphers,
+signature algorithms, the other groups) is kept as it is, and nothing else on
+the host changes.  Left alone:
+
+- a host in FIPS mode -- its policy is a compliance requirement;
+- a policy that already offers an ML-KEM group (Fedora 43, DEFAULT:PQ);
+- an OPENSSL_CONF the operator set themselves;
+- a system with no crypto-policies, or a layout this does not recognize.
+
+OpenSSL reads its configuration once, when the process first loads it --
+and Python's own start-up (hashlib) already has.  So the first call writes
+the files and re-executes the agent with OPENSSL_CONF set; the second call,
+in the new process, loads that configuration and then takes OPENSSL_CONF out
+of the environment again, so the programs the agent runs (dnf, curl, ...)
+keep the system policy.  main.py calls it before importing anything else of
+the agent's; standard library only.
+"""
+
+import os
+import sys
+import tempfile
+
+POLICY = "/etc/crypto-policies/back-ends/opensslcnf.config"
+SYSTEM_CONFIGS = ("/etc/pki/tls/openssl.cnf", "/etc/ssl/openssl.cnf")
+FIPS_FLAG = "/proc/sys/crypto/fips_enabled"
+STATE_DIRS = ("/var/lib/sysmanage-agent/tls",)
+# Its own key-share tuple ahead of the policy's groups; "?" lets an OpenSSL
+# that does not know the name skip it rather than refuse the configuration.
+PQ_TUPLE = "*?X25519MLKEM768/"
+# Set on the re-executed process: the configuration it is to load.
+MARKER = "SYSMANAGE_AGENT_OPENSSL_CONF"
+
+
+def _read(path: str):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
+def _fips(path: str = FIPS_FLAG) -> bool:
+    return (_read(path) or "").strip() == "1"
+
+
+def augmented_policy(text: str):
+    """The policy with ML-KEM put first, or None if it needs no change."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        name, sep, value = line.partition("=")
+        if not sep or name.strip().lower() != "groups":
+            continue
+        if "mlkem" in value.lower():
+            return None
+        lines[index] = f"{name.rstrip()} = {PQ_TUPLE}{value.strip()}"
+        return "\n".join(lines) + "\n"
+    return None  # no Groups line: OpenSSL's own defaults already offer it
+
+
+def _writable_dir():
+    for path in STATE_DIRS:
+        try:
+            os.makedirs(path, mode=0o755, exist_ok=True)
+            if os.access(path, os.W_OK):
+                return path
+        except OSError:
+            continue
+    return tempfile.mkdtemp(prefix="sysmanage-agent-tls-")
+
+
+def _write(path: str, text: str) -> None:
+    fresh = f"{path}.new"
+    with open(fresh, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.chmod(fresh, 0o644)
+    os.replace(fresh, path)
+
+
+def _load_and_hide(environ) -> str:
+    """In the re-executed process: load the configuration now, then keep it
+    from the programs this process starts."""
+    # Imported here, after OPENSSL_CONF is in place: creating a context makes
+    # OpenSSL read its configuration, once for the whole process.
+    import ssl  # pylint: disable=import-outside-toplevel
+
+    ssl.create_default_context()
+    environ.pop("OPENSSL_CONF", None)
+    environ.pop(MARKER, None)
+    return "augmented"
+
+
+def apply(
+    environ=None, policy: str = POLICY, configs=SYSTEM_CONFIGS, reexec=None
+) -> str:
+    """Point this process at the policy plus ML-KEM; returns what it did."""
+    environ = os.environ if environ is None else environ
+    if not sys.platform.startswith("linux"):
+        return "not-linux"
+    if environ.get(MARKER) and environ.get(MARKER) == environ.get("OPENSSL_CONF"):
+        return _load_and_hide(environ)
+    if environ.get("OPENSSL_CONF"):
+        return "operator-config"
+    policy_text = _read(policy)
+    if policy_text is None:
+        return "no-policy"
+    if _fips():
+        return "fips"
+    augmented = augmented_policy(policy_text)
+    if augmented is None:
+        return "already-post-quantum"
+    for config in configs:
+        system = _read(config)
+        if system is not None:
+            break
+    else:
+        return "no-system-config"
+    if policy not in system:
+        return "unrecognized-config"
+    try:
+        directory = _writable_dir()
+        own_policy = os.path.join(directory, "opensslcnf.config")
+        own_config = os.path.join(directory, "openssl.cnf")
+        _write(own_policy, augmented)
+        _write(own_config, system.replace(policy, own_policy))
+    except OSError:
+        return "not-written"
+    environ["OPENSSL_CONF"] = own_config
+    environ[MARKER] = own_config
+    if reexec is None:
+        reexec = _reexec
+    reexec(environ)
+    return "augmented"
+
+
+def _reexec(environ) -> None:
+    """Start this program again, same interpreter and arguments, so OpenSSL
+    reads OPENSSL_CONF from the beginning (the pid stays the same)."""
+    argv = list(getattr(sys, "orig_argv", None) or [sys.executable] + sys.argv)
+    os.execve(sys.executable, argv, dict(environ))  # nosec B606

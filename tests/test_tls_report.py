@@ -22,7 +22,11 @@ def test_the_group_comes_from_the_server_response_header():
         )
     )
     report = tls_report.from_connection(websocket)
-    assert report == {"group": "X25519MLKEM768", "library": ssl.OPENSSL_VERSION}
+    assert report == {
+        "group": "X25519MLKEM768",
+        "library": ssl.OPENSSL_VERSION,
+        "policy": None,
+    }
 
 
 def test_an_older_server_says_nothing():

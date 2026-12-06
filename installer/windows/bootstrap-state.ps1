@@ -126,7 +126,15 @@ function Find-SmPython {
         directories.  The directory sweep matters because a Python installed
         moments ago by the bootstrap is on the MACHINE path, which an
         already-running process does not see until PATH is re-read.
+
+        The pinned Python the MSI carries (ROADMAP 28.18: OpenSSL 3.5, for
+        post-quantum key exchange) always wins; the search below is only for
+        an install whose MSI predates it.
     #>
+    $bundled = 'C:\Program Files\SysManage Agent\python\python.exe'
+    if (Test-Path $bundled) {
+        return $bundled
+    }
     foreach ($cmd in 'python', 'python3', 'py') {
         try {
             $src = (Get-Command $cmd -ErrorAction SilentlyContinue).Source
