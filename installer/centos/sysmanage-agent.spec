@@ -1,5 +1,5 @@
 Name:           sysmanage-agent
-Version:        3.15.0.42
+Version:        3.15.0.43
 Release:        1%{?dist}
 Summary:        System management agent for SysManage
 
