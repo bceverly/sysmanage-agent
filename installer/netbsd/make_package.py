@@ -15,7 +15,13 @@ expects (2026-11-30: 3.15.0.23's was refused as "misordered package"):
   (``@pkgdep``), sets ``@cwd /usr/pkg`` and lists files relative to it --
   never put through ``sort`` as a whole, which scrambled the old one;
 * the payload carries the sudoers file (the agent runs unprivileged and is
-  useless without it), installed by ``+INSTALL``.
+  useless without it), installed by ``+INSTALL``;
+* the payload carries the agent's own Python (``--runtime``, made by
+  ``installer/bsd-python/build-runtime.sh``) under
+  ``lib/sysmanage-agent/python``: pkgsrc's Python 3.12 links OpenSSL 3.0,
+  which cannot negotiate post-quantum key exchange (ROADMAP 28.18).  That
+  runtime carries every Python dependency, so the package depends on no
+  pkgsrc Python packages.
 """
 
 import argparse
@@ -30,27 +36,53 @@ HERE = Path(__file__).resolve().parent
 PREFIX = "/usr/pkg"
 METADATA = ("+CONTENTS", "+COMMENT", "+DESC", "+INSTALL", "+BUILD_INFO")
 
-# pkgsrc names for requirements-prod.txt (Python 3.12 builds).
-DEPENDS = (
-    "python312>=3.12",
-    "py312-websockets>=15.0",
-    "py312-yaml>=6.0",
-    "py312-aiohttp>=3.12",
-    "py312-cryptography>=45.0",
-    "py312-sqlalchemy>=2.0",
-    "py312-alembic>=1.16",
-    "py312-psutil>=5.9",
-    "py312-bcrypt>=4.0",
-    "py312-aiofiles>=24.1",
-    "py312-defusedxml>=0.7",
-    "py312-packaging>=24.0",
-)
+# The runtime archive's members, as build-runtime.sh writes them (rooted at
+# /, without the leading slash).
+RUNTIME_MEMBER_PREFIX = "usr/pkg/lib/sysmanage-agent/python/"
+
+# pkgsrc packages the agent needs at run time.  None: the private runtime
+# carries Python and every module requirements-prod.txt names.
+DEPENDS = ()
 
 
-def stage(root: Path) -> None:
+def stage_runtime(root: Path, runtime: Path) -> None:
+    """Unpack the private Python (a build-runtime.sh archive) under ``root``.
+
+    Refuses an archive with anything outside the runtime's own directory
+    (or a link out of it), so a wrong archive cannot put files elsewhere in
+    /usr/pkg."""
+    with tarfile.open(runtime) as tar:
+        members = [
+            m
+            for m in tar.getmembers()
+            if m.name.rstrip("/") + "/" != RUNTIME_MEMBER_PREFIX
+        ]
+        for member in members:
+            if not member.name.startswith(
+                RUNTIME_MEMBER_PREFIX
+            ) or ".." in member.name.split("/"):
+                raise ValueError(
+                    f"{runtime}: {member.name} is outside {RUNTIME_MEMBER_PREFIX}"
+                )
+            if not (member.isfile() or member.isdir() or member.issym()):
+                raise ValueError(
+                    f"{runtime}: {member.name} is not a file, directory or symlink"
+                )
+            member.name = member.name[len("usr/pkg/") :]
+        tar.extractall(root, members=members, filter="data")
+    if not (
+        root / "lib" / "sysmanage-agent" / "python" / "bin" / "python3.12"
+    ).is_file():
+        raise ValueError(
+            f"{runtime}: no bin/python3.12 -- not a build-runtime.sh archive"
+        )
+
+
+def stage(root: Path, runtime: Path) -> None:
     """Lay the payload out under ``root`` (which stands for /usr/pkg)."""
     lib = root / "lib" / "sysmanage-agent"
     lib.mkdir(parents=True)
+    stage_runtime(root, runtime)
     shutil.copytree(
         REPO / "src", lib / "src",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
@@ -105,12 +137,12 @@ def contents(version: str, files: list) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build(version: str, out_dir: Path) -> Path:
+def build(version: str, out_dir: Path, runtime: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"sysmanage-agent-{version}.tgz"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "root"
-        stage(root)
+        stage(root, runtime)
         files = payload(root)
         meta = {"+CONTENTS": contents(version, files).encode()}
         for name in METADATA[1:]:
@@ -130,8 +162,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True)
     parser.add_argument("--out", default=str(REPO / "installer" / "dist"))
+    parser.add_argument(
+        "--runtime",
+        required=True,
+        help="the private Python archive from installer/bsd-python/build-runtime.sh "
+        "(CI's bsd-runtime job, artifact sysmanage-python-netbsd10-amd64)",
+    )
     args = parser.parse_args()
-    print(build(args.version.lstrip("v"), Path(args.out)))
+    print(build(args.version.lstrip("v"), Path(args.out), Path(args.runtime)))
     return 0
 
 

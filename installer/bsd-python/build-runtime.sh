@@ -1,0 +1,306 @@
+#!/bin/sh
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Build the private Python a FreeBSD 14 or NetBSD 10 package carries
+# (ROADMAP 28.18, decided 2026-12-06/07): CPython with OpenSSL 3.5, libffi
+# and SQLite linked in statically, and every Python dependency built from
+# source into the same tree.  The OS's own Python links OpenSSL 3.0, which
+# cannot negotiate post-quantum key exchange; python-build-standalone has no
+# BSD builds.  The same file in sysmanage-agent and sysmanage.
+#
+#   build-runtime.sh PREFIX OUT.tar.gz REQUIREMENTS... [-- PIP_ARGS...]
+#
+# The agent's runtime depends on nothing but the base system.  The server's
+# may use OS library packages (decided 2026-12-07: libpq, libjpeg), named in
+# the environment:
+#   RUNTIME_PKGS     more OS packages to install for the build
+#   RUNTIME_LIBS     shell patterns of library paths allowed outside the base
+#                    system (the package must depend on what provides them)
+#   RUNTIME_DEPENDS  the OS packages that provide them; written, one
+#                    "NAME ORIGIN" per line (FreeBSD origin, pkgsrc PKGPATH),
+#                    to PREFIX/SYSMANAGE-OS-PACKAGES, from which the package
+#                    builder takes its dependencies
+#   RUNTIME_IMPORTS  the modules every one of which must import (default: the
+#                    agent's)
+#   RUNTIME_SKIP     requirement names left out of the REQUIREMENTS files
+#                    (the server's BSD runtime has no SAML, decided 2026-12-07:
+#                    python3-saml needs libxmlsec1, whose crypto is the OS's
+#                    OpenSSL 3.0)
+#
+# Runs as root in a disposable VM of the target release (CI, or a lab VM):
+# it installs build tools with the OS's package manager and installs into
+# PREFIX itself, the path the package will put it at.  Sources are the ones
+# pinned in `pins` beside this script, each refused unless its SHA-256
+# matches.  It fails unless every ELF file in the tree links only base-system
+# libraries, the interpreter and cryptography both report OpenSSL 3.5, and
+# every dependency imports.  The tree, with a record of what went into it
+# (SYSMANAGE-RUNTIME), is written to OUT.tar.gz as an absolute-path archive
+# rooted at /.
+
+set -eu
+
+[ $# -ge 3 ] || { echo "usage: $0 PREFIX OUT.tar.gz REQUIREMENTS... [-- PIP_ARGS...]" >&2; exit 2; }
+PREFIX=$1
+# Into an empty prefix only: building over an earlier tree would mix in
+# whatever it held (CI's VMs are always fresh; a lab rerun may not be).
+if [ -e "$PREFIX" ]; then
+	echo "build-runtime.sh: $PREFIX already exists; use a fresh VM or remove it first" >&2
+	exit 2
+fi
+OUT=$2
+shift 2
+HERE=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=installer/bsd-python/pins
+. "$HERE/pins"
+
+REQS=""
+while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+	REQS="$REQS -r $(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+	shift
+done
+[ $# -gt 0 ] && shift
+PIP_EXTRA="$*"
+
+# A full PATH first: NetBSD's non-login PATH has no /sbin (sysctl), and
+# pkgsrc's tools live in /usr/pkg/bin.
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/pkg/sbin:/usr/pkg/bin
+export PATH
+
+OS=$(uname -s)
+case "$OS" in
+	FreeBSD)
+		# shellcheck disable=SC2086  # a word list
+		pkg install -y cmake curl gmake ninja perl5 pkgconf rust ${RUNTIME_PKGS:-}
+		OPENSSLDIR=/etc/ssl
+		RUNPATH="" ;;
+	NetBSD)
+		# shellcheck disable=SC2086  # a word list
+		pkgin -y install cmake curl gmake ninja-build perl pkgconf rust ${RUNTIME_PKGS:-}
+		OPENSSLDIR=/etc/openssl
+		# NetBSD's run-time linker does not search /usr/pkg/lib, and
+		# pg_config gives psycopg no run-path: libpq / libjpeg were "not
+		# found" (lab, NetBSD 10.1, 2026-12-07).  A run-path only -- no
+		# headers, which broke gevent.  /usr/X11R7/lib too: Pillow's font
+		# module links the X11 base set's libfreetype where it is installed.
+		RUNPATH="-Wl,-R/usr/pkg/lib -Wl,-R/usr/X11R7/lib"
+		# grpcio (the server's OTLP exporter) knows no NetBSD: it needs C++17
+		# said out loud (NetBSD 10's GCC 10 defaults to C++14) and pkgsrc's
+		# c-ares (its bundled copy has no NetBSD configuration; libcares
+		# then goes in RUNTIME_PKGS).  pkgsrc's include path goes to grpcio
+		# ONLY: for every build it put pkgsrc's uv.h (cmake's libuv) ahead
+		# of gevent's own libuv, which then failed.  Lab, NetBSD 10.1,
+		# 2026-12-07.
+		GRPC_PYTHON_CFLAGS="-std=c++17 -fvisibility=hidden -fno-wrapv -fno-exceptions -I/usr/pkg/include"
+		GRPC_PYTHON_LDFLAGS="-lpthread -L/usr/pkg/lib -Wl,-R/usr/pkg/lib"
+		GRPC_PYTHON_BUILD_SYSTEM_CARES=1
+		export GRPC_PYTHON_CFLAGS GRPC_PYTHON_LDFLAGS GRPC_PYTHON_BUILD_SYSTEM_CARES ;;
+	*)
+		echo "build-runtime.sh: $OS is not a target" >&2
+		exit 2 ;;
+esac
+JOBS=$(sysctl -n hw.ncpu)
+
+WORK=$(mktemp -d /tmp/sm-runtime.XXXXXX)
+DEPS=$WORK/deps
+mkdir -p "$DEPS" "$WORK/src"
+say() { printf '\n==> %s\n' "$*"; }
+
+# fetch NAME URL SHA256: download into WORK/src, refuse a wrong digest.
+fetch() {
+	file="$WORK/src/$(basename "$2")"
+	curl -fsSL --retry 3 -o "$file" "$2"
+	got=$(openssl dgst -sha256 -r "$file" | cut -d' ' -f1)
+	if [ "$got" != "$3" ]; then
+		echo "build-runtime.sh: $1: SHA-256 $got, pinned $3" >&2
+		exit 1
+	fi
+	tar -xf "$file" -C "$WORK/src"
+}
+
+say "Sources"
+fetch OpenSSL "$OPENSSL_URL" "$OPENSSL_SHA256"
+fetch libffi "$LIBFFI_URL" "$LIBFFI_SHA256"
+fetch SQLite "$SQLITE_URL" "$SQLITE_SHA256"
+fetch CPython "$PY_URL" "$PY_SHA256"
+
+# Static, position-independent (they end up inside shared extension modules).
+say "OpenSSL $OPENSSL_VERSION"
+cd "$WORK/src/openssl-$OPENSSL_VERSION"
+# Its configuration and certificates are the system's (OPENSSLDIR), as the
+# OS's own OpenSSL reads them.  no-module builds the legacy provider into
+# libcrypto: as a loadable module it would sit in the build tree, not the
+# runtime, and cryptography warns at every start that it failed to load.
+./config no-shared no-module no-tests no-docs -fPIC --prefix="$DEPS" --libdir=lib \
+	--openssldir="$OPENSSLDIR"
+gmake -j"$JOBS"
+gmake install_sw
+
+say "libffi $LIBFFI_VERSION"
+cd "$WORK/src/libffi-$LIBFFI_VERSION"
+./configure --prefix="$DEPS" --disable-shared --enable-static --with-pic \
+	--disable-docs
+gmake -j"$JOBS"
+gmake install
+
+say "SQLite $SQLITE_VERSION"
+cd "$WORK/src/sqlite-autoconf-$SQLITE_VERSION"
+CFLAGS="-O2 -fPIC" ./configure --prefix="$DEPS" --disable-shared --enable-static
+gmake -j"$JOBS"
+gmake install
+
+say "CPython $PY_VERSION"
+cd "$WORK/src/Python-$PY_VERSION"
+# configure asks pkg-config for shared-library flags only; the static
+# libsqlite3.a also needs its own dependencies (sqlite3.pc Libs.private),
+# without which every sqlite3 link test fails and _sqlite3 is silently
+# left out.  No readline: the agent is a daemon, and configure would link
+# whatever libreadline the build machine happens to have (pkgsrc's, on
+# NetBSD), which the target does not.
+PKG_CONFIG_PATH="$DEPS/lib/pkgconfig" \
+	LIBSQLITE3_CFLAGS="-I$DEPS/include" \
+	LIBSQLITE3_LIBS="-L$DEPS/lib -lsqlite3 -lm -lz -lpthread" \
+	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib" \
+	./configure --prefix="$PREFIX" --with-openssl="$DEPS" \
+	--with-openssl-rpath=no --with-ensurepip=install --disable-test-modules \
+	--without-readline
+gmake -j"$JOBS"
+gmake install
+PY="$PREFIX/bin/python3.12"
+
+say "Dependencies"
+# No BSD wheels exist: pip builds every compiled one from source, and
+# cryptography links the same OpenSSL 3.5 statically.  The OS cmake and
+# ninja installed above are for this step: scikit-build-core (argon2-cffi-
+# bindings 26) fetches CMake from PyPI when the system has none, and on the
+# BSDs that is a single-threaded build of CMake itself (lab, 2026-12-07).
+if [ -n "${RUNTIME_SKIP:-}" ]; then
+	# Each requirements file again without the skipped names (compared the
+	# way pip does: case, "-", "_" and "." alike).
+	FILTERED=""
+	n=0
+	for req in $REQS; do
+		[ "$req" = "-r" ] && continue
+		n=$((n + 1))
+		awk -v skip="$RUNTIME_SKIP" '
+			function norm(s) { s = tolower(s); gsub(/[-_.]+/, "-", s); return s }
+			BEGIN { k = split(skip, names, " "); for (i = 1; i <= k; i++) drop[norm(names[i])] = 1 }
+			{ name = $0; sub(/[ \t]*[\[<>=!~;#@ \t].*$/, "", name)
+			  if (name != "" && norm(name) in drop) { print "skipped: " $0 > "/dev/stderr"; next }
+			  print }' "$req" > "$WORK/requirements-$n.txt"
+		FILTERED="$FILTERED -r $WORK/requirements-$n.txt"
+	done
+	REQS=$FILTERED
+fi
+# grpcio (the server's OTLP exporter) bundles BoringSSL, whose headers clash
+# with OpenSSL's on this include path; GRPC_PYTHON_BUILD_SYSTEM_OPENSSL
+# builds it on our OpenSSL 3.5 instead: one TLS library (lab, 2026-12-07).
+# shellcheck disable=SC2086  # REQS and PIP_EXTRA are word lists
+CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" \
+	GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
+	OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
+	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib $RUNPATH" \
+	"$PY" -m pip install --no-cache-dir --disable-pip-version-check \
+	--no-warn-script-location $REQS $PIP_EXTRA
+
+say "Trim and strip"
+LIB="$PREFIX/lib/python${PY_VERSION%.*}"
+# ensurepip stays: the agent makes venvs with this Python (the icloudpd
+# tool, cloud_backup/tool.py), and `python -m venv` fails without it.
+rm -rf "$LIB/idlelib" "$LIB/tkinter" "$LIB/turtledemo" "$LIB/lib2to3" \
+	"$PREFIX/share" "$PREFIX/lib/pkgconfig"
+# bin/ keeps only the interpreter the wrapper runs: the agent reaches pip
+# and alembic as modules (`python3.12 -m ...`), and the rest are scripts and
+# the symlinks (python3 -> python3.12, ...) the package builders would
+# otherwise have to carry as links.
+find "$PREFIX/bin" -mindepth 1 ! -name "python3.12" -exec rm -f {} +
+rm -f "$LIB"/config-*/libpython*.a
+find "$PREFIX" -type f \( -name '*.so' -o -perm -u+x \) | while read -r f; do
+	if file "$f" | grep -q ELF; then strip --strip-unneeded "$f"; fi
+done
+"$PY" -m compileall -q -j0 "$LIB" > /dev/null || true
+
+say "Checks"
+BAD=0
+find "$PREFIX" -type f \( -name '*.so' -o -perm -u+x \) > "$WORK/files"
+while read -r f; do
+	file "$f" | grep -q ELF || continue
+	# Every library it needs must come from the base system or this tree.
+	ldd "$f" 2> /dev/null | sed -n 's/.*=> *\([^ ]*\).*/\1/p' | while read -r lib; do
+		case "$lib" in
+			/lib/* | /usr/lib/* | "$PREFIX"/*) ;;
+			*)
+				allowed=""
+				for pattern in ${RUNTIME_LIBS:-}; do
+					# shellcheck disable=SC2254  # a pattern, on purpose
+					case "$lib" in $pattern) allowed=1 ;; esac
+				done
+				[ -n "$allowed" ] || { echo "  $f needs $lib"; echo bad >> "$WORK/bad"; } ;;
+		esac
+	done
+	if ldd "$f" 2>&1 | grep -q "not found"; then
+		echo "  $f: a library is not found"
+		echo bad >> "$WORK/bad"
+	fi
+done < "$WORK/files"
+[ -f "$WORK/bad" ] && BAD=1
+if [ -n "$(find "$PREFIX" -type l)" ]; then
+	echo "  symlinks in the tree (the package builders take files only):"
+	find "$PREFIX" -type l
+	BAD=1
+fi
+# A venv, as the agent makes for the icloudpd tool.
+"$PY" -I -m venv "$WORK/venv" && "$WORK/venv/bin/python" -I -c "import pip" || BAD=1
+RUNTIME_IMPORTS=${RUNTIME_IMPORTS:-aiohttp aiofiles alembic bcrypt cryptography defusedxml mako packaging psutil sqlalchemy websockets yaml}
+export RUNTIME_IMPORTS
+# Warnings are errors (OpenSSL's legacy-provider warning would print at
+# every start), except third-party DeprecationWarnings: pyasn1's, raised
+# while ldap3 imports it, is the server's (lab, 2026-12-07).
+"$PY" -I -W error -W ignore::DeprecationWarning - <<'EOF' || BAD=1
+import ctypes, lzma, bz2, zlib, sqlite3, ssl, importlib, os, sys
+for name in os.environ["RUNTIME_IMPORTS"].split():
+    importlib.import_module(name)
+from cryptography.hazmat.backends.openssl import backend
+print("python   ", sys.version.split()[0])
+print("ssl      ", ssl.OPENSSL_VERSION)
+print("crypto   ", backend.openssl_version_text())
+print("sqlite   ", sqlite3.sqlite_version)
+assert ssl.OPENSSL_VERSION.startswith("OpenSSL 3.5."), ssl.OPENSSL_VERSION
+assert backend.openssl_version_text().startswith("OpenSSL 3.5."), "cryptography"
+EOF
+# A real post-quantum handshake, where the network allows it.
+"$PY" -I - <<'EOF' || BAD=1
+import ssl, urllib.request
+try:
+    body = urllib.request.urlopen("https://pq.cloudflareresearch.com/cdn-cgi/trace",
+                                  timeout=20, context=ssl.create_default_context()).read().decode()
+except OSError as error:
+    print("handshake not checked:", error)
+    raise SystemExit(0)
+kex = [line for line in body.splitlines() if line.startswith("kex=")]
+print("handshake", kex)
+assert kex == ["kex=X25519MLKEM768"], kex
+EOF
+[ "$BAD" = 0 ] || { echo "build-runtime.sh: checks failed" >&2; exit 1; }
+
+{
+	echo "SysManage private Python, built $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+	echo "on $(uname -srm)"
+	echo "CPython $PY_VERSION, OpenSSL $OPENSSL_VERSION, SQLite $SQLITE_VERSION, libffi $LIBFFI_VERSION"
+	echo
+	"$PY" -m pip freeze --all
+} > "$PREFIX/SYSMANAGE-RUNTIME"
+: > "$PREFIX/SYSMANAGE-OS-PACKAGES"
+for dep in ${RUNTIME_DEPENDS:-}; do
+	case "$OS" in
+		FreeBSD) pkg query '%n %o' "$dep" ;;
+		NetBSD) origin=$(pkg_info -Q PKGPATH "$dep") && echo "$dep $origin" ;;
+	esac >> "$PREFIX/SYSMANAGE-OS-PACKAGES" || { echo "build-runtime.sh: $dep is not installed" >&2; exit 1; }
+done
+
+say "Archive"
+mkdir -p "$(dirname "$OUT")"
+tar -czf "$OUT" -C / "${PREFIX#/}"
+du -sh "$PREFIX" "$OUT"
+rm -rf "$WORK"

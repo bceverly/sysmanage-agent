@@ -29,7 +29,7 @@
 #   An archive is installed only when its sha256 matches the value pinned
 #   below, wherever it came from.  Never pipes a download into a shell.
 
-PBS_TAG="20261110"
+PBS_TAG="20261201"
 PBS_PYTHON="3.12.16"
 PBS_URL="${SYSMANAGE_PYTHON_URL:-https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_TAG}}"
 MIN_MINOR=10
@@ -55,10 +55,10 @@ done
 case "$(uname -m)" in
 	arm64|aarch64)
 		TRIPLE="aarch64-apple-darwin"
-		SHA256="2f11b8aa3726bdbd87dd9eb76568412faddf4f47e26913fa45d6a2e424972acd" ;;
+		SHA256="36a3944fac60849b70a557f7b3ae6bbe71ffd8776a903b836e9517067de83f65" ;;
 	x86_64)
 		TRIPLE="x86_64-apple-darwin"
-		SHA256="b78a4c479f1964ec484880bee567568266f68da102269fb93a05fe8716b45f91" ;;
+		SHA256="67787e702e1deee0e5b718668371b122ae3df669298890c47a5a1b03874b1607" ;;
 	*)
 		TRIPLE=""
 		SHA256="" ;;

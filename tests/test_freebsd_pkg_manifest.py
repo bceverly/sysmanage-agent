@@ -7,7 +7,8 @@
 3.12.1.4's package installed 0 bytes (no ``files`` section), depended on
 ``py311-*`` packages FreeBSD no longer builds, and its post-install created
 an account the rc script does not run as (found on a fresh FreeBSD 14.5 VM,
-2026-11-05).
+2026-11-05).  Since ROADMAP 28.18 the package carries its own Python
+(OpenSSL 3.5), so it depends on no FreeBSD Python packages at all.
 """
 
 import hashlib
@@ -37,9 +38,17 @@ def _load():
     return module
 
 
-def _stage(root: Path) -> Path:
+RUNTIME_PYTHON = "/usr/local/lib/sysmanage-agent/python/bin/python3.12"
+
+
+def _stage(root: Path, runtime: bool = True) -> Path:
     lib = root / "usr/local/lib/sysmanage-agent"
     lib.mkdir(parents=True)
+    if runtime:
+        python = root / RUNTIME_PYTHON.lstrip("/")
+        python.parent.mkdir(parents=True)
+        python.write_bytes(b"\x7fELF")
+        python.chmod(0o755)
     (lib / "main.py").write_text("print('agent')\n")
     wrapper = lib / "sysmanage-agent-wrapper.sh"
     wrapper.write_text("#!/bin/sh\n")
@@ -61,7 +70,9 @@ def test_every_file_is_listed_with_its_checksum_and_mode(tmp_path, monkeypatch):
         main,
         "/usr/local/lib/sysmanage-agent/sysmanage-agent-wrapper.sh",
         "/usr/local/etc/sudoers.d/sysmanage-agent",
+        RUNTIME_PYTHON,
     }
+    assert files[RUNTIME_PYTHON]["perm"] == "0755"
     digest = hashlib.sha256((staging / main.lstrip("/")).read_bytes()).hexdigest()
     assert files[main]["sum"] == f"1${digest}"
     assert files[main]["perm"] == "0644"
@@ -86,6 +97,8 @@ def test_the_package_owns_its_directories_but_not_the_systems(tmp_path, monkeypa
     assert set(directories) == {
         "/usr/local/etc/sudoers.d",
         "/usr/local/lib/sysmanage-agent",
+        "/usr/local/lib/sysmanage-agent/python",
+        "/usr/local/lib/sysmanage-agent/python/bin",
         "/usr/local/share/doc",
         "/usr/local/share/doc/sysmanage-agent",
         "/usr/local/share/doc/sysmanage-agent/sbom",
@@ -97,23 +110,27 @@ def test_the_package_owns_its_directories_but_not_the_systems(tmp_path, monkeypa
     }
 
 
-def test_dependencies_are_the_current_python_flavor(tmp_path, monkeypatch):
+def test_no_freebsd_python_dependencies(tmp_path, monkeypatch):
+    # FreeBSD's Pythons link base OpenSSL 3.0 (no post-quantum key
+    # exchange); the package's own Python carries every module.
     staging = _stage(tmp_path / "staging")
     monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.12.1.99"])
     assert _load().main() == 0
     deps = json.loads((staging / "+MANIFEST").read_text())["deps"]
-    assert "python312" in deps and "sudo" in deps
-    assert not [name for name in deps if name.startswith(("py311-", "python311"))]
-    # Every runtime import the old manifest left out.
-    for module in (
-        "psutil",
-        "bcrypt",
-        "aiofiles",
-        "defusedxml",
-        "packaging",
-        "sqlite3",
-    ):
-        assert f"py312-{module}" in deps
+    assert set(deps) == {"sudo"}
+
+
+def test_a_package_without_its_python_is_refused(tmp_path, monkeypatch):
+    staging = _stage(tmp_path / "staging", runtime=False)
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.12.1.99"])
+    assert _load().main() == 1
+    assert not (staging / "+MANIFEST").exists()
+
+
+def test_the_wrapper_runs_the_private_python():
+    wrapper = (SCRIPT.parent / "sysmanage-agent-wrapper.sh").read_text()
+    assert f"exec {RUNTIME_PYTHON} " in wrapper
+    assert "/usr/local/bin/python" not in wrapper
 
 
 def test_the_post_install_creates_the_account_the_rc_script_uses(tmp_path, monkeypatch):

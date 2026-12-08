@@ -6,11 +6,17 @@
 
 3.15.0.23's was refused ("misordered package"), declared five fewer
 dependencies than the agent imports, shipped no sudoers file, and its
-+INSTALL never ran a step (it read $STAGE; pkg_add passes the stage as $2)."""
++INSTALL never ran a step (it read $STAGE; pkg_add passes the stage as $2).
+Since ROADMAP 28.18 it carries its own Python (OpenSSL 3.5) and depends on
+no pkgsrc Python packages."""
 
 import importlib.util
+import io
+import re
 import tarfile
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -20,8 +26,31 @@ mp = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mp)
 
 
+PRIVATE = "usr/pkg/lib/sysmanage-agent/python"
+
+
+def _runtime(tmp_path, extra=()):
+    """A stand-in for a build-runtime.sh archive (rooted at /, no slash)."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    archive = tmp_path / "runtime.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for name in (PRIVATE, f"{PRIVATE}/bin", f"{PRIVATE}/lib"):
+            info = tarfile.TarInfo(name)
+            info.type, info.mode = tarfile.DIRTYPE, 0o755
+            tar.addfile(info)
+        for name, body in (
+            (f"{PRIVATE}/bin/python3.12", b"\x7fELF"),
+            (f"{PRIVATE}/lib/os.py", b"# os\n"),
+            *extra,
+        ):
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(body), 0o755
+            tar.addfile(info, io.BytesIO(body))
+    return archive
+
+
 def _build(tmp_path):
-    target = mp.build("9.9.9.9", tmp_path)
+    target = mp.build("9.9.9.9", tmp_path, _runtime(tmp_path))
     with tarfile.open(target) as tar:
         names = tar.getnames()
         plist = tar.extractfile("+CONTENTS").read().decode().splitlines()
@@ -39,15 +68,43 @@ def test_plist_header(tmp_path):
     _names, plist = _build(tmp_path)
     assert plist[0] == "@name sysmanage-agent-9.9.9.9"
     cwd = plist.index("@cwd /usr/pkg")
-    assert all(line.startswith("@pkgdep ") for line in plist[1:cwd])
-    deps = {line.split()[1].split(">=")[0] for line in plist[1:cwd]}
-    for needed in (
-        "py312-psutil",
-        "py312-bcrypt",
-        "py312-aiofiles",
-        "py312-defusedxml",
+    # No pkgsrc Python: it links OpenSSL 3.0 (no post-quantum key
+    # exchange); the package's own Python carries every module.
+    assert not [line for line in plist[1:cwd] if "py" in line]
+
+
+def test_the_private_python_ships(tmp_path):
+    _names, plist = _build(tmp_path)
+    assert "lib/sysmanage-agent/python/bin/python3.12" in plist
+    assert "lib/sysmanage-agent/python/lib/os.py" in plist
+
+
+def test_a_runtime_reaching_outside_its_directory_is_refused(tmp_path):
+    for i, name in enumerate(
+        ("usr/pkg/etc/sudoers.d/evil", f"{PRIVATE}/../../../etc/sudoers.d/evil")
     ):
-        assert needed in deps
+        bad = _runtime(tmp_path / str(i), extra=((name, b"x"),))
+        with pytest.raises(ValueError, match="outside"):
+            mp.build("9.9.9.9", tmp_path / "out", bad)
+
+
+def test_an_archive_without_the_interpreter_is_refused(tmp_path):
+    archive = tmp_path / "empty.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        info = tarfile.TarInfo(f"{PRIVATE}/lib/os.py")
+        info.size = 1
+        tar.addfile(info, io.BytesIO(b"x"))
+    with pytest.raises(ValueError, match="python3.12"):
+        mp.build("9.9.9.9", tmp_path / "out", archive)
+
+
+def test_the_wrapper_and_rc_script_use_the_private_python():
+    netbsd = REPO / "installer" / "netbsd"
+    python = "/usr/pkg/lib/sysmanage-agent/python/bin/python3.12"
+    wrapper = (netbsd / "sysmanage-agent-wrapper.sh").read_text(encoding="utf-8")
+    rc = (netbsd / "sysmanage_agent.rc").read_text(encoding="utf-8")
+    assert f"exec {python} " in wrapper
+    assert f'procname="{python}"' in rc
 
 
 def test_every_module_and_the_sudoers_ship(tmp_path):
@@ -72,3 +129,18 @@ def test_install_script_reads_the_stage_argument():
     script = (REPO / "installer" / "netbsd" / "+INSTALL").read_text(encoding="utf-8")
     assert "STAGE=${STAGE:-$2}" in script
     assert "sudoers.d" in script
+
+
+def test_install_moves_an_old_rc_script_to_the_private_python():
+    # +INSTALL keeps an operator's /etc/rc.d copy, so an upgrade from a
+    # pkgsrc-Python package must fix its procname -- after stopping the old
+    # agent, or the restart leaves two running (lab, NetBSD 10.1, 2026-12-07).
+    script = (REPO / "installer" / "netbsd" / "+INSTALL").read_text(encoding="utf-8")
+    block = script[script.index("RC=/etc/rc.d/sysmanage_agent") :]
+    assert block.index("$RC stop") < block.index("if sed ")
+    expression = re.search(r"sed '(s\|[^']+)'", block).group(1)
+    _, pattern, replacement, _ = expression.split("|")
+    old = 'procname="/usr/pkg/bin/python3.12"'
+    assert re.sub(pattern, replacement, old) == (
+        'procname="/usr/pkg/lib/sysmanage-agent/python/bin/python3.12"'
+    )

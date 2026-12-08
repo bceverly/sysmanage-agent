@@ -1,0 +1,407 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""The pinned-Python refresh helper (ROADMAP 28.18), offline.
+
+The same file in sysmanage-agent and sysmanage: it tests whichever pins the
+checkout holds.
+"""
+
+import hashlib
+import importlib.util
+import io
+import json
+import shutil
+import sys
+import tarfile
+import types
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+_SPEC = importlib.util.spec_from_file_location(
+    "pinned_python_refresh", ROOT / "scripts" / "pinned_python_refresh.py"
+)
+refresh = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(refresh)
+
+# The python-build-standalone groups; the BSD source group has its own tests.
+GROUPS = [g for g in refresh.groups(ROOT) if g.get("kind") != "source"]
+
+
+def _copy_tree(tmp_path):
+    for group in GROUPS:
+        for spec in group["files"]:
+            target = tmp_path / spec["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / spec["path"], target)
+    return tmp_path
+
+
+def _bumped(pin):
+    major, minor, patch = pin["python"].split(".")
+    return f"{major}.{minor}.{int(patch) + 1}"
+
+
+def test_this_checkout_has_pins_and_each_reads_back_whole():
+    assert GROUPS
+    for group in GROUPS:
+        pin = refresh.read_pin(ROOT, group)
+        assert pin["tag"].isdigit(), group["name"]
+        assert pin["python"].count(".") == 2, group["name"]
+        assert pin["openssl"].startswith("3."), group["name"]
+        assert len(pin["sha256"]) >= 2, group["name"]
+
+
+def test_every_file_of_a_group_agrees():
+    for group in GROUPS:
+        first = refresh.read_pin(ROOT, group)
+        for spec in group["files"][1:]:
+            one = refresh.read_pin(ROOT, {**group, "files": (spec,)})
+            assert (one["tag"], one["python"]) == (first["tag"], first["python"])
+
+
+def test_only_complete_sets_on_the_pinned_minor_count():
+    triples = ("x86_64-unknown-linux-gnu", "aarch64-apple-darwin")
+
+    def sums(python, which):
+        return "\n".join(
+            f"{'a' * 64}  cpython-{python}+20270101-{t}-install_only_stripped.tar.gz"
+            for t in which
+        )
+
+    text = "\n".join(
+        [
+            sums("3.12.17", triples),
+            sums("3.13.9", triples),  # another minor
+            sums("3.12.18", triples[:1]),  # incomplete
+            "b" * 64
+            + "  cpython-3.12.17+20270101-x86_64-unknown-linux-gnu-debug-full.tar.zst",
+        ]
+    )
+    found = refresh.archives_in(text, triples, "3.12", "install_only_stripped")
+    assert list(found) == ["3.12.17"]
+    assert not refresh.archives_in(text, triples, "3.12", "install_only")
+
+
+def test_apply_rewrites_every_file_of_every_group(tmp_path):
+    root = _copy_tree(tmp_path)
+    for group in GROUPS:
+        pin = refresh.read_pin(root, group)
+        new = {
+            "tag": "20991231",
+            "python": _bumped(pin),
+            "openssl": "3.5.99",
+            "sha256": {
+                t: hashlib.sha256(t.encode()).hexdigest() for t in pin["sha256"]
+            },
+        }
+        refresh.apply_pin(root, group, new)
+        assert refresh.read_pin(root, group) == new
+        for spec in group["files"]:
+            text = (root / spec["path"]).read_text()
+            assert "20991231" in text and _bumped(pin) in text
+
+
+def _cve(line_prefix, fixed, rating):
+    return {
+        "containers": {
+            "cna": {
+                "affected": [
+                    {"versions": [{"version": f"{line_prefix}0", "lessThan": fixed}]}
+                ],
+                "metrics": [{"other": {"content": {"text": rating}}}],
+            }
+        }
+    }
+
+
+RECORDS = [
+    ("CVE-1", _cve("3.5.", "3.5.10", "Low ")),
+    ("CVE-2", _cve("3.5.", "3.5.9", "High")),  # already in the old pin
+    ("CVE-3", _cve("3.5.", "3.5.12", "High")),  # not yet fixed by the new one
+    ("CVE-4", _cve("3.0.", "3.0.20", "Critical")),  # another line
+    ("CVE-5", _cve("3.5.", "3.5.11", "Moderate")),
+]
+
+
+def test_openssl_fixes_count_only_this_line_and_this_range():
+    assert refresh.openssl_fixes(RECORDS, "3.5.9", "3.5.11") == [
+        ("CVE-1", "Low"),
+        ("CVE-5", "Moderate"),
+    ]
+    old = {"python": "3.12.16", "openssl": "3.5.9"}
+    lines, worst = refresh.severity(old, {**old, "openssl": "3.5.11"}, RECORDS)
+    assert worst == "moderate" and len(lines) == 2
+
+
+def test_a_cpython_patch_on_a_security_only_minor_is_rated_high():
+    old = {"python": "3.12.16", "openssl": "3.5.9"}
+    lines, worst = refresh.severity(old, {**old, "python": "3.12.17"}, [])
+    assert worst == "high" and "3.12.17" in lines[0]
+    assert refresh.severity(old, old, [])[1] == "none"
+
+
+def _fake_network(openssl):
+    """A fetch serving one newer release of every pinned line."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        script = f'#!/bin/sh\necho "OpenSSL {openssl} 1 Jan 2027"\n'.encode()
+        info = tarfile.TarInfo("python/bin/python3")
+        info.size, info.mode = len(script), 0o755
+        tar.addfile(info, io.BytesIO(script))
+    archive = buffer.getvalue()
+    digest = hashlib.sha256(archive).hexdigest()
+    lines = []
+    for group in GROUPS:
+        pin = refresh.read_pin(ROOT, group)
+        python = _bumped(pin)
+        for triple in list(pin["sha256"]) + [refresh.PROBE]:
+            for flavor in (group["flavor"], "install_only_stripped"):
+                lines.append(
+                    f"{digest}  cpython-{python}+20991231-{triple}-{flavor}.tar.gz"
+                )
+    metadata = io.BytesIO()
+    with tarfile.open(fileobj=metadata, mode="w:gz") as tar:
+        body = json.dumps(_cve("3.5.", "3.5.99", "Moderate")).encode()
+        info = tarfile.TarInfo("release-metadata-main/secjson/CVE-2099-1.json")
+        info.size = len(body)
+        tar.addfile(info, io.BytesIO(body))
+
+    def fetch(url, api=False):  # pylint: disable=unused-argument
+        if url == refresh.RELEASES:
+            return json.dumps([{"tag_name": "20991231"}]).encode()
+        if url.endswith("SHA256SUMS"):
+            return "\n".join(sorted(set(lines))).encode()
+        if url == refresh.METADATA:
+            return metadata.getvalue()
+        return archive
+
+    return fetch
+
+
+@pytest.fixture(name="pbs_only")
+def _pbs_only(monkeypatch):
+    """plan() over the python-build-standalone groups alone."""
+    monkeypatch.setattr(
+        refresh, "GROUPS", tuple(g for g in refresh.GROUPS if g.get("kind") != "source")
+    )
+
+
+@pytest.mark.usefixtures("pbs_only")
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake build is a shell script")
+def test_plan_finds_the_newer_build_and_rates_it_against_the_release(tmp_path):
+    released = _copy_tree(tmp_path)
+    result = refresh.plan(ROOT, released, fetch=_fake_network("3.5.99"))
+    assert result["pr"] and result["release"]
+    # Every group moves a CPython patch on a security-only minor: high.
+    assert result["severity"] == "high"
+    for entry in result["groups"]:
+        assert entry["new"]["tag"] == "20991231"
+        assert entry["new"]["openssl"] == "3.5.99"
+        assert "CVE-2099-1 Moderate" in entry["fixes_release"]
+    assert "20991231" in refresh.show(result, "release")
+
+
+@pytest.mark.usefixtures("pbs_only")
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake build is a shell script")
+def test_plan_refuses_a_build_off_the_pinned_openssl_line():
+    with pytest.raises(ValueError, match="off the pinned 3.5 line"):
+        refresh.plan(ROOT, None, fetch=_fake_network("3.6.0"))
+
+
+def test_the_workflow_uses_the_helper_and_the_release_policy():
+    workflow = (ROOT / ".github" / "workflows" / "pinned-python.yml").read_text()
+    for needle in (
+        "cp scripts/pinned_python_refresh.py",
+        "$H plan --out",
+        "$H apply",
+        "critical | high) WAIT=0",
+        "moderate) WAIT=7",
+        "*) WAIT=30",
+        "scripts/release.py",
+    ):
+        assert needle in workflow, needle
+
+
+# --- The BSD private Python's sources (a "source" group) ---------------------
+
+PINS = f"""# a comment
+PY_VERSION=3.12.16
+PY_URL=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz
+PY_SHA256={"1" * 64}
+OPENSSL_VERSION=3.5.10
+OPENSSL_URL=https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+OPENSSL_SHA256={"2" * 64}
+OPENSSL_KEYS=https://example.org/pubkeys.asc
+OPENSSL_SIGNERS="AAAA BBBB"
+SQLITE_VERSION=3540100
+"""
+SOURCE = {"name": "bsd-source", "kind": "source", "files": ({"path": "pins"},)}
+
+
+def _pins(tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "pins").write_text(PINS, encoding="utf-8")
+    return tmp_path
+
+
+def test_source_pins_read_and_rewrite(tmp_path):
+    root = _pins(tmp_path)
+    pin = refresh.read_source_pin(root, SOURCE)
+    assert (pin["python"], pin["openssl"]) == ("3.12.16", "3.5.10")
+    assert pin["signers"] == ["AAAA", "BBBB"]
+    new = {
+        **pin,
+        "python": "3.12.17",
+        "openssl": "3.5.11",
+        "sha256": {"cpython": "3" * 64, "openssl": "4" * 64},
+        "url": {"cpython": "https://p/Python-3.12.17.tar.xz", "openssl": "https://o/x"},
+    }
+    refresh.apply_source_pin(root, SOURCE, new)
+    again = refresh.read_source_pin(root, SOURCE)
+    assert (again["python"], again["openssl"]) == ("3.12.17", "3.5.11")
+    assert again["sha256"] == new["sha256"] and again["url"] == new["url"]
+    text = (root / "pins").read_text(encoding="utf-8")
+    assert "# a comment" in text and "SQLITE_VERSION=3540100" in text
+
+
+def test_only_a_named_signer_counts():
+    status = "[GNUPG:] VALIDSIG 1234 2026-01-01 0 4 0 1 10 00 AAAA\n"
+    assert refresh._good_signer(status, ["aaaa"]) == "AAAA"
+    assert not refresh._good_signer(status, ["BBBB"])
+    assert not refresh._good_signer("[GNUPG:] BADSIG AAAA x\n", ["AAAA"])
+
+
+def _openssl_network(tarball, published, status):
+    calls = []
+
+    def fetch(url, api=False):  # pylint: disable=unused-argument
+        calls.append(url)
+        if url.endswith(".sha256"):
+            return published.encode()
+        return b"sig" if url.endswith(".asc") else tarball
+
+    def run(argv, **kwargs):  # pylint: disable=unused-argument
+        return types.SimpleNamespace(stdout=status if argv[0] == "gpgv" else "")
+
+    return fetch, run, calls
+
+
+def test_openssl_needs_its_published_sum_and_a_named_signer(tmp_path):
+    pin = refresh.read_source_pin(_pins(tmp_path), SOURCE)
+    good = hashlib.sha256(b"tarball").hexdigest()
+    signed = "[GNUPG:] VALIDSIG x 0 0 4 0 1 10 00 AAAA\n"
+    fetch, run, _ = _openssl_network(
+        b"tarball", f"{good}  openssl-3.5.11.tar.gz", signed
+    )
+    checked = refresh.verify_openssl("3.5.11", pin, fetch, run)
+    assert checked["sha256"] == good and checked["url"].endswith(
+        "openssl-3.5.11.tar.gz"
+    )
+    fetch, run, _ = _openssl_network(b"tarball", "0" * 64, signed)
+    with pytest.raises(ValueError, match="published SHA-256"):
+        refresh.verify_openssl("3.5.11", pin, fetch, run)
+    fetch, run, _ = _openssl_network(b"tarball", good, signed.replace("AAAA", "CCCC"))
+    with pytest.raises(ValueError, match="no good signature"):
+        refresh.verify_openssl("3.5.11", pin, fetch, run)
+
+
+def _source_network(python_patches, openssl_tags):
+    def fetch(url, api=False):  # pylint: disable=unused-argument
+        if url == refresh.PYTHON_RELEASES:
+            return json.dumps(
+                [
+                    {
+                        "name": f"Python {v}",
+                        "pre_release": False,
+                        "resource_uri": f"https://x/release/{i}/",
+                    }
+                    for i, v in enumerate(python_patches)
+                ]
+                + [
+                    {
+                        "name": "Python 3.13.9",
+                        "pre_release": False,
+                        "resource_uri": "u/9/",
+                    }
+                ]
+            ).encode()
+        if url.startswith("https://www.python.org/api/v2/downloads/release_file/"):
+            version = python_patches[int(url.rsplit("=", 1)[1])]
+            name = f"Python-{version}.tar.xz"
+            return json.dumps(
+                [{"url": f"https://www.python.org/ftp/python/{version}/{name}",
+                  "sha256_sum": "5" * 64}]
+            ).encode()  # fmt: skip
+        if "page=1" in url:
+            return json.dumps(
+                [
+                    {"tag_name": t, "draft": False, "prerelease": False}
+                    for t in openssl_tags
+                ]
+            ).encode()
+        if url.startswith(refresh.OPENSSL_RELEASES.split("?")[0]):
+            return b"[]"
+        if url == refresh.METADATA:
+            return _empty_metadata()
+        raise AssertionError(url)
+
+    return fetch
+
+
+def _empty_metadata():
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz"):
+        pass
+    return buffer.getvalue()
+
+
+def test_source_plan_moves_cpython_and_openssl_and_rates_them(tmp_path, monkeypatch):
+    root = _pins(tmp_path / "main")
+    released = _pins(tmp_path / "released")
+    monkeypatch.setattr(
+        refresh,
+        "verify_openssl",
+        lambda version, pin, fetch: {"url": f"https://o/{version}", "sha256": "6" * 64},
+    )
+    fetch = _source_network(
+        ["3.12.15", "3.12.17", "3.12.16"],
+        ["openssl-3.5.11", "openssl-3.6.0", "openssl-3.4.9"],
+    )
+    entry = refresh._plan_source_group(root, released, SOURCE, refresh._Sources(fetch))
+    assert entry["pr"] and entry["release"]
+    assert (entry["new"]["python"], entry["new"]["openssl"]) == ("3.12.17", "3.5.11")
+    assert entry["new"]["sha256"] == {"cpython": "5" * 64, "openssl": "6" * 64}
+    # A CPython patch on a security-only minor is rated high.
+    assert entry["severity_main"] == "high"
+    refresh.apply_source_pin(root, SOURCE, entry["new"])
+    assert refresh.read_source_pin(root, SOURCE)["openssl"] == "3.5.11"
+
+
+def test_source_plan_is_quiet_when_current(tmp_path, monkeypatch):
+    root = _pins(tmp_path)
+    monkeypatch.setattr(refresh, "verify_openssl", None)  # must not be reached
+    fetch = _source_network(["3.12.16"], ["openssl-3.5.10"])
+    entry = refresh._plan_source_group(root, root, SOURCE, refresh._Sources(fetch))
+    assert entry["new"] is None and not entry.get("pr")
+
+
+SIBLINGS = [ROOT.parent / name for name in ("sysmanage", "sysmanage-agent")]
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "scripts/pinned_python_refresh.py",
+        "tests/test_pinned_python_refresh.py",
+        ".github/workflows/pinned-python.yml",
+    ],
+)
+def test_both_repositories_carry_the_same_copy(relative):
+    copies = [p / relative for p in SIBLINGS if (p / relative).is_file()]
+    if len(copies) < 2:
+        pytest.skip("the other repository is not checked out beside this one")
+    assert copies[0].read_text() == copies[1].read_text()

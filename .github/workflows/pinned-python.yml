@@ -1,0 +1,217 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Keep the pinned Pythons current, and release their security fixes (ROADMAP
+# 28.18).  The same file in sysmanage-agent and sysmanage; the same design as
+# restate's .github/workflows/third-party.yml.
+#
+# Both repositories bundle python-build-standalone builds (OpenSSL 3.5)
+# wherever the system's own Python will not do, and
+# scripts/pinned_python_refresh.py knows every pin the checkout holds.  Daily,
+# and by hand, it finds the newest release on each pin's line, checks it
+# (every archive's SHA-256 from the release's SHA256SUMS; the Linux x86_64
+# build downloaded, checked and run to read its real OpenSSL, refused if it
+# leaves the pinned OpenSSL line) and rates what it fixes (OpenSSL's own
+# advisories; a CPython patch on a security-only minor counts as high).  The
+# agent's BSD packages build their Python from source instead
+# (installer/bsd-python/pins): there it finds the newest CPython patch on the
+# pinned minor and OpenSSL patch on the pinned line, CPython's SHA-256 from
+# python.org's release API and OpenSSL's checked against its published
+# SHA-256 and an OpenPGP signature by a key the pins name.  Then:
+#
+#   pr       main's pins behind it: a pull request, pinned-python/TAG, for
+#            CI to run on and a person to merge.
+#   release  the last release's pins behind it, and the fixes urgent enough
+#            for the time since that release (decided 2026-12-06): High or
+#            Critical at once; Moderate 7 days after the last release;
+#            anything else 30 days after.  Cut from the LAST RELEASE TAG plus
+#            the pin bump alone -- never from main, so nothing unfinished
+#            ships -- as the next fourth-digit version, by scripts/release.py
+#            (markers bumped, committed, tagged, pushed).  The release
+#            workflow still waits for CI on the tagged commit.
+#
+# What it needs (Settings > Secrets and variables > Actions):
+#   SYSMANAGE_APP_ID           variable: a GitHub App's ID, installed on this
+#                              repository with Contents and Pull requests
+#                              read and write (one App serves every
+#                              SysManage repository)
+#   SYSMANAGE_APP_PRIVATE_KEY  secret: that App's private key
+# A pull request or tag pushed with the workflow's own GITHUB_TOKEN starts no
+# other workflow -- no CI on the PR, no release on the tag -- so the App's
+# token is used; without it the run says so and stops.
+#
+# workflow_dispatch's `release` input: auto (the policy), now, or never.
+name: Pinned Python updates
+
+on:
+  schedule:
+    # Daily, 17:43 UTC: after OpenSSL's ~14:00 UTC releases have had time to
+    # reach a python-build-standalone release.
+    - cron: "43 17 * * *"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "auto (by severity), now, or never"
+        required: false
+        default: auto
+        type: choice
+        options: [auto, now, never]
+
+concurrency:
+  group: pinned-python
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Pinned Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the App is configured
+        env:
+          APP_ID: ${{ vars.SYSMANAGE_APP_ID }}
+          HAS_KEY: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$APP_ID" ] || [ "$HAS_KEY" != true ]; then
+            echo "::error::SYSMANAGE_APP_ID (variable) and SYSMANAGE_APP_PRIVATE_KEY (secret) are not set; see the top of .github/workflows/pinned-python.yml"
+            exit 1
+          fi
+
+      - name: A token from the App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SYSMANAGE_APP_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+
+      # The whole history and every tag: the last release and its pins.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Commit as the App
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -eu
+          ID="$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${ID}+${SLUG}[bot]@users.noreply.github.com"
+          # The helper as main has it: the release step works on an older tree.
+          cp scripts/pinned_python_refresh.py "$RUNNER_TEMP/refresh.py"
+
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          H="python3 $RUNNER_TEMP/refresh.py"
+          LAST_TAG="$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          echo "last_tag=$LAST_TAG" >> "$GITHUB_OUTPUT"
+          # The last release's copies of the pin files, to plan against.
+          REL="$RUNNER_TEMP/released"
+          for f in $($H files); do
+            mkdir -p "$REL/$(dirname "$f")"
+            git show "$LAST_TAG:$f" > "$REL/$f" 2> /dev/null || rm -f "$REL/$f"
+          done
+          # Prints pr=, release=, severity= and tag= lines: step outputs.
+          $H plan --out "$RUNNER_TEMP/plan.json" --released "$REL" | tee -a "$GITHUB_OUTPUT"
+          if ! grep -q '^tag=.' "$GITHUB_OUTPUT"; then
+            echo "Every pinned Python is the newest on its line, on main and in $LAST_TAG; nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Open or update the pull request
+        if: steps.plan.outputs.pr == '1'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          H="python3 $RUNNER_TEMP/refresh.py"
+          BRANCH="pinned-python/$TAG"
+          git switch -C "$BRANCH" origin/main
+          $H apply "$RUNNER_TEMP/plan.json" --kind main --root .
+          git commit -q -a -m "Update the pinned Pythons ($TAG)"
+          git push -q --force origin "$BRANCH"
+          {
+            echo "Moves the pinned Pythons to the newest release on each pinned line ($TAG)."
+            echo
+            echo "python-build-standalone: every pinned archive's SHA-256 is taken from the release's SHA256SUMS; the Linux x86_64 build was downloaded, checked against it and run to read its OpenSSL."
+            echo "BSD sources (installer/bsd-python/pins, where present): CPython's SHA-256 from python.org's release API; OpenSSL's tarball checked against its published SHA-256 and an OpenPGP signature by a key the pins name. The release workflow's bsd-runtime job rebuilds the BSD runtime from them."
+            echo
+            $H show "$RUNNER_TEMP/plan.json" --kind main
+            echo
+            echo "Opened by .github/workflows/pinned-python.yml. Whether a release follows on its own is that workflow's policy, by severity."
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "Update the pinned Pythons ($TAG)" --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+      - name: Decide whether to release
+        id: decide
+        if: steps.plan.outputs.release == '1'
+        env:
+          ASKED: ${{ github.event.inputs.release || 'auto' }}
+          SEVERITY: ${{ steps.plan.outputs.severity }}
+          LAST_TAG: ${{ steps.plan.outputs.last_tag }}
+        run: |
+          set -euo pipefail
+          DAYS=$(( ($(date +%s) - $(git log -1 --format=%ct "$LAST_TAG")) / 86400 ))
+          case "$SEVERITY" in
+          critical | high) WAIT=0 ;;
+          moderate) WAIT=7 ;;
+          *) WAIT=30 ;;
+          esac
+          case "$ASKED" in
+          never) GO=no ;;
+          now) GO=yes ;;
+          *) if [ "$DAYS" -ge "$WAIT" ]; then GO=yes; else GO=no; fi ;;
+          esac
+          echo "Fixes rated $SEVERITY at most; $LAST_TAG was $DAYS day(s) ago; the policy waits $WAIT; asked: $ASKED; release: $GO" |
+            tee -a "$GITHUB_STEP_SUMMARY"
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+
+      - name: Release the pin bump on the last release
+        if: steps.decide.outputs.go == 'yes'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          SEVERITY: ${{ steps.plan.outputs.severity }}
+          LAST_TAG: ${{ steps.plan.outputs.last_tag }}
+        run: |
+          set -euo pipefail
+          H="python3 $RUNNER_TEMP/refresh.py"
+          NEXT="$(printf '%s' "${LAST_TAG#v}" | awk -F. '{ printf "%d.%d.%d.%d", $1, $2, $3, $4 + 1 }')"
+          if git rev-parse -q --verify "refs/tags/v$NEXT" > /dev/null; then
+            echo "::error::v$NEXT exists already"
+            exit 1
+          fi
+          git switch -c "auto-release/v$NEXT" "$LAST_TAG"
+          $H apply "$RUNNER_TEMP/plan.json" --kind release --root .
+          git commit -q -a -m "Update the pinned Pythons ($TAG; fixes rated $SEVERITY at most)"
+          git push -q -u origin "auto-release/v$NEXT"
+          # Bumps the version markers, commits, tags that commit and pushes
+          # both; the release workflow then waits for CI on the tag.
+          python3 scripts/release.py --version "$NEXT" --yes --skip-lint \
+            --message "Release v$NEXT: $LAST_TAG with the pinned Pythons at $TAG (severity $SEVERITY)"
+          {
+            echo "Released v$NEXT: $LAST_TAG and these pins."
+            echo
+            $H show "$RUNNER_TEMP/plan.json" --kind release
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -2147,89 +2147,52 @@ installer-openbsd:
 	echo "For detailed instructions, see:"; \
 	echo "  $$CURRENT_DIR/installer/openbsd/README.md"
 
-# Build FreeBSD .pkg package
+# Build FreeBSD .pkg package (on FreeBSD).  The package carries its own
+# Python (ROADMAP 28.18): set BSD_RUNTIME to the archive CI's bsd-runtime job
+# uploads (sysmanage-python-freebsd14-amd64.tar.gz), or one made by
+# installer/bsd-python/build-runtime.sh in a FreeBSD 14 VM.  Staged the way
+# CI stages it, manifest from installer/freebsd/build_pkg_manifest.py.
 installer-freebsd:
-	@echo "=== Building FreeBSD Package ==="
-	@echo ""
-	@echo "Creating FreeBSD .pkg package for sysmanage-agent..."
-	@echo ""
-	@CURRENT_DIR=$$(pwd); \
-	OUTPUT_DIR="$$CURRENT_DIR/installer/dist"; \
-	BUILD_DIR="$$CURRENT_DIR/build/freebsd"; \
-	PACKAGE_ROOT="$$BUILD_DIR/package-root"; \
-	MANIFEST_FILE="$$CURRENT_DIR/installer/freebsd/+MANIFEST"; \
-	echo "Determining version from git..."; \
-	VERSION=$$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); \
-	if [ -z "$$VERSION" ]; then \
-		VERSION="1.0.0"; \
-		echo "WARNING: No git tags found, using default version: $$VERSION"; \
-	else \
-		echo "Building version: $$VERSION"; \
-	fi; \
-	echo ""; \
-	echo "Cleaning build directory..."; \
-	rm -rf "$$BUILD_DIR"; \
-	mkdir -p "$$PACKAGE_ROOT"; \
-	echo "✓ Build directory prepared: $$BUILD_DIR"; \
-	echo ""; \
-	echo "Creating package directory structure..."; \
-	mkdir -p "$$PACKAGE_ROOT/usr/local/lib/sysmanage-agent"; \
-	mkdir -p "$$PACKAGE_ROOT/usr/local/etc/sysmanage-agent"; \
-	mkdir -p "$$PACKAGE_ROOT/usr/local/etc/rc.d"; \
-	mkdir -p "$$PACKAGE_ROOT/var/log/sysmanage-agent"; \
-	mkdir -p "$$PACKAGE_ROOT/var/run/sysmanage"; \
-	echo "✓ Package directories created"; \
-	echo ""; \
-	echo "Copying agent files..."; \
-	cp -R src "$$PACKAGE_ROOT/usr/local/lib/sysmanage-agent/"; \
-	cp main.py "$$PACKAGE_ROOT/usr/local/lib/sysmanage-agent/"; \
-	cp requirements.txt "$$PACKAGE_ROOT/usr/local/lib/sysmanage-agent/"; \
-	cp alembic.ini "$$PACKAGE_ROOT/usr/local/lib/sysmanage-agent/"; \
-	echo "✓ Agent files copied"; \
-	echo ""; \
-	echo "Copying configuration files..."; \
-	cp installer/freebsd/config.yaml.example "$$PACKAGE_ROOT/usr/local/etc/sysmanage-agent/"; \
-	cp installer/freebsd/sysmanage-agent.rc "$$PACKAGE_ROOT/usr/local/etc/rc.d/sysmanage_agent"; \
-	cp installer/freebsd/sysmanage-agent-wrapper.sh "$$PACKAGE_ROOT/usr/local/lib/sysmanage-agent/"; \
-	chmod +x "$$PACKAGE_ROOT/usr/local/etc/rc.d/sysmanage_agent"; \
-	chmod +x "$$PACKAGE_ROOT/usr/local/lib/sysmanage-agent/sysmanage-agent-wrapper.sh"; \
-	echo "✓ Configuration files copied"; \
-	echo ""; \
-	echo "Copying SBOM..."; \
-	mkdir -p "$$PACKAGE_ROOT/usr/local/share/doc/sysmanage-agent/sbom"; \
-	if [ -f sbom/sysmanage-agent-sbom.json ]; then \
-		cp sbom/sysmanage-agent-sbom.json "$$PACKAGE_ROOT/usr/local/share/doc/sysmanage-agent/sbom/"; \
-		echo "✓ SBOM copied"; \
-	else \
-		echo "⚠ SBOM not found (sbom/sysmanage-agent-sbom.json)"; \
-	fi; \
-	echo ""; \
-	echo "Creating package manifest..."; \
-	sed "s/version: \".*\"/version: \"$$VERSION\"/" "$$MANIFEST_FILE" > "$$BUILD_DIR/+MANIFEST"; \
-	echo "✓ Manifest created with version $$VERSION"; \
-	echo ""; \
-	echo "Building package..."; \
-	cd "$$BUILD_DIR" && pkg create -M +MANIFEST -r package-root -o .; \
-	if [ $$? -eq 0 ]; then \
-		PACKAGE_FILE=$$(ls sysmanage-agent-*.pkg 2>/dev/null | head -1); \
-		if [ -n "$$PACKAGE_FILE" ]; then \
-			mkdir -p "$$OUTPUT_DIR"; \
-			mv "$$PACKAGE_FILE" "$$OUTPUT_DIR/"; \
-			echo ""; \
-			echo "✓ FreeBSD package created successfully: $$OUTPUT_DIR/$$PACKAGE_FILE"; \
-			echo ""; \
-			echo "Installation commands:"; \
-			echo "  sudo pkg add $$OUTPUT_DIR/$$PACKAGE_FILE"; \
-			echo "  sudo sysrc sysmanage_agent_enable=YES"; \
-			echo "  sudo service sysmanage-agent start"; \
-		else \
-			echo "ERROR: Package file not found after creation"; \
-			exit 1; \
-		fi; \
-	else \
-		echo "ERROR: Package creation failed"; \
+	@set -e; \
+	if [ -z "$(BSD_RUNTIME)" ] || [ ! -f "$(BSD_RUNTIME)" ]; then \
+		echo "ERROR: the FreeBSD package needs its private Python archive."; \
+		echo "  1. Download the artifact sysmanage-python-freebsd14-amd64 from a"; \
+		echo "     release run (job: BSD private Python (freebsd14)), or build it with"; \
+		echo "     installer/bsd-python/build-runtime.sh in a FreeBSD 14 VM."; \
+		echo "  2. make installer-freebsd BSD_RUNTIME=/path/to/sysmanage-python-freebsd14-amd64.tar.gz"; \
 		exit 1; \
-	fi
+	fi; \
+	VERSION=$$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); \
+	if [ -z "$$VERSION" ]; then VERSION="1.0.0"; echo "WARNING: No git tags found, using $$VERSION"; fi; \
+	CURRENT_DIR=$$(pwd); \
+	BUILD_DIR="$$CURRENT_DIR/build/freebsd"; \
+	STAGE="$$BUILD_DIR/staging"; \
+	LIB="$$STAGE/usr/local/lib/sysmanage-agent"; \
+	rm -rf "$$BUILD_DIR"; \
+	mkdir -p "$$LIB" "$$STAGE/usr/local/etc/sysmanage-agent" "$$STAGE/usr/local/etc/rc.d" \
+		"$$STAGE/usr/local/etc/sudoers.d" "$$STAGE/usr/local/sbin" \
+		"$$STAGE/usr/local/share/doc/sysmanage-agent/sbom"; \
+	tar -xzf "$(BSD_RUNTIME)" -C "$$STAGE"; \
+	cp -R src "$$LIB/"; \
+	find "$$LIB/src" -name __pycache__ -type d -prune -exec rm -rf {} +; \
+	cp main.py requirements.txt alembic.ini "$$LIB/"; \
+	install -m 0755 installer/freebsd/sysmanage-agent-wrapper.sh "$$LIB/"; \
+	cp installer/freebsd/config.yaml.example "$$STAGE/usr/local/etc/sysmanage-agent/"; \
+	install -m 0755 installer/freebsd/sysmanage-agent.rc "$$STAGE/usr/local/etc/rc.d/sysmanage_agent"; \
+	cp installer/freebsd/sysmanage-agent.sudoers "$$STAGE/usr/local/etc/sudoers.d/sysmanage-agent"; \
+	install -m 0755 installer/common/malware-scan "$$STAGE/usr/local/sbin/sysmanage-malware-scan"; \
+	sed '1s|.*|#!/usr/local/lib/sysmanage-agent/python/bin/python3.12 -IS|' installer/common/drill-firewall-pf \
+		> "$$STAGE/usr/local/sbin/sysmanage-drill-firewall"; \
+	chmod 0755 "$$STAGE/usr/local/sbin/sysmanage-drill-firewall"; \
+	if [ -f sbom/sysmanage-agent-sbom.json ]; then \
+		cp sbom/sysmanage-agent-sbom.json "$$STAGE/usr/local/share/doc/sysmanage-agent/sbom/"; \
+	fi; \
+	$(PYTHON_CMD) installer/freebsd/build_pkg_manifest.py "$$STAGE" "$$VERSION"; \
+	pkg create -M "$$STAGE/+MANIFEST" -r "$$STAGE" -o "$$BUILD_DIR"; \
+	mkdir -p installer/dist; \
+	mv "$$BUILD_DIR/sysmanage-agent-$$VERSION.pkg" installer/dist/; \
+	echo "Created installer/dist/sysmanage-agent-$$VERSION.pkg"; \
+	echo "Install with: sudo pkg add installer/dist/sysmanage-agent-$$VERSION.pkg"
 
 # Build Alpine .apk packages using Docker (replicates CI/CD Alpine build)
 # Supports ALPINE_VERSIONS env var (default: "3.19 3.20 3.21")
@@ -2310,7 +2273,16 @@ installer-netbsd:
 	@echo "=== Building NetBSD Package ==="
 	@VERSION=$$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); \
 	if [ -z "$$VERSION" ]; then VERSION="1.0.0"; echo "WARNING: No git tags found, using $$VERSION"; fi; \
-	$(PYTHON_CMD) installer/netbsd/make_package.py --version "$$VERSION" --out installer/dist && \
+	if [ -z "$(BSD_RUNTIME)" ] || [ ! -f "$(BSD_RUNTIME)" ]; then \
+		echo "ERROR: the NetBSD package needs its private Python archive."; \
+		echo "  1. Download the artifact sysmanage-python-netbsd10-amd64 from a"; \
+		echo "     release run (job: BSD private Python (netbsd10)), or build it with"; \
+		echo "     installer/bsd-python/build-runtime.sh in a NetBSD 10 VM."; \
+		echo "  2. make installer-netbsd BSD_RUNTIME=/path/to/sysmanage-python-netbsd10-amd64.tar.gz"; \
+		exit 1; \
+	fi; \
+	$(PYTHON_CMD) installer/netbsd/make_package.py --version "$$VERSION" --out installer/dist \
+		--runtime "$(BSD_RUNTIME)" && \
 	echo "Install with: sudo pkg_add installer/dist/sysmanage-agent-$$VERSION.tgz" && \
 	echo "(it installs the rc.d script and the sudoers file; then add sysmanage_agent=YES to /etc/rc.conf)"
 

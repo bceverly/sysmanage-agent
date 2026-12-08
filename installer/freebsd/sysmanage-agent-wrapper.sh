@@ -6,6 +6,7 @@
 # Wrapper script for sysmanage-agent to set Python path
 
 export PYTHONPATH="/usr/local/lib/sysmanage-agent/src:${PYTHONPATH}"
-# Python 3.12: FreeBSD's default flavor, which the package's py312-*
-# dependencies are built for (python3.11 is no longer what pkg installs).
-exec /usr/local/bin/python3.12 /usr/local/lib/sysmanage-agent/main.py "$@"
+# The package's own Python (OpenSSL 3.5, every dependency inside it), not
+# FreeBSD's, which links base OpenSSL 3.0 and cannot negotiate post-quantum
+# key exchange (ROADMAP 28.18).
+exec /usr/local/lib/sysmanage-agent/python/bin/python3.12 /usr/local/lib/sysmanage-agent/main.py "$@"

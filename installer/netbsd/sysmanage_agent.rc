@@ -45,7 +45,7 @@ command="/usr/pkg/lib/sysmanage-agent/sysmanage-agent-wrapper.sh"
 command_args=""
 # The wrapper execs Python, so the running agent is the interpreter, not
 # /bin/sh: rc.subr finds it by this name (status / stop).
-procname="/usr/pkg/bin/python3.12"
+procname="/usr/pkg/lib/sysmanage-agent/python/bin/python3.12"
 start_cmd="sysmanage_agent_start"
 # NetBSD's rc.subr runs ``command`` in the FOREGROUND and expects it to
 # daemonize itself; the agent does not, so ``service sysmanage_agent start`` never

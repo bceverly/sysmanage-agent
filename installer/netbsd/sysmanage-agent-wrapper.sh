@@ -13,4 +13,7 @@
 # package installs.
 export PATH="${PATH:-/sbin:/bin:/usr/sbin:/usr/bin}:/usr/pkg/sbin:/usr/pkg/bin:/usr/local/sbin:/usr/local/bin"
 export PYTHONPATH="/usr/pkg/lib/sysmanage-agent/src:${PYTHONPATH}"
-exec /usr/pkg/bin/python3.12 /usr/pkg/lib/sysmanage-agent/main.py "$@"
+# The package's own Python (OpenSSL 3.5, every dependency inside it), not
+# pkgsrc's, which links OpenSSL 3.0 and cannot negotiate post-quantum key
+# exchange (ROADMAP 28.18).
+exec /usr/pkg/lib/sysmanage-agent/python/bin/python3.12 /usr/pkg/lib/sysmanage-agent/main.py "$@"

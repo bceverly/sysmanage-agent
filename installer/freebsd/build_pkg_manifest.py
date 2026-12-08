@@ -39,30 +39,21 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-# The agent's runtime imports (requirements-prod.txt) as FreeBSD packages.
-# FreeBSD's default Python flavor is 3.12; every name here was checked
-# against the FreeBSD 14.5 repository on 2026-11-05 (`pkg rquery`).
+# FreeBSD packages the agent needs at run time.  Not Python: the package
+# carries its own (installer/bsd-python/build-runtime.sh, staged under
+# /usr/local/lib/sysmanage-agent/python), because every FreeBSD 14 Python
+# links base OpenSSL 3.0, which cannot negotiate post-quantum key exchange
+# (ROADMAP 28.18).  That runtime holds every module requirements-prod.txt
+# names, so the py312-* dependencies this list used to carry are gone.
 DEPS = {
-    "python312": "lang/python312",
-    "py312-websockets": "devel/py-websockets",
-    "py312-pyyaml": "devel/py-pyyaml",
-    "py312-aiohttp": "www/py-aiohttp",
-    "py312-cryptography": "security/py-cryptography",
-    "py312-psutil": "sysutils/py-psutil",
-    "py312-bcrypt": "security/py-bcrypt",
-    "py312-aiofiles": "devel/py-aiofiles",
-    "py312-defusedxml": "devel/py-defusedxml",
-    "py312-sqlalchemy20": "databases/py-sqlalchemy20",
-    "py312-alembic": "databases/py-alembic",
-    "py312-packaging": "devel/py-packaging",
-    "py312-netifaces": "net/py-netifaces",
-    # The agent's local queue is SQLite; Python's sqlite3 module is its own
-    # package on FreeBSD.
-    "py312-sqlite3": "databases/py-sqlite3",
     # The agent runs as sysmanage-agent and reaches privileged commands
     # through the sudoers file this package ships.
     "sudo": "security/sudo",
 }
+
+# The private Python's interpreter: a package without it would install an
+# agent that cannot start.
+RUNTIME_PYTHON = "/usr/local/lib/sysmanage-agent/python/bin/python3.12"
 
 # Files that need something other than 0644 / 0755.
 PERMS = {"/usr/local/etc/sudoers.d/sysmanage-agent": "0440"}
@@ -139,6 +130,12 @@ def main() -> int:
     if not files:
         print(
             f"ERROR: no files under {staging}/usr -- refusing to build an empty package"
+        )
+        return 1
+    if RUNTIME_PYTHON not in files:
+        print(
+            f"ERROR: {RUNTIME_PYTHON} is not staged -- unpack the private Python "
+            "(installer/bsd-python/build-runtime.sh) into the staging directory first"
         )
         return 1
     flatsize = sum((staging / path.lstrip("/")).stat().st_size for path in files)

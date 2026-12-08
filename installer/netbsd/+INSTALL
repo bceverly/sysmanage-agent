@@ -50,8 +50,26 @@ POST-INSTALL)
 	fi
 
 	# The rc.d script (kept if the operator already has one).
-	if [ ! -f /etc/rc.d/sysmanage_agent ]; then
-		install -m 555 ${PKG_PREFIX}/share/examples/rc.d/sysmanage_agent /etc/rc.d/sysmanage_agent
+	RC=/etc/rc.d/sysmanage_agent
+	if [ ! -f $RC ]; then
+		install -m 555 ${PKG_PREFIX}/share/examples/rc.d/sysmanage_agent $RC
+	elif grep -q '^procname="/usr/pkg/bin/python3' $RC; then
+		# Agents before the package carried its own Python ran pkgsrc's
+		# python3.x, and rc.subr finds the agent by procname: an old copy
+		# kept here would lose the upgraded agent ("not running"; a second
+		# start).  Only that line changes; any other edit stays.  Stop the
+		# old agent first, while this script can still find it: pkg_add -u
+		# does not, and the restart after it would otherwise leave the old
+		# agent running beside the new one (lab, NetBSD 10.1, 2026-12-07).
+		$RC stop 2>/dev/null || true
+		if sed 's|^procname="/usr/pkg/bin/python3[.0-9]*"|procname="/usr/pkg/lib/sysmanage-agent/python/bin/python3.12"|' \
+			$RC > $RC.new && cat $RC.new > $RC; then
+			echo "Updated procname in $RC for the package's own Python."
+		else
+			echo "WARNING: could not update procname in $RC; set it to"
+			echo "  procname=\"/usr/pkg/lib/sysmanage-agent/python/bin/python3.12\""
+		fi
+		rm -f $RC.new
 	fi
 
 	# The agent's sudo rules: without them it cannot update packages,

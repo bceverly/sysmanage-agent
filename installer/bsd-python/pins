@@ -1,0 +1,44 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# The sources of the private Python the FreeBSD 14 and NetBSD 10 packages
+# carry (ROADMAP 28.18): their own Python links OpenSSL 3.0, which cannot
+# negotiate post-quantum key exchange, and python-build-standalone publishes
+# no BSD builds.  build-runtime.sh, in a VM of each, builds these and refuses
+# any download whose SHA-256 is not the one here.  Sourced by sh: NAME=value.
+#
+# Where each SHA-256 comes from:
+#   CPython  python.org's release API (sha256_sum)
+#   OpenSSL  OpenSSL's own published SHA-256, accepted only with a good
+#            OpenPGP signature by a key whose primary fingerprint is one of
+#            OPENSSL_SIGNERS, from the certificates at OPENSSL_KEYS (the
+#            same rule as restate's third_party/openssl.pin)
+#   SQLite   computed here after checking sqlite.org's published SHA3-256
+#            (b6ced585c750916b1052667239a12c25a7ff34e7f06e1e6e01ecb0427657d9c4)
+#   libffi   computed here (2026-12-07); libffi publishes no checksum
+#
+# CPython and OpenSSL are kept current by .github/workflows/pinned-python.yml
+# (scripts/pinned_python_refresh.py): the newest patch of the pinned CPython
+# minor and of the pinned OpenSSL line, by the rules above.  Another minor
+# or line (CPython 3.13, OpenSSL 3.6) is a person's change.  SQLite and
+# libffi are moved by hand.
+
+PY_VERSION=3.12.16
+PY_URL=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz
+PY_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
+
+OPENSSL_VERSION=3.5.10
+OPENSSL_URL=https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+OPENSSL_KEYS=https://openssl-library.org/source/pubkeys.asc
+# The release signing key, and the one before it (openssl-library.org/source).
+OPENSSL_SIGNERS="B146647E45A7B33947AB226B2A2C87D161692D40 BA5473A2B0587B07FB27CF2D216094DFD0CB81EF"
+
+SQLITE_VERSION=3540100
+SQLITE_URL=https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz
+SQLITE_SHA256=926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e
+
+LIBFFI_VERSION=3.8.3
+LIBFFI_URL=https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
+LIBFFI_SHA256=ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2

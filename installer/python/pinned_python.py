@@ -47,22 +47,28 @@ import urllib.request
 
 # One pin for every platform (macOS's install-python-macos.sh holds the same
 # tag and version; a test keeps them together).
-PBS_TAG = "20261110"
+PBS_TAG = "20261201"
 PBS_PYTHON = "3.12.16"
+# The OpenSSL these builds carry, and so its release line: kept current by
+# .github/workflows/pinned-python.yml (scripts/pinned_python_refresh.py),
+# which reads it to rate what a newer build fixes.  Moving to another line
+# (3.6, 4.x) or another Python minor is a person's change, never the
+# workflow's.
+PBS_OPENSSL = "3.5.10"
 PBS_URL = (
     "https://github.com/astral-sh/python-build-standalone/releases/download/" + PBS_TAG
 )
 # From SHA256SUMS of release PBS_TAG.  Every build carries OpenSSL 3.5.
 SHA256 = {
-    "x86_64-unknown-linux-gnu": "6a9e62dad033790aef722dbd370e0ce76ce17b73627ba3ae679f537049350b39",
-    "aarch64-unknown-linux-gnu": "b6a41defec4975d94b4ff1950236e7383e5c02ba40ea48c9ec33c66087a35aab",
-    "ppc64le-unknown-linux-gnu": "51cd1c86949dfeb5e8afc6019e6049779ec5b63f6706619f79bc46c179c6454d",
-    "s390x-unknown-linux-gnu": "7fa92933a7fc0a4db002188010eadffec9fe60fb337bb1dfe4b65a7d93ee1661",
-    "riscv64-unknown-linux-gnu": "bda9b504221e23b7670a20bcacfa989273cfdc20dfda7d9e4d441c44fd83fd6f",
-    "aarch64-apple-darwin": "2f11b8aa3726bdbd87dd9eb76568412faddf4f47e26913fa45d6a2e424972acd",
-    "x86_64-apple-darwin": "b78a4c479f1964ec484880bee567568266f68da102269fb93a05fe8716b45f91",
-    "x86_64-pc-windows-msvc": "355ee61b8207b91574491b1c6dc9b0ebb4408fc56bfafe498f3ef439314b52dc",
-    "aarch64-pc-windows-msvc": "c1b334c7b1db8f962b37a333d8362cab0ba7ebda1a7cce917fae56a1e0c8cbe7",
+    "x86_64-unknown-linux-gnu": "9c494efad4224aa6f6ed2e0083ff26abd2a743c6698451fd99758974b453a617",
+    "aarch64-unknown-linux-gnu": "75e8448caee1ad84d8ed3b923e7f48046da746b5f944acc9ff0834b5d27d4f67",
+    "ppc64le-unknown-linux-gnu": "cf7bcf2572b4359fcba981b78ad375b31a96f702f95ff1b1e0a2f910940d8e0d",
+    "s390x-unknown-linux-gnu": "071d727a9e8db61b25083b3ee2e38d090d6a4ac894daf05e3f7b290dc2948f15",
+    "riscv64-unknown-linux-gnu": "5e31caf16e111dd1091f8b29c2be0365a2d781925349d744ebed9d0838b1b88f",
+    "aarch64-apple-darwin": "36a3944fac60849b70a557f7b3ae6bbe71ffd8776a903b836e9517067de83f65",
+    "x86_64-apple-darwin": "67787e702e1deee0e5b718668371b122ae3df669298890c47a5a1b03874b1607",
+    "x86_64-pc-windows-msvc": "952f83b16f7e8023bac5e1c48dba9e4c1b9a14d63341eb5433c05869093acb97",
+    "aarch64-pc-windows-msvc": "78595db52b1583c4be3491581ec4116a0973e3ec22a8f216b6675fbac544fdfd",
 }
 MIN_PYTHON = (3, 10)
 
