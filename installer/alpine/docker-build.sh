@@ -45,6 +45,9 @@ cp /workspace/installer/alpine/sysmanage-agent.post-install /home/builder/aports
 # Update version in APKBUILD
 cd /home/builder/aports/sysutils/sysmanage-agent
 sed -i "s/^pkgver=.*/pkgver=$VERSION/" APKBUILD
+# System Python or the pinned one, decided by this Alpine release's python3.
+AGENT_PYTHON=$(python3 /workspace/installer/python/pinned_python.py decide --python /usr/bin/python3)
+sed -i "s/^_agent_python=.*/_agent_python=$AGENT_PYTHON/" APKBUILD
 
 # Create a local source tarball from the workspace instead of downloading from GitHub.
 # This allows building before the tag is pushed, or in air-gapped environments.
@@ -58,6 +61,10 @@ cp -R /workspace/security /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
 cp -R /workspace/sbom /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
 cp /workspace/alembic.ini /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
 cp /workspace/requirements.txt /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
+cp /workspace/requirements-prod.txt /tmp/sysmanage-agent-$VERSION/
+mkdir -p /tmp/sysmanage-agent-$VERSION/installer/python /tmp/sysmanage-agent-$VERSION/installer/common
+cp /workspace/installer/python/pinned_python.py /tmp/sysmanage-agent-$VERSION/installer/python/
+cp /workspace/installer/common/malware-scan /workspace/installer/common/drill-firewall /tmp/sysmanage-agent-$VERSION/installer/common/
 cp /workspace/sysmanage-agent-system.yaml /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
 cp /workspace/README.md /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
 cp /workspace/LICENSE /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true

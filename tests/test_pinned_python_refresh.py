@@ -405,3 +405,37 @@ def test_both_repositories_carry_the_same_copy(relative):
     if len(copies) < 2:
         pytest.skip("the other repository is not checked out beside this one")
     assert copies[0].read_text() == copies[1].read_text()
+
+
+def test_the_flatpak_follows_the_bsd_cpython_source(tmp_path):
+    """The flatpak builds the same CPython source, so it moves with the pins."""
+    root = _pins(tmp_path)
+    (root / "fp.yaml").write_text(
+        "modules:\n  - name: python3\n    sources:\n      - type: archive\n"
+        "        url: https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz\n"
+        "        sha256: " + "1" * 64 + "\n",
+        encoding="utf-8",
+    )
+    group = {**SOURCE, "followers": ("fp.yaml",)}
+    pin = refresh.read_source_pin(root, group)
+    new = {
+        **pin,
+        "python": "3.12.17",
+        "sha256": {"cpython": "3" * 64, "openssl": pin["sha256"]["openssl"]},
+        "url": {
+            "cpython": "https://www.python.org/ftp/python/3.12.17/Python-3.12.17.tar.xz",
+            "openssl": pin["url"]["openssl"],
+        },
+    }
+    refresh.apply_source_pin(root, group, new)
+    text = (root / "fp.yaml").read_text(encoding="utf-8")
+    assert "Python-3.12.17.tar.xz\n        sha256: " + "3" * 64 in text
+
+
+def test_the_real_flatpak_manifest_is_followed():
+    group = next(g for g in refresh.GROUPS if g["name"] == "bsd-source")
+    for path in group["followers"]:
+        if not (refresh.ROOT / path).is_file():
+            continue  # the server repository has no flatpak
+        text = (refresh.ROOT / path).read_text(encoding="utf-8")
+        assert len(refresh._CPYTHON_SOURCE.findall(text)) == 1, path

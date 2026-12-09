@@ -65,6 +65,14 @@ def _repo(chan, asset, version="3.15.0.28", body=PACKAGE, checksum=None):
         ("Darwin", "arm64", "25.0", "mac", "sysmanage-agent-{v}-macos.pkg"),
         ("OpenBSD", "amd64", "8.0", "openbsd", "sysmanage-agent-{v}-openbsd80.tgz"),
         ("NetBSD", "amd64", "10.1", "netbsd", "sysmanage-agent-{v}.tgz"),
+        ("alpine", "x86_64", "3.20.3", "alpine", "sysmanage-agent-{v}-alpine320.apk"),
+        (
+            "alpine",
+            "aarch64",
+            "3.21.0",
+            "alpine",
+            "sysmanage-agent-{v}-alpine321-aarch64.apk",
+        ),
     ],
 )
 def test_each_platform_finds_the_package_the_release_publishes(
@@ -549,3 +557,35 @@ def test_the_runner_takes_a_relative_glob_from_its_folder(tmp_path):
     assert run.call_args.args[0][-1] == os.path.join(
         os.path.realpath(tmp_path), "sysmanage-agent-1-any.pkg.tar.zst"
     )
+
+
+def test_alpine_reads_its_own_release_not_the_kernels(tmp_path):
+    release = tmp_path / "alpine-release"
+    release.write_text("3.20.3\n", encoding="ascii")
+    assert up.alpine_release(str(release)) == "3.20.3"
+    with pytest.raises(up.UpgradeError):
+        up.alpine_release(str(tmp_path / "missing"))
+    with pytest.raises(up.UpgradeError):
+        up.channel("alpine", "x86_64", "edge")
+
+
+def test_alpine_installs_the_verified_apk_and_restarts_through_openrc(tmp_path):
+    """No apk repository carries the agent, so ``apk upgrade`` could never
+    work: the published file, checked, then ``apk add`` of that file."""
+    popen = Mock()
+    asset = "sysmanage-agent-3.15.0.28-alpine320.apk"
+    fetch = _repo("alpine", asset)
+    with patch.object(up, "_workdir", return_value=str(tmp_path)), patch.object(
+        up, "alpine_release", return_value="3.20.3"
+    ), patch.object(up.platform, "machine", return_value="x86_64"), patch.object(
+        up.os, "geteuid", return_value=0, create=True
+    ):
+        out = up.upgrade(None, "3.15.0.23", fetch=fetch, popen=popen, system="alpine")
+    assert out["started"] and out["version"] == "3.15.0.28"
+    package = str(tmp_path / asset)
+    plan = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))["steps"]
+    assert plan == [
+        ["/sbin/apk", "add", "--allow-untrusted", package],
+        ["/sbin/rc-service", "sysmanage-agent", "restart"],
+    ]
+    assert popen.call_args.kwargs["start_new_session"] is True

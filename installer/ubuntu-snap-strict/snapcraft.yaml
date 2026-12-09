@@ -56,40 +56,13 @@ hooks:
       - network-bind
 
 parts:
-  python310:
-    plugin: nil
-    source: https://www.python.org/ftp/python/3.10.15/Python-3.10.15.tgz
-    source-checksum: sha256/a27864e5ba2a4474f8f6c58ab92ff52767ac8b66f1646923355a53fe3ef15074
-    build-packages:
-      - build-essential
-      - libssl-dev
-      - zlib1g-dev
-      - libncurses5-dev
-      - libncursesw5-dev
-      - libreadline-dev
-      - libsqlite3-dev
-      - libgdbm-dev
-      - libdb-dev
-      - libbz2-dev
-      - libexpat1-dev
-      - liblzma-dev
-      - libffi-dev
-      - uuid-dev
-      - wget
-    override-build: |
-      ./configure --prefix=/usr --enable-optimizations --enable-shared
-      make -j$(nproc)
-      make DESTDIR=$CRAFT_PART_INSTALL install
-      # Ensure shared libraries can be found
-      ldconfig -n $CRAFT_PART_INSTALL/usr/lib
-
   sysmanage-agent:
-    after: [python310]
     plugin: dump
     source: sysmanage-agent-src.tar.gz
     source-type: tar
     build-packages:
       - git
+      - python3
     override-build: |
       # First, let the dump plugin do its default work (extract and copy files)
       craftctl default
@@ -106,17 +79,18 @@ parts:
 
       # Save the extracted source location
       REPO_ROOT=$CRAFT_PART_INSTALL
-      # Install Python packages using our compiled Python 3.10
-      export LD_LIBRARY_PATH=$CRAFT_STAGE/usr/lib:${LD_LIBRARY_PATH:-}
-      $CRAFT_STAGE/usr/bin/python3.10 -m pip install --target=$CRAFT_PART_INSTALL/lib/python3.10/site-packages \
-        websockets>=13.0 \
-        pyyaml>=6.0 \
-        aiohttp>=3.10.0 \
-        cryptography>=43.0.0 \
-        sqlalchemy>=2.0.0 \
-        alembic>=1.13.0 \
-        prometheus-client>=0.20.0 \
-        psutil>=6.0.0
+      # The agent's Python: the pinned python-build-standalone build (OpenSSL
+      # 3.5, so post-quantum key exchange, ROADMAP 28.18), its sha256 checked,
+      # with every module of requirements-prod.txt installed into it.  Until
+      # 2026-12-09 this compiled Python 3.10 against core22's OpenSSL 3.0 and
+      # installed a hand-kept module list that lacked bcrypt, defusedxml,
+      # aiofiles and packaging.
+      python3 $REPO_ROOT/installer/python/pinned_python.py fetch \
+        --dest $CRAFT_PART_INSTALL/opt/sysmanage-agent
+      AGENT_PY=$CRAFT_PART_INSTALL/opt/sysmanage-agent/python/bin/python3
+      $AGENT_PY -I -m pip install --no-cache-dir --disable-pip-version-check \
+        --only-binary=:all: -r $REPO_ROOT/requirements-prod.txt
+      $AGENT_PY -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 
       # Copy application files from repo root
       mkdir -p $CRAFT_PART_INSTALL/opt/sysmanage-agent
@@ -227,6 +201,9 @@ parts:
         hostname: "$HOSTNAME"
         port: $PORT
         use_https: $USE_HTTPS
+        # server.verify_ssl is what the agent reads (config.should_verify_ssl);
+        # until 2026-12-09 this was written under "security:" and ignored.
+        verify_ssl: $VERIFY_SSL
       EOF
 
       # Add token only if set
@@ -255,9 +232,6 @@ parts:
         update_check_interval: 3600
         hardware_info_interval: 3600
 
-      security:
-        verify_ssl: $VERIFY_SSL
-
       features:
         auto_update: false
         firewall_management: false
@@ -277,8 +251,6 @@ parts:
       cat > $CRAFT_PART_INSTALL/bin/sysmanage-agent-wrapper << 'EOF'
       #!/bin/bash
       export PYTHONUNBUFFERED=1
-      export PYTHONPATH=$SNAP/lib/python3.10/site-packages:$PYTHONPATH
-      export LD_LIBRARY_PATH=$SNAP/usr/lib:$LD_LIBRARY_PATH
       export SYSMANAGE_CONFIG=$SNAP_COMMON/sysmanage-agent.yaml
       export SYSMANAGE_DB_PATH=$SNAP_COMMON/agent.db
       export SYSMANAGE_LOG_DIR=$SNAP_COMMON/logs
@@ -290,6 +262,6 @@ parts:
       mkdir -p $SNAP_COMMON/certs
 
       cd $SNAP/opt/sysmanage-agent
-      exec $SNAP/usr/bin/python3.10 $SNAP/opt/sysmanage-agent/main.py
+      exec $SNAP/opt/sysmanage-agent/python/bin/python3 $SNAP/opt/sysmanage-agent/main.py
       EOF
       chmod +x $CRAFT_PART_INSTALL/bin/sysmanage-agent-wrapper

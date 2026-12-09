@@ -6,7 +6,9 @@
 
 Linux and FreeBSD agents upgrade through their package manager.  Windows,
 macOS, OpenBSD and NetBSD refused ("Unsupported platform: netbsd", 2026-12-01)
-although every release publishes their packages to the agent repository::
+although every release publishes their packages to the agent repository, and
+Alpine ran ``apk upgrade sysmanage-agent``, which cannot work: no apk
+repository carries the agent (2026-12-09)::
 
     <base>/<channel>/latest.txt                     -> 3.15.0.28
     <base>/<channel>/packages/<v>/<asset>(.sha256)
@@ -17,8 +19,9 @@ agent -- every installer stops the agent it replaces:
 
 * Windows: nssm kills the service's whole process tree, so ``msiexec`` runs
   from a one-shot SYSTEM scheduled task (as the MSI's own bootstrap does).
-* macOS, OpenBSD, NetBSD: ``agent_upgrade_runner`` in a session of its own
-  (the .pkg's preinstall unloads the launchd job; rc.d stops the daemon).
+* macOS, OpenBSD, NetBSD, Alpine: ``agent_upgrade_runner`` in a session of
+  its own (the .pkg's preinstall unloads the launchd job; rc.d and OpenRC
+  stop the daemon).
 * Arch: the AUR is the package's only home, so the agent builds it the way
   the AUR expects -- ``makepkg`` as its own unprivileged account (makepkg
   refuses root), ``pacman -U``, then a restart; the unit's KillMode=process
@@ -85,7 +88,25 @@ def channel(system: str, machine: str, release: str) -> Tuple[str, str]:
         return "openbsd", "sysmanage-agent-{v}-openbsd" + digits + ".tgz"
     if system == "netbsd":
         return "netbsd", "sysmanage-agent-{v}.tgz"
+    if system == "alpine":
+        # One file per Alpine release and processor: x86_64 keeps the plain
+        # name, every other processor adds its own (...-alpine320-aarch64).
+        digits = "".join(release.split(".")[:2])
+        if not digits.isdigit():
+            raise UpgradeError(f"unrecognized Alpine release {release!r}")
+        arch = machine.lower()
+        suffix = "" if arch in ("x86_64", "amd64") else "-" + arch
+        return "alpine", "sysmanage-agent-{v}-alpine" + digits + suffix + ".apk"
     raise UpgradeError(f"no agent package is published for {system}")
+
+
+def alpine_release(path: str = "/etc/alpine-release") -> str:
+    """Alpine's own release (3.20.3), not the kernel's."""
+    try:
+        with open(path, encoding="ascii", errors="replace") as handle:
+            return handle.read(64).strip()
+    except OSError as error:
+        raise UpgradeError(f"cannot read {path}: {error}") from error
 
 
 def _numbers(version: str) -> Tuple[int, ...]:
@@ -188,6 +209,14 @@ def install_steps(system: str, package: str) -> List[List[str]]:
         return [
             _elevated(["/usr/sbin/pkg_add", "-u", package], system),
             _elevated(["/etc/rc.d/sysmanage_agent", "restart"], system),
+        ]
+    if system == "alpine":
+        # CI-built packages are signed with a throwaway key; the sha256 above
+        # is what was checked.  ``apk add`` of a file replaces the installed
+        # version.
+        return [
+            _elevated(["/sbin/apk", "add", "--allow-untrusted", package], system),
+            _elevated(["/sbin/rc-service", "sysmanage-agent", "restart"], system),
         ]
     raise UpgradeError(f"no installer for {system}")
 
@@ -360,7 +389,8 @@ def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
 
     Raises ``UpgradeError`` with the reason it cannot."""
     system = (system or platform.system()).lower()
-    chan, template = channel(system, platform.machine(), platform.release())
+    release = alpine_release() if system == "alpine" else platform.release()
+    chan, template = channel(system, platform.machine(), release)
     base = repository(params)
     version = latest_version(base, chan, fetch)
     if not is_newer(version, current):

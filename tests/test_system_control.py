@@ -780,16 +780,21 @@ class TestUpdateAgentLinux:
         assert "zypper" in exec_cmd.call_args.args[0]["command"]
 
     @pytest.mark.asyncio
-    async def test_alpine_path_uses_apk(self, system_control):
+    async def test_alpine_upgrades_from_the_agent_repository(self, system_control):
+        # No apk repository carries the agent: ``apk upgrade sysmanage-agent``
+        # could never find it (2026-12-09).
         with patch.object(
             SystemControl, "_detect_linux_distro", return_value=("alpine", "")
         ), patch.object(
             system_control,
-            "execute_shell_command",
+            "_update_agent_from_repository",
             new=AsyncMock(return_value={"success": True}),
+        ) as from_repo, patch.object(
+            system_control, "execute_shell_command", new=AsyncMock()
         ) as exec_cmd:
             await system_control._update_agent_linux()
-        assert "apk" in exec_cmd.call_args.args[0]["command"]
+        from_repo.assert_awaited_once_with(None, system="alpine")
+        exec_cmd.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_unsupported_distro_returns_failure(self, system_control):

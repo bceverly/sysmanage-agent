@@ -1749,8 +1749,8 @@ jobs:
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y flathub org.freedesktop.Platform//24.08
-          flatpak install --user -y flathub org.freedesktop.Sdk//24.08
+          flatpak install --user -y flathub org.freedesktop.Platform//25.08
+          flatpak install --user -y flathub org.freedesktop.Sdk//25.08
 
       - name: Set version in VERSION file
         env:
@@ -1971,14 +1971,27 @@ jobs:
 
   # Alpine Linux .apk Package Build
   build-alpine:
-    name: Build .apk Package for Alpine ${{ matrix.alpine-version }}
-    runs-on: ubuntu-latest
+    name: Build .apk Package for Alpine ${{ matrix.alpine-version }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     needs: wait-for-tests
     strategy:
       fail-fast: false
       matrix:
+        # Each processor builds its own package: where Alpine's python3 links
+        # OpenSSL older than 3.5 (3.20, 3.21) the package carries the pinned
+        # Python, which is per processor; 3.22's noarch package is built on
+        # both too, so every release and processor has a file of its own name
+        # (x86_64: ...-alpine322.apk, aarch64: ...-alpine322-aarch64.apk).
         alpine-version: ['3.20', '3.21', '3.22']
+        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            suffix: ""
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            suffix: "-aarch64"
 
     steps:
       - name: Checkout code
@@ -2043,6 +2056,10 @@ jobs:
           # Update version in APKBUILD
           cd /home/builder/aports/sysutils/sysmanage-agent
           sed -i "s/^pkgver=.*/pkgver=$VERSION/" APKBUILD
+          # System Python or the pinned one (post-quantum key exchange),
+          # decided by this Alpine release's own python3.
+          AGENT_PYTHON=$(python3 /workspace/installer/python/pinned_python.py decide --python /usr/bin/python3)
+          sed -i "s/^_agent_python=.*/_agent_python=$AGENT_PYTHON/" APKBUILD
 
           # Fix ownership
           chown -R builder:builder /home/builder
@@ -2077,12 +2094,13 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           ALPINE_VERSION: ${{ matrix.alpine-version }}
+          SUFFIX: ${{ matrix.suffix }}
         run: |
           ALPINE_NODOT=$(echo "$ALPINE_VERSION" | tr -d '.')
 
           for pkg in sysmanage-agent-*.apk; do
             if [ -f "$pkg" ]; then
-              newname="sysmanage-agent-${VERSION}-alpine${ALPINE_NODOT}.apk"
+              newname="sysmanage-agent-${VERSION}-alpine${ALPINE_NODOT}${SUFFIX}.apk"
               mv "$pkg" "$newname"
               echo "Renamed $pkg to $newname"
             fi
@@ -2094,9 +2112,10 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           ALPINE_VERSION: ${{ matrix.alpine-version }}
+          SUFFIX: ${{ matrix.suffix }}
         run: |
           ALPINE_NODOT=$(echo "$ALPINE_VERSION" | tr -d '.')
-          PKG_FILE="sysmanage-agent-${VERSION}-alpine${ALPINE_NODOT}.apk"
+          PKG_FILE="sysmanage-agent-${VERSION}-alpine${ALPINE_NODOT}${SUFFIX}.apk"
           sha256sum "$PKG_FILE" > "${PKG_FILE}.sha256"
           echo "Checksum:"
           cat "${PKG_FILE}.sha256"
@@ -2104,7 +2123,7 @@ jobs:
       - name: Upload Alpine ${{ matrix.alpine-version }} package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sysmanage-agent-alpine-${{ matrix.alpine-version }}-pkg
+          name: sysmanage-agent-alpine-${{ matrix.alpine-version }}-${{ matrix.arch }}-pkg
           path: |
             sysmanage-agent-${{ steps.version.outputs.version }}-alpine*.apk
             sysmanage-agent-${{ steps.version.outputs.version }}-alpine*.apk.sha256
@@ -3251,10 +3270,9 @@ jobs:
           echo "## Alpine Linux Package Checksums (SHA256)" >> release_notes.md
           echo "" >> release_notes.md
           echo "\`\`\`" >> release_notes.md
-          for alpine_ver in 319 320 321; do
-            ALPINE_PKG="release-files/sysmanage-agent-${VERSION}-alpine${alpine_ver}.apk"
-            if [ -f "$ALPINE_PKG.sha256" ]; then
-              cat "$ALPINE_PKG.sha256" >> release_notes.md
+          for sum in release-files/sysmanage-agent-${VERSION}-alpine*.apk.sha256; do
+            if [ -f "$sum" ]; then
+              cat "$sum" >> release_notes.md
             fi
           done
           echo "\`\`\`" >> release_notes.md
@@ -4308,7 +4326,8 @@ jobs:
             --exclude='*.pyc' \
             --exclude='.pytest_cache' \
             --exclude='agent.db' \
-            src main.py alembic.ini VERSION
+            src main.py alembic.ini VERSION requirements-prod.txt \
+            installer/python/pinned_python.py
           echo "Tarball created successfully"
           ls -lh installer/ubuntu-snap-strict/sysmanage-agent-src.tar.gz
 

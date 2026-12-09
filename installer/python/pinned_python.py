@@ -71,6 +71,9 @@ SHA256 = {
     "x86_64-apple-darwin": "67787e702e1deee0e5b718668371b122ae3df669298890c47a5a1b03874b1607",
     "x86_64-pc-windows-msvc": "952f83b16f7e8023bac5e1c48dba9e4c1b9a14d63341eb5433c05869093acb97",
     "aarch64-pc-windows-msvc": "78595db52b1583c4be3491581ec4116a0973e3ec22a8f216b6675fbac544fdfd",
+    # musl: Alpine releases whose own Python links OpenSSL older than 3.5.
+    "x86_64-unknown-linux-musl": "ad900e9a764790468b375d17864924907ff7d35cfeea9d43369f41cacfeddb2d",
+    "aarch64-unknown-linux-musl": "c796c6effc4a8dee6bd724b4558fda79515d555799a819a6f586a862c2bc2273",
 }
 MIN_PYTHON = (3, 10)
 
@@ -142,10 +145,25 @@ def decide(python: str):
     return "system", f"{python} is Python {version[0]}.{version[1]} with {library}"
 
 
-def host_triple(system=None, machine=None):
+def _is_musl() -> bool:
+    """Alpine and other musl systems: their loader is /lib/ld-musl-*."""
+    try:
+        return any(name.startswith("ld-musl-") for name in os.listdir("/lib"))
+    except OSError:
+        return False
+
+
+def host_triple(system=None, machine=None, musl=None):
     """The pinned build's name for this machine, or None (none is built)."""
     key = (system or platform.system(), (machine or platform.machine()).lower())
-    return _MACHINES.get(key)
+    triple = _MACHINES.get(key)
+    if triple and triple.endswith("-linux-gnu"):
+        if musl is None:
+            musl = system is None and _is_musl()
+        if musl:
+            triple = triple[: -len("gnu")] + "musl"
+            return triple if triple in SHA256 else None
+    return triple
 
 
 def archive_name(triple: str) -> str:

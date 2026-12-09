@@ -14,7 +14,7 @@ import os
 import platform
 import shlex
 import socket
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List, Optional, Union
 
 from src.sysmanage_agent.collection.antivirus_collection import AntivirusCollector
 from src.i18n import _
@@ -469,7 +469,9 @@ class SystemControl:
         elif "suse" in combined:
             command = "sudo zypper --non-interactive update sysmanage-agent"
         elif distro_id == "alpine":
-            command = "sudo apk update && sudo apk upgrade sysmanage-agent"
+            # No apk repository carries the agent: the published .apk, from
+            # the agent repository like the BSDs (2026-12-09).
+            return await self._update_agent_from_repository(None, system="alpine")
         elif distro_id == "arch" or "arch" in distro_id_like.split():
             # The AUR has no binary repository: built here (2026-12-01).
             return await self._update_agent_from_repository(None, aur=True)
@@ -491,7 +493,7 @@ class SystemControl:
         return result
 
     async def _update_agent_from_repository(
-        self, parameters, aur: bool = False
+        self, parameters, aur: bool = False, system: Optional[str] = None
     ) -> Dict[str, Any]:
         """Download, verify and start installing the newest agent package;
         the new agent reports its version when it is back up."""
@@ -516,7 +518,7 @@ class SystemControl:
             if aur:
                 job = functools.partial(upgrade.upgrade_from_aur, current)
             else:
-                job = functools.partial(upgrade.upgrade, local, current)
+                job = functools.partial(upgrade.upgrade, local, current, system=system)
             outcome = await asyncio.get_running_loop().run_in_executor(None, job)
         except (upgrade.UpgradeError, OSError) as error:
             self.logger.error(_("Agent upgrade failed: %s"), error)

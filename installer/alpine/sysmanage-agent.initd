@@ -5,6 +5,11 @@ name="sysmanage-agent"
 description="SysManage monitoring agent"
 
 command="/usr/bin/python3"
+# The package's own Python where it carries one (Alpine releases whose
+# python3 cannot negotiate post-quantum key exchange).
+if [ -x /usr/libexec/sysmanage-agent/python/bin/python3 ]; then
+	command="/usr/libexec/sysmanage-agent/python/bin/python3"
+fi
 command_args="/usr/libexec/sysmanage-agent/main.py"
 command_background="yes"
 pidfile="/run/${RC_SVCNAME}.pid"

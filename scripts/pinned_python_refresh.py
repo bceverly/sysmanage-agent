@@ -128,6 +128,10 @@ GROUPS = (
         "name": "bsd-source",
         "kind": "source",
         "files": ({"path": "installer/bsd-python/pins"},),
+        # Built from the same CPython source: the agent's flatpak (against
+        # its runtime's OpenSSL), so it moves with the pins.  A follower the
+        # repository does not have is skipped (this script is shared).
+        "followers": ("installer/flatpak/org.sysmanage.Agent.yaml",),
     },
     {
         "name": "server-windows",
@@ -490,6 +494,30 @@ def apply_source_pin(root: Path, group, new: dict) -> None:
         text, count = re.subn(rf"^{key}=.*$", f"{key}={value}", text, flags=re.M)
         if count != 1:
             raise ValueError(f"{group['files'][0]['path']} has no single {key}")
+    file.write_text(text, encoding="utf-8")
+    for path in group.get("followers", ()):
+        if (root / path).is_file():
+            _apply_cpython_source(root / path, new)
+
+
+# A manifest's CPython source: the url line, then its sha256 line.
+_CPYTHON_SOURCE = re.compile(
+    r"^(\s+url: )https://www\.python\.org/ftp/python/[^\n]+?\.tar\.xz\n"
+    r"(\s+sha256: )[0-9a-f]{64}$",
+    re.M,
+)
+
+
+def _apply_cpython_source(file: Path, new: dict) -> None:
+    """Point a build manifest's CPython source at ``new`` (url + sha256)."""
+    text = file.read_text(encoding="utf-8")
+    text, count = _CPYTHON_SOURCE.subn(
+        lambda m: f"{m.group(1)}{new['url']['cpython']}\n"
+        f"{m.group(2)}{new['sha256']['cpython']}",
+        text,
+    )
+    if count != 1:
+        raise ValueError(f"{file} has no single CPython source")
     file.write_text(text, encoding="utf-8")
 
 

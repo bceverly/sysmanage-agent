@@ -2235,7 +2235,9 @@ installer-alpine:
 		ALPINE_NODOT=$$(echo "$$ALPINE_VER" | tr -d '.'); \
 		for pkg in sysmanage-agent-*.apk; do \
 			if [ -f "$$pkg" ]; then \
-				NEWNAME="sysmanage-agent-$${VERSION}-alpine$${ALPINE_NODOT}.apk"; \
+				ARCH_SUFFIX=""; \
+				if [ "$$(uname -m)" != x86_64 ]; then ARCH_SUFFIX="-$$(uname -m)"; fi; \
+				NEWNAME="sysmanage-agent-$${VERSION}-alpine$${ALPINE_NODOT}$${ARCH_SUFFIX}.apk"; \
 				mv "$$pkg" "installer/dist/$$NEWNAME"; \
 				echo "  Created: installer/dist/$$NEWNAME"; \
 			fi; \
@@ -2466,9 +2468,14 @@ snap-strict:
 	}
 	@echo "✓ Snapcraft available"
 	@echo ""
-	@echo "Building strict confinement snap package in LXD container (compiling Python 3.10 from source)..."
-	@echo "This will take several minutes due to Python compilation and LXD container setup..."
+	@echo "Building strict confinement snap package in LXD container (pinned Python with OpenSSL 3.5)..."
 	@echo ""
+	@# VERSION (written by CI) is optional here: without it the snap's version
+	@# falls back to the recipe's default.
+	@tar czf installer/ubuntu-snap-strict/sysmanage-agent-src.tar.gz \
+		--exclude='.venv' --exclude='__pycache__' --exclude='*.pyc' --exclude='agent.db' \
+		src main.py alembic.ini requirements-prod.txt installer/python/pinned_python.py \
+		$$([ -f VERSION ] && echo VERSION)
 	@cd installer/ubuntu-snap-strict && snapcraft pack --verbose
 	@echo ""
 	@echo "==================================="; \
@@ -2744,23 +2751,23 @@ flatpak:
 	@echo "✓ Flathub repository configured (user)"
 	@echo ""
 	@# Install Freedesktop runtime and SDK if not present (user installation)
-	@if ! flatpak list --user --runtime | grep -q "org.freedesktop.Platform.*24.08"; then \
-		echo "Installing Freedesktop Platform 24.08 (user)..."; \
-		flatpak install -y --user flathub org.freedesktop.Platform/x86_64/24.08 || { \
+	@if ! flatpak list --user --runtime | grep -q "org.freedesktop.Platform.*25.08"; then \
+		echo "Installing Freedesktop Platform 25.08 (user)..."; \
+		flatpak install -y --user flathub org.freedesktop.Platform/x86_64/25.08 || { \
 			echo "ERROR: Failed to install Freedesktop Platform"; \
 			exit 1; \
 		}; \
 	else \
-		echo "✓ Freedesktop Platform 24.08 already installed"; \
+		echo "✓ Freedesktop Platform 25.08 already installed"; \
 	fi
-	@if ! flatpak list --user --runtime | grep -q "org.freedesktop.Sdk.*24.08"; then \
-		echo "Installing Freedesktop SDK 24.08 (user)..."; \
-		flatpak install -y --user flathub org.freedesktop.Sdk/x86_64/24.08 || { \
+	@if ! flatpak list --user --runtime | grep -q "org.freedesktop.Sdk.*25.08"; then \
+		echo "Installing Freedesktop SDK 25.08 (user)..."; \
+		flatpak install -y --user flathub org.freedesktop.Sdk/x86_64/25.08 || { \
 			echo "ERROR: Failed to install Freedesktop SDK"; \
 			exit 1; \
 		}; \
 	else \
-		echo "✓ Freedesktop SDK 24.08 already installed"; \
+		echo "✓ Freedesktop SDK 25.08 already installed"; \
 	fi
 	@echo "✓ Required runtimes installed"
 	@echo ""

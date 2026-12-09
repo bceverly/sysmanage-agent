@@ -4,25 +4,54 @@ pkgver=3.15.0.43
 pkgrel=0
 pkgdesc="Lightweight system monitoring agent for SysManage"
 url="https://sysmanage.org"
-arch="noarch"
 license="AGPL-3.0-or-later"
-depends="
+# Which Python the agent runs on (post-quantum key exchange, ROADMAP 28.18):
+# "system" where Alpine's own python3 links OpenSSL 3.5 or later (3.22 on),
+# "bundle" where it does not (3.20, 3.21: OpenSSL 3.3), which carries the
+# pinned python-build-standalone build with the agent's modules installed in
+# it.  The build sets it from `installer/python/pinned_python.py decide`.
+_agent_python=system
+if [ "$_agent_python" = bundle ]; then
+	arch="x86_64 aarch64"
+	# Only libc from the system: the Python and every library its modules
+	# load ship inside the package.  abuild's dependency tracing would add
+	# so:libpython3.12.so.1.0 (pulling in Alpine's own python3) and fails on
+	# the libraries wheels carry beside their modules, so it is off.
+	depends="musl"
+	# The pinned build is installed byte for byte (its sha256 is checked);
+	# pip fetches the modules' wheels while packaging.
+	options="!check !strip !tracedeps net"
+	makedepends="python3"
+else
+	arch="noarch"
+	# Every module of requirements-prod.txt (tests/test_alpine_package.py):
+	# without psutil, bcrypt, aiofiles, defusedxml and packaging the agent
+	# could not start at all (ModuleNotFoundError, found 2026-12-09).
+	depends="
 	python3
 	py3-websockets
 	py3-yaml
 	py3-aiohttp
 	py3-cryptography
+	py3-psutil
+	py3-bcrypt
+	py3-aiofiles
+	py3-defusedxml
 	py3-sqlalchemy
 	py3-alembic
+	py3-mako
+	py3-idna
+	py3-packaging
 "
-makedepends=""
+	options="!check"  # No test suite in package
+	makedepends=""
+fi
 install="$pkgname.post-install"
 source="
 	$pkgname-$pkgver.tar.gz::https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v$pkgver.tar.gz
 	sysmanage-agent.initd
 	sysmanage-agent.confd
 "
-options="!check"  # No test suite in package
 
 package() {
 	cd "$srcdir/$pkgname-$pkgver"
@@ -86,11 +115,40 @@ package() {
 		cp -R sbom/* "$pkgdir"/usr/share/doc/sysmanage-agent/sbom/
 	fi
 
+	if [ "$_agent_python" = bundle ]; then
+		_bundle "$pkgdir"/usr/libexec/sysmanage-agent
+	fi
+
 	# Install OpenRC init script
 	install -m 755 "$srcdir"/sysmanage-agent.initd \
 		"$pkgdir"/etc/init.d/sysmanage-agent
 	install -m 644 "$srcdir"/sysmanage-agent.confd \
 		"$pkgdir"/etc/conf.d/sysmanage-agent
+}
+
+# The pinned Python, verified, with requirements-prod.txt installed into its
+# own site-packages (no venv: nothing outside the package uses it, and the
+# build's path never reaches the installed files).
+_bundle() {
+	_app="$1"
+	python3 installer/python/pinned_python.py fetch --dest "$_app" \
+		--triple "$CARCH-unknown-linux-musl"
+	"$_app"/python/bin/python3 -I -m pip install --no-cache-dir \
+		--disable-pip-version-check --root-user-action=ignore \
+		--only-binary=:all: -r requirements-prod.txt
+	"$_app"/python/bin/python3 -I -c \
+		"import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
+	# pip's console scripts name the build path in their first line; the
+	# agent never runs them.
+	find "$_app"/python/bin -type f | while read -r _f; do
+		if head -c 2 "$_f" | grep -q '#!' && head -n 1 "$_f" | grep -q "$pkgdir"; then
+			sed -i "1s|$pkgdir||" "$_f"
+		fi
+	done
+	if grep -rlI "$pkgdir" "$_app"/python; then
+		error "the bundled Python names the build directory"
+		return 1
+	fi
 }
 
 sha512sums=""

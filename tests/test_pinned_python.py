@@ -174,3 +174,22 @@ def test_windows_builds_keep_the_interpreter_at_the_top():
     assert pinned.interpreter("/opt/python", "x86_64-unknown-linux-gnu").endswith(
         "bin/python3"
     )
+
+
+def test_alpine_gets_the_musl_build():
+    """Alpine 3.20/3.21's python3 links OpenSSL 3.3: their packages carry the
+    pinned musl build, so both processors must be pinned."""
+    assert (
+        pinned.host_triple("Linux", "x86_64", musl=True) == "x86_64-unknown-linux-musl"
+    )
+    assert (
+        pinned.host_triple("Linux", "aarch64", musl=True)
+        == "aarch64-unknown-linux-musl"
+    )
+    assert (
+        pinned.host_triple("Linux", "x86_64", musl=False) == "x86_64-unknown-linux-gnu"
+    )
+    # No musl build of riscv64 is published: none rather than the glibc one.
+    assert pinned.host_triple("Linux", "riscv64", musl=True) is None
+    for triple in ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"):
+        assert len(pinned.SHA256[triple]) == 64
