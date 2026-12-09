@@ -23,7 +23,12 @@ from urllib.parse import urlsplit
 
 from src.i18n import _
 from src.security.certificate_store import CertificateStore, sha256_hex
-from src.security.server_pinning import IdentityError, spki_sha256, verify_statement
+from src.security.server_pinning import (
+    IdentityError,
+    spki_sha256,
+    verify_pq_statement,
+    verify_statement,
+)
 
 IDENTITY_PATH = "/api/agent/server-identity"
 # At most one background re-pin attempt this often.
@@ -123,6 +128,7 @@ def first_pin(endpoint, store: CertificateStore) -> bool:
     try:
         document, observed = fetch_identity(endpoint, context)
         verify_statement(document, ca_sha256, observed)
+        pq_sha256 = verify_pq_statement(document, None)
     except IdentityUnavailable:
         logger.info(
             _("The server cannot state its TLS identity yet; pinning will be retried")
@@ -134,7 +140,7 @@ def first_pin(endpoint, store: CertificateStore) -> bool:
             error,
         )
         return False
-    store.save_pins(ca_sha256, [observed])
+    store.save_pins(ca_sha256, [observed], pq_sha256)
     logger.info(_("Pinned this server's identity; its TLS certificate is now checked"))
     return True
 
@@ -148,6 +154,9 @@ def repin(endpoint, store: CertificateStore) -> bool:
     try:
         document, observed = fetch_identity(endpoint, context)
         verify_statement(document, pins["ca_sha256"], observed)
+        # Once the server's ML-DSA key is pinned, a forged classical chain
+        # alone can no longer move this agent (ROADMAP 28.18).
+        pq_sha256 = verify_pq_statement(document, pins.get("pq_sha256"))
     except IdentityUnavailable:
         logger.warning(
             _(
@@ -170,7 +179,7 @@ def repin(endpoint, store: CertificateStore) -> bool:
             store.pins_path,
         )
         return False
-    store.add_pin(observed)
+    store.add_pin(observed, pq_sha256)
     logger.info(
         _(
             "The server's TLS certificate changed; the new one is signed by this "

@@ -331,9 +331,20 @@ class CertificateStore:
             return None
         if not all(isinstance(s, str) and _HEX64.match(s) for s in spkis):
             return None
-        return {"v": PINS_VERSION, "ca_sha256": ca_sha256, "spki_sha256": spkis}
+        pins = {"v": PINS_VERSION, "ca_sha256": ca_sha256, "spki_sha256": spkis}
+        # The server's ML-DSA-87 identity key (ROADMAP 28.18), once pinned.
+        # Optional: pins written before it, or against a server without it.
+        pq_sha256 = data.get("pq_sha256")
+        if isinstance(pq_sha256, str) and _HEX64.match(pq_sha256):
+            pins["pq_sha256"] = pq_sha256
+        return pins
 
-    def save_pins(self, ca_sha256: str, spki_sha256: List[str]) -> None:
+    def save_pins(
+        self,
+        ca_sha256: str,
+        spki_sha256: List[str],
+        pq_sha256: Optional[str] = None,
+    ) -> None:
         """Write the pins, newest SPKI first, keeping at most MAX_PINS."""
         kept: List[str] = []
         for spki in spki_sha256:
@@ -345,18 +356,28 @@ class CertificateStore:
             "ca_sha256": ca_sha256.lower(),
             "spki_sha256": kept[:MAX_PINS],
         }
+        if pq_sha256:
+            document["pq_sha256"] = pq_sha256.lower()
         write_atomic(
             self.pins_path,
             (json.dumps(document, indent=2) + "\n").encode("utf-8"),
             PUBLIC_MODE,
         )
 
-    def add_pin(self, spki_sha256: str) -> None:
-        """Trust one more server SPKI under the already pinned CA."""
+    def add_pin(self, spki_sha256: str, pq_sha256: Optional[str] = None) -> None:
+        """Trust one more server SPKI under the already pinned CA.
+
+        ``pq_sha256`` pins the server's ML-DSA key when none is pinned yet;
+        an already pinned one is kept (the caller has checked they match).
+        """
         pins = self.load_pins()
         if pins is None:
             raise ValueError("no pins to add to")
-        self.save_pins(pins["ca_sha256"], [spki_sha256] + pins["spki_sha256"])
+        self.save_pins(
+            pins["ca_sha256"],
+            [spki_sha256] + pins["spki_sha256"],
+            pins.get("pq_sha256") or pq_sha256,
+        )
 
     def clear_pins(self) -> bool:
         """Remove the pins file.  True if there was one."""

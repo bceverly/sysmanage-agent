@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-03 10:36-0500\n"
+"POT-Creation-Date: 2026-12-09 11:59-0500\n"
 "Language: ko\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -60,7 +60,7 @@ msgstr "메시지 %s가 %d회 시도 후 영구 실패: %s"
 msgid "Failed to deserialize message %s: %s"
 msgstr "메시지 %s 역직렬화 실패: %s"
 
-#: src/database/queue_manager.py:632
+#: src/database/queue_manager.py:639
 #, python-format
 msgid "Message %s (type: %s) exceeded max retries, marked as failed"
 msgstr "메시지 %s (유형: %s)가 최대 재시도 횟수를 초과하여 실패로 표시됨"
@@ -121,36 +121,36 @@ msgstr "파일을 제거할 수 없습니다: %s"
 msgid "Restart the agent; it pins the server again on its next connection."
 msgstr "에이전트를 다시 시작하십시오. 다음 연결 시 서버를 다시 고정합니다."
 
-#: src/security/server_identity.py:99
+#: src/security/server_identity.py:104
 #, python-format
 msgid "The server identity request failed: HTTP %s"
 msgstr "서버 신원 요청이 실패했습니다: HTTP %s"
 
-#: src/security/server_identity.py:105 src/security/server_pinning.py:45
+#: src/security/server_identity.py:110 src/security/server_pinning.py:45
 msgid "The server identity response is incomplete"
 msgstr "서버 신원 응답이 불완전합니다"
 
-#: src/security/server_identity.py:128
+#: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
 msgstr "서버가 아직 TLS 신원을 밝힐 수 없습니다. 고정을 다시 시도합니다"
 
-#: src/security/server_identity.py:133
+#: src/security/server_identity.py:139
 #, python-format
 msgid "Could not pin this server's identity: %s. Pinning will be retried."
 msgstr "이 서버의 신원을 고정할 수 없습니다: %s. 고정을 다시 시도합니다."
 
-#: src/security/server_identity.py:138
+#: src/security/server_identity.py:144
 msgid "Pinned this server's identity; its TLS certificate is now checked"
 msgstr "이 서버의 신원을 고정했습니다. 이제 서버의 TLS 인증서를 확인합니다"
 
-#: src/security/server_identity.py:154
+#: src/security/server_identity.py:163
 msgid ""
 "The server's TLS certificate changed, but the server cannot state its TLS "
 "identity right now; keeping the current pins and trying again later"
 msgstr ""
 "서버의 TLS 인증서가 변경되었지만 서버가 지금은 TLS 신원을 밝힐 수 없습니다. 현재 고정 정보를 유지하고 나중에 다시 시도합니다"
 
-#: src/security/server_identity.py:163
+#: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
@@ -162,13 +162,13 @@ msgstr ""
 "가능성이 높습니다. 이 서버가 실제로 교체되었다면 의도적으로 다시 고정하십시오. %s을(를) 삭제하거나 에이전트의 재설정 명령을 실행한 "
 "다음 에이전트를 다시 시작하십시오."
 
-#: src/security/server_identity.py:176
+#: src/security/server_identity.py:185
 msgid ""
 "The server's TLS certificate changed; the new one is signed by this server's"
 " identity and is now trusted"
 msgstr "서버의 TLS 인증서가 변경되었습니다. 새 인증서는 이 서버의 신원으로 서명되었으며 이제 신뢰됩니다"
 
-#: src/security/server_identity.py:204
+#: src/security/server_identity.py:213
 #, python-format
 msgid "Could not re-pin this server's identity: %s"
 msgstr "이 서버의 신원을 다시 고정할 수 없습니다: %s"
@@ -222,6 +222,23 @@ msgid ""
 "lists"
 msgstr "이 연결의 인증서가 서버의 서명된 선언문에 나열되어 있지 않습니다"
 
+#: src/security/server_pinning.py:312
+msgid ""
+"The server identity statement has no post-quantum signature, but this agent "
+"pinned the server's post-quantum key"
+msgstr ""
+"서버 식별 진술서는 양자 후(post-quantum) 서명 없이 작성되었지만, 이 에이전트는 서버의 양자 후 키를 고정하지 않았습니다."
+
+#: src/security/server_pinning.py:325
+msgid ""
+"The server identity statement is signed by a post-quantum key this agent has"
+" not pinned"
+msgstr "서버 식별 진술서는 이 에이전트가 고정하지 않은 양자 후 키로 서명되었습니다."
+
+#: src/security/server_pinning.py:336
+msgid "The server identity statement's post-quantum signature does not verify"
+msgstr "서버 식별 진술서의 양자 후 서명이 확인되지 않습니다."
+
 #: src/sysmanage_agent/backup/clone.py:110
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
@@ -251,7 +268,7 @@ msgstr "%(where)s의 백업 스토리지에 새 파일을 만들 수 없습니�
 msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr "%(where)s의 백업 스토리지에서 잠금이 작동하지 않습니다: %(error)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:64
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
@@ -260,7 +277,7 @@ msgstr ""
 "restate가 결과를 기록하기 전에 중지되었고(종료 코드 %(code)s) 로그 %(log)s가 비어 있습니다. 실행 중에 중지되었거나"
 " 컴퓨터가 다시 시작되었습니다"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:72
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:88
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
@@ -269,69 +286,69 @@ msgstr ""
 "restate가 결과를 쓰기 전에 중지되었습니다(종료 코드 %(code)s). 이 호스트에서 journalctl -u %(unit)s 를"
 " 확인하세요"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:146
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:169
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
 msgid "restate is not installed on this host."
 msgstr "이 호스트에는 restate가 설치되어 있지 않습니다."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:206
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:225
 msgid "That backup job is already running."
 msgstr "해당 백업 작업은 이미 실행 중입니다."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:222
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:241
 msgid "The backup job could not be started."
 msgstr "백업 작업을 시작할 수 없습니다."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:374
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:404
 msgid "Could not queue the backup report"
 msgstr "백업 보고서를 대기열에 추가할 수 없습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:67
+#: src/sysmanage_agent/backup/key_files.py:68
 msgid "The server sent no usable keys"
 msgstr "서버가 사용할 수 있는 키를 보내지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:69
+#: src/sysmanage_agent/backup/key_files.py:70
 msgid "The server sent something that is not a secret key"
 msgstr "서버가 비밀 키가 아닌 것을 보냈습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:77
+#: src/sysmanage_agent/backup/key_files.py:78
 msgid "No tmpfs to stage the key on"
 msgstr "키를 준비할 tmpfs가 없습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:118
+#: src/sysmanage_agent/backup/key_files.py:119
 msgid "This host is not approved yet"
 msgstr "이 호스트는 아직 승인되지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:137
+#: src/sysmanage_agent/backup/key_files.py:138
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "서버가 백업 키를 내주지 않았습니다: HTTP %(status)s, %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:148
+#: src/sysmanage_agent/backup/key_files.py:149
 msgid "no reason given"
 msgstr "이유가 제시되지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:169
+#: src/sysmanage_agent/backup/key_files.py:170
 msgid "This operating system has no RAM file system for backup keys"
 msgstr "이 운영 체제에는 백업 키를 위한 RAM 파일 시스템이 없습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:189
+#: src/sysmanage_agent/backup/key_files.py:190
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "백업 키를 위한 RAM 파일 시스템을 준비할 수 없습니다: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:208
-#: src/sysmanage_agent/backup/key_files.py:233
+#: src/sysmanage_agent/backup/key_files.py:209
+#: src/sysmanage_agent/backup/key_files.py:234
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "백업 키를 설치할 수 없습니다: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:278
+#: src/sysmanage_agent/backup/key_files.py:279
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "이 restate는 스냅샷에 서명할 수 없습니다. restate를 업그레이드하십시오."
 
-#: src/sysmanage_agent/backup/key_files.py:281
+#: src/sysmanage_agent/backup/key_files.py:282
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "이 restate는 암호화된 저장소를 복호화할 수 없습니다. restate를 업그레이드하세요."
 
@@ -433,12 +450,12 @@ msgstr "%(dataset)s이(가) 이 호스트의 %(path)s에 마운트되어 있지 
 msgid "restate is not installed on this storage host"
 msgstr "이 스토리지 호스트에 restate가 설치되어 있지 않습니다"
 
-#: src/sysmanage_agent/backup/storage_actions_mixin.py:301
+#: src/sysmanage_agent/backup/storage_actions_mixin.py:316
 #, python-format
 msgid "Could not prepare backup storage for policy %s: %s"
 msgstr "정책 %s의 백업 스토리지를 준비하지 못했습니다: %s"
 
-#: src/sysmanage_agent/backup/storage_actions_mixin.py:347
+#: src/sysmanage_agent/backup/storage_actions_mixin.py:362
 #, python-format
 msgid "The storage audit could not run: %s"
 msgstr "스토리지 감사를 실행할 수 없습니다: %s"
@@ -451,7 +468,7 @@ msgid ""
 msgstr ""
 "백업 서비스 계정 %(account)s(사용자 및 그룹)이(가) 이 스토리지 호스트에 없습니다. 계정을 만든 다음 다시 준비하세요."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:167
+#: src/sysmanage_agent/backup/storage_prepare.py:194
 #, python-format
 msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
@@ -460,7 +477,7 @@ msgstr ""
 "에이전트가 %(path)s을(를) 읽을 수 없어 백업이 들어 있는지 알 수 없습니다. 에이전트를 root로 실행하거나 디렉터리를 다른 "
 "곳으로 옮긴 다음 다시 준비하세요."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:178
+#: src/sysmanage_agent/backup/storage_prepare.py:205
 #, python-format
 msgid ""
 "%(path)s already holds files but is not its own ZFS dataset, and preparing "
@@ -472,7 +489,7 @@ msgstr ""
 " %(path)s.old) 다시 준비한 뒤 root로 그 내용을 새 데이터셋에 복사하거나, 2) 해당 백업이 더 이상 필요 없으면 "
 "삭제하세요."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:186
+#: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
 msgid ""
 "%(path)s already holds files but is not its own btrfs subvolume, and "
@@ -484,7 +501,7 @@ msgstr ""
 "바꾸고(예: %(path)s.old) 다시 준비한 뒤 root로 그 내용을 새 하위 볼륨에 복사하거나, 2) 해당 백업이 더 이상 필요 "
 "없으면 삭제하세요."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:212
+#: src/sysmanage_agent/backup/storage_prepare.py:239
 msgid ""
 "FreeBSD exports whole filesystems, so each host's repository needs its own "
 "ZFS dataset. Put the storage path on ZFS, then prepare again."
@@ -492,7 +509,7 @@ msgstr ""
 "FreeBSD는 파일 시스템 전체를 내보내므로 각 호스트의 저장소에는 자체 ZFS 데이터셋이 필요합니다. 스토리지 경로를 ZFS에 둔 "
 "다음 다시 준비하세요."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:266
+#: src/sysmanage_agent/backup/storage_prepare.py:293
 msgid ""
 "The server does not know the backed-up host's IP address yet, so its export "
 "cannot be limited to it. Wait for that host to report its network details, "
@@ -501,12 +518,12 @@ msgstr ""
 "서버가 아직 백업 대상 호스트의 IP 주소를 모르므로 해당 내보내기를 그 주소로 제한할 수 없습니다. 그 호스트가 네트워크 정보를 보고할"
 " 때까지 기다린 다음 다시 준비하세요."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:277
+#: src/sysmanage_agent/backup/storage_prepare.py:304
 #, python-format
 msgid "Preparing storage is not supported on %(system)s."
 msgstr "%(system)s에서는 스토리지 준비가 지원되지 않습니다."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:367
+#: src/sysmanage_agent/backup/storage_prepare.py:394
 #, python-format
 msgid ""
 "The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
@@ -516,7 +533,7 @@ msgstr ""
 "스토리지 경로 %(path)s에 ZFS 데이터셋이 마운트되어 있지 않아 하위 데이터셋이 저장소 위치에 만들어지지 않습니다. 그곳에 "
 "마운트되는 데이터셋을 만든 다음(zfs create -o mountpoint=%(path)s POOL/NAME) 다시 준비하세요."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:400
+#: src/sysmanage_agent/backup/storage_prepare.py:427
 #, python-format
 msgid ""
 "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
@@ -558,7 +575,7 @@ msgstr "이 스토리지 호스트는 이 정책에 대해 그런 저장소를 �
 msgid "%s does not hold a restate repository; it was left alone."
 msgstr "%s은 restate 저장소를 포함하고 있지 않습니다. 그대로 두었습니다."
 
-#: src/sysmanage_agent/backup/transfer.py:105
+#: src/sysmanage_agent/backup/transfer.py:113
 msgid ""
 "This storage host's restate-proxy cannot grant one restore of one snapshot; "
 "upgrade restate to 3.5.0.3 or later."
@@ -566,7 +583,7 @@ msgstr ""
 "이 스토리지 호스트의 restate-proxy는 스냅샷 하나에 대한 한 번의 복원을 허용할 수 없습니다. restate를 3.5.0.3 "
 "이상으로 업그레이드하십시오."
 
-#: src/sysmanage_agent/backup/transfer.py:152
+#: src/sysmanage_agent/backup/transfer.py:160
 msgid ""
 "This restate cannot restore another host's snapshot through restate-proxy as"
 " a copy of this host; upgrade restate to 3.5.0.2 or later."
@@ -760,22 +777,22 @@ msgstr "소프트웨어 인벤토리에 지원되지 않는 플랫폼: %s"
 msgid "Failed to collect hardware information: %s"
 msgstr "소프트웨어 인벤토리 수집 실패: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:147
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:150
 #, python-format
 msgid "Failed to get BSD CPU info: %s"
 msgstr "BSD CPU 정보를 가져오는 데 실패했습니다: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:174
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:177
 #, python-format
 msgid "Failed to get BSD memory info: %s"
 msgstr "BSD 메모리 정보를 가져오는 데 실패했습니다: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:269
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:272
 #, python-format
 msgid "Failed to get BSD storage info: %s"
 msgstr "BSD 스토리지 정보를 가져오는 데 실패했습니다: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:621
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:623
 #, python-format
 msgid "Failed to get BSD network info: %s"
 msgstr "BSD 네트워크 정보 가져오기 실패: %s"
@@ -1430,17 +1447,17 @@ msgstr "winget 패키지 수집 실패: %s"
 msgid "Failed to apply %s updates: %s"
 msgstr "%s 업데이트 적용 실패: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:85
+#: src/sysmanage_agent/collection/update_detection.py:86
 #, python-format
 msgid "Unsupported platform for update detection: %s"
 msgstr "업데이트 감지에 대한 지원되지 않는 플랫폼: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:156
+#: src/sysmanage_agent/collection/update_detection.py:160
 #, python-format
 msgid "Failed to detect available updates: %s"
 msgstr "사용 가능한 업데이트 감지 실패: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:207
+#: src/sysmanage_agent/collection/update_detection.py:211
 #: src/sysmanage_agent/operations/package_installation_helpers.py:261
 #: src/sysmanage_agent/operations/package_operations.py:253
 #, python-format
@@ -1533,13 +1550,13 @@ msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch가 10분 후 시간 초과됨"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:874
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:658
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:676
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "지원되지 않는 패키지 관리자: %s"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:930
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:716
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:734
 #, python-format
 msgid "Failed to apply updates: %s"
 msgstr "업데이트 적용 실패: %s"
@@ -1638,51 +1655,51 @@ msgstr "pkgin을(를) 업그레이드하는 데 실패했습니다 (코드 %d): 
 msgid "Failed to detect pkgin updates: %s"
 msgstr "pkgin 업데이트 감지 실패: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:69
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:74
 #, python-format
 msgid "Package '%s' update timed out after %d seconds. Partial output: %s"
 msgstr "패키지 '%s' 업데이트가 %d초 후 시간 초과. 부분 출력: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:133
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:239
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:138
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:244
 #, python-format
 msgid "Failed to update package '%s': %s"
 msgstr "패키지 '%s' 업데이트 실패: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:186
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:253
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:191
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:258
 #, python-format
 msgid "Exception updating package '%s': %s"
 msgstr "패키지 '%s' 업데이트 중 예외 발생: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:381
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:399
 msgid "Windows Update installation failed"
 msgstr "Windows Update 설치 실패"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:383
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:401
 #, python-format
 msgid "Failed to install Windows Update '%s': %s"
 msgstr "Windows Update '%s' 설치 실패: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:434
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:452
 #, python-format
 msgid "Windows Update '%s' timed out after 30 minutes"
 msgstr "Windows Update '%s' 30분 후 시간 초과"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:440
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:458
 msgid "Installation timed out after 30 minutes"
 msgstr "설치 시간 초과 (30분 경과)"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:445
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:463
 #, python-format
 msgid "Exception installing Windows Update '%s': %s"
 msgstr "Windows Update '%s' 설치 중 예외 발생: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:498
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:516
 msgid "Windows upgrade failed"
 msgstr "Windows 업그레이드 실패"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:513
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:531
 msgid "Windows upgrade timed out after 2 hours"
 msgstr "Windows 업그레이드가 2시간 후 타임아웃됨"
 
@@ -2242,53 +2259,53 @@ msgstr "폴링 실패(%s); %d초 후 다시 시도합니다"
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr "웹소켓 연결이 허용되는지 재검사 중입니다"
 
-#: src/sysmanage_agent/communication/message_handler.py:237
+#: src/sysmanage_agent/communication/message_handler.py:248
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr "메시지를 대기열에 추가하는 데 실패했습니다: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:275
+#: src/sysmanage_agent/communication/message_handler.py:286
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr "메시지에 대한 명령 인식을 대기열에 추가하는데 실패했습니다: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:283
+#: src/sysmanage_agent/communication/message_handler.py:294
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr "%s 명령 확인을 대기열에 추가하는 데 실패했습니다: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:322
+#: src/sysmanage_agent/communication/message_handler.py:333
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr "서버 오류 [%s]: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:375
+#: src/sysmanage_agent/communication/message_handler.py:386
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr "메시지 타임스탬프 확인을 위한 메시지 타임스탬프 파싱 실패: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:428
-#: src/sysmanage_agent/communication/message_handler.py:799
+#: src/sysmanage_agent/communication/message_handler.py:439
+#: src/sysmanage_agent/communication/message_handler.py:810
 msgid ""
 "Host registration is pending approval. Will continue periodic attempts."
 msgstr "호스트 등록이 승인 대기 중입니다. 주기적으로 다시 시도합니다."
 
-#: src/sysmanage_agent/communication/message_handler.py:439
+#: src/sysmanage_agent/communication/message_handler.py:450
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr "서버가 메시지에서 호스트 이름이 누락됨을 보고합니다. 이는 버그입니다."
 
-#: src/sysmanage_agent/communication/message_handler.py:442
+#: src/sysmanage_agent/communication/message_handler.py:453
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr "서버가 메시지를 대기열에 추가하지 못했습니다: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:463
+#: src/sysmanage_agent/communication/message_handler.py:474
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
 msgstr "이 호스트의 등록이 거부되었습니다. %d초 후에 서버에 다시 요청합니다."
 
-#: src/sysmanage_agent/communication/message_handler.py:501
+#: src/sysmanage_agent/communication/message_handler.py:512
 #, python-format
 msgid ""
 "Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
@@ -2298,7 +2315,7 @@ msgstr ""
 "서버에서 host_not_registered (strike %(n)d/%(limit)d)을 보고했습니다 -- 호스트 ID를 제거하지 않고"
 " 재접속합니다. 서버가 해당 호스트를 테넌트 인덱스에서 다시 해결할 수 있도록 합니다; 문제가 지속되면 다시 등록됩니다."
 
-#: src/sysmanage_agent/communication/message_handler.py:514
+#: src/sysmanage_agent/communication/message_handler.py:525
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
@@ -2307,142 +2324,142 @@ msgstr ""
 "host_not_registered이 계속 발생 (%(n)d 번째 스트라이크) -- 이 호스트를 실제로 사라진 것으로 처리합니다. 저장된"
 " host_id를 제거하고 재등록합니다."
 
-#: src/sysmanage_agent/communication/message_handler.py:525
+#: src/sysmanage_agent/communication/message_handler.py:536
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr "저장된 host_id 삭제 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:581
+#: src/sysmanage_agent/communication/message_handler.py:592
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr "%s: 인벤토리 갱신 실패: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:591
+#: src/sysmanage_agent/communication/message_handler.py:602
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr "%s: 알 수 없는 액션 '%s' -- 무시됨"
 
-#: src/sysmanage_agent/communication/message_handler.py:694
+#: src/sysmanage_agent/communication/message_handler.py:705
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr "잘못된 JSON이 수신되었습니다: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:696
+#: src/sysmanage_agent/communication/message_handler.py:707
 #, python-format
 msgid "Error processing message: %s"
 msgstr "메시지 처리 중 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:709
+#: src/sysmanage_agent/communication/message_handler.py:720
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: 메시지 수신 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:727
+#: src/sysmanage_agent/communication/message_handler.py:738
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
 msgstr "메시지 수신자: 웹소켓이 동시 연결 해제로 인해 비워졌습니다; 다시 연결을 허용하기 위해 수신 루프를 종료합니다"
 
-#: src/sysmanage_agent/communication/message_handler.py:762
+#: src/sysmanage_agent/communication/message_handler.py:773
 #, python-format
 msgid "Unknown message type: %s"
 msgstr "알 수 없는 메시지 유형: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:886
+#: src/sysmanage_agent/communication/message_handler.py:897
 msgid "Heartbeat failed, connection may be lost"
 msgstr "심장 박동 실패, 연결이 끊어질 수 있습니다"
 
-#: src/sysmanage_agent/communication/message_handler.py:895
+#: src/sysmanage_agent/communication/message_handler.py:906
 #, python-format
 msgid "Message sender error: %s"
 msgstr "메시지 송신 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:911
+#: src/sysmanage_agent/communication/message_handler.py:922
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr "메시지 핸들러 닫기 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:169
+#: src/sysmanage_agent/communication/message_handler_queue.py:199
 #, python-format
 msgid "Failed to create task from queue_outbound_message: %s"
 msgstr "큐 아웃바운드 메시지에서 작업 생성 실패: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:235
+#: src/sysmanage_agent/communication/message_handler_queue.py:267
 #, python-format
 msgid "Error in inbound queue processor: %s"
 msgstr " 수신 대기열 프로세서에서 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:304
+#: src/sysmanage_agent/communication/message_handler_queue.py:342
 #, python-format
 msgid "Error in express queue processor: %s"
 msgstr "익스프레스 큐 프로세서에서 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:313
+#: src/sysmanage_agent/communication/message_handler_queue.py:351
 #, python-format
 msgid "Could not mark inbound message %s as processing"
 msgstr "메시지를 처리 중으로 표시: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:347
+#: src/sysmanage_agent/communication/message_handler_queue.py:385
 #, python-format
 msgid "Error processing inbound message %s: %s"
 msgstr "입력 메시지 처리 오류 %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:401
+#: src/sysmanage_agent/communication/message_handler_queue.py:439
 msgid "Cannot send message: not connected to server"
 msgstr "메시지를 보낼 수 없음: 서버에 연결되지 않음"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:414
+#: src/sysmanage_agent/communication/message_handler_queue.py:452
 #, python-format
 msgid "Failed to send message directly: %s"
 msgstr "메시지를 직접 전송할 수 없습니다: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:446
+#: src/sysmanage_agent/communication/message_handler_queue.py:484
 #, python-format
 msgid "Error in queue processor: %s"
 msgstr " 대기열 프로세서에서 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:525
+#: src/sysmanage_agent/communication/message_handler_queue.py:563
 #, python-format
 msgid "Error processing queued message %s: %s"
 msgstr "큐 메시지 %s 처리 중 오류 발생: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:543
+#: src/sysmanage_agent/communication/message_handler_queue.py:581
 #, python-format
 msgid "The server did not confirm %d message(s); sending them again"
 msgstr "서버가 메시지 %d개를 확인하지 않아 다시 보냅니다"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:547
-#: src/sysmanage_agent/communication/message_handler_queue.py:586
+#: src/sysmanage_agent/communication/message_handler_queue.py:585
+#: src/sysmanage_agent/communication/message_handler_queue.py:624
 #, python-format
 msgid "Error requeuing unconfirmed messages: %s"
 msgstr "확인되지 않은 메시지를 다시 대기열에 넣는 중 오류가 발생했습니다: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:556
+#: src/sysmanage_agent/communication/message_handler_queue.py:594
 #, python-format
 msgid "The server refused message %s; it will not be sent again"
 msgstr "서버가 메시지 %s을(를) 거부했습니다. 다시 보내지 않습니다"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:608
+#: src/sysmanage_agent/communication/message_handler_queue.py:648
 #, python-format
 msgid "Error recovering stuck messages: %s"
 msgstr "걸린 메시지 복구 중 오류: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:639
+#: src/sysmanage_agent/communication/message_handler_queue.py:679
 #, python-format
 msgid "Failed to create outbound queue processing task: %s"
 msgstr "아웃바운드 큐 처리 작업 생성 실패: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:657
+#: src/sysmanage_agent/communication/message_handler_queue.py:697
 #, python-format
 msgid "Failed to create express queue processing task: %s"
 msgstr "익스프레스 큐 처리 작업 생성 실패: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:676
+#: src/sysmanage_agent/communication/message_handler_queue.py:716
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
 msgstr "인바운드 큐 처리 작업 생성 실패: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:767
+#: src/sysmanage_agent/communication/message_handler_queue.py:807
 #, python-format
 msgid "Error pruning completed queue messages: %s"
 msgstr "완료된 큐 메시지 정리 중 오류: %s"
@@ -3037,21 +3054,21 @@ msgstr "빈 wait_condition 명령"
 msgid "Failed to send progress message: %s"
 msgstr "진행 상황 메시지 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:144
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:152
 #: src/sysmanage_agent/operations/script_operations.py:69
 msgid "Refused a script that was not approved"
 msgstr "승인되지 않은 스크립트를 거부했습니다"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:381
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:391
 msgid "no argv"
 msgstr "argv 없음"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:424
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:434
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr "FileNotFoundError: \\%s\\"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:596
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:606
 msgid "timeout"
 msgstr "시간 초과"
 
@@ -3317,31 +3334,30 @@ msgstr "IP 포워딩 설정 저장 실패: %s"
 msgid "UFW rule failed: %s - %s"
 msgstr "UFW 규칙 실패: %s - %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:81
-msgid "The scan request has no run id."
-msgstr "스캔 요청에 실행 ID가 없습니다."
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:86
-#: src/sysmanage_agent/operations/malware_scan_operations.py:142
-msgid "A malware scan is already running on this host."
-msgstr "이 호스트에서 이미 맬웨어 스캔이 실행 중입니다."
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:119
-msgid "The malware scan did not finish in time."
-msgstr "맬웨어 스캔이 제한 시간 내에 끝나지 않았습니다."
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:121
-#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+#: src/sysmanage_agent/operations/malware_scan_operations.py:63
 #, python-format
 msgid "Malware scan failed: %s"
 msgstr "맬웨어 스캔 실패: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:229
+#: src/sysmanage_agent/operations/malware_scan_operations.py:83
+msgid "The scan request has no run id."
+msgstr "스캔 요청에 실행 ID가 없습니다."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:88
+#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+msgid "A malware scan is already running on this host."
+msgstr "이 호스트에서 이미 맬웨어 스캔이 실행 중입니다."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:156
+msgid "The malware scan did not finish in time."
+msgstr "맬웨어 스캔이 제한 시간 내에 끝나지 않았습니다."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:266
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "%s 격리가 거부됨: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:243
+#: src/sysmanage_agent/operations/malware_scan_operations.py:280
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "%s 복원이 거부됨: %s"
@@ -3820,99 +3836,99 @@ msgstr "_ANTIVIRUS_ 상태 수집/전송 실패: %s"
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "Graylog 상태 수집/전송 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:219
+#: src/sysmanage_agent/operations/system_control.py:230
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "시스템 업데이트 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:227
+#: src/sysmanage_agent/operations/system_control.py:238
 msgid "No service name specified"
 msgstr "서비스 이름이 지정되지 않음"
 
-#: src/sysmanage_agent/operations/system_control.py:236
+#: src/sysmanage_agent/operations/system_control.py:247
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "서비스 %s 재시작 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:279
+#: src/sysmanage_agent/operations/system_control.py:290
 msgid "System reboot scheduled in 1 minute"
 msgstr "1분 후 시스템 재부팅 예정"
 
-#: src/sysmanage_agent/operations/system_control.py:283
+#: src/sysmanage_agent/operations/system_control.py:294
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "시스템 재부팅 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:303
+#: src/sysmanage_agent/operations/system_control.py:314
 msgid "System shutdown scheduled in 1 minute"
 msgstr "1분 후 시스템 종료 예정"
 
-#: src/sysmanage_agent/operations/system_control.py:307
+#: src/sysmanage_agent/operations/system_control.py:318
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "시스템 종료 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:340
+#: src/sysmanage_agent/operations/system_control.py:351
 msgid "dnf-system-upgrade requires a target version"
 msgstr "dnf-system-upgrade는 대상 버전이 필요합니다"
 
-#: src/sysmanage_agent/operations/system_control.py:353
+#: src/sysmanage_agent/operations/system_control.py:364
 msgid "freebsd-update requires a target version"
 msgstr "freebsd-update는 대상 버전이 필요합니다"
 
-#: src/sysmanage_agent/operations/system_control.py:364
+#: src/sysmanage_agent/operations/system_control.py:375
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "알 수 없는 릴리즈 업그레이드 방법: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:387
+#: src/sysmanage_agent/operations/system_control.py:398
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "에이전트 업데이트 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:432
+#: src/sysmanage_agent/operations/system_control.py:443
 msgid "The agent restarts now; Flatpak updates it before it starts again"
 msgstr "에이전트가 재시작됩니다. Flatpak가 시작하기 전에 업데이트합니다."
 
-#: src/sysmanage_agent/operations/system_control.py:446
+#: src/sysmanage_agent/operations/system_control.py:457
 msgid "Cannot detect Linux distribution"
 msgstr "Linux 배포판을 감지할 수 없습니다"
 
-#: src/sysmanage_agent/operations/system_control.py:468
+#: src/sysmanage_agent/operations/system_control.py:481
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "지원되지 않는 Linux 배포판: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:478
+#: src/sysmanage_agent/operations/system_control.py:491
 msgid "Agent updated successfully"
 msgstr "에이전트가 성공적으로 업데이트되었습니다"
 
-#: src/sysmanage_agent/operations/system_control.py:496
+#: src/sysmanage_agent/operations/system_control.py:509
 msgid "This agent runs from a source checkout; update it there"
 msgstr "이 에이전트는 소스 체크아웃에서 실행됩니다; 그곳에서 업데이트하세요."
 
-#: src/sysmanage_agent/operations/system_control.py:511
-#: src/sysmanage_agent/operations/system_control.py:512
+#: src/sysmanage_agent/operations/system_control.py:524
+#: src/sysmanage_agent/operations/system_control.py:525
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "에이전트 업그레이드 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:516
+#: src/sysmanage_agent/operations/system_control.py:529
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "에이전트는 최신 버전입니다 (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:523
+#: src/sysmanage_agent/operations/system_control.py:536
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "에이전트를 %s(으)로 업그레이드하기 시작했습니다. 설치가 끝나면 에이전트가 다시 시작됩니다"
 
-#: src/sysmanage_agent/operations/system_control.py:550
+#: src/sysmanage_agent/operations/system_control.py:563
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "_ANTIVIRUS_ 상태 업데이트 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:572
+#: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "_상업용_ANTIVIRUS_ 상태 업데이트 전송 실패: %s"
@@ -4019,64 +4035,64 @@ msgstr "리부팅 상태 확인 실패: %s"
 msgid "Failed to send reboot status update: %s"
 msgstr "재부팅 상태 업데이트 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:82
+#: src/sysmanage_agent/operations/update_operations.py:83
 #, python-format
 msgid "Failed to check updates: %s"
 msgstr "업데이트 확인 실패: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:107
+#: src/sysmanage_agent/operations/update_operations.py:108
 msgid "No packages specified for update"
 msgstr "업데이트할 패키지가 지정되지 않음"
 
-#: src/sysmanage_agent/operations/update_operations.py:120
+#: src/sysmanage_agent/operations/update_operations.py:121
 msgid "Updates started in background"
 msgstr "백그라운드에서 업데이트가 시작되었습니다"
 
-#: src/sysmanage_agent/operations/update_operations.py:124
+#: src/sysmanage_agent/operations/update_operations.py:125
 #, python-format
 msgid "Failed to start updates: %s"
 msgstr "_업데이트_ 시작 실패: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:212
+#: src/sysmanage_agent/operations/update_operations.py:213
 #, python-format
 msgid "No package manager specified for %s"
 msgstr "패키지 매니저를 지정하지 않은 %s"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/operations/update_operations.py:244
+#: src/sysmanage_agent/operations/update_operations.py:245
 #, python-format
 msgid "Could not determine package manager for %s"
 msgstr "%s에 대한 패키지 관리자를 확인할 수 없음"
 
-#: src/sysmanage_agent/operations/update_operations.py:269
-#: src/sysmanage_agent/operations/update_operations.py:273
+#: src/sysmanage_agent/operations/update_operations.py:270
+#: src/sysmanage_agent/operations/update_operations.py:274
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "업데이트 후 에이전트 업그레이드에 실패했습니다: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:286
+#: src/sysmanage_agent/operations/update_operations.py:287
 msgid "Failed to send update results, will retry..."
 msgstr "업데이트 결과 전송에 실패했습니다. 다시 시도합니다..."
 
-#: src/sysmanage_agent/operations/update_operations.py:296
+#: src/sysmanage_agent/operations/update_operations.py:297
 #, python-format
 msgid "Failed to send update results after %d attempts"
 msgstr "%d번의 시도 후 업데이트 결과 전송 실패"
 
-#: src/sysmanage_agent/operations/update_operations.py:324
+#: src/sysmanage_agent/operations/update_operations.py:325
 msgid "Could not send fresh update list - not connected"
 msgstr "최신 업데이트 목록을 보낼 수 없음 - 연결되지 않음"
 
-#: src/sysmanage_agent/operations/update_operations.py:378
+#: src/sysmanage_agent/operations/update_operations.py:382
 msgid "No valid packages found for update"
 msgstr "업데이트할 유효한 패키지를 찾을 수 없습니다"
 
-#: src/sysmanage_agent/operations/update_operations.py:404
+#: src/sysmanage_agent/operations/update_operations.py:411
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "배치 후 업데이트 스캔 실패: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:410
+#: src/sysmanage_agent/operations/update_operations.py:417
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "배경 업데이트 프로세스 실패: %s"
@@ -4209,50 +4225,50 @@ msgstr "Windows 저장소 %s 추가에 실패했습니다: %s"
 msgid "Error adding Windows repository: %s"
 msgstr "Windows 저장소 추가 오류: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:47
+#: src/sysmanage_agent/registration/client_registration.py:48
 msgid "⚠️  WARNING: aiohttp not available, registration will be skipped"
 msgstr "⚠️  경고: aiohttp 사용 불가, 등록이 건너뜀"
 
-#: src/sysmanage_agent/registration/client_registration.py:327
+#: src/sysmanage_agent/registration/client_registration.py:328
 msgid "aiohttp not available, skipping registration"
 msgstr "aiohttp가 사용 가능하지 않아 등록을 건너뜁니다"
 
-#: src/sysmanage_agent/registration/client_registration.py:406
-#, python-format
-msgid "Registration failed with status %s: %s"
-msgstr "등록이 상태 코드 %s: %s로 실패했습니다"
-
-#: src/sysmanage_agent/registration/client_registration.py:415
+#: src/sysmanage_agent/registration/client_registration.py:374
 #, python-format
 msgid "Error during registration: %s"
 msgstr " 등록 중 오류: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:452
+#: src/sysmanage_agent/registration/client_registration.py:426
+#, python-format
+msgid "Registration failed with status %s: %s"
+msgstr "등록이 상태 코드 %s: %s로 실패했습니다"
+
+#: src/sysmanage_agent/registration/client_registration.py:466
 #, python-format
 msgid "Failed to register after %s attempts"
 msgstr "%s 시도 후 등록 실패"
 
-#: src/sysmanage_agent/registration/client_registration.py:458
+#: src/sysmanage_agent/registration/client_registration.py:472
 #, python-format
 msgid "Registration failed, retrying in %s seconds..."
 msgstr "등록에 실패했습니다. %s초 후 다시 시도합니다..."
 
-#: src/sysmanage_agent/registration/client_registration.py:515
+#: src/sysmanage_agent/registration/client_registration.py:529
 #, python-format
 msgid "Error loading stored auth data: %s"
 msgstr "저장된 인증 데이터 로드 오류: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:545
+#: src/sysmanage_agent/registration/client_registration.py:559
 #, python-format
 msgid "Error storing auth data: %s"
 msgstr "인증 데이터 저장 오류: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:560
+#: src/sysmanage_agent/registration/client_registration.py:574
 #, python-format
 msgid "Error getting stored host_id: %s"
 msgstr " 저장된 host_id 가져오기 중 오류: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:577
+#: src/sysmanage_agent/registration/client_registration.py:591
 #, python-format
 msgid "Error retrieving stored approval data: %s"
 msgstr "저장된 승인 데이터 가져오기 오류: %s"

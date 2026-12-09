@@ -4318,6 +4318,8 @@ jobs:
 
       - name: Create source tarball for snap
         run: |
+          # Generated, not in the repository; the snap installs from it.
+          python3 scripts/update-requirements-prod.py
           echo "Creating clean source tarball..."
           tar czf installer/ubuntu-snap-strict/sysmanage-agent-src.tar.gz \
             --exclude='.venv' \

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-03 10:36-0500\n"
+"POT-Creation-Date: 2026-12-09 11:59-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -60,7 +60,7 @@ msgstr "訊息 %s 在 %d 次嘗試後永久失敗：%s"
 msgid "Failed to deserialize message %s: %s"
 msgstr "反序列化訊息 %s 失敗：%s"
 
-#: src/database/queue_manager.py:632
+#: src/database/queue_manager.py:639
 #, python-format
 msgid "Message %s (type: %s) exceeded max retries, marked as failed"
 msgstr "訊息 %s (類型: %s) 超過最大重試次數，標記為失敗"
@@ -121,35 +121,35 @@ msgstr "無法刪除檔案：%s"
 msgid "Restart the agent; it pins the server again on its next connection."
 msgstr "請重新啟動代理；它會在下次連線時重新固定伺服器。"
 
-#: src/security/server_identity.py:99
+#: src/security/server_identity.py:104
 #, python-format
 msgid "The server identity request failed: HTTP %s"
 msgstr "伺服器身分請求失敗：HTTP %s"
 
-#: src/security/server_identity.py:105 src/security/server_pinning.py:45
+#: src/security/server_identity.py:110 src/security/server_pinning.py:45
 msgid "The server identity response is incomplete"
 msgstr "伺服器身分回應不完整"
 
-#: src/security/server_identity.py:128
+#: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
 msgstr "伺服器尚無法聲明其 TLS 身分；將重試固定"
 
-#: src/security/server_identity.py:133
+#: src/security/server_identity.py:139
 #, python-format
 msgid "Could not pin this server's identity: %s. Pinning will be retried."
 msgstr "無法固定此伺服器的身分：%s。將重試固定。"
 
-#: src/security/server_identity.py:138
+#: src/security/server_identity.py:144
 msgid "Pinned this server's identity; its TLS certificate is now checked"
 msgstr "已固定此伺服器的身分；現在會檢查其 TLS 憑證"
 
-#: src/security/server_identity.py:154
+#: src/security/server_identity.py:163
 msgid ""
 "The server's TLS certificate changed, but the server cannot state its TLS "
 "identity right now; keeping the current pins and trying again later"
 msgstr "伺服器的 TLS 憑證已變更，但伺服器目前無法聲明其 TLS 身分；保留目前的固定資訊，稍後重試"
 
-#: src/security/server_identity.py:163
+#: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
@@ -161,13 +161,13 @@ msgstr ""
 "憑證已變更，且無法驗證此變更（%s）。可能的原因是代理伺服器或另一台伺服器出示了不同的憑證。如果此伺服器確實已被更換，請刻意重新固定：刪除 %s "
 "或執行代理的重設指令，然後重新啟動代理。"
 
-#: src/security/server_identity.py:176
+#: src/security/server_identity.py:185
 msgid ""
 "The server's TLS certificate changed; the new one is signed by this server's"
 " identity and is now trusted"
 msgstr "伺服器的 TLS 憑證已變更；新憑證由此伺服器的身分簽署，現已受信任"
 
-#: src/security/server_identity.py:204
+#: src/security/server_identity.py:213
 #, python-format
 msgid "Could not re-pin this server's identity: %s"
 msgstr "無法重新固定此伺服器的身分：%s"
@@ -219,6 +219,22 @@ msgid ""
 "lists"
 msgstr "此連線上的憑證不在伺服器簽署聲明所列的憑證中"
 
+#: src/security/server_pinning.py:312
+msgid ""
+"The server identity statement has no post-quantum signature, but this agent "
+"pinned the server's post-quantum key"
+msgstr "伺服器身份聲明沒有後量子簽名，但此代理程式已固定伺服器的後量子密鑰"
+
+#: src/security/server_pinning.py:325
+msgid ""
+"The server identity statement is signed by a post-quantum key this agent has"
+" not pinned"
+msgstr "伺服器身份聲明由一個後量子密鑰簽署，而此代理程式並未固定該密鑰"
+
+#: src/security/server_pinning.py:336
+msgid "The server identity statement's post-quantum signature does not verify"
+msgstr "伺服器身份聲明的後量子簽名無法驗證"
+
 #: src/sysmanage_agent/backup/clone.py:110
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
@@ -248,83 +264,83 @@ msgstr "%(where)s 處的備份儲存無法寫入新檔案：%(error)s"
 msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr "%(where)s 處的備份儲存上鎖定無法運作：%(error)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:64
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
 " is empty: it was stopped, or the machine restarted, while it ran"
 msgstr "restate 在寫入結果之前停止（結束代碼 %(code)s），其記錄檔 %(log)s 為空：它在執行時被停止，或者機器重新啟動了"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:72
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:88
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
 "%(unit)s on this host"
 msgstr "restate 在寫入結果之前已停止（結束代碼 %(code)s）；請在此主機上查看 journalctl -u %(unit)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:146
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:169
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
 msgid "restate is not installed on this host."
 msgstr "此主機上未安裝restate。"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:206
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:225
 msgid "That backup job is already running."
 msgstr "該備份作業已在執行中。"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:222
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:241
 msgid "The backup job could not be started."
 msgstr "無法啟動備份作業。"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:374
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:404
 msgid "Could not queue the backup report"
 msgstr "無法將備份報告加入佇列"
 
-#: src/sysmanage_agent/backup/key_files.py:67
+#: src/sysmanage_agent/backup/key_files.py:68
 msgid "The server sent no usable keys"
 msgstr "伺服器未傳送可用的金鑰"
 
-#: src/sysmanage_agent/backup/key_files.py:69
+#: src/sysmanage_agent/backup/key_files.py:70
 msgid "The server sent something that is not a secret key"
 msgstr "伺服器傳送的內容不是私密金鑰"
 
-#: src/sysmanage_agent/backup/key_files.py:77
+#: src/sysmanage_agent/backup/key_files.py:78
 msgid "No tmpfs to stage the key on"
 msgstr "沒有可用於暫存金鑰的 tmpfs"
 
-#: src/sysmanage_agent/backup/key_files.py:118
+#: src/sysmanage_agent/backup/key_files.py:119
 msgid "This host is not approved yet"
 msgstr "此主機尚未獲得核准"
 
-#: src/sysmanage_agent/backup/key_files.py:137
+#: src/sysmanage_agent/backup/key_files.py:138
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "伺服器未發放備份金鑰：HTTP %(status)s，%(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:148
+#: src/sysmanage_agent/backup/key_files.py:149
 msgid "no reason given"
 msgstr "未說明原因"
 
-#: src/sysmanage_agent/backup/key_files.py:169
+#: src/sysmanage_agent/backup/key_files.py:170
 msgid "This operating system has no RAM file system for backup keys"
 msgstr "此作業系統沒有可用於備份金鑰的 RAM 檔案系統"
 
-#: src/sysmanage_agent/backup/key_files.py:189
+#: src/sysmanage_agent/backup/key_files.py:190
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "無法為備份金鑰準備 RAM 檔案系統：%s"
 
-#: src/sysmanage_agent/backup/key_files.py:208
-#: src/sysmanage_agent/backup/key_files.py:233
+#: src/sysmanage_agent/backup/key_files.py:209
+#: src/sysmanage_agent/backup/key_files.py:234
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "無法安裝備份金鑰：%s"
 
-#: src/sysmanage_agent/backup/key_files.py:278
+#: src/sysmanage_agent/backup/key_files.py:279
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "此 restate 無法為快照簽章；請升級 restate。"
 
-#: src/sysmanage_agent/backup/key_files.py:281
+#: src/sysmanage_agent/backup/key_files.py:282
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "此 restate 無法解密加密的存放庫；請升級 restate。"
 
@@ -426,12 +442,12 @@ msgstr "%(dataset)s 未掛載在此主機的 %(path)s 上"
 msgid "restate is not installed on this storage host"
 msgstr "此儲存主機上未安裝 restate"
 
-#: src/sysmanage_agent/backup/storage_actions_mixin.py:301
+#: src/sysmanage_agent/backup/storage_actions_mixin.py:316
 #, python-format
 msgid "Could not prepare backup storage for policy %s: %s"
 msgstr "無法為原則 %s 準備備份儲存：%s"
 
-#: src/sysmanage_agent/backup/storage_actions_mixin.py:347
+#: src/sysmanage_agent/backup/storage_actions_mixin.py:362
 #, python-format
 msgid "The storage audit could not run: %s"
 msgstr "無法執行儲存稽核：%s"
@@ -443,14 +459,14 @@ msgid ""
 "this storage host. Create it, then prepare again."
 msgstr "此儲存主機上不存在備份服務帳戶 %(account)s（使用者與群組）。請建立它，然後重新準備。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:167
+#: src/sysmanage_agent/backup/storage_prepare.py:194
 #, python-format
 msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
 "Run the agent as root, or move the directory aside, then prepare again."
 msgstr "代理程式無法讀取 %(path)s，因此無法判斷其中是否有備份。請以 root 身分執行代理程式，或將該目錄移到別處，然後重新準備。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:178
+#: src/sysmanage_agent/backup/storage_prepare.py:205
 #, python-format
 msgid ""
 "%(path)s already holds files but is not its own ZFS dataset, and preparing "
@@ -461,7 +477,7 @@ msgstr ""
 "%(path)s 中已有檔案，但它不是獨立的 ZFS 資料集，而準備作業從不移動備份。請 1) 將其重新命名（例如改為 "
 "%(path)s.old），重新準備，再以 root 身分將其內容複製到新資料集中；或 2) 若不再需要這些備份，則將其刪除。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:186
+#: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
 msgid ""
 "%(path)s already holds files but is not its own btrfs subvolume, and "
@@ -472,25 +488,25 @@ msgstr ""
 "%(path)s 中已有檔案，但它不是獨立的 btrfs 子磁碟區，而準備作業從不移動備份。請 1) 將其重新命名（例如改為 "
 "%(path)s.old），重新準備，再以 root 身分將其內容複製到新子磁碟區中；或 2) 若不再需要這些備份，則將其刪除。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:212
+#: src/sysmanage_agent/backup/storage_prepare.py:239
 msgid ""
 "FreeBSD exports whole filesystems, so each host's repository needs its own "
 "ZFS dataset. Put the storage path on ZFS, then prepare again."
 msgstr "FreeBSD 匯出的是整個檔案系統，因此每台主機的存放庫都需要獨立的 ZFS 資料集。請將儲存路徑放在 ZFS 上，然後重新準備。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:266
+#: src/sysmanage_agent/backup/storage_prepare.py:293
 msgid ""
 "The server does not know the backed-up host's IP address yet, so its export "
 "cannot be limited to it. Wait for that host to report its network details, "
 "then prepare again."
 msgstr "伺服器尚不知道受備份主機的 IP 位址，因此無法將其匯出限制為該位址。請等待該主機回報其網路資訊，然後重新準備。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:277
+#: src/sysmanage_agent/backup/storage_prepare.py:304
 #, python-format
 msgid "Preparing storage is not supported on %(system)s."
 msgstr "%(system)s 不支援準備儲存。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:367
+#: src/sysmanage_agent/backup/storage_prepare.py:394
 #, python-format
 msgid ""
 "The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
@@ -500,7 +516,7 @@ msgstr ""
 "儲存路徑 %(path)s 處未掛載 ZFS 資料集，因此子資料集不會位於存放庫所在位置。請在該處建立一個掛載的資料集（zfs create -o "
 "mountpoint=%(path)s POOL/NAME），然後重新準備。"
 
-#: src/sysmanage_agent/backup/storage_prepare.py:400
+#: src/sysmanage_agent/backup/storage_prepare.py:427
 #, python-format
 msgid ""
 "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
@@ -541,13 +557,13 @@ msgstr "此儲存主機從未為該策略保存過這個存儲庫。"
 msgid "%s does not hold a restate repository; it was left alone."
 msgstr "%s 不包含 restate 存儲庫；已保持原樣。"
 
-#: src/sysmanage_agent/backup/transfer.py:105
+#: src/sysmanage_agent/backup/transfer.py:113
 msgid ""
 "This storage host's restate-proxy cannot grant one restore of one snapshot; "
 "upgrade restate to 3.5.0.3 or later."
 msgstr "此儲存主機的 restate-proxy 無法授予對單一快照的單次還原；請將 restate 升級至 3.5.0.3 或更新版本。"
 
-#: src/sysmanage_agent/backup/transfer.py:152
+#: src/sysmanage_agent/backup/transfer.py:160
 msgid ""
 "This restate cannot restore another host's snapshot through restate-proxy as"
 " a copy of this host; upgrade restate to 3.5.0.2 or later."
@@ -740,22 +756,22 @@ msgstr "軟體清單不支援的平台：%s"
 msgid "Failed to collect hardware information: %s"
 msgstr "收集軟體清單失敗：%s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:147
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:150
 #, python-format
 msgid "Failed to get BSD CPU info: %s"
 msgstr "無法取得BSD CPU資訊：%s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:174
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:177
 #, python-format
 msgid "Failed to get BSD memory info: %s"
 msgstr "無法取得BSD記憶體資訊：%s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:269
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:272
 #, python-format
 msgid "Failed to get BSD storage info: %s"
 msgstr "無法取得BSD儲存裝置資訊：%s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:621
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:623
 #, python-format
 msgid "Failed to get BSD network info: %s"
 msgstr "無法取得 BSD 網路資訊：%s"
@@ -1408,17 +1424,17 @@ msgstr "收集 winget 套件失敗：%s"
 msgid "Failed to apply %s updates: %s"
 msgstr "套用 %s 更新失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection.py:85
+#: src/sysmanage_agent/collection/update_detection.py:86
 #, python-format
 msgid "Unsupported platform for update detection: %s"
 msgstr "更新檢測不支援的平台：%s"
 
-#: src/sysmanage_agent/collection/update_detection.py:156
+#: src/sysmanage_agent/collection/update_detection.py:160
 #, python-format
 msgid "Failed to detect available updates: %s"
 msgstr "無法檢測可用更新：%s"
 
-#: src/sysmanage_agent/collection/update_detection.py:207
+#: src/sysmanage_agent/collection/update_detection.py:211
 #: src/sysmanage_agent/operations/package_installation_helpers.py:261
 #: src/sysmanage_agent/operations/package_operations.py:253
 #, python-format
@@ -1511,13 +1527,13 @@ msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch 超時，超過 10 分鐘"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:874
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:658
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:676
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "不支援的套件管理器: %s"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:930
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:716
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:734
 #, python-format
 msgid "Failed to apply updates: %s"
 msgstr "無法應用更新：%s"
@@ -1614,51 +1630,51 @@ msgstr "pkgin 升級失敗 (代碼 %d)：%s"
 msgid "Failed to detect pkgin updates: %s"
 msgstr "無法檢測 pkgin 更新：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:69
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:74
 #, python-format
 msgid "Package '%s' update timed out after %d seconds. Partial output: %s"
 msgstr "套件 '%s' 更新在 %d 秒後逾時。部分輸出：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:133
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:239
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:138
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:244
 #, python-format
 msgid "Failed to update package '%s': %s"
 msgstr "更新套件 '%s' 失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:186
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:253
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:191
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:258
 #, python-format
 msgid "Exception updating package '%s': %s"
 msgstr "更新套件 '%s' 時發生異常：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:381
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:399
 msgid "Windows Update installation failed"
 msgstr "Windows Update 安裝失敗"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:383
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:401
 #, python-format
 msgid "Failed to install Windows Update '%s': %s"
 msgstr "安裝 Windows Update '%s' 失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:434
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:452
 #, python-format
 msgid "Windows Update '%s' timed out after 30 minutes"
 msgstr "Windows Update '%s' 在 30 分鐘後逾時"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:440
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:458
 msgid "Installation timed out after 30 minutes"
 msgstr "安裝超時，超過 30 分鐘"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:445
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:463
 #, python-format
 msgid "Exception installing Windows Update '%s': %s"
 msgstr "安裝 Windows 更新 '%s' 時發生異常：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:498
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:516
 msgid "Windows upgrade failed"
 msgstr "Windows 升級失敗"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:513
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:531
 msgid "Windows upgrade timed out after 2 hours"
 msgstr "Windows 升級在 2 小時後超時"
 
@@ -2216,53 +2232,53 @@ msgstr "輪詢失敗（%s）；將在 %d 秒後重試"
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr "重新測試此網路是否現在允許 WebSocket 連接"
 
-#: src/sysmanage_agent/communication/message_handler.py:237
+#: src/sysmanage_agent/communication/message_handler.py:248
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr "將消息加入佇列失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:275
+#: src/sysmanage_agent/communication/message_handler.py:286
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr "將命令確認消息加入佇列失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:283
+#: src/sysmanage_agent/communication/message_handler.py:294
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr "將 %s 的命令確認放入隊列時發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:322
+#: src/sysmanage_agent/communication/message_handler.py:333
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr "伺服器錯誤 [%s]：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:375
+#: src/sysmanage_agent/communication/message_handler.py:386
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr "無法解析消息時間戳以檢查過期：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:428
-#: src/sysmanage_agent/communication/message_handler.py:799
+#: src/sysmanage_agent/communication/message_handler.py:439
+#: src/sysmanage_agent/communication/message_handler.py:810
 msgid ""
 "Host registration is pending approval. Will continue periodic attempts."
 msgstr "主機註冊正在等待批准。將繼續定期嘗試。"
 
-#: src/sysmanage_agent/communication/message_handler.py:439
+#: src/sysmanage_agent/communication/message_handler.py:450
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr "伺服器報告消息中缺少主機名。這是一個錯誤。"
 
-#: src/sysmanage_agent/communication/message_handler.py:442
+#: src/sysmanage_agent/communication/message_handler.py:453
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr "伺服器無法將消息加入隊列：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:463
+#: src/sysmanage_agent/communication/message_handler.py:474
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
 msgstr "此主機的註冊遭到拒絕；將在 %d 秒後再次詢問伺服器。"
 
-#: src/sysmanage_agent/communication/message_handler.py:501
+#: src/sysmanage_agent/communication/message_handler.py:512
 #, python-format
 msgid ""
 "Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
@@ -2272,149 +2288,149 @@ msgstr ""
 "伺服器報告主機未註冊 (第 %(n)d/%(limit)d 次警告) -- 重新連接而不丟棄 "
 "host_id，以便伺服器可以從其租戶索引中重新解析此主機；如果問題持續將重新註冊。"
 
-#: src/sysmanage_agent/communication/message_handler.py:514
+#: src/sysmanage_agent/communication/message_handler.py:525
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
 "genuinely gone; clearing stored host_id and re-registering."
 msgstr "主機未註冊狀態持續 (%(n)d 次警告) -- 視為該主機確實已離線；清除存儲的 host_id 並重新註冊。"
 
-#: src/sysmanage_agent/communication/message_handler.py:525
+#: src/sysmanage_agent/communication/message_handler.py:536
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr "清除存儲的 host_id 時出錯：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:581
+#: src/sysmanage_agent/communication/message_handler.py:592
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr "廣播 %s：存貨刷新失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:591
+#: src/sysmanage_agent/communication/message_handler.py:602
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr "廣播 %s：未知操作 '%s' -- 忽略"
 
-#: src/sysmanage_agent/communication/message_handler.py:694
+#: src/sysmanage_agent/communication/message_handler.py:705
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr "收到無效的 JSON： %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:696
+#: src/sysmanage_agent/communication/message_handler.py:707
 #, python-format
 msgid "Error processing message: %s"
 msgstr "處理消息時發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:709
+#: src/sysmanage_agent/communication/message_handler.py:720
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: 訊息接收器錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:727
+#: src/sysmanage_agent/communication/message_handler.py:738
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
 msgstr "消息接收器：WebSocket 由於並發斷開而清除；退出接收循環以允許重新連接"
 
-#: src/sysmanage_agent/communication/message_handler.py:762
+#: src/sysmanage_agent/communication/message_handler.py:773
 #, python-format
 msgid "Unknown message type: %s"
 msgstr "未知消息類型：%s"
 
-#: src/sysmanage_agent/communication/message_handler.py:886
+#: src/sysmanage_agent/communication/message_handler.py:897
 msgid "Heartbeat failed, connection may be lost"
 msgstr "心跳失敗，連接可能已斷開"
 
-#: src/sysmanage_agent/communication/message_handler.py:895
+#: src/sysmanage_agent/communication/message_handler.py:906
 #, python-format
 msgid "Message sender error: %s"
 msgstr "訊息發送者錯誤: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:911
+#: src/sysmanage_agent/communication/message_handler.py:922
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr "關閉消息處理程序時出錯：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:169
+#: src/sysmanage_agent/communication/message_handler_queue.py:199
 #, python-format
 msgid "Failed to create task from queue_outbound_message: %s"
 msgstr "從 queue_outbound_message 建立任務失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:235
+#: src/sysmanage_agent/communication/message_handler_queue.py:267
 #, python-format
 msgid "Error in inbound queue processor: %s"
 msgstr "進口隊列處理器中發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:304
+#: src/sysmanage_agent/communication/message_handler_queue.py:342
 #, python-format
 msgid "Error in express queue processor: %s"
 msgstr "快速佇列處理器發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:313
+#: src/sysmanage_agent/communication/message_handler_queue.py:351
 #, python-format
 msgid "Could not mark inbound message %s as processing"
 msgstr "無法標記進站訊息 %s 為處理中"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:347
+#: src/sysmanage_agent/communication/message_handler_queue.py:385
 #, python-format
 msgid "Error processing inbound message %s: %s"
 msgstr "處理進來的消息 %s 時發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:401
+#: src/sysmanage_agent/communication/message_handler_queue.py:439
 msgid "Cannot send message: not connected to server"
 msgstr "無法傳送訊息：未連線至伺服器"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:414
+#: src/sysmanage_agent/communication/message_handler_queue.py:452
 #, python-format
 msgid "Failed to send message directly: %s"
 msgstr "直接傳送消息失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:446
+#: src/sysmanage_agent/communication/message_handler_queue.py:484
 #, python-format
 msgid "Error in queue processor: %s"
 msgstr "隊列處理器中發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:525
+#: src/sysmanage_agent/communication/message_handler_queue.py:563
 #, python-format
 msgid "Error processing queued message %s: %s"
 msgstr "處理佇列訊息 %s 時發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:543
+#: src/sysmanage_agent/communication/message_handler_queue.py:581
 #, python-format
 msgid "The server did not confirm %d message(s); sending them again"
 msgstr "伺服器未確認 %d 則訊息；正在重新傳送"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:547
-#: src/sysmanage_agent/communication/message_handler_queue.py:586
+#: src/sysmanage_agent/communication/message_handler_queue.py:585
+#: src/sysmanage_agent/communication/message_handler_queue.py:624
 #, python-format
 msgid "Error requeuing unconfirmed messages: %s"
 msgstr "將未確認的訊息重新加入佇列時發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:556
+#: src/sysmanage_agent/communication/message_handler_queue.py:594
 #, python-format
 msgid "The server refused message %s; it will not be sent again"
 msgstr "伺服器拒絕了訊息 %s；不會再次傳送"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:608
+#: src/sysmanage_agent/communication/message_handler_queue.py:648
 #, python-format
 msgid "Error recovering stuck messages: %s"
 msgstr "恢復卡住的消息時發生錯誤：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:639
+#: src/sysmanage_agent/communication/message_handler_queue.py:679
 #, python-format
 msgid "Failed to create outbound queue processing task: %s"
 msgstr "建立出站佇列處理任務失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:657
+#: src/sysmanage_agent/communication/message_handler_queue.py:697
 #, python-format
 msgid "Failed to create express queue processing task: %s"
 msgstr "建立快速佇列處理任務失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:676
+#: src/sysmanage_agent/communication/message_handler_queue.py:716
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
 msgstr "建立進階佇列處理任務失敗：%s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:767
+#: src/sysmanage_agent/communication/message_handler_queue.py:807
 #, python-format
 msgid "Error pruning completed queue messages: %s"
 msgstr "錯誤修剪已完成的隊列消息：%s"
@@ -3006,21 +3022,21 @@ msgstr "空的 wait_condition 命令"
 msgid "Failed to send progress message: %s"
 msgstr "傳送進度消息失敗：%s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:144
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:152
 #: src/sysmanage_agent/operations/script_operations.py:69
 msgid "Refused a script that was not approved"
 msgstr "已拒絕未經批准的腳本"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:381
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:391
 msgid "no argv"
 msgstr "無 argv"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:424
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:434
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr "FileNotFoundError：%s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:596
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:606
 msgid "timeout"
 msgstr "逾時"
 
@@ -3286,31 +3302,30 @@ msgstr "無法保存 IP 轉發設置：%s"
 msgid "UFW rule failed: %s - %s"
 msgstr "UFW 規則失敗：%s - %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:81
-msgid "The scan request has no run id."
-msgstr "掃描請求中沒有執行 ID。"
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:86
-#: src/sysmanage_agent/operations/malware_scan_operations.py:142
-msgid "A malware scan is already running on this host."
-msgstr "此主機上已有惡意軟體掃描正在執行。"
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:119
-msgid "The malware scan did not finish in time."
-msgstr "惡意軟體掃描未能及時完成。"
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:121
-#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+#: src/sysmanage_agent/operations/malware_scan_operations.py:63
 #, python-format
 msgid "Malware scan failed: %s"
 msgstr "惡意軟體掃描失敗：%s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:229
+#: src/sysmanage_agent/operations/malware_scan_operations.py:83
+msgid "The scan request has no run id."
+msgstr "掃描請求中沒有執行 ID。"
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:88
+#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+msgid "A malware scan is already running on this host."
+msgstr "此主機上已有惡意軟體掃描正在執行。"
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:156
+msgid "The malware scan did not finish in time."
+msgstr "惡意軟體掃描未能及時完成。"
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:266
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "隔離 %s 遭拒絕：%s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:243
+#: src/sysmanage_agent/operations/malware_scan_operations.py:280
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "還原 %s 遭拒絕：%s"
@@ -3788,99 +3803,99 @@ msgstr "收集/傳送防毒軟體狀態失敗：%s"
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "收集/傳送 Graylog 狀態失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:219
+#: src/sysmanage_agent/operations/system_control.py:230
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "更新系統失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:227
+#: src/sysmanage_agent/operations/system_control.py:238
 msgid "No service name specified"
 msgstr "未指定服務名稱"
 
-#: src/sysmanage_agent/operations/system_control.py:236
+#: src/sysmanage_agent/operations/system_control.py:247
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "重新啟動服務 %s 失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:279
+#: src/sysmanage_agent/operations/system_control.py:290
 msgid "System reboot scheduled in 1 minute"
 msgstr "系統將在 1 分鐘後重新啟動"
 
-#: src/sysmanage_agent/operations/system_control.py:283
+#: src/sysmanage_agent/operations/system_control.py:294
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "重新啟動系統失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:303
+#: src/sysmanage_agent/operations/system_control.py:314
 msgid "System shutdown scheduled in 1 minute"
 msgstr "系統將在 1 分鐘後關閉"
 
-#: src/sysmanage_agent/operations/system_control.py:307
+#: src/sysmanage_agent/operations/system_control.py:318
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "關閉系統失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:340
+#: src/sysmanage_agent/operations/system_control.py:351
 msgid "dnf-system-upgrade requires a target version"
 msgstr "dnf-system-upgrade 需要指定目標版本"
 
-#: src/sysmanage_agent/operations/system_control.py:353
+#: src/sysmanage_agent/operations/system_control.py:364
 msgid "freebsd-update requires a target version"
 msgstr "freebsd-update 需要指定目標版本"
 
-#: src/sysmanage_agent/operations/system_control.py:364
+#: src/sysmanage_agent/operations/system_control.py:375
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "未知的版本升級方法：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:387
+#: src/sysmanage_agent/operations/system_control.py:398
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "更新代理失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:432
+#: src/sysmanage_agent/operations/system_control.py:443
 msgid "The agent restarts now; Flatpak updates it before it starts again"
 msgstr "代理現在重新啟動；Flatpak在它再次啟動前更新它"
 
-#: src/sysmanage_agent/operations/system_control.py:446
+#: src/sysmanage_agent/operations/system_control.py:457
 msgid "Cannot detect Linux distribution"
 msgstr "無法偵測 Linux 發行版"
 
-#: src/sysmanage_agent/operations/system_control.py:468
+#: src/sysmanage_agent/operations/system_control.py:481
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "不支援的 Linux 發行版：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:478
+#: src/sysmanage_agent/operations/system_control.py:491
 msgid "Agent updated successfully"
 msgstr "代理更新成功"
 
-#: src/sysmanage_agent/operations/system_control.py:496
+#: src/sysmanage_agent/operations/system_control.py:509
 msgid "This agent runs from a source checkout; update it there"
 msgstr "此代理從原始碼簽出目錄執行；請在那裡更新它"
 
-#: src/sysmanage_agent/operations/system_control.py:511
-#: src/sysmanage_agent/operations/system_control.py:512
+#: src/sysmanage_agent/operations/system_control.py:524
+#: src/sysmanage_agent/operations/system_control.py:525
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "代理升級失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:516
+#: src/sysmanage_agent/operations/system_control.py:529
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "代理已經是最新版本（%s）"
 
-#: src/sysmanage_agent/operations/system_control.py:523
+#: src/sysmanage_agent/operations/system_control.py:536
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "已開始將代理升級至 %s；安裝完成後代理會重新啟動"
 
-#: src/sysmanage_agent/operations/system_control.py:550
+#: src/sysmanage_agent/operations/system_control.py:563
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "傳送防毒狀態更新失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:572
+#: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "傳送商業防毒狀態更新失敗：%s"
@@ -3986,64 +4001,64 @@ msgstr "無法檢查重新啟動狀態：%s"
 msgid "Failed to send reboot status update: %s"
 msgstr "傳送重啟狀態更新失敗：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:82
+#: src/sysmanage_agent/operations/update_operations.py:83
 #, python-format
 msgid "Failed to check updates: %s"
 msgstr "無法檢查更新：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:107
+#: src/sysmanage_agent/operations/update_operations.py:108
 msgid "No packages specified for update"
 msgstr "未指定要更新的套件"
 
-#: src/sysmanage_agent/operations/update_operations.py:120
+#: src/sysmanage_agent/operations/update_operations.py:121
 msgid "Updates started in background"
 msgstr "背景開始更新"
 
-#: src/sysmanage_agent/operations/update_operations.py:124
+#: src/sysmanage_agent/operations/update_operations.py:125
 #, python-format
 msgid "Failed to start updates: %s"
 msgstr "啟動更新失敗：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:212
+#: src/sysmanage_agent/operations/update_operations.py:213
 #, python-format
 msgid "No package manager specified for %s"
 msgstr "未為 %s 指定套件管理器"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/operations/update_operations.py:244
+#: src/sysmanage_agent/operations/update_operations.py:245
 #, python-format
 msgid "Could not determine package manager for %s"
 msgstr "無法確定 %s 的套件管理員"
 
-#: src/sysmanage_agent/operations/update_operations.py:269
-#: src/sysmanage_agent/operations/update_operations.py:273
+#: src/sysmanage_agent/operations/update_operations.py:270
+#: src/sysmanage_agent/operations/update_operations.py:274
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "在更新後無法升級代理: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:286
+#: src/sysmanage_agent/operations/update_operations.py:287
 msgid "Failed to send update results, will retry..."
 msgstr "發送更新結果失敗，將重試..."
 
-#: src/sysmanage_agent/operations/update_operations.py:296
+#: src/sysmanage_agent/operations/update_operations.py:297
 #, python-format
 msgid "Failed to send update results after %d attempts"
 msgstr "%d 次嘗試後傳送更新結果失敗"
 
-#: src/sysmanage_agent/operations/update_operations.py:324
+#: src/sysmanage_agent/operations/update_operations.py:325
 msgid "Could not send fresh update list - not connected"
 msgstr "無法傳送新的更新清單 - 未連線"
 
-#: src/sysmanage_agent/operations/update_operations.py:378
+#: src/sysmanage_agent/operations/update_operations.py:382
 msgid "No valid packages found for update"
 msgstr "未找到有效的更新套件"
 
-#: src/sysmanage_agent/operations/update_operations.py:404
+#: src/sysmanage_agent/operations/update_operations.py:411
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "批次後重新掃描更新失敗：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:410
+#: src/sysmanage_agent/operations/update_operations.py:417
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "背景更新過程失敗：%s"
@@ -4176,50 +4191,50 @@ msgstr "無法添加 Windows 存儲庫 %s： %s"
 msgid "Error adding Windows repository: %s"
 msgstr "添加 Windows 存放庫時出錯：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:47
+#: src/sysmanage_agent/registration/client_registration.py:48
 msgid "⚠️  WARNING: aiohttp not available, registration will be skipped"
 msgstr "⚠️  警告：aiohttp 不可用，將跳過註冊"
 
-#: src/sysmanage_agent/registration/client_registration.py:327
+#: src/sysmanage_agent/registration/client_registration.py:328
 msgid "aiohttp not available, skipping registration"
 msgstr "aiohttp 不可用，跳過註冊"
 
-#: src/sysmanage_agent/registration/client_registration.py:406
-#, python-format
-msgid "Registration failed with status %s: %s"
-msgstr "註冊失敗，狀態為 %s：%s"
-
-#: src/sysmanage_agent/registration/client_registration.py:415
+#: src/sysmanage_agent/registration/client_registration.py:374
 #, python-format
 msgid "Error during registration: %s"
 msgstr "註冊期間發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:452
+#: src/sysmanage_agent/registration/client_registration.py:426
+#, python-format
+msgid "Registration failed with status %s: %s"
+msgstr "註冊失敗，狀態為 %s：%s"
+
+#: src/sysmanage_agent/registration/client_registration.py:466
 #, python-format
 msgid "Failed to register after %s attempts"
 msgstr "在 %s 次嘗試後註冊失敗"
 
-#: src/sysmanage_agent/registration/client_registration.py:458
+#: src/sysmanage_agent/registration/client_registration.py:472
 #, python-format
 msgid "Registration failed, retrying in %s seconds..."
 msgstr "註冊失敗，%s 秒後重試..."
 
-#: src/sysmanage_agent/registration/client_registration.py:515
+#: src/sysmanage_agent/registration/client_registration.py:529
 #, python-format
 msgid "Error loading stored auth data: %s"
 msgstr "加載已存儲的認證數據時發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:545
+#: src/sysmanage_agent/registration/client_registration.py:559
 #, python-format
 msgid "Error storing auth data: %s"
 msgstr "存儲認證數據時發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:560
+#: src/sysmanage_agent/registration/client_registration.py:574
 #, python-format
 msgid "Error getting stored host_id: %s"
 msgstr "取得存儲的host_id時發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:577
+#: src/sysmanage_agent/registration/client_registration.py:591
 #, python-format
 msgid "Error retrieving stored approval data: %s"
 msgstr "獲取已存儲的批准數據時發生錯誤：%s"

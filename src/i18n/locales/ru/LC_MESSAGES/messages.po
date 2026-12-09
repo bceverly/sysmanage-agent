@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-03 10:36-0500\n"
+"POT-Creation-Date: 2026-12-09 11:59-0500\n"
 "Language: ru\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -62,7 +62,7 @@ msgstr "Сообщение %s окончательно не удалось по�
 msgid "Failed to deserialize message %s: %s"
 msgstr "Ошибка десериализации сообщения %s: %s"
 
-#: src/database/queue_manager.py:632
+#: src/database/queue_manager.py:639
 #, python-format
 msgid "Message %s (type: %s) exceeded max retries, marked as failed"
 msgstr ""
@@ -127,35 +127,35 @@ msgid "Restart the agent; it pins the server again on its next connection."
 msgstr ""
 "Перезапустите агент; он снова закрепит сервер при следующем подключении."
 
-#: src/security/server_identity.py:99
+#: src/security/server_identity.py:104
 #, python-format
 msgid "The server identity request failed: HTTP %s"
 msgstr "Запрос идентификационных данных сервера не выполнен: HTTP %s"
 
-#: src/security/server_identity.py:105 src/security/server_pinning.py:45
+#: src/security/server_identity.py:110 src/security/server_pinning.py:45
 msgid "The server identity response is incomplete"
 msgstr "Ответ с идентификационными данными сервера неполон"
 
-#: src/security/server_identity.py:128
+#: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
 msgstr ""
 "Сервер пока не может сообщить свои идентификационные данные TLS; закрепление"
 " будет повторено"
 
-#: src/security/server_identity.py:133
+#: src/security/server_identity.py:139
 #, python-format
 msgid "Could not pin this server's identity: %s. Pinning will be retried."
 msgstr ""
 "Не удалось закрепить идентификационные данные этого сервера: %s. Закрепление"
 " будет повторено."
 
-#: src/security/server_identity.py:138
+#: src/security/server_identity.py:144
 msgid "Pinned this server's identity; its TLS certificate is now checked"
 msgstr ""
 "Идентификационные данные этого сервера закреплены; теперь его TLS-сертификат"
 " проверяется"
 
-#: src/security/server_identity.py:154
+#: src/security/server_identity.py:163
 msgid ""
 "The server's TLS certificate changed, but the server cannot state its TLS "
 "identity right now; keeping the current pins and trying again later"
@@ -164,7 +164,7 @@ msgstr ""
 "идентификационные данные TLS; текущие закрепления сохраняются, попытка будет"
 " повторена позже"
 
-#: src/security/server_identity.py:163
+#: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
@@ -178,7 +178,7 @@ msgstr ""
 "намеренно: удалите %s или запустите команду сброса агента, затем "
 "перезапустите агент."
 
-#: src/security/server_identity.py:176
+#: src/security/server_identity.py:185
 msgid ""
 "The server's TLS certificate changed; the new one is signed by this server's"
 " identity and is now trusted"
@@ -186,7 +186,7 @@ msgstr ""
 "TLS-сертификат сервера изменился; новый подписан идентификационными данными "
 "этого сервера и теперь считается доверенным"
 
-#: src/security/server_identity.py:204
+#: src/security/server_identity.py:213
 #, python-format
 msgid "Could not re-pin this server's identity: %s"
 msgstr ""
@@ -247,6 +247,27 @@ msgid ""
 "lists"
 msgstr "Сертификата этого подключения нет в подписанном заявлении сервера"
 
+#: src/security/server_pinning.py:312
+msgid ""
+"The server identity statement has no post-quantum signature, but this agent "
+"pinned the server's post-quantum key"
+msgstr ""
+"Заявление об идентификации сервера не имеет постквантумной подписи, но этот "
+"агент зафиксировал постквантумный ключ сервера."
+
+#: src/security/server_pinning.py:325
+msgid ""
+"The server identity statement is signed by a post-quantum key this agent has"
+" not pinned"
+msgstr ""
+"Заявление об идентификации сервера подписано постквантумным ключом, которым "
+"этот агент не зафиксирован."
+
+#: src/security/server_pinning.py:336
+msgid "The server identity statement's post-quantum signature does not verify"
+msgstr ""
+"Постквантумная подпись заявления об идентификации сервера не подтверждается."
+
 #: src/sysmanage_agent/backup/clone.py:110
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
@@ -284,7 +305,7 @@ msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr ""
 "Блокировки не работают в хранилище резервных копий в %(where)s: %(error)s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:64
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
@@ -293,7 +314,7 @@ msgstr ""
 "restate остановился (код выхода %(code)s), не записав результат, и его "
 "журнал %(log)s пуст: его остановили или машину перезапустили во время работы"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:72
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:88
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
@@ -302,73 +323,73 @@ msgstr ""
 "restate остановился (код выхода %(code)s), не записав результат; см. "
 "journalctl -u %(unit)s на этом хосте"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:146
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:169
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
 msgid "restate is not installed on this host."
 msgstr "restate не установлен на этом хосте."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:206
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:225
 msgid "That backup job is already running."
 msgstr "Это задание резервного копирования уже выполняется."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:222
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:241
 msgid "The backup job could not be started."
 msgstr "Не удалось запустить задание резервного копирования."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:374
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:404
 msgid "Could not queue the backup report"
 msgstr "Не удалось поставить отчет о резервном копировании в очередь"
 
-#: src/sysmanage_agent/backup/key_files.py:67
+#: src/sysmanage_agent/backup/key_files.py:68
 msgid "The server sent no usable keys"
 msgstr "Сервер не прислал пригодных ключей"
 
-#: src/sysmanage_agent/backup/key_files.py:69
+#: src/sysmanage_agent/backup/key_files.py:70
 msgid "The server sent something that is not a secret key"
 msgstr "Сервер прислал то, что не является секретным ключом"
 
-#: src/sysmanage_agent/backup/key_files.py:77
+#: src/sysmanage_agent/backup/key_files.py:78
 msgid "No tmpfs to stage the key on"
 msgstr "Нет tmpfs для подготовки ключа"
 
-#: src/sysmanage_agent/backup/key_files.py:118
+#: src/sysmanage_agent/backup/key_files.py:119
 msgid "This host is not approved yet"
 msgstr "Этот хост еще не одобрен"
 
-#: src/sysmanage_agent/backup/key_files.py:137
+#: src/sysmanage_agent/backup/key_files.py:138
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr ""
 "Сервер не выдал ключ резервного копирования: HTTP %(status)s, %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:148
+#: src/sysmanage_agent/backup/key_files.py:149
 msgid "no reason given"
 msgstr "причина не указана"
 
-#: src/sysmanage_agent/backup/key_files.py:169
+#: src/sysmanage_agent/backup/key_files.py:170
 msgid "This operating system has no RAM file system for backup keys"
 msgstr ""
 "В этой операционной системе нет файловой системы в RAM для ключей резервных "
 "копий"
 
-#: src/sysmanage_agent/backup/key_files.py:189
+#: src/sysmanage_agent/backup/key_files.py:190
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr ""
 "Не удалось подготовить файловую систему в RAM для ключа резервной копии: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:208
-#: src/sysmanage_agent/backup/key_files.py:233
+#: src/sysmanage_agent/backup/key_files.py:209
+#: src/sysmanage_agent/backup/key_files.py:234
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "Не удалось установить ключ резервного копирования: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:278
+#: src/sysmanage_agent/backup/key_files.py:279
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "Эта версия restate не может подписать снимок; обновите restate."
 
-#: src/sysmanage_agent/backup/key_files.py:281
+#: src/sysmanage_agent/backup/key_files.py:282
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr ""
 "Этот restate не может расшифровать зашифрованный репозиторий; обновите "
@@ -487,12 +508,12 @@ msgstr "%(dataset)s не подключён в %(path)s на этом хосте
 msgid "restate is not installed on this storage host"
 msgstr "restate не установлен на этом хосте хранения"
 
-#: src/sysmanage_agent/backup/storage_actions_mixin.py:301
+#: src/sysmanage_agent/backup/storage_actions_mixin.py:316
 #, python-format
 msgid "Could not prepare backup storage for policy %s: %s"
 msgstr "Не удалось подготовить хранилище резервных копий для политики %s: %s"
 
-#: src/sysmanage_agent/backup/storage_actions_mixin.py:347
+#: src/sysmanage_agent/backup/storage_actions_mixin.py:362
 #, python-format
 msgid "The storage audit could not run: %s"
 msgstr "Не удалось выполнить проверку хранилища: %s"
@@ -506,7 +527,7 @@ msgstr ""
 "Служебной учетной записи резервного копирования %(account)s (пользователя и "
 "группы) нет на этом хосте хранения. Создайте ее и повторите подготовку."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:167
+#: src/sysmanage_agent/backup/storage_prepare.py:194
 #, python-format
 msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
@@ -516,7 +537,7 @@ msgstr ""
 " резервные копии. Запустите агент от root или переместите каталог в другое "
 "место, затем повторите подготовку."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:178
+#: src/sysmanage_agent/backup/storage_prepare.py:205
 #, python-format
 msgid ""
 "%(path)s already holds files but is not its own ZFS dataset, and preparing "
@@ -530,7 +551,7 @@ msgstr ""
 " в новый набор данных от root; либо 2) удалите его, если эти резервные копии"
 " больше не нужны."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:186
+#: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
 msgid ""
 "%(path)s already holds files but is not its own btrfs subvolume, and "
@@ -544,7 +565,7 @@ msgstr ""
 " в новый подтом от root; либо 2) удалите его, если эти резервные копии "
 "больше не нужны."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:212
+#: src/sysmanage_agent/backup/storage_prepare.py:239
 msgid ""
 "FreeBSD exports whole filesystems, so each host's repository needs its own "
 "ZFS dataset. Put the storage path on ZFS, then prepare again."
@@ -553,7 +574,7 @@ msgstr ""
 "хоста нужен собственный набор данных ZFS. Разместите путь хранения на ZFS, "
 "затем повторите подготовку."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:266
+#: src/sysmanage_agent/backup/storage_prepare.py:293
 msgid ""
 "The server does not know the backed-up host's IP address yet, so its export "
 "cannot be limited to it. Wait for that host to report its network details, "
@@ -563,12 +584,12 @@ msgstr ""
 "нельзя ограничить этим адресом. Дождитесь, пока этот хост сообщит свои "
 "сетевые данные, затем повторите подготовку."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:277
+#: src/sysmanage_agent/backup/storage_prepare.py:304
 #, python-format
 msgid "Preparing storage is not supported on %(system)s."
 msgstr "Подготовка хранилища не поддерживается в %(system)s."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:367
+#: src/sysmanage_agent/backup/storage_prepare.py:394
 #, python-format
 msgid ""
 "The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
@@ -580,7 +601,7 @@ msgstr ""
 "смонтированный там (zfs create -o mountpoint=%(path)s POOL/NAME), затем "
 "повторите подготовку."
 
-#: src/sysmanage_agent/backup/storage_prepare.py:400
+#: src/sysmanage_agent/backup/storage_prepare.py:427
 #, python-format
 msgid ""
 "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
@@ -626,7 +647,7 @@ msgid "%s does not hold a restate repository; it was left alone."
 msgstr ""
 "%s не содержит репозитория для restate; он был оставлен без изменений."
 
-#: src/sysmanage_agent/backup/transfer.py:105
+#: src/sysmanage_agent/backup/transfer.py:113
 msgid ""
 "This storage host's restate-proxy cannot grant one restore of one snapshot; "
 "upgrade restate to 3.5.0.3 or later."
@@ -634,7 +655,7 @@ msgstr ""
 "restate-proxy этого хоста хранения не может разрешить одно восстановление "
 "одного снимка; обновите restate до версии 3.5.0.3 или новее."
 
-#: src/sysmanage_agent/backup/transfer.py:152
+#: src/sysmanage_agent/backup/transfer.py:160
 msgid ""
 "This restate cannot restore another host's snapshot through restate-proxy as"
 " a copy of this host; upgrade restate to 3.5.0.2 or later."
@@ -834,22 +855,22 @@ msgstr "Неподдерживаемая платформа для инвент�
 msgid "Failed to collect hardware information: %s"
 msgstr "Не удалось собрать инвентарь ПО: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:147
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:150
 #, python-format
 msgid "Failed to get BSD CPU info: %s"
 msgstr "Не удалось получить информацию о процессоре BSD: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:174
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:177
 #, python-format
 msgid "Failed to get BSD memory info: %s"
 msgstr "Не удалось получить информацию о оперативной памяти BSD: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:269
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:272
 #, python-format
 msgid "Failed to get BSD storage info: %s"
 msgstr "Не удалось получить информацию о хранилище BSD: %s"
 
-#: src/sysmanage_agent/collection/hardware_collector_bsd.py:621
+#: src/sysmanage_agent/collection/hardware_collector_bsd.py:623
 #, python-format
 msgid "Failed to get BSD network info: %s"
 msgstr "Не удалось получить информацию о сети BSD: %s"
@@ -1509,17 +1530,17 @@ msgstr "Не удалось собрать пакеты winget: %s"
 msgid "Failed to apply %s updates: %s"
 msgstr "Не удалось применить обновления %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:85
+#: src/sysmanage_agent/collection/update_detection.py:86
 #, python-format
 msgid "Unsupported platform for update detection: %s"
 msgstr "Неподдерживаемая платформа для обнаружения обновлений: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:156
+#: src/sysmanage_agent/collection/update_detection.py:160
 #, python-format
 msgid "Failed to detect available updates: %s"
 msgstr "Не удалось обнаружить доступные обновления: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:207
+#: src/sysmanage_agent/collection/update_detection.py:211
 #: src/sysmanage_agent/operations/package_installation_helpers.py:261
 #: src/sysmanage_agent/operations/package_operations.py:253
 #, python-format
@@ -1616,13 +1637,13 @@ msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch истек после 10 минут"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:874
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:658
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:676
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "Неподдерживаемый менеджер пакетов: %s"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:930
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:716
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:734
 #, python-format
 msgid "Failed to apply updates: %s"
 msgstr "Не удалось применить обновления: %s"
@@ -1724,52 +1745,52 @@ msgstr "pkgin -n обновление не удалось (код %d): %s"
 msgid "Failed to detect pkgin updates: %s"
 msgstr "Не удалось обнаружить обновления pkgin: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:69
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:74
 #, python-format
 msgid "Package '%s' update timed out after %d seconds. Partial output: %s"
 msgstr "Тайм-аут обновления пакета '%s' через %d секунд. Частичный вывод: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:133
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:239
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:138
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:244
 #, python-format
 msgid "Failed to update package '%s': %s"
 msgstr "Не удалось обновить пакет '%s': %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:186
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:253
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:191
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:258
 #, python-format
 msgid "Exception updating package '%s': %s"
 msgstr "Исключение при обновлении пакета '%s': %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:381
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:399
 msgid "Windows Update installation failed"
 msgstr "Не удалось установить Windows Update"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:383
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:401
 #, python-format
 msgid "Failed to install Windows Update '%s': %s"
 msgstr "Не удалось установить Windows Update '%s': %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:434
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:452
 #, python-format
 msgid "Windows Update '%s' timed out after 30 minutes"
 msgstr "Тайм-аут Windows Update '%s' через 30 минут"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:440
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:458
 msgid "Installation timed out after 30 minutes"
 msgstr ""
 "Установка завершилась ошибкой из-за превышения времени ожидания (30 минут)"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:445
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:463
 #, python-format
 msgid "Exception installing Windows Update '%s': %s"
 msgstr "Исключение при установке Windows Update '%s': %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:498
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:516
 msgid "Windows upgrade failed"
 msgstr "Windows Update не удался"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:513
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:531
 msgid "Windows upgrade timed out after 2 hours"
 msgstr "Windows Update завершился с ошибкой после 2 часов"
 
@@ -2343,57 +2364,57 @@ msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr ""
 "Проверяется, позволяет ли эта сеть в настоящее время WebSocket-соединения"
 
-#: src/sysmanage_agent/communication/message_handler.py:237
+#: src/sysmanage_agent/communication/message_handler.py:248
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr "Не удалось добавить сообщение: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:275
+#: src/sysmanage_agent/communication/message_handler.py:286
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr "Не удалось добавить командное подтверждение для сообщения: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:283
+#: src/sysmanage_agent/communication/message_handler.py:294
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr "Ошибка очереди подтверждения команды для %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:322
+#: src/sysmanage_agent/communication/message_handler.py:333
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr "Ошибка сервера [%s]: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:375
+#: src/sysmanage_agent/communication/message_handler.py:386
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr ""
 "Не удалось распарсить метку времени сообщения для проверки устаревших "
 "данных: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:428
-#: src/sysmanage_agent/communication/message_handler.py:799
+#: src/sysmanage_agent/communication/message_handler.py:439
+#: src/sysmanage_agent/communication/message_handler.py:810
 msgid ""
 "Host registration is pending approval. Will continue periodic attempts."
 msgstr ""
 "Регистрация узла ожидает одобрения. Будут продолжены периодические попытки."
 
-#: src/sysmanage_agent/communication/message_handler.py:439
+#: src/sysmanage_agent/communication/message_handler.py:450
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr "Сервер сообщает о недостающем имени хоста в сообщении. Это ошибка."
 
-#: src/sysmanage_agent/communication/message_handler.py:442
+#: src/sysmanage_agent/communication/message_handler.py:453
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr "Сервер не смог добавить сообщение в очередь: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:463
+#: src/sysmanage_agent/communication/message_handler.py:474
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
 msgstr ""
 "Регистрация этого хоста отклонена; повторный запрос к серверу через %d с."
 
-#: src/sysmanage_agent/communication/message_handler.py:501
+#: src/sysmanage_agent/communication/message_handler.py:512
 #, python-format
 msgid ""
 "Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
@@ -2405,7 +2426,7 @@ msgstr ""
 "определить этот хост из индекса его арендатора; перезарегистрирую только "
 "если ошибка сохранится."
 
-#: src/sysmanage_agent/communication/message_handler.py:514
+#: src/sysmanage_agent/communication/message_handler.py:525
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
@@ -2415,37 +2436,37 @@ msgstr ""
 "действительно отсутствующим; сбрасываю сохранённый host_id и "
 "перезарегистрируюсь."
 
-#: src/sysmanage_agent/communication/message_handler.py:525
+#: src/sysmanage_agent/communication/message_handler.py:536
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr "Ошибка очистки сохраненного host_id: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:581
+#: src/sysmanage_agent/communication/message_handler.py:592
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr "Рассылка %s: обновление инвентаря не удалось: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:591
+#: src/sysmanage_agent/communication/message_handler.py:602
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr "Рассылка %s: неизвестное действие '%s' -- игнорируется"
 
-#: src/sysmanage_agent/communication/message_handler.py:694
+#: src/sysmanage_agent/communication/message_handler.py:705
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr "Получено недействительное JSON: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:696
+#: src/sysmanage_agent/communication/message_handler.py:707
 #, python-format
 msgid "Error processing message: %s"
 msgstr "Ошибка обработки сообщения: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:709
+#: src/sysmanage_agent/communication/message_handler.py:720
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: Ошибка приемника сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:727
+#: src/sysmanage_agent/communication/message_handler.py:738
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
@@ -2453,110 +2474,110 @@ msgstr ""
 "Приемник сообщений: websocket очищен параллельным отключением; выход из "
 "цикла приема для возможности повторного подключения"
 
-#: src/sysmanage_agent/communication/message_handler.py:762
+#: src/sysmanage_agent/communication/message_handler.py:773
 #, python-format
 msgid "Unknown message type: %s"
 msgstr "Неизвестный тип сообщения: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:886
+#: src/sysmanage_agent/communication/message_handler.py:897
 msgid "Heartbeat failed, connection may be lost"
 msgstr "Сбой сердцебиения, возможно потеряно соединение"
 
-#: src/sysmanage_agent/communication/message_handler.py:895
+#: src/sysmanage_agent/communication/message_handler.py:906
 #, python-format
 msgid "Message sender error: %s"
 msgstr "Ошибка отправителя сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:911
+#: src/sysmanage_agent/communication/message_handler.py:922
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr "Ошибка закрытия обработчика сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:169
+#: src/sysmanage_agent/communication/message_handler_queue.py:199
 #, python-format
 msgid "Failed to create task from queue_outbound_message: %s"
 msgstr "Не удалось создать задачу из очереди_outbound_message: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:235
+#: src/sysmanage_agent/communication/message_handler_queue.py:267
 #, python-format
 msgid "Error in inbound queue processor: %s"
 msgstr "Ошибка в процессоре входной очереди: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:304
+#: src/sysmanage_agent/communication/message_handler_queue.py:342
 #, python-format
 msgid "Error in express queue processor: %s"
 msgstr "Ошибка в обработчике экспресс-очереди: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:313
+#: src/sysmanage_agent/communication/message_handler_queue.py:351
 #, python-format
 msgid "Could not mark inbound message %s as processing"
 msgstr "Не удалось пометить входящее сообщение %s как обрабатываемое"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:347
+#: src/sysmanage_agent/communication/message_handler_queue.py:385
 #, python-format
 msgid "Error processing inbound message %s: %s"
 msgstr "Ошибка при обработке входящего сообщения %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:401
+#: src/sysmanage_agent/communication/message_handler_queue.py:439
 msgid "Cannot send message: not connected to server"
 msgstr "Не удаётся отправить сообщение: нет соединения с сервером"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:414
+#: src/sysmanage_agent/communication/message_handler_queue.py:452
 #, python-format
 msgid "Failed to send message directly: %s"
 msgstr "Не удалось отправить сообщение напрямую: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:446
+#: src/sysmanage_agent/communication/message_handler_queue.py:484
 #, python-format
 msgid "Error in queue processor: %s"
 msgstr "Ошибка в процессоре очереди: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:525
+#: src/sysmanage_agent/communication/message_handler_queue.py:563
 #, python-format
 msgid "Error processing queued message %s: %s"
 msgstr "Ошибка обработки сообщения в очереди %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:543
+#: src/sysmanage_agent/communication/message_handler_queue.py:581
 #, python-format
 msgid "The server did not confirm %d message(s); sending them again"
 msgstr ""
 "Сервер не подтвердил получение сообщений (%d); они будут отправлены повторно"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:547
-#: src/sysmanage_agent/communication/message_handler_queue.py:586
+#: src/sysmanage_agent/communication/message_handler_queue.py:585
+#: src/sysmanage_agent/communication/message_handler_queue.py:624
 #, python-format
 msgid "Error requeuing unconfirmed messages: %s"
 msgstr ""
 "Ошибка при повторной постановке неподтвержденных сообщений в очередь: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:556
+#: src/sysmanage_agent/communication/message_handler_queue.py:594
 #, python-format
 msgid "The server refused message %s; it will not be sent again"
 msgstr "Сервер отклонил сообщение %s; оно не будет отправлено повторно"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:608
+#: src/sysmanage_agent/communication/message_handler_queue.py:648
 #, python-format
 msgid "Error recovering stuck messages: %s"
 msgstr "Ошибка восстановления застрявших сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:639
+#: src/sysmanage_agent/communication/message_handler_queue.py:679
 #, python-format
 msgid "Failed to create outbound queue processing task: %s"
 msgstr ""
 "Не удалось создать задачу для обработки исходящей очереди сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:657
+#: src/sysmanage_agent/communication/message_handler_queue.py:697
 #, python-format
 msgid "Failed to create express queue processing task: %s"
 msgstr "Не удалось создать задачу обработки экспресс-очереди: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:676
+#: src/sysmanage_agent/communication/message_handler_queue.py:716
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
 msgstr ""
 "Не удалось создать задачу для обработки входящей очереди сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:767
+#: src/sysmanage_agent/communication/message_handler_queue.py:807
 #, python-format
 msgid "Error pruning completed queue messages: %s"
 msgstr "Ошибка при удалении сообщений из завершенной очереди: %s"
@@ -3164,21 +3185,21 @@ msgstr "Пустая команда wait_condition"
 msgid "Failed to send progress message: %s"
 msgstr "Не удалось отправить сообщение о прогрессе: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:144
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:152
 #: src/sysmanage_agent/operations/script_operations.py:69
 msgid "Refused a script that was not approved"
 msgstr "Отклонён скрипт, который не был одобрен"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:381
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:391
 msgid "no argv"
 msgstr "нет argv"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:424
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:434
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr "FileNotFoundError: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:596
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:606
 msgid "timeout"
 msgstr "тайм-аут"
 
@@ -3447,31 +3468,30 @@ msgstr "Не удалось сохранить настройку перенап
 msgid "UFW rule failed: %s - %s"
 msgstr "Правило UFW не удалось: %s - %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:81
-msgid "The scan request has no run id."
-msgstr "В запросе на сканирование отсутствует идентификатор запуска."
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:86
-#: src/sysmanage_agent/operations/malware_scan_operations.py:142
-msgid "A malware scan is already running on this host."
-msgstr "На этом хосте уже выполняется сканирование на вредоносное ПО."
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:119
-msgid "The malware scan did not finish in time."
-msgstr "Сканирование на вредоносное ПО не завершилось вовремя."
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:121
-#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+#: src/sysmanage_agent/operations/malware_scan_operations.py:63
 #, python-format
 msgid "Malware scan failed: %s"
 msgstr "Ошибка сканирования на вредоносное ПО: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:229
+#: src/sysmanage_agent/operations/malware_scan_operations.py:83
+msgid "The scan request has no run id."
+msgstr "В запросе на сканирование отсутствует идентификатор запуска."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:88
+#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+msgid "A malware scan is already running on this host."
+msgstr "На этом хосте уже выполняется сканирование на вредоносное ПО."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:156
+msgid "The malware scan did not finish in time."
+msgstr "Сканирование на вредоносное ПО не завершилось вовремя."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:266
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "Помещение %s в карантин отклонено: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:243
+#: src/sysmanage_agent/operations/malware_scan_operations.py:280
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "Восстановление %s отклонено: %s"
@@ -3956,101 +3976,101 @@ msgstr "Не удалось собрать/отправить статус ан�
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "Не удалось собрать/отправить статус Graylog: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:219
+#: src/sysmanage_agent/operations/system_control.py:230
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "Не удалось обновить систему: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:227
+#: src/sysmanage_agent/operations/system_control.py:238
 msgid "No service name specified"
 msgstr "Имя службы не указано"
 
-#: src/sysmanage_agent/operations/system_control.py:236
+#: src/sysmanage_agent/operations/system_control.py:247
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "Не удалось перезапустить службу %s: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:279
+#: src/sysmanage_agent/operations/system_control.py:290
 msgid "System reboot scheduled in 1 minute"
 msgstr "Перезагрузка системы запланирована через 1 минуту"
 
-#: src/sysmanage_agent/operations/system_control.py:283
+#: src/sysmanage_agent/operations/system_control.py:294
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "Не удалось перезагрузить систему: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:303
+#: src/sysmanage_agent/operations/system_control.py:314
 msgid "System shutdown scheduled in 1 minute"
 msgstr "Выключение системы запланировано через 1 минуту"
 
-#: src/sysmanage_agent/operations/system_control.py:307
+#: src/sysmanage_agent/operations/system_control.py:318
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "Не удалось остановить систему: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:340
+#: src/sysmanage_agent/operations/system_control.py:351
 msgid "dnf-system-upgrade requires a target version"
 msgstr "dnf-system-upgrade требует целевую версию"
 
-#: src/sysmanage_agent/operations/system_control.py:353
+#: src/sysmanage_agent/operations/system_control.py:364
 msgid "freebsd-update requires a target version"
 msgstr "freebsd-update требует целевую версию"
 
-#: src/sysmanage_agent/operations/system_control.py:364
+#: src/sysmanage_agent/operations/system_control.py:375
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "Неизвестный метод обновления выпуска: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:387
+#: src/sysmanage_agent/operations/system_control.py:398
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "Не удалось обновить агент: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:432
+#: src/sysmanage_agent/operations/system_control.py:443
 msgid "The agent restarts now; Flatpak updates it before it starts again"
 msgstr ""
 "Агент перезапускается сейчас; Flatpak обновляет его перед повторным запуском"
 
-#: src/sysmanage_agent/operations/system_control.py:446
+#: src/sysmanage_agent/operations/system_control.py:457
 msgid "Cannot detect Linux distribution"
 msgstr "Не удаётся определить дистрибутив Linux"
 
-#: src/sysmanage_agent/operations/system_control.py:468
+#: src/sysmanage_agent/operations/system_control.py:481
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "Неподдерживаемый дистрибутив Linux: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:478
+#: src/sysmanage_agent/operations/system_control.py:491
 msgid "Agent updated successfully"
 msgstr "Агент успешно обновлён"
 
-#: src/sysmanage_agent/operations/system_control.py:496
+#: src/sysmanage_agent/operations/system_control.py:509
 msgid "This agent runs from a source checkout; update it there"
 msgstr "Этот агент запускается из исходного репозитория; обновите его там"
 
-#: src/sysmanage_agent/operations/system_control.py:511
-#: src/sysmanage_agent/operations/system_control.py:512
+#: src/sysmanage_agent/operations/system_control.py:524
+#: src/sysmanage_agent/operations/system_control.py:525
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "Не удалось обновить агент: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:516
+#: src/sysmanage_agent/operations/system_control.py:529
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "Агент уже находится на последней версии (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:523
+#: src/sysmanage_agent/operations/system_control.py:536
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr ""
 "Обновление агента до %s началось; агент перезапустится после установки"
 
-#: src/sysmanage_agent/operations/system_control.py:550
+#: src/sysmanage_agent/operations/system_control.py:563
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Не удалось отправить статус антивируса: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:572
+#: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "Не удалось отправить коммерческий статус антивируса: %s"
@@ -4158,64 +4178,64 @@ msgstr "Не удалось проверить статус перезагруз
 msgid "Failed to send reboot status update: %s"
 msgstr "Не удалось отправить обновление статуса перезагрузки: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:82
+#: src/sysmanage_agent/operations/update_operations.py:83
 #, python-format
 msgid "Failed to check updates: %s"
 msgstr "Не удалось проверить обновления: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:107
+#: src/sysmanage_agent/operations/update_operations.py:108
 msgid "No packages specified for update"
 msgstr "Не указаны пакеты для обновления"
 
-#: src/sysmanage_agent/operations/update_operations.py:120
+#: src/sysmanage_agent/operations/update_operations.py:121
 msgid "Updates started in background"
 msgstr "Обновления запущены в фоновом режиме"
 
-#: src/sysmanage_agent/operations/update_operations.py:124
+#: src/sysmanage_agent/operations/update_operations.py:125
 #, python-format
 msgid "Failed to start updates: %s"
 msgstr "Не удалось начать обновления: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:212
+#: src/sysmanage_agent/operations/update_operations.py:213
 #, python-format
 msgid "No package manager specified for %s"
 msgstr "Требуется указать менеджер пакетов для %s"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/operations/update_operations.py:244
+#: src/sysmanage_agent/operations/update_operations.py:245
 #, python-format
 msgid "Could not determine package manager for %s"
 msgstr "Не удалось определить менеджер пакетов для %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:269
-#: src/sysmanage_agent/operations/update_operations.py:273
+#: src/sysmanage_agent/operations/update_operations.py:270
+#: src/sysmanage_agent/operations/update_operations.py:274
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "Не удалось обновить агента после обновлений: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:286
+#: src/sysmanage_agent/operations/update_operations.py:287
 msgid "Failed to send update results, will retry..."
 msgstr "Не удалось отправить результаты обновления, повторяю..."
 
-#: src/sysmanage_agent/operations/update_operations.py:296
+#: src/sysmanage_agent/operations/update_operations.py:297
 #, python-format
 msgid "Failed to send update results after %d attempts"
 msgstr "Не удалось отправить результаты обновления после %d попыток"
 
-#: src/sysmanage_agent/operations/update_operations.py:324
+#: src/sysmanage_agent/operations/update_operations.py:325
 msgid "Could not send fresh update list - not connected"
 msgstr "Не удалось отправить актуальный список обновлений - нет соединения"
 
-#: src/sysmanage_agent/operations/update_operations.py:378
+#: src/sysmanage_agent/operations/update_operations.py:382
 msgid "No valid packages found for update"
 msgstr "Не найдены действительные пакеты для обновления"
 
-#: src/sysmanage_agent/operations/update_operations.py:404
+#: src/sysmanage_agent/operations/update_operations.py:411
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "Не удалось перепроверить обновления после пакета: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:410
+#: src/sysmanage_agent/operations/update_operations.py:417
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "Процесс фонового обновления завершился ошибкой: %s"
@@ -4349,50 +4369,50 @@ msgstr "Не удалось добавить репозиторий Windows %s: 
 msgid "Error adding Windows repository: %s"
 msgstr "Ошибка при добавлении репозитория Windows: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:47
+#: src/sysmanage_agent/registration/client_registration.py:48
 msgid "⚠️  WARNING: aiohttp not available, registration will be skipped"
 msgstr "⚠️  ПРЕДУПРЕЖДЕНИЕ: aiohttp недоступен, регистрация будет пропущена"
 
-#: src/sysmanage_agent/registration/client_registration.py:327
+#: src/sysmanage_agent/registration/client_registration.py:328
 msgid "aiohttp not available, skipping registration"
 msgstr "aiohttp недоступен, регистрация пропущена"
 
-#: src/sysmanage_agent/registration/client_registration.py:406
-#, python-format
-msgid "Registration failed with status %s: %s"
-msgstr "Регистрация завершилась с ошибкой %s: %s"
-
-#: src/sysmanage_agent/registration/client_registration.py:415
+#: src/sysmanage_agent/registration/client_registration.py:374
 #, python-format
 msgid "Error during registration: %s"
 msgstr "Ошибка при регистрации: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:452
+#: src/sysmanage_agent/registration/client_registration.py:426
+#, python-format
+msgid "Registration failed with status %s: %s"
+msgstr "Регистрация завершилась с ошибкой %s: %s"
+
+#: src/sysmanage_agent/registration/client_registration.py:466
 #, python-format
 msgid "Failed to register after %s attempts"
 msgstr "Не удалось зарегистрироваться после %s попыток"
 
-#: src/sysmanage_agent/registration/client_registration.py:458
+#: src/sysmanage_agent/registration/client_registration.py:472
 #, python-format
 msgid "Registration failed, retrying in %s seconds..."
 msgstr "Неудачная попытка регистрации, повтор через %s секунд..."
 
-#: src/sysmanage_agent/registration/client_registration.py:515
+#: src/sysmanage_agent/registration/client_registration.py:529
 #, python-format
 msgid "Error loading stored auth data: %s"
 msgstr "Ошибка при загрузке сохраненных данных аутентификации: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:545
+#: src/sysmanage_agent/registration/client_registration.py:559
 #, python-format
 msgid "Error storing auth data: %s"
 msgstr "Ошибка при сохранении данных аутентификации: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:560
+#: src/sysmanage_agent/registration/client_registration.py:574
 #, python-format
 msgid "Error getting stored host_id: %s"
 msgstr "Ошибка получения сохраненного host_id: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:577
+#: src/sysmanage_agent/registration/client_registration.py:591
 #, python-format
 msgid "Error retrieving stored approval data: %s"
 msgstr "Ошибка при получении сохраненных данных согласования: %s"

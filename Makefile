@@ -2199,6 +2199,8 @@ installer-freebsd:
 installer-alpine:
 	@echo "=== Building Alpine .apk Packages via Docker ==="
 	@echo ""
+	@# Generated, not in the repository; docker-build.sh packs it.
+	@$(PYTHON_CMD) scripts/update-requirements-prod.py
 	@command -v docker >/dev/null 2>&1 || { \
 		echo "ERROR: Docker not found."; \
 		echo "Docker is required to build Alpine packages."; \
@@ -2472,6 +2474,7 @@ snap-strict:
 	@echo ""
 	@# VERSION (written by CI) is optional here: without it the snap's version
 	@# falls back to the recipe's default.
+	@$(PYTHON_CMD) scripts/update-requirements-prod.py
 	@tar czf installer/ubuntu-snap-strict/sysmanage-agent-src.tar.gz \
 		--exclude='.venv' --exclude='__pycache__' --exclude='*.pyc' --exclude='agent.db' \
 		src main.py alembic.ini requirements-prod.txt installer/python/pinned_python.py \

@@ -29,6 +29,7 @@ after the handshake, before a single byte of HTTP is exchanged.
 """
 
 import base64
+import functools
 import json
 import ssl
 from datetime import datetime, timezone
@@ -270,3 +271,72 @@ def verify_statement(
             )
         )
     return spkis
+
+
+@functools.lru_cache(maxsize=1)
+def _mldsa87():
+    """``MLDSA87PublicKey`` or None when this agent's library has no ML-DSA."""
+    try:
+        # pylint: disable-next=import-outside-toplevel
+        from cryptography.hazmat.primitives.asymmetric.mldsa import (
+            MLDSA87PrivateKey,
+            MLDSA87PublicKey,
+        )
+
+        MLDSA87PrivateKey.generate()
+        return MLDSA87PublicKey
+    except Exception:  # pylint: disable=broad-except
+        return None
+
+
+def verify_pq_statement(
+    document: Dict[str, Any], pinned_pq_sha256: Optional[str]
+) -> Optional[str]:
+    """Check the statement's ML-DSA-87 signature; return the key's SHA-256.
+
+    Call after :func:`verify_statement` succeeded.  The result is the pin to
+    keep (None when there is nothing to pin):
+
+    - a pinned key must sign the statement, and a statement without a
+      post-quantum signature is refused -- a server that "lost" it is the
+      downgrade a forged classical chain would try;
+    - with no key pinned yet, a valid signature returns its key to pin
+      (trusted then on the strength of the classical check just made);
+    - an agent whose library has no ML-DSA cannot check, and keeps whatever
+      it had (it never pinned one, so there is nothing to enforce).
+    """
+    public_key_cls = _mldsa87()
+    encoded = document.get("pq_public_key")
+    if not encoded:
+        if pinned_pq_sha256:
+            raise IdentityError(
+                _(
+                    "The server identity statement has no post-quantum "
+                    "signature, but this agent pinned the server's "
+                    "post-quantum key"
+                )
+            )
+        return None
+    if public_key_cls is None:
+        return pinned_pq_sha256
+    raw = _b64(encoded)
+    pq_sha256 = sha256_hex(raw)
+    if pinned_pq_sha256 and pq_sha256 != pinned_pq_sha256.lower():
+        raise IdentityError(
+            _(
+                "The server identity statement is signed by a post-quantum key "
+                "this agent has not pinned"
+            )
+        )
+    try:
+        public_key_cls.from_public_bytes(raw).verify(
+            _b64(document.get("pq_signature")), _b64(document.get("statement"))
+        )
+    except (InvalidSignature, ValueError) as error:
+        raise IdentityError(
+            _(
+                "The server identity statement's post-quantum signature does "
+                "not verify"
+            )
+        ) from error
+    return pq_sha256

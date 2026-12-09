@@ -131,6 +131,9 @@ package() {
 # build's path never reaches the installed files).
 _bundle() {
 	_app="$1"
+	# Generated, not in the repository: the release tarball abuild fetches
+	# from the tag does not carry it.
+	[ -f requirements-prod.txt ] || python3 scripts/update-requirements-prod.py
 	python3 installer/python/pinned_python.py fetch --dest "$_app" \
 		--triple "$CARCH-unknown-linux-musl"
 	"$_app"/python/bin/python3 -I -m pip install --no-cache-dir \

@@ -4,6 +4,7 @@
 
 """The Alpine package: what it runs on and what it needs (ROADMAP 28.18)."""
 
+import importlib.util
 import re
 from pathlib import Path
 
@@ -19,10 +20,17 @@ ALPINE_NAME = {"pyyaml": "py3-yaml"}
 
 
 def _requirements():
+    """The runtime requirements, as scripts/update-requirements-prod.py
+    derives them.  requirements-prod.txt itself is generated and not in the
+    repository, so a fresh checkout (CI) does not have it."""
+    spec = importlib.util.spec_from_file_location(
+        "update_requirements_prod", ROOT / "scripts/update-requirements-prod.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    production, _dev = module.parse_requirements(ROOT / "requirements.txt")
     names = []
-    for line in (
-        (ROOT / "requirements-prod.txt").read_text(encoding="utf-8").splitlines()
-    ):
+    for line in production:
         line = line.split("#", 1)[0].strip()
         if line:
             names.append(re.split(r"[<>=!~ \[;]", line, maxsplit=1)[0].lower())
@@ -62,3 +70,19 @@ def test_every_build_decides_and_every_processor_has_its_own_file():
     assert "runner: ubuntu-24.04-arm" in WORKFLOW
     assert 'suffix: "-aarch64"' in WORKFLOW
     assert "alpine${ALPINE_NODOT}${SUFFIX}.apk" in WORKFLOW
+
+
+def test_builds_that_pack_requirements_prod_generate_it_first():
+    """requirements-prod.txt is generated and gitignored: a fresh checkout, and
+    the tag tarball abuild downloads, do not have it.  Windows CI, 2026-12-09."""
+    bundle = APKBUILD.split("_bundle() {", 1)[1].split("\n}", 1)[0]
+    assert bundle.index("update-requirements-prod.py") < bundle.index(
+        "-r requirements-prod.txt"
+    )
+    snap = WORKFLOW.split("name: Create source tarball for snap", 1)[1]
+    snap = snap.split("- name:", 1)[0]
+    assert snap.index("update-requirements-prod.py") < snap.index("tar czf")
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    for target in ("installer-alpine:", "snap-strict:"):
+        body = makefile.split("\n" + target, 1)[1].split("\n\n", 1)[0]
+        assert "update-requirements-prod.py" in body, target
