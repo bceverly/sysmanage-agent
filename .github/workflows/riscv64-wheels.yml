@@ -69,8 +69,10 @@ jobs:
       - name: Enable riscv64 emulation
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q qemu-user-static binfmt-support
+          # Ubuntu 26.04 runners made qemu-user-static a virtual package
+          # ("no installation candidate", v3.16.0.0); register the
+          # emulator from the image Pro+ uses instead of the runner's packages.
+          docker run --rm --privileged tonistiigi/binfmt --install riscv64
           docker run --rm --platform linux/riscv64 "ubuntu:${{ matrix.release }}" uname -m
 
       - name: Build riscv64 wheels

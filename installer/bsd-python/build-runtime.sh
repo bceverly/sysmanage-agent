@@ -43,6 +43,13 @@ set -eu
 
 [ $# -ge 3 ] || { echo "usage: $0 PREFIX OUT.tar.gz REQUIREMENTS... [-- PIP_ARGS...]" >&2; exit 2; }
 PREFIX=$1
+# An empty or relative prefix configures CPython with prefix "", which then
+# cannot find its own library ("module 'sys' has no attribute 'prefix'" while
+# freezing modules): the v3.16.0.0 CI run, where the VM never got PREFIX.
+case "$PREFIX" in
+	/?*) ;;
+	*) echo "build-runtime.sh: PREFIX must be an absolute path, got '$PREFIX'" >&2; exit 2 ;;
+esac
 # Into an empty prefix only: building over an earlier tree would mix in
 # whatever it held (CI's VMs are always fresh; a lab rerun may not be).
 if [ -e "$PREFIX" ]; then

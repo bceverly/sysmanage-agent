@@ -79,3 +79,28 @@ def test_both_repositories_carry_the_same_copy(relative):
     if len(copies) < 2:
         pytest.skip("the other repository is not checked out beside this one")
     assert copies[0].read_text() == copies[1].read_text()
+
+
+def _cpa_steps():
+    """Every step that runs inside a cross-platform-actions VM, as text."""
+    steps = []
+    for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        text = workflow.read_text(encoding="utf-8")
+        for step in re.split(r"\n      - ", text):
+            if re.search(r"^        shell: cpa\.sh", step, re.M):
+                steps.append((workflow.name, step))
+    return steps
+
+
+def test_vm_steps_do_not_rely_on_env():
+    """cpa.sh does not pass a step's env: into the VM: on v3.16.0.0 PREFIX and
+    VERSION arrived empty, so CPython was configured with prefix "" and
+    sysmanage-nginx was packaged as sysmanage-nginx-.pkg.  Values go through a
+    workspace file (cpa-env.sh) instead."""
+    for name, step in _cpa_steps():
+        assert not re.search(r"^        env:", step, re.M), (name, step[:60])
+
+
+def test_the_recipe_refuses_an_empty_prefix():
+    recipe = (RECIPE / "build-runtime.sh").read_text(encoding="utf-8")
+    assert "PREFIX must be an absolute path" in recipe

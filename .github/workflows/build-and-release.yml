@@ -1081,12 +1081,30 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
+      # Generated, not in the repository: the cache key hashes it and the
+      # VM installs from it.
+      - name: Generate requirements-prod.txt
+        run: python3 scripts/update-requirements-prod.py
+
       - name: Restore a cached runtime
         id: cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
         with:
           path: bsd-runtime
           key: bsd-runtime-${{ matrix.name }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'requirements-prod.txt') }}
+
+      - name: Write the settings the VM step reads
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          PREFIX: ${{ matrix.prefix }}
+          NAME: ${{ matrix.name }}
+        run: |
+          # cpa.sh does not pass a step's env: into the VM -- on v3.16.0.0
+          # PREFIX arrived empty (CPython configured with prefix "") and
+          # VERSION too (sysmanage-nginx-.pkg).  The workspace IS synced
+          # into the VM, so the values travel in a file the VM step sources.
+          printf "PREFIX='%s'\nNAME='%s'\n" "$PREFIX" "$NAME" > cpa-env.sh
+          cat cpa-env.sh
 
       - name: Start the ${{ matrix.os }} ${{ matrix.release }} VM
         if: steps.cache.outputs.cache-hit != 'true'
@@ -1103,11 +1121,10 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         timeout-minutes: 120
         shell: cpa.sh {0}
-        env:
-          PREFIX: ${{ matrix.prefix }}
-          NAME: ${{ matrix.name }}
         run: |
           set -e
+          . ./cpa-env.sh
+          [ -n "$PREFIX" ] && [ -n "$NAME" ] || { echo "cpa-env.sh is incomplete"; exit 1; }
           # The archive lands in the workspace, which cpa.sh copies back
           # to the runner after this step.
           mkdir -p bsd-runtime
