@@ -95,6 +95,11 @@ jobs:
             if [ "$(python3 installer/python/pinned_python.py decide --python /usr/bin/python3)" = bundle ]; then
               PY=$(python3 installer/python/pinned_python.py fetch --dest /tmp/pinned)
             fi
+            # The pinned build records clang as its compiler (and an llvm-ar
+            # that is not here); this image has gcc, so source builds must be
+            # told to use it -- cffi failed with "No such file or directory: clang"
+            # (2026-12-09).  The same job in sysmanage has it.
+            export CC=gcc CXX=g++ AR=ar
             "$PY" -m venv /tmp/v
             /tmp/v/bin/pip install -q --upgrade pip wheel
             # Every requirement, transitive ones included: PyPI riscv64 wheels

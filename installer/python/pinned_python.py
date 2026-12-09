@@ -33,8 +33,10 @@ Standard library only: it runs on every build host before anything else.
 
 import argparse
 import hashlib
+import ntpath
 import os
 import platform
+import posixpath
 import re
 import shutil
 
@@ -184,7 +186,10 @@ def _verified_archive(triple: str, work: str, source_dir=None) -> str:
     if source_dir:
         shutil.copyfile(os.path.join(source_dir, name), archive)
     else:
-        url = f"{PBS_URL}/{name}"  # a fixed https URL
+        # A fixed https URL (PBS_URL plus the pinned archive name for a triple
+        # in SHA256), and the file is refused below unless its sha256 matches.
+        url = f"{PBS_URL}/{name}"
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         response = urllib.request.urlopen(url, timeout=120)  # nosec B310
         with response, open(archive, "wb") as handle:
             shutil.copyfileobj(response, handle)
@@ -230,10 +235,15 @@ def fetch(dest: str, triple: str, source_dir=None) -> str:
 
 
 def interpreter(root: str, triple: str) -> str:
-    """The unpacked build's interpreter: Windows builds keep it at the top."""
+    """The unpacked build's interpreter: Windows builds keep it at the top.
+
+    Joined with the TARGET's separator, not the host's: os.path.join gave a
+    Linux build's path backslashes when run on Windows ("/opt/python\\bin\\
+    python3", Windows CI, 2026-12-09).
+    """
     if "windows" in triple:
-        return os.path.join(root, "python.exe")
-    return os.path.join(root, "bin", "python3")
+        return ntpath.join(root, "python.exe")
+    return posixpath.join(root, "bin", "python3")
 
 
 def main(argv=None) -> int:

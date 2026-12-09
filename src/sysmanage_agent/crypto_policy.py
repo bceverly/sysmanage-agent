@@ -153,4 +153,9 @@ def _reexec(environ) -> None:
     """Start this program again, same interpreter and arguments, so OpenSSL
     reads OPENSSL_CONF from the beginning (the pid stays the same)."""
     argv = list(getattr(sys, "orig_argv", None) or [sys.executable] + sys.argv)
+    # The agent re-running ITSELF: its own interpreter and arguments, and its
+    # own environment plus OPENSSL_CONF naming a file this module just wrote
+    # where only the agent can write (its state directory, or a private
+    # mkdtemp).  Nothing from the network or another user reaches it.
+    # nosemgrep: python.lang.security.audit.dangerous-os-exec-tainted-env-args.dangerous-os-exec-tainted-env-args
     os.execve(sys.executable, argv, dict(environ))  # nosec B606
