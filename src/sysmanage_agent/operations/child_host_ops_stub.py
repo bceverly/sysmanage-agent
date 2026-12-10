@@ -129,7 +129,6 @@ class ChildHostOperations:
         startup; it intentionally does nothing.
         """
         await asyncio.sleep(0)
-        return None
 
     # ------------------------------------------------------------------
     # Write / lifecycle ops -- all return feature-not-licensed
