@@ -963,8 +963,8 @@ class SysManageAgent(
         self.auth_helper.invalidate_auth_token()
         self._last_close_clean = backoff.is_clean_close(error)
         self._retry_after = retry_after_seconds(error)
-        if pq_link.required(self):  # polling lacks the PQ channel (28.23)
-            return
+        # A pinned agent falls back too: polls are sealed (pq_poll), and the
+        # poller refuses outright when the server cannot seal (28.23).
         if self._transport_state.record_websocket_failure(error, time.monotonic()):
             self.logger.warning(
                 _(

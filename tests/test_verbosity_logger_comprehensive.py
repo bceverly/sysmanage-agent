@@ -91,7 +91,14 @@ class TestFlexibleLogger:  # pylint: disable=too-many-public-methods
 
         logger = FlexibleLogger("test.logger", self.mock_config)
 
-        assert logger.enabled_levels == {logging.DEBUG}
+        # One level is a threshold: DEBUG enables everything.
+        assert logger.enabled_levels == {
+            logging.DEBUG,
+            logging.INFO,
+            logging.WARNING,
+            logging.ERROR,
+            logging.CRITICAL,
+        }
 
     def test_parse_enabled_levels_multiple(self):
         """Test parsing multiple level configuration."""
@@ -400,7 +407,7 @@ class TestFlexibleLogger:  # pylint: disable=too-many-public-methods
 
         def mock_get(key, default):
             if key == "logging.level":
-                return "INFO"
+                return "INFO|WARNING"  # an exact list (a bare level is a threshold)
             if key == "logging.format":
                 return "%(levelname)s: %(message)s"
             return default
@@ -438,7 +445,7 @@ class TestFlexibleLogger:  # pylint: disable=too-many-public-methods
 
         def mock_get(key, default):
             if key == "logging.level":
-                return "INFO"
+                return "INFO|ERROR"  # an exact list (a bare level is a threshold)
             if key == "logging.format":
                 return "%(levelname)s: %(message)s"
             return default

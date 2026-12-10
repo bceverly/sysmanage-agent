@@ -72,7 +72,28 @@ class TestParseEnabledLevels:
         config.get = Mock(return_value="DEBUG")
         logger = FlexibleLogger("test", config)
 
-        assert logger.enabled_levels == {logging.DEBUG}
+        # One level is a threshold: DEBUG and everything more severe.
+        assert logger.enabled_levels == {
+            logging.DEBUG,
+            logging.INFO,
+            logging.WARNING,
+            logging.ERROR,
+            logging.CRITICAL,
+        }
+
+    def test_a_bare_info_keeps_warnings_and_errors(self):
+        """``level: INFO`` (the FreeBSD/Windows/NetBSD example configs) must
+        not drop errors -- it did, silently, before."""
+        config = Mock()
+        config.get = Mock(return_value="INFO")
+        logger = FlexibleLogger("test", config)
+
+        assert logger.enabled_levels == {
+            logging.INFO,
+            logging.WARNING,
+            logging.ERROR,
+            logging.CRITICAL,
+        }
 
     def test_parse_multiple_levels(self):
         """Test parsing multiple levels."""
@@ -215,7 +236,7 @@ class TestLoggingMethods:
     def test_info_when_disabled(self):
         """Test info logging when disabled."""
         config = Mock()
-        config.get = Mock(return_value="DEBUG")
+        config.get = Mock(return_value="WARNING")
         logger = FlexibleLogger("test", config)
 
         with patch.object(logger.logger, "info") as mock_info:

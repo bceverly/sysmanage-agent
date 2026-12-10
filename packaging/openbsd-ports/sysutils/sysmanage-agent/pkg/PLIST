@@ -4,5 +4,6 @@ libexec/sysmanage-agent/
 libexec/sysmanage-agent/main.py
 libexec/sysmanage-agent/alembic.ini
 libexec/sysmanage-agent/src/
+libexec/sysmanage-agent/src/security/pqnative/_pqnative.so
 share/examples/sysmanage-agent/
 share/examples/sysmanage-agent/sysmanage-agent.yaml

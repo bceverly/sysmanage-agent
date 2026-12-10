@@ -11,13 +11,25 @@ daemon_flags=""
 # built-in default -- an accident, not a design.  These are the variables
 # main.py and src/database/init.py actually read; without SYSMANAGE_DB_PATH the
 # SQLite database resolves to the process working directory.
-export SYSMANAGE_CONFIG=/etc/sysmanage-agent.yaml
-export SYSMANAGE_DB_PATH=/var/db/sysmanage-agent/agent.db
-export SYSMANAGE_LOG_DIR=/var/log/sysmanage-agent
+SYSMANAGE_CONFIG=/etc/sysmanage-agent.yaml
+SYSMANAGE_DB_PATH=/var/db/sysmanage-agent/agent.db
+SYSMANAGE_LOG_DIR=/var/log/sysmanage-agent
 
 . /etc/rc.d/rc.subr
 
 rc_bg=YES
 rc_reload=NO
+
+# rc.subr starts the daemon through "su -l" (a login shell), which discards
+# anything exported here, so the variables go on the command line instead.
+# Exporting them left the database in the daemon's working directory on every
+# rcctl start (found on OpenBSD 7.9, 2026-12-10).  env execs python, so the
+# process still matches pexp.
+rc_start() {
+	rc_exec "env SYSMANAGE_CONFIG=${SYSMANAGE_CONFIG} \
+	    SYSMANAGE_DB_PATH=${SYSMANAGE_DB_PATH} \
+	    SYSMANAGE_LOG_DIR=${SYSMANAGE_LOG_DIR} \
+	    ${daemon} ${daemon_flags}"
+}
 
 rc_cmd $1

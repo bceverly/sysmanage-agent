@@ -45,6 +45,8 @@ from typing import Any, Dict, List
 import aiohttp
 
 from src.i18n import _
+from src.security import pq_channel, pq_poll
+from src.sysmanage_agent.communication import pq_link, sealed_rest
 from src.sysmanage_agent.core import backoff
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
 
@@ -68,6 +70,8 @@ class HttpPollingTransport:
     def __init__(self, agent):
         self.agent = agent
         self.logger = agent.logger
+        # Whether "channel open (..., polling)" has been logged yet.
+        self._announced = False
 
     def _host_id(self) -> str | None:
         """The host this agent registered as.
@@ -159,13 +163,45 @@ class HttpPollingTransport:
                     message.get("message_id"),
                 )
 
+    async def _post_sealed(self, session, endpoint, token, host_token, payload):
+        """One poll inside the seal (sealed_rest), tokens included."""
+        status, answer = await sealed_rest.seal_and_send(
+            self.agent,
+            session,
+            endpoint,
+            "/api/agent/poll-sealed",
+            {
+                "authorization": f"Bearer {token}",
+                "host_token": host_token or "",
+                "poll": payload,
+            },
+        )
+        if status == 401:
+            self.agent.auth_helper.invalidate_auth_token()
+        if status != 200:
+            raise ConnectionError(f"sealed poll returned HTTP {status}: {answer}")
+        if not self._announced:
+            self._announced = True
+            self.agent.pq_channel_state = "authenticated"
+            self.logger.info(
+                _("Post-quantum channel open (%s); server key %s..."),
+                # Technical identifiers: suite, implementation, transport.
+                f"{pq_poll.SUITE}, {pq_channel.backend()}, polling",
+                pq_link.pinned_key(self.agent)[:16],
+            )
+        return answer
+
     async def _post(self, session, endpoint, host_id, outbound):
-        url = endpoint.rest_url("/api/agent/poll")
         token = await self.agent.get_auth_token()
         # The connection token proves "an agent"; the host token proves WHICH
         # host -- the server refuses a poll without it.
         host_token = await self.agent.get_stored_host_token()
         payload = {"host_id": host_id, "messages": outbound}
+        if await sealed_rest.poll_key(self.agent, session, endpoint) is not None:
+            return await self._post_sealed(
+                session, endpoint, token, host_token, payload
+            )
+        url = endpoint.rest_url("/api/agent/poll")
         async with session.post(
             url,
             json=payload,
@@ -244,6 +280,10 @@ class HttpPollingTransport:
                     try:
                         interval = await self.poll_once(session, endpoint, host_id)
                         failures = 0
+                    except pq_link.ChannelRefused as error:
+                        self.logger.error("%s", error)
+                        await asyncio.sleep(ERROR_POLL_INTERVAL)
+                        return
                     except Exception as error:  # pylint: disable=broad-except
                         # Full jitter, growing with each failure (server Phase
                         # 22.1): a flat 15 s had every polling agent retry a

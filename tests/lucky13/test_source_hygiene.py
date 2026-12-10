@@ -21,6 +21,15 @@ from tests.lucky13.conftest import REPO
 
 # (check, repo-relative path) -> why this occurrence is safe.
 ALLOWED = {
+    ("4", "src/security/pq_native.py"): (
+        "loads the post-quantum C module from a fixed name beside itself in "
+        "the installed package (pqnative/_pqnative*.so, compiled by the package "
+        "build), never a path from configuration or request data"
+    ),
+    ("4", "src/security/pqnative/build.py"): (
+        "a build-time tool: loads the module it has just compiled, at a fixed "
+        "path beside itself, to self-test it before a package ships it"
+    ),
     ("6", "src/sysmanage_agent/backup/storage_audit.py"): (
         "the read-only storage audit TESTS for write bits (mode & 0o222) on "
         "finished backup packs to report ones a host could still change; it "

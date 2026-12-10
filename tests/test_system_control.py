@@ -820,6 +820,19 @@ class TestUpdateAgentLinux:
 
 
 class TestUpdateAgentFreebsd:
+    """An agent a pkg repository carries upgrades with pkg (one installed from
+    a file upgrades from the agent repository: test_agent_release_updates)."""
+
+    @pytest.fixture(autouse=True)
+    def _from_a_repository(self):
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.collection import agent_release_updates
+
+        with patch.object(
+            agent_release_updates, "freebsd_from_repository", return_value=True
+        ):
+            yield
+
     @pytest.mark.asyncio
     async def test_success_uses_pkg(self, system_control):
         with patch.object(

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 15:27-0500\n"
+"POT-Creation-Date: 2026-12-10 04:02-0500\n"
 "Language: zh_CN\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -82,12 +82,13 @@ msgstr "无法加载此主机的证书，因此不会出示：%s"
 
 #: src/security/client_tls.py:114
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on"
-" this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on "
+"this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
-"server.tls_inspection 为 true：此主机不固定服务器的 TLS 证书。执行 TLS "
-"检查的代理服务器还会移除此主机的客户端证书，因此服务器必须在没有证书的情况下接受此主机。"
+"server.tls_inspection 为 true：此主机不固定服务器的 TLS 证书。执行 TLS 检查的"
+"代理服务器还会移除此主机的客户端证书，因此服务器必须在没有证书的情况下接受此"
+"主机。"
 
 #: src/security/pin_reset.py:35
 msgid "Forget the server identity this agent has pinned."
@@ -147,24 +148,26 @@ msgstr "已固定此服务器的身份；现在会检查其 TLS 证书"
 msgid ""
 "The server's TLS certificate changed, but the server cannot state its TLS "
 "identity right now; keeping the current pins and trying again later"
-msgstr "服务器的 TLS 证书已更改，但服务器目前无法声明其 TLS 身份；保留当前固定信息，稍后重试"
+msgstr ""
+"服务器的 TLS 证书已更改，但服务器目前无法声明其 TLS 身份；保留当前固定信息，"
+"稍后重试"
 
 #: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different"
-" certificate. If this server really was replaced, re-pin deliberately: "
-"delete %s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different "
+"certificate. If this server really was replaced, re-pin deliberately: delete "
+"%s or run the agent's reset command, then restart the agent."
 msgstr ""
-"服务器的 TLS "
-"证书已更改，且无法验证此更改（%s）。可能的原因是代理服务器或另一台服务器出示了不同的证书。如果此服务器确实已被替换，请有意地重新固定：删除 %s "
-"或运行代理的重置命令，然后重启代理。"
+"服务器的 TLS 证书已更改，且无法验证此更改（%s）。可能的原因是代理服务器或另一"
+"台服务器出示了不同的证书。如果此服务器确实已被替换，请有意地重新固定：删除 "
+"%s 或运行代理的重置命令，然后重启代理。"
 
 #: src/security/server_identity.py:185
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's"
-" identity and is now trusted"
+"The server's TLS certificate changed; the new one is signed by this server's "
+"identity and is now trusted"
 msgstr "服务器的 TLS 证书已更改；新证书由此服务器的身份签名，现已受信任"
 
 #: src/security/server_identity.py:213
@@ -182,7 +185,9 @@ msgid ""
 "The server presented a TLS certificate this agent has not pinned (SPKI "
 "SHA-256 %s). The connection was refused. The agent is checking whether the "
 "server has signed the new certificate."
-msgstr "服务器出示了此代理未固定的 TLS 证书（SPKI SHA-256 %s）。连接已被拒绝。代理正在检查服务器是否已签署新证书。"
+msgstr ""
+"服务器出示了此代理未固定的 TLS 证书（SPKI SHA-256 %s）。连接已被拒绝。代理正"
+"在检查服务器是否已签署新证书。"
 
 #: src/security/server_pinning.py:146 src/security/server_pinning.py:154
 msgid "The server identity statement has no valid expiry"
@@ -201,8 +206,7 @@ msgid "The server's identity certificate uses an unsupported key type"
 msgstr "服务器的身份证书使用了不受支持的密钥类型"
 
 #: src/security/server_pinning.py:213
-msgid ""
-"The server identity statement is not signed by its identity certificate"
+msgid "The server identity statement is not signed by its identity certificate"
 msgstr "服务器身份声明未由其身份证书签名"
 
 #: src/security/server_pinning.py:225
@@ -219,19 +223,19 @@ msgid ""
 "lists"
 msgstr "此连接上的证书不在服务器签名声明所列的证书中"
 
-#: src/security/server_pinning.py:314
+#: src/security/server_pinning.py:305
 msgid ""
 "The server identity statement has no post-quantum signature, but this agent "
 "pinned the server's post-quantum key"
 msgstr "服务器身份声明没有后量子签名，但此代理已固定服务器的后量子密钥"
 
-#: src/security/server_pinning.py:327
+#: src/security/server_pinning.py:318
 msgid ""
-"The server identity statement is signed by a post-quantum key this agent has"
-" not pinned"
+"The server identity statement is signed by a post-quantum key this agent has "
+"not pinned"
 msgstr "服务器身份声明由此代理未固定的后量子密钥签名"
 
-#: src/security/server_pinning.py:338
+#: src/security/server_pinning.py:329
 msgid "The server identity statement's post-quantum signature does not verify"
 msgstr "服务器身份声明的后量子签名无法验证"
 
@@ -239,7 +243,8 @@ msgstr "服务器身份声明的后量子签名无法验证"
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
-msgstr "此 restate 无法从快照创建虚拟机；请将 restate 升级到 3.5.0.2 或更高版本。"
+msgstr ""
+"此 restate 无法从快照创建虚拟机；请将 restate 升级到 3.5.0.2 或更高版本。"
 
 #: src/sysmanage_agent/backup/clone_mixin.py:181
 msgid "The build sheet has no virtual machine to make from this snapshot."
@@ -267,16 +272,20 @@ msgstr "%(where)s 处的备份存储上锁定不起作用：%(error)s"
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
-" is empty: it was stopped, or the machine restarted, while it ran"
-msgstr "restate 在写入结果之前停止（退出代码 %(code)s），其日志 %(log)s 为空：它在运行时被停止，或者机器重新启动了"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
+"is empty: it was stopped, or the machine restarted, while it ran"
+msgstr ""
+"restate 在写入结果之前停止（退出代码 %(code)s），其日志 %(log)s 为空：它在运"
+"行时被停止，或者机器重新启动了"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:88
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
 "%(unit)s on this host"
-msgstr "restate 在写入结果之前已停止（退出码 %(code)s）；请在此主机上查看 journalctl -u %(unit)s"
+msgstr ""
+"restate 在写入结果之前已停止（退出码 %(code)s）；请在此主机上查看 journalctl "
+"-u %(unit)s"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
@@ -354,8 +363,8 @@ msgid ""
 "Equip for backup, or install it (nfs-common on Debian and Ubuntu, nfs-utils "
 "on RHEL and Fedora)."
 msgstr ""
-"此主机没有 NFS 客户端，因此无法挂载其备份存储。请点击“配备备份”，或安装客户端（Debian 和 Ubuntu 上为 nfs-"
-"common，RHEL 和 Fedora 上为 nfs-utils）。"
+"此主机没有 NFS 客户端，因此无法挂载其备份存储。请点击“配备备份”，或安装客户端"
+"（Debian 和 Ubuntu 上为 nfs-common，RHEL 和 Fedora 上为 nfs-utils）。"
 
 #: src/sysmanage_agent/backup/mount_mixin.py:101
 #, python-format
@@ -386,8 +395,8 @@ msgstr "无法卸载 %s 处的备份存储：%s"
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the"
-" previous one."
+"An off-site copy holds the current repository only; it cannot be read as the "
+"previous one."
 msgstr "异地副本仅保存当前存储库；无法将其作为之前的存储库读取。"
 
 #: src/sysmanage_agent/backup/offsite.py:129
@@ -408,14 +417,13 @@ msgstr "此版本的 restate 不支持：%s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run"
-" for it."
+"This backup policy has a copy job of its own, so an off-site copy cannot run "
+"for it."
 msgstr "此备份策略有自己的复制作业，因此无法为其运行异地复制。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade "
-"restate."
+"This restate cannot copy a snapshot to another storage host; upgrade restate."
 msgstr "此 restate 无法将快照复制到另一台存储主机；请升级 restate。"
 
 #: src/sysmanage_agent/backup/retire_mixin.py:101
@@ -457,14 +465,18 @@ msgstr "无法运行存储审核：%s"
 msgid ""
 "The backup service account %(account)s (user and group) does not exist on "
 "this storage host. Create it, then prepare again."
-msgstr "此存储主机上不存在备份服务账户 %(account)s（用户和组）。请创建它，然后重新准备。"
+msgstr ""
+"此存储主机上不存在备份服务账户 %(account)s（用户和组）。请创建它，然后重新准"
+"备。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:194
 #, python-format
 msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
 "Run the agent as root, or move the directory aside, then prepare again."
-msgstr "代理无法读取 %(path)s，因此无法判断其中是否有备份。请以 root 身份运行代理，或将该目录移到别处，然后重新准备。"
+msgstr ""
+"代理无法读取 %(path)s，因此无法判断其中是否有备份。请以 root 身份运行代理，或"
+"将该目录移到别处，然后重新准备。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:205
 #, python-format
@@ -474,8 +486,9 @@ msgid ""
 "prepare again, and copy its contents into the new dataset as root; or 2) "
 "remove it if those backups are no longer needed."
 msgstr ""
-"%(path)s 中已有文件，但它不是独立的 ZFS 数据集，而准备操作从不移动备份。请 1) 将其重命名（例如改为 "
-"%(path)s.old），重新准备，再以 root 身份将其内容复制到新数据集中；或 2) 如果不再需要这些备份，则将其删除。"
+"%(path)s 中已有文件，但它不是独立的 ZFS 数据集，而准备操作从不移动备份。请 "
+"1) 将其重命名（例如改为 %(path)s.old），重新准备，再以 root 身份将其内容复制"
+"到新数据集中；或 2) 如果不再需要这些备份，则将其删除。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
@@ -485,21 +498,26 @@ msgid ""
 "%(path)s.old), prepare again, and copy its contents into the new subvolume "
 "as root; or 2) remove it if those backups are no longer needed."
 msgstr ""
-"%(path)s 中已有文件，但它不是独立的 btrfs 子卷，而准备操作从不移动备份。请 1) 将其重命名（例如改为 "
-"%(path)s.old），重新准备，再以 root 身份将其内容复制到新子卷中；或 2) 如果不再需要这些备份，则将其删除。"
+"%(path)s 中已有文件，但它不是独立的 btrfs 子卷，而准备操作从不移动备份。请 "
+"1) 将其重命名（例如改为 %(path)s.old），重新准备，再以 root 身份将其内容复制"
+"到新子卷中；或 2) 如果不再需要这些备份，则将其删除。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:239
 msgid ""
 "FreeBSD exports whole filesystems, so each host's repository needs its own "
 "ZFS dataset. Put the storage path on ZFS, then prepare again."
-msgstr "FreeBSD 导出的是整个文件系统，因此每台主机的存储库都需要独立的 ZFS 数据集。请将存储路径放在 ZFS 上，然后重新准备。"
+msgstr ""
+"FreeBSD 导出的是整个文件系统，因此每台主机的存储库都需要独立的 ZFS 数据集。请"
+"将存储路径放在 ZFS 上，然后重新准备。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:293
 msgid ""
 "The server does not know the backed-up host's IP address yet, so its export "
 "cannot be limited to it. Wait for that host to report its network details, "
 "then prepare again."
-msgstr "服务器尚不知道被备份主机的 IP 地址，因此无法将其导出限制为该地址。请等待该主机报告其网络信息，然后重新准备。"
+msgstr ""
+"服务器尚不知道被备份主机的 IP 地址，因此无法将其导出限制为该地址。请等待该主"
+"机报告其网络信息，然后重新准备。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:304
 #, python-format
@@ -513,15 +531,18 @@ msgid ""
 "dataset would not land at the repository. Create a dataset mounted there "
 "(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
 msgstr ""
-"存储路径 %(path)s 处未挂载 ZFS 数据集，因此子数据集不会位于存储库所在位置。请在该处创建一个挂载的数据集（zfs create -o "
-"mountpoint=%(path)s POOL/NAME），然后重新准备。"
+"存储路径 %(path)s 处未挂载 ZFS 数据集，因此子数据集不会位于存储库所在位置。请"
+"在该处创建一个挂载的数据集（zfs create -o mountpoint=%(path)s POOL/NAME），然"
+"后重新准备。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:427
 #, python-format
 msgid ""
 "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
 "root), then prepare again."
-msgstr "%(path)s 是空目录，不是 btrfs 子卷。请将其删除（以 root 身份执行 rmdir），然后重新准备。"
+msgstr ""
+"%(path)s 是空目录，不是 btrfs 子卷。请将其删除（以 root 身份执行 rmdir），然"
+"后重新准备。"
 
 #: src/sysmanage_agent/backup/storage_retire.py:74
 msgid "The repository must be an absolute path."
@@ -561,15 +582,17 @@ msgstr "%s 不包含 restate 仓库；已保持原样。"
 msgid ""
 "This storage host's restate-proxy cannot grant one restore of one snapshot; "
 "upgrade restate to 3.5.0.3 or later."
-msgstr "此存储主机的 restate-proxy 无法授予对单个快照的单次恢复；请将 restate 升级到 3.5.0.3 或更高版本。"
+msgstr ""
+"此存储主机的 restate-proxy 无法授予对单个快照的单次恢复；请将 restate 升级到 "
+"3.5.0.3 或更高版本。"
 
 #: src/sysmanage_agent/backup/transfer.py:160
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as"
-" a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as "
+"a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
-"此 restate 无法通过 restate-proxy 将另一台主机的快照恢复为本主机的副本；请将 restate 升级到 3.5.0.2 "
-"或更高版本。"
+"此 restate 无法通过 restate-proxy 将另一台主机的快照恢复为本主机的副本；请将 "
+"restate 升级到 3.5.0.2 或更高版本。"
 
 #: src/sysmanage_agent/collection/antivirus_collection.py:72
 #, python-format
@@ -636,8 +659,7 @@ msgstr "查询Windows证书存储失败：%s：%s"
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first "
-"%d"
+"Certificate bundle %s holds more than %d certificates; reporting the first %d"
 msgstr "证书捆绑 %s 包含超过 %d 个证书；报告前 %d 个"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
@@ -1158,7 +1180,9 @@ msgstr "收集 pkgin 包时出错：%s"
 msgid ""
 "Skipping yum collection on host with dnf available (yum is a dnf wrapper on "
 "RHEL/Fedora 8+)"
-msgstr "在有 dnf 可用的主机上跳过 yum 收集（在 RHEL/Fedora 8+ 上，yum 是 dnf 的包装器）"
+msgstr ""
+"在有 dnf 可用的主机上跳过 yum 收集（在 RHEL/Fedora 8+ 上，yum 是 dnf 的包装"
+"器）"
 
 #: src/sysmanage_agent/collection/package_collector_linux.py:64
 #: src/sysmanage_agent/collection/package_collector_windows.py:142
@@ -1281,7 +1305,9 @@ msgstr "没有 PID 为 %d 的进程"
 msgid ""
 "PID %(pid)d is now '%(actual)s', not '%(expected)s' (process may have been "
 "recycled); kill refused"
-msgstr "PID %(pid)d 现在是 '%(actual)s'，而非 '%(expected)s'（进程可能已被重用）；已拒绝终止"
+msgstr ""
+"PID %(pid)d 现在是 '%(actual)s'，而非 '%(expected)s'（进程可能已被重用）；已"
+"拒绝终止"
 
 #: src/sysmanage_agent/collection/process_collection.py:202
 #, python-format
@@ -1599,7 +1625,9 @@ msgstr "检测 macOS 版本升级失败：%s"
 msgid ""
 "This Mac needs a volume owner's password to install macOS updates. Install "
 "it from System Settings > General > Software Update on the Mac."
-msgstr "此 Mac 需要宗卷所有者的密码才能安装 macOS 更新。请在这台 Mac 上通过“系统设置”>“通用”>“软件更新”进行安装。"
+msgstr ""
+"此 Mac 需要宗卷所有者的密码才能安装 macOS 更新。请在这台 Mac 上通过“系统设"
+"置”>“通用”>“软件更新”进行安装。"
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
 #, python-format
@@ -2186,50 +2214,82 @@ msgstr "来自 %s 的硬件事件需要具有特权的代理；定期报告将�
 msgid "Listening for hardware events (%s)"
 msgstr "正在监听硬件事件（%s）"
 
-#: src/sysmanage_agent/communication/http_polling.py:83
+#: src/sysmanage_agent/communication/http_polling.py:90
 msgid "Could not read the stored host_id for polling"
 msgstr "无法读取用于轮询的存储host_id"
 
-#: src/sysmanage_agent/communication/http_polling.py:131
+#: src/sysmanage_agent/communication/http_polling.py:138
 msgid "Could not read the outbound queue for polling"
 msgstr "无法读取外发队列以进行轮询"
 
-#: src/sysmanage_agent/communication/http_polling.py:142
+#: src/sysmanage_agent/communication/http_polling.py:149
 #, python-format
 msgid "Queued message %s is not readable JSON; not polling it"
 msgstr "队列中的消息 %s 不是可读的 JSON；不会通过轮询发送"
 
-#: src/sysmanage_agent/communication/http_polling.py:158
+#: src/sysmanage_agent/communication/http_polling.py:165
 #, python-format
 msgid "Could not mark polled message %s delivered"
 msgstr "无法标记已轮询的消息%s为已送达"
 
-#: src/sysmanage_agent/communication/http_polling.py:206
+#: src/sysmanage_agent/communication/http_polling.py:181
+msgid ""
+"Not polling: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
+msgstr "不进行轮询：需要后量子通道，但此代理的加密库没有 ML-KEM / ML-DSA"
+
+#: src/sysmanage_agent/communication/http_polling.py:193
+msgid ""
+"Not polling: the post-quantum channel is required and this server cannot "
+"seal polls (upgrade the server)"
+msgstr "不进行轮询：需要后量子通道，但此服务器无法密封轮询请求（请升级服务器）"
+
+#: src/sysmanage_agent/communication/http_polling.py:207
+#: src/sysmanage_agent/communication/pq_link.py:279
+#, python-format
+msgid "The post-quantum channel pin %s is unreadable; not connecting"
+msgstr "后量子通道的固定密钥（%s）无法读取；不进行连接"
+
+#: src/sysmanage_agent/communication/http_polling.py:214
+#: src/sysmanage_agent/communication/http_polling.py:248
+#: src/sysmanage_agent/communication/pq_link.py:288
+#, python-format
+msgid "The post-quantum channel could not be established: %s"
+msgstr "无法建立后量子通道：%s"
+
+#: src/sysmanage_agent/communication/http_polling.py:263
+#: src/sysmanage_agent/communication/pq_link.py:301
+#, python-format
+msgid "Post-quantum channel open (%s); server key %s..."
+msgstr "后量子通道已打开（%s）；服务器密钥 %s..."
+
+#: src/sysmanage_agent/communication/http_polling.py:317
 #, python-format
 msgid "Error handling polled message %s"
 msgstr "处理轮询消息%s时出错"
 
-#: src/sysmanage_agent/communication/http_polling.py:222
+#: src/sysmanage_agent/communication/http_polling.py:333
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
-" must complete first."
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
+"must complete first."
 msgstr "无法使用HTTP备用方案：此代理没有存储的host_id。必须先完成注册。"
 
-#: src/sysmanage_agent/communication/http_polling.py:232
+#: src/sysmanage_agent/communication/http_polling.py:343
 #, python-format
 msgid ""
 "Using HTTP polling instead of a WebSocket: this network refused the "
 "WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
 "Allow WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
-"使用HTTP轮询代替WebSocket：此网络拒绝了WebSocket升级。命令将延迟几秒钟到达。允许WebSocket升级到%s以恢复即时交付。"
+"使用HTTP轮询代替WebSocket：此网络拒绝了WebSocket升级。命令将延迟几秒钟到达。"
+"允许WebSocket升级到%s以恢复即时交付。"
 
-#: src/sysmanage_agent/communication/http_polling.py:254
+#: src/sysmanage_agent/communication/http_polling.py:369
 #, python-format
 msgid "Poll failed (%s); retrying in %ds"
 msgstr "轮询失败（%s）；将在%d秒后重试"
 
-#: src/sysmanage_agent/communication/http_polling.py:264
+#: src/sysmanage_agent/communication/http_polling.py:379
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr "重新测试此网络是否现在允许WebSocket连接"
 
@@ -2260,8 +2320,7 @@ msgstr "无法解析消息时间戳以进行过期检查：%s"
 
 #: src/sysmanage_agent/communication/message_handler.py:439
 #: src/sysmanage_agent/communication/message_handler.py:810
-msgid ""
-"Host registration is pending approval. Will continue periodic attempts."
+msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr "主机注册正在等待审批。将定期尝试继续。"
 
 #: src/sysmanage_agent/communication/message_handler.py:450
@@ -2282,19 +2341,22 @@ msgstr "此主机的注册被拒绝；将在 %d 秒后再次询问服务器。"
 #: src/sysmanage_agent/communication/message_handler.py:512
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
-" WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
+"WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
 "服务器报告主机未注册 (第 %(n)d/%(limit)d 次警告) -- 重新连接时不丢弃 "
-"host_id，以便服务器可以从其租户索引中重新解析此主机；如果问题持续，则将重新注册。"
+"host_id，以便服务器可以从其租户索引中重新解析此主机；如果问题持续，则将重新注"
+"册。"
 
 #: src/sysmanage_agent/communication/message_handler.py:525
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
 "genuinely gone; clearing stored host_id and re-registering."
-msgstr "主机未注册状态已持久化 (%(n)d 次警告) -- 将该主机视为真正消失；清除存储的 host_id 并重新注册。"
+msgstr ""
+"主机未注册状态已持久化 (%(n)d 次警告) -- 将该主机视为真正消失；清除存储的 "
+"host_id 并重新注册。"
 
 #: src/sysmanage_agent/communication/message_handler.py:536
 #, python-format
@@ -2330,7 +2392,8 @@ msgstr "WEBSOCKET_UNKNOWN_ERROR: 消息接收错误：%s"
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
-msgstr "消息接收器：WebSocket 由于并发断开连接被清除；退出接收循环以允许重新连接"
+msgstr ""
+"消息接收器：WebSocket 由于并发断开连接被清除；退出接收循环以允许重新连接"
 
 #: src/sysmanage_agent/communication/message_handler.py:773
 #, python-format
@@ -2441,7 +2504,8 @@ msgstr "删除已完成队列消息时出错：%s"
 msgid ""
 ">>> [CREATE_CHILD_HOST_DUPLICATE] Skipping duplicate vm_name=%s "
 "queue_message_id=%s"
-msgstr ">>> [CREATE_CHILD_HOST_DUPLICATE] 跳过重复 vm_name=%s queue_message_id=%s"
+msgstr ""
+">>> [CREATE_CHILD_HOST_DUPLICATE] 跳过重复 vm_name=%s queue_message_id=%s"
 
 # KVM/libvirt operations
 #: src/sysmanage_agent/communication/network_utils.py:161
@@ -2449,14 +2513,26 @@ msgstr ">>> [CREATE_CHILD_HOST_DUPLICATE] 跳过重复 vm_name=%s queue_message_
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "无法确定主机名，使用备用名称：%s"
 
-#: src/sysmanage_agent/communication/pq_link.py:162
+#: src/sysmanage_agent/communication/pq_link.py:178
+#, python-format
+msgid ""
+"Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it "
+"with the fingerprint on the server's Settings > Configuration page (Post-"
+"quantum agent channel); from now on this agent connects only to the holder "
+"of this key."
+msgstr ""
+"已在首次使用时固定此服务器的后量子密钥（SHA-256 %s）。请将其与服务器“设置 > "
+"配置”页面（后量子代理通道）上的指纹进行比较；从现在起，此代理只连接到持有此密"
+"钥的服务器。"
+
+#: src/sysmanage_agent/communication/pq_link.py:219
 #, python-format
 msgid ""
 "A message on the post-quantum channel failed authentication (%s); closing "
 "the connection"
 msgstr "后量子通道上的一条消息未通过身份验证（%s）；正在关闭连接"
 
-#: src/sysmanage_agent/communication/pq_link.py:194
+#: src/sysmanage_agent/communication/pq_link.py:251
 #, python-format
 msgid ""
 "This agent has used the post-quantum channel with this server before, and "
@@ -2464,48 +2540,30 @@ msgid ""
 "connecting. If the server really was downgraded or replaced, delete %s and "
 "restart the agent."
 msgstr ""
-"此代理之前曾与此服务器使用过后量子通道，但服务器这次没有提供。这正是中间人会做的事；不进行连接。如果服务器确实被降级或替换，请删除 %s 并重启代理。"
+"此代理之前曾与此服务器使用过后量子通道，但服务器这次没有提供。这正是中间人会"
+"做的事；不进行连接。如果服务器确实被降级或替换，请删除 %s 并重启代理。"
 
-#: src/sysmanage_agent/communication/pq_link.py:208
+#: src/sysmanage_agent/communication/pq_link.py:265
 msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no"
-" ML-KEM / ML-DSA"
+"The post-quantum channel is required, and this agent's crypto library has no "
+"ML-KEM / ML-DSA"
 msgstr "需要后量子通道，但此代理的加密库没有 ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/pq_link.py:214
+#: src/sysmanage_agent/communication/pq_link.py:271
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
-msgstr "服务器提供后量子通道，但此代理的加密库没有 ML-KEM / ML-DSA；将在不使用它的情况下继续"
+msgstr ""
+"服务器提供后量子通道，但此代理的加密库没有 ML-KEM / ML-DSA；将在不使用它的情"
+"况下继续"
 
-#: src/sysmanage_agent/communication/pq_link.py:222
-#, python-format
-msgid "The post-quantum channel pin %s is unreadable; not connecting"
-msgstr "后量子通道的固定密钥（%s）无法读取；不进行连接"
-
-#: src/sysmanage_agent/communication/pq_link.py:231
-#, python-format
-msgid "The post-quantum channel could not be established: %s"
-msgstr "无法建立后量子通道：%s"
-
-#: src/sysmanage_agent/communication/pq_link.py:236
+#: src/sysmanage_agent/communication/pq_link.py:293
 msgid ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
-msgstr "如果此服务器确实被替换且其后量子密钥已丢失，请重置代理的固定（python -m src.security.pin_reset）并重启代理。"
-
-#: src/sysmanage_agent/communication/pq_link.py:245
-#, python-format
-msgid ""
-"Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it with the fingerprint on the server's Settings > Configuration page (Post-quantum agent channel); from now on this agent connects only to the holder of this key."
 msgstr ""
-"已在首次使用时固定此服务器的后量子密钥（SHA-256 %s）。请将其与服务器“设置 > "
-"配置”页面（后量子代理通道）上的指纹进行比较；从现在起，此代理只连接到持有此密钥的服务器。"
-
-#: src/sysmanage_agent/communication/pq_link.py:256
-#, python-format
-msgid "Post-quantum channel open (%s); server key %s..."
-msgstr "后量子通道已打开（%s）；服务器密钥 %s..."
+"如果此服务器确实被替换且其后量子密钥已丢失，请重置代理的固定（python -m "
+"src.security.pin_reset）并重启代理。"
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2719,7 +2777,8 @@ msgstr "加载配置文件失败：%s"
 msgid ""
 "enrollment_token found at '%s' is ignored; it must be under the top-level "
 "'security' section"
-msgstr "位于 '%s' 的 enrollment_token 已被忽略；它必须位于顶层 'security' 部分下"
+msgstr ""
+"位于 '%s' 的 enrollment_token 已被忽略；它必须位于顶层 'security' 部分下"
 
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
 #, python-format
@@ -2741,8 +2800,8 @@ msgid ""
 "Edit %s: set server.url to your SysManage server and, for a multi-tenant "
 "server, security.enrollment_token; then restart the sysmanage-agent service."
 msgstr ""
-"请编辑 %s：将 server.url 设置为您的 SysManage 服务器；如果是多租户服务器，还要设置 "
-"security.enrollment_token；然后重启 sysmanage-agent 服务。"
+"请编辑 %s：将 server.url 设置为您的 SysManage 服务器；如果是多租户服务器，还"
+"要设置 security.enrollment_token；然后重启 sysmanage-agent 服务。"
 
 #: src/sysmanage_agent/core/unconfigured.py:91
 #, python-format
@@ -2860,13 +2919,15 @@ msgstr "无法安装备份作业：%s"
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
-msgstr "此主机无法加密其备份：restate 找不到 gpg。安装 GnuPG 后，备份策略会重新发送。"
+msgstr ""
+"此主机无法加密其备份：restate 找不到 gpg。安装 GnuPG 后，备份策略会重新发送。"
 
 #: src/sysmanage_agent/operations/backup_operations.py:603
 msgid ""
 "This host has no NFSv4 client, so it backs up only through restate-proxy; "
 "its target uses NFS."
-msgstr "此主机没有 NFSv4 客户端，因此只能通过 restate-proxy 备份；它的目标使用 NFS。"
+msgstr ""
+"此主机没有 NFSv4 客户端，因此只能通过 restate-proxy 备份；它的目标使用 NFS。"
 
 #: src/sysmanage_agent/operations/backup_operations.py:751
 #, python-format
@@ -3550,9 +3611,9 @@ msgstr "Homebrew 已安装"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: "
-"/bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: /"
+"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
+"install/HEAD/install.sh)\""
 msgstr ""
 "Homebrew 安装需要手动干预。请使用以下命令安装：/bin/bash -c \"$(curl -fsSL "
 "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
@@ -3772,7 +3833,9 @@ msgstr "重新扫描第三方仓库时出错：%s"
 msgid ""
 "This host requires approval for scripts, and this script was not approved. "
 "Run it from a saved script that goes through approval."
-msgstr "此主机的脚本需要经过批准，而该脚本尚未获得批准。请从会经过批准流程的已保存脚本运行它。"
+msgstr ""
+"此主机的脚本需要经过批准，而该脚本尚未获得批准。请从会经过批准流程的已保存脚"
+"本运行它。"
 
 #: src/sysmanage_agent/operations/script_operations.py:75
 msgid "Missing required parameter 'script_content'"
@@ -3798,8 +3861,7 @@ msgstr "交换文件大小必须是整数 MB。"
 
 #: src/sysmanage_agent/operations/swap_file.py:80
 #, python-format
-msgid ""
-"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr "交换文件大小必须是从 %(low)d MB 到 %(high)d MB 的整数倍。"
 
 #: src/sysmanage_agent/operations/swap_file.py:129
@@ -4040,10 +4102,11 @@ msgstr "Ubuntu Pro 更改后发送操作系统更新失败：%s"
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
-" update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
+"update again."
 msgstr ""
-"磁盘空间不足：%(path)s 仅剩 %(free)s 可用，而此更新至少需要 %(need)s。未做任何更改；请释放空间或扩大磁盘，然后再次更新。"
+"磁盘空间不足：%(path)s 仅剩 %(free)s 可用，而此更新至少需要 %(need)s。未做任"
+"何更改；请释放空间或扩大磁盘，然后再次更新。"
 
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
@@ -4324,16 +4387,19 @@ msgstr "监听通告时出错：%s"
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this"
-" host on the server."
-msgstr "服务器拒绝了此主机的证书，认为它对此主机无效（%s）。代理不会自行替换它；管理员应在服务器上检查此主机。"
+"The agent does not replace it on its own; an administrator should check this "
+"host on the server."
+msgstr ""
+"服务器拒绝了此主机的证书，认为它对此主机无效（%s）。代理不会自行替换它；管理"
+"员应在服务器上检查此主机。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:180
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
 "without one (%s); requesting a certificate now."
-msgstr "服务器要求此主机提供证书，并拒绝了没有证书的连接（%s）；现在正在请求证书。"
+msgstr ""
+"服务器要求此主机提供证书，并拒绝了没有证书的连接（%s）；现在正在请求证书。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:188
 #, python-format
@@ -4358,9 +4424,11 @@ msgstr "服务器为另一个密钥签发了证书"
 #: src/sysmanage_agent/registration/host_certificate.py:285
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset"
-" deliberately."
-msgstr "新的主机证书由已固定 CA 以外的 CA 签发。在有意重置固定信息之前，不会接受已更改的服务器 TLS 证书。"
+"changed server TLS certificate will not be accepted until the pins are reset "
+"deliberately."
+msgstr ""
+"新的主机证书由已固定 CA 以外的 CA 签发。在有意重置固定信息之前，不会接受已更"
+"改的服务器 TLS 证书。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:294
 #, python-format
@@ -4375,10 +4443,12 @@ msgstr "尚无证书：此主机未获批准（%s）"
 #: src/sysmanage_agent/registration/host_certificate.py:314
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive"
-" it (%s). Something between the agent and the server may be removing it; the"
-" agent keeps the certificate and asks again later."
-msgstr "服务器表示此主机的证书仍然有效，但未收到该证书（%s）。代理与服务器之间可能有东西正在移除它；代理会保留该证书，稍后再次请求。"
+"The server says this host's certificate is still current but did not receive "
+"it (%s). Something between the agent and the server may be removing it; the "
+"agent keeps the certificate and asks again later."
+msgstr ""
+"服务器表示此主机的证书仍然有效，但未收到该证书（%s）。代理与服务器之间可能有"
+"东西正在移除它；代理会保留该证书，稍后再次请求。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:323
 #, python-format
@@ -4510,7 +4580,9 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgid ""
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
-#~ msgstr "广播 %s：请求刷新清单，但 data_collector 缺少 send_software_inventory_update"
+#~ msgstr ""
+#~ "广播 %s：请求刷新清单，但 data_collector 缺少 "
+#~ "send_software_inventory_update"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -4662,7 +4734,8 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgstr "找到 %s 包：%s v%s"
 
 #, python-format
-#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid ""
+#~ "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "跳过重复的角色：%s，服务为%s（已拥有包%s）"
 
 #, python-format
@@ -4927,8 +5000,8 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgstr "完成包批次 %s"
 
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates may "
-#~ "not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates "
+#~ "may not be accessible"
 #~ msgstr "在非特权模式下运行证书收集 - 某些证书可能无法访问"
 
 #~ msgid "Collecting SSL certificates from system"
@@ -5027,7 +5100,8 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgid "Recovered %d stuck messages on connection establishment"
 #~ msgstr "已恢复 %d 条卡住的消息"
 
-#~ msgid "Creating outbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating outbound queue processing task from on_connection_established"
 #~ msgstr "从on_connection_established创建出队处理任务"
 
 #, python-format
@@ -5037,7 +5111,8 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgid "Outbound queue processor already running, not starting another"
 #~ msgstr "出队处理器已经在运行，不再启动新的实例"
 
-#~ msgid "Creating inbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating inbound queue processing task from on_connection_established"
 #~ msgstr "从on_connection_established创建入队处理任务"
 
 #, python-format
@@ -5534,7 +5609,8 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgstr "已接收注册请求但等待审批"
 
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come separately"
+#~ "Registration success but no host_id provided - approval may come "
+#~ "separately"
 #~ msgstr "注册成功但未提供主机 ID - 批准可能单独发送"
 
 #, python-format
@@ -5685,9 +5761,11 @@ msgstr "检查WSL支持时出错：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
-#~ " licensed: %s)"
-#~ msgstr "在 macOS 上检测到 Microsoft Defender for Endpoint（版本：%s，已启用：%s，已授权：%s）"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
+#~ "%s, licensed: %s)"
+#~ msgstr ""
+#~ "在 macOS 上检测到 Microsoft Defender for Endpoint（版本：%s，已启用：%s，"
+#~ "已授权：%s）"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -5956,7 +6034,8 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgid ""
 #~ "OpenBSD autoinstall in progress. The VM will automatically install and "
 #~ "reboot. This may take 10-15 minutes."
-#~ msgstr "OpenBSD 自动安装进行中。虚拟机将自动安装并重启。这可能需要 10-15 分钟。"
+#~ msgstr ""
+#~ "OpenBSD 自动安装进行中。虚拟机将自动安装并重启。这可能需要 10-15 分钟。"
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
 #~ msgstr "自动安装 HTTP 请求: %s 来自 %s"
@@ -6082,7 +6161,8 @@ msgstr "检查WSL支持时出错：%s"
 #~ msgid ""
 #~ "KVM is not available on this system. Ensure /dev/kvm exists and CPU "
 #~ "virtualization is enabled in BIOS."
-#~ msgstr "此系统上不可用 KVM。请确保 /dev/kvm 存在且 BIOS 中已启用 CPU 虚拟化。"
+#~ msgstr ""
+#~ "此系统上不可用 KVM。请确保 /dev/kvm 存在且 BIOS 中已启用 CPU 虚拟化。"
 
 #~ msgid "KVM is already initialized and ready to use"
 #~ msgstr "KVM 已初始化并可以使用"

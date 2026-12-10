@@ -1,0 +1,171 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""Agent REST calls inside the post-quantum seal (security/pq_poll.py).
+
+The WebSocket channel protects what travels on the socket.  Some requests go
+over plain REST instead -- polling, and the ones that fetch a backup run's
+keys and cloud credentials -- and those carry the agent's credentials and
+return secrets.  A middleman with a forged classical certificate would read
+them.  This module sends them sealed to the server's poll key, which is
+signed by the ML-DSA key this agent pins:
+
+* :func:`poll_key` fetches and checks that key (cached per server until it
+  nears expiry), pinning on first contact as the channel does;
+* :func:`post` sends one sealed REST call through ``POST /api/agent/sealed``
+  (the server dispatches it to the same handler the plain path reaches) and
+  returns ``(status, body)`` like a plain call would.
+
+Where the server cannot seal (an older server: 404 on the key), an agent that
+does not insist on the channel makes the plain call; one that insists
+(pq_link.required) refuses -- otherwise hiding the key would be the way round
+the channel.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, Optional, Tuple
+
+from src.i18n import _
+from src.security import pq_channel, pq_poll
+from src.sysmanage_agent.communication import pq_link
+
+KEY_PATH = "/api/agent/pq-poll-key"
+SEALED_PATH = "/api/agent/sealed"
+
+# Checked poll keys by server base URL.
+_keys: Dict[str, pq_poll.PublishedKey] = {}
+
+
+def _refused(message: str) -> pq_link.ChannelRefused:
+    return pq_link.ChannelRefused(message)
+
+
+def forget(endpoint) -> None:
+    """Drop the cached key for this server (it rotated)."""
+    _keys.pop(endpoint.rest_url(KEY_PATH), None)
+
+
+async def poll_key(agent, session, endpoint) -> Optional[pq_poll.PublishedKey]:
+    """The server's checked poll key; None = send plain (allowed only for an
+    agent that does not insist on the channel).  Raises
+    :class:`pq_link.ChannelRefused` when this agent must not send at all."""
+    cached = _keys.get(endpoint.rest_url(KEY_PATH))
+    # Reuse a checked key only while it is fresh AND still signed by the key
+    # this agent pins now (a pin configured since must not be bypassed).
+    if (
+        cached is not None
+        and cached.fresh()
+        and cached.server_key_sha256 == pq_link.pinned_key(agent)
+    ):
+        return cached
+    if not pq_channel.supported():
+        if pq_link.required(agent):
+            raise _refused(
+                _(
+                    "Not polling: the post-quantum channel is required and "
+                    "this agent's crypto library has no ML-KEM / ML-DSA"
+                )
+            )
+        return None
+    async with session.get(
+        endpoint.rest_url(KEY_PATH), proxy=endpoint.proxy()
+    ) as response:
+        if response.status == 404:
+            if pq_link.required(agent):
+                raise _refused(
+                    _(
+                        "Not polling: the post-quantum channel is required "
+                        "and this server cannot seal polls (upgrade the server)"
+                    )
+                )
+            return None
+        if response.status != 200:
+            body = (await response.text())[:200]
+            raise ConnectionError(f"poll key returned HTTP {response.status}: {body}")
+        document = await response.json()
+    pinned = pq_link.pinned_key(agent)
+    if pinned == "unreadable":
+        raise _refused(
+            _("The post-quantum channel pin %s is unreadable; not connecting")
+            % pq_link.pin_path(agent)
+        )
+    try:
+        published = pq_poll.verify_publication(document, pinned)
+    except pq_channel.ChannelError as error:
+        raise _refused(
+            _("The post-quantum channel could not be established: %s") % error
+        ) from error
+    pq_link.remember_key(agent, pinned, published.server_key_sha256)
+    _keys[endpoint.rest_url(KEY_PATH)] = published
+    return published
+
+
+async def seal_and_send(
+    agent, session, endpoint, path: str, inner: Dict[str, Any]
+) -> Tuple[int, Any]:
+    """POST ``inner`` sealed to ``path``; ``(status, opened body)``.  A
+    rotated key is fetched again and the call retried once."""
+    for attempt in (1, 2):
+        published = await poll_key(agent, session, endpoint)
+        if published is None:
+            raise LookupError("this server cannot seal")
+        sealed = pq_poll.SealedPoll(published, json.dumps(inner))
+        async with session.post(
+            endpoint.rest_url(path), json=sealed.envelope, proxy=endpoint.proxy()
+        ) as response:
+            if response.status == 409 and attempt == 1:
+                forget(endpoint)
+                continue
+            if response.status != 200:
+                # Unsealed: the server could not open the call at all.
+                return response.status, await response.json(content_type=None)
+            try:
+                return 200, json.loads(sealed.open_reply(await response.json()))
+            except pq_channel.ChannelError as error:
+                # Only someone without the poll key answers like this.
+                raise _refused(
+                    _("The post-quantum channel could not be established: %s") % error
+                ) from error
+    raise ConnectionError("the server's poll key kept changing")
+
+
+async def post(
+    agent, session, endpoint, path: str, body: Dict[str, Any]
+) -> Tuple[int, Any]:
+    """One agent REST call (``path`` such as ``/api/agent/backup-key``) with
+    this host's credentials, sealed where the server can open it.
+
+    Returns ``(status, body)`` -- the handler's own status and JSON, as the
+    plain call would."""
+    token = await agent.get_auth_token()
+    host_token = await agent.get_stored_host_token()
+    if await poll_key(agent, session, endpoint) is None:
+        async with session.post(
+            endpoint.rest_url(path),
+            json=body,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-Host-Token": host_token or "",
+            },
+            proxy=endpoint.proxy(),
+        ) as response:
+            return response.status, await response.json(content_type=None)
+    status, answer = await seal_and_send(
+        agent,
+        session,
+        endpoint,
+        SEALED_PATH,
+        {
+            "path": path,
+            "authorization": f"Bearer {token}",
+            "host_token": host_token or "",
+            "body": body,
+        },
+    )
+    if status != 200:
+        return status, answer
+    # The server's sealed answer carries the handler's own status and body.
+    return int(answer.get("status", 500)), answer.get("body")

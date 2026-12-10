@@ -29,7 +29,6 @@ after the handshake, before a single byte of HTTP is exchanged.
 """
 
 import base64
-import functools
 import json
 import ssl
 from datetime import datetime, timezone
@@ -41,6 +40,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
 from src.i18n import N_, _
+from src.security import pq_channel
 from src.security.certificate_store import sha256_hex
 
 _INCOMPLETE = N_("The server identity response is incomplete")
@@ -273,20 +273,11 @@ def verify_statement(
     return spkis
 
 
-@functools.lru_cache(maxsize=1)
 def _mldsa87():
-    """``MLDSA87PublicKey`` or None when this agent's library has no ML-DSA."""
-    try:
-        # pylint: disable-next=import-outside-toplevel
-        from cryptography.hazmat.primitives.asymmetric.mldsa import (
-            MLDSA87PrivateKey,
-            MLDSA87PublicKey,
-        )
-
-        MLDSA87PrivateKey.generate()
-        return MLDSA87PublicKey
-    except Exception:  # pylint: disable=broad-except
-        return None
+    """``MLDSA87PublicKey`` or None when this agent has no ML-DSA at all
+    (cryptography's, or the BSD packages' C module: pq_channel.modules)."""
+    found = pq_channel.modules()
+    return found[1].MLDSA87PublicKey if found else None
 
 
 def verify_pq_statement(

@@ -108,27 +108,71 @@ class ChannelError(Exception):
     """The channel cannot be (or can no longer be) trusted: close the connection."""
 
 
-@functools.lru_cache(maxsize=1)
-def _pq_modules():
-    """``(mlkem, mldsa)`` from cryptography, or None when its OpenSSL lacks them.
-
-    The modules import even where the OpenSSL behind ``cryptography`` has no
-    ML-KEM or ML-DSA (OpenSSL 3.0, LibreSSL); only using them fails.  So each
-    is exercised once here.
-    """
+def _works(mlkem, mldsa) -> bool:
+    """One round trip of each algorithm: True when this pair really runs."""
     try:
-        # pylint: disable-next=import-outside-toplevel
-        from cryptography.hazmat.primitives.asymmetric import mldsa, mlkem
-
         kem = mlkem.MLKEM768PrivateKey.generate()
         secret, ciphertext = kem.public_key().encapsulate()
         if kem.decapsulate(ciphertext) != secret:
-            return None
+            return False
         signer = mldsa.MLDSA87PrivateKey.generate()
         signer.public_key().verify(signer.sign(b"probe"), b"probe")
-        return mlkem, mldsa
+        return True
+    except Exception:  # pylint: disable=broad-except
+        return False
+
+
+def _cryptography_modules():
+    """``(mlkem, mldsa)`` from cryptography, or None when it has neither."""
+    try:
+        # pylint: disable-next=import-outside-toplevel
+        from cryptography.hazmat.primitives.asymmetric import mldsa, mlkem
+    except ImportError:
+        return None
+    return mlkem, mldsa
+
+
+def _native_modules():
+    """``(mlkem, mldsa)`` from the bundled C extension (pq_native.py), or None
+    when this package did not build it."""
+    try:
+        # pylint: disable-next=import-outside-toplevel
+        from . import pq_native
+
+        return pq_native.modules()
     except Exception:  # pylint: disable=broad-except
         return None
+
+
+@functools.lru_cache(maxsize=1)
+def _pq_modules():
+    """``(mlkem, mldsa)`` that work in this process, or None.
+
+    ``cryptography``'s first: they import even where the OpenSSL beneath has
+    no ML-KEM or ML-DSA (OpenSSL 3.0, LibreSSL) and only fail in use, so each
+    candidate is exercised once.  Then the C extension the BSD packages build
+    (pq_native.py), so no platform goes without the channel.
+    """
+    for candidate in (_cryptography_modules(), _native_modules()):
+        if candidate is not None and _works(*candidate):
+            return candidate
+    return None
+
+
+def modules():
+    """``(mlkem, mldsa)`` for every ML-KEM / ML-DSA use in this program (the
+    channel, the identity statement, signatures), or None.  One place picks
+    the implementation, so no caller misses the C fallback."""
+    return _pq_modules()
+
+
+def backend() -> str:
+    """Which implementation the channel uses: ``cryptography``, ``native``,
+    or ``none`` -- for the agent's log and the tests."""
+    modules = _pq_modules()
+    if modules is None:
+        return "none"
+    return "cryptography" if modules == _cryptography_modules() else "native"
 
 
 def supported() -> bool:

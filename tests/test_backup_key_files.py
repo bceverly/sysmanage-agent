@@ -101,7 +101,7 @@ class _Response:
     def __init__(self, status, body):
         self.status, self.body = status, body
 
-    async def json(self):
+    async def json(self, **_kwargs):
         return self.body
 
     async def __aenter__(self):
@@ -119,6 +119,11 @@ class _Session:
         self.posted.append((url, kwargs))
         return self.response
 
+    def get(self, _url, **_kwargs):
+        # GET /api/agent/pq-poll-key: an older server that cannot seal (the
+        # sealed path is tested in test_sealed_rest.py).
+        return _Response(404, {})
+
     async def __aenter__(self):
         return self
 
@@ -134,7 +139,8 @@ def _agent(host_id="host-1"):
         return "host-secret"
 
     return SimpleNamespace(
-        config=SimpleNamespace(), get_auth_token=token, get_stored_host_token=host_token,
+        config=SimpleNamespace(get=lambda _key, default=None: default),
+        get_auth_token=token, get_stored_host_token=host_token,
         registration_manager=SimpleNamespace(
             get_host_approval_from_db=lambda: SimpleNamespace(host_id=host_id)),
     )  # fmt: skip

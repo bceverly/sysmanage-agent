@@ -734,6 +734,7 @@ ar	cd11ff025b53a05f	model
 ar	cd12023b0f2a86ef	model
 ar	cd5b35b9cbfd3300	model
 ar	cd6707e00e138625	model
+ar	cdf354b98139ecdf	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ar	ce387c67e66dde07	model
 ar	ce9e2879e60cddcd	model
 ar	cf49ca6951034d67	model
@@ -839,6 +840,7 @@ ar	efbc1de097af7db2	model
 ar	f057724da82197e2	model
 ar	f0976502a4ad168e	model
 ar	f0e300e9d47671e9	model
+ar	f0e485f2325d89e4	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ar	f107273d48e413ca	model
 ar	f1310cd771d4ddb4	model
 ar	f132d9f28058db47	model
@@ -1203,6 +1205,7 @@ de	561126e3b32426df	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 de	562ce0525cdf5029	model
 de	564444377ac24b87	model
 de	5657e4ea009f426e	model
+de	5682734998e6caf8	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 de	5696d8214f75316b	model
 de	56e05f0be3c4dea3	model
 de	56f5b0a51c30107f	model
@@ -1634,6 +1637,7 @@ de	d5dff389a891a0e0	model
 de	d5e9820f97c7e16a	model
 de	d60056416e724bc7	model
 de	d6095688707958b2	model
+de	d62a4817d5f7e1b7	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 de	d68a0a4985ef367b	model
 de	d791ad0030803722	model
 de	d7a1451c14e5619c	model
@@ -2009,6 +2013,7 @@ es	3e8fb39aa946d6e0	model
 es	3ef399b50084576c	model
 es	3f31d83f2aa634d6	model
 es	3fba14078d8b3055	model
+es	3fba51bf5487f8f6	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 es	40337bb49ea9e11d	human Hand-translated (kernel and package cleanup, 27.8)
 es	40b62f044221deb2	model
 es	410f7b29291a3137	model
@@ -2132,6 +2137,7 @@ es	622f35be4ac67ded	model
 es	629edf7712dc8cc4	model
 es	62bd3318c8bc283d	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 es	62d511b42ab2b6b2	model
+es	63dbf15cc5b6f1cf	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 es	63dc6b1ab1e73c94	model
 es	64680d736443a714	model
 es	64d9e438f17e5da6	model
@@ -3419,6 +3425,7 @@ fr	d35b963a16de07b7	model
 fr	d38db8c2c121d7a7	model
 fr	d38e3db8c4240601	model
 fr	d3c27bd3a969fb46	model
+fr	d3c853c5560882ea	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 fr	d40fdd4264ff0c19	model
 fr	d48d4299e07ae8aa	model
 fr	d4ccaa2d759799b4	human Hand-translated (clone to a virtual machine), reviewed
@@ -3509,6 +3516,7 @@ fr	ecd4ab202689108f	human hand-reviewed Phase 24 backup string (read and correct
 fr	eced30a05ccf9734	model
 fr	ecf373d7a4fc1402	model
 fr	ecfcb04e8dd55336	model
+fr	ed68774eb6e422e9	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 fr	ed73921e9da59065	model
 fr	eddc01f3881a09c0	model
 fr	ede65acd0e4523c9	model
@@ -3890,6 +3898,7 @@ hi	5f7f5c1fb5def3c2	model
 hi	5fccc47f11545ec4	model
 hi	5fdf7885b3045a2c	model
 hi	5ffe39aa543723e3	model
+hi	60053f7a68debb2d	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 hi	600da873e584914a	model
 hi	601cae02ca0bc7eb	model
 hi	6082da292afc5a87	model
@@ -4447,6 +4456,7 @@ hi	fbe73bd841740ad2	model
 hi	fc021f4e33c4ec07	model
 hi	fc7d1260a639ff23	model
 hi	fc8984f692d2cfbe	model
+hi	fd588cf41e501afb	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 hi	fd93b0fb177e5267	model
 hi	fd98e282342ad98f	model
 hi	fdacc25f1c1d8624	model
@@ -4548,6 +4558,7 @@ it	18b6951bd5faac86	model
 it	18d1b8e62a3b31b9	model
 it	18dca81e7d2249cd	model
 it	193c323cb0db9a1a	model
+it	19757938fc349787	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 it	198eb674409cc362	model
 it	19946af1fca83d9f	model
 it	1a185a159a32a814	model
@@ -4684,6 +4695,7 @@ it	3c4587f298a85de5	model
 it	3c46a7d9130dcd66	model
 it	3c686a252ee7b346	model
 it	3cf11e68376e56fd	model
+it	3d756963f520806b	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 it	3d95a465cef09060	model
 it	3e43d806790c553e	model
 it	3e92deccbdfe7330	model
@@ -5596,6 +5608,7 @@ ja	4909789f72de9aac	model
 ja	49247e857179aee5	model
 ja	493d192b7490365b	model
 ja	494bba858e1f31a0	model
+ja	495e6ca0657f963f	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ja	49751372f245e3e5	model
 ja	4a3a0b8d582cfa10	model
 ja	4a87bb3a04e5379a	model
@@ -5996,6 +6009,7 @@ ja	bae1b120633e581f	model
 ja	bb6e56ef8eeead9b	model
 ja	bb82d3511e3b52ca	model
 ja	bba46b0f00de8876	model
+ja	bbfb42506ef7156e	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ja	bc173a6f20a12146	model
 ja	bc6d51e4c4d64ea7	model
 ja	bcd758935da9c37e	model
@@ -6424,6 +6438,7 @@ ko	394c9e22d4f1e43d	model
 ko	3991518b7137262e	model
 ko	39a1566e6dd34a89	model
 ko	39a9d9f0f4aefbf8	model
+ko	39df9a8ec355f3c2	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ko	39f9be7b93e9eda4	model
 ko	3a0e748e4d0c566c	model
 ko	3b084603d12f8f5c	model
@@ -7102,6 +7117,7 @@ ko	f818a1919d3306a8	model
 ko	f81e5e3d9aae1a91	model
 ko	f8390ae334bd3c66	model
 ko	f84361db05ef3049	model
+ko	f89212299a36bdee	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ko	f8b09fb7006ac917	model
 ko	f8cecfd44d309f5e	model
 ko	f9afb1a164be56ae	model
@@ -7546,6 +7562,7 @@ nl	7afc53142899bf04	model
 nl	7b0d36890be0be65	model
 nl	7be54bccde876a05	model
 nl	7c17ba3df1435910	model
+nl	7c60033966905346	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 nl	7ca2990c99485fa5	model
 nl	7cbb40da0bfd505c	model
 nl	7d5d05be9dbab229	model
@@ -7871,6 +7888,7 @@ nl	d5d7c0d636c36792	model
 nl	d62bfcfa7df729a5	model
 nl	d6857e173f35030a	model
 nl	d6881e47bdf382e3	model
+nl	d71811ed7ccd63e9	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 nl	d72f315b104d7191	model
 nl	d74e9cbe73627d75	model
 nl	d8400944a11cf396	model
@@ -8342,6 +8360,7 @@ pt	5a3954c727ee51d4	model
 pt	5a78288bcc47c3a5	model
 pt	5b3c0a03010a5a69	model
 pt	5babdc4bed271e1f	model
+pt	5c56e89e5ae4747b	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 pt	5c64d4d78a2556df	model
 pt	5c6b3579f9e26bb4	model
 pt	5c99081575cfef5f	model
@@ -8884,6 +8903,7 @@ pt	f86625327b02468c	model
 pt	f90bb94fea86fc0c	model
 pt	f9a8a2f3e2b6ede1	model
 pt	f9b60d21e0fb44bc	model
+pt	f9efe76d07844655	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 pt	fa297201a52e1e01	model
 pt	fa9ba95badb0e35b	model
 pt	fabce2ff62cd6aed	model
@@ -9419,6 +9439,7 @@ ru	9656bc5fc0197427	model
 ru	9656e3356eb91938	model
 ru	9661fce0b8262e60	model
 ru	96c0846e5bc6d2a8	model
+ru	96ceb729efb28f4b	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ru	96eed7ff51a25a2c	model
 ru	974e98a7bb6720d8	model
 ru	976f9f978753bbce	model
@@ -9668,6 +9689,7 @@ ru	dede00dd62352e9e	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 ru	dee7fa3901e7ee1e	model
 ru	defdaa340bea5dce	model
 ru	df1cbaab3e9d8044	model
+ru	df48ce1bf5928694	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 ru	df4c914b3cdff9d7	human Hand-translated (clone to a virtual machine), reviewed
 ru	df8cbebeefc39fc3	model
 ru	df93048177da8bf4	model
@@ -9907,6 +9929,7 @@ zh_CN	1e4dd669cbb6858f	model
 zh_CN	1e8e324500e6e942	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_CN	1eba300093c3b314	model
 zh_CN	1f001443fa1bf72f	model
+zh_CN	1f31a583788c8ec4	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 zh_CN	200913bbef3b04c2	model
 zh_CN	204722ee1c406eb3	model
 zh_CN	208285b3d38eb08b	model
@@ -10647,6 +10670,7 @@ zh_CN	f44842b19f714285	model
 zh_CN	f4777c4b06e7793e	model
 zh_CN	f4a553489d4499b1	model
 zh_CN	f4c6336a00c8e195	model
+zh_CN	f525ef1e51afa5af	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 zh_CN	f5794d69dc4f59cc	model
 zh_CN	f5920ed9f263918a	model
 zh_CN	f5babd8b6f8d5d88	model
@@ -10758,6 +10782,7 @@ zh_TW	13089c1dc653453f	model
 zh_TW	1365d0c61f021d4c	model
 zh_TW	13a3c3c03ffdbd97	model
 zh_TW	13ac7de3e69d073e	model
+zh_TW	13f86cbb0155bfc3	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 zh_TW	1425a0a386a1bed3	model
 zh_TW	144f81d95467f945	model
 zh_TW	1479f04368b8d790	model
@@ -11216,6 +11241,7 @@ zh_TW	921c6283a0185452	model
 zh_TW	9270787bf390e87f	model
 zh_TW	92a44f3f810bcfb3	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_TW	92d1374edf21ccb8	model
+zh_TW	92ff9497c3cf4aa2	human Hand-translated (post-quantum polling refusal), reviewed: security message, not machine-translated
 zh_TW	934de32eabcac926	model
 zh_TW	93936618b397a3be	model
 zh_TW	93c4b385221cbd22	model

@@ -538,7 +538,18 @@ class SystemControl:
         }  # fmt: skip
 
     async def _update_agent_freebsd(self) -> Dict[str, Any]:
-        """Update agent on FreeBSD using pkg."""
+        """Update agent on FreeBSD: with pkg where a repository carries it,
+        otherwise from the agent repository like the other BSDs (an agent
+        installed from a file is in no pkg repository, so ``pkg upgrade``
+        found nothing -- freebsd lab, 2026-12-10)."""
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.collection import agent_release_updates
+
+        loop = asyncio.get_running_loop()
+        if not await loop.run_in_executor(
+            None, agent_release_updates.freebsd_from_repository
+        ):
+            return await self._update_agent_from_repository(None, system="freebsd")
         return await self._agent_update_command(
             "sudo pkg update && sudo pkg upgrade -y sysmanage-agent"
         )

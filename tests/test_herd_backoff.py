@@ -129,6 +129,15 @@ async def test_a_503_is_backed_off_with_its_retry_after(agent):
     assert 90 <= sleep.call_args.args[0] <= 108
 
 
+def test_a_pinned_agent_still_falls_back_to_sealed_polling(agent):
+    """Insisting on the post-quantum channel must not strand the agent behind
+    a proxy that refuses WebSockets: polls are sealed (28.23)."""
+    with patch("main.pq_link.required", return_value=True):
+        for _ in range(tf.TransportState.STRUCTURAL_FAILURES_BEFORE_FALLBACK):
+            agent._note_websocket_failure(_rejected(403))
+    assert agent._transport_state.using_http_fallback
+
+
 @pytest.mark.asyncio
 async def test_polling_errors_back_off_and_spread():
     from src.sysmanage_agent.communication import (  # pylint: disable=import-outside-toplevel

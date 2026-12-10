@@ -14,6 +14,13 @@ from typing import Set
 
 # Module-level constants for repeated strings
 _DEFAULT_LOG_FORMAT = "%(levelname)s: %(message)s"
+_STANDARD_LEVELS = (
+    logging.DEBUG,
+    logging.INFO,
+    logging.WARNING,
+    logging.ERROR,
+    logging.CRITICAL,
+)
 
 
 class FlexibleLogger:
@@ -21,7 +28,11 @@ class FlexibleLogger:
     Logger that supports granular level filtering with pipe-separated configuration.
 
     Examples:
-    - "DEBUG" - Only debug messages
+    - "INFO" - INFO and everything more severe (one level is a threshold, as
+      in the yaml comment and the standard library: a bare "INFO" used to mean
+      INFO alone, which silently dropped every warning and error on the
+      installers whose example config says ``level: INFO``)
+    - "DEBUG" - everything
     - "INFO|ERROR" - Only info and error messages
     - "WARNING|ERROR|CRITICAL" - Only warnings, errors, and critical messages
     - "INFO|WARNING|ERROR|CRITICAL" - Standard operational logging
@@ -48,8 +59,12 @@ class FlexibleLogger:
                 if self.config_manager
                 else "INFO|WARNING|ERROR|CRITICAL"
             )
-            enabled_levels = set()
+            if "|" not in level_config:
+                threshold = getattr(logging, level_config.strip().upper(), None)
+                if isinstance(threshold, int):
+                    return {lvl for lvl in _STANDARD_LEVELS if lvl >= threshold}
 
+            enabled_levels = set()
             # Split by pipe and parse each level
             for level_name in level_config.split("|"):
                 level_name = level_name.strip().upper()

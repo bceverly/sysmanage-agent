@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sysmanage-agent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 15:27-0500\n"
+"POT-Creation-Date: 2026-12-10 04:02-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -226,19 +226,19 @@ msgid ""
 "statement lists"
 msgstr ""
 
-#: src/security/server_pinning.py:314
+#: src/security/server_pinning.py:305
 msgid ""
 "The server identity statement has no post-quantum signature, but this "
 "agent pinned the server's post-quantum key"
 msgstr ""
 
-#: src/security/server_pinning.py:327
+#: src/security/server_pinning.py:318
 msgid ""
 "The server identity statement is signed by a post-quantum key this agent "
 "has not pinned"
 msgstr ""
 
-#: src/security/server_pinning.py:338
+#: src/security/server_pinning.py:329
 msgid "The server identity statement's post-quantum signature does not verify"
 msgstr ""
 
@@ -2180,36 +2180,67 @@ msgstr ""
 msgid "Listening for hardware events (%s)"
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:83
+#: src/sysmanage_agent/communication/http_polling.py:90
 msgid "Could not read the stored host_id for polling"
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:131
+#: src/sysmanage_agent/communication/http_polling.py:138
 msgid "Could not read the outbound queue for polling"
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:142
+#: src/sysmanage_agent/communication/http_polling.py:149
 #, python-format
 msgid "Queued message %s is not readable JSON; not polling it"
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:158
+#: src/sysmanage_agent/communication/http_polling.py:165
 #, python-format
 msgid "Could not mark polled message %s delivered"
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:206
+#: src/sysmanage_agent/communication/http_polling.py:181
+msgid ""
+"Not polling: the post-quantum channel is required and this agent's crypto"
+" library has no ML-KEM / ML-DSA"
+msgstr ""
+
+#: src/sysmanage_agent/communication/http_polling.py:193
+msgid ""
+"Not polling: the post-quantum channel is required and this server cannot "
+"seal polls (upgrade the server)"
+msgstr ""
+
+#: src/sysmanage_agent/communication/http_polling.py:207
+#: src/sysmanage_agent/communication/pq_link.py:279
+#, python-format
+msgid "The post-quantum channel pin %s is unreadable; not connecting"
+msgstr ""
+
+#: src/sysmanage_agent/communication/http_polling.py:214
+#: src/sysmanage_agent/communication/http_polling.py:248
+#: src/sysmanage_agent/communication/pq_link.py:288
+#, python-format
+msgid "The post-quantum channel could not be established: %s"
+msgstr ""
+
+#: src/sysmanage_agent/communication/http_polling.py:263
+#: src/sysmanage_agent/communication/pq_link.py:301
+#, python-format
+msgid "Post-quantum channel open (%s); server key %s..."
+msgstr ""
+
+#: src/sysmanage_agent/communication/http_polling.py:317
 #, python-format
 msgid "Error handling polled message %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:222
+#: src/sysmanage_agent/communication/http_polling.py:333
 msgid ""
 "Cannot use the HTTP fallback: this agent has no stored host_id. "
 "Registration must complete first."
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:232
+#: src/sysmanage_agent/communication/http_polling.py:343
 #, python-format
 msgid ""
 "Using HTTP polling instead of a WebSocket: this network refused the "
@@ -2217,12 +2248,12 @@ msgid ""
 "delay. Allow WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:254
+#: src/sysmanage_agent/communication/http_polling.py:369
 #, python-format
 msgid "Poll failed (%s); retrying in %ds"
 msgstr ""
 
-#: src/sysmanage_agent/communication/http_polling.py:264
+#: src/sysmanage_agent/communication/http_polling.py:379
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr ""
 
@@ -2439,14 +2470,23 @@ msgstr ""
 msgid "Could not determine hostname, using fallback: %s"
 msgstr ""
 
-#: src/sysmanage_agent/communication/pq_link.py:162
+#: src/sysmanage_agent/communication/pq_link.py:178
+#, python-format
+msgid ""
+"Pinned this server's post-quantum key on first use (SHA-256 %s). Compare "
+"it with the fingerprint on the server's Settings > Configuration page "
+"(Post-quantum agent channel); from now on this agent connects only to the"
+" holder of this key."
+msgstr ""
+
+#: src/sysmanage_agent/communication/pq_link.py:219
 #, python-format
 msgid ""
 "A message on the post-quantum channel failed authentication (%s); closing"
 " the connection"
 msgstr ""
 
-#: src/sysmanage_agent/communication/pq_link.py:194
+#: src/sysmanage_agent/communication/pq_link.py:251
 #, python-format
 msgid ""
 "This agent has used the post-quantum channel with this server before, and"
@@ -2455,44 +2495,23 @@ msgid ""
 "and restart the agent."
 msgstr ""
 
-#: src/sysmanage_agent/communication/pq_link.py:208
+#: src/sysmanage_agent/communication/pq_link.py:265
 msgid ""
 "The post-quantum channel is required, and this agent's crypto library has"
 " no ML-KEM / ML-DSA"
 msgstr ""
 
-#: src/sysmanage_agent/communication/pq_link.py:214
+#: src/sysmanage_agent/communication/pq_link.py:271
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto "
 "library has no ML-KEM / ML-DSA; continuing without it"
 msgstr ""
 
-#: src/sysmanage_agent/communication/pq_link.py:222
-#, python-format
-msgid "The post-quantum channel pin %s is unreadable; not connecting"
-msgstr ""
-
-#: src/sysmanage_agent/communication/pq_link.py:231
-#, python-format
-msgid "The post-quantum channel could not be established: %s"
-msgstr ""
-
-#: src/sysmanage_agent/communication/pq_link.py:236
+#: src/sysmanage_agent/communication/pq_link.py:293
 msgid ""
 "If this server really was replaced and its post-quantum key lost, run the"
 " agent's pin reset (python -m src.security.pin_reset) and restart the "
 "agent."
-msgstr ""
-
-#: src/sysmanage_agent/communication/pq_link.py:245
-#, python-format
-msgid ""
-"Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it with the fingerprint on the server's Settings > Configuration page (Post-quantum agent channel); from now on this agent connects only to the holder of this key."
-msgstr ""
-
-#: src/sysmanage_agent/communication/pq_link.py:256
-#, python-format
-msgid "Post-quantum channel open (%s); server key %s..."
 msgstr ""
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56

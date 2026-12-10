@@ -110,6 +110,7 @@ async def fetch(agent: Any, run_id: str, session_factory=None) -> List[str]:
     # pylint: disable=import-outside-toplevel
     import aiohttp
 
+    from src.sysmanage_agent.communication import sealed_rest
     from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
 
     endpoint = ServerEndpoint(agent.config)
@@ -117,38 +118,30 @@ async def fetch(agent: Any, run_id: str, session_factory=None) -> List[str]:
     host_id = str(getattr(approval, "host_id", "") or "")
     if not host_id:
         raise KeyFetchError(_("This host is not approved yet"))
-    token = await agent.get_auth_token()
-    host_token = await agent.get_stored_host_token()
     factory = session_factory or (
         lambda: aiohttp.ClientSession(**endpoint.session_kwargs())
     )
-    async with factory() as session, session.post(
-        endpoint.rest_url("/api/agent/backup-key"),
-        json={"host_id": host_id, "run_id": run_id},
-        headers={
-            "Authorization": f"Bearer {token}",
-            "X-Host-Token": host_token or "",
-        },
-        proxy=endpoint.proxy(),
-    ) as response:
-        if response.status != 200:
-            detail = await _detail(response)
-            raise KeyFetchError(
-                _(
-                    "The server did not release the backup key: HTTP %(status)s, %(detail)s"
-                )
-                % {"status": response.status, "detail": detail}
-            )
-        return check_keys(await response.json())
+    async with factory() as session:
+        # Sealed to the server's pinned post-quantum key where it can be:
+        # the answer is the run's decryption keys.
+        status, body = await sealed_rest.post(
+            agent,
+            session,
+            endpoint,
+            "/api/agent/backup-key",
+            {"host_id": host_id, "run_id": run_id},
+        )
+    if status != 200:
+        raise KeyFetchError(
+            _("The server did not release the backup key: HTTP %(status)s, %(detail)s")
+            % {"status": status, "detail": _detail(body)}
+        )
+    return check_keys(body)
 
 
-async def _detail(response) -> str:
-    try:
-        body: Optional[Dict[str, Any]] = await response.json()
-    except Exception:  # pylint: disable=broad-except
-        return _("no reason given")
+def _detail(body: Optional[Dict[str, Any]]) -> str:
     detail = body.get("detail") if isinstance(body, dict) else None
-    return str(detail)[:200] if detail else "no reason given"
+    return str(detail)[:200] if detail else _("no reason given")
 
 
 def ramfs_mount_argvs(system: str = "") -> List[List[str]]:

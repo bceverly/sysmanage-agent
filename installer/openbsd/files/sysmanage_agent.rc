@@ -14,12 +14,11 @@ pexp="${daemon}${daemon_flags:+ ${daemon_flags}}"
 rc_bg=YES
 rc_reload=NO
 
-# Set environment variables
-export SYSMANAGE_CONFIG=/etc/sysmanage-agent.yaml
-# SYSMANAGE_DB_PATH (a FILE), not SYSMANAGE_DB_DIR -- nothing reads the latter,
-# so the database silently resolved to the process working directory.
-export SYSMANAGE_DB_PATH=/var/db/sysmanage-agent/agent.db
-export SYSMANAGE_LOG_DIR=/var/log/sysmanage-agent
+# Environment for the agent.  SYSMANAGE_DB_PATH (a FILE), not
+# SYSMANAGE_DB_DIR -- nothing reads the latter.
+SYSMANAGE_CONFIG=/etc/sysmanage-agent.yaml
+SYSMANAGE_DB_PATH=/var/db/sysmanage-agent/agent.db
+SYSMANAGE_LOG_DIR=/var/log/sysmanage-agent
 
 rc_pre() {
 	# Ensure required directories exist with correct permissions
@@ -28,13 +27,25 @@ rc_pre() {
 	install -d -m 0750 ${SYSMANAGE_LOG_DIR}
 
 	# Copy example config if no config exists
-	if [ ! -f ${SYSMANAGE_CONFIG} ] && [ -f /usr/local/share/examples/sysmanage-agent/sysmanage-agent.yaml ]; then
-		cp /usr/local/share/examples/sysmanage-agent/sysmanage-agent.yaml ${SYSMANAGE_CONFIG}
+	if [ ! -f ${SYSMANAGE_CONFIG} ] && [ -f /usr/local/share/examples/sysmanage-agent/sysmanage-agent-system.yaml ]; then
+		cp /usr/local/share/examples/sysmanage-agent/sysmanage-agent-system.yaml ${SYSMANAGE_CONFIG}
 		chmod 0644 ${SYSMANAGE_CONFIG}
 		echo "Created default configuration at ${SYSMANAGE_CONFIG}"
 		echo "Please edit this file before starting the service."
 		return 1
 	fi
+}
+
+# rc.subr starts the daemon through "su -l" (a login shell), which discards
+# anything exported here, so the variables go on the command line instead.
+# Exporting them left the database in the daemon's working directory
+# (/root/agent.db) on every rcctl start (found on OpenBSD 7.9, 2026-12-10).
+# env execs python, so the process still matches pexp.
+rc_start() {
+	rc_exec "env SYSMANAGE_CONFIG=${SYSMANAGE_CONFIG} \
+	    SYSMANAGE_DB_PATH=${SYSMANAGE_DB_PATH} \
+	    SYSMANAGE_LOG_DIR=${SYSMANAGE_LOG_DIR} \
+	    ${daemon} ${daemon_flags}"
 }
 
 rc_cmd $1

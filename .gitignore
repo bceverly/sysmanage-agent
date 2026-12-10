@@ -248,3 +248,6 @@ vendor/
 # Working file of scripts/i18n_verify.py (the last run's rejects); the ledger
 # itself, .i18n-verified, IS tracked.
 .i18n-verify-failures.json
+
+# The post-quantum C fallback is built per host by its package (build.py)
+src/security/pqnative/_pqnative*.so

@@ -33,7 +33,13 @@ RUN_DEPENDS =		net/py-websockets${MODPY_FLAVOR} \
 			security/py-bcrypt${MODPY_FLAVOR} \
 			sysutils/py-packaging${MODPY_FLAVOR}
 
-NO_BUILD =		Yes
+# do-build compiles one small C module: ML-KEM / ML-DSA for the
+# post-quantum channel, which py-cryptography on LibreSSL does not offer
+# (src/security/pq_native.py).  Plain C from the tarball, no network.
+do-build:
+	cd ${WRKSRC} && CC="${CC}" ${MODPY_BIN} -I src/security/pqnative/build.py \
+		--plain-name --check
+
 NO_TEST =		Yes
 
 # Installation directories

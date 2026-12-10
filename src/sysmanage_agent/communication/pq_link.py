@@ -29,8 +29,11 @@ WHEN THE AGENT INSISTS
 Once the configuration names a key (1 or 2) or a channel pin exists, the agent
 REFUSES a connection without the channel: a server that "stopped offering"
 it is exactly what a middleman with a forged classical certificate would
-pretend.  For the same reason such an agent does not fall back to HTTP
-polling, which does not carry the channel yet.  To undo a pin deliberately
+pretend.  For the same reason such an agent polls (when its network refuses
+the WebSocket) only inside the post-quantum seal (security/pq_poll.py,
+http_polling.py), and does not poll at all where the server cannot seal: a
+middleman who refuses the upgrade must not get it onto plain polling.  To
+undo a pin deliberately
 (a replaced server whose key was lost), run the agent's pin reset
 (``python -m src.security.pin_reset``), or delete ``server_pq_channel.json``
 and ``server_pins.json`` from the agent's configuration directory, and
@@ -164,6 +167,25 @@ def _save_pin(agent, key_sha256: str) -> None:
     os.replace(tmp, path)
 
 
+def remember_key(agent, pinned: Optional[str], key_sha256: str) -> None:
+    """After a server proved it holds ``key_sha256`` (a channel handshake or a
+    signed poll key): pin it on first use, saying so, or record the channel
+    pin when only the identity statement had pinned it."""
+    if not pinned:
+        _save_pin(agent, key_sha256)
+        logger.warning(
+            _(
+                "Pinned this server's post-quantum key on first use (SHA-256 %s). "
+                "Compare it with the fingerprint on the server's Settings > "
+                "Configuration page (Post-quantum agent channel); from now on this "
+                "agent connects only to the holder of this key."
+            ),
+            key_sha256,
+        )
+    elif _channel_pin(agent) is None:
+        _save_pin(agent, key_sha256)
+
+
 class SecureClientSocket:
     """A ``websockets`` connection whose messages travel sealed.
 
@@ -273,23 +295,13 @@ async def secure(agent, websocket, offered: int):
                 "and restart the agent."
             )
         raise ChannelRefused(message) from error
-    if not pinned:
-        _save_pin(agent, client.server_key_sha256)
-        logger.warning(
-            _(
-                "Pinned this server's post-quantum key on first use (SHA-256 %s). "
-                "Compare it with the fingerprint on the server's Settings > "
-                "Configuration page (Post-quantum agent channel); from now on this "
-                "agent connects only to the holder of this key."
-            ),
-            client.server_key_sha256,
-        )
-    elif _channel_pin(agent) is None:
-        _save_pin(agent, client.server_key_sha256)
+    remember_key(agent, pinned, client.server_key_sha256)
     agent.pq_channel_state = "authenticated"
     logger.info(
         _("Post-quantum channel open (%s); server key %s..."),
-        pq_channel.SUITE,
+        # Technical identifiers, not prose: the suite and which implementation
+        # ran it (cryptography, or the BSD packages' C module).
+        f"{pq_channel.SUITE}, {pq_channel.backend()}",
         client.server_key_sha256[:16],
     )
     return SecureClientSocket(websocket, session)

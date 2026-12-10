@@ -39,9 +39,13 @@ RUN_DEPENDS =		net/py-websockets${MODPY_FLAVOR} \
 			textproc/py-defusedxml${MODPY_FLAVOR} \
 			sysutils/py-packaging${MODPY_FLAVOR}
 
-NO_BUILD =		Yes
 NO_TEST =		Yes
-PKG_ARCH =		*
+
+# ML-KEM / ML-DSA for the post-quantum channel: py-cryptography on LibreSSL
+# has neither (src/security/pq_native.py).  Plain C from the distfile.
+do-build:
+	cd ${WRKSRC} && CC="${CC}" ${MODPY_BIN} -I src/security/pqnative/build.py \
+		--plain-name --check
 
 SUBST_VARS +=		SYSCONFDIR LOCALSTATEDIR
 

@@ -4,8 +4,8 @@
 
 """The agent upgrades itself where no package manager does it.
 
-Linux and FreeBSD agents upgrade through their package manager.  Windows,
-macOS, OpenBSD and NetBSD refused ("Unsupported platform: netbsd", 2026-12-01)
+Linux agents (and FreeBSD ones from a pkg repository) upgrade through their
+package manager.  Windows, macOS, OpenBSD and NetBSD refused ("Unsupported platform: netbsd", 2026-12-01)
 although every release publishes their packages to the agent repository, and
 Alpine ran ``apk upgrade sysmanage-agent``, which cannot work: no apk
 repository carries the agent (2026-12-09)::
@@ -19,6 +19,9 @@ agent -- every installer stops the agent it replaces:
 
 * Windows: nssm kills the service's whole process tree, so ``msiexec`` runs
   from a one-shot SYSTEM scheduled task (as the MSI's own bootstrap does).
+* FreeBSD from a file (no pkg repository carries the agent; 2026-12-10:
+  ``pkg upgrade sysmanage-agent`` found nothing to upgrade):
+  ``agent_upgrade_runner`` too.
 * macOS, OpenBSD, NetBSD, Alpine: ``agent_upgrade_runner`` in a session of
   its own (the .pkg's preinstall unloads the launchd job; rc.d and OpenRC
   stop the daemon).
@@ -88,6 +91,10 @@ def channel(system: str, machine: str, release: str) -> Tuple[str, str]:
         return "openbsd", "sysmanage-agent-{v}-openbsd" + digits + ".tgz"
     if system == "netbsd":
         return "netbsd", "sysmanage-agent-{v}.tgz"
+    if system == "freebsd":
+        # Installed from a file where no pkg repository carries the agent
+        # (agent_release_updates.freebsd_from_repository).
+        return "freebsd", "sysmanage-agent-{v}.pkg"
     if system == "alpine":
         # One file per Alpine release and processor: x86_64 keeps the plain
         # name, every other processor adds its own (...-alpine320-aarch64).
@@ -204,6 +211,15 @@ def install_steps(system: str, package: str) -> List[List[str]]:
         return [
             _elevated(["/usr/sbin/pkg_add", "-D", "unsigned", "-r", package], system),
             _elevated(["/usr/sbin/rcctl", "restart", "sysmanage_agent"], system),
+        ]
+    if system == "freebsd":
+        # ``pkg install FILE`` replaces the installed version (freebsd lab,
+        # 2026-12-10: smtest-pq 1.0 -> 2.0 in place) and is what the agent's
+        # sudoers already grants (``pkg install *``) -- the first upgrade runs
+        # under the OLD package's rules, so it can use no new one.
+        return [
+            _elevated(["/usr/local/sbin/pkg", "install", "-y", package], system),
+            _elevated(["/usr/sbin/service", "sysmanage_agent", "restart"], system),
         ]
     if system == "netbsd":
         return [

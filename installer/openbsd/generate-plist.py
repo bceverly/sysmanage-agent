@@ -61,7 +61,9 @@ def generate_plist():
     # the OpenBSD port downloads.  Listing them in PLIST makes
     # ``pkg_create`` fail at fake-install verification time because
     # the fake-amd64 directory doesn't have them.
-    SKIP_FILE_EXTS = {".mo", ".pot", ".pyc", ".pyo"}
+    # .so: a developer's local build of the post-quantum C fallback; the
+    # port builds its own under a fixed name, listed below.
+    SKIP_FILE_EXTS = {".mo", ".pot", ".pyc", ".pyo", ".so"}
 
     if src_dir.exists():
         for root, dirs, files in os.walk(src_dir):
@@ -99,6 +101,8 @@ def generate_plist():
                 src_files.append(file_path)
 
     plist_lines.extend(src_files)
+    # ML-KEM / ML-DSA for LibreSSL's Python (built by the port's do-build).
+    plist_lines.append("libexec/sysmanage-agent/src/security/pqnative/_pqnative.so")
 
     # Add alembic directory if it exists
     alembic_dir = repo_root / "alembic"
@@ -232,12 +236,16 @@ def generate_plist():
 
         plist_lines.extend(security_files)
 
-    # Add share/examples
+    # Add share/examples.  ORDER MATTERS: ``@sample`` copies the file listed
+    # just BEFORE it (pkg_create(1)), so it follows the example.  It used to
+    # precede it, and every install copied whatever file came first -- the
+    # last source file, later the compiled _pqnative.so -- to
+    # /etc/sysmanage-agent-system.yaml (found on an OpenBSD 7.9 VM 2026-12-10).
     plist_lines.extend(
         [
             "share/examples/sysmanage-agent/",
-            "@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml",
             "share/examples/sysmanage-agent/sysmanage-agent-system.yaml",
+            "@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml",
         ]
     )
 
@@ -279,7 +287,7 @@ def main():
 
     # Write to file
     print(f"Writing PLIST to: {plist_path}")
-    with open(plist_path, "w") as f:
+    with open(plist_path, "w", encoding="utf-8") as f:
         f.write("\n".join(plist_lines))
         f.write("\n")  # Final newline
 

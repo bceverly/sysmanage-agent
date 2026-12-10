@@ -18,8 +18,7 @@ LICENSE=	gnu-agpl-v3
 
 WRKSRC=		${WRKDIR}/sysmanage-agent-${PKGVERSION_NOREV}
 
-USE_LANGUAGES=	# none
-NO_BUILD=	yes
+USE_LANGUAGES=	c
 NO_CONFIGURE=	yes
 PKG_DESTDIR_SUPPORT=	user-destdir
 
@@ -48,6 +47,17 @@ do-install:
 	${INSTALL_DATA_DIR} ${DESTDIR}${PREFIX}/share/examples/sysmanage-agent
 	${INSTALL_DATA} ${WRKSRC}/sysmanage-agent-system.yaml \
 		${DESTDIR}${PREFIX}/share/examples/sysmanage-agent/sysmanage-agent.yaml
+
+# ML-KEM / ML-DSA for the post-quantum channel when py-cryptography's OpenSSL
+# lacks them (src/security/pq_native.py).  Plain C from the distfile.
+do-build:
+	cd ${WRKSRC} && CC="${CC}" ${PYTHONBIN} -I src/security/pqnative/build.py \
+		--plain-name --check
+
+# src/ is ~300 files that change every release: list what do-install staged
+# rather than enumerating it in PLIST (which names only the fixed files).
+GENERATE_PLIST+=	cd ${DESTDIR}${PREFIX} && \
+	${FIND} libexec/sysmanage-agent/src -type f -print | ${SORT};
 
 .include "../../lang/python/application.mk"
 .include "../../mk/bsd.pkg.mk"

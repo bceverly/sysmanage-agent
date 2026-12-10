@@ -166,6 +166,7 @@ class CloudBackupOperations:
         # pylint: disable=import-outside-toplevel
         import aiohttp
 
+        from src.sysmanage_agent.communication import sealed_rest
         from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
 
         endpoint = ServerEndpoint(self.agent.config)
@@ -173,23 +174,23 @@ class CloudBackupOperations:
         host_id = str(getattr(approval, "host_id", "") or "")
         if not host_id:
             raise PermissionError("this host is not approved yet")
-        token = await self.agent.get_auth_token()
-        host_token = await self.agent.get_stored_host_token()
         factory = session_factory or (
             lambda: aiohttp.ClientSession(**endpoint.session_kwargs())
         )
-        async with factory() as session, session.post(
-            endpoint.rest_url(path),
-            json={"host_id": host_id, "run_id": run_id, **(extra or {})},
-            headers={"Authorization": f"Bearer {token}",
-                     "X-Host-Token": host_token or ""},  # fmt: skip
-            proxy=endpoint.proxy(),
-        ) as response:
-            body = await response.json(content_type=None)
-            if response.status != 200:
-                detail = body.get("detail") if isinstance(body, dict) else None
-                raise PermissionError(f"HTTP {response.status}: {detail or 'refused'}")
-            return body if isinstance(body, dict) else {}
+        async with factory() as session:
+            # Sealed to the server's pinned post-quantum key where it can be
+            # (the answer is a password or cloud credentials).
+            status, body = await sealed_rest.post(
+                self.agent,
+                session,
+                endpoint,
+                path,
+                {"host_id": host_id, "run_id": run_id, **(extra or {})},
+            )
+        if status != 200:
+            detail = body.get("detail") if isinstance(body, dict) else None
+            raise PermissionError(f"HTTP {status}: {detail or 'refused'}")
+        return body if isinstance(body, dict) else {}
 
     async def _password(self, run_id: str) -> str:
         answer = await self._ask("/api/agent/cloud-backup-secret", run_id)

@@ -31,12 +31,12 @@ RUN_DEPENDS=	${PYTHON_PKGNAMEPREFIX}websockets>0:devel/py-websockets@${PY_FLAVOR
 		${PYTHON_PKGNAMEPREFIX}packaging>0:devel/py-packaging@${PY_FLAVOR} \
 		sudo:security/sudo
 
-# python:...,run -- NO_BUILD means python is only needed at RUN time.
+# python (build and run): do-build compiles one small C module with it.
 # Deliberately NO ``USE_PYTHON=autoplist``: autoplist generates the packing
 # list for setuptools-installed modules, and this port has no setup.py at all --
 # it stages a source tree by hand below.  The two mechanisms together produce
 # an empty or wrong plist.
-USES=		python:3.10+,run shebangfix
+USES=		python:3.10+ shebangfix
 USE_GITHUB=	yes
 GH_ACCOUNT=	bceverly
 GH_PROJECT=	sysmanage-agent
@@ -73,8 +73,12 @@ SUB_FILES=	pkg-message
 # via `sh -x` on the installed rc script.
 SUB_LIST+=	PYTHON_CMD=${PYTHON_CMD}
 
-NO_ARCH=	yes
-NO_BUILD=	yes
+# ML-KEM / ML-DSA for the post-quantum channel when py-cryptography's OpenSSL
+# lacks them (base OpenSSL 3.0 on FreeBSD 14): src/security/pq_native.py.
+# Plain C from the distfile, no network; post-install's find lists the result.
+do-build:
+	cd ${WRKSRC} && CC="${CC}" ${PYTHON_CMD} -I src/security/pqnative/build.py \
+		--plain-name --check
 
 SHEBANG_FILES=	main.py
 

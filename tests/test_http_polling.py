@@ -37,6 +37,10 @@ def make_agent(queued=None, host_id="host-42"):
     # ``agent.queue_manager`` on first touch -- which is how polling once read
     # a queue that does not exist, sent nothing, and still passed these tests.
     del agent.queue_manager
+    # No configured key, token or pins: an agent that does not insist on the
+    # post-quantum channel (pq_link.required is False).
+    agent.config.get.return_value = None
+    agent.cert_store = None
     return agent
 
 
@@ -192,6 +196,13 @@ def _session_returning(status):
     ctx.__aexit__ = AsyncMock(return_value=None)
     session = Mock()
     session.post = Mock(return_value=ctx)
+    # GET /api/agent/pq-poll-key: 404, a server that cannot seal polls.
+    no_seal = Mock(status=404)
+    no_seal.text = AsyncMock(return_value="")
+    get_ctx = Mock()
+    get_ctx.__aenter__ = AsyncMock(return_value=no_seal)
+    get_ctx.__aexit__ = AsyncMock(return_value=None)
+    session.get = Mock(return_value=get_ctx)
     return session
 
 

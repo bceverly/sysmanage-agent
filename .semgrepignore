@@ -16,6 +16,8 @@ __pycache__/
 *.egg-info/
 
 # Third-party vendored code
+# mlkem-native / mldsa-native (src/security/pqnative/vendor/VENDORED.txt)
+src/security/pqnative/vendor/
 installer/*/parts/
 installer/*/stage/
 installer/*/prime/
