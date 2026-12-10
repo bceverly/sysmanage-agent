@@ -825,7 +825,7 @@ class SysManageAgent(
 
         auth_token = await self.get_auth_token()
         self.logger.info("Got authentication token for WebSocket connection")
-        websocket_url = f"{self.server_url}?token={auth_token}"
+        websocket_url, token = pq_link.socket_url(self, self.server_url, auth_token)
 
         ssl_context = None
         if self.server_url.startswith("wss://"):
@@ -857,7 +857,7 @@ class SysManageAgent(
             **connect_kwargs,
         ) as raw_websocket:
             self._note_key_exchange(raw_websocket)
-            websocket = await pq_link.connect(self, raw_websocket)  # 28.23
+            websocket = await pq_link.connect(self, raw_websocket, token)
             self.websocket = websocket
             self.connected = True
             self.running = True

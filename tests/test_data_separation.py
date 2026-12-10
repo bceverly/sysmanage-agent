@@ -17,6 +17,17 @@ from src.sysmanage_agent.core.config import ConfigManager
 from src.sysmanage_agent.registration.client_registration import ClientRegistration
 
 
+@pytest.fixture(autouse=True)
+def _server_cannot_seal():
+    """These tests cover the plain request (a server that cannot seal);
+    tests/test_sealed_rest.py covers the sealed one."""
+    with patch(
+        "src.sysmanage_agent.communication.sealed_rest.poll_key",
+        AsyncMock(return_value=None),
+    ):
+        yield
+
+
 class TestDataSeparation:
     """Test data separation between minimal registration and OS version updates."""
 

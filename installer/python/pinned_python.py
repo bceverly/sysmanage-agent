@@ -75,7 +75,7 @@ SHA256 = {
     "x86_64-unknown-linux-musl": "ad900e9a764790468b375d17864924907ff7d35cfeea9d43369f41cacfeddb2d",
     "aarch64-unknown-linux-musl": "c796c6effc4a8dee6bd724b4558fda79515d555799a819a6f586a862c2bc2273",
 }
-MIN_PYTHON = (3, 10)
+MIN_PYTHON = (3, 11)
 
 _MACHINES = {
     ("Linux", "x86_64"): "x86_64-unknown-linux-gnu",
@@ -135,7 +135,7 @@ def decide(python: str):
     if version < MIN_PYTHON:
         return (
             "bundle",
-            f"{python} is Python {version[0]}.{version[1]}, older than 3.10",
+            f"{python} is Python {version[0]}.{version[1]}, older than 3.11",
         )
     if not library_capable(library):
         return "bundle", (

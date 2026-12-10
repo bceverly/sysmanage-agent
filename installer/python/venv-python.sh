@@ -10,7 +10,7 @@
 # the agent's venv is to be built with, and records the choice in
 # APP_DIR/python-choice:
 #
-#   system  SYSTEM_PYTHON, when it is 3.10+ and links OpenSSL 3.5+ (or
+#   system  SYSTEM_PYTHON, when it is 3.11+ and links OpenSSL 3.5+ (or
 #           LibreSSL 4.3+): post-quantum key exchange from the OS's own Python
 #   bundle  the pinned python-build-standalone build (OpenSSL 3.5), unpacked
 #           into APP_DIR/python -- from vendor/python when the source carries

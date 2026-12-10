@@ -224,8 +224,12 @@ fi
 # grpcio (the server's OTLP exporter) bundles BoringSSL, whose headers clash
 # with OpenSSL's on this include path; GRPC_PYTHON_BUILD_SYSTEM_OPENSSL
 # builds it on our OpenSSL 3.5 instead: one TLS library (lab, 2026-12-07).
+# CFLAGS=-g0: every C extension otherwise inherits CPython's "-g -O3", and
+# grpcio's debug info alone filled the NetBSD CI VM's disk mid-build ("No
+# space left on device", 2026-12-10) -- for symbols "Trim and strip" throws
+# away anyway.  distutils puts CFLAGS after the inherited flags, so -g0 wins.
 # shellcheck disable=SC2086  # REQS and PIP_EXTRA are word lists
-CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" \
+CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" CFLAGS="-g0" \
 	GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
 	OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
 	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib $RUNPATH" \

@@ -10,10 +10,11 @@ refused forever.  Real database (a temp SQLite file) for the store.
 """
 
 from contextlib import ExitStack
+import json
 import logging
 import os
 import tempfile
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -22,6 +23,17 @@ from src.database.base import DatabaseManager
 from src.sysmanage_agent.registration import client_registration as cr
 
 pytestmark = pytest.mark.real_registration_nonce
+
+
+@pytest.fixture(autouse=True)
+def _server_cannot_seal():
+    """These tests cover the plain request (a server that cannot seal);
+    tests/test_sealed_rest.py covers the sealed one."""
+    with patch(
+        "src.sysmanage_agent.communication.sealed_rest.poll_key",
+        AsyncMock(return_value=None),
+    ):
+        yield
 
 
 @pytest.fixture
@@ -103,7 +115,9 @@ class _Response:
     async def text(self):
         return self._text
 
-    async def json(self):
+    async def json(self, **_kwargs):
+        if self._text:
+            return json.loads(self._text)
         return {"id": "h1", "host_token": "t"}
 
     async def __aenter__(self):

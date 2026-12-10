@@ -243,7 +243,11 @@ sbom/
 # recipe does `rm -rf vendor` first) and tarred into
 # sysmanage-agent-vendor-$VERSION.tar.gz, so nothing is lost by ignoring it.
 # Untracked-but-not-ignored meant a stray build swept 24 wheels into a commit.
-vendor/
+# Anchored to the top level: unanchored, it also matched
+# src/security/pqnative/vendor/ (the C module's mlkem-native / mldsa-native
+# source), which then never reached the repository and every CI test run
+# failed to build the module (found 2026-12-10).
+/vendor/
 
 # Working file of scripts/i18n_verify.py (the last run's rejects); the ledger
 # itself, .i18n-verified, IS tracked.

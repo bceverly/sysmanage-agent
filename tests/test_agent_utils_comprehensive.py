@@ -23,6 +23,17 @@ from src.sysmanage_agent.core.agent_utils import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _server_cannot_seal():
+    """These tests cover the plain request (a server that cannot seal);
+    tests/test_sealed_rest.py covers the sealed one."""
+    with patch(
+        "src.sysmanage_agent.communication.sealed_rest.poll_key",
+        AsyncMock(return_value=None),
+    ):
+        yield
+
+
 class TestPackageCollectionScheduler:
     """Test cases for PackageCollectionScheduler class."""
 
@@ -407,6 +418,7 @@ class TestAuthenticationHelperGetAuthToken:
         """Test auth token retrieval failure."""
         mock_response = MagicMock()
         mock_response.status = 401
+        mock_response.json = AsyncMock(side_effect=ValueError("not JSON"))
         mock_response.text = AsyncMock(return_value="Unauthorized")
 
         mock_session_ctx = self._create_mock_session(mock_response)

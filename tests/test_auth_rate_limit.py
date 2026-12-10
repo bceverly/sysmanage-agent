@@ -9,7 +9,7 @@ it per host instead of per NAT address, and on a 429 it waits the server's
 Retry-After -- jittered -- instead of its own back-off.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -20,13 +20,24 @@ from src.sysmanage_agent.core.auth_helper import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _server_cannot_seal():
+    """These tests cover the plain request (a server that cannot seal);
+    tests/test_sealed_rest.py covers the sealed one."""
+    with patch(
+        "src.sysmanage_agent.communication.sealed_rest.poll_key",
+        AsyncMock(return_value=None),
+    ):
+        yield
+
+
 class _Response:
     def __init__(self, status, headers=None, body=None):
         self.status = status
         self.headers = headers or {}
         self._body = body or {}
 
-    async def json(self):
+    async def json(self, **_kwargs):
         return self._body
 
     async def text(self):
@@ -44,7 +55,9 @@ class _Session:
         self._response = response
         self._seen = seen
 
-    def post(self, _url, headers=None, proxy=None):  # pylint: disable=unused-argument
+    def post(
+        self, _url, json=None, headers=None, proxy=None
+    ):  # pylint: disable=unused-argument,redefined-outer-name
         self._seen.update(headers or {})
         return self._response
 
@@ -93,7 +106,10 @@ async def test_an_unregistered_agent_sends_no_identity():
 @pytest.mark.asyncio
 async def test_a_429_sets_a_jittered_wait_from_retry_after():
     helper = _helper()
-    error, _seen = await _fetch(helper, _Response(429, headers={"Retry-After": "120"}))
+    error, _seen = await _fetch(
+        helper,
+        _Response(429, headers={"Retry-After": "120"}, body={"retry_after": 120}),
+    )
     assert isinstance(error, AuthRateLimited) and isinstance(error, ConnectionError)
     assert 120 <= error.retry_after <= 144
     assert 110 <= helper.wait_hint() <= 144
@@ -103,10 +119,16 @@ def test_no_wait_without_a_429():
     assert _helper().wait_hint() == 0.0
 
 
-@pytest.mark.parametrize("header,expected", [("90", 90.0), ("junk", 60.0),
-                                             ("0", 1.0)])  # fmt: skip
-def test_retry_after_parsing(header, expected):
-    assert _retry_after(_Response(429, headers={"Retry-After": header})) == expected
+@pytest.mark.parametrize("value,expected", [(90, 90.0), ("junk", 60.0), (0, 1.0),
+                                            (None, 60.0)])  # fmt: skip
+def test_retry_after_parsing(value, expected):
+    """The wait comes from the 429 body: a sealed reply has no headers."""
+    body = {} if value is None else {"retry_after": value}
+    assert _retry_after(body) == expected
+
+
+def test_retry_after_without_a_json_body():
+    assert _retry_after("busy") == 60.0
 
 
 def test_an_identity_lookup_failure_sends_no_identity():

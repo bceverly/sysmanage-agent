@@ -269,3 +269,63 @@ def test_a_changed_key_says_how_to_recover(tmp_path, key):
     _run(pq_link.secure(agent, FakeServer(key), 1))
     with pytest.raises(pq_link.ChannelRefused, match="pin reset"):
         _run(pq_link.secure(agent, FakeServer(mldsa.MLDSA87PrivateKey.generate()), 1))
+
+
+# ------------------------------------------- the connection token in the channel
+
+
+def _offering(agent, offered=1, token_in_channel=1):
+    agent.auth_helper = SimpleNamespace(
+        pq_channel_offered=offered, pq_channel_token=token_in_channel
+    )
+    return agent
+
+
+def test_the_token_stays_out_of_the_url_and_goes_sealed(tmp_path, key):
+    agent = _offering(_agent(tmp_path))
+    url, token = pq_link.socket_url(agent, "wss://s/api/agent/connect", "T0KEN")
+    assert url == "wss://s/api/agent/connect" and token == "T0KEN"
+    server = FakeServer(key)
+    _run(pq_link.connect(agent, server, token))
+    # Hello and finish in the clear (no token in them), then the token sealed.
+    assert not any("T0KEN" in frame for frame in server.sent)
+    first = json.loads(server.session.open(server.sent[-1]))
+    assert first == {"message_type": pq_link.TOKEN_MESSAGE, "token": "T0KEN"}
+
+
+def test_an_older_server_gets_the_token_in_the_url(tmp_path):
+    agent = _offering(_agent(tmp_path), token_in_channel=0)
+    url, token = pq_link.socket_url(agent, "wss://s/c", "T")
+    assert url == "wss://s/c?token=T" and token is None
+
+
+def test_without_the_channel_the_token_goes_in_the_url(tmp_path, monkeypatch):
+    agent = _offering(_agent(tmp_path), offered=0)
+    assert pq_link.socket_url(agent, "wss://s/c", "T") == ("wss://s/c?token=T", None)
+    monkeypatch.setattr(pq_channel, "supported", lambda: False)
+    agent = _offering(_agent(tmp_path))
+    assert pq_link.socket_url(agent, "wss://s/c", "T") == ("wss://s/c?token=T", None)
+
+
+def test_an_insisting_agent_never_puts_the_token_in_the_url(tmp_path, monkeypatch):
+    (tmp_path / pq_link.PIN_FILE).write_text('{"v": 1, "mldsa_sha256": "ab"}')
+    # The server takes no token in the channel: refused, before connecting.
+    agent = _offering(_agent(tmp_path), token_in_channel=0)
+    with pytest.raises(pq_link.ChannelRefused, match="connection token inside"):
+        pq_link.socket_url(agent, "wss://s/c", "T")
+    # The server stopped offering the channel: refused with that reason.
+    agent = _offering(_agent(tmp_path), offered=0)
+    with pytest.raises(pq_link.ChannelRefused, match="did not offer"):
+        pq_link.socket_url(agent, "wss://s/c", "T")
+    monkeypatch.setattr(pq_channel, "supported", lambda: False)
+    agent = _offering(_agent(tmp_path))
+    with pytest.raises(pq_link.ChannelRefused, match="no ML-KEM"):
+        pq_link.socket_url(agent, "wss://s/c", "T")
+
+
+def test_the_token_is_never_sent_on_a_plain_socket(tmp_path, key):
+    agent = _offering(_agent(tmp_path), offered=0)
+    server = FakeServer(key)
+    with pytest.raises(pq_link.ChannelRefused):
+        _run(pq_link.connect(agent, server, "T"))
+    assert server.sent == []

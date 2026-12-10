@@ -258,6 +258,9 @@ def _wait_step():
     return next(s for s in steps if s.get("id") == "builds")["run"]
 
 
+# Windows: "bash" is WSL's launcher (no distribution on the runners) and the
+# fake gh is a shell script, like the other shell-script tests here.
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
 @pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="needs bash and jq"
 )

@@ -15,7 +15,10 @@ signed by the ML-DSA key this agent pins:
   nears expiry), pinning on first contact as the channel does;
 * :func:`post` sends one sealed REST call through ``POST /api/agent/sealed``
   (the server dispatches it to the same handler the plain path reaches) and
-  returns ``(status, body)`` like a plain call would.
+  returns ``(status, body)`` like a plain call would;
+* :func:`call` does the same for the calls made before there is a connection
+  token -- registration (whose reply is the host token) and /api/agent/auth
+  (which sends the host token and returns the connection token).
 
 Where the server cannot seal (an older server: 404 on the key), an agent that
 does not insist on the channel makes the plain call; one that insists
@@ -43,15 +46,50 @@ def _refused(message: str) -> pq_link.ChannelRefused:
     return pq_link.ChannelRefused(message)
 
 
+def _cannot(purpose: str, crypto: bool) -> pq_link.ChannelRefused:
+    """Why an agent that insists on the channel sends nothing here.  Polling
+    keeps its own wording; registration, auth and secrets say "connecting"."""
+    if purpose == "poll":
+        if crypto:
+            return _refused(
+                _(
+                    "Not polling: the post-quantum channel is required and "
+                    "this agent's crypto library has no ML-KEM / ML-DSA"
+                )
+            )
+        return _refused(
+            _(
+                "Not polling: the post-quantum channel is required "
+                "and this server cannot seal polls (upgrade the server)"
+            )
+        )
+    if crypto:
+        return _refused(
+            _(
+                "Not connecting: the post-quantum channel is required and "
+                "this agent's crypto library has no ML-KEM / ML-DSA"
+            )
+        )
+    return _refused(
+        _(
+            "Not connecting: the post-quantum channel is required and this "
+            "server cannot seal requests (upgrade the server)"
+        )
+    )
+
+
 def forget(endpoint) -> None:
     """Drop the cached key for this server (it rotated)."""
     _keys.pop(endpoint.rest_url(KEY_PATH), None)
 
 
-async def poll_key(agent, session, endpoint) -> Optional[pq_poll.PublishedKey]:
+async def poll_key(
+    agent, session, endpoint, purpose: str = "poll"
+) -> Optional[pq_poll.PublishedKey]:
     """The server's checked poll key; None = send plain (allowed only for an
     agent that does not insist on the channel).  Raises
-    :class:`pq_link.ChannelRefused` when this agent must not send at all."""
+    :class:`pq_link.ChannelRefused` when this agent must not send at all;
+    ``purpose`` ("poll" or "request") picks the refusal's wording."""
     cached = _keys.get(endpoint.rest_url(KEY_PATH))
     # Reuse a checked key only while it is fresh AND still signed by the key
     # this agent pins now (a pin configured since must not be bypassed).
@@ -63,24 +101,14 @@ async def poll_key(agent, session, endpoint) -> Optional[pq_poll.PublishedKey]:
         return cached
     if not pq_channel.supported():
         if pq_link.required(agent):
-            raise _refused(
-                _(
-                    "Not polling: the post-quantum channel is required and "
-                    "this agent's crypto library has no ML-KEM / ML-DSA"
-                )
-            )
+            raise _cannot(purpose, crypto=True)
         return None
     async with session.get(
         endpoint.rest_url(KEY_PATH), proxy=endpoint.proxy()
     ) as response:
         if response.status == 404:
             if pq_link.required(agent):
-                raise _refused(
-                    _(
-                        "Not polling: the post-quantum channel is required "
-                        "and this server cannot seal polls (upgrade the server)"
-                    )
-                )
+                raise _cannot(purpose, crypto=False)
             return None
         if response.status != 200:
             body = (await response.text())[:200]
@@ -103,13 +131,13 @@ async def poll_key(agent, session, endpoint) -> Optional[pq_poll.PublishedKey]:
     return published
 
 
-async def seal_and_send(
-    agent, session, endpoint, path: str, inner: Dict[str, Any]
+async def seal_and_send(  # pylint: disable=too-many-arguments
+    agent, session, endpoint, path: str, inner: Dict[str, Any], *, purpose="poll"
 ) -> Tuple[int, Any]:
     """POST ``inner`` sealed to ``path``; ``(status, opened body)``.  A
     rotated key is fetched again and the call retried once."""
     for attempt in (1, 2):
-        published = await poll_key(agent, session, endpoint)
+        published = await poll_key(agent, session, endpoint, purpose)
         if published is None:
             raise LookupError("this server cannot seal")
         sealed = pq_poll.SealedPoll(published, json.dumps(inner))
@@ -121,7 +149,7 @@ async def seal_and_send(
                 continue
             if response.status != 200:
                 # Unsealed: the server could not open the call at all.
-                return response.status, await response.json(content_type=None)
+                return response.status, await _answer(response)
             try:
                 return 200, json.loads(sealed.open_reply(await response.json()))
             except pq_channel.ChannelError as error:
@@ -130,6 +158,46 @@ async def seal_and_send(
                     _("The post-quantum channel could not be established: %s") % error
                 ) from error
     raise ConnectionError("the server's poll key kept changing")
+
+
+async def _answer(response) -> Any:
+    """A reply's JSON, or its text when a proxy answered with a page."""
+    try:
+        return await response.json(content_type=None)
+    except ValueError:
+        return {"detail": (await response.text())[:200]}
+
+
+async def call(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    owner,
+    session,
+    endpoint,
+    path: str,
+    body: Dict[str, Any],
+    headers: Optional[Dict[str, str]] = None,
+) -> Tuple[int, Any]:
+    """POST ``body`` to ``path`` with ``headers``, inside the seal where the
+    server can open it; ``(status, body)`` either way.
+
+    ``owner`` is anything with the agent's ``config`` and ``cert_store`` (the
+    pin lives there).  Sealed, the headers travel inside the seal."""
+    headers = {name.lower(): value for name, value in (headers or {}).items()}
+    if await poll_key(owner, session, endpoint, "request") is None:
+        async with session.post(
+            endpoint.rest_url(path), json=body, headers=headers, proxy=endpoint.proxy()
+        ) as response:
+            return response.status, await _answer(response)
+    status, answer = await seal_and_send(
+        owner,
+        session,
+        endpoint,
+        SEALED_PATH,
+        {"path": path, "headers": headers, "body": body},
+        purpose="request",
+    )
+    if status != 200:
+        return status, answer
+    return int(answer.get("status", 500)), answer.get("body")
 
 
 async def post(
@@ -142,7 +210,7 @@ async def post(
     plain call would."""
     token = await agent.get_auth_token()
     host_token = await agent.get_stored_host_token()
-    if await poll_key(agent, session, endpoint) is None:
+    if await poll_key(agent, session, endpoint, "request") is None:
         async with session.post(
             endpoint.rest_url(path),
             json=body,
@@ -164,6 +232,7 @@ async def post(
             "host_token": host_token or "",
             "body": body,
         },
+        purpose="request",
     )
     if status != 200:
         return status, answer

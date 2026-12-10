@@ -8,9 +8,11 @@ Handles initial registration and periodic re-registration with the server.
 """
 
 import asyncio
+import json
 import logging
 import uuid
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Dict, Optional
 
 from sqlalchemy import text
@@ -19,8 +21,9 @@ from src.database.base import get_db_session
 from src.database.host_identity import kept_host_token
 from src.database import registration_nonce
 from src.database.models import HostApproval
+from src.security.certificate_store import default_store
 from src.i18n import _
-from src.sysmanage_agent.communication import tls_report
+from src.sysmanage_agent.communication import sealed_rest, tls_report
 from src.sysmanage_agent.core import backoff
 from src.sysmanage_agent.collection.hardware_collection import HardwareCollector
 from src.sysmanage_agent.core.agent_utils import is_running_privileged
@@ -365,7 +368,7 @@ class ClientRegistration:
                     self.logger.error(refused)
                     return False
                 return await self._post_registration(
-                    session, endpoint, registration_url, basic_info, send_nonce
+                    session, endpoint, basic_info, send_nonce
                 )
 
         except (
@@ -374,60 +377,53 @@ class ClientRegistration:
             self.logger.error(_("Error during registration: %s"), error)
             return False
 
-    async def _post_registration(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-        self, session, endpoint, registration_url, basic_info, send_nonce
+    async def _post_registration(
+        self, session, endpoint, basic_info, send_nonce
     ) -> bool:
-        """The registration request itself, on an already-probed session."""
-        async with session.post(
-            registration_url,
-            json=basic_info,
-            headers={"Content-Type": "application/json"},
-            proxy=endpoint.proxy(),
-        ) as response:
-            if response.status in [200, 201]:
-                response_data = await response.json()
-                self.registration_data = response_data
-                self.registered = True
+        """The registration request itself, on an already-probed session.
 
-                # Store authentication data in database
-                host_id = response_data.get("id")
-                host_token = response_data.get("host_token")
-                if host_id:
-                    self._store_auth_data(
-                        host_id,
-                        host_token,
-                        response_data.get("approval_status") or "pending",
-                    )
+        Inside the post-quantum seal where the server can open it: the reply
+        carries this host's token, and the request its enrollment token."""
+        owner = SimpleNamespace(config=self.config, cert_store=default_store())
+        status, response_data = await sealed_rest.call(
+            owner, session, endpoint, "/api/host/register", basic_info
+        )
+        if status in [200, 201] and isinstance(response_data, dict):
+            self.registration_data = response_data
+            self.registered = True
 
-                self.logger.info(
-                    "Successfully registered with server. Host ID: %s",
+            # Store authentication data in database
+            host_id = response_data.get("id")
+            host_token = response_data.get("host_token")
+            if host_id:
+                self._store_auth_data(
                     host_id,
+                    host_token,
+                    response_data.get("approval_status") or "pending",
                 )
-                return True
-            if response.status == 409:
-                # Host already exists - this is OK
-                self.logger.info("Host already registered with server")
-                self.registered = True
-                return True
-            error_text = await response.text()
-            if (
-                response.status == 422
-                and send_nonce
-                and "registration_nonce" in error_text
-            ):
-                # A server older than idempotent registration forbids the
-                # unknown field: register without it, as before.
-                self.logger.info(
-                    "Server does not accept registration_nonce; "
-                    "registering without it"
-                )
-                return await self.register_with_server(send_nonce=False)
-            self.logger.error(
-                _("Registration failed with status %s: %s"),
-                response.status,
-                error_text,
+
+            self.logger.info(
+                "Successfully registered with server. Host ID: %s",
+                host_id,
             )
-            return False
+            return True
+        if status == 409:
+            # Host already exists - this is OK
+            self.logger.info("Host already registered with server")
+            self.registered = True
+            return True
+        error_text = json.dumps(response_data)
+        if status == 422 and send_nonce and "registration_nonce" in error_text:
+            # A server older than idempotent registration forbids the
+            # unknown field: register without it, as before.
+            self.logger.info(
+                "Server does not accept registration_nonce; registering without it"
+            )
+            return await self.register_with_server(send_nonce=False)
+        self.logger.error(
+            _("Registration failed with status %s: %s"), status, error_text
+        )
+        return False
 
     async def register_with_retry(self, forever: bool = False) -> bool:
         """

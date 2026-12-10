@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 04:02-0500\n"
+"POT-Creation-Date: 2026-12-10 08:25-0500\n"
 "Language: ru\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -349,44 +349,44 @@ msgstr "Сервер прислал то, что не является секр�
 msgid "No tmpfs to stage the key on"
 msgstr "Нет tmpfs для подготовки ключа"
 
-#: src/sysmanage_agent/backup/key_files.py:119
+#: src/sysmanage_agent/backup/key_files.py:120
 msgid "This host is not approved yet"
 msgstr "Этот хост еще не одобрен"
 
-#: src/sysmanage_agent/backup/key_files.py:138
+#: src/sysmanage_agent/backup/key_files.py:136
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr ""
 "Сервер не выдал ключ резервного копирования: HTTP %(status)s, %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:149
+#: src/sysmanage_agent/backup/key_files.py:144
 msgid "no reason given"
 msgstr "причина не указана"
 
-#: src/sysmanage_agent/backup/key_files.py:170
+#: src/sysmanage_agent/backup/key_files.py:163
 msgid "This operating system has no RAM file system for backup keys"
 msgstr ""
 "В этой операционной системе нет файловой системы в RAM для ключей резервных "
 "копий"
 
-#: src/sysmanage_agent/backup/key_files.py:190
+#: src/sysmanage_agent/backup/key_files.py:183
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr ""
 "Не удалось подготовить файловую систему в RAM для ключа резервной копии: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:209
-#: src/sysmanage_agent/backup/key_files.py:234
+#: src/sysmanage_agent/backup/key_files.py:202
+#: src/sysmanage_agent/backup/key_files.py:227
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "Не удалось установить ключ резервного копирования: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:279
+#: src/sysmanage_agent/backup/key_files.py:272
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "Эта версия restate не может подписать снимок; обновите restate."
 
-#: src/sysmanage_agent/backup/key_files.py:282
+#: src/sysmanage_agent/backup/key_files.py:275
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr ""
 "Этот restate не может расшифровать зашифрованный репозиторий; обновите "
@@ -1524,17 +1524,17 @@ msgstr "Не удалось собрать пакеты winget: %s"
 msgid "Failed to apply %s updates: %s"
 msgstr "Не удалось применить обновления %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:86
+#: src/sysmanage_agent/collection/update_detection.py:89
 #, python-format
 msgid "Unsupported platform for update detection: %s"
 msgstr "Неподдерживаемая платформа для обнаружения обновлений: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:160
+#: src/sysmanage_agent/collection/update_detection.py:166
 #, python-format
 msgid "Failed to detect available updates: %s"
 msgstr "Не удалось обнаружить доступные обновления: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:211
+#: src/sysmanage_agent/collection/update_detection.py:217
 #: src/sysmanage_agent/operations/package_installation_helpers.py:261
 #: src/sysmanage_agent/operations/package_operations.py:253
 #, python-format
@@ -2303,65 +2303,38 @@ msgstr ""
 msgid "Listening for hardware events (%s)"
 msgstr "Ожидание аппаратных событий (%s)"
 
-#: src/sysmanage_agent/communication/http_polling.py:90
+#: src/sysmanage_agent/communication/http_polling.py:87
 msgid "Could not read the stored host_id for polling"
 msgstr "Не удалось прочитать сохраненный host_id для опроса"
 
-#: src/sysmanage_agent/communication/http_polling.py:138
+#: src/sysmanage_agent/communication/http_polling.py:135
 msgid "Could not read the outbound queue for polling"
 msgstr "Не удалось прочитать исходящую очередь для опроса"
 
-#: src/sysmanage_agent/communication/http_polling.py:149
+#: src/sysmanage_agent/communication/http_polling.py:146
 #, python-format
 msgid "Queued message %s is not readable JSON; not polling it"
 msgstr ""
 "Сообщение %s в очереди не является читаемым JSON; оно не отправляется через "
 "опрос"
 
-#: src/sysmanage_agent/communication/http_polling.py:165
+#: src/sysmanage_agent/communication/http_polling.py:162
 #, python-format
 msgid "Could not mark polled message %s delivered"
 msgstr "Не удалось пометить сообщение %s как доставленное"
 
-#: src/sysmanage_agent/communication/http_polling.py:181
-msgid ""
-"Not polling: the post-quantum channel is required and this agent's crypto "
-"library has no ML-KEM / ML-DSA"
-msgstr "Опрос не выполняется: постквантовый канал необходим, но криптографическая библиотека этого агента не поддерживает ML-KEM / ML-DSA"
-
-#: src/sysmanage_agent/communication/http_polling.py:193
-msgid ""
-"Not polling: the post-quantum channel is required and this server cannot "
-"seal polls (upgrade the server)"
-msgstr "Опрос не выполняется: постквантовый канал необходим, но этот сервер не может запечатывать запросы опроса (обновите сервер)"
-
-#: src/sysmanage_agent/communication/http_polling.py:207
-#: src/sysmanage_agent/communication/pq_link.py:279
-#, python-format
-msgid "The post-quantum channel pin %s is unreadable; not connecting"
-msgstr ""
-"Закреплённый ключ постквантового канала (%s) недоступен для чтения; "
-"подключение не выполняется"
-
-#: src/sysmanage_agent/communication/http_polling.py:214
-#: src/sysmanage_agent/communication/http_polling.py:248
-#: src/sysmanage_agent/communication/pq_link.py:288
-#, python-format
-msgid "The post-quantum channel could not be established: %s"
-msgstr "Не удалось установить постквантовый канал: %s"
-
-#: src/sysmanage_agent/communication/http_polling.py:263
-#: src/sysmanage_agent/communication/pq_link.py:301
+#: src/sysmanage_agent/communication/http_polling.py:187
+#: src/sysmanage_agent/communication/pq_link.py:346
 #, python-format
 msgid "Post-quantum channel open (%s); server key %s..."
 msgstr "Постквантовый канал открыт (%s); ключ сервера %s..."
 
-#: src/sysmanage_agent/communication/http_polling.py:317
+#: src/sysmanage_agent/communication/http_polling.py:242
 #, python-format
 msgid "Error handling polled message %s"
 msgstr "Ошибка при обработке опрошенного сообщения %s"
 
-#: src/sysmanage_agent/communication/http_polling.py:333
+#: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
 "Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
 "must complete first."
@@ -2369,7 +2342,7 @@ msgstr ""
 "Невозможно использовать HTTP-резервное соединение: у этого агента нет "
 "сохраненного host_id. Регистрация должна быть завершена сначала."
 
-#: src/sysmanage_agent/communication/http_polling.py:343
+#: src/sysmanage_agent/communication/http_polling.py:268
 #, python-format
 msgid ""
 "Using HTTP polling instead of a WebSocket: this network refused the "
@@ -2381,12 +2354,12 @@ msgstr ""
 "Разрешите обновления WebSocket для %s, чтобы восстановить немедленную "
 "доставку."
 
-#: src/sysmanage_agent/communication/http_polling.py:369
+#: src/sysmanage_agent/communication/http_polling.py:294
 #, python-format
 msgid "Poll failed (%s); retrying in %ds"
 msgstr "Опрос не удался (%s); повторная попытка через %d секунд"
 
-#: src/sysmanage_agent/communication/http_polling.py:379
+#: src/sysmanage_agent/communication/http_polling.py:304
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr ""
 "Проверяется, позволяет ли эта сеть в настоящее время WebSocket-соединения"
@@ -2622,7 +2595,7 @@ msgstr ""
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "Не удалось определить имя хоста, используется запасное значение: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:178
+#: src/sysmanage_agent/communication/pq_link.py:181
 #, python-format
 msgid ""
 "Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it "
@@ -2635,7 +2608,7 @@ msgstr ""
 "(Постквантовый канал агента); отныне агент подключается только к владельцу "
 "этого ключа."
 
-#: src/sysmanage_agent/communication/pq_link.py:219
+#: src/sysmanage_agent/communication/pq_link.py:222
 #, python-format
 msgid ""
 "A message on the post-quantum channel failed authentication (%s); closing "
@@ -2644,7 +2617,7 @@ msgstr ""
 "Сообщение в постквантовом канале не прошло аутентификацию (%s); соединение "
 "закрывается"
 
-#: src/sysmanage_agent/communication/pq_link.py:251
+#: src/sysmanage_agent/communication/pq_link.py:253
 #, python-format
 msgid ""
 "This agent has used the post-quantum channel with this server before, and "
@@ -2657,7 +2630,7 @@ msgstr ""
 "Если сервер действительно был понижен в версии или заменён, удалите %s и "
 "перезапустите агент."
 
-#: src/sysmanage_agent/communication/pq_link.py:265
+#: src/sysmanage_agent/communication/pq_link.py:266
 msgid ""
 "The post-quantum channel is required, and this agent's crypto library has no "
 "ML-KEM / ML-DSA"
@@ -2665,7 +2638,23 @@ msgstr ""
 "Постквантовый канал необходим, но криптографическая библиотека агента не "
 "поддерживает ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/pq_link.py:271
+#: src/sysmanage_agent/communication/pq_link.py:272
+#: src/sysmanage_agent/communication/sealed_rest.py:120
+#, python-format
+msgid "The post-quantum channel pin %s is unreadable; not connecting"
+msgstr ""
+"Закреплённый ключ постквантового канала (%s) недоступен для чтения; "
+"подключение не выполняется"
+
+#: src/sysmanage_agent/communication/pq_link.py:297
+msgid ""
+"Not connecting: the post-quantum channel is required and this server cannot "
+"take the connection token inside it (upgrade the server)"
+msgstr ""
+"Подключение не выполняется: постквантовый канал необходим, но этот сервер не "
+"может принимать токен подключения внутри канала (обновите сервер)"
+
+#: src/sysmanage_agent/communication/pq_link.py:321
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
@@ -2673,7 +2662,15 @@ msgstr ""
 "Сервер предлагает постквантовый канал, но криптографическая библиотека "
 "агента не поддерживает ML-KEM / ML-DSA; продолжаем без него"
 
-#: src/sysmanage_agent/communication/pq_link.py:293
+#: src/sysmanage_agent/communication/pq_link.py:333
+#: src/sysmanage_agent/communication/pq_link.py:364
+#: src/sysmanage_agent/communication/sealed_rest.py:127
+#: src/sysmanage_agent/communication/sealed_rest.py:158
+#, python-format
+msgid "The post-quantum channel could not be established: %s"
+msgstr "Не удалось установить постквантовый канал: %s"
+
+#: src/sysmanage_agent/communication/pq_link.py:338
 msgid ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
@@ -2681,6 +2678,38 @@ msgstr ""
 "Если сервер действительно был заменён и его постквантовый ключ утерян, "
 "сбросьте закрепления агента (python -m src.security.pin_reset) и "
 "перезапустите агент."
+
+#: src/sysmanage_agent/communication/sealed_rest.py:56
+msgid ""
+"Not polling: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
+msgstr ""
+"Опрос не выполняется: постквантовый канал необходим, но криптографическая "
+"библиотека этого агента не поддерживает ML-KEM / ML-DSA"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:62
+msgid ""
+"Not polling: the post-quantum channel is required and this server cannot "
+"seal polls (upgrade the server)"
+msgstr ""
+"Опрос не выполняется: постквантовый канал необходим, но этот сервер не может "
+"запечатывать запросы опроса (обновите сервер)"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:69
+msgid ""
+"Not connecting: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
+msgstr ""
+"Подключение не выполняется: постквантовый канал необходим, но "
+"криптографическая библиотека этого агента не поддерживает ML-KEM / ML-DSA"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:75
+msgid ""
+"Not connecting: the post-quantum channel is required and this server cannot "
+"seal requests (upgrade the server)"
+msgstr ""
+"Подключение не выполняется: постквантовый канал необходим, но этот сервер не "
+"может запечатывать запросы (обновите сервер)"
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2858,17 +2887,17 @@ msgstr "Тайм-аут получения состояния службы %s: %
 msgid "Service status error for %s: %s"
 msgstr "Ошибка состояния службы для %s: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:125
+#: src/sysmanage_agent/core/auth_helper.py:129
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "Сервер отказал в аутентификации: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:126
+#: src/sysmanage_agent/core/auth_helper.py:130
 msgid "no connection token"
 msgstr "нет токена подключения"
 
-#: src/sysmanage_agent/core/auth_helper.py:143
-#: src/sysmanage_agent/core/auth_helper.py:147
+#: src/sysmanage_agent/core/auth_helper.py:146
+#: src/sysmanage_agent/core/auth_helper.py:148
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "Авторизация не удалась с кодом состояния %s: %s"
@@ -4146,12 +4175,12 @@ msgstr "Агент уже находится на последней верси�
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "Обновление агента до %s началось; агент перезапустится после установки"
 
-#: src/sysmanage_agent/operations/system_control.py:563
+#: src/sysmanage_agent/operations/system_control.py:574
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Не удалось отправить статус антивируса: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:585
+#: src/sysmanage_agent/operations/system_control.py:596
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "Не удалось отправить коммерческий статус антивируса: %s"
@@ -4449,50 +4478,50 @@ msgstr "Не удалось добавить репозиторий Windows %s: 
 msgid "Error adding Windows repository: %s"
 msgstr "Ошибка при добавлении репозитория Windows: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:48
+#: src/sysmanage_agent/registration/client_registration.py:51
 msgid "⚠️  WARNING: aiohttp not available, registration will be skipped"
 msgstr "⚠️  ПРЕДУПРЕЖДЕНИЕ: aiohttp недоступен, регистрация будет пропущена"
 
-#: src/sysmanage_agent/registration/client_registration.py:328
+#: src/sysmanage_agent/registration/client_registration.py:331
 msgid "aiohttp not available, skipping registration"
 msgstr "aiohttp недоступен, регистрация пропущена"
 
-#: src/sysmanage_agent/registration/client_registration.py:374
+#: src/sysmanage_agent/registration/client_registration.py:377
 #, python-format
 msgid "Error during registration: %s"
 msgstr "Ошибка при регистрации: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:426
+#: src/sysmanage_agent/registration/client_registration.py:424
 #, python-format
 msgid "Registration failed with status %s: %s"
 msgstr "Регистрация завершилась с ошибкой %s: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:466
+#: src/sysmanage_agent/registration/client_registration.py:462
 #, python-format
 msgid "Failed to register after %s attempts"
 msgstr "Не удалось зарегистрироваться после %s попыток"
 
-#: src/sysmanage_agent/registration/client_registration.py:472
+#: src/sysmanage_agent/registration/client_registration.py:468
 #, python-format
 msgid "Registration failed, retrying in %s seconds..."
 msgstr "Неудачная попытка регистрации, повтор через %s секунд..."
 
-#: src/sysmanage_agent/registration/client_registration.py:529
+#: src/sysmanage_agent/registration/client_registration.py:525
 #, python-format
 msgid "Error loading stored auth data: %s"
 msgstr "Ошибка при загрузке сохраненных данных аутентификации: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:559
+#: src/sysmanage_agent/registration/client_registration.py:555
 #, python-format
 msgid "Error storing auth data: %s"
 msgstr "Ошибка при сохранении данных аутентификации: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:574
+#: src/sysmanage_agent/registration/client_registration.py:570
 #, python-format
 msgid "Error getting stored host_id: %s"
 msgstr "Ошибка получения сохраненного host_id: %s"
 
-#: src/sysmanage_agent/registration/client_registration.py:591
+#: src/sysmanage_agent/registration/client_registration.py:587
 #, python-format
 msgid "Error retrieving stored approval data: %s"
 msgstr "Ошибка при получении сохраненных данных согласования: %s"

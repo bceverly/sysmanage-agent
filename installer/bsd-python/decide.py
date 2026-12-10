@@ -13,7 +13,7 @@ VM of each release, so no list of releases is kept by hand: as old releases
 leave support, fewer packages bundle.  FreeBSD 14 and NetBSD 10 link
 OpenSSL 3.0 (bundle); FreeBSD 15's base OpenSSL is 3.5 (system).
 
-Usage: decide.py [--python python3.12] [--min 3.10]
+Usage: decide.py [--python python3.12] [--min 3.11]
 """
 
 import argparse
@@ -57,7 +57,7 @@ def probe(python: str):
     return (major, minor), lines[1]
 
 
-def decide(python: str, minimum=(3, 10), found=None):
+def decide(python: str, minimum=(3, 11), found=None):
     """``("system" | "bundle", reason)``."""
     found = found if found is not None else probe(python)
     if found is None:
@@ -79,7 +79,7 @@ def decide(python: str, minimum=(3, 10), found=None):
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument("--python", default="python3.12")
-    parser.add_argument("--min", default="3.10", help="oldest usable Python")
+    parser.add_argument("--min", default="3.11", help="oldest usable Python")
     args = parser.parse_args(argv)
     minimum = tuple(int(part) for part in args.min.split("."))
     choice, reason = decide(args.python, minimum)

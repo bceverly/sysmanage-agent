@@ -93,6 +93,7 @@ ar	1df303b0f34a5445	model
 ar	1e14162f1f2888ee	model
 ar	1e44332605be9328	model
 ar	1e5123eb6d371b8a	model
+ar	1e82253d780d7734	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ar	1e86abbb4d3fa3e6	model
 ar	1f452c6312aedfb4	model
 ar	1f753d8a86bc45ec	model
@@ -112,6 +113,7 @@ ar	233bd46332d98000	model
 ar	23667fa83580c702	model
 ar	236d5b98523008de	model
 ar	23a61f19cbae1e08	model
+ar	23cbea65cfb13214	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ar	2418f47edda7f5a8	model
 ar	245b94faf79cbca5	model
 ar	2527c4cc4cea8081	model
@@ -654,6 +656,7 @@ ar	b8724193b2eee5c3	model
 ar	b8898c07640d43c4	model
 ar	b9391c9119d5fe63	model
 ar	b94be4a3c8af443c	model
+ar	b95132951f63bd76	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ar	b953c8332fd207f6	model
 ar	ba7997ea192f57dd	model
 ar	ba8a53e339a6eeb1	model
@@ -937,6 +940,7 @@ de	0a3a8de620d27e8e	model
 de	0a634196ae30a85e	model
 de	0abed01f5aa2934c	model
 de	0b06feb98799afc5	model
+de	0c0de5bec78c31eb	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 de	0c32d09bde27b061	model
 de	0c4d5ddd993a2bce	model
 de	0cf59fd5b3d0691f	human Hand-translated (clone to a virtual machine), reviewed
@@ -968,6 +972,7 @@ de	136b9278ea8c21d8	model
 de	13ced30112243aa3	model
 de	147d77ecef140417	model
 de	14bcf361d9f531ef	model
+de	1544ae959a0da34f	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 de	1554a83c1e039845	model
 de	155b5368c2daf8ae	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 de	157151d0a8233253	model
@@ -1021,6 +1026,7 @@ de	22dd1f55ff17c260	model
 de	22f1e87589d53253	model
 de	235e2d8ad3177930	model
 de	23c7e0f6e51c52e4	model
+de	24190f6a33934629	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 de	2434848b82c658ca	model
 de	24566d7850b920f9	model
 de	24b9ccedafe7dd08	model
@@ -2422,6 +2428,7 @@ es	b55253e1d4eaf824	model
 es	b55f6c1664145aa5	model
 es	b5c07ba106e5bf12	model
 es	b5eaaee47a43b3cc	model
+es	b6132390656b800a	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 es	b62b259476179728	model
 es	b6fd91b4d1f0d066	model
 es	b72696c68d489a9f	model
@@ -2438,6 +2445,7 @@ es	ba918b636b9f2b6c	model
 es	ba9ad5bd6448e86f	model
 es	bace07bdb66c8a75	model
 es	bae643361e9d6b05	model
+es	bafcb757687ed945	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 es	bb1fa299afda9c7d	model
 es	bbae9fc4e4e2fd06	model
 es	bbf702810f1dbdc3	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -2517,6 +2525,7 @@ es	d1474ee666122118	model
 es	d14b1912a3206e2f	model
 es	d16dc92ec628d9b2	model
 es	d1db66746b817927	model
+es	d1fb9e624902241e	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 es	d20bd461a5f3f027	model
 es	d230523ee91f0ff2	model
 es	d249da39268244fe	model
@@ -2878,6 +2887,7 @@ fr	39a9fce4bcd5cd9e	model
 fr	3a232a651e2d2249	model
 fr	3a2788d82180ecaa	model
 fr	3a3b7c8b6d198a4e	model
+fr	3a8503c5e7751048	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 fr	3ad0af434c7be496	model
 fr	3b2b6de9aff4f290	model
 fr	3b3210302d537d82	model
@@ -2965,6 +2975,7 @@ fr	50af04047d733de5	model
 fr	513b5cd614fe6ba7	model
 fr	51996d4ea8a39af1	model
 fr	51e9ff6574b92bcb	model
+fr	526f7b081982c961	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 fr	526fffce692d7018	model
 fr	52842d9181e6cded	model
 fr	52b37df58720a72e	model
@@ -3430,6 +3441,7 @@ fr	d40fdd4264ff0c19	model
 fr	d48d4299e07ae8aa	model
 fr	d4ccaa2d759799b4	human Hand-translated (clone to a virtual machine), reviewed
 fr	d516e04aa543b192	model
+fr	d556fa912fb52c82	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 fr	d59a2cfe4167f4d4	model
 fr	d59f5c576167a0ee	model
 fr	d5da01de3a954d96	model
@@ -3593,6 +3605,7 @@ hi	04673aaa5d2d419f	model
 hi	0495af17ae2d8d84	model
 hi	04aab2a837450313	model
 hi	055750b2c7938708	model
+hi	0566cc53ba424e3a	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 hi	0578e414442732e9	model
 hi	05d6f0bf03c39f2e	model
 hi	06b64b2331ef2152	model
@@ -3764,6 +3777,7 @@ hi	389462b8711871ad	model
 hi	38c137ac3fd22b94	model
 hi	39db986f7cd45fec	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	39ecbccc8c94fae1	model
+hi	39edea50a5cd055a	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 hi	39f3b288227d1e0a	model
 hi	3a5a94358abfefa8	model
 hi	3a5e8052ee4e8c30	model
@@ -3828,6 +3842,7 @@ hi	4bb5266559030a66	model
 hi	4bc4707c670dde09	model
 hi	4beaea588860c781	model
 hi	4c3770d8b36326a8	model
+hi	4c6589ad266ca0e3	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 hi	4d1af792afcdaf1f	model
 hi	4d26e3ae83c3fe85	model
 hi	4d96c2956d9d7e21	model
@@ -4719,6 +4734,7 @@ it	4267a8f3700d2857	model
 it	429d84a4d2e9cba7	model
 it	42a432de92aac21e	model (verified in sysmanage)
 it	42ef0f05c874610d	model
+it	42fbc514e2d30fa8	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 it	435c7e3f628b0541	model
 it	4369e00bfb2bfc0d	model
 it	437703e6f11b1aab	model
@@ -4845,6 +4861,7 @@ it	634c7a908ab57cc5	model
 it	6373288af4ff3286	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 it	6458fcf62fef18cf	model
 it	6477999a2289d580	model
+it	64913dc7f263faab	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 it	6497cc9757f4cc91	model
 it	65386a2733e461d6	model
 it	656ece480b660e17	model
@@ -5203,6 +5220,7 @@ it	d1793c3387cdbd32	model
 it	d202721cd14e47b6	model
 it	d207a140ea6385fb	human Hand-translated (kernel and package cleanup, 27.8)
 it	d219ee950544bd7b	model
+it	d2225867a8153616	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 it	d22286caba2d5f00	model
 it	d2df76c8beb59e95	model
 it	d30359cb460fe0ee	model
@@ -5382,6 +5400,7 @@ ja	0658398c6dba99c3	model
 ja	0697ce6e30d96b7b	model
 ja	06d8c8b6be3deda2	model
 ja	076cfd4356b06690	model
+ja	081ffc4b8e8c6d23	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ja	0843d57c8c3e0e52	model
 ja	085b095e13c5aee0	model
 ja	088265703ed22617	model
@@ -6090,6 +6109,7 @@ ja	d09293ddbec794b8	model
 ja	d1303b139b55a47b	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ja	d178e79291b00a79	model
 ja	d2c3b8b3f736c3ed	model
+ja	d2e5178b096ac9a9	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ja	d345442bd6abef3b	model
 ja	d367566d5eba5087	model
 ja	d3bb34f8a3574e34	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -6231,6 +6251,7 @@ ja	fa050700607d458c	model
 ja	fa4bc8370ac1d15d	model
 ja	faa533c95e49f690	model
 ja	fb0e1a63d85ee44b	model
+ja	fb3e7465e656b69f	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ja	fb7fa88bd0cb4a5f	model
 ja	fbd93036cf9d08ac	model
 ja	fc2e79574c5bb39b	model
@@ -6329,6 +6350,7 @@ ko	1345bf0ccf11fe81	model
 ko	135695bd20005ac4	model
 ko	13b2b2908e2909d2	model
 ko	13c609692310f784	model
+ko	13c99db9599fa3b8	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ko	14151b6d293d0908	model
 ko	144956afa05af796	model
 ko	1468fa5f365ff554	model
@@ -6591,6 +6613,7 @@ ko	69cf5d4f563032ee	model
 ko	6a0fa17836b6cf44	model
 ko	6a20d11c8bc0e906	model
 ko	6aded5838ac5387f	model
+ko	6b20bd9753640588	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ko	6b2522635c6967a9	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ko	6b28632fa1aa4707	model
 ko	6b5cb9853dbc6ebb	model
@@ -7090,6 +7113,7 @@ ko	f0acff333ecf7b69	model
 ko	f127a67365b5f215	model
 ko	f15969b1e290d6e5	model
 ko	f21f3c647166a68b	model
+ko	f25367fe872779c3	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ko	f262f7cb9716dee0	model
 ko	f2ce3a26398e95b8	model
 ko	f3038b9a73eb1c35	model
@@ -7163,6 +7187,7 @@ nl	051a4ec3178c78b3	model
 nl	056738d4b1cc818b	model
 nl	059343f3c050bfac	model
 nl	05b359bfeb65bf43	model
+nl	05c1b15fce0f353e	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 nl	05c1f7acb711d74e	model
 nl	05fd608fa4dfbd42	model
 nl	061123da68e1c784	model
@@ -7622,6 +7647,7 @@ nl	8b2359216f2693f0	model
 nl	8b2c37ff8035d97f	model
 nl	8b88525090cfee11	model
 nl	8bf2084323ffa461	model
+nl	8c154d281b156765	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 nl	8c2311541a6e01b5	model
 nl	8c3c392fce3921c5	model
 nl	8c480cfbc41a3600	model
@@ -8006,6 +8032,7 @@ nl	f5fb72423bbb3843	model
 nl	f62a31a8ec5a3206	model
 nl	f62db81c0be522d2	model
 nl	f64fec5fdadcb25b	model
+nl	f668ce7554790704	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 nl	f687be22e3a103ef	model
 nl	f7181af03314f1ed	model
 nl	f72f0bdc0c51d899	model
@@ -8161,6 +8188,7 @@ pt	23ed6d9cc42457f5	model
 pt	23f52ecf151481b0	model
 pt	24441258efe7adda	model
 pt	24efadfab21c9733	model
+pt	24fbdaa65bfea866	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 pt	2563ee8ccd9d3f3a	model
 pt	25832f0d060da604	model
 pt	25dc822675bfc708	model
@@ -8770,6 +8798,7 @@ pt	d05ad3f9db777d81	model
 pt	d091ba019e3c14a7	model
 pt	d09d36ef4de6d373	model
 pt	d0c72105edaf0ad2	model
+pt	d0ee4be24c1782a6	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 pt	d17f563130837711	model
 pt	d1eb0507a361d19d	model
 pt	d22992671b2b4a79	model
@@ -8895,6 +8924,7 @@ pt	f6bac574c0c138bb	model
 pt	f6bec92181c71890	model
 pt	f701994567f51f9c	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 pt	f72e71fb180c9a19	model
+pt	f78243f798b1c34c	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 pt	f7c5f566260ada04	model
 pt	f7f7db6004bd2a6d	model
 pt	f83efb4d695a4120	model
@@ -9179,6 +9209,7 @@ ru	48443376220dddd2	model
 ru	48830a58ddf344e1	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ru	49419220362df0d8	model
 ru	4964a6642e575886	model
+ru	49aeae05fb3c1061	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ru	4aabb019a4b82be5	model
 ru	4adcb6d67998bc1e	model
 ru	4aea3e85335183af	model
@@ -9616,6 +9647,7 @@ ru	c776e2433f51fd65	model
 ru	c782e1099051b200	model
 ru	c7ef7fd3f2524058	model
 ru	c829784997585871	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+ru	c84a5a4820e88cc7	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ru	c89db2d757062c5d	model
 ru	c918b4037bbd1eda	model
 ru	c94acb4997dbe9c6	model
@@ -9725,6 +9757,7 @@ ru	e5b700e154a30639	model
 ru	e63a849b0aa29d37	model
 ru	e66e9ce356625516	model
 ru	e6a57f3da7930548	model
+ru	e6e2626d30d9190f	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 ru	e6e9a4517cb8b5f7	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ru	e6ebdb4fd53bdce6	model
 ru	e749c920d8c34fc5	model
@@ -10060,6 +10093,7 @@ zh_CN	3dd81071975530fc	model
 zh_CN	3e17c8c5e3c39e2e	model
 zh_CN	3e272581849a663a	model
 zh_CN	3e2a1112b8f026a3	model
+zh_CN	3e6da11fc0af5805	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 zh_CN	3e77485e5948645b	model
 zh_CN	3e903f1b7ae2e5f8	model
 zh_CN	3ed64304e707945a	model
@@ -10384,6 +10418,7 @@ zh_CN	a25db3d7861448d9	model
 zh_CN	a2869693e1404d24	model
 zh_CN	a2b88b8452d9bc6a	model
 zh_CN	a2e70e9f93568867	model
+zh_CN	a3ca707e06952f29	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 zh_CN	a47be42087377ef9	model
 zh_CN	a4abf674c030b161	model
 zh_CN	a4b0e3e191e247b9	model
@@ -10682,6 +10717,7 @@ zh_CN	f68aae2cee016b1a	model
 zh_CN	f6985be2376b6a32	model
 zh_CN	f6c40cbc57ef49ca	model
 zh_CN	f6ef0d893806e1b0	model
+zh_CN	f70aaf0d2fe0eff3	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 zh_CN	f7d03158414e570a	model
 zh_CN	f7f519a4be5f40df	model
 zh_CN	f8531b0b812df37f	model
@@ -10801,6 +10837,7 @@ zh_TW	178898a7a68f301e	model
 zh_TW	17b3c0b99bef9c55	model
 zh_TW	185c412ef3d45e1b	model
 zh_TW	18744d8c6101bea5	model
+zh_TW	18f62c3440de0671	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 zh_TW	1909c16e6151dc38	model
 zh_TW	19647e65cd32ca52	model
 zh_TW	1a2fc6875c96c469	model
@@ -11088,6 +11125,7 @@ zh_TW	694524d371a37fbb	model
 zh_TW	6960c0c2f11321b9	model
 zh_TW	696c6c284c7f2891	model
 zh_TW	6991dc7769df6658	model
+zh_TW	69aa654b1fd830fe	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 zh_TW	69cf0c7f0837c417	model
 zh_TW	6a12b4f95d3ba57a	model
 zh_TW	6a1f4bbfc7aec2d7	model
@@ -11140,6 +11178,7 @@ zh_TW	762988c495383f9f	model
 zh_TW	7680d3d9350c2a75	model
 zh_TW	76e3a6f0f006e0c8	model
 zh_TW	76e6f6ea7117e72a	model
+zh_TW	7787b185b2549904	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 zh_TW	77883b763cc6276e	model
 zh_TW	77da9b655791e041	model
 zh_TW	786cf5d0ebc9ed69	model

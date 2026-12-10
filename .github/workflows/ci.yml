@@ -4,7 +4,7 @@ on:
   # Tag-push only.  Day-to-day branch pushes and pull requests are
   # covered by ``multi-os-ci.yml`` (Python 3.12 on
   # ubuntu/macos/windows).  This workflow runs the *exhaustive*
-  # Python-version matrix (3.10 through 3.14) plus the full lint
+  # Python-version matrix (3.11 through 3.14) plus the full lint
   # suite + coverage badge updates only when an installer is being
   # cut -- that's the moment a regression in any of those dimensions
   # actually gates a release.  The same trigger satisfies
@@ -40,10 +40,11 @@ jobs:
     strategy:
       fail-fast: false  # Continue testing other versions even if one fails
       matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
-        # 3.10 is the floor: the dependencies' security fixes need it.  EL9 and
-        # Amazon Linux 2023 packages use python3.12; macOS installs its own
-        # Python when the system one is 3.9 (installer/macos-python/).
+        python-version: ['3.11', '3.12', '3.13', '3.14']
+        # 3.11 is the floor (raised 2026-12-10): every package runs the agent
+        # on a system Python only when it is 3.11+ AND links OpenSSL 3.5+ /
+        # LibreSSL 4.3+, otherwise on the bundled 3.12 -- and no supported OS
+        # has a 3.10 with that OpenSSL, so nothing shipped ran 3.10 anyway.
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6

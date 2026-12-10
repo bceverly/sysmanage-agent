@@ -17,6 +17,7 @@ from typing import Optional
 import aiohttp
 
 from src.i18n import _
+from src.sysmanage_agent.communication import sealed_rest
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
 
 
@@ -35,9 +36,12 @@ def _int_or_zero(value) -> int:
         return 0
 
 
-def _retry_after(response, default: float = 60.0) -> float:
+def _retry_after(body, default: float = 60.0) -> float:
+    """The server's wait, from the 429 body (sealed replies have no headers;
+    the plain body carries the same value as its Retry-After header)."""
+    value = body.get("retry_after", default) if isinstance(body, dict) else default
     try:
-        return max(1.0, float(response.headers.get("Retry-After", default)))
+        return max(1.0, float(value))
     except (TypeError, ValueError):
         return default
 
@@ -57,6 +61,7 @@ class AuthenticationHelper:
         # Whether the server offers the post-quantum channel (28.23); comes
         # with each token.
         self.pq_channel_offered = 0
+        self.pq_channel_token = 0
         # Server Phase 22.2: after a 429 the reconnect waits at least this
         # long (the server's Retry-After plus jitter, so a refused crowd does
         # not come back in the same second).
@@ -101,49 +106,43 @@ class AuthenticationHelper:
         if self._token and now < self._token_good_until:
             return self._token
         endpoint = ServerEndpoint(self.agent.config)
-        auth_url = endpoint.rest_url("/api/agent/auth")
 
         # Get hostname to send in header
         system_hostname = socket.gethostname()
 
+        headers = {"x-agent-hostname": system_hostname}
+        headers.update(self._identity_headers())
+        # Inside the post-quantum seal where the server can open it: the host
+        # token goes up and the connection token comes back (28.23).
         async with aiohttp.ClientSession(**endpoint.session_kwargs()) as session:
-            headers = {"x-agent-hostname": system_hostname}
-            headers.update(self._identity_headers())
-
-            async with session.post(
-                auth_url, headers=headers, proxy=endpoint.proxy()
-            ) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    token = data.get("connection_token")
-                    if not token:
-                        # An older server answers a rate limit with 200 and an
-                        # error body.  Returning "" here opened a WebSocket with
-                        # an empty token, whose rejection read as "this network
-                        # blocks WebSockets" and demoted the agent to polling.
-                        raise ConnectionError(
-                            _("Auth refused by server: %s")
-                            % data.get("error", _("no connection token"))
-                        )
-                    lifetime = int(data.get("expires_in") or 3600)
-                    # Whether the server offers the post-quantum channel (28.23).
-                    self.pq_channel_offered = _int_or_zero(data.get("pq_channel"))
-                    self._token = token
-                    self._token_good_until = now + max(
-                        0, lifetime - self.TOKEN_REFRESH_MARGIN
-                    )
-                    return token
-
-                if response.status == 429:
-                    spread = 1.0 + secrets.randbelow(201) / 1000.0  # 1.0 - 1.2
-                    wait = _retry_after(response) * spread
-                    self._not_before = time.monotonic() + wait
-                    raise AuthRateLimited(
-                        wait,
-                        _("Auth failed with status %s: %s")
-                        % (response.status, await response.text()),
-                    )
+            status, data = await sealed_rest.call(
+                self.agent, session, endpoint, "/api/agent/auth", {}, headers
+            )
+        if status == 200 and isinstance(data, dict):
+            token = data.get("connection_token")
+            if not token:
+                # An older server answers a rate limit with 200 and an
+                # error body.  Returning "" here opened a WebSocket with
+                # an empty token, whose rejection read as "this network
+                # blocks WebSockets" and demoted the agent to polling.
                 raise ConnectionError(
-                    _("Auth failed with status %s: %s")
-                    % (response.status, await response.text())
+                    _("Auth refused by server: %s")
+                    % data.get("error", _("no connection token"))
                 )
+            lifetime = int(data.get("expires_in") or 3600)
+            # Whether the server offers the post-quantum channel (28.23).
+            self.pq_channel_offered = _int_or_zero(data.get("pq_channel"))
+            # Whether it takes the connection token inside the channel.
+            self.pq_channel_token = _int_or_zero(data.get("pq_channel_token"))
+            self._token = token
+            self._token_good_until = now + max(0, lifetime - self.TOKEN_REFRESH_MARGIN)
+            return token
+
+        if status == 429:
+            spread = 1.0 + secrets.randbelow(201) / 1000.0  # 1.0 - 1.2
+            wait = _retry_after(data) * spread
+            self._not_before = time.monotonic() + wait
+            raise AuthRateLimited(
+                wait, _("Auth failed with status %s: %s") % (status, data)
+            )
+        raise ConnectionError(_("Auth failed with status %s: %s") % (status, data))

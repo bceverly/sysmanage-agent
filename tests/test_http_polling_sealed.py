@@ -161,7 +161,7 @@ async def test_an_insisting_agent_never_polls_plain(tmp_path):
     """A middleman cannot downgrade: refuse the upgrade AND hide the seal."""
     server = FakeServer(can_seal=False)
     agent = _agent(tmp_path, {"security.server_pq_key_sha256": server.pin})
-    with pytest.raises(pq_link.ChannelRefused):
+    with pytest.raises(pq_link.ChannelRefused, match="Not polling.*seal polls"):
         await HttpPollingTransport(agent).poll_once(server, _endpoint(), "host-42")
     assert server.plain_posts == 0
 

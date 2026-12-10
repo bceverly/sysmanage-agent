@@ -12,6 +12,11 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 # Disable debug package generation (no debug symbols in Python bytecode)
 %global debug_package %{nil}
 %global _enable_debug_package 0
+# No /usr/lib/.build-id links: the bundled virtualenv carries the same PyPI
+# wheels (aiohttp, frozenlist, bcrypt ...) as the server package, so both
+# claimed the same build-id paths and the second package refused to install
+# beside the first (server + agent on one EL9 host, found 2026-12-10).
+%global _build_id_links none
 %global __os_install_post /usr/lib/rpm/brp-compress %{nil}
 
 # Disable automatic Python dependency generation
@@ -36,6 +41,7 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 # EL9 and Amazon Linux 2023 ship Python 3.9 as python3, and the agent's
 # dependencies ship their security fixes only for 3.10+ (aiohttp 3.14,
 # urllib3 2.7).  Both carry a vendor-maintained python3.12; use that.
+# Elsewhere (Fedora, EL10) python3 itself must be 3.11+, the oldest CI tests.
 %if 0%{?el9} || 0%{?amzn}
 %global python3_bin python3.12
 %global python3_pkg python3.12
@@ -44,8 +50,8 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 %global python3_setuptools python3.12-setuptools
 %else
 %global python3_bin python3
-%global python3_pkg python3 >= 3.10
-%global python3_devel python3-devel >= 3.10
+%global python3_pkg python3 >= 3.11
+%global python3_devel python3-devel >= 3.11
 %global python3_pip python3-pip
 %global python3_setuptools python3-setuptools
 %endif

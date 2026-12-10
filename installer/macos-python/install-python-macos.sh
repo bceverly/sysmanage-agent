@@ -6,8 +6,8 @@
 # install-python-macos.sh -- find (or install) the Python the SysManage
 # agent's virtual environment is built from on macOS, and print its path.
 #
-# The agent needs Python 3.10 or newer: its dependencies ship their security
-# fixes only for 3.10+ (aiohttp 3.14, urllib3 2.7).  A stock Mac's python3 is
+# The agent needs Python 3.11 or newer (the oldest its CI tests; its
+# dependencies ship security fixes only for 3.10+).  A stock Mac's python3 is
 # Apple's (Xcode Command Line Tools), Python 3.9.  So where the Mac's Python is
 # too old, the agent brings its own: a pinned python-build-standalone build,
 # installed under /opt/sysmanage-agent/python.  The same approach as the
@@ -20,7 +20,7 @@
 #   else goes to stderr.  Exits nonzero when no suitable Python can be had.
 #
 # Order:
-#   1. python3 (or python3.N) on PATH when it is 3.10 or newer and links
+#   1. python3 (or python3.N) on PATH when it is 3.11 or newer and links
 #      OpenSSL 3.5+ or LibreSSL 4.3+ (post-quantum key exchange) -> use it
 #   2. a Python this script installed earlier, still the pinned build
 #   3. the pinned archive from $SYSMANAGE_PYTHON_BUNDLE
@@ -32,7 +32,7 @@
 PBS_TAG="20261201"
 PBS_PYTHON="3.12.16"
 PBS_URL="${SYSMANAGE_PYTHON_URL:-https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_TAG}}"
-MIN_MINOR=10
+MIN_MINOR=11
 
 PREFIX="/opt/sysmanage-agent/python"
 KEEP_DIR=""
@@ -76,7 +76,7 @@ m = re.match(r"(OpenSSL|LibreSSL) (\d+)\.(\d+)", ssl.OPENSSL_VERSION)
 floor = (3, 5) if m and m.group(1) == "OpenSSL" else (4, 3)
 sys.exit(sys.version_info < (3, MINOR) or not m or (int(m.group(2)), int(m.group(3))) < floor)'
 CAPABLE="$(printf '%s' "$CAPABLE" | sed "s/MINOR/$MIN_MINOR/")"
-for candidate in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
+for candidate in python3 python3.14 python3.13 python3.12 python3.11; do
 	path="$(command -v "$candidate" 2>/dev/null)" || continue
 	if "$path" -I -c "$CAPABLE" 2>/dev/null; then
 		printf '%s\n' "$path"

@@ -49,7 +49,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 from src.i18n import _
 from src.security import pq_channel
@@ -61,6 +61,9 @@ TOKEN_KEY = "security.enrollment_token"
 # Must match the server (backend/services/enrollment_service.py PQ_MARKER).
 TOKEN_MARKER = ".pq1."
 HANDSHAKE_TIMEOUT_SECONDS = 30
+# The first sealed message of a connection whose token is not in the URL;
+# must match the server (backend/websocket/pq_link.py TOKEN_MESSAGE).
+TOKEN_MESSAGE = "channel_token"
 
 logger = logging.getLogger(__name__)
 
@@ -238,34 +241,81 @@ async def _recv(websocket) -> str:
     return frame
 
 
+def _refusal(agent, offered: int) -> Optional[ChannelRefused]:
+    """Why this agent must not use a connection to this server at all, or
+    None.  Checked before connecting, so nothing is sent on a refused one."""
+    insist = required(agent)
+    if not offered:
+        if not insist:
+            return None
+        return ChannelRefused(
+            _(
+                "This agent has used the post-quantum channel with this "
+                "server before, and the server did not offer it now. That is "
+                "what a middleman would do; not connecting. If the server "
+                "really was downgraded or replaced, delete %s and restart "
+                "the agent."
+            )
+            % pin_path(agent)
+        )
+    if not pq_channel.supported():
+        if not insist:
+            return None
+        return ChannelRefused(
+            _(
+                "The post-quantum channel is required, and this agent's "
+                "crypto library has no ML-KEM / ML-DSA"
+            )
+        )
+    if pinned_key(agent) == "unreadable":
+        return ChannelRefused(
+            _("The post-quantum channel pin %s is unreadable; not connecting")
+            % pin_path(agent)
+        )
+    return None
+
+
+def socket_url(agent, server_url: str, token: str) -> Tuple[str, Optional[str]]:
+    """``(WebSocket URL, token to send inside the channel)``.
+
+    Where the channel will open and the server takes the token inside it
+    (``pq_channel_token`` in its /api/agent/auth answer), the URL carries no
+    token, so it never crosses classical TLS; otherwise it goes in the URL
+    as before (second value None).  An agent that insists on the channel
+    never puts it there: it refuses instead, before connecting."""
+    helper = agent.auth_helper
+    offered = helper.pq_channel_offered
+    refusal = _refusal(agent, offered)
+    if refusal is not None:
+        raise refusal
+    if offered and pq_channel.supported():
+        if getattr(helper, "pq_channel_token", 0):
+            return server_url, token
+        if required(agent):
+            raise ChannelRefused(
+                _(
+                    "Not connecting: the post-quantum channel is required and "
+                    "this server cannot take the connection token inside it "
+                    "(upgrade the server)"
+                )
+            )
+    return f"{server_url}?token={token}", None
+
+
 async def secure(agent, websocket, offered: int):
     """Open the channel on a fresh connection when it should be; return the
     socket to use from now on.  Raises :class:`ChannelRefused` when this
     connection must not be used."""
-    insist = required(agent)
+    refusal = _refusal(agent, offered)
     if not offered:
         agent.pq_channel_state = "not_offered"
-        if insist:
-            raise ChannelRefused(
-                _(
-                    "This agent has used the post-quantum channel with this "
-                    "server before, and the server did not offer it now. That is "
-                    "what a middleman would do; not connecting. If the server "
-                    "really was downgraded or replaced, delete %s and restart "
-                    "the agent."
-                )
-                % pin_path(agent)
-            )
+    elif not pq_channel.supported():
+        agent.pq_channel_state = "offered_unsupported"
+    if refusal is not None:
+        raise refusal
+    if not offered:
         return websocket
     if not pq_channel.supported():
-        agent.pq_channel_state = "offered_unsupported"
-        if insist:
-            raise ChannelRefused(
-                _(
-                    "The post-quantum channel is required, and this agent's "
-                    "crypto library has no ML-KEM / ML-DSA"
-                )
-            )
         logger.warning(
             _(
                 "The server offers the post-quantum channel, but this agent's "
@@ -274,11 +324,6 @@ async def secure(agent, websocket, offered: int):
         )
         return websocket
     pinned = pinned_key(agent)
-    if pinned == "unreadable":
-        raise ChannelRefused(
-            _("The post-quantum channel pin %s is unreadable; not connecting")
-            % pin_path(agent)
-        )
     client = pq_channel.ClientHandshake()
     try:
         await websocket.send(client.hello())
@@ -307,10 +352,19 @@ async def secure(agent, websocket, offered: int):
     return SecureClientSocket(websocket, session)
 
 
-async def connect(agent, websocket):
+async def connect(agent, websocket, token: Optional[str] = None):
     """:func:`secure` with the offer from the agent's last auth response, and
-    the outcome recorded in the heartbeat's TLS report."""
+    the outcome recorded in the heartbeat's TLS report.  ``token`` (from
+    :func:`socket_url`) is the connection token kept out of the URL: it is
+    sent as the first message inside the channel, and never on a plain one."""
     secured = await secure(agent, websocket, agent.auth_helper.pq_channel_offered)
+    if token is not None:
+        if not isinstance(secured, SecureClientSocket):
+            raise ChannelRefused(
+                _("The post-quantum channel could not be established: %s")
+                % "not opened"
+            )
+        await secured.send(json.dumps({"message_type": TOKEN_MESSAGE, "token": token}))
     if isinstance(getattr(agent, "tls_report", None), dict):
         agent.tls_report["channel"] = state(agent)
     return secured

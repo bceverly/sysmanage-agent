@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 04:02-0500\n"
+"POT-Creation-Date: 2026-12-10 08:25-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -316,40 +316,40 @@ msgstr "伺服器傳送的內容不是私密金鑰"
 msgid "No tmpfs to stage the key on"
 msgstr "沒有可用於暫存金鑰的 tmpfs"
 
-#: src/sysmanage_agent/backup/key_files.py:119
+#: src/sysmanage_agent/backup/key_files.py:120
 msgid "This host is not approved yet"
 msgstr "此主機尚未獲得核准"
 
-#: src/sysmanage_agent/backup/key_files.py:138
+#: src/sysmanage_agent/backup/key_files.py:136
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "伺服器未發放備份金鑰：HTTP %(status)s，%(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:149
+#: src/sysmanage_agent/backup/key_files.py:144
 msgid "no reason given"
 msgstr "未說明原因"
 
-#: src/sysmanage_agent/backup/key_files.py:170
+#: src/sysmanage_agent/backup/key_files.py:163
 msgid "This operating system has no RAM file system for backup keys"
 msgstr "此作業系統沒有可用於備份金鑰的 RAM 檔案系統"
 
-#: src/sysmanage_agent/backup/key_files.py:190
+#: src/sysmanage_agent/backup/key_files.py:183
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "無法為備份金鑰準備 RAM 檔案系統：%s"
 
-#: src/sysmanage_agent/backup/key_files.py:209
-#: src/sysmanage_agent/backup/key_files.py:234
+#: src/sysmanage_agent/backup/key_files.py:202
+#: src/sysmanage_agent/backup/key_files.py:227
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "無法安裝備份金鑰：%s"
 
-#: src/sysmanage_agent/backup/key_files.py:279
+#: src/sysmanage_agent/backup/key_files.py:272
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "此 restate 無法為快照簽章；請升級 restate。"
 
-#: src/sysmanage_agent/backup/key_files.py:282
+#: src/sysmanage_agent/backup/key_files.py:275
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "此 restate 無法解密加密的存放庫；請升級 restate。"
 
@@ -1452,17 +1452,17 @@ msgstr "收集 winget 套件失敗：%s"
 msgid "Failed to apply %s updates: %s"
 msgstr "套用 %s 更新失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection.py:86
+#: src/sysmanage_agent/collection/update_detection.py:89
 #, python-format
 msgid "Unsupported platform for update detection: %s"
 msgstr "更新檢測不支援的平台：%s"
 
-#: src/sysmanage_agent/collection/update_detection.py:160
+#: src/sysmanage_agent/collection/update_detection.py:166
 #, python-format
 msgid "Failed to detect available updates: %s"
 msgstr "無法檢測可用更新：%s"
 
-#: src/sysmanage_agent/collection/update_detection.py:211
+#: src/sysmanage_agent/collection/update_detection.py:217
 #: src/sysmanage_agent/operations/package_installation_helpers.py:261
 #: src/sysmanage_agent/operations/package_operations.py:253
 #, python-format
@@ -2214,67 +2214,42 @@ msgstr "來自 %s 的硬體事件需要具有特權的代理程式；定期報�
 msgid "Listening for hardware events (%s)"
 msgstr "正在監聽硬體事件（%s）"
 
-#: src/sysmanage_agent/communication/http_polling.py:90
+#: src/sysmanage_agent/communication/http_polling.py:87
 msgid "Could not read the stored host_id for polling"
 msgstr "無法讀取存儲的 host_id 以進行輪詢"
 
-#: src/sysmanage_agent/communication/http_polling.py:138
+#: src/sysmanage_agent/communication/http_polling.py:135
 msgid "Could not read the outbound queue for polling"
 msgstr "無法讀取外發佇列以進行輪詢"
 
-#: src/sysmanage_agent/communication/http_polling.py:149
+#: src/sysmanage_agent/communication/http_polling.py:146
 #, python-format
 msgid "Queued message %s is not readable JSON; not polling it"
 msgstr "佇列中的訊息 %s 不是可讀的 JSON；不會透過輪詢傳送"
 
-#: src/sysmanage_agent/communication/http_polling.py:165
+#: src/sysmanage_agent/communication/http_polling.py:162
 #, python-format
 msgid "Could not mark polled message %s delivered"
 msgstr "無法標記已輪詢的消息 %s 已交付"
 
-#: src/sysmanage_agent/communication/http_polling.py:181
-msgid ""
-"Not polling: the post-quantum channel is required and this agent's crypto "
-"library has no ML-KEM / ML-DSA"
-msgstr "不進行輪詢：需要後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA"
-
-#: src/sysmanage_agent/communication/http_polling.py:193
-msgid ""
-"Not polling: the post-quantum channel is required and this server cannot "
-"seal polls (upgrade the server)"
-msgstr "不進行輪詢：需要後量子通道，但此伺服器無法密封輪詢請求（請升級伺服器）"
-
-#: src/sysmanage_agent/communication/http_polling.py:207
-#: src/sysmanage_agent/communication/pq_link.py:279
-#, python-format
-msgid "The post-quantum channel pin %s is unreadable; not connecting"
-msgstr "後量子通道的固定金鑰（%s）無法讀取；不進行連線"
-
-#: src/sysmanage_agent/communication/http_polling.py:214
-#: src/sysmanage_agent/communication/http_polling.py:248
-#: src/sysmanage_agent/communication/pq_link.py:288
-#, python-format
-msgid "The post-quantum channel could not be established: %s"
-msgstr "無法建立後量子通道：%s"
-
-#: src/sysmanage_agent/communication/http_polling.py:263
-#: src/sysmanage_agent/communication/pq_link.py:301
+#: src/sysmanage_agent/communication/http_polling.py:187
+#: src/sysmanage_agent/communication/pq_link.py:346
 #, python-format
 msgid "Post-quantum channel open (%s); server key %s..."
 msgstr "後量子通道已開啟（%s）；伺服器金鑰 %s..."
 
-#: src/sysmanage_agent/communication/http_polling.py:317
+#: src/sysmanage_agent/communication/http_polling.py:242
 #, python-format
 msgid "Error handling polled message %s"
 msgstr "處理輪詢消息 %s 時發生錯誤"
 
-#: src/sysmanage_agent/communication/http_polling.py:333
+#: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
 "Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
 "must complete first."
 msgstr "無法使用 HTTP 回退：此代理程式沒有存儲的 host_id。註冊必須先完成。"
 
-#: src/sysmanage_agent/communication/http_polling.py:343
+#: src/sysmanage_agent/communication/http_polling.py:268
 #, python-format
 msgid ""
 "Using HTTP polling instead of a WebSocket: this network refused the "
@@ -2284,12 +2259,12 @@ msgstr ""
 "使用 HTTP 輪詢而不是 WebSocket：此網路拒絕了 WebSocket 升級。命令將會以最多幾"
 "秒的延遲到達。允許 WebSocket 升級至 %s 以恢復即時交付。"
 
-#: src/sysmanage_agent/communication/http_polling.py:369
+#: src/sysmanage_agent/communication/http_polling.py:294
 #, python-format
 msgid "Poll failed (%s); retrying in %ds"
 msgstr "輪詢失敗（%s）；將在 %d 秒後重試"
 
-#: src/sysmanage_agent/communication/http_polling.py:379
+#: src/sysmanage_agent/communication/http_polling.py:304
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr "重新測試此網路是否現在允許 WebSocket 連接"
 
@@ -2511,7 +2486,7 @@ msgstr ""
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "無法確定主機名稱，使用備用值：%s"
 
-#: src/sysmanage_agent/communication/pq_link.py:178
+#: src/sysmanage_agent/communication/pq_link.py:181
 #, python-format
 msgid ""
 "Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it "
@@ -2523,14 +2498,14 @@ msgstr ""
 "配置」頁面（後量子代理程式通道）上的指紋進行比對；從現在起，此代理只會連線到"
 "持有此金鑰的伺服器。"
 
-#: src/sysmanage_agent/communication/pq_link.py:219
+#: src/sysmanage_agent/communication/pq_link.py:222
 #, python-format
 msgid ""
 "A message on the post-quantum channel failed authentication (%s); closing "
 "the connection"
 msgstr "後量子通道上的一則訊息未通過驗證（%s）；正在關閉連線"
 
-#: src/sysmanage_agent/communication/pq_link.py:251
+#: src/sysmanage_agent/communication/pq_link.py:253
 #, python-format
 msgid ""
 "This agent has used the post-quantum channel with this server before, and "
@@ -2541,13 +2516,27 @@ msgstr ""
 "此代理先前曾與此伺服器使用過後量子通道，但伺服器這次沒有提供。這正是中間人會"
 "做的事；不進行連線。如果伺服器確實被降級或替換，請刪除 %s 並重新啟動代理。"
 
-#: src/sysmanage_agent/communication/pq_link.py:265
+#: src/sysmanage_agent/communication/pq_link.py:266
 msgid ""
 "The post-quantum channel is required, and this agent's crypto library has no "
 "ML-KEM / ML-DSA"
 msgstr "需要後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/pq_link.py:271
+#: src/sysmanage_agent/communication/pq_link.py:272
+#: src/sysmanage_agent/communication/sealed_rest.py:120
+#, python-format
+msgid "The post-quantum channel pin %s is unreadable; not connecting"
+msgstr "後量子通道的固定金鑰（%s）無法讀取；不進行連線"
+
+#: src/sysmanage_agent/communication/pq_link.py:297
+msgid ""
+"Not connecting: the post-quantum channel is required and this server cannot "
+"take the connection token inside it (upgrade the server)"
+msgstr ""
+"不進行連線：需要後量子通道，但此伺服器無法在通道內接收連接令牌（請升級伺服"
+"器）"
+
+#: src/sysmanage_agent/communication/pq_link.py:321
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
@@ -2555,13 +2544,45 @@ msgstr ""
 "伺服器提供後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA；將在不使用它"
 "的情況下繼續"
 
-#: src/sysmanage_agent/communication/pq_link.py:293
+#: src/sysmanage_agent/communication/pq_link.py:333
+#: src/sysmanage_agent/communication/pq_link.py:364
+#: src/sysmanage_agent/communication/sealed_rest.py:127
+#: src/sysmanage_agent/communication/sealed_rest.py:158
+#, python-format
+msgid "The post-quantum channel could not be established: %s"
+msgstr "無法建立後量子通道：%s"
+
+#: src/sysmanage_agent/communication/pq_link.py:338
 msgid ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
 msgstr ""
 "如果此伺服器確實被替換且其後量子金鑰已遺失，請重設代理的固定（python -m "
 "src.security.pin_reset）並重新啟動代理。"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:56
+msgid ""
+"Not polling: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
+msgstr "不進行輪詢：需要後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:62
+msgid ""
+"Not polling: the post-quantum channel is required and this server cannot "
+"seal polls (upgrade the server)"
+msgstr "不進行輪詢：需要後量子通道，但此伺服器無法密封輪詢請求（請升級伺服器）"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:69
+msgid ""
+"Not connecting: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
+msgstr "不進行連線：需要後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:75
+msgid ""
+"Not connecting: the post-quantum channel is required and this server cannot "
+"seal requests (upgrade the server)"
+msgstr "不進行連線：需要後量子通道，但此伺服器無法密封請求（請升級伺服器）"
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2739,17 +2760,17 @@ msgstr "%s 的服務狀態逾時:%s"
 msgid "Service status error for %s: %s"
 msgstr "%s 的服務狀態錯誤:%s"
 
-#: src/sysmanage_agent/core/auth_helper.py:125
+#: src/sysmanage_agent/core/auth_helper.py:129
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "伺服器拒絕了驗證：%s"
 
-#: src/sysmanage_agent/core/auth_helper.py:126
+#: src/sysmanage_agent/core/auth_helper.py:130
 msgid "no connection token"
 msgstr "無連接令牌"
 
-#: src/sysmanage_agent/core/auth_helper.py:143
-#: src/sysmanage_agent/core/auth_helper.py:147
+#: src/sysmanage_agent/core/auth_helper.py:146
+#: src/sysmanage_agent/core/auth_helper.py:148
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "身份驗證失敗，狀態為 %s: %s"
@@ -4010,12 +4031,12 @@ msgstr "代理已經是最新版本（%s）"
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "已開始將代理升級至 %s；安裝完成後代理會重新啟動"
 
-#: src/sysmanage_agent/operations/system_control.py:563
+#: src/sysmanage_agent/operations/system_control.py:574
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "傳送防毒狀態更新失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:585
+#: src/sysmanage_agent/operations/system_control.py:596
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "傳送商業防毒狀態更新失敗：%s"
@@ -4312,50 +4333,50 @@ msgstr "無法添加 Windows 存儲庫 %s： %s"
 msgid "Error adding Windows repository: %s"
 msgstr "添加 Windows 存放庫時出錯：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:48
+#: src/sysmanage_agent/registration/client_registration.py:51
 msgid "⚠️  WARNING: aiohttp not available, registration will be skipped"
 msgstr "⚠️  警告：aiohttp 不可用，將跳過註冊"
 
-#: src/sysmanage_agent/registration/client_registration.py:328
+#: src/sysmanage_agent/registration/client_registration.py:331
 msgid "aiohttp not available, skipping registration"
 msgstr "aiohttp 不可用，跳過註冊"
 
-#: src/sysmanage_agent/registration/client_registration.py:374
+#: src/sysmanage_agent/registration/client_registration.py:377
 #, python-format
 msgid "Error during registration: %s"
 msgstr "註冊期間發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:426
+#: src/sysmanage_agent/registration/client_registration.py:424
 #, python-format
 msgid "Registration failed with status %s: %s"
 msgstr "註冊失敗，狀態為 %s：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:466
+#: src/sysmanage_agent/registration/client_registration.py:462
 #, python-format
 msgid "Failed to register after %s attempts"
 msgstr "在 %s 次嘗試後註冊失敗"
 
-#: src/sysmanage_agent/registration/client_registration.py:472
+#: src/sysmanage_agent/registration/client_registration.py:468
 #, python-format
 msgid "Registration failed, retrying in %s seconds..."
 msgstr "註冊失敗，%s 秒後重試..."
 
-#: src/sysmanage_agent/registration/client_registration.py:529
+#: src/sysmanage_agent/registration/client_registration.py:525
 #, python-format
 msgid "Error loading stored auth data: %s"
 msgstr "加載已存儲的認證數據時發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:559
+#: src/sysmanage_agent/registration/client_registration.py:555
 #, python-format
 msgid "Error storing auth data: %s"
 msgstr "存儲認證數據時發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:574
+#: src/sysmanage_agent/registration/client_registration.py:570
 #, python-format
 msgid "Error getting stored host_id: %s"
 msgstr "取得存儲的host_id時發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/client_registration.py:591
+#: src/sysmanage_agent/registration/client_registration.py:587
 #, python-format
 msgid "Error retrieving stored approval data: %s"
 msgstr "獲取已存儲的批准數據時發生錯誤：%s"
