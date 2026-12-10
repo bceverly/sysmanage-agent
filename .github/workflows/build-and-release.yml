@@ -1049,9 +1049,14 @@ jobs:
             installer/dist/sysmanage-agent-*.exe
             installer/dist/sysmanage-agent-*.exe.sha256
 
-  # The private Python the FreeBSD 14 and NetBSD 10 packages carry (ROADMAP
-  # 28.18): their own Pythons link OpenSSL 3.0, which cannot negotiate
-  # post-quantum key exchange, and python-build-standalone has no BSD builds.
+  # The private Python the BSD packages carry WHERE THE RELEASE'S OWN PYTHON
+  # CANNOT do post-quantum key exchange (ROADMAP 28.18), and python-build-
+  # standalone has no BSD builds.  Each leg first asks that release's own
+  # python3.12, in a VM of it, the same question the .deb, RPM and Alpine
+  # builds ask (installer/bsd-python/decide.py; pinned_python.py decide): "system" packages
+  # depend on the OS's Python (FreeBSD 15: base OpenSSL 3.5), "bundle" builds
+  # the runtime (FreeBSD 14 and NetBSD 10: OpenSSL 3.0).  No hand-kept list:
+  # as old releases leave support, fewer packages bundle.
   # installer/bsd-python/build-runtime.sh builds CPython, OpenSSL 3.5 and
   # every dependency from pinned, checksummed sources in a VM of the target
   # release -- the OLDEST supported minor, since a FreeBSD or NetBSD binary
@@ -1071,6 +1076,10 @@ jobs:
           - name: freebsd14
             os: freebsd
             release: '14.4'
+            prefix: /usr/local/lib/sysmanage-agent/python
+          - name: freebsd15
+            os: freebsd
+            release: '15.0'
             prefix: /usr/local/lib/sysmanage-agent/python
           - name: netbsd10
             os: netbsd
@@ -1128,9 +1137,18 @@ jobs:
           # The archive lands in the workspace, which cpa.sh copies back
           # to the runner after this step.
           mkdir -p bsd-runtime
-          sudo sh installer/bsd-python/build-runtime.sh "$PREFIX" \
-            "$(pwd)/bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz" \
-            requirements-prod.txt -- netifaces
+          # The release's own Python 3.12 decides whether it needs ours.
+          case "$(uname -s)" in
+            FreeBSD) sudo pkg install -y python312 ;;
+            NetBSD) sudo pkgin -y install python312 ;;
+          esac
+          CHOICE=$(python3.12 installer/bsd-python/decide.py --python python3.12 --min 3.10)
+          echo "$CHOICE" > "bsd-runtime/choice-$NAME"
+          if [ "$CHOICE" = bundle ]; then
+            sudo sh installer/bsd-python/build-runtime.sh "$PREFIX" \
+              "$(pwd)/bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz" \
+              requirements-prod.txt -- netifaces
+          fi
           sudo chown -R "$(id -u)" bsd-runtime
 
       - name: Check the runtime archive
@@ -1139,6 +1157,15 @@ jobs:
           PREFIX: ${{ matrix.prefix }}
         run: |
           ARCHIVE="bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz"
+          CHOICE=$(cat "bsd-runtime/choice-$NAME" 2>/dev/null || echo missing)
+          echo "$NAME: $CHOICE"
+          case "$CHOICE" in
+            system)
+              [ ! -e "$ARCHIVE" ] || { echo "::error::$NAME uses the system Python but a runtime was built"; exit 1; }
+              exit 0 ;;
+            bundle) ;;
+            *) echo "::error::bsd-runtime/choice-$NAME is $CHOICE, not system or bundle"; exit 1 ;;
+          esac
           [ -s "$ARCHIVE" ] || { echo "::error::$ARCHIVE was not produced"; exit 1; }
           tar -tzf "$ARCHIVE" | grep -qx "${PREFIX#/}/bin/python3.12" || {
             echo "::error::$ARCHIVE has no ${PREFIX#/}/bin/python3.12"; exit 1; }
@@ -1156,7 +1183,10 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: sysmanage-python-${{ matrix.name }}-amd64
-          path: bsd-runtime/sysmanage-python-${{ matrix.name }}-amd64.tar.gz
+          # The choice always; the runtime only where it was built.
+          path: |
+            bsd-runtime/choice-${{ matrix.name }}
+            bsd-runtime/sysmanage-python-${{ matrix.name }}-amd64.tar.gz
 
   # FreeBSD .pkg Package Build
   build-freebsd:
@@ -1164,6 +1194,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: [wait-for-tests, bsd-runtime]
+    # One package per FreeBSD release, each carrying our Python or depending
+    # on the release's own as its bsd-runtime leg decided (ROADMAP 28.18).
+    # The oldest also goes out under the old name (sysmanage-agent-V.pkg):
+    # it runs on every later major, so older install paths keep working.
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: freebsd14
+            major: '14'
+            legacy: true
+          - name: freebsd15
+            major: '15'
+            legacy: false
 
     steps:
       - name: Checkout code
@@ -1221,13 +1265,16 @@ jobs:
       - name: Download the private Python
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: sysmanage-python-freebsd14-amd64
+          name: sysmanage-python-${{ matrix.name }}-amd64
           path: bsd-runtime
 
       - name: Set up FreeBSD package structure
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          NAME: ${{ matrix.name }}
         run: |
+          CHOICE=$(cat "$GITHUB_WORKSPACE/bsd-runtime/choice-$NAME")
+          echo "FreeBSD ${NAME#freebsd}: $CHOICE Python"
           echo "Setting up FreeBSD package structure for version $VERSION..."
 
           # Create build directory
@@ -1242,7 +1289,12 @@ jobs:
 
           # The agent's own Python (OpenSSL 3.5, every dependency inside
           # it; the bsd-runtime job), under usr/local/lib/sysmanage-agent/python.
-          tar -xzf $GITHUB_WORKSPACE/bsd-runtime/sysmanage-python-freebsd14-amd64.tar.gz
+          if [ "$CHOICE" = bundle ]; then
+            tar -xzf "$GITHUB_WORKSPACE/bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz"
+            AGENT_PYTHON=/usr/local/lib/sysmanage-agent/python/bin/python3.12
+          else
+            AGENT_PYTHON=/usr/local/bin/python3.12
+          fi
 
           # Copy agent files
           cp -R $GITHUB_WORKSPACE/src usr/local/lib/sysmanage-agent/
@@ -1260,8 +1312,8 @@ jobs:
           mkdir -p usr/local/sbin
           install -m 0755 $GITHUB_WORKSPACE/installer/common/malware-scan usr/local/sbin/sysmanage-malware-scan
           # The restore drill network helper (bhyve), root's alone, run by the
-          # package's own Python (FreeBSD's is no longer a dependency).
-          sed '1s|.*|#!/usr/local/lib/sysmanage-agent/python/bin/python3.12 -IS|' $GITHUB_WORKSPACE/installer/common/drill-firewall-pf > usr/local/sbin/sysmanage-drill-firewall
+          # agent's Python (the package's own, or the release's).
+          sed "1s|.*|#!$AGENT_PYTHON -IS|" $GITHUB_WORKSPACE/installer/common/drill-firewall-pf > usr/local/sbin/sysmanage-drill-firewall
           chmod 0755 usr/local/sbin/sysmanage-drill-firewall
 
           # Create SBOM placeholder
@@ -1276,6 +1328,9 @@ jobs:
       - name: Create FreeBSD package
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          NAME: ${{ matrix.name }}
+          MAJOR: ${{ matrix.major }}
+          LEGACY: ${{ matrix.legacy }}
         run: |
           echo "Creating FreeBSD package version $VERSION..."
           cd build/freebsd
@@ -1285,12 +1340,16 @@ jobs:
           # for the four defects the old inline manifest shipped (no files
           # section, so pkg installed 0 bytes; py311 dependencies FreeBSD no
           # longer builds; missing runtime modules; the wrong account).
-          python3 $GITHUB_WORKSPACE/installer/freebsd/build_pkg_manifest.py staging "$VERSION"
+          if [ "$(cat "$GITHUB_WORKSPACE/bsd-runtime/choice-$NAME")" = system ]; then
+            python3 $GITHUB_WORKSPACE/installer/freebsd/build_pkg_manifest.py staging "$VERSION" --system-python "$MAJOR"
+          else
+            python3 $GITHUB_WORKSPACE/installer/freebsd/build_pkg_manifest.py staging "$VERSION"
+          fi
 
           # Create the package using bsdtar (libarchive).  Members MUST have
           # absolute paths: pkg matches each archive entry to the manifest's
           # files by full path, and a relative usr/... entry matches nothing.
-          PKG_FILE="sysmanage-agent-$VERSION.pkg"
+          PKG_FILE="sysmanage-agent-$VERSION-$NAME.pkg"
 
           cd staging
 
@@ -1318,6 +1377,10 @@ jobs:
           # Move to dist directory
           mkdir -p $GITHUB_WORKSPACE/installer/dist
           mv "$PKG_FILE" $GITHUB_WORKSPACE/installer/dist/
+          if [ "$LEGACY" = true ]; then
+            cp "$GITHUB_WORKSPACE/installer/dist/$PKG_FILE" \
+              "$GITHUB_WORKSPACE/installer/dist/sysmanage-agent-$VERSION.pkg"
+          fi
 
           echo "Package created: installer/dist/$PKG_FILE"
 
@@ -1333,13 +1396,16 @@ jobs:
         id: package_info
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          NAME: ${{ matrix.name }}
         run: |
-          PKG_FILE="sysmanage-agent-$VERSION.pkg"
+          PKG_FILE="sysmanage-agent-$VERSION-$NAME.pkg"
           echo "pkg_file=$PKG_FILE" >> $GITHUB_OUTPUT
 
-          # Generate SHA256 checksum
+          # Generate SHA256 checksums (the legacy name's too, where built)
           cd installer/dist
-          sha256sum "$PKG_FILE" > "$PKG_FILE.sha256"
+          for f in sysmanage-agent-*.pkg; do
+            sha256sum "$f" > "$f.sha256"
+          done
 
           echo "Package built: $PKG_FILE"
           echo "Size: $(du -h "$PKG_FILE" | cut -f1)"
@@ -1351,7 +1417,7 @@ jobs:
       - name: Upload .pkg as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sysmanage-agent-freebsd-pkg
+          name: sysmanage-agent-${{ matrix.name }}-pkg
           path: |
             installer/dist/sysmanage-agent-*.pkg
             installer/dist/sysmanage-agent-*.pkg.sha256
@@ -1394,6 +1460,20 @@ jobs:
         with:
           name: sysmanage-python-netbsd10-amd64
           path: bsd-runtime
+
+      - name: Check the release still needs our Python
+        # bsd-runtime asked NetBSD 10's own python3.12 (ROADMAP 28.18): its
+        # OpenSSL 3.0 cannot do post-quantum key exchange, so it says
+        # "bundle".  A release that says "system" needs a package form that
+        # depends on pkgsrc's Python, as FreeBSD 15's does; it is not built
+        # yet, so stop rather than ship a runtime the release does not need.
+        run: |
+          CHOICE=$(cat bsd-runtime/choice-netbsd10)
+          echo "NetBSD 10: $CHOICE Python"
+          [ "$CHOICE" = bundle ] || {
+            echo "::error::NetBSD 10's own Python can now do post-quantum key exchange: add a system-Python form to installer/netbsd/make_package.py (as installer/freebsd/build_pkg_manifest.py --system-python) and use it here"
+            exit 1
+          }
 
       - name: Build NetBSD package
         env:
@@ -2354,8 +2434,11 @@ jobs:
           cp $GITHUB_WORKSPACE/release-files/*windows*.exe.sha256 "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
 
           # FreeBSD packages
+          # One per release (-freebsd14, -freebsd15, ...) plus the old name.
           cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION.pkg "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
           cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION.pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
+          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION-freebsd*.pkg "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
+          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION-freebsd*.pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
 
           # NetBSD packages
           cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION.tgz "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true
@@ -3103,10 +3186,15 @@ jobs:
           \`\`\`
 
           ### FreeBSD
+          One package per release (14, 15): FreeBSD 14's carries its own Python
+          (OpenSSL 3.5, for post-quantum key exchange); FreeBSD 15's uses the
+          system Python, whose base OpenSSL 3.5 already does.  \`pkg install\`
+          (not \`pkg add\`) fetches what it depends on.
           \`\`\`bash
           # Download and install
-          fetch https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}.pkg
-          sudo pkg add sysmanage-agent-${VERSION}.pkg
+          MAJOR=\$(freebsd-version -u | cut -d. -f1)
+          fetch https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-freebsd\$MAJOR.pkg
+          sudo pkg install -y ./sysmanage-agent-${VERSION}-freebsd\$MAJOR.pkg
 
           # Configure and start
           sudo vim /etc/sysmanage-agent.yaml

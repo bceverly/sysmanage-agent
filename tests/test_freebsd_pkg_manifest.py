@@ -7,8 +7,9 @@
 3.12.1.4's package installed 0 bytes (no ``files`` section), depended on
 ``py311-*`` packages FreeBSD no longer builds, and its post-install created
 an account the rc script does not run as (found on a fresh FreeBSD 14.5 VM,
-2026-11-05).  Since ROADMAP 28.18 the package carries its own Python
-(OpenSSL 3.5), so it depends on no FreeBSD Python packages at all.
+2026-11-05).  Since ROADMAP 28.18 the package carries its own Python (OpenSSL 3.5) where
+the release's own cannot do post-quantum key exchange, and depends on the
+release's python312 and py312-* modules where it can.
 """
 
 import hashlib
@@ -127,10 +128,89 @@ def test_a_package_without_its_python_is_refused(tmp_path, monkeypatch):
     assert not (staging / "+MANIFEST").exists()
 
 
-def test_the_wrapper_runs_the_private_python():
+def test_the_wrapper_prefers_the_private_python():
+    """The bundled package's Python first; the system's only when the
+    package carries none (the system-Python form)."""
     wrapper = (SCRIPT.parent / "sysmanage-agent-wrapper.sh").read_text()
-    assert f"exec {RUNTIME_PYTHON} " in wrapper
-    assert "/usr/local/bin/python" not in wrapper
+    private = wrapper.index(f"PYTHON={RUNTIME_PYTHON}")
+    fallback = wrapper.index('[ -x "$PYTHON" ] || PYTHON=/usr/local/bin/python3.12')
+    assert private < fallback
+    assert 'exec "$PYTHON" /usr/local/lib/sysmanage-agent/main.py' in wrapper
+
+
+def _system(tmp_path, monkeypatch, runtime=False, major="15"):
+    staging = _stage(tmp_path / "staging", runtime=runtime)
+    monkeypatch.setattr(
+        sys, "argv", ["x", str(staging), "3.16.0.9", "--system-python", major]
+    )
+    return staging, _load().main()
+
+
+def test_the_system_python_form_depends_on_the_releases_python(tmp_path, monkeypatch):
+    """ROADMAP 28.18: where a release's own python312 links OpenSSL 3.5
+    (FreeBSD 15), the package uses it and its py312-* modules."""
+    staging, result = _system(tmp_path, monkeypatch)
+    assert result == 0
+    manifest = json.loads((staging / "+MANIFEST").read_text())
+    deps = manifest["deps"]
+    assert deps["python312"] == {"origin": "lang/python312"}
+    assert deps["py312-cryptography"] == {"origin": "security/py-cryptography"}
+    assert "py312-sqlite3" in deps and "sudo" in deps
+    # Only that major's repository has the right python312.
+    assert manifest["arch"] == "FreeBSD:15:amd64"
+    compact = json.loads((staging / "+COMPACT_MANIFEST").read_text())
+    assert compact["arch"] == "FreeBSD:15:amd64"
+
+
+def test_the_system_python_form_covers_every_runtime_requirement():
+    """Every module requirements-prod.txt names has a py312-* dependency
+    (Mako and idna arrive with alembic and aiohttp)."""
+    module = _load()
+    # requirements-prod.txt is generated (not in the repository): parse
+    # requirements.txt the way its generator does.
+    spec = importlib.util.spec_from_file_location(
+        "update_requirements_prod",
+        SCRIPT.parents[2] / "scripts" / "update-requirements-prod.py",
+    )
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    production, _dev = generator.parse_requirements(
+        SCRIPT.parents[2] / "requirements.txt"
+    )
+    names = {
+        line.split(">")[0].split("=")[0].split("<")[0].split("[")[0].strip().lower()
+        for line in production
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    covered = {name[len("py312-") :] for name in module.SYSTEM_DEPS}
+    aliases = {"pyyaml": "pyyaml", "sqlalchemy": "sqlalchemy20"}
+    missing = {
+        name
+        for name in names - {"mako", "idna"}
+        if aliases.get(name, name) not in covered
+    }
+    assert not missing
+
+
+def test_the_system_python_form_refuses_a_staged_private_python(tmp_path, monkeypatch):
+    staging, result = _system(tmp_path, monkeypatch, runtime=True)
+    assert result == 1
+    assert not (staging / "+MANIFEST").exists()
+
+
+def test_a_bad_system_python_argument_is_refused(tmp_path, monkeypatch):
+    staging = _stage(tmp_path / "staging", runtime=False)
+    monkeypatch.setattr(
+        sys, "argv", ["x", str(staging), "3.16.0.9", "--system-python", "fifteen"]
+    )
+    assert _load().main() == 2
+
+
+def test_the_bundled_form_runs_on_any_major(tmp_path, monkeypatch):
+    staging = _stage(tmp_path / "staging")
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
+    assert _load().main() == 0
+    assert json.loads((staging / "+MANIFEST").read_text())["arch"] == "FreeBSD:*:amd64"
 
 
 def test_the_post_install_creates_the_account_the_rc_script_uses(tmp_path, monkeypatch):

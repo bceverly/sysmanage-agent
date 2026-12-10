@@ -9,6 +9,7 @@ recipe itself runs only in a BSD VM (CI's bsd-runtime job, or a lab VM);
 these tests hold the choices each lab finding forced, so none slides back.
 """
 
+import importlib.util
 import re
 from pathlib import Path
 
@@ -70,6 +71,7 @@ SIBLINGS = [ROOT.parent / name for name in ("sysmanage", "sysmanage-agent")]
     "relative",
     [
         "installer/bsd-python/build-runtime.sh",
+        "installer/bsd-python/decide.py",
         "installer/bsd-python/pins",
         "tests/test_bsd_python_runtime.py",
     ],
@@ -104,3 +106,34 @@ def test_vm_steps_do_not_rely_on_env():
 def test_the_recipe_refuses_an_empty_prefix():
     recipe = (RECIPE / "build-runtime.sh").read_text(encoding="utf-8")
     assert "PREFIX must be an absolute path" in recipe
+
+
+def _decide_module():
+    spec = importlib.util.spec_from_file_location("decide", RECIPE / "decide.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    "found,minimum,choice",
+    [
+        # FreeBSD 15: base OpenSSL 3.5 -> the release's own Python.
+        (((3, 12), "OpenSSL 3.5.4 30 Sep 2025"), (3, 10), "system"),
+        # FreeBSD 14 / NetBSD 10: OpenSSL 3.0 -> ours.
+        (((3, 12), "OpenSSL 3.0.20 4 Nov 2025"), (3, 10), "bundle"),
+        (((3, 13), "LibreSSL 4.3.0"), (3, 10), "system"),
+        (((3, 13), "LibreSSL 4.2.1"), (3, 10), "bundle"),
+        # The server's floor is 3.11.
+        (((3, 10), "OpenSSL 3.5.4 30 Sep 2025"), (3, 11), "bundle"),
+        (((3, 12), "something else"), (3, 10), "bundle"),
+    ],
+)
+def test_decide_bundles_only_where_the_release_cannot(found, minimum, choice):
+    """ROADMAP 28.18: as old releases leave support, fewer packages bundle."""
+    assert _decide_module().decide("python3.12", minimum, found=found)[0] == choice
+
+
+def test_decide_bundles_when_there_is_no_python():
+    module = _decide_module()
+    assert module.decide("/nonexistent/python3.12")[0] == "bundle"

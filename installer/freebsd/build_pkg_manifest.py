@@ -28,7 +28,19 @@ must then be packed with ABSOLUTE member paths (``bsdtar -P -s ',^usr,/usr,'``):
 ``pkg`` matches archive entries to the manifest by their full path, and a
 relative ``usr/...`` entry matches nothing.
 
-Usage: build_pkg_manifest.py <staging dir> <version>
+Two forms, chosen per FreeBSD release by the release job (ROADMAP 28.18:
+bundle only where the OS's own Python cannot do post-quantum key exchange,
+so the bundling disappears as old releases leave support):
+
+  * bundled (default): the package carries its own Python
+    (installer/bsd-python/build-runtime.sh) and runs on any FreeBSD major
+    from the one it was built on;
+  * ``--system-python MAJOR``: that release's own ``python312`` links an
+    OpenSSL that can (``installer/bsd-python/decide.py`` said
+    "system" in a VM of it), so the package depends on it and the py312-*
+    modules instead, and is marked for that major only.
+
+Usage: build_pkg_manifest.py <staging dir> <version> [--system-python MAJOR]
 """
 
 import hashlib
@@ -51,8 +63,30 @@ DEPS = {
     "sudo": "security/sudo",
 }
 
-# The private Python's interpreter: a package without it would install an
-# agent that cannot start.
+# The system-Python form's dependencies: the OS's Python 3.12 and every
+# module requirements-prod.txt names (Mako and idna come with alembic and
+# aiohttp).  FreeBSD's Python leaves sqlite3 out; the agent's database needs it.
+SYSTEM_DEPS = {
+    **DEPS,
+    "python312": "lang/python312",
+    "py312-sqlite3": "databases/py-sqlite3",
+    "py312-websockets": "devel/py-websockets",
+    "py312-pyyaml": "devel/py-pyyaml",
+    "py312-aiohttp": "www/py-aiohttp",
+    "py312-cryptography": "security/py-cryptography",
+    "py312-psutil": "sysutils/py-psutil",
+    "py312-bcrypt": "security/py-bcrypt",
+    "py312-aiofiles": "devel/py-aiofiles",
+    "py312-sqlalchemy20": "databases/py-sqlalchemy20",
+    "py312-alembic": "databases/py-alembic",
+    "py312-defusedxml": "devel/py-defusedxml",
+    "py312-netifaces": "net/py-netifaces",
+    "py312-packaging": "devel/py-packaging",
+}
+
+# The private Python's interpreter: a bundled package without it would
+# install an agent that cannot start (and a system-Python one must not
+# carry it).
 RUNTIME_PYTHON = "/usr/local/lib/sysmanage-agent/python/bin/python3.12"
 
 # Files that need something other than 0644 / 0755.
@@ -121,25 +155,46 @@ def directory_entries(staging: Path) -> dict:
     return entries
 
 
+def _arguments(argv):
+    """``(staging, version, system_major)``; system_major is None for the
+    bundled form.  Raises ValueError on anything else."""
+    if len(argv) == 2:
+        return Path(argv[0]), argv[1], None
+    if len(argv) == 4 and argv[2] == "--system-python" and argv[3].isdigit():
+        return Path(argv[0]), argv[1], argv[3]
+    raise ValueError("usage")
+
+
 def main() -> int:
-    if len(sys.argv) != 3:
+    try:
+        staging, version, system_major = _arguments(sys.argv[1:])
+    except ValueError:
         print(__doc__.strip().splitlines()[-1])
         return 2
-    staging, version = Path(sys.argv[1]), sys.argv[2]
     files = file_entries(staging)
     if not files:
         print(
             f"ERROR: no files under {staging}/usr -- refusing to build an empty package"
         )
         return 1
-    if RUNTIME_PYTHON not in files:
+    if system_major and RUNTIME_PYTHON in files:
+        print(
+            f"ERROR: {RUNTIME_PYTHON} is staged but the package uses the system "
+            "Python -- stage it without the private Python"
+        )
+        return 1
+    if not system_major and RUNTIME_PYTHON not in files:
         print(
             f"ERROR: {RUNTIME_PYTHON} is not staged -- unpack the private Python "
             "(installer/bsd-python/build-runtime.sh) into the staging directory first"
         )
         return 1
     flatsize = sum((staging / path.lstrip("/")).stat().st_size for path in files)
+    deps = SYSTEM_DEPS if system_major else DEPS
     compact = {**COMMON, "version": version, "flatsize": flatsize}
+    if system_major:
+        # Only that major's repository has a python312 that links OpenSSL 3.5.
+        compact["arch"] = f"FreeBSD:{system_major}:amd64"
     full = {
         **compact,
         "desc": "SysManage Agent: inventory, updates, monitoring, security policy, "
@@ -147,7 +202,7 @@ def main() -> int:
         "categories": ["sysutils", "python"],
         "licenselogic": "single",
         "licenses": ["AGPLv3"],
-        "deps": {name: {"origin": origin} for name, origin in DEPS.items()},
+        "deps": {name: {"origin": origin} for name, origin in deps.items()},
         "files": files,
         "directories": directory_entries(staging),
         "scripts": {
@@ -161,7 +216,8 @@ def main() -> int:
     (staging / "+MANIFEST").write_text(
         json.dumps(full, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"+MANIFEST: {len(files)} files, {len(DEPS)} dependencies")
+    form = f"system Python, FreeBSD {system_major}" if system_major else "bundled"
+    print(f"+MANIFEST ({form}): {len(files)} files, {len(deps)} dependencies")
     return 0
 
 
