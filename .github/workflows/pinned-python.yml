@@ -23,20 +23,29 @@
 #   pr       main's pins behind it: a pull request, pinned-python/TAG, for
 #            CI to run on and a person to merge.
 #   release  the last release's pins behind it, and the fixes urgent enough
-#            for the time since that release (decided 2026-12-06): High or
-#            Critical at once; Moderate 7 days after the last release;
-#            anything else 30 days after.  Cut from the LAST RELEASE TAG plus
+#            for the time since that release (tiered, Bryan 2026-12-10):
+#            a critical fix (OpenSSL High or Critical, or a CPython security
+#            patch) is checked for DAILY and released as soon as one is found
+#            that the last release lacks; anything else is a WEEKLY refresh,
+#            released only once the last release is 7 days old.  Either way
+#            the age of the last release is checked first and a run inside
+#            the window does nothing, and a run never re-cuts a pin bump an
+#            earlier run already released.  Cut from the LAST RELEASE TAG plus
 #            the pin bump alone -- never from main, so nothing unfinished
 #            ships -- as the next fourth-digit version, by scripts/release.py
 #            (markers bumped, committed, tagged, pushed).  The release
 #            workflow still waits for CI on the tagged commit.
 #
 # What it needs (Settings > Secrets and variables > Actions):
-#   SYSMANAGE_APP_ID           variable: a GitHub App's ID, installed on this
+#   SYSMANAGE_APP_ID           variable OR secret (either works): a GitHub
+#                              App's ID, installed on this
 #                              repository with Contents and Pull requests
 #                              read and write (one App serves every
 #                              SysManage repository)
 #   SYSMANAGE_APP_PRIVATE_KEY  secret: that App's private key
+# The App also needs Actions: read, and to be installed on sysmanage,
+# sysmanage-agent and sysmanage-professional-plus: the run first waits until
+# none of the three is building (see "Wait for builds to finish").
 # A pull request or tag pushed with the workflow's own GITHUB_TOKEN starts no
 # other workflow -- no CI on the PR, no release on the tag -- so the App's
 # token is used; without it the run says so and stops.
@@ -69,15 +78,15 @@ jobs:
   refresh:
     name: Pinned Python
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check the App is configured
         env:
-          APP_ID: ${{ vars.SYSMANAGE_APP_ID }}
+          APP_ID: ${{ vars.SYSMANAGE_APP_ID || secrets.SYSMANAGE_APP_ID }}
           HAS_KEY: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY != '' }}
         run: |
           if [ -z "$APP_ID" ] || [ "$HAS_KEY" != true ]; then
-            echo "::error::SYSMANAGE_APP_ID (variable) and SYSMANAGE_APP_PRIVATE_KEY (secret) are not set; see the top of .github/workflows/pinned-python.yml"
+            echo "::error::SYSMANAGE_APP_ID (a variable or a secret) and SYSMANAGE_APP_PRIVATE_KEY (a secret) are not both set; see the top of .github/workflows/pinned-python.yml"
             exit 1
           fi
 
@@ -85,8 +94,55 @@ jobs:
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.SYSMANAGE_APP_ID }}
+          app-id: ${{ vars.SYSMANAGE_APP_ID || secrets.SYSMANAGE_APP_ID }}
           private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+
+      - name: A token that can see every SysManage repository's builds
+        id: watch
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SYSMANAGE_APP_ID || secrets.SYSMANAGE_APP_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: sysmanage,sysmanage-agent,sysmanage-professional-plus
+          permission-actions: read
+
+      # Never refresh while any of the three projects is building: they share
+      # self-hosted runners, and a refresh starts builds of its own (2026-12-10).
+      # The other project's refresh (same schedule) is not a build: waiting on
+      # it would leave both waiting on each other.  An hour at most; if they
+      # are still building then, nothing happens today and tomorrow's run
+      # tries again.
+      - name: Wait for builds to finish
+        id: builds
+        env:
+          GH_TOKEN: ${{ steps.watch.outputs.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          busy() {
+            for repo in sysmanage sysmanage-agent sysmanage-professional-plus; do
+              for status in requested pending queued in_progress; do
+                gh api "repos/$OWNER/$repo/actions/runs?status=$status&per_page=100" \
+                  --jq '.workflow_runs[] | select(.path | test("pinned-python[.]yml") | not) | "\(.repository.full_name): \(.name) #\(.run_number) (\(.status))"'
+              done
+            done
+          }
+          for check in $(seq 1 30); do
+            RUNNING="$(busy)"
+            if [ -z "$RUNNING" ]; then
+              echo "proceed=yes" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Check $check of 30: builds are running; waiting two minutes:"
+            echo "$RUNNING"
+            sleep 120
+          done
+          {
+            echo "Builds were still running after an hour; nothing was done today (tomorrow's run tries again):"
+            echo "$RUNNING"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "proceed=no" >> "$GITHUB_OUTPUT"
 
       # The whole history and every tag: the last release and its pins.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -111,8 +167,11 @@ jobs:
           # The helper as main has it: the release step works on an older tree.
           cp scripts/pinned_python_refresh.py "$RUNNER_TEMP/refresh.py"
 
+      # Everything after this follows from the plan's outputs, so skipping
+      # it skips the pull request and the release.
       - name: Plan
         id: plan
+        if: steps.builds.outputs.proceed == 'yes'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
@@ -170,20 +229,27 @@ jobs:
           ASKED: ${{ github.event.inputs.release || 'auto' }}
           SEVERITY: ${{ steps.plan.outputs.severity }}
           LAST_TAG: ${{ steps.plan.outputs.last_tag }}
+          TAG: ${{ steps.plan.outputs.tag }}
         run: |
           set -euo pipefail
           DAYS=$(( ($(date +%s) - $(git log -1 --format=%ct "$LAST_TAG")) / 86400 ))
+          # Critical fixes: daily, no wait.  Everything else: weekly.
           case "$SEVERITY" in
           critical | high) WAIT=0 ;;
-          moderate) WAIT=7 ;;
-          *) WAIT=30 ;;
+          *) WAIT=7 ;;
           esac
+          # A release already carrying this pin bump (an earlier run's,
+          # whose release workflow may still be running) is not cut twice.
+          DONE=no
+          if git tag -l 'v*' --format='%(contents)' | grep -qF "the pinned Pythons at $TAG "; then
+            DONE=yes
+          fi
           case "$ASKED" in
           never) GO=no ;;
           now) GO=yes ;;
-          *) if [ "$DAYS" -ge "$WAIT" ]; then GO=yes; else GO=no; fi ;;
+          *) if [ "$DONE" = no ] && [ "$DAYS" -ge "$WAIT" ]; then GO=yes; else GO=no; fi ;;
           esac
-          echo "Fixes rated $SEVERITY at most; $LAST_TAG was $DAYS day(s) ago; the policy waits $WAIT; asked: $ASKED; release: $GO" |
+          echo "Fixes rated $SEVERITY at most; $LAST_TAG was $DAYS day(s) ago; the policy waits $WAIT; already released: $DONE; asked: $ASKED; release: $GO" |
             tee -a "$GITHUB_STEP_SUMMARY"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
 

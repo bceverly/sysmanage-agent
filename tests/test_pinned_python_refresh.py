@@ -219,11 +219,103 @@ def test_the_workflow_uses_the_helper_and_the_release_policy():
         "$H plan --out",
         "$H apply",
         "critical | high) WAIT=0",
-        "moderate) WAIT=7",
-        "*) WAIT=30",
+        "*) WAIT=7",
+        'if [ "$DONE" = no ] && [ "$DAYS" -ge "$WAIT" ]',
         "scripts/release.py",
     ):
         assert needle in workflow, needle
+    # Tiered (2026-12-10): critical daily, everything else weekly; no 30 days.
+    assert "WAIT=30" not in workflow
+
+
+def test_the_duplicate_check_matches_the_release_message():
+    """A run must recognize a release an earlier run cut for the same pins:
+    the text it searches tag messages for is in the message it tags with."""
+    workflow = (ROOT / ".github" / "workflows" / "pinned-python.yml").read_text()
+    searched = 'grep -qF "the pinned Pythons at $TAG "'
+    assert searched in workflow
+    assert (
+        '--message "Release v$NEXT: $LAST_TAG with the pinned Pythons at $TAG (severity'
+        in workflow
+    )
+
+
+def _wait_step():
+    import yaml  # pylint: disable=import-outside-toplevel
+
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "pinned-python.yml").read_text()
+    )
+    steps = workflow["jobs"]["refresh"]["steps"]
+    plan = next(s for s in steps if s.get("id") == "plan")
+    # Everything after the plan hangs off its outputs.
+    assert plan["if"] == "steps.builds.outputs.proceed == 'yes'"
+    watch = next(s for s in steps if s.get("id") == "watch")
+    assert watch["with"]["repositories"] == (
+        "sysmanage,sysmanage-agent,sysmanage-professional-plus"
+    )
+    assert watch["with"]["permission-actions"] == "read"
+    return next(s for s in steps if s.get("id") == "builds")["run"]
+
+
+@pytest.mark.skipif(
+    not (shutil.which("bash") and shutil.which("jq")), reason="needs bash and jq"
+)
+@pytest.mark.parametrize(
+    "runs, proceed",
+    [
+        ([], "yes"),
+        # The other project's refresh is not a build: no waiting on each other.
+        ([(".github/workflows/pinned-python.yml", "sysmanage-agent")], "yes"),
+        ([(".github/workflows/ci.yml", "sysmanage-professional-plus")], "no"),
+        ([(".github/workflows/build.yml@refs/tags/v1", "sysmanage")], "no"),
+    ],
+)
+def test_no_refresh_while_any_project_builds(tmp_path, runs, proceed):
+    """The run goes ahead only when none of the three projects is building
+    (2026-12-10: a build killed mid-compile on the shared runner)."""
+    import subprocess  # pylint: disable=import-outside-toplevel
+
+    answer = {
+        "workflow_runs": [
+            {
+                "path": path,
+                "name": "x",
+                "run_number": 1,
+                "status": "in_progress",
+                "repository": {"full_name": f"o/{repo}"},
+            }
+            for path, repo in runs
+        ]
+    }
+    (tmp_path / "runs.json").write_text(json.dumps(answer), encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    # gh api <url> --jq <filter>: every query answers with the same runs.
+    (bin_dir / "gh").write_text(
+        f'#!/bin/sh\nexec jq -r "$4" "{tmp_path}/runs.json"\n', encoding="utf-8"
+    )
+    (bin_dir / "sleep").write_text("#!/bin/sh\n:\n", encoding="utf-8")
+    for tool in ("gh", "sleep"):
+        (bin_dir / tool).chmod(0o755)
+    (tmp_path / "out").write_text("", encoding="utf-8")
+    (tmp_path / "summary").write_text("", encoding="utf-8")
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "OWNER": "o",
+        "GITHUB_OUTPUT": str(tmp_path / "out"),
+        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+    }
+    done = subprocess.run(  # nosec B603 B607
+        ["bash", "-e", "-c", _wait_step()],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "out").read_text(encoding="utf-8") == f"proceed={proceed}\n"
 
 
 # --- The BSD private Python's sources (a "source" group) ---------------------

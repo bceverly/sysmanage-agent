@@ -101,6 +101,19 @@ def test_a_server_that_requires_it_refuses_a_classical_connection():
     assert tls_report.refusal(Headers(), status=426)  # an nginx gate with no headers
 
 
+def test_a_fips_host_is_told_about_the_override(monkeypatch):
+    from src.sysmanage_agent import crypto_policy
+
+    headers = Headers({tls_report.REQUIRED_HEADER: "1", tls_report.HEADER: "X25519"})
+    monkeypatch.setattr(crypto_policy, "_fips", lambda: True)
+    monkeypatch.setattr(crypto_policy, "fips_override", lambda *a: False)
+    assert "post_quantum_in_fips" in tls_report.refusal(headers)
+    monkeypatch.setattr(crypto_policy, "fips_override", lambda *a: True)
+    assert "Upgrade this agent" in tls_report.refusal(headers)
+    monkeypatch.setattr(crypto_policy, "_fips", lambda: False)
+    assert "post_quantum_in_fips" not in tls_report.refusal(headers)
+
+
 @pytest.mark.asyncio
 async def test_the_probe_asks_without_sending_anything_secret():
     session = _Session(

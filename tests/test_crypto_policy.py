@@ -29,6 +29,7 @@ def host(tmp_path, monkeypatch):
     state = tmp_path / "state"
     monkeypatch.setattr(crypto_policy, "STATE_DIRS", (str(state),))
     monkeypatch.setattr(crypto_policy, "_fips", lambda: False)
+    monkeypatch.setattr(crypto_policy, "AGENT_CONFIGS", (str(tmp_path / "agent.yaml"),))
     monkeypatch.setattr(crypto_policy.sys, "platform", "linux")
     return policy, system, state
 
@@ -71,6 +72,44 @@ def test_fips_mode_keeps_the_policy(host, monkeypatch):
     assert result == "fips" and "OPENSSL_CONF" not in environ
 
 
+def test_fips_mode_with_the_override_still_adds_ml_kem(host, monkeypatch, tmp_path):
+    monkeypatch.setattr(crypto_policy, "_fips", lambda: True)
+    (tmp_path / "agent.yaml").write_text(
+        "server:\n  hostname: x\nsecurity:\n  post_quantum_in_fips: true\n"
+    )
+    result, environ = _apply(host)
+    assert result == "augmented" and "OPENSSL_CONF" in environ
+    # The re-executed agent reports the override, so it warns on connecting.
+    assert crypto_policy.apply(dict(environ)) == "fips-override"
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("security:\n  post_quantum_in_fips: true\n", True),
+        ("security:\n  post_quantum_in_fips: yes  # we accept it\n", True),
+        ("security:\n  other: 1\n  post_quantum_in_fips: 'true'\n", True),
+        ("security:\n  post_quantum_in_fips: false\n", False),
+        ("server:\n  post_quantum_in_fips: true\n", False),
+        ("post_quantum_in_fips: true\n", False),
+        ("security:\n  # post_quantum_in_fips: true\n", False),
+        ("", False),
+    ],
+)
+def test_the_override_is_read_from_the_security_block(tmp_path, text, expected):
+    config = tmp_path / "agent.yaml"
+    config.write_text(text)
+    assert crypto_policy.fips_override((str(config),)) is expected
+
+
+def test_only_the_first_existing_config_counts(tmp_path):
+    first, second = tmp_path / "a.yaml", tmp_path / "b.yaml"
+    first.write_text("server:\n  hostname: x\n")
+    second.write_text("security:\n  post_quantum_in_fips: true\n")
+    assert crypto_policy.fips_override((str(first), str(second))) is False
+    assert crypto_policy.fips_override((str(tmp_path / "none"), str(second))) is True
+
+
 def test_an_operator_config_wins(host):
     result, environ = _apply(host, {"OPENSSL_CONF": "/etc/mine.cnf"})
     assert result == "operator-config" and environ["OPENSSL_CONF"] == "/etc/mine.cnf"
@@ -104,6 +143,28 @@ def test_the_classical_fips_warning_names_the_reason():
         log, {"group": "X25519", "library": "OpenSSL 3.5.1", "policy": "fips"}
     )
     assert "FIPS" in log.messages[0]
+
+
+def test_the_fips_override_warns_on_every_connection():
+    from src.sysmanage_agent.communication import (
+        tls_report,
+    )  # pylint: disable=import-outside-toplevel
+
+    class Log:
+        def __init__(self):
+            self.messages = []
+
+        def warning(self, message, *args):
+            self.messages.append(message % args)
+
+        info = warning
+
+    for group in ("X25519MLKEM768", "X25519"):
+        log = Log()
+        tls_report.log(
+            log, {"group": group, "library": "OpenSSL 3.5.1", "policy": "fips-override"}
+        )
+        assert "outside the FIPS" in log.messages[0] and group in log.messages[0]
 
 
 def test_the_reexecuted_agent_loads_it_and_hides_it_from_children(host):

@@ -19,7 +19,13 @@ Every other setting the administrator's policy makes (protocols, ciphers,
 signature algorithms, the other groups) is kept as it is, and nothing else on
 the host changes.  Left alone:
 
-- a host in FIPS mode -- its policy is a compliance requirement;
+- a host in FIPS mode -- its policy is a compliance requirement -- unless
+  the agent's configuration says otherwise (``security:`` /
+  ``post_quantum_in_fips: true``, Bryan 2026-12-10).  ML-KEM is in no
+  FIPS 140-3 validated module yet, so with it the agent's connection to the
+  server is outside the FIPS boundary; the agent warns on every connection
+  (communication/tls_report.py).  The file is read here with the standard
+  library, as this runs before anything else of the agent's;
 - a policy that already offers an ML-KEM group (Fedora 43, DEFAULT:PQ);
 - an OPENSSL_CONF the operator set themselves;
 - a system with no crypto-policies, or a layout this does not recognize.
@@ -41,6 +47,9 @@ POLICY = "/etc/crypto-policies/back-ends/opensslcnf.config"
 SYSTEM_CONFIGS = ("/etc/pki/tls/openssl.cnf", "/etc/ssl/openssl.cnf")
 FIPS_FLAG = "/proc/sys/crypto/fips_enabled"
 STATE_DIRS = ("/var/lib/sysmanage-agent/tls",)
+# The agent's configuration, in core/config.py's order (system file first).
+AGENT_CONFIGS = ("/etc/sysmanage-agent.yaml", "./sysmanage-agent.yaml")
+FIPS_OVERRIDE_KEY = "post_quantum_in_fips"
 # Its own key-share tuple ahead of the policy's groups; "?" lets an OpenSSL
 # that does not know the name skip it rather than refuse the configuration.
 PQ_TUPLE = "*?X25519MLKEM768/"
@@ -58,6 +67,38 @@ def _read(path: str):
 
 def _fips(path: str = FIPS_FLAG) -> bool:
     return (_read(path) or "").strip() == "1"
+
+
+def _yaml_true(value: str) -> bool:
+    value = value.split("#", 1)[0].strip().strip("'\"").lower()
+    return value in ("true", "yes", "on", "1")
+
+
+def fips_override(configs=None) -> bool:
+    """Whether the agent's configuration sets ``security.post_quantum_in_fips``.
+
+    Only the first configuration file that exists counts (as in
+    core/config.py).  A block-style ``security:`` mapping is what the
+    installers write; anything this small reader does not understand counts
+    as not set, which keeps the FIPS policy.
+    """
+    for path in AGENT_CONFIGS if configs is None else configs:
+        text = _read(path)
+        if text is None:
+            continue
+        in_security = False
+        for line in text.splitlines():
+            bare = line.split("#", 1)[0].rstrip()
+            if not bare.strip():
+                continue
+            if not line[0].isspace():
+                in_security = bare.strip() == "security:"
+                continue
+            key, sep, value = bare.strip().partition(":")
+            if in_security and sep and key.strip() == FIPS_OVERRIDE_KEY:
+                return _yaml_true(value)
+        return False
+    return False
 
 
 def augmented_policy(text: str):
@@ -89,7 +130,7 @@ def _write(path: str, text: str) -> None:
     fresh = f"{path}.new"
     with open(fresh, "w", encoding="utf-8") as handle:
         handle.write(text)
-    os.chmod(fresh, 0o644)
+    os.chmod(fresh, 0o600)  # read by this agent alone (children never see it)
     os.replace(fresh, path)
 
 
@@ -100,10 +141,13 @@ def _load_and_hide(environ) -> str:
     # OpenSSL read its configuration, once for the whole process.
     import ssl  # pylint: disable=import-outside-toplevel
 
-    ssl.create_default_context()
+    # The context itself is thrown away; a TLS 1.2 floor anyway, as the
+    # agent's real contexts have.
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     environ.pop("OPENSSL_CONF", None)
     environ.pop(MARKER, None)
-    return "augmented"
+    return "fips-override" if _fips() else "augmented"
 
 
 def apply(
@@ -120,7 +164,7 @@ def apply(
     policy_text = _read(policy)
     if policy_text is None:
         return "no-policy"
-    if _fips():
+    if _fips() and not fips_override():
         return "fips"
     augmented = augmented_policy(policy_text)
     if augmented is None:

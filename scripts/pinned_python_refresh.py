@@ -294,7 +294,8 @@ def probe_openssl(tag: str, python: str, sums_text: str, fetch=_get) -> str:
                 "this Python has no tarfile extraction filters; run the "
                 "refresh with Python 3.11.4 or later"
             )
-        # nosemgrep: tarfile-extractall-traversal -- verified digest, data filter
+        # verified digest + data filter:
+        # nosemgrep: trailofbits.python.tarfile-extractall-traversal.tarfile-extractall-traversal
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
             tar.extractall(work, filter="data")  # nosec B202  # data filter
         done = subprocess.run(  # nosec B603

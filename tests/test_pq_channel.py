@@ -54,8 +54,11 @@ def _handshake(server_key, pinned):
 def test_handshake_and_messages_both_ways(server_key, server_pin):
     client, server = _handshake(server_key, server_pin)
     for text in ('{"message_type": "heartbeat"}', '{"command": "reboot"}'):
-        assert server.open(client.seal(text)) == text
-        assert client.open(server.seal(text)) == text
+        # open() advances the counters: called outside the asserts.
+        received = server.open(client.seal(text))
+        answered = client.open(server.seal(text))
+        assert received == text
+        assert answered == text
 
 
 def test_sealed_frames_do_not_carry_the_message(server_key, server_pin):
@@ -163,10 +166,9 @@ def test_replayed_frame_is_refused(server_key, server_pin):
 
 def test_reordered_frames_are_refused(server_key, server_pin):
     client, server = _handshake(server_key, server_pin)
-    first, second = client.seal('{"n": 1}'), client.seal('{"n": 2}')
+    _first, second = client.seal('{"n": 1}'), client.seal('{"n": 2}')
     with pytest.raises(ChannelError):
         server.open(second)
-    del first
 
 
 def test_a_frame_for_the_other_direction_is_refused(server_key, server_pin):

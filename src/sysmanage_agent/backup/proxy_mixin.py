@@ -258,6 +258,7 @@ class BackupProxyMixin:
             return {"proxy_service": "no_account"}
         changed = await self._run_proxy_as(account)
         out: Dict[str, Any] = {}
+        await self._apply_proxy_conf(proxy.get("post_quantum_tls"))
         if proxy.get("cert"):
             renewed, csr = await self._apply_proxy_cert(proxy["cert"], account)
             changed = changed or renewed
@@ -272,6 +273,16 @@ class BackupProxyMixin:
             await self._start_proxy_service(restart=changed)
             out["proxy_service"] = "started"
         return out
+
+    async def _apply_proxy_conf(self, mode: Optional[str]) -> None:
+        """Write restate-proxy's settings file (restate 5.3.0.0) when the
+        server sent a mode; the proxy reloads it itself, no restart."""
+        if mode is None:
+            return
+        text = access.render_proxy_conf(mode)
+        if _read_text(access.PROXY_CONF) != text:
+            await self._install_root_file(text, access.PROXY_CONF)
+            logger.info("restate-proxy: post_quantum_tls = %s", mode)
 
     async def _apply_proxy_cert(self, cert: Dict[str, Any], account: str):
         """Install the certificate the server signed for this host's pending

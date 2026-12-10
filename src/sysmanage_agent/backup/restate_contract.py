@@ -374,6 +374,10 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # Off-site copies (27.3): the server sends this host its replicas
         # and asks it to copy snapshots into them only then.
         found.append(REPLICA_COPY)
+    if "post_quantum_tls" in ((features or {}).get(PROXY_CONFIG_KEYS) or []):
+        # restate 5.3.0.0: the proxy takes post_quantum_tls in proxy.conf; the
+        # server sends it (following "Refuse classical connections") only then.
+        found.append(PROXY_POST_QUANTUM)
     if clone_ready(features):
         # Clone to a VM (27.2): an autoinstall seed that reads one snapshot
         # through the proxy, with a grant for that one restore.
@@ -528,6 +532,10 @@ def last_progress(lines: Iterable[str]) -> Optional[Dict[str, Any]]:
 RESTORE_GRANT_KEYS = frozenset({"snapshot", "once"})
 
 
+PROXY_CONFIG_KEYS = "proxy_config_keys"
+PROXY_POST_QUANTUM = "proxy_post_quantum"
+
+
 def with_proxy(
     features: Optional[Dict[str, Any]], proxy: Optional[Dict[str, Any]]
 ) -> Optional[Dict[str, Any]]:
@@ -543,4 +551,7 @@ def with_proxy(
         merged["grant_keys"] = [key for key in features.get("grant_keys") or []
                                 if key not in RESTORE_GRANT_KEYS]  # fmt: skip
         merged["restore_grant"] = False
+    # The proxy's own settings file (restate 5.3.0.0: ``config_keys``).
+    keys = (proxy or {}).get("config_keys")
+    merged[PROXY_CONFIG_KEYS] = list(keys) if isinstance(keys, list) else []
     return merged

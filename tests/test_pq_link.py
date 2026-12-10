@@ -117,7 +117,8 @@ def test_first_use_pins_the_key_and_seals_messages(tmp_path, key, key_pin):
     async def exchange():
         await secured.send('{"message_type": "heartbeat"}')
         assert "heartbeat" not in server.sent[-1]
-        assert server.session.open(server.sent[-1]) == '{"message_type": "heartbeat"}'
+        opened = server.session.open(server.sent[-1])
+        assert opened == '{"message_type": "heartbeat"}'
         await server.inbox.put(server.session.seal('{"command": "x"}'))
         return await secured.recv()
 
@@ -147,6 +148,42 @@ def test_the_configured_key_wins_from_the_first_contact(tmp_path, key):
     with pytest.raises(pq_link.ChannelRefused, match="not pinned"):
         _run(pq_link.secure(agent, FakeServer(key), 1))
     assert not (tmp_path / pq_link.PIN_FILE).exists()
+
+
+def test_the_enrollment_token_fingerprint_pins_from_the_first_contact(
+    tmp_path, key, key_pin
+):
+    """An agent enrolled with a token that carries the server's key trusts
+    that key from its first connection, and refuses any other."""
+    token = f"sme_secret{pq_link.TOKEN_MARKER}{key_pin}"
+    agent = _agent(tmp_path, config={pq_link.TOKEN_KEY: token})
+    assert pq_link.required(agent)
+    assert pq_link.pinned_key(agent) == key_pin
+    middleman = FakeServer(mldsa.MLDSA87PrivateKey.generate())
+    with pytest.raises(pq_link.ChannelRefused, match="not pinned"):
+        _run(pq_link.secure(agent, middleman, 1))
+    # The real server's key is accepted.
+    _run(pq_link.secure(agent, FakeServer(key), 1))
+
+
+def test_a_token_without_a_fingerprint_changes_nothing(tmp_path):
+    agent = _agent(tmp_path, config={pq_link.TOKEN_KEY: "sme_secret"})
+    assert not pq_link.required(agent)
+    assert pq_link.pinned_key(agent) is None
+
+
+@pytest.mark.parametrize(
+    "token, expected",
+    [
+        ("sme_x.pq1." + "AB" * 32, "ab" * 32),
+        ("sme_x.pq1.nothex", None),
+        ("sme_x.pq1." + "ab" * 31, None),
+        ("sme_x", None),
+        (None, None),
+    ],
+)
+def test_token_fingerprint(token, expected):
+    assert pq_link.token_fingerprint(token) == expected
 
 
 def test_the_identity_statement_pin_is_used(tmp_path, key, key_pin):

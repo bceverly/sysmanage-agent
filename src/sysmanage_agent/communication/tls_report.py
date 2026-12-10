@@ -51,6 +51,15 @@ def log(logger, report: Dict[str, Optional[str]]) -> None:
             "no post-quantum group.",
             group,
         )
+    elif report.get("policy") == "fips-override":
+        logger.warning(
+            "This host is in FIPS mode, but the agent's configuration sets "
+            "security.post_quantum_in_fips, so the agent offers post-quantum "
+            "key exchange (negotiated: %s). ML-KEM is in no FIPS 140-3 "
+            "validated module yet: this connection is outside the FIPS "
+            "boundary. Remove the setting to keep the agent FIPS-only.",
+            group or "unknown",
+        )
     elif group and not is_post_quantum(group):
         logger.warning(
             "Connected with classical key exchange (%s, %s): traffic recorded "
@@ -94,13 +103,32 @@ def refusal(headers, status: Optional[int] = None) -> Optional[str]:
         except Exception:  # pylint: disable=broad-except
             pass
     if status == 426 or (required and not is_post_quantum(group)):
-        return (
+        reason = (
             "The server requires post-quantum key exchange, and this connection "
             f"negotiated {group or 'a classical group'} with {ssl.OPENSSL_VERSION}. "
+        )
+        if _fips_kept():
+            return reason + (
+                "This host is in FIPS mode, so the agent keeps the system crypto "
+                "policy. To connect anyway, set security.post_quantum_in_fips: "
+                "true in the agent's configuration (the connection is then "
+                "outside the FIPS boundary); nothing was sent."
+            )
+        return reason + (
             "Upgrade this agent (or its TLS library to OpenSSL 3.5 or LibreSSL "
             "4.3 or later); nothing was sent."
         )
     return None
+
+
+def _fips_kept() -> bool:
+    """FIPS mode with no override: the policy, not an old library, is why."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent import crypto_policy
+
+    return (
+        crypto_policy._fips() and not crypto_policy.fips_override()
+    )  # pylint: disable=protected-access
 
 
 async def probe(session, endpoint) -> Optional[str]:

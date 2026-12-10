@@ -271,7 +271,32 @@ def check_storage_proxy(value: Any) -> Optional[Dict[str, Any]]:
             "clients": sorted(set(clients)),
             "export": export or not value["enabled"],
             "cert": proxy_service.check_cert(value.get("cert"))
-            if value["enabled"] else None}  # fmt: skip
+            if value["enabled"] else None,
+            "post_quantum_tls": check_post_quantum_tls(value.get("post_quantum_tls"))}  # fmt: skip
+
+
+PROXY_CONF = "/etc/restate/proxy.conf"
+POST_QUANTUM_MODES = ("prefer", "require")
+
+
+def check_post_quantum_tls(value: Any) -> Optional[str]:
+    """The server's ``post_quantum_tls`` for this host's restate-proxy
+    (restate 5.3.0.0), or None when it sent none."""
+    if value is None:
+        return None
+    if value not in POST_QUANTUM_MODES:
+        raise PolicyError("proxy post_quantum_tls must be prefer or require")
+    return value
+
+
+def render_proxy_conf(mode: str) -> str:
+    """``/etc/restate/proxy.conf`` as this agent writes it."""
+    return (
+        "# Written by the SysManage agent: follows the server's\n"
+        '# "Refuse classical connections" setting.  restate-proxy reads it\n'
+        "# again within seconds of a change.\n"
+        f"post_quantum_tls = {mode}\n"
+    )
 
 
 def _check_storage_proxy_fields(value: Any) -> Tuple[str, bool]:
@@ -281,6 +306,7 @@ def _check_storage_proxy_fields(value: Any) -> Tuple[str, bool]:
     if not isinstance(value, dict) or not keys <= set(value) <= keys | {
         "export",
         "cert",
+        "post_quantum_tls",
     }:
         raise PolicyError("proxy must have target_id, enabled, grants and clients")
     target_id = value["target_id"]

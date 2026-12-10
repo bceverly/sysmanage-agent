@@ -106,6 +106,14 @@ security:
   # Path to custom CA certificate (optional)
   # ca_cert: "/etc/sysmanage-agent/ca-cert.pem"
 
+  # FIPS mode (Linux /proc/sys/crypto/fips_enabled = 1): the agent keeps the
+  # system crypto policy, so its connection to the server is classical (no
+  # post-quantum key exchange).  Setting this to true makes the agent offer
+  # ML-KEM (X25519MLKEM768) anyway.  WARNING: ML-KEM is in no FIPS 140-3
+  # validated module yet, so that connection is outside the FIPS boundary;
+  # the agent logs a warning on every connection while it is set.
+  # post_quantum_in_fips: false
+
 # Feature flags
 features:
   # Enable automatic package updates

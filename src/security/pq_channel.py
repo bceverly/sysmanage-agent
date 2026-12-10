@@ -70,7 +70,6 @@ run on the host.  Per-agent ML-DSA keys come with signed commands (28.4).
 """
 
 import base64
-import binascii
 import functools
 import hashlib
 import json
@@ -151,7 +150,8 @@ def _b64d(value, expected_len: Optional[int] = None) -> bytes:
         raise ChannelError("handshake field is not a string")
     try:
         data = base64.b64decode(value.encode("ascii"), validate=True)
-    except (binascii.Error, UnicodeEncodeError, ValueError) as error:
+    # binascii.Error and UnicodeEncodeError are both ValueErrors.
+    except ValueError as error:
         raise ChannelError("handshake field is not base64") from error
     if expected_len is not None and len(data) != expected_len:
         raise ChannelError("handshake field has the wrong length")

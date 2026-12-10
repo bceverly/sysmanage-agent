@@ -12,9 +12,13 @@ WHICH KEY THE AGENT TRUSTS, in this order
 1. ``security.server_pq_key_sha256`` in the agent's configuration -- set out
    of band (the enrollment instructions show it), so even the first contact
    trusts nothing classical;
-2. the ML-DSA key pinned from the server's signed identity statement
+2. the fingerprint inside the enrollment token (``security.enrollment_token``,
+   ``<secret>.pq1.<sha256>``): the token is handed over out of band too, so
+   an agent enrolled with one is in the same position as 1.  The server
+   stores only the secret; it is the server that adds the fingerprint;
+3. the ML-DSA key pinned from the server's signed identity statement
    (``server_pins.json``, ROADMAP 25.10 / 28.18);
-3. the key pinned by this module the first time a handshake succeeded
+4. the key pinned by this module the first time a handshake succeeded
    (``server_pq_channel.json``).
 With none of them, the first handshake trusts the key the server offers
 (trust on first use, over a TLS connection the agent already verified) and
@@ -22,7 +26,7 @@ pins it.
 
 WHEN THE AGENT INSISTS
 ----------------------
-Once the configuration names a key or a channel pin exists, the agent
+Once the configuration names a key (1 or 2) or a channel pin exists, the agent
 REFUSES a connection without the channel: a server that "stopped offering"
 it is exactly what a middleman with a forged classical certificate would
 pretend.  For the same reason such an agent does not fall back to HTTP
@@ -30,7 +34,8 @@ polling, which does not carry the channel yet.  To undo a pin deliberately
 (a replaced server whose key was lost), run the agent's pin reset
 (``python -m src.security.pin_reset``), or delete ``server_pq_channel.json``
 and ``server_pins.json`` from the agent's configuration directory, and
-restart the agent.
+restart the agent.  A key named in the configuration (1 or 2) is changed
+there: a new enrollment token from the replaced server, or the new key.
 
 An agent whose crypto library has no ML-KEM / ML-DSA, talking to a server
 that does not offer the channel, connects exactly as before.
@@ -49,6 +54,9 @@ from src.security import pq_channel
 PIN_FILE = "server_pq_channel.json"
 PIN_VERSION = 1
 CONFIG_KEY = "security.server_pq_key_sha256"
+TOKEN_KEY = "security.enrollment_token"
+# Must match the server (backend/services/enrollment_service.py PQ_MARKER).
+TOKEN_MARKER = ".pq1."
 HANDSHAKE_TIMEOUT_SECONDS = 30
 
 logger = logging.getLogger(__name__)
@@ -77,6 +85,28 @@ def _configured_key(agent) -> Optional[str]:
     if isinstance(value, str) and value.strip():
         return value.strip().lower()
     return None
+
+
+def token_fingerprint(token) -> Optional[str]:
+    """The server key's SHA-256 an enrollment token carries, or None."""
+    if not isinstance(token, str):
+        return None
+    _secret, marker, fingerprint = token.partition(TOKEN_MARKER)
+    fingerprint = fingerprint.strip().lower()
+    if (
+        not marker
+        or len(fingerprint) != 64
+        or any(c not in "0123456789abcdef" for c in fingerprint)
+    ):
+        return None
+    return fingerprint
+
+
+def _token_key(agent) -> Optional[str]:
+    try:
+        return token_fingerprint(agent.config.get(TOKEN_KEY))
+    except Exception:  # pylint: disable=broad-except
+        return None
 
 
 def _channel_pin(agent) -> Optional[str]:
@@ -109,12 +139,17 @@ def _identity_pin(agent) -> Optional[str]:
 
 def pinned_key(agent) -> Optional[str]:
     """The SHA-256 of the server ML-DSA key this agent trusts, or None."""
-    return _configured_key(agent) or _identity_pin(agent) or _channel_pin(agent)
+    return (
+        _configured_key(agent)
+        or _token_key(agent)
+        or _identity_pin(agent)
+        or _channel_pin(agent)
+    )
 
 
 def required(agent) -> bool:
     """Whether this agent refuses a connection without the channel."""
-    return bool(_configured_key(agent) or _channel_pin(agent))
+    return bool(_configured_key(agent) or _token_key(agent) or _channel_pin(agent))
 
 
 def _save_pin(agent, key_sha256: str) -> None:
@@ -157,7 +192,7 @@ class SecureClientSocket:
             return self._session.open(frame)
         except pq_channel.ChannelError as error:
             # Never hand a frame that failed authentication to the handlers.
-            logger.error(
+            logger.exception(
                 _(
                     "A message on the post-quantum channel failed authentication "
                     "(%s); closing the connection"
