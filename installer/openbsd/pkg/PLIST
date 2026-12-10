@@ -98,6 +98,7 @@ libexec/sysmanage-agent/src/security/__init__.py
 libexec/sysmanage-agent/src/security/certificate_store.py
 libexec/sysmanage-agent/src/security/client_tls.py
 libexec/sysmanage-agent/src/security/pin_reset.py
+libexec/sysmanage-agent/src/security/pq_channel.py
 libexec/sysmanage-agent/src/security/server_identity.py
 libexec/sysmanage-agent/src/security/server_pinning.py
 libexec/sysmanage-agent/src/sysmanage_agent/
@@ -286,6 +287,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/communication/message_handler.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/message_handler_queue.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/message_logging_helpers.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/network_utils.py
+libexec/sysmanage-agent/src/sysmanage_agent/communication/pq_link.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/receive_pump.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/send_on_change.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/tls_report.py

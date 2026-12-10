@@ -17,7 +17,9 @@ really did change, or that really was replaced.  ``--certificate`` also
 removes this host's certificate, key and the SysManage CA, so a new
 certificate is requested once the host is approved.
 
-Removing ``server_pins.json`` by hand does the same as the first form.
+Removing ``server_pins.json`` and ``server_pq_channel.json`` (the
+post-quantum channel's pin, ROADMAP 28.23) by hand does the same as the first
+form.
 """
 
 import argparse

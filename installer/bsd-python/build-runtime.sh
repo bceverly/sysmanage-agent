@@ -109,10 +109,26 @@ case "$OS" in
 esac
 JOBS=$(sysctl -n hw.ncpu)
 
-WORK=$(mktemp -d /tmp/sm-runtime.XXXXXX)
+# The build needs several GB (CPython, then pip's Rust builds of bcrypt and
+# pydantic-core, grpcio): on the NetBSD CI VM /tmp filled up mid-pip ("No
+# space left on device", 2026-12-09).  Work where the most space is free,
+# and send pip's temporary build trees there too.
+free_kb() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { print $4 }'; }
+ROOT=/tmp
+for dir in /var/tmp "${HOME:-/root}"; do
+	[ -d "$dir" ] && [ -w "$dir" ] || continue
+	if [ "$(free_kb "$dir")" -gt "$(free_kb "$ROOT")" ]; then
+		ROOT=$dir
+	fi
+done
+WORK=$(mktemp -d "$ROOT/sm-runtime.XXXXXX")
 DEPS=$WORK/deps
-mkdir -p "$DEPS" "$WORK/src"
+mkdir -p "$DEPS" "$WORK/src" "$WORK/tmp"
+TMPDIR=$WORK/tmp
+export TMPDIR
 say() { printf '\n==> %s\n' "$*"; }
+space() { echo "Free space:"; df -h /tmp /var/tmp "$WORK" 2>/dev/null || true; }
+space
 
 # fetch NAME URL SHA256: download into WORK/src, refuse a wrong digest.
 fetch() {
@@ -175,8 +191,13 @@ PKG_CONFIG_PATH="$DEPS/lib/pkgconfig" \
 gmake -j"$JOBS"
 gmake install
 PY="$PREFIX/bin/python3.12"
+# The source and build trees are done with; DEPS (static libraries and
+# headers that cryptography links) stays.
+cd "$WORK"
+rm -rf "$WORK/src"
 
 say "Dependencies"
+space
 # No BSD wheels exist: pip builds every compiled one from source, and
 # cryptography links the same OpenSSL 3.5 statically.  The OS cmake and
 # ninja installed above are for this step: scikit-build-core (argon2-cffi-

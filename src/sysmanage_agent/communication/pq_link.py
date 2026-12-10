@@ -1,0 +1,269 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""The agent's end of the post-quantum channel (ROADMAP 28.23).
+
+The protocol itself is in ``src/security/pq_channel.py``.  This module
+decides whether to use it and fits it to the WebSocket:
+
+WHICH KEY THE AGENT TRUSTS, in this order
+-----------------------------------------
+1. ``security.server_pq_key_sha256`` in the agent's configuration -- set out
+   of band (the enrollment instructions show it), so even the first contact
+   trusts nothing classical;
+2. the ML-DSA key pinned from the server's signed identity statement
+   (``server_pins.json``, ROADMAP 25.10 / 28.18);
+3. the key pinned by this module the first time a handshake succeeded
+   (``server_pq_channel.json``).
+With none of them, the first handshake trusts the key the server offers
+(trust on first use, over a TLS connection the agent already verified) and
+pins it.
+
+WHEN THE AGENT INSISTS
+----------------------
+Once the configuration names a key or a channel pin exists, the agent
+REFUSES a connection without the channel: a server that "stopped offering"
+it is exactly what a middleman with a forged classical certificate would
+pretend.  For the same reason such an agent does not fall back to HTTP
+polling, which does not carry the channel yet.  To undo a pin deliberately
+(a replaced server whose key was lost), run the agent's pin reset
+(``python -m src.security.pin_reset``), or delete ``server_pq_channel.json``
+and ``server_pins.json`` from the agent's configuration directory, and
+restart the agent.
+
+An agent whose crypto library has no ML-KEM / ML-DSA, talking to a server
+that does not offer the channel, connects exactly as before.
+"""
+
+import asyncio
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any, Optional
+
+from src.i18n import _
+from src.security import pq_channel
+
+PIN_FILE = "server_pq_channel.json"
+PIN_VERSION = 1
+CONFIG_KEY = "security.server_pq_key_sha256"
+HANDSHAKE_TIMEOUT_SECONDS = 30
+
+logger = logging.getLogger(__name__)
+
+
+class ChannelRefused(Exception):
+    """This connection must not be used: the channel is required and failed."""
+
+
+def _config_dir(agent) -> Optional[Path]:
+    store = getattr(agent, "cert_store", None)
+    path = getattr(store, "config_dir", None)
+    return Path(path) if path else None
+
+
+def pin_path(agent) -> Optional[Path]:
+    directory = _config_dir(agent)
+    return directory / PIN_FILE if directory else None
+
+
+def _configured_key(agent) -> Optional[str]:
+    try:
+        value = agent.config.get(CONFIG_KEY)
+    except Exception:  # pylint: disable=broad-except
+        return None
+    if isinstance(value, str) and value.strip():
+        return value.strip().lower()
+    return None
+
+
+def _channel_pin(agent) -> Optional[str]:
+    path = pin_path(agent)
+    if path is None or not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        # An unreadable pin still means "a handshake succeeded here once":
+        # insist on the channel, but with no key to compare against the
+        # handshake below fails closed (see pinned_key).
+        return "unreadable"
+    if isinstance(data, dict) and data.get("v") == PIN_VERSION:
+        value = data.get("mldsa_sha256")
+        if isinstance(value, str) and value:
+            return value.lower()
+    return "unreadable"
+
+
+def _identity_pin(agent) -> Optional[str]:
+    store = getattr(agent, "cert_store", None)
+    try:
+        pins = store.load_pins() if store is not None else None
+    except Exception:  # pylint: disable=broad-except
+        return None
+    value = (pins or {}).get("pq_sha256")
+    return value.lower() if isinstance(value, str) and value else None
+
+
+def pinned_key(agent) -> Optional[str]:
+    """The SHA-256 of the server ML-DSA key this agent trusts, or None."""
+    return _configured_key(agent) or _identity_pin(agent) or _channel_pin(agent)
+
+
+def required(agent) -> bool:
+    """Whether this agent refuses a connection without the channel."""
+    return bool(_configured_key(agent) or _channel_pin(agent))
+
+
+def _save_pin(agent, key_sha256: str) -> None:
+    path = pin_path(agent)
+    if path is None:
+        return
+    data = json.dumps({"v": PIN_VERSION, "mldsa_sha256": key_sha256}) + "\n"
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(data)
+    os.replace(tmp, path)
+
+
+class SecureClientSocket:
+    """A ``websockets`` connection whose messages travel sealed.
+
+    Only ``send`` and ``recv`` change; everything else (close, ping,
+    ``response`` ...) is the underlying connection's.
+    """
+
+    def __init__(self, websocket, session: pq_channel.Session):
+        self._websocket = websocket
+        self._session = session
+        self._send_lock = asyncio.Lock()
+        self.pq_channel = True
+
+    def __getattr__(self, name):
+        return getattr(self._websocket, name)
+
+    async def send(self, message: Any) -> None:
+        if isinstance(message, bytes):
+            message = message.decode("utf-8")
+        async with self._send_lock:
+            await self._websocket.send(self._session.seal(message))
+
+    async def recv(self, *args, **kwargs) -> str:
+        frame = await self._websocket.recv(*args, **kwargs)
+        try:
+            return self._session.open(frame)
+        except pq_channel.ChannelError as error:
+            # Never hand a frame that failed authentication to the handlers.
+            logger.error(
+                _(
+                    "A message on the post-quantum channel failed authentication "
+                    "(%s); closing the connection"
+                ),
+                error,
+            )
+            await self._websocket.close(code=4430)
+            raise ChannelRefused(str(error)) from error
+
+
+def state(agent) -> str:
+    """For the heartbeat: ``authenticated``, ``offered_unsupported``,
+    ``not_offered`` or ``unsupported``."""
+    return getattr(agent, "pq_channel_state", None) or "not_offered"
+
+
+async def _recv(websocket) -> str:
+    frame = await asyncio.wait_for(websocket.recv(), timeout=HANDSHAKE_TIMEOUT_SECONDS)
+    if isinstance(frame, bytes):
+        frame = frame.decode("utf-8", "replace")
+    return frame
+
+
+async def secure(agent, websocket, offered: int):
+    """Open the channel on a fresh connection when it should be; return the
+    socket to use from now on.  Raises :class:`ChannelRefused` when this
+    connection must not be used."""
+    insist = required(agent)
+    if not offered:
+        agent.pq_channel_state = "not_offered"
+        if insist:
+            raise ChannelRefused(
+                _(
+                    "This agent has used the post-quantum channel with this "
+                    "server before, and the server did not offer it now. That is "
+                    "what a middleman would do; not connecting. If the server "
+                    "really was downgraded or replaced, delete %s and restart "
+                    "the agent."
+                )
+                % pin_path(agent)
+            )
+        return websocket
+    if not pq_channel.supported():
+        agent.pq_channel_state = "offered_unsupported"
+        if insist:
+            raise ChannelRefused(
+                _(
+                    "The post-quantum channel is required, and this agent's "
+                    "crypto library has no ML-KEM / ML-DSA"
+                )
+            )
+        logger.warning(
+            _(
+                "The server offers the post-quantum channel, but this agent's "
+                "crypto library has no ML-KEM / ML-DSA; continuing without it"
+            )
+        )
+        return websocket
+    pinned = pinned_key(agent)
+    if pinned == "unreadable":
+        raise ChannelRefused(
+            _("The post-quantum channel pin %s is unreadable; not connecting")
+            % pin_path(agent)
+        )
+    client = pq_channel.ClientHandshake()
+    try:
+        await websocket.send(client.hello())
+        await websocket.send(client.finish(await _recv(websocket), pinned))
+        session = client.complete(await _recv(websocket))
+    except (pq_channel.ChannelError, asyncio.TimeoutError) as error:
+        message = _("The post-quantum channel could not be established: %s") % (
+            error or "timed out"
+        )
+        if "not pinned" in str(error):
+            message += " " + _(
+                "If this server really was replaced and its post-quantum key "
+                "lost, run the agent's pin reset (python -m src.security.pin_reset) "
+                "and restart the agent."
+            )
+        raise ChannelRefused(message) from error
+    if not pinned:
+        _save_pin(agent, client.server_key_sha256)
+        logger.warning(
+            _(
+                "Pinned this server's post-quantum key on first use (SHA-256 %s). "
+                "Compare it with the fingerprint on the server's Settings > "
+                "Configuration page (Post-quantum agent channel); from now on this "
+                "agent connects only to the holder of this key."
+            ),
+            client.server_key_sha256,
+        )
+    elif _channel_pin(agent) is None:
+        _save_pin(agent, client.server_key_sha256)
+    agent.pq_channel_state = "authenticated"
+    logger.info(
+        _("Post-quantum channel open (%s); server key %s..."),
+        pq_channel.SUITE,
+        client.server_key_sha256[:16],
+    )
+    return SecureClientSocket(websocket, session)
+
+
+async def connect(agent, websocket):
+    """:func:`secure` with the offer from the agent's last auth response, and
+    the outcome recorded in the heartbeat's TLS report."""
+    secured = await secure(agent, websocket, agent.auth_helper.pq_channel_offered)
+    if isinstance(getattr(agent, "tls_report", None), dict):
+        agent.tls_report["channel"] = state(agent)
+    return secured

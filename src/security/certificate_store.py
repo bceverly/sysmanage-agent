@@ -175,6 +175,8 @@ class CertificateStore:
         self.client_key_path = self.config_dir / "client.key"
         self.ca_cert_path = self.config_dir / "ca.crt"
         self.pins_path = self.config_dir / "server_pins.json"
+        # The post-quantum channel's pin (ROADMAP 28.23, communication/pq_link).
+        self.pq_channel_pin_path = self.config_dir / "server_pq_channel.json"
 
     # -- the host's own certificate -------------------------------------
 
@@ -380,11 +382,14 @@ class CertificateStore:
         )
 
     def clear_pins(self) -> bool:
-        """Remove the pins file.  True if there was one."""
-        if not self.pins_path.exists():
-            return False
-        self.pins_path.unlink()
-        return True
+        """Remove the pins, the post-quantum channel's included.  True if
+        there were any."""
+        removed = False
+        for path in (self.pins_path, self.pq_channel_pin_path):
+            if path.exists():
+                path.unlink()
+                removed = True
+        return removed
 
     def clear_certificates(self) -> None:
         """Remove the certificate, key, CA and pins."""
@@ -393,6 +398,7 @@ class CertificateStore:
             self.client_key_path,
             self.ca_cert_path,
             self.pins_path,
+            self.pq_channel_pin_path,
         ]:
             if path.exists():
                 path.unlink()

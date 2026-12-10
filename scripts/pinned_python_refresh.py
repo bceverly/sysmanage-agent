@@ -287,10 +287,16 @@ def probe_openssl(tag: str, python: str, sums_text: str, fetch=_get) -> str:
     if hashlib.sha256(data).hexdigest() != sums[PROBE]:
         raise ValueError(f"{name} does not match its SHA256SUMS entry")
     with tempfile.TemporaryDirectory() as work:
-        # nosemgrep: tarfile-extractall-traversal -- verified digest, data filter
+        if not hasattr(tarfile, "data_filter"):
+            # Never extract a downloaded archive without the data filter:
+            # it refuses absolute paths, ".." and links that leave ``work``.
+            raise ValueError(
+                "this Python has no tarfile extraction filters; run the "
+                "refresh with Python 3.11.4 or later"
+            )
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-            extra = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
-            tar.extractall(work, **extra)  # nosec B202  # data filter
+            # nosemgrep: tarfile-extractall-traversal -- verified digest, data filter
+            tar.extractall(work, filter="data")  # nosec B202  # data filter
         done = subprocess.run(  # nosec B603
             [
                 os.path.join(work, "python", "bin", "python3"),

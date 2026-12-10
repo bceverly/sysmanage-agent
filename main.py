@@ -39,7 +39,7 @@ from src.sysmanage_agent.collection.role_detection import RoleDetector
 from src.sysmanage_agent.communication.data_collector import DataCollector
 from src.sysmanage_agent.communication.hardware_event_loop import HardwareEventLoop
 from src.sysmanage_agent.communication.message_handler import MessageHandler
-from src.sysmanage_agent.communication import tls_report
+from src.sysmanage_agent.communication import pq_link, tls_report
 from src.sysmanage_agent.core.agent_delegators import AgentDelegatorMixin
 from src.sysmanage_agent.core.agent_lifecycle import AgentLifecycleMixin
 from src.sysmanage_agent.core.agent_utils import (
@@ -835,11 +835,9 @@ class SysManageAgent(
         ping_timeout = ping_interval / 2
 
         # Proxy handling: an explicit server.proxy wins; otherwise `websockets`
-        # reads HTTPS_PROXY / NO_PROXY from the environment itself, which is
-        # where a managed desktop already keeps it.  The explicit setting exists
-        # for hosts that have no such environment -- a Windows service does not
-        # inherit a user's shell variables, and those are exactly the machines
-        # that sit behind a mandatory proxy.
+        # reads HTTPS_PROXY / NO_PROXY from the environment itself.  The explicit
+        # setting is for hosts without that environment (a Windows service does
+        # not inherit a user's shell variables).
         #
         # Passing proxy=None would DISABLE the environment lookup, so the
         # argument is only supplied when there is something to say.
@@ -857,13 +855,14 @@ class SysManageAgent(
         async with websockets.connect(
             websocket_url,
             **connect_kwargs,
-        ) as websocket:
+        ) as raw_websocket:
+            self._note_key_exchange(raw_websocket)
+            websocket = await pq_link.connect(self, raw_websocket)  # 28.23
             self.websocket = websocket
             self.connected = True
             self.running = True
             self.connection_failures = 0
             self.logger.info("Connected to server successfully")
-            self._note_key_exchange(websocket)
 
             try:
                 await self.message_handler.on_connection_established()
@@ -964,6 +963,8 @@ class SysManageAgent(
         self.auth_helper.invalidate_auth_token()
         self._last_close_clean = backoff.is_clean_close(error)
         self._retry_after = retry_after_seconds(error)
+        if pq_link.required(self):  # polling lacks the PQ channel (28.23)
+            return
         if self._transport_state.record_websocket_failure(error, time.monotonic()):
             self.logger.warning(
                 _(

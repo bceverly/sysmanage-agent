@@ -28,6 +28,13 @@ class AuthRateLimited(ConnectionError):
         self.retry_after = retry_after
 
 
+def _int_or_zero(value) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _retry_after(response, default: float = 60.0) -> float:
     try:
         return max(1.0, float(response.headers.get("Retry-After", default)))
@@ -47,6 +54,9 @@ class AuthenticationHelper:
         self.logger = logger
         self._token: Optional[str] = None
         self._token_good_until = 0.0
+        # Whether the server offers the post-quantum channel (28.23); comes
+        # with each token.
+        self.pq_channel_offered = 0
         # Server Phase 22.2: after a 429 the reconnect waits at least this
         # long (the server's Retry-After plus jitter, so a refused crowd does
         # not come back in the same second).
@@ -116,6 +126,8 @@ class AuthenticationHelper:
                             % data.get("error", _("no connection token"))
                         )
                     lifetime = int(data.get("expires_in") or 3600)
+                    # Whether the server offers the post-quantum channel (28.23).
+                    self.pq_channel_offered = _int_or_zero(data.get("pq_channel"))
                     self._token = token
                     self._token_good_until = now + max(
                         0, lifetime - self.TOKEN_REFRESH_MARGIN
