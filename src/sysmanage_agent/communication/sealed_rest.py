@@ -214,7 +214,20 @@ async def post(
     this host's credentials, sealed where the server can open it.
 
     Returns ``(status, body)`` -- the handler's own status and JSON, as the
-    plain call would."""
+    plain call would.  A 401 drops the cached connection token and tries once
+    more with a fresh one: the server serves a host whose agent key is on
+    record only with a token issued to that host, so a token fetched before
+    that rule (or before the key was recorded) is refused until replaced."""
+    status, answer = await _post_once(agent, session, endpoint, path, body)
+    if status == 401:
+        agent.auth_helper.invalidate_auth_token()
+        status, answer = await _post_once(agent, session, endpoint, path, body)
+    return status, answer
+
+
+async def _post_once(
+    agent, session, endpoint, path: str, body: Dict[str, Any]
+) -> Tuple[int, Any]:
     token = await agent.get_auth_token()
     host_token = await agent.get_stored_host_token()
     if await poll_key(agent, session, endpoint, "request") is None:

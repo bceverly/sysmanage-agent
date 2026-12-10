@@ -95,3 +95,50 @@ runs:
         CONF
         echo "harden-apt: wrote /etc/apt/apt.conf.d/99-ci-apt-timeouts"
         sed 's/^/  /' /etc/apt/apt.conf.d/99-ci-apt-timeouts
+
+        # 3. Make sure the Ubuntu archive is a source at all.  The ubuntu
+        #    26.04 runner image (2026-12-10) reached apt with ONLY
+        #    packages.microsoft.com configured: `apt-get update` fetched that
+        #    alone and `apt-get install clamav` failed "Unable to locate
+        #    package".  Either no Ubuntu source is listed, or the listed one
+        #    is mirror+file: with an empty mirror list.  Add the archive then.
+        . /etc/os-release
+        if [ "${ID:-}" = "ubuntu" ] && [ -n "${VERSION_CODENAME:-}" ]; then
+          LISTS=$(ls /etc/apt/sources.list /etc/apt/sources.list.d/*.list \
+            /etc/apt/sources.list.d/*.sources 2>/dev/null || true)
+          ACTIVE=""
+          if [ -n "$LISTS" ]; then
+            ACTIVE=$(grep -hv '^[[:space:]]*#' $LISTS 2>/dev/null || true)
+          fi
+          HAVE=no
+          if grep -Eq '(archive|ports|security)\.ubuntu\.com' <<<"$ACTIVE"; then
+            HAVE=yes
+          elif grep -q 'mirror+file:' <<<"$ACTIVE" \
+              && [ -f "$MIRRORS" ] && grep -q '[^[:space:]]' "$MIRRORS"; then
+            HAVE=yes
+          fi
+          if [ "$HAVE" = no ]; then
+            case "$(dpkg --print-architecture)" in
+              amd64|i386) ARCHIVE=http://archive.ubuntu.com/ubuntu
+                          SECURITY=http://security.ubuntu.com/ubuntu ;;
+              *)          ARCHIVE=http://ports.ubuntu.com/ubuntu-ports
+                          SECURITY=$ARCHIVE ;;
+            esac
+            $SUDO tee /etc/apt/sources.list.d/ci-ubuntu-archive.sources > /dev/null <<SOURCES
+        Types: deb
+        URIs: $ARCHIVE
+        Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-backports
+        Components: main restricted universe multiverse
+        Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+        Types: deb
+        URIs: $SECURITY
+        Suites: $VERSION_CODENAME-security
+        Components: main restricted universe multiverse
+        Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+        SOURCES
+            echo "harden-apt: no Ubuntu archive was configured; added $ARCHIVE ($VERSION_CODENAME)"
+          else
+            echo "harden-apt: Ubuntu archive configured"
+          fi
+        fi

@@ -197,3 +197,42 @@ async def test_a_cached_key_is_not_reused_once_a_different_key_is_pinned(
     agent = _agent(tmp_path / "b", {"security.server_pq_key_sha256": other.pin})
     with pytest.raises(pq_link.ChannelRefused):
         await sealed_rest.post(agent, first, endpoint, "/api/agent/backup-key", {})
+
+
+@pytest.mark.asyncio
+async def test_a_401_fetches_a_fresh_connection_token_and_tries_once_more(
+    tmp_path, endpoint
+):
+    """The server serves a key-enrolled host only with a connection token
+    issued to that host: one from before that rule is refused until replaced."""
+    seen = []
+
+    def release(inner):
+        seen.append(inner["authorization"])
+        if len(seen) == 1:
+            return 401, {"detail": "Invalid or expired connection token"}
+        return 200, {"keys": [SECRET]}
+
+    server = FakeServer({"/api/agent/backup-key": release})
+    agent = _agent(tmp_path)
+    agent.get_auth_token = AsyncMock(side_effect=["old-token", "new-token"])
+    keys = await key_files.fetch(agent, "run-1", session_factory=lambda: server)
+    assert keys == [SECRET]
+    assert seen == ["Bearer old-token", "Bearer new-token"]
+    agent.auth_helper.invalidate_auth_token.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_a_second_401_is_returned_not_retried_forever(tmp_path, endpoint):
+    calls = []
+
+    def refuse(inner):
+        calls.append(inner)
+        return 401, {"detail": "nope"}
+
+    server = FakeServer({"/api/agent/backup-key": refuse})
+    agent = _agent(tmp_path)
+    status, _ = await sealed_rest.post(
+        agent, server, endpoint, "/api/agent/backup-key", {"run_id": "r"}
+    )
+    assert status == 401 and len(calls) == 2
