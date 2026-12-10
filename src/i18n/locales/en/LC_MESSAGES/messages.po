@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 08:25-0500\n"
+"POT-Creation-Date: 2026-12-10 09:39-0500\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -65,6 +65,16 @@ msgstr "Failed to deserialize message %s: %s"
 msgid "Message %s (type: %s) exceeded max retries, marked as failed"
 msgstr "Message %s (type: %s) exceeded max retries, marked as failed"
 
+#: src/security/agent_pq_key.py:68
+#, python-format
+msgid "Created this agent's post-quantum identity key at %s"
+msgstr "Created this agent's post-quantum identity key at %s"
+
+#: src/security/agent_pq_key.py:80
+#, python-format
+msgid "Could not use this agent's post-quantum identity key: %s"
+msgstr "Could not use this agent's post-quantum identity key: %s"
+
 #: src/security/certificate_store.py:164
 #, python-brace-format
 msgid "⚠️  Cannot access {config_dir}, falling back to {fallback_dir}"
@@ -90,35 +100,35 @@ msgstr ""
 "this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 
-#: src/security/pin_reset.py:35
+#: src/security/pin_reset.py:36
 msgid "Forget the server identity this agent has pinned."
 msgstr "Forget the server identity this agent has pinned."
 
-#: src/security/pin_reset.py:40
+#: src/security/pin_reset.py:41
 msgid "also remove this host's certificate, its key and the CA"
 msgstr "also remove this host's certificate, its key and the CA"
 
-#: src/security/pin_reset.py:48
+#: src/security/pin_reset.py:49
 #, python-format
 msgid "Removed the server pins and this host's certificate from %s"
 msgstr "Removed the server pins and this host's certificate from %s"
 
-#: src/security/pin_reset.py:52
+#: src/security/pin_reset.py:53
 #, python-format
 msgid "Removed the server pins: %s"
 msgstr "Removed the server pins: %s"
 
-#: src/security/pin_reset.py:54
+#: src/security/pin_reset.py:55
 #, python-format
 msgid "No server pins to remove: %s"
 msgstr "No server pins to remove: %s"
 
-#: src/security/pin_reset.py:56
+#: src/security/pin_reset.py:57
 #, python-format
 msgid "Could not remove the files: %s"
 msgstr "Could not remove the files: %s"
 
-#: src/security/pin_reset.py:58
+#: src/security/pin_reset.py:59
 msgid "Restart the agent; it pins the server again on its next connection."
 msgstr "Restart the agent; it pins the server again on its next connection."
 
@@ -1920,6 +1930,84 @@ msgstr "Failed to send child hosts data"
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "Error collecting/sending child hosts data: %s"
 
+#: src/sysmanage_agent/communication/command_guard.py:60
+msgid "it is not signed, and this agent requires signed commands"
+msgstr "it is not signed, and this agent requires signed commands"
+
+#: src/sysmanage_agent/communication/command_guard.py:61
+msgid "its signature is not valid"
+msgstr "its signature is not valid"
+
+#: src/sysmanage_agent/communication/command_guard.py:62
+msgid "it is signed by a key this agent does not know"
+msgstr "it is signed by a key this agent does not know"
+
+#: src/sysmanage_agent/communication/command_guard.py:63
+msgid "its signature does not verify"
+msgstr "its signature does not verify"
+
+#: src/sysmanage_agent/communication/command_guard.py:64
+msgid "it was signed for another host"
+msgstr "it was signed for another host"
+
+#: src/sysmanage_agent/communication/command_guard.py:65
+msgid "it has expired"
+msgstr "it has expired"
+
+#: src/sysmanage_agent/communication/command_guard.py:66
+msgid "it is dated in the future (check this host's clock)"
+msgstr "it is dated in the future (check this host's clock)"
+
+#: src/sysmanage_agent/communication/command_guard.py:67
+msgid "it was already received once (a replay)"
+msgstr "it was already received once (a replay)"
+
+#: src/sysmanage_agent/communication/command_guard.py:69
+msgid ""
+"this agent requires signed commands but has no command keys from the server "
+"yet"
+msgstr ""
+"this agent requires signed commands but has no command keys from the server "
+"yet"
+
+#: src/sysmanage_agent/communication/command_guard.py:72
+msgid "this agent's crypto library cannot check ML-DSA signatures"
+msgstr "this agent's crypto library cannot check ML-DSA signatures"
+
+#: src/sysmanage_agent/communication/command_guard.py:136
+#, python-format
+msgid "The command keys in %s are unusable: %s"
+msgstr "The command keys in %s are unusable: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:151
+#, python-format
+msgid "Ignoring the server's command keys: %s"
+msgstr "Ignoring the server's command keys: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:181
+#, python-format
+msgid "Could not save the server's command keys: %s"
+msgstr "Could not save the server's command keys: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:186
+msgid ""
+"Received the server's command-signing keys; from now on this agent obeys "
+"only commands signed with them"
+msgstr ""
+"Received the server's command-signing keys; from now on this agent obeys "
+"only commands signed with them"
+
+#: src/sysmanage_agent/communication/command_guard.py:272
+#, python-format
+msgid ""
+"Obeying a %s message that this agent cannot check: the server does not sign "
+"its messages yet, or this agent has no command keys from it.  Set "
+"security.require_signed_commands to refuse such messages."
+msgstr ""
+"Obeying a %s message that this agent cannot check: the server does not sign "
+"its messages yet, or this agent has no command keys from it.  Set "
+"security.require_signed_commands to refuse such messages."
+
 #: src/sysmanage_agent/communication/data_collector.py:80
 #, python-format
 msgid "Failed to send initial data updates: %s"
@@ -2306,54 +2394,54 @@ msgstr "Poll failed (%s); retrying in %ds"
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr "Re-testing whether this network now allows WebSocket connections"
 
-#: src/sysmanage_agent/communication/message_handler.py:248
+#: src/sysmanage_agent/communication/message_handler.py:249
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr "Failed to queue message: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:286
+#: src/sysmanage_agent/communication/message_handler.py:287
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr "Failed to queue command acknowledgment for message: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:294
+#: src/sysmanage_agent/communication/message_handler.py:295
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr "Error queueing command acknowledgment for %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:333
+#: src/sysmanage_agent/communication/message_handler.py:334
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr "Server error [%s]: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:386
+#: src/sysmanage_agent/communication/message_handler.py:387
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr "Could not parse message timestamp for stale check: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:439
-#: src/sysmanage_agent/communication/message_handler.py:810
+#: src/sysmanage_agent/communication/message_handler.py:440
+#: src/sysmanage_agent/communication/message_handler.py:859
 msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr ""
 "Host registration is pending approval. Will continue periodic attempts."
 
-#: src/sysmanage_agent/communication/message_handler.py:450
+#: src/sysmanage_agent/communication/message_handler.py:451
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr "Server reports missing hostname in message. This is a bug."
 
-#: src/sysmanage_agent/communication/message_handler.py:453
+#: src/sysmanage_agent/communication/message_handler.py:454
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr "Server failed to queue message: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:474
+#: src/sysmanage_agent/communication/message_handler.py:475
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
 msgstr ""
 "This host's registration was refused; asking the server again in %d seconds."
 
-#: src/sysmanage_agent/communication/message_handler.py:512
+#: src/sysmanage_agent/communication/message_handler.py:513
 #, python-format
 msgid ""
 "Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
@@ -2364,7 +2452,7 @@ msgstr ""
 "WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 
-#: src/sysmanage_agent/communication/message_handler.py:525
+#: src/sysmanage_agent/communication/message_handler.py:526
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
@@ -2373,37 +2461,37 @@ msgstr ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
 "genuinely gone; clearing stored host_id and re-registering."
 
-#: src/sysmanage_agent/communication/message_handler.py:536
+#: src/sysmanage_agent/communication/message_handler.py:537
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr "Error clearing stored host_id: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:592
+#: src/sysmanage_agent/communication/message_handler.py:593
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr "Broadcast %s: inventory refresh failed: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:602
+#: src/sysmanage_agent/communication/message_handler.py:603
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr "Broadcast %s: unknown action '%s' -- ignored"
 
-#: src/sysmanage_agent/communication/message_handler.py:705
+#: src/sysmanage_agent/communication/message_handler.py:706
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr "Invalid JSON received: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:707
+#: src/sysmanage_agent/communication/message_handler.py:708
 #, python-format
 msgid "Error processing message: %s"
 msgstr "Error processing message: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:720
+#: src/sysmanage_agent/communication/message_handler.py:721
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:738
+#: src/sysmanage_agent/communication/message_handler.py:739
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
@@ -2411,21 +2499,36 @@ msgstr ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
 
-#: src/sysmanage_agent/communication/message_handler.py:773
+#: src/sysmanage_agent/communication/message_handler.py:781
 #, python-format
 msgid "Unknown message type: %s"
 msgstr "Unknown message type: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:897
+#: src/sysmanage_agent/communication/message_handler.py:791
+#, python-format
+msgid "Ignored a %s message from the server: %s"
+msgstr "Ignored a %s message from the server: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:797
+#, python-format
+msgid "Refused a %s message from the server: %s"
+msgstr "Refused a %s message from the server: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:819
+#, python-format
+msgid "Refused by the agent: %s"
+msgstr "Refused by the agent: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:946
 msgid "Heartbeat failed, connection may be lost"
 msgstr "Heartbeat failed, connection may be lost"
 
-#: src/sysmanage_agent/communication/message_handler.py:906
+#: src/sysmanage_agent/communication/message_handler.py:955
 #, python-format
 msgid "Message sender error: %s"
 msgstr "Message sender error: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:922
+#: src/sysmanage_agent/communication/message_handler.py:971
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr "Error closing message handler: %s"
@@ -2574,7 +2677,7 @@ msgstr ""
 "ML-KEM / ML-DSA"
 
 #: src/sysmanage_agent/communication/pq_link.py:272
-#: src/sysmanage_agent/communication/sealed_rest.py:120
+#: src/sysmanage_agent/communication/sealed_rest.py:122
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
 msgstr "The post-quantum channel pin %s is unreadable; not connecting"
@@ -2597,8 +2700,8 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:333
 #: src/sysmanage_agent/communication/pq_link.py:364
-#: src/sysmanage_agent/communication/sealed_rest.py:127
-#: src/sysmanage_agent/communication/sealed_rest.py:158
+#: src/sysmanage_agent/communication/sealed_rest.py:129
+#: src/sysmanage_agent/communication/sealed_rest.py:165
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "The post-quantum channel could not be established: %s"
@@ -2611,7 +2714,7 @@ msgstr ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
 
-#: src/sysmanage_agent/communication/sealed_rest.py:56
+#: src/sysmanage_agent/communication/sealed_rest.py:57
 msgid ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
@@ -2619,7 +2722,7 @@ msgstr ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:62
+#: src/sysmanage_agent/communication/sealed_rest.py:63
 msgid ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
@@ -2627,7 +2730,7 @@ msgstr ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:69
+#: src/sysmanage_agent/communication/sealed_rest.py:70
 msgid ""
 "Not connecting: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
@@ -2635,7 +2738,7 @@ msgstr ""
 "Not connecting: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:75
+#: src/sysmanage_agent/communication/sealed_rest.py:76
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
@@ -2819,17 +2922,17 @@ msgstr "Service status timeout for %s: %s"
 msgid "Service status error for %s: %s"
 msgstr "Service status error for %s: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:129
+#: src/sysmanage_agent/core/auth_helper.py:136
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "Auth refused by server: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:130
+#: src/sysmanage_agent/core/auth_helper.py:137
 msgid "no connection token"
 msgstr "no connection token"
 
-#: src/sysmanage_agent/core/auth_helper.py:146
-#: src/sysmanage_agent/core/auth_helper.py:148
+#: src/sysmanage_agent/core/auth_helper.py:153
+#: src/sysmanage_agent/core/auth_helper.py:155
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "Auth failed with status %s: %s"
@@ -2896,7 +2999,7 @@ msgid "Configuration found; restart the SysManage Agent service to apply it"
 msgstr "Configuration found; restart the SysManage Agent service to apply it"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/core/version.py:274
+#: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Could not determine agent version, using 'unknown'"
 

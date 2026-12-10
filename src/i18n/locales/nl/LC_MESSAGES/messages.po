@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 08:25-0500\n"
+"POT-Creation-Date: 2026-12-10 09:39-0500\n"
 "Language: nl\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -67,6 +67,17 @@ msgstr ""
 "Bericht %s (type: %s) heeft maximale pogingen overschreden, gemarkeerd als "
 "mislukt"
 
+#: src/security/agent_pq_key.py:68
+#, python-format
+msgid "Created this agent's post-quantum identity key at %s"
+msgstr "Post-kwantumidentiteitssleutel van deze agent aangemaakt in %s"
+
+#: src/security/agent_pq_key.py:80
+#, python-format
+msgid "Could not use this agent's post-quantum identity key: %s"
+msgstr ""
+"Kan de post-kwantumidentiteitssleutel van deze agent niet gebruiken: %s"
+
 #: src/security/certificate_store.py:164
 #, python-brace-format
 msgid "⚠️  Cannot access {config_dir}, falling back to {fallback_dir}"
@@ -88,44 +99,44 @@ msgstr ""
 
 #: src/security/client_tls.py:114
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on "
-"this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on"
+" this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
-"server.tls_inspection staat op true: het TLS-certificaat van de server wordt "
-"op deze host niet gepind. Een TLS-inspecterende proxy verwijdert ook het "
+"server.tls_inspection staat op true: het TLS-certificaat van de server wordt"
+" op deze host niet gepind. Een TLS-inspecterende proxy verwijdert ook het "
 "clientcertificaat van deze host, dus de server moet deze host zonder "
 "certificaat accepteren."
 
-#: src/security/pin_reset.py:35
+#: src/security/pin_reset.py:36
 msgid "Forget the server identity this agent has pinned."
 msgstr "De serveridentiteit vergeten die deze agent heeft gepind."
 
-#: src/security/pin_reset.py:40
+#: src/security/pin_reset.py:41
 msgid "also remove this host's certificate, its key and the CA"
 msgstr "ook het certificaat van deze host, de sleutel en de CA verwijderen"
 
-#: src/security/pin_reset.py:48
+#: src/security/pin_reset.py:49
 #, python-format
 msgid "Removed the server pins and this host's certificate from %s"
 msgstr "Serverpins en het certificaat van deze host verwijderd uit %s"
 
-#: src/security/pin_reset.py:52
+#: src/security/pin_reset.py:53
 #, python-format
 msgid "Removed the server pins: %s"
 msgstr "Serverpins verwijderd: %s"
 
-#: src/security/pin_reset.py:54
+#: src/security/pin_reset.py:55
 #, python-format
 msgid "No server pins to remove: %s"
 msgstr "Geen serverpins om te verwijderen: %s"
 
-#: src/security/pin_reset.py:56
+#: src/security/pin_reset.py:57
 #, python-format
 msgid "Could not remove the files: %s"
 msgstr "De bestanden konden niet worden verwijderd: %s"
 
-#: src/security/pin_reset.py:58
+#: src/security/pin_reset.py:59
 msgid "Restart the agent; it pins the server again on its next connection."
 msgstr ""
 "Herstart de agent; deze pint de server opnieuw bij de volgende verbinding."
@@ -142,8 +153,8 @@ msgstr "Het antwoord met de serveridentiteit is onvolledig"
 #: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
 msgstr ""
-"De server kan zijn TLS-identiteit nog niet opgeven; het pinnen wordt opnieuw "
-"geprobeerd"
+"De server kan zijn TLS-identiteit nog niet opgeven; het pinnen wordt opnieuw"
+" geprobeerd"
 
 #: src/security/server_identity.py:139
 #, python-format
@@ -171,9 +182,9 @@ msgstr ""
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different "
-"certificate. If this server really was replaced, re-pin deliberately: delete "
-"%s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different"
+" certificate. If this server really was replaced, re-pin deliberately: "
+"delete %s or run the agent's reset command, then restart the agent."
 msgstr ""
 "Het TLS-certificaat van de server is gewijzigd en de wijziging kon niet "
 "worden geverifieerd (%s). De waarschijnlijke oorzaak is een proxy, of een "
@@ -183,8 +194,8 @@ msgstr ""
 
 #: src/security/server_identity.py:185
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's "
-"identity and is now trusted"
+"The server's TLS certificate changed; the new one is signed by this server's"
+" identity and is now trusted"
 msgstr ""
 "Het TLS-certificaat van de server is gewijzigd; het nieuwe is ondertekend "
 "door de identiteit van deze server en wordt nu vertrouwd"
@@ -231,7 +242,8 @@ msgstr ""
 "sleuteltype"
 
 #: src/security/server_pinning.py:213
-msgid "The server identity statement is not signed by its identity certificate"
+msgid ""
+"The server identity statement is not signed by its identity certificate"
 msgstr ""
 "De identiteitsverklaring van de server is niet ondertekend door het "
 "identiteitscertificaat"
@@ -249,8 +261,8 @@ msgid ""
 "The certificate on this connection is not one the server's signed statement "
 "lists"
 msgstr ""
-"Het certificaat van deze verbinding staat niet in de ondertekende verklaring "
-"van de server"
+"Het certificaat van deze verbinding staat niet in de ondertekende verklaring"
+" van de server"
 
 #: src/security/server_pinning.py:305
 msgid ""
@@ -262,8 +274,8 @@ msgstr ""
 
 #: src/security/server_pinning.py:318
 msgid ""
-"The server identity statement is signed by a post-quantum key this agent has "
-"not pinned"
+"The server identity statement is signed by a post-quantum key this agent has"
+" not pinned"
 msgstr ""
 "De serveridentiteitsverklaring is ondertekend met een post-kwantumsleutel "
 "die deze agent niet heeft gepind"
@@ -310,8 +322,8 @@ msgstr "Vergrendeling werkt niet op de back-upopslag op %(where)s: %(error)s"
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
-"is empty: it was stopped, or the machine restarted, while it ran"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
+" is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
 "restate stopte (afsluitcode %(code)s) voordat het een resultaat schreef, en "
 "het logboek %(log)s is leeg: het werd gestopt, of de machine werd herstart, "
@@ -394,8 +406,8 @@ msgstr "Deze restate kan geen snapshot ondertekenen; werk restate bij."
 #: src/sysmanage_agent/backup/key_files.py:275
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr ""
-"Deze restate kan een versleutelde repository niet ontsleutelen; werk restate "
-"bij."
+"Deze restate kan een versleutelde repository niet ontsleutelen; werk restate"
+" bij."
 
 #: src/sysmanage_agent/backup/keys_mixin.py:73
 msgid "A signing run needs its key"
@@ -407,8 +419,8 @@ msgid ""
 "Equip for backup, or install it (nfs-common on Debian and Ubuntu, nfs-utils "
 "on RHEL and Fedora)."
 msgstr ""
-"Deze host heeft geen NFS-client en kan zijn back-upopslag dus niet koppelen. "
-"Klik op \"Uitrusten voor back-up\" of installeer hem (nfs-common op Debian "
+"Deze host heeft geen NFS-client en kan zijn back-upopslag dus niet koppelen."
+" Klik op \"Uitrusten voor back-up\" of installeer hem (nfs-common op Debian "
 "en Ubuntu, nfs-utils op RHEL en Fedora)."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:101
@@ -417,8 +429,8 @@ msgid ""
 "The backup storage is not mounted at %(where)s, and the server has not sent "
 "where to mount it from yet."
 msgstr ""
-"De back-upopslag is niet gekoppeld op %(where)s, en de server heeft nog niet "
-"doorgegeven waarvandaan die moet worden gekoppeld."
+"De back-upopslag is niet gekoppeld op %(where)s, en de server heeft nog niet"
+" doorgegeven waarvandaan die moet worden gekoppeld."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:116
 #, python-format
@@ -442,8 +454,8 @@ msgstr "Kan de back-upopslag op %s niet ontkoppelen: %s"
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the "
-"previous one."
+"An off-site copy holds the current repository only; it cannot be read as the"
+" previous one."
 msgstr ""
 "Een externe kopie bevat alleen de huidige repository; die kan niet als de "
 "vorige worden gelezen."
@@ -468,15 +480,16 @@ msgstr "Deze versie van restate ondersteunt niet: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run "
-"for it."
+"This backup policy has a copy job of its own, so an off-site copy cannot run"
+" for it."
 msgstr ""
-"Dit back-upbeleid heeft een eigen kopieertaak, dus er kan geen externe kopie "
-"voor worden uitgevoerd."
+"Dit back-upbeleid heeft een eigen kopieertaak, dus er kan geen externe kopie"
+" voor worden uitgevoerd."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade restate."
+"This restate cannot copy a snapshot to another storage host; upgrade "
+"restate."
 msgstr ""
 "Deze restate kan geen snapshot naar een andere opslaghost kopiëren; werk "
 "restate bij."
@@ -531,8 +544,8 @@ msgid ""
 "Run the agent as root, or move the directory aside, then prepare again."
 msgstr ""
 "De agent kan %(path)s niet lezen en kan dus niet bepalen of er back-ups in "
-"staan. Voer de agent uit als root of verplaats de map, en bereid dan opnieuw "
-"voor."
+"staan. Voer de agent uit als root of verplaats de map, en bereid dan opnieuw"
+" voor."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:205
 #, python-format
@@ -545,7 +558,8 @@ msgstr ""
 "%(path)s bevat al bestanden maar is geen eigen ZFS-dataset, en voorbereiden "
 "verplaatst nooit back-ups. Ofwel 1) hernoem het (bijvoorbeeld naar "
 "%(path)s.old), bereid opnieuw voor en kopieer de inhoud als root naar de "
-"nieuwe dataset; ofwel 2) verwijder het als die back-ups niet meer nodig zijn."
+"nieuwe dataset; ofwel 2) verwijder het als die back-ups niet meer nodig "
+"zijn."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
@@ -650,8 +664,8 @@ msgstr ""
 
 #: src/sysmanage_agent/backup/transfer.py:160
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as "
-"a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as"
+" a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
 "Deze restate kan de snapshot van een andere host niet via restate-proxy als "
 "kopie van deze host terugzetten; werk restate bij naar 3.5.0.2 of later."
@@ -727,7 +741,8 @@ msgstr "Mislukt om Windows-certificaatopslag op te halen %s: %s"
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first %d"
+"Certificate bundle %s holds more than %d certificates; reporting the first "
+"%d"
 msgstr ""
 "Certificaatbundel %s bevat meer dan %d certificaten; rapportage van de "
 "eerste %d"
@@ -1698,8 +1713,8 @@ msgid ""
 "This Mac needs a volume owner's password to install macOS updates. Install "
 "it from System Settings > General > Software Update on the Mac."
 msgstr ""
-"Deze Mac heeft het wachtwoord van een volume-eigenaar nodig om macOS-updates "
-"te installeren. Installeer de update op de Mac via Systeeminstellingen > "
+"Deze Mac heeft het wachtwoord van een volume-eigenaar nodig om macOS-updates"
+" te installeren. Installeer de update op de Mac via Systeeminstellingen > "
 "Algemeen > Software-update."
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
@@ -1958,6 +1973,87 @@ msgstr "Mislukt om gegevens van kind-hosts te verzenden"
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "Fout bij verzamelen/senden van child-hostsdata: %s"
 
+#: src/sysmanage_agent/communication/command_guard.py:60
+msgid "it is not signed, and this agent requires signed commands"
+msgstr "het is niet ondertekend en deze agent vereist ondertekende opdrachten"
+
+#: src/sysmanage_agent/communication/command_guard.py:61
+msgid "its signature is not valid"
+msgstr "de handtekening is ongeldig"
+
+#: src/sysmanage_agent/communication/command_guard.py:62
+msgid "it is signed by a key this agent does not know"
+msgstr "het is ondertekend met een sleutel die deze agent niet kent"
+
+#: src/sysmanage_agent/communication/command_guard.py:63
+msgid "its signature does not verify"
+msgstr "de handtekening klopt niet"
+
+#: src/sysmanage_agent/communication/command_guard.py:64
+msgid "it was signed for another host"
+msgstr "het is ondertekend voor een andere host"
+
+#: src/sysmanage_agent/communication/command_guard.py:65
+msgid "it has expired"
+msgstr "het is verlopen"
+
+#: src/sysmanage_agent/communication/command_guard.py:66
+msgid "it is dated in the future (check this host's clock)"
+msgstr "het is in de toekomst gedateerd (controleer de klok van deze host)"
+
+#: src/sysmanage_agent/communication/command_guard.py:67
+msgid "it was already received once (a replay)"
+msgstr "het is al eens ontvangen (een herhaling)"
+
+#: src/sysmanage_agent/communication/command_guard.py:69
+msgid ""
+"this agent requires signed commands but has no command keys from the server "
+"yet"
+msgstr ""
+"deze agent vereist ondertekende opdrachten maar heeft nog geen "
+"opdrachtsleutels van de server"
+
+#: src/sysmanage_agent/communication/command_guard.py:72
+msgid "this agent's crypto library cannot check ML-DSA signatures"
+msgstr ""
+"de cryptobibliotheek van deze agent kan geen ML-DSA-handtekeningen "
+"controleren"
+
+#: src/sysmanage_agent/communication/command_guard.py:136
+#, python-format
+msgid "The command keys in %s are unusable: %s"
+msgstr "De opdrachtsleutels in %s zijn onbruikbaar: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:151
+#, python-format
+msgid "Ignoring the server's command keys: %s"
+msgstr "Opdrachtsleutels van de server worden genegeerd: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:181
+#, python-format
+msgid "Could not save the server's command keys: %s"
+msgstr "Kan de opdrachtsleutels van de server niet opslaan: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:186
+msgid ""
+"Received the server's command-signing keys; from now on this agent obeys "
+"only commands signed with them"
+msgstr ""
+"Ondertekeningssleutels voor opdrachten van de server ontvangen; vanaf nu "
+"voert deze agent alleen opdrachten uit die ermee zijn ondertekend"
+
+#: src/sysmanage_agent/communication/command_guard.py:272
+#, python-format
+msgid ""
+"Obeying a %s message that this agent cannot check: the server does not sign "
+"its messages yet, or this agent has no command keys from it.  Set "
+"security.require_signed_commands to refuse such messages."
+msgstr ""
+"Een %s-bericht wordt uitgevoerd dat deze agent niet kan controleren: de "
+"server ondertekent zijn berichten nog niet, of deze agent heeft geen "
+"opdrachtsleutels van de server.  Stel security.require_signed_commands in om"
+" zulke berichten te weigeren."
+
 #: src/sysmanage_agent/communication/data_collector.py:80
 #, python-format
 msgid "Failed to send initial data updates: %s"
@@ -2098,7 +2194,8 @@ msgstr "Fout bij verzamelen/senden van antivirusstatus: %s"
 #: src/sysmanage_agent/operations/system_control.py:193
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
-msgstr "Mislukt om commerciële antivirus-status op te halen/door te sturen: %s"
+msgstr ""
+"Mislukt om commerciële antivirus-status op te halen/door te sturen: %s"
 
 #: src/sysmanage_agent/communication/data_collector.py:400
 #, python-format
@@ -2324,8 +2421,8 @@ msgstr "Fout bij verwerken van gepold bericht %s"
 
 #: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
-"must complete first."
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
+" must complete first."
 msgstr ""
 "Kan de HTTP fallback niet gebruiken: deze agent heeft geen opgeslagen "
 "host_id. Registratie moet eerst voltooid zijn."
@@ -2338,8 +2435,8 @@ msgid ""
 "Allow WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
 "Gebruik HTTP polling in plaats van een WebSocket: dit netwerk weigert de "
-"WebSocket-upgrade. Commando's zullen met maximaal enkele seconden vertraging "
-"arriveren. Toestaan van WebSocket-upgrades naar %s om directe levering te "
+"WebSocket-upgrade. Commando's zullen met maximaal enkele seconden vertraging"
+" arriveren. Toestaan van WebSocket-upgrades naar %s om directe levering te "
 "herstellen."
 
 #: src/sysmanage_agent/communication/http_polling.py:294
@@ -2351,50 +2448,51 @@ msgstr "Poll mislukt (%s); herproberen over %d seconden"
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr "Nogmaals testen of dit netwerk WebSocket-verbindingen nu toestaat"
 
-#: src/sysmanage_agent/communication/message_handler.py:248
+#: src/sysmanage_agent/communication/message_handler.py:249
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr "Mislukt om bericht in de wachtrij te plaatsen: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:286
+#: src/sysmanage_agent/communication/message_handler.py:287
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr ""
 "Mislukt om berichtbevestiging voor boodschap in de wachtrij te plaatsen: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:294
+#: src/sysmanage_agent/communication/message_handler.py:295
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr "Fout bij het aanstellen van commando-ontvangstbevestiging voor %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:333
+#: src/sysmanage_agent/communication/message_handler.py:334
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr "Serverfout [%s]: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:386
+#: src/sysmanage_agent/communication/message_handler.py:387
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr "Kan tijdstempel van bericht voor verouderde controle niet parsen: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:439
-#: src/sysmanage_agent/communication/message_handler.py:810
-msgid "Host registration is pending approval. Will continue periodic attempts."
+#: src/sysmanage_agent/communication/message_handler.py:440
+#: src/sysmanage_agent/communication/message_handler.py:859
+msgid ""
+"Host registration is pending approval. Will continue periodic attempts."
 msgstr ""
-"Registratie van host wacht op goedkeuring. Periodieke pogingen zullen worden "
-"doorgestuurd."
+"Registratie van host wacht op goedkeuring. Periodieke pogingen zullen worden"
+" doorgestuurd."
 
-#: src/sysmanage_agent/communication/message_handler.py:450
+#: src/sysmanage_agent/communication/message_handler.py:451
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr ""
 "De server meldt een ontbrekend hostnaam in het bericht. Dit is een fout."
 
-#: src/sysmanage_agent/communication/message_handler.py:453
+#: src/sysmanage_agent/communication/message_handler.py:454
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr "Server kan bericht niet in wachtrij plaatsen: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:474
+#: src/sysmanage_agent/communication/message_handler.py:475
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
@@ -2402,19 +2500,19 @@ msgstr ""
 "De registratie van deze host is geweigerd; de server wordt over %d seconden "
 "opnieuw gevraagd."
 
-#: src/sysmanage_agent/communication/message_handler.py:512
+#: src/sysmanage_agent/communication/message_handler.py:513
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
-"WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
+" WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
-"Server meldde host_niet_geregistreerd (aanval %(n)d/%(limit)d) -- verbinding "
-"herstellen ZONDER het host_id te verwijderen zodat de server deze host kan "
+"Server meldde host_niet_geregistreerd (aanval %(n)d/%(limit)d) -- verbinding"
+" herstellen ZONDER het host_id te verwijderen zodat de server deze host kan "
 "opnieuw oplossen uit zijn tenant-index; zal alleen opnieuw registreren als "
 "dit blijft voorkomen."
 
-#: src/sysmanage_agent/communication/message_handler.py:525
+#: src/sysmanage_agent/communication/message_handler.py:526
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
@@ -2424,37 +2522,37 @@ msgstr ""
 "beschouwen als echt verdwenen; verwijder stored host_id en registreer "
 "opnieuw."
 
-#: src/sysmanage_agent/communication/message_handler.py:536
+#: src/sysmanage_agent/communication/message_handler.py:537
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr "Fout bij het wissen van opgeslagen host_id: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:592
+#: src/sysmanage_agent/communication/message_handler.py:593
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr "Uitzending %s: vernieuwing van inventaris mislukt: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:602
+#: src/sysmanage_agent/communication/message_handler.py:603
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr "Broadcast %s: onbekende actie '%s' -- genegeerd"
 
-#: src/sysmanage_agent/communication/message_handler.py:705
+#: src/sysmanage_agent/communication/message_handler.py:706
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr "Ongeldige JSON ontvangen: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:707
+#: src/sysmanage_agent/communication/message_handler.py:708
 #, python-format
 msgid "Error processing message: %s"
 msgstr "Fout bij het verwerken van bericht: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:720
+#: src/sysmanage_agent/communication/message_handler.py:721
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: Berichtontvanger fout: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:738
+#: src/sysmanage_agent/communication/message_handler.py:739
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
@@ -2462,21 +2560,36 @@ msgstr ""
 "Berichtontvanger: websocket gecleared door gelijktijdig verbroken "
 "verbinding; ontvanklusuren afsluiten om herverbinding te toestaan"
 
-#: src/sysmanage_agent/communication/message_handler.py:773
+#: src/sysmanage_agent/communication/message_handler.py:781
 #, python-format
 msgid "Unknown message type: %s"
 msgstr "Onbekend berichttype: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:897
+#: src/sysmanage_agent/communication/message_handler.py:791
+#, python-format
+msgid "Ignored a %s message from the server: %s"
+msgstr "Een %s-bericht van de server genegeerd: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:797
+#, python-format
+msgid "Refused a %s message from the server: %s"
+msgstr "Een %s-bericht van de server geweigerd: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:819
+#, python-format
+msgid "Refused by the agent: %s"
+msgstr "Geweigerd door de agent: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:946
 msgid "Heartbeat failed, connection may be lost"
 msgstr "Heartbeat mislukt, verbinding kan verbroken zijn"
 
-#: src/sysmanage_agent/communication/message_handler.py:906
+#: src/sysmanage_agent/communication/message_handler.py:955
 #, python-format
 msgid "Message sender error: %s"
 msgstr "Fout bij berichtverzender: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:922
+#: src/sysmanage_agent/communication/message_handler.py:971
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr "Fout bij het sluiten van berichtverwerker: %s"
@@ -2541,7 +2654,8 @@ msgstr ""
 #: src/sysmanage_agent/communication/message_handler_queue.py:594
 #, python-format
 msgid "The server refused message %s; it will not be sent again"
-msgstr "De server heeft bericht %s geweigerd; het wordt niet opnieuw verzonden"
+msgstr ""
+"De server heeft bericht %s geweigerd; het wordt niet opnieuw verzonden"
 
 #: src/sysmanage_agent/communication/message_handler_queue.py:648
 #, python-format
@@ -2561,7 +2675,8 @@ msgstr "Kan de verwerkingstaak voor de expreswachtrij niet aanmaken: %s"
 #: src/sysmanage_agent/communication/message_handler_queue.py:716
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
-msgstr "Mislukt om binnenkomende-wachtrij-verwerkingsopdracht aan te maken: %s"
+msgstr ""
+"Mislukt om binnenkomende-wachtrij-verwerkingsopdracht aan te maken: %s"
 
 #: src/sysmanage_agent/communication/message_handler_queue.py:807
 #, python-format
@@ -2592,9 +2707,9 @@ msgid ""
 "of this key."
 msgstr ""
 "De post-kwantumsleutel van deze server is bij het eerste gebruik gepind "
-"(SHA-256 %s). Vergelijk deze met de vingerafdruk op de pagina Instellingen > "
-"Configuratie van de server (Post-kwantumkanaal voor agents); vanaf nu maakt "
-"deze agent alleen verbinding met de houder van deze sleutel."
+"(SHA-256 %s). Vergelijk deze met de vingerafdruk op de pagina Instellingen >"
+" Configuratie van de server (Post-kwantumkanaal voor agents); vanaf nu maakt"
+" deze agent alleen verbinding met de houder van deze sleutel."
 
 #: src/sysmanage_agent/communication/pq_link.py:222
 #, python-format
@@ -2614,20 +2729,20 @@ msgid ""
 "restart the agent."
 msgstr ""
 "Deze agent heeft het post-kwantumkanaal al eerder met deze server gebruikt, "
-"en de server bood het nu niet aan. Dat is wat een tussenpersoon zou doen; er "
-"wordt geen verbinding gemaakt. Als de server echt is gedowngraded of "
+"en de server bood het nu niet aan. Dat is wat een tussenpersoon zou doen; er"
+" wordt geen verbinding gemaakt. Als de server echt is gedowngraded of "
 "vervangen, verwijder dan %s en start de agent opnieuw."
 
 #: src/sysmanage_agent/communication/pq_link.py:266
 msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no "
-"ML-KEM / ML-DSA"
+"The post-quantum channel is required, and this agent's crypto library has no"
+" ML-KEM / ML-DSA"
 msgstr ""
 "Het post-kwantumkanaal is vereist, en de cryptobibliotheek van deze agent "
 "heeft geen ML-KEM / ML-DSA"
 
 #: src/sysmanage_agent/communication/pq_link.py:272
-#: src/sysmanage_agent/communication/sealed_rest.py:120
+#: src/sysmanage_agent/communication/sealed_rest.py:122
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
 msgstr ""
@@ -2639,9 +2754,9 @@ msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
 msgstr ""
-"Er wordt geen verbinding gemaakt: het post-kwantumkanaal is vereist, en deze "
-"server kan het verbindingstoken niet binnen het kanaal ontvangen (upgrade de "
-"server)"
+"Er wordt geen verbinding gemaakt: het post-kwantumkanaal is vereist, en deze"
+" server kan het verbindingstoken niet binnen het kanaal ontvangen (upgrade "
+"de server)"
 
 #: src/sysmanage_agent/communication/pq_link.py:321
 msgid ""
@@ -2653,8 +2768,8 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:333
 #: src/sysmanage_agent/communication/pq_link.py:364
-#: src/sysmanage_agent/communication/sealed_rest.py:127
-#: src/sysmanage_agent/communication/sealed_rest.py:158
+#: src/sysmanage_agent/communication/sealed_rest.py:129
+#: src/sysmanage_agent/communication/sealed_rest.py:165
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "Het post-kwantumkanaal kon niet worden opgezet: %s"
@@ -2665,10 +2780,10 @@ msgid ""
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
 msgstr ""
 "Als deze server echt is vervangen en zijn post-kwantumsleutel verloren is "
-"gegaan, reset dan de pins van de agent (python -m src.security.pin_reset) en "
-"start de agent opnieuw."
+"gegaan, reset dan de pins van de agent (python -m src.security.pin_reset) en"
+" start de agent opnieuw."
 
-#: src/sysmanage_agent/communication/sealed_rest.py:56
+#: src/sysmanage_agent/communication/sealed_rest.py:57
 msgid ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
@@ -2676,29 +2791,29 @@ msgstr ""
 "Er wordt geen polling uitgevoerd: het post-kwantumkanaal is vereist, en de "
 "cryptobibliotheek van deze agent heeft geen ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:62
+#: src/sysmanage_agent/communication/sealed_rest.py:63
 msgid ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
 msgstr ""
-"Er wordt geen polling uitgevoerd: het post-kwantumkanaal is vereist, en deze "
-"server kan pollingverzoeken niet verzegelen (upgrade de server)"
+"Er wordt geen polling uitgevoerd: het post-kwantumkanaal is vereist, en deze"
+" server kan pollingverzoeken niet verzegelen (upgrade de server)"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:69
+#: src/sysmanage_agent/communication/sealed_rest.py:70
 msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto "
-"library has no ML-KEM / ML-DSA"
+"Not connecting: the post-quantum channel is required and this agent's crypto"
+" library has no ML-KEM / ML-DSA"
 msgstr ""
 "Er wordt geen verbinding gemaakt: het post-kwantumkanaal is vereist, en de "
 "cryptobibliotheek van deze agent heeft geen ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:75
+#: src/sysmanage_agent/communication/sealed_rest.py:76
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
 msgstr ""
-"Er wordt geen verbinding gemaakt: het post-kwantumkanaal is vereist, en deze "
-"server kan verzoeken niet verzegelen (upgrade de server)"
+"Er wordt geen verbinding gemaakt: het post-kwantumkanaal is vereist, en deze"
+" server kan verzoeken niet verzegelen (upgrade de server)"
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2876,17 +2991,17 @@ msgstr "Time-out bij servicestatus voor %s: %s"
 msgid "Service status error for %s: %s"
 msgstr "Servicestatusfout voor %s: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:129
+#: src/sysmanage_agent/core/auth_helper.py:136
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "Authenticatie geweigerd door server: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:130
+#: src/sysmanage_agent/core/auth_helper.py:137
 msgid "no connection token"
 msgstr "geen verbindingstoken"
 
-#: src/sysmanage_agent/core/auth_helper.py:146
-#: src/sysmanage_agent/core/auth_helper.py:148
+#: src/sysmanage_agent/core/auth_helper.py:153
+#: src/sysmanage_agent/core/auth_helper.py:155
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "Authenticatie mislukt met statuscode %s: %s"
@@ -2913,8 +3028,8 @@ msgid ""
 "enrollment_token found at '%s' is ignored; it must be under the top-level "
 "'security' section"
 msgstr ""
-"enrollment_token gevonden op '%s' wordt genegeerd; het moet in de 'security'-"
-"sectie op het hoogste niveau staan"
+"enrollment_token gevonden op '%s' wordt genegeerd; het moet in de "
+"'security'-sectie op het hoogste niveau staan"
 
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
 #, python-format
@@ -2938,8 +3053,8 @@ msgid ""
 "Edit %s: set server.url to your SysManage server and, for a multi-tenant "
 "server, security.enrollment_token; then restart the sysmanage-agent service."
 msgstr ""
-"Bewerk %s: stel server.url in op uw SysManage-server en, voor een server met "
-"meerdere tenants, security.enrollment_token; start daarna de service "
+"Bewerk %s: stel server.url in op uw SysManage-server en, voor een server met"
+" meerdere tenants, security.enrollment_token; start daarna de service "
 "sysmanage-agent opnieuw."
 
 #: src/sysmanage_agent/core/unconfigured.py:91
@@ -2958,7 +3073,7 @@ msgstr ""
 "te passen"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/core/version.py:274
+#: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Kan agentversie niet bepalen, gebruik 'unknown'"
 
@@ -3070,8 +3185,8 @@ msgid ""
 "This host has no NFSv4 client, so it backs up only through restate-proxy; "
 "its target uses NFS."
 msgstr ""
-"Deze host heeft geen NFSv4-client, dus het maakt alleen back-ups via restate-"
-"proxy; zijn doel gebruikt NFS."
+"Deze host heeft geen NFSv4-client, dus het maakt alleen back-ups via "
+"restate-proxy; zijn doel gebruikt NFS."
 
 #: src/sysmanage_agent/operations/backup_operations.py:751
 #, python-format
@@ -3395,7 +3510,8 @@ msgstr "Mislukt om hostname aan te passen: %s"
 #: src/sysmanage_agent/operations/hostname_operations.py:124
 #, python-format
 msgid "hostnamectl failed, trying manual hostname change: %s"
-msgstr "hostnamectl mislukt, handmatige hostnaamwijziging wordt geprobeerd: %s"
+msgstr ""
+"hostnamectl mislukt, handmatige hostnaamwijziging wordt geprobeerd: %s"
 
 #: src/sysmanage_agent/operations/hostname_operations.py:138
 #: src/sysmanage_agent/operations/hostname_operations.py:144
@@ -3761,13 +3877,13 @@ msgstr "Homebrew is al geœtalleerd"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: /"
-"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
-"install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 msgstr ""
-"Homebrew-installatie vereist handmatige interventie. Installeer met: /bin/"
-"bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/"
-"HEAD/install.sh)\""
+"Homebrew-installatie vereist handmatige interventie. Installeer met: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -4014,7 +4130,8 @@ msgstr "De grootte van de swap moet een geheel getal zijn in MB."
 
 #: src/sysmanage_agent/operations/swap_file.py:80
 #, python-format
-msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid ""
+"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr ""
 "De uitwisselingsgrootte moet een geheel getal in GB zijn van %(low)d tot "
 "%(high)d MB."
@@ -4265,8 +4382,8 @@ msgstr "Fout bij verzenden OS-update na Ubuntu Pro wijziging: %s"
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
-"update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
+" update again."
 msgstr ""
 "Onvoldoende schijfruimte: %(path)s heeft %(free)s vrij en deze update heeft "
 "minstens %(need)s nodig.  Er is niets gewijzigd; maak ruimte vrij of "
@@ -4552,8 +4669,8 @@ msgstr "Fout bij luisteren naar aankondigingen: %s"
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this "
-"host on the server."
+"The agent does not replace it on its own; an administrator should check this"
+" host on the server."
 msgstr ""
 "De server heeft het certificaat van deze host geweigerd als ongeldig voor "
 "deze host (%s). De agent vervangt het niet uit zichzelf; een beheerder moet "
@@ -4593,8 +4710,8 @@ msgstr "De server heeft een certificaat voor een andere sleutel uitgegeven"
 #: src/sysmanage_agent/registration/host_certificate.py:285
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset "
-"deliberately."
+"changed server TLS certificate will not be accepted until the pins are reset"
+" deliberately."
 msgstr ""
 "Het nieuwe hostcertificaat is uitgegeven door een andere CA dan de gepinde. "
 "Een gewijzigd TLS-certificaat van de server wordt pas geaccepteerd nadat de "
@@ -4613,9 +4730,9 @@ msgstr "Nog geen certificaat: deze host is niet goedgekeurd (%s)"
 #: src/sysmanage_agent/registration/host_certificate.py:314
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive "
-"it (%s). Something between the agent and the server may be removing it; the "
-"agent keeps the certificate and asks again later."
+"The server says this host's certificate is still current but did not receive"
+" it (%s). Something between the agent and the server may be removing it; the"
+" agent keeps the certificate and asks again later."
 msgstr ""
 "De server meldt dat het certificaat van deze host nog geldig is, maar heeft "
 "het niet ontvangen (%s). Iets tussen de agent en de server verwijdert het "
@@ -4727,8 +4844,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "Certificate-based authentication requires manual host approval"
 #~ msgstr ""
-#~ "Certificaat-gebaseerde authenticatie vereist handmatige goedkeuring van "
-#~ "host"
+#~ "Certificaat-gebaseerde authenticatie vereist handmatige goedkeuring van host"
 
 #~ msgid "Please approve this host in the SysManage web interface"
 #~ msgstr "Goedkeuring van deze host in de SysManage-webinterface vereist"
@@ -4746,8 +4862,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Error fetching winget page %d (collected %d packages so far): %s"
 #~ msgstr ""
-#~ "Fout bij ophalen van winget-pagina %d (tot nu toe %d pakketten "
-#~ "verzameld): %s"
+#~ "Fout bij ophalen van winget-pagina %d (tot nu toe %d pakketten verzameld): "
+#~ "%s"
 
 #, python-format
 #~ msgid "Error fetching page at skip %d: %s"
@@ -4758,8 +4874,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
 #~ msgstr ""
-#~ "Uitzending %s: vernieuwing van inventaris gevraagd, maar data_collector "
-#~ "mist send_software_inventory_update"
+#~ "Uitzending %s: vernieuwing van inventaris gevraagd, maar data_collector mist"
+#~ " send_software_inventory_update"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -4788,8 +4904,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Message %s failed (attempt %d/%d), scheduled for retry in %d seconds"
 #~ msgstr ""
-#~ "Bericht %s mislukt (poging %d/%d), ingepland voor herhaalde poging over "
-#~ "%d seconden"
+#~ "Bericht %s mislukt (poging %d/%d), ingepland voor herhaalde poging over %d "
+#~ "seconden"
 
 #, python-format
 #~ msgid "Cleaned up %d old messages"
@@ -4798,8 +4914,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 # Message Queue Recovery
 #, python-format
 #~ msgid "Recovered stuck message %s (type: %s), will retry"
-#~ msgstr ""
-#~ "Vastgelopen bericht %s (type: %s) hersteld, wordt opnieuw geprobeerd"
+#~ msgstr "Vastgelopen bericht %s (type: %s) hersteld, wordt opnieuw geprobeerd"
 
 #, python-format
 #~ msgid "Recovered %d stuck messages"
@@ -4895,8 +5010,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid ""
 #~ "Successfully collected %d packages from Chocolatey community repository"
-#~ msgstr ""
-#~ "%d pakketten succesvol verzameld uit Chocolatey community-repository"
+#~ msgstr "%d pakketten succesvol verzameld uit Chocolatey community-repository"
 
 #, python-format
 #~ msgid "Process snapshot truncated from %d to %d (cap)"
@@ -4915,8 +5029,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Gevonden pakket: %s v%s (%s)"
 
 #, python-format
-#~ msgid ""
-#~ "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "Dubbele rol overslaan: %s met dienst %s (hebben al pakket %s)"
 
 #, python-format
@@ -4975,8 +5088,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ "Update detection completed: %d updates found (%d security, %d system, %d "
 #~ "application)"
 #~ msgstr ""
-#~ "Updatedetectie voltooid: %d updates gevonden (%d beveiliging, %d systeem, "
-#~ "%d toepassing)"
+#~ "Updatedetectie voltooid: %d updates gevonden (%d beveiliging, %d systeem, %d"
+#~ " toepassing)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -5075,8 +5188,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Updating .wslconfig to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ "Bijwerken van .wslconfig om automatische afsluiting van WSL te voorkomen "
-#~ "op %s"
+#~ "Bijwerken van .wslconfig om automatische afsluiting van WSL te voorkomen op "
+#~ "%s"
 
 #~ msgid ".wslconfig saved successfully"
 #~ msgstr ".wslconfig succesvol opgeslagen"
@@ -5086,8 +5199,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "WSL shutdown complete, new settings will apply on next start"
 #~ msgstr ""
-#~ "WSL afsluiten voltooid, nieuwe instellingen zullen van toepassing zijn "
-#~ "bij de volgende opstart"
+#~ "WSL afsluiten voltooid, nieuwe instellingen zullen van toepassing zijn bij "
+#~ "de volgende opstart"
 
 #~ msgid "Starting WSL keep-alive processes"
 #~ msgstr "Start WSL keep-alive processen"
@@ -5137,16 +5250,14 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Found and sent %d certificates during initial collection"
-#~ msgstr ""
-#~ "Tijdens de initiële verzameling %d certificaten gevonden en verzonden"
+#~ msgstr "Tijdens de initiële verzameling %d certificaten gevonden en verzonden"
 
 #~ msgid "No certificates found during initial collection"
 #~ msgstr "Geen certificaten gevonden op het systeem"
 
 #, python-format
 #~ msgid "Found and sent %d server roles during initial collection"
-#~ msgstr ""
-#~ "Tijdens de initiële verzameling %d serverrollen gevonden en verzonden"
+#~ msgstr "Tijdens de initiële verzameling %d serverrollen gevonden en verzonden"
 
 #~ msgid "No server roles found during initial collection"
 #~ msgstr "Tijdens initiële verzameling geen serverrollen gevonden"
@@ -5176,19 +5287,18 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Sent batch with %d packages from %s (batch %s, packages %d-%d)"
-#~ msgstr ""
-#~ "Batch met %d pakketten vanaf %s verzonden (batch %s, pakketten %d-%d)"
+#~ msgstr "Batch met %d pakketten vanaf %s verzonden (batch %s, pakketten %d-%d)"
 
 #, python-format
 #~ msgid "Completed packages batch %s"
 #~ msgstr "Voltooide pakketbatch %s"
 
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates "
-#~ "may not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates may "
+#~ "not be accessible"
 #~ msgstr ""
-#~ "Certificaatverzameling wordt uitgevoerd in modus zonder privileges - "
-#~ "sommige certificaten zijn mogelijk niet toegankelijk"
+#~ "Certificaatverzameling wordt uitgevoerd in modus zonder privileges - sommige"
+#~ " certificaten zijn mogelijk niet toegankelijk"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "Verzamelen van SSL-certificaten uit systeem"
@@ -5222,8 +5332,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Ongeldige foutbericht [%s] genegeerd van %s (registratie om %s)"
 
 #~ msgid "Stored host_id cleared from database"
-#~ msgstr ""
-#~ "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
+#~ msgstr "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
 
 #~ msgid "Disconnecting to trigger re-registration..."
 #~ msgstr "Verbinding verbreken om herregistratie te triggeren..."
@@ -5246,8 +5355,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "Creating queue processing task from queue_outbound_message"
 #~ msgstr ""
-#~ "Taak voor het verwerken van berichten aanmaken vanaf "
-#~ "queue_outbound_message"
+#~ "Taak voor het verwerken van berichten aanmaken vanaf queue_outbound_message"
 
 #, python-format
 #~ msgid "Task created from queue_outbound_message: %s"
@@ -5289,8 +5397,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgid "Recovered %d stuck messages on connection establishment"
 #~ msgstr "%d vastgelopen berichten hersteld"
 
-#~ msgid ""
-#~ "Creating outbound queue processing task from on_connection_established"
+#~ msgid "Creating outbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Taak voor het verwerken van uitgaande berichten aanmaken vanaf "
 #~ "on_connection_established"
@@ -5302,8 +5409,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgid "Outbound queue processor already running, not starting another"
 #~ msgstr "Uitgaande wachtrijverwerker is al actief, start geen nieuwe"
 
-#~ msgid ""
-#~ "Creating inbound queue processing task from on_connection_established"
+#~ msgid "Creating inbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Taak voor het verwerken van binnenkomende berichten aanmaken vanaf "
 #~ "on_connection_established"
@@ -5500,8 +5606,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Synced custom metrics: %d active, %d skipped (invalid)"
 #~ msgstr ""
-#~ "Aangepaste metrieken gesynchroniseerd: %d actief, %d overgeslagen "
-#~ "(ongeldig)"
+#~ "Aangepaste metrieken gesynchroniseerd: %d actief, %d overgeslagen (ongeldig)"
 
 #, python-format
 #~ msgid "Loaded %d persisted custom metric(s) at startup"
@@ -5518,8 +5623,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Removing GPG key %s (fingerprint %s) for target=%s, has_private=%s"
 #~ msgstr ""
-#~ "GPG-sleutel %s (vingerafdruk %s) verwijderen voor target=%s, "
-#~ "has_private=%s"
+#~ "GPG-sleutel %s (vingerafdruk %s) verwijderen voor target=%s, has_private=%s"
 
 #~ msgid "NAT rules already configured in before.rules"
 #~ msgstr "NAT-regels zijn al geconfigureerd in before.rules"
@@ -5544,18 +5648,15 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Installing package %s (installation_id: %s, requested_by: %s)"
-#~ msgstr ""
-#~ "Pakket %s wordt geïnstalleerd (installation_id: %s, requested_by: %s)"
+#~ msgstr "Pakket %s wordt geïnstalleerd (installation_id: %s, requested_by: %s)"
 
 #, python-format
 #~ msgid "Installing %d packages for request %s (requested_by: %s)"
-#~ msgstr ""
-#~ "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
+#~ msgstr "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
 
 #, python-format
 #~ msgid "Uninstalling %d packages for request %s (requested_by: %s)"
-#~ msgstr ""
-#~ "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
+#~ msgstr "%d pakketten worden geïnstalleerd voor verzoek %s (requested_by: %s)"
 
 #, python-format
 #~ msgid "Installing packages with apt-get: %s"
@@ -5787,8 +5888,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "libvirt-pakketten succesvol geïnstalleerd"
 
 #~ msgid "No valid certificates found, checking host approval status..."
-#~ msgstr ""
-#~ "Geen geldige certificaten gevonden, hostgoedkeuistatus controleren..."
+#~ msgstr "Geen geldige certificaten gevonden, hostgoedkeuistatus controleren..."
 
 #, python-format
 #~ msgid "Retrieved server fingerprint for validation: %s"
@@ -5811,11 +5911,10 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Inschrijving ontvangen maar goedkeuring nog niet afgerond"
 
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come "
-#~ "separately"
+#~ "Registration success but no host_id provided - approval may come separately"
 #~ msgstr ""
-#~ "Inschrijving succesvol maar geen host_id verstrekt - goedkeuring kan "
-#~ "apart komen"
+#~ "Inschrijving succesvol maar geen host_id verstrekt - goedkeuring kan apart "
+#~ "komen"
 
 #, python-format
 #~ msgid "Received host approval notification: host_id=%s, status=%s"
@@ -5832,17 +5931,15 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #, python-format
 #~ msgid "Deleted %d old host approval record(s) before storing new approval"
 #~ msgstr ""
-#~ "%d oude host-goedkeuringsrecord(s) verwijderd voordat nieuwe goedkeuring "
-#~ "is opgeslagen"
+#~ "%d oude host-goedkeuringsrecord(s) verwijderd voordat nieuwe goedkeuring is "
+#~ "opgeslagen"
 
 #, python-format
 #~ msgid "Host approval record stored in database: host_id=%s, status=%s"
-#~ msgstr ""
-#~ "Host-goedkeuringsrecord opgeslagen in database: host_id=%s, status=%s"
+#~ msgstr "Host-goedkeuringsrecord opgeslagen in database: host_id=%s, status=%s"
 
 #~ msgid "Host approval records and related data cleared from database"
-#~ msgstr ""
-#~ "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
+#~ msgstr "Host-goedkeuringsrecords en gerelateerde gegevens gewist uit database"
 
 #~ msgid "Corrupt database entries cleaned up"
 #~ msgstr "Gestoorde databaseteksten zijn opgeruimd"
@@ -5861,8 +5958,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ "Server reports host is not registered. Clearing stored host_id and "
 #~ "triggering re-registration..."
 #~ msgstr ""
-#~ "Server meldt dat de host niet geregistreerd is. Opgehaalde host_id wissen "
-#~ "en hernieuwde registratie activeren..."
+#~ "Server meldt dat de host niet geregistreerd is. Opgehaalde host_id wissen en"
+#~ " hernieuwde registratie activeren..."
 
 #, python-format
 #~ msgid "[BANNER] %s"
@@ -5910,8 +6007,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Automatische migratie is ingeschakeld"
 
 #~ msgid "Auto-migration is disabled, skipping migrations"
-#~ msgstr ""
-#~ "Automatische migratie is uitgeschakeld, migraties worden overgeslagen"
+#~ msgstr "Automatische migratie is uitgeschakeld, migraties worden overgeslagen"
 
 #, python-format
 #~ msgid "Enqueued message: id=%s, type=%s, direction=%s, priority=%s"
@@ -5973,8 +6069,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
-#~ "%s, licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
+#~ " licensed: %s)"
 #~ msgstr ""
 #~ "Microsoft Defender for Endpoint gedetecteerd op macOS (versie: %s, "
 #~ "ingeschakeld: %s, gelicentieerd: %s)"
@@ -6001,8 +6097,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #~ msgid "PowerShell not found (not on Windows or PowerShell not installed)"
 #~ msgstr ""
-#~ "PowerShell niet gevonden (niet op Windows of PowerShell niet "
-#~ "geïnstalleerd)"
+#~ "PowerShell niet gevonden (niet op Windows of PowerShell niet geïnstalleerd)"
 
 #, python-format
 #~ msgid "Applying OpenBSD upgrade: %s"
@@ -6033,8 +6128,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ msgstr "Huidige OpenBSD-versie: %s"
 
 #~ msgid "Fetching https://www.openbsd.org/ to check for updates"
-#~ msgstr ""
-#~ "https://www.openbsd.org/ wordt opgehaald om te controleren op updates"
+#~ msgstr "https://www.openbsd.org/ wordt opgehaald om te controleren op updates"
 
 #, python-format
 #~ msgid "OpenBSD upgrade available: %s -> %s"
@@ -6069,8 +6163,7 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
 #, python-format
 #~ msgid "Chocolatey command result: returncode=%d, stdout='%s', stderr='%s'"
-#~ msgstr ""
-#~ "Chocolatey-opdrachtresultaat: returncode=%d, stdout='%s', stderr='%s'"
+#~ msgstr "Chocolatey-opdrachtresultaat: returncode=%d, stdout='%s', stderr='%s'"
 
 #, python-format
 #~ msgid "Windows Update command result: returncode=%d, output='%s'"
@@ -6253,8 +6346,8 @@ msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 #~ "OpenBSD autoinstall in progress. The VM will automatically install and "
 #~ "reboot. This may take 10-15 minutes."
 #~ msgstr ""
-#~ "OpenBSD autoinstall bezig. De VM wordt automatisch geïnstalleerd en "
-#~ "opnieuw opgestart. Dit kan 10-15 minuten duren."
+#~ "OpenBSD autoinstall bezig. De VM wordt automatisch geïnstalleerd en opnieuw "
+#~ "opgestart. Dit kan 10-15 minuten duren."
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
 #~ msgstr "Autoinstall HTTP-verzoek: %s van %s"

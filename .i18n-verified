@@ -53,12 +53,14 @@ ar	1080eddb7d97e016	model
 ar	10eca925d40a5249	model
 ar	11328b3fa407c5bb	model
 ar	11a1eeb8224b1e83	model
+ar	11e5b07f65580d35	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	11eb32d05868b1ab	model
 ar	11ecf909a96e2804	model
 ar	11ed43024ffc7be2	model
 ar	124d9518f6967a08	model
 ar	12bf9f348085ce0f	model
 ar	137ef0d345088489	model
+ar	13bbc7d565b226f0	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	13eb0d8b70e40540	model
 ar	14021f16383e1ae3	model
 ar	14d47c26ad58f5cd	model
@@ -67,6 +69,7 @@ ar	151a1324290bc8a2	model
 ar	15495d7072686ebe	model
 ar	159c4bd8f30443d9	model
 ar	15c12ba5764d695e	model
+ar	15e4988398138767	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	15fe6151763f5341	model
 ar	1605f43a6f855c35	model
 ar	1677e609e6393304	human accurate; judge objected to أمر, which is the standard word for command
@@ -143,11 +146,13 @@ ar	2aa7da3b4ca31587	model
 ar	2abc88e118a6c9c4	model
 ar	2b0f6954408c80b7	model
 ar	2b55b091ea48a60b	model
+ar	2c5b15fe7b8525fb	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	2c84c07cd12f6df5	model
 ar	2cd28236364f35fc	model
 ar	2cea8eb791197e67	model
 ar	2d7b80a9c774f72b	model
 ar	2d80849caad9fa02	model
+ar	2d83a2b5c9e1a4f5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	2ddb0f2ba215dc52	model
 ar	2de5e7bb032688e9	model
 ar	2e39786309e9244a	model
@@ -214,6 +219,7 @@ ar	3b3e9a0f263aaabc	model
 ar	3b46efc64efcdb89	model
 ar	3b4c54bafb369671	model
 ar	3b58fe76603fdc3d	model
+ar	3b83dccd4194da2e	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	3bf30cb7c4bd5f34	model
 ar	3c138e7703270ecd	model
 ar	3c2525f5fa51e7d1	model
@@ -246,6 +252,7 @@ ar	44fa6b6dd9a5174d	model
 ar	44fbaeed2d129dfa	model
 ar	456bb2fb96f09f8d	model (verified in sysmanage)
 ar	457eff199a55a7d4	model
+ar	45a624c997f06039	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	462df81ed5cc7be2	model
 ar	464c667cea45d538	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 ar	468f533b3c4248b4	model
@@ -290,6 +297,7 @@ ar	50cec17b394b133b	model
 ar	50d4938540ae3787	model
 ar	50d50cd9ee7b76cb	model
 ar	5116e8c7296947a8	model
+ar	51355eca143de27b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	51455f9cc66dd6df	model
 ar	5168c27114863d86	model
 ar	51867335bc7ed976	model
@@ -310,8 +318,10 @@ ar	564f85f3864046f7	model
 ar	565002dce6a62030	model
 ar	565a33c3981c71fe	model
 ar	565fb1410de786be	model
+ar	5690f8f9b71c14d4	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	5777002157466b8f	model
 ar	5799e30eb3f442ca	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+ar	57df2f4bc08d8f76	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	5878677eeba6e891	model
 ar	598e3084d64abfa2	model
 ar	599d1ace7e52b396	model
@@ -368,8 +378,10 @@ ar	6a1f293ecedf2919	model
 ar	6a3b9e859b552ee1	model
 ar	6b2588c77c313361	model
 ar	6bf7e59de5460411	model
+ar	6c26808dc94808c8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	6c43205fb4f9a70a	model
 ar	6c5d6e393132f014	model
+ar	6c75c1f5796ba076	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	6c83c4edc68f561e	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 ar	6d6920276d9cfc90	model
 ar	6e8562f1c2afb7c6	model
@@ -402,6 +414,7 @@ ar	750f541ff159a83f	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 ar	75782bf474ffcd7f	model
 ar	75c010b9db219b7f	model
 ar	765abaffbf74bc8d	model
+ar	76b84361835c19b3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	771e9d7566c76293	model
 ar	774ade9f2de9c99a	model
 ar	77d50634923442f2	model
@@ -447,9 +460,11 @@ ar	82c4f3219099ce3e	model
 ar	83ad421499e87550	model
 ar	84f3bd04e4dad485	model
 ar	8505a61574c10bcb	model
+ar	853e7819a103f84a	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	8545a5d782b176d5	model
 ar	85d54033b6309108	model
 ar	86936aeddbae7fc9	model
+ar	86a4752199c796ac	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	86cbf1e95bb0166e	model
 ar	87c5de382dfaac3f	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ar	882364b64f029b6a	model
@@ -594,6 +609,7 @@ ar	a9db29d885671096	model
 ar	aa4d9cfe12d03943	model
 ar	aa79d8e4aa1b5ac7	model
 ar	aa8a696eb50c920e	model
+ar	aa9c5ade26833da0	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	ab4ab73c95404142	model
 ar	ab6837b0046d4b89	model
 ar	abb465d6b0e414c7	model
@@ -680,6 +696,7 @@ ar	be350a9363210f0f	model
 ar	be55ada7703b6c7f	model
 ar	beb1436b60d85b31	model
 ar	bee3c557b1e6cfcf	model
+ar	bee76503c2b5f1f1	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	bf1474309abbf459	model
 ar	bf5723110dae3098	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ar	bf88d14daed1228a	model
@@ -775,6 +792,7 @@ ar	da1394727fd32976	model
 ar	da53610919e2a3ad	model
 ar	da5579af2682ab69	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ar	daf1193aaabbe819	model
+ar	dafecc77e9ebc4d6	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	db0791bf9beabf08	model
 ar	db4435b112a7bd16	model
 ar	db6ba9db6b72e768	model
@@ -784,6 +802,7 @@ ar	dc6aadde0dd15fdb	model
 ar	dd21f9d9d8b7077c	model
 ar	dd4b0256e5afa987	model
 ar	dd8ea6a9094e9c1e	model
+ar	de5edbc217a6edce	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	de7f3222ca72883c	model
 ar	de8b9e702839fa1a	model
 ar	de90ac18242bfbf8	model
@@ -794,6 +813,7 @@ ar	e062dfe5483db6a4	model
 ar	e0acbb63697eeb0e	model
 ar	e15540e1c4178fc7	model
 ar	e1c1659d08abca6d	model
+ar	e205db56ea44563b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ar	e2234a1231e80c7e	model
 ar	e293186c37f98120	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ar	e4112eef5a425046	model
@@ -904,6 +924,7 @@ de	019cdeddfe29b35a	model
 de	01c349f3ec3ab51a	model
 de	0214635147c53f50	model
 de	02532454a124ddd2	human Hand-translated (kernel and package cleanup, 27.8)
+de	0257812f29e6d0b8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	025a5467fe1f8873	model
 de	02e841530f8b059d	model
 de	02f40090683e7e66	model
@@ -1093,7 +1114,9 @@ de	356085b7a1d3cb09	model
 de	35813beb66896a90	model
 de	358564d6ec61ec26	model
 de	35d1b27750b0d6e6	model
+de	36b00d1c92fd36ab	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	36d3a4e1c652d31b	model
+de	374509ef49554fa8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	37e828b3e1628911	model
 de	3842601da9228abe	model
 de	3867fc2197833120	model
@@ -1166,6 +1189,7 @@ de	49ce1bd8ca3922ea	model
 de	49dc3804f842c990	model
 de	4a73b66ec2702c28	model
 de	4a777b21d4cce839	model
+de	4a817164aa3bcf08	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	4b063928fb6c3c9c	model
 de	4c1287d53e9b392e	model
 de	4c16b42b1a96deff	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -1188,6 +1212,7 @@ de	4f73566e3548d31a	model
 de	50808b9379c8bc0e	model
 de	50aa857cfbfe423f	model
 de	50bb8acf3dca81b5	model
+de	50c3fe839fafdcdc	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	50f8406b0d9acd8a	model
 de	510c725eb2beb9ef	model
 de	511667b25f2946a4	model
@@ -1227,6 +1252,7 @@ de	597c6348a7babb06	model
 de	598f680b401924f0	model
 de	59aa54bcfee8d8cf	model
 de	59d800a5a98616a0	model
+de	5a0c3d25eb360f57	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	5a164eb27955773c	model
 de	5abd4afc7409ed2e	model
 de	5ada3289e08462da	model
@@ -1254,6 +1280,7 @@ de	6079e8110ea4d0ae	model
 de	611b23886bd83f32	model
 de	615f9f1b7d14252e	model
 de	63caf7b91463479d	model
+de	63f14931a62fc1a4	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	63f2a24b80630dc6	model
 de	641d4cb3457cbae4	model
 de	649cb1b289da3c59	model
@@ -1261,6 +1288,7 @@ de	64b06fa523f649f9	model
 de	64ed043c25350fe1	model
 de	6516ef17a76a55b9	model
 de	6533c78344b810e0	model
+de	65da9c9b9c3d3d12	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	66593a661501e689	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 de	66c9f734d0129e5b	model
 de	675353c97816b292	model
@@ -1280,6 +1308,7 @@ de	6b76d306bd068a5d	model
 de	6bc978d03bd06fe9	model
 de	6bdcc4800b815b74	model
 de	6c123af3eb7c3c20	model
+de	6c545cb291aa2204	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	6c6747f24e9e01a5	model
 de	6d5a0b9f1c866c00	model
 de	6d5a2f9e82ad7f4b	model
@@ -1363,6 +1392,7 @@ de	83a048c13a635c28	model
 de	83e717e872f7bde9	model
 de	8438feeb5e37ae2e	model
 de	8466a60b7f04c2b0	model
+de	85187f7179dcaed8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	8521920fc12adc63	model
 de	857b5ddc0e5d3d48	model
 de	85a04ba043fc6e74	model
@@ -1395,11 +1425,13 @@ de	8a9b8e1548bf99d3	model
 de	8aa3da7eb0ddd2b6	model
 de	8aaa967dee2e186e	model
 de	8ab6c9df0d229e0f	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+de	8b54dec6d4908784	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	8bcca093c883eac7	model
 de	8bffa66d6630083b	model
 de	8c229995f2c8a22d	model
 de	8c54f2e87f5bf2c1	model
 de	8c84c979f33b6fae	model
+de	8cab6e5600d4b669	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	8dcb91bc627d5572	model
 de	8e2aabdac70583ba	model
 de	8e7c08af6b0daf29	model
@@ -1430,6 +1462,7 @@ de	946075dfd66eeda0	model
 de	946a657d7ec97ff4	model
 de	9496b68426535d43	model
 de	9541d83f66f27908	model
+de	955ff095952c20a2	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	961b4ba52295f8a8	model
 de	96668cf21a4abcf1	model
 de	967033270bc54140	model
@@ -1446,6 +1479,7 @@ de	9960f03e302a4d25	model
 de	99da83635a3f4b6d	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 de	9a4be9caa3d26608	model
 de	9aa75ac6107377c6	model
+de	9b98ad87e3eca652	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	9c1a3760a6f2aefb	model
 de	9cc7d9bab33c27be	model
 de	9cd612e640c6e159	model
@@ -1476,6 +1510,7 @@ de	a53c2b8582d35930	model
 de	a55900a7756a0f46	model
 de	a5a9a41a11514522	model
 de	a5aefde5f234d477	model
+de	a5b4eab8f0ecbc87	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	a5ca62ae6c954823	model
 de	a66beb2a76e21ac5	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 de	a67e6f2d60abd145	model
@@ -1545,6 +1580,7 @@ de	b6eef64a22413a03	model
 de	b709b254a6e6bf0b	model
 de	b753a66b644365e0	model
 de	b83a068170280e6e	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+de	b874a60582eb44bc	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	b880d8dddec49b2d	model
 de	b88212b0ddee767d	model
 de	b90828f6790a5edf	model
@@ -1593,6 +1629,7 @@ de	c6c639b2c8b9f969	model
 de	c73ef0f601f204fd	model
 de	c748e346ef88a6c2	model
 de	c7674b6546853cef	model
+de	c77976f1ad47a742	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	c7bc13c39bfc761c	model
 de	c7d30bf17a3db7a0	model
 de	c7fef7079120b955	model
@@ -1625,6 +1662,8 @@ de	d04a75df600e6216	model
 de	d15a8e5e35b1255d	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 de	d17575a3fe959307	model
 de	d21633a8a28da89a	model
+de	d228419221031e64	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+de	d2496d7620ab6556	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	d2b69163d41e9710	model
 de	d2c4f463df9bdc10	model
 de	d2f4b65047646813	model
@@ -1764,6 +1803,7 @@ de	f768e9952b714c45	model
 de	f778b056608adc67	model
 de	f7d6e7e524fac812	model
 de	f7e9ed6814f81676	model
+de	f803f942f7ea1edc	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 de	f8139e0b65c10490	model
 de	f8215eea6a175801	model
 de	f886daca92a1e7e2	model
@@ -1841,6 +1881,7 @@ es	0c9f921387cb030e	model
 es	0d3a1de90bb5c3c0	model
 es	0da192d16d909f44	model
 es	0e8737ed376b5ef3	model
+es	0e92ba941591ae02	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	0e97519d7684c944	model
 es	0eb7a0ee79b9c12b	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 es	0f137ed8050919fd	model
@@ -1863,6 +1904,7 @@ es	12abf7f5d9cc4801	model
 es	12b89a41d6cf7c0f	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 es	12bb4492c435ec34	model
 es	12ddf7baa4b2e10e	model
+es	13145879e20b690f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	13425027888151eb	model
 es	1361c8407d9810d8	model
 es	1388be2941b50c71	model
@@ -1903,6 +1945,7 @@ es	1aa9d40680079a4a	model
 es	1abd6c902f3885fd	model
 es	1b1f3c8061ec3701	model
 es	1bedc54c66512f8b	model
+es	1c48504cce0e2900	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	1c6fd43e7923ff5d	model
 es	1c89afc6ac81fead	model
 es	1d004e2a1c4f59bc	model
@@ -1950,6 +1993,7 @@ es	2913a6166140121d	model
 es	2986821aee8cc179	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 es	2986a7dda52f14a1	model
 es	29d11b8be066c1b4	model
+es	29f4a5acfe2f698b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	2abf4abae173e57a	model
 es	2abfe8148f3c6d76	model
 es	2b3e5410d26a0465	model
@@ -1980,6 +2024,8 @@ es	3573f188d1e94bfd	model
 es	35aca6bd9ff3bfaa	model
 es	35eeed2eb2203d77	model
 es	366eab66fdd71e43	model
+es	366ece4d28a253af	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+es	36ac766c1ce18e6c	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	36e07efd559e2ccf	model
 es	370fd55aceb1c786	model
 es	371975f0ecff14d1	model
@@ -2068,6 +2114,7 @@ es	4b3e778f8d38b450	model
 es	4b4004f7239860bc	model
 es	4bc23e957c7e17d9	model
 es	4c1c46449e0f2e45	model
+es	4c4c48380bd8f46d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	4c786d784efb6e75	model
 es	4cbac94a4f5a4334	model
 es	4cc068712e3758ec	model
@@ -2098,11 +2145,13 @@ es	5107d7f433c3fa4f	model
 es	51bbec4a94ed336a	model
 es	527f68e994130c08	model
 es	5298619ecaa22724	model
+es	52b4bc70dddc2d66	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	537fbd4581119d1d	model
 es	5402f1e21e64edd0	model
 es	540eb964b5c25192	model
 es	543453cd495ddd67	model
 es	54547d2a56ba9593	model
+es	54946e09b550d893	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	54ca6cfa71eb809d	model
 es	54f0729c964e39ea	model
 es	5537588a474dcedf	model
@@ -2184,6 +2233,7 @@ es	6debd31f5fea043a	model
 es	6e134e5904a3c813	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 es	6e39d5430621c9e3	model
 es	6e9f10b4c3b17279	model
+es	6f124e5df25c553f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	6f520f21d7cc0958	model
 es	6fa5cdc7bb544ebe	model
 es	6fc5ea45037eb7e5	model
@@ -2253,6 +2303,7 @@ es	8287a21addafafd7	model
 es	839a1ccc026ee881	model
 es	842f388abcd22874	model
 es	84708af340ae5f35	model
+es	84816170deba4e4d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	85380083c9f585ea	model
 es	85640877e7906e1d	model
 es	85d6a147db23c8b4	model
@@ -2318,6 +2369,7 @@ es	937a7ea7b81c3e58	model
 es	93d7d87482293de1	model
 es	942750251d164e22	model
 es	94c9b775e0d2cb17	model
+es	9559fa704338ccca	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	95cdcca258972237	model
 es	95f65018a8c324d1	model
 es	966e1ab8b17d3fd4	model
@@ -2357,6 +2409,7 @@ es	a070de9544b7d7ae	model
 es	a0b8831fafc712a7	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 es	a1009f6fc296926a	model
 es	a1465b59695d5aaa	model
+es	a1e3a0cc43cc837b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	a228a01f5c1fad1d	model
 es	a2b826fe90234086	model
 es	a2f652de79d07fcd	model
@@ -2437,7 +2490,9 @@ es	b7384883f9bf536d	model
 es	b77aa161677e2434	model
 es	b89954bf59a6a015	model
 es	b8b63551b8c09031	model
+es	b8cb7857638585fe	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	b8eeb17fab4c6239	model
+es	b9269608be096b1f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	b95b6714d421ce76	model (verified in sysmanage)
 es	b98deaa000c11211	model
 es	b9c9f7d9b7b7ada6	model
@@ -2507,12 +2562,14 @@ es	cbf30c09cb299ac3	model
 es	cd015241de89d716	model
 es	cd032fc666383477	model
 es	cd597005ef94db45	model
+es	cd639d41c374dba3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	cd84368d34adb72f	model
 es	cd986886c9d4ce93	model
 es	cd9ed3b641d38234	model
 es	ce96bcebbef1f459	model
 es	ceef2ee571600d74	model
 es	cefb837d95491695	model
+es	cf450e3b8aab504a	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	d00f53f55b3ebd5b	model
 es	d070c63941496148	model
 es	d08ff38f48fe409a	model
@@ -2524,6 +2581,7 @@ es	d1446beb2c4be18d	model
 es	d1474ee666122118	model
 es	d14b1912a3206e2f	model
 es	d16dc92ec628d9b2	model
+es	d1bbc4ca3ea23f61	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	d1db66746b817927	model
 es	d1fb9e624902241e	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 es	d20bd461a5f3f027	model
@@ -2537,6 +2595,7 @@ es	d2e1b7a57f78ad14	model
 es	d323373d1ec6c3f3	model
 es	d32d273fabc881f8	model
 es	d3576b4f392f70c4	model
+es	d37e64963ed57a47	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	d3b1e6054eff70d4	model
 es	d3b82445028a74d1	model
 es	d3bf3b5045224638	model
@@ -2574,6 +2633,7 @@ es	ddc90d0cd62620da	model
 es	de140aa94718f06e	model
 es	dedbec0581c3db8c	model
 es	df3d5cc4b87739e2	model
+es	df6015643333b669	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 es	df6b6dd83201e008	model
 es	dfb8199f7888ddaf	model
 es	e07ab16b7f01fcda	model
@@ -2760,6 +2820,7 @@ fr	16293cb2e0f7427e	model
 fr	16338d15f9fab576	model
 fr	165e7277b81bec6d	model
 fr	173bcfc6c62dc230	model
+fr	177b2d184b403fe8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	1782481bb2483ea6	model
 fr	179d1116f4e031db	model
 fr	179f4e8f471ce9f4	model
@@ -2785,6 +2846,7 @@ fr	1c49e8a1e0e5a019	model
 fr	1c5a43492ec51864	model
 fr	1d48ea58328208d8	model
 fr	1d50235316b3a9a8	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+fr	1e1fe8677d48c6a7	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	1e422cab928f1b97	model
 fr	1e45ac4620d2146b	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 fr	1f24788eba449791	model
@@ -2870,7 +2932,9 @@ fr	34c15b9df39485dc	model
 fr	350d2b544bb4a213	model
 fr	351e2f60e33a32bb	model
 fr	35d46764f54d680b	model
+fr	3605800e7ed4ca79	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	3643efdaaf4b9f8d	model
+fr	36802100149764eb	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	36df99ef09772a65	model
 fr	3708ee1e0903af19	model
 fr	37ce7644527e7d6e	model
@@ -2888,6 +2952,7 @@ fr	3a232a651e2d2249	model
 fr	3a2788d82180ecaa	model
 fr	3a3b7c8b6d198a4e	model
 fr	3a8503c5e7751048	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
+fr	3a8b902b19559321	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	3ad0af434c7be496	model
 fr	3b2b6de9aff4f290	model
 fr	3b3210302d537d82	model
@@ -2902,6 +2967,7 @@ fr	3ca7f500862d5341	model
 fr	3cf3a233fbdbdb01	model
 fr	3d5b84425be4015b	model
 fr	3da3279515154aa6	model
+fr	3e494ef4ec8c8bef	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	3e8b6a2783c84205	model
 fr	3e9d3fc4f373451f	model
 fr	3f444744b66e17a9	model
@@ -2921,6 +2987,7 @@ fr	426f5f17c9f44571	model
 fr	42be90bf43e190bb	model
 fr	433aebcfe51052c9	model
 fr	4347cff237411504	model
+fr	43785419573d3579	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	43cdd85b80ac23a9	model
 fr	442cbb2e50499ccc	model
 fr	4508b5e9f67129f5	model
@@ -3022,6 +3089,7 @@ fr	5e0df70809e9d374	model
 fr	5e14bbd719d7e91d	model
 fr	5f0d35f03e836541	model
 fr	5f438ae3a8fcbef0	model
+fr	5f4b7d3ce6354adb	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	5ffa66ce9f71ec24	model
 fr	601f68fd77614b1c	model
 fr	60b23f3c5bcc40a2	model
@@ -3059,6 +3127,7 @@ fr	6850f8ef1e3926dd	model
 fr	6861b29c5a43605d	model
 fr	68c6975de49325bf	model
 fr	69703b218dc037df	model
+fr	69bc5bf2996cafb4	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	69cf7faa7b428d04	model
 fr	6a1a0e116571fb26	model
 fr	6a22cf176671cd77	model
@@ -3121,6 +3190,7 @@ fr	78e15b99a088fefd	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 fr	78e2d22334c0b14d	model
 fr	78ee2961dd8eaa02	model
 fr	79207ba38ccdeeb4	model
+fr	7951cec037610adf	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	7982b4640cf7bc83	model
 fr	79930dd62dd37a01	model
 fr	79f5c631e32d3389	model
@@ -3159,6 +3229,7 @@ fr	82af03354a3f2ebe	model
 fr	82d48945a09a3a32	model
 fr	832952c64f6c5fef	model
 fr	8372042a63d65cfd	model
+fr	84061459865cbcc0	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	84146dae36a26164	model
 fr	8420b5d3b4ed0d3f	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 fr	8424cbdc247f93c0	model
@@ -3173,6 +3244,7 @@ fr	85f1595de8b18bf6	model
 fr	85ffcd47b01f8538	model
 fr	862a6e885bb3806e	model
 fr	8646c73fa9814ff4	model
+fr	86d2f094c6db8a76	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	872f999984c82851	model
 fr	88175e033de34cc5	model
 fr	892de1c2fabb55e4	model
@@ -3188,6 +3260,7 @@ fr	8b4b1f20cb2d2c39	model
 fr	8b56dc1a96fe6e9e	model
 fr	8b9289d9e1514772	model
 fr	8bca0f17b06ffe2f	model
+fr	8bf6586b07b1be46	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	8cbe111cdb157e66	model
 fr	8cd340af0e9f65f6	model
 fr	8d49c11b858b047c	model
@@ -3221,6 +3294,7 @@ fr	95384edeaac19d04	model
 fr	95c4d0de4042a2bb	model
 fr	95ee3b751fc61ae6	model
 fr	96161e40987034f6	model
+fr	97601f45d1544fd4	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	97b326478e5c6b9e	model
 fr	98172264e7499728	model
 fr	9873bcd216e0b0ad	model
@@ -3287,6 +3361,7 @@ fr	a89ca6d68635e4ab	model
 fr	a8ce6a713694f308	model
 fr	a8e09323e508ed1a	model
 fr	a8e24e7fc4f2f008	model
+fr	a8eb8b3b3ec01e18	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	a96352a9f31c8544	model
 fr	a99610d47dce5128	model
 fr	a9c319493f6a5606	model
@@ -3362,6 +3437,7 @@ fr	bfa923e4929b1039	model
 fr	bfb27028850907b7	model
 fr	bfdb535cb2ad18c8	model
 fr	c043095806866759	model
+fr	c067f834d9046652	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	c0c4a9b1aeeead71	model
 fr	c0e1de56fb7c1654	model
 fr	c0e5c99eba9cd39a	model
@@ -3380,6 +3456,7 @@ fr	c36e806d124f33c1	model
 fr	c36ee7c84a9aadd8	model
 fr	c3f7e0401a61063b	model
 fr	c4490d656956ea8b	model
+fr	c4718c8b5cbe11ed	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	c4838c8968e5bb54	model
 fr	c4c6fc5673c85cb6	model
 fr	c5225f343069153f	model
@@ -3400,6 +3477,7 @@ fr	c8030ab211000a2e	model
 fr	c82305b15ed20697	model
 fr	c85a0f66497c4ae7	model
 fr	c8779454bbd2af31	model
+fr	c92c4823479d9a9f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	c94bbaffe7d5f56b	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 fr	c9c39c57799b09d0	model
 fr	ca12c4c7e6e81b2a	model
@@ -3542,6 +3620,7 @@ fr	efa11a7918f5df80	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 fr	f05313435321c296	model
 fr	f06232649c35aef0	model
 fr	f16294275bb798c0	model
+fr	f16696586221a9f7	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	f1b214dd0e0e600f	model
 fr	f1d7ad654e3150b6	model
 fr	f1fa0f576431653c	model
@@ -3564,6 +3643,7 @@ fr	f8a01c38a41a36d1	model
 fr	f900b6b86e111c2c	model
 fr	f974f74229fcf631	model
 fr	f9e3216d1b150f0e	model
+fr	f9ea39b5351c2747	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 fr	fa97d963a6430849	model
 fr	faa5f55c8fa9cfe7	model
 fr	faa62fa5241aa17d	model
@@ -3586,6 +3666,7 @@ fr	fec621f11eee6cc3	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 fr	ff5ecb9da7cca6d3	model
 fr	ffaed74738afe9f8	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	008f069cd2f85968	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+hi	00a896d85d800821	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	00fb0ba50db3343b	model
 hi	00fde857ce0da749	model
 hi	01475e616dad8195	model
@@ -3674,6 +3755,7 @@ hi	1885db1e1d72ebf9	model
 hi	18af26a11e20aa4f	model
 hi	18dde9578d40f678	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	194ee9b9f2024f7e	model
+hi	19827af491c9747d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	19b4ce5d1f9fb170	model
 hi	19cb70c0ab3e76de	model
 hi	1a1b43e518f55a95	model
@@ -3691,7 +3773,9 @@ hi	1d3f16defe21b86d	model
 hi	1d7dfea4e13a495c	model
 hi	1da043a8e6f4b57e	model
 hi	1dc30e1ea1b4d44f	model
+hi	1de5ce7ccacc4d57	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	1e773b57dea10e63	model
+hi	1ff4f34d317de6b5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	2009c0cd2757e7a0	model
 hi	202be99447fee238	model
 hi	203225ce4be9a15b	model
@@ -3733,6 +3817,7 @@ hi	28e93c04fdd574e9	model
 hi	28ffcf5752f6f998	model
 hi	29080a21b0b1bc68	model
 hi	2943d04d3c5bd28b	model
+hi	29ab681a86d79b9d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	29f5719bd9408975	model
 hi	2a8f1fd97844fdfe	model
 hi	2abc30b843e35c4f	model
@@ -3769,6 +3854,7 @@ hi	3570f8d33b26f35f	model
 hi	3625195b862686e0	model
 hi	36ef0134768555af	model
 hi	36f34a80ed7431ee	model
+hi	3754290da8603069	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	375f2564eeb88bd0	model
 hi	3775c3c11d0875f0	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	37f6542314859ffc	model
@@ -3959,6 +4045,7 @@ hi	6d55163fe1860617	model
 hi	6d5bc01549b78090	model
 hi	6d8df4d6b7024edb	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 hi	6d9a6732a16d09d4	model
+hi	6e52eb5eea92027c	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	6e7adc591871356f	model
 hi	6e7e6d56752fa123	model
 hi	6e8f53bb7dbc3974	human Hand-translated (kernel and package cleanup, 27.8)
@@ -3975,6 +4062,7 @@ hi	70bc33dbd2ed1f95	model
 hi	7126ea5d116367fe	model
 hi	713e4db127a5cc9d	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	7161f637d6f4e9c2	model
+hi	7179b114c4ef7116	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	717a256757423a5c	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	721644bb15724f7f	model
 hi	723a9b4527e55af6	model
@@ -4029,8 +4117,10 @@ hi	804c5a45c9f84ee4	model
 hi	8066be453dcdf085	model
 hi	807ef3c9202a4e8f	model
 hi	8086e184c1ae6761	model
+hi	80d3a4fe583380b3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	8147216fe8703891	model
 hi	81a87c02c6835043	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+hi	82116e3ce045f1e8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	822b404635ec8084	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 hi	824c5c16a9590263	model
 hi	8328b8fb58546785	model
@@ -4142,6 +4232,7 @@ hi	9e2762c3d90eea1c	model
 hi	9e5b791bddb3b91e	model
 hi	9ebd997086a2ea8b	model
 hi	9ec44720a029f641	model
+hi	9ec57816f89b8596	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	9f3c8f7f26d1cc32	model
 hi	9f938199d49967ca	model
 hi	a016d7979adf61e6	model
@@ -4153,6 +4244,7 @@ hi	a2caf04b4411f79f	model
 hi	a2cd8a833b684029	model
 hi	a2d1f7182734299c	model
 hi	a35002d8a8258ad6	model
+hi	a3e7e346a03093ad	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	a407ede4ede55a8d	model
 hi	a408ae7ac33829c9	model
 hi	a4175dfef5b00e67	model
@@ -4230,13 +4322,16 @@ hi	b69d5dc137af701a	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 hi	b6e30ac27b581086	model
 hi	b738c44072b10bc3	model
 hi	b75500e0b81ac0da	model
+hi	b76caef4c80af430	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	b789d71c3b9fc1e5	model
 hi	b798882f1e34fcbc	model
 hi	b92d7dfd97e4abe8	model
+hi	b92da377f7e48150	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	b961de050c502047	model
 hi	b972a504e0665f7c	model
 hi	b9a029129cd3043d	model
 hi	b9a7dfd772640080	model
+hi	b9fc671792418a02	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	ba231bf24b1132c4	model
 hi	ba6f7ea9fcbd7a50	model
 hi	ba9aa6ea619cd5aa	model
@@ -4339,6 +4434,7 @@ hi	d0ac009c287f457f	model
 hi	d0df8a7ffda00a2e	model
 hi	d0f0b55ed350ea8f	model
 hi	d15b1d161f673890	model
+hi	d17cde2a95879166	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	d18c0e2cb43da894	model
 hi	d18cf64e3e5bce5f	model
 hi	d19a690b2d20ff90	model
@@ -4355,6 +4451,7 @@ hi	d57eaab1b3c8244a	model
 hi	d5838b5bc07c50af	model
 hi	d5bec6833b414849	model
 hi	d5f44c9afa20542b	model
+hi	d6b0d399fdb9ae73	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	d729fbb7247c1570	model
 hi	d7397cba001ee668	model
 hi	d73b74f1863e08c2	model
@@ -4362,6 +4459,7 @@ hi	d7d2255d5c26fb74	model
 hi	d83696d5604a2f74	model
 hi	d899edaacdc24266	model
 hi	d9556d183eafce46	model
+hi	d984db4726276099	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	da72e9863f72f8e8	model
 hi	da7960f6aa9ec67e	model
 hi	da7eb28d4d61e27b	model
@@ -4393,6 +4491,7 @@ hi	e1b6ae4011d04bdd	model
 hi	e1ce45737248b2bd	model
 hi	e1dc63a791447bef	model
 hi	e200b41aedae078e	model
+hi	e220866fe7cf8021	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	e225ee653092497a	model
 hi	e253269576df52ab	model
 hi	e26a9c254773f2e7	model
@@ -4475,6 +4574,7 @@ hi	fd588cf41e501afb	human Hand-translated (post-quantum polling refusal), review
 hi	fd93b0fb177e5267	model
 hi	fd98e282342ad98f	model
 hi	fdacc25f1c1d8624	model
+hi	fe93c4e262e7e329	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 hi	fee1a26fb746ab52	model
 hi	ff2c95e7ea4d9b12	model
 hi	ff380c75b985e20a	model
@@ -4664,6 +4764,7 @@ it	30955a6847cbd99b	model
 it	3109b9e137574b16	model
 it	311c761ada5052b8	model
 it	31460d7565305368	model
+it	3150eb23d5c0100e	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	316545ec1d1f2093	model
 it	31ab812145ecf85d	model
 it	324427dceb8d6b9e	model
@@ -4671,11 +4772,14 @@ it	32485cbdebc86f3d	model
 it	325125b13820e064	model
 it	32d21e85962739f1	model
 it	330ad1ed053da0b7	model
+it	331f74252daffd96	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	334b5b90a73ff009	model
 it	3363be4e30d0e0f6	model
 it	3365d8f7b17780b5	model
 it	339c617a1eafcced	model
+it	33ca22ab8ca5256c	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	33d68cdc12ced4ab	model
+it	33dd66c5f0f9b501	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	340afc02a2e8662f	model
 it	3420211d93d9336a	model
 it	346c573946eb81ff	model
@@ -4684,6 +4788,7 @@ it	3503ab99a81ec24e	model
 it	352955636d38f7ab	model
 it	35aac5912deaa471	model
 it	3629e287de4e3de0	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+it	36fcb8f046f32ea6	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	36fe55d4ff49938f	model
 it	371bd50bd0717e6b	model
 it	37252914bea06c69	model
@@ -4701,6 +4806,7 @@ it	39ea9a184fc33227	model
 it	3a5911cadda90615	model
 it	3aa2a615d1dd044d	model
 it	3aaaf397cb0405e6	model
+it	3b304b2941a98167	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	3b4c4af243caa187	model
 it	3b636ed00279418b	model
 it	3b967cabc11f2c6a	model
@@ -4720,6 +4826,7 @@ it	3f286151fdff1e69	model
 it	3f2dd9ea4e290a3e	model
 it	3f33905b004e1af7	model
 it	3f95da77df13eca0	model
+it	3fd3ae7e2eeab8a7	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	3fdf68195e405c26	model
 it	400ed80ce109b025	model
 it	401eaf489daa3d10	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
@@ -4730,6 +4837,7 @@ it	4134206c1d815ca7	model
 it	41c3201329140cd8	model
 it	41c4103d8d392629	model
 it	41e3807c46a73181	model
+it	4202e1bb94a84fe8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	4267a8f3700d2857	model
 it	429d84a4d2e9cba7	model
 it	42a432de92aac21e	model (verified in sysmanage)
@@ -4741,6 +4849,7 @@ it	437703e6f11b1aab	model
 it	4378323c8c80b771	model
 it	43d990b29adee4ec	model
 it	4443cd1e8f1fcc34	model
+it	445fcd35651efcb3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	445fe91016326771	model
 it	449df9436c8fb6af	model
 it	44de3dc02cda57c8	model
@@ -4748,6 +4857,7 @@ it	4508b7fceaedd5ef	human Hand-translated (kernel and package cleanup, 27.8)
 it	45429e9c916913ca	model
 it	456488b2cb568744	model
 it	4632ec79fe574f95	model
+it	4655bb02f51c9d21	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	46631772e6241ff1	model
 it	468a824edad0532a	model
 it	46be3a499f07c185	model
@@ -4806,6 +4916,7 @@ it	53ca975dcbaaf4c2	model
 it	54095a477cc5421b	model
 it	5427ccb4629401ab	model
 it	542cf365c45c81b1	model
+it	544d0707acb9b325	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	545c37db285b6b34	model
 it	547f3fc5974e151b	model
 it	548dc0f095314d3c	model
@@ -4826,6 +4937,7 @@ it	58d8e5ad8697267d	model
 it	58fa5b9ea4829d52	model
 it	59190d9d2e262668	model
 it	5921872f7b49f3be	model
+it	595a45523dbb17db	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	599ddcdbdb91c4c2	model
 it	5a5b7503173601b1	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 it	5a98ccb85f8f8bc0	model
@@ -4878,6 +4990,7 @@ it	67c5da7646cc9fac	model
 it	67dbdee8a4554fc5	model
 it	682d75a357a6f0ba	model
 it	684b2ef97bba35f8	model
+it	68750d5a9262d5a6	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	687585528962f94b	model
 it	6885c05ea0bf0687	model
 it	68acd39dc6f6e0cb	model
@@ -4892,6 +5005,7 @@ it	6b96d789407ca3fa	model
 it	6ba939cd9abc84ba	model
 it	6bfefb67b35cacff	model
 it	6c148c68ef14cbb1	model
+it	6c207f876152a34c	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	6cbd1694ee06d3f9	model
 it	6cc9d0ed17118dd5	model
 it	6d24b5c6671c4338	model
@@ -5087,6 +5201,7 @@ it	a2da7f223b1493d9	model
 it	a2e0b05e65771afe	model
 it	a343789e055d7ce3	model
 it	a48a6561c2c4b92d	model
+it	a4de08b9c56c0061	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	a50783496c6c36d2	model
 it	a5102791278e51df	model
 it	a5483e7b1f38c398	model
@@ -5098,6 +5213,7 @@ it	a6ece287c9578466	model
 it	a6f82831ab01ccfd	model
 it	a6fe9cb2c1972ebb	model
 it	a70168ed5b599c3a	model
+it	a719b560310504fa	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	a7546de337b0d5f6	model
 it	a758a8d577245aca	model
 it	a7c3c31600833590	model
@@ -5106,6 +5222,7 @@ it	a878b7164e07e55b	model
 it	a8ad23c03a182e0d	model
 it	a91c937888063f59	model
 it	a9aa73a1473ced90	model
+it	a9fbd1456d61022c	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	aa0e6c48b85ee2f7	model
 it	aa48a93db66668a4	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 it	aa7a49197ee4d81b	model
@@ -5208,6 +5325,7 @@ it	cbfc6c99f7f3a03c	model
 it	cc6340f5219837da	model
 it	ccf1c22eb159727c	model
 it	cd2e8d540205e9eb	model
+it	cd45dcdb174873f7	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	cd48eebea2035910	model
 it	ceebffa05fdc1724	model
 it	cf4046037ce4f841	model
@@ -5306,6 +5424,7 @@ it	e9dfd791b7326c6b	model
 it	ea472f432bba01ca	model
 it	ea7fe4b94466e672	model
 it	ea818b2e95f0ee58	model
+it	eb4906fd751a9336	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	eb737c2d2077f2d4	model
 it	eb885ab2bb0ba171	model
 it	ebf10847918e22a3	model
@@ -5323,6 +5442,7 @@ it	f0bbcd12400dfbfb	model
 it	f0edac99c921a1c4	model
 it	f1b2b0b3ad20a60c	model
 it	f21f4c33d1685b4a	model
+it	f2b11ce7862973a1	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 it	f2bf4c83eedfe70c	model
 it	f2e3fc79accd7c19	model
 it	f35ba08314caa00e	model
@@ -5410,6 +5530,7 @@ ja	090ffbbc4e442849	model
 ja	095052dfe8e702a9	model
 ja	099c57d713054e76	model
 ja	09fb26563b915e66	model
+ja	0a480791426bc5b3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	0a616440f6087634	model
 ja	0aa98fc37273894a	model
 ja	0ad663756191fc9f	model
@@ -5452,6 +5573,7 @@ ja	15ebb365b0e23441	model
 ja	1600d2d56a9cb0f7	model
 ja	162d69f0d01c9483	model
 ja	162dfbbb01ccc928	model
+ja	16984c95d029dbbc	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	16c0376982d41690	model
 ja	16c0ae654b562ca9	model
 ja	1758a14a6bd2a4f8	model
@@ -5645,6 +5767,7 @@ ja	4cfff4fc5a8220aa	model
 ja	4d52cbf87b21ee94	model
 ja	4d70cf4940ab2934	model
 ja	4dacb330426ebf43	model
+ja	4df95784127a7925	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	4e8afc2847311dcb	model
 ja	4efaccc8c620d837	model
 ja	4f40dbd7aee0ea4d	model
@@ -5661,6 +5784,7 @@ ja	51db3ef81b0250b1	model
 ja	527c7c5a6a2f6b38	model
 ja	538397f4ba99e49f	model
 ja	538f28fe8e0499e9	model
+ja	539939d848a4d326	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	53f04189a5e05e59	model
 ja	54373aaf455dafd9	model
 ja	543cce3bc6a1ddca	model
@@ -5687,6 +5811,7 @@ ja	5977e38a85be6e59	model
 ja	599706a3ecef9950	model
 ja	59c8cd43ac5c3add	model
 ja	59d33be06a47a3d3	model
+ja	59d3a2d1807a538a	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	59eb1547aefebb1a	model
 ja	5a3321e48d1397c5	model
 ja	5ae5238dd75dbe6f	model
@@ -5719,6 +5844,7 @@ ja	608d9c5479ded4ce	model
 ja	60c83b20796d1e31	model
 ja	60cb945b54ba2eec	model
 ja	60e5011ba1188cda	model
+ja	61737e17226dee81	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	617b5a9e617909c5	model
 ja	61b54c05cf4ef999	model
 ja	61db234505e531f6	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -5780,6 +5906,8 @@ ja	6d9174316bd11232	model
 ja	6dd392f397aa6dcf	model
 ja	6de56f6b619d1581	model
 ja	6e0b3a40d1f8736a	model
+ja	6e1f4d55acf17601	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+ja	6eb656fd07525bd3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	6f23602198ca5698	model
 ja	6f9456dda33293ae	model
 ja	6fd1dc6bf8fa8fee	model
@@ -5856,6 +5984,7 @@ ja	810c775fb0c5774f	model
 ja	817c56b839d30381	model
 ja	81a4dc34e69ad220	model
 ja	81ee3627463e7261	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+ja	821756379b5e8cae	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	82700eab89960eb9	model
 ja	82cf63993713c490	model
 ja	82f01311fd39605d	model
@@ -5868,6 +5997,7 @@ ja	843e442c4789a359	model
 ja	84970396171ee974	model
 ja	84e65d90f3f38fee	model
 ja	85294a78cb163c14	model
+ja	85cb4814777d72eb	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	860ac417f8e895ce	model
 ja	869b74a11e3ce770	model
 ja	86de6f8129e4689d	model
@@ -5888,6 +6018,7 @@ ja	8a264507963a3ed5	model
 ja	8aac5b7af622eace	model
 ja	8b16fe38ed42257d	model
 ja	8b6eb4755aee14f9	model
+ja	8c6f52b23d1682e6	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	8ca4b91e12a1abb9	model
 ja	8cee961a02e9ab0c	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ja	8daf96ae1d9d7352	model
@@ -5930,6 +6061,7 @@ ja	9759bf0a9387eab4	model
 ja	97ae5f1f3f91b2f5	model
 ja	97b699e3b5a1f3d5	model
 ja	985344934eccdc8d	model
+ja	98af41cd1ea799bb	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	98d39d360a1a23c4	model
 ja	996c9bcf5aea9382	model
 ja	99a7c31db6fd4111	model
@@ -5971,6 +6103,7 @@ ja	a5f7c38ad4e93dd9	model
 ja	a743c1d7f5654e6b	model
 ja	a75f7dbbce5d135b	model
 ja	a79b12037520cb4b	model
+ja	a7d41aab39e18ebf	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	a8160550118f8334	model
 ja	a8432ed0c607f664	model
 ja	a874671a27c14faf	model
@@ -5980,6 +6113,7 @@ ja	a94c4d4e9402a863	model
 ja	aa586b992abd0440	model
 ja	ac730ae858b97d6f	model
 ja	acc16b3b087d1ac3	model
+ja	ad13b744cb158ffc	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	ad61098c17358d7c	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ja	ad95570b60be0d71	model
 ja	ade680ffcc0af868	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -5989,6 +6123,7 @@ ja	aeec8aef7714172a	model
 ja	af00c16e5e227ced	model
 ja	af0d0174c2f5cf11	model
 ja	af18d1dc7ce51924	model
+ja	af35cf0293525cd1	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	af96a2b5b58bd619	model
 ja	b042e0f8013b21e5	model
 ja	b09098302b0285ae	model
@@ -5997,6 +6132,7 @@ ja	b0f629d5eebfa6b3	model
 ja	b1d208ce2d7af3a1	model
 ja	b1d6a8981366a347	model
 ja	b1db8d109a7a0608	model
+ja	b23d4a68d4fec447	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	b25657c7c97e6798	model
 ja	b3113f69bc906d51	model
 ja	b347bdf49d8c2e31	model
@@ -6021,6 +6157,7 @@ ja	b836b84c859e0156	model
 ja	b916194a43ed0d79	model
 ja	b974c58e51db08a7	model
 ja	b9ca0303c4458001	model
+ja	ba21dfa8ffdac96a	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	ba59fc71b3b30608	model
 ja	ba9df2ae3aef40f4	model
 ja	bacb0b73bdf0030b	model
@@ -6047,6 +6184,7 @@ ja	c02d9e22800138e8	model
 ja	c039dcbd296c12a5	model
 ja	c09aa7bf329167f4	model
 ja	c0b294a6ac9a16a7	model
+ja	c0fa032d6b812891	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	c157d8ff970bc8d8	model
 ja	c1821c2ff8ec5e77	model
 ja	c184df227100053c	model
@@ -6087,6 +6225,7 @@ ja	ca1660d53e014ebb	model
 ja	ca40f86e787463b0	model
 ja	ca4cc19b556ad827	model
 ja	ca9996ae21577397	model
+ja	cb10ad91e04c6eca	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	cb2389554abb96f3	model
 ja	cb9a6c6ef0d17e58	model
 ja	cbd2aa0a05428d3e	model
@@ -6172,6 +6311,7 @@ ja	e422f0bd9a6ef2cb	model
 ja	e435aa1a5ede304a	model
 ja	e4891a8c0c669ef2	model
 ja	e52508616e7f73b5	model
+ja	e595d446249c9901	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ja	e5989512177e0ad1	model
 ja	e5bf9ed5eccd55fa	model
 ja	e5d03de2e3ad0d92	model
@@ -6390,6 +6530,8 @@ ko	2469dc127a156d1b	model
 ko	24999632b0083b3e	model
 ko	249f34b5ad776f3b	model
 ko	24dae5950a355310	model
+ko	24ef6f40d1dd50a5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+ko	25297c2ec43604ed	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	25627f77e585406d	model
 ko	25a5569e0d355238	model
 ko	25fc54f4df20533f	model
@@ -6397,6 +6539,7 @@ ko	260d063628d9c8ea	model
 ko	2643d0b0a09cdf9a	human Hand-translated (kernel and package cleanup, 27.8)
 ko	267ffe9bc02609b3	model
 ko	269bc4658333c632	model
+ko	26c427304edb60c1	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	26f343c44a0ce2d2	model
 ko	2730a6d6caeead57	model
 ko	27427e9867c735c2	model
@@ -6485,6 +6628,7 @@ ko	3ff1469608975a35	model
 ko	3ff4f53cf473a30b	model
 ko	40c1d2d67fe3297b	model
 ko	40dd5b14f763bbbc	model
+ko	4105d74a25b087b6	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	41208e85001a50c3	model
 ko	41abbf572c80878e	model
 ko	428b085eb0ba88d9	model
@@ -6503,6 +6647,7 @@ ko	45217f1c8eb8d95c	model
 ko	45227ce1a28ff091	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ko	45458e0d1b652fb6	model
 ko	45945e4a709ffffe	model
+ko	464a0ac2f3414776	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	46780c6e731bd643	model
 ko	46f9a78182c4f47d	model
 ko	470c0c3caf05f856	model
@@ -6581,6 +6726,7 @@ ko	5f3ec9b8c21d24d6	model
 ko	5f500541aa98356c	model
 ko	5f5bfe60ca37e0e0	model
 ko	602d969dcbac288a	model
+ko	6068b89aae7e5b94	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	60e6331d0b85378a	model
 ko	6109d972117e333e	model
 ko	615a658b01ad1d94	model
@@ -6603,6 +6749,7 @@ ko	665b0dc5cc2abdc4	model
 ko	66855a1a2c7f4bd6	model
 ko	66c7307db4628737	model
 ko	6783f0c70835db52	model
+ko	68424b532c351afd	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	684dc659e22bd8ec	model
 ko	687ff9c39432cac3	model
 ko	68d876f3bf3d3329	model
@@ -6619,6 +6766,7 @@ ko	6b28632fa1aa4707	model
 ko	6b5cb9853dbc6ebb	model
 ko	6b8d6a554542f3dd	model
 ko	6bbd0cdca72ba7d2	model
+ko	6c259d80817b5115	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	6c55dcc0b65839a7	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ko	6c7ef65024f54178	model
 ko	6d0360b91bdb09a8	model
@@ -6662,6 +6810,7 @@ ko	771b571955e71946	model
 ko	778bc5eb5dec4f68	model
 ko	779af195d54264bc	model
 ko	77ed0d6b9f67d179	model
+ko	785e7b79eff4c862	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	789fdc73bc4ef96b	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ko	78f87c9735a07c7c	model
 ko	792c43eb6303bd15	model
@@ -6741,6 +6890,7 @@ ko	8c8362486b57d4bd	model
 ko	8ce6bf77935963dc	model
 ko	8d4a22531e8ba1d3	model
 ko	8d5d42916917a699	model
+ko	8d968952bf7c9815	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	8d98124b88df9b43	human Hand-translated (clone to a virtual machine), reviewed
 ko	8e57dffbc7693994	model
 ko	8f21a1e0d13da00c	model
@@ -6761,6 +6911,7 @@ ko	94516a758a8851b7	model
 ko	947e32f7c8eeda70	model
 ko	94a249314bf1c92c	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ko	94c77ee59cfc640c	model
+ko	954e23481864feca	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	95b7a0852e7ef4f9	model
 ko	961d0c3e65b819d9	model
 ko	9624e663bdfada8d	model
@@ -6773,6 +6924,7 @@ ko	979456dff69db454	human Hand-translated (kernel and package cleanup, 27.8)
 ko	97d756826e06d21e	model
 ko	97e64597d5d421c1	model
 ko	98099dce665e97c6	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+ko	999de88dbda271d1	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	99c22bdfdab29244	model
 ko	99ee3c206929f6e2	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ko	99f436d82eeee8f6	model
@@ -6782,6 +6934,7 @@ ko	9a483c351292a0c8	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 ko	9a4d0caf74889696	human Hand-translated (kernel and package cleanup, 27.8)
 ko	9aad5506538e66e9	model
 ko	9b19d2f8a5471800	model
+ko	9bc743eb3ac5f15b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	9bc9743938ac051c	model
 ko	9bd12fc2cbe085f9	model
 ko	9c36932e531011ce	model
@@ -6839,6 +6992,7 @@ ko	a8c50608bcf16bf9	human hand-translated ROADMAP 25.10 agent mTLS string (writt
 ko	a9a62bed398d73fa	model
 ko	aa28fed4af60db3b	model
 ko	aa2ea3c4ba280c57	model
+ko	aa59707e048e7e7e	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	aa7f7a19cad45bba	model
 ko	ab14a4d9b7a01837	model
 ko	ab3d353cb7f55156	model
@@ -6859,6 +7013,7 @@ ko	ace4291661a9222a	model
 ko	ace8ea33ff6621b1	model
 ko	acfd09771c289ba1	model
 ko	ad05bd1eac4db8f3	model
+ko	ad79f4eb204e0d47	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	ae638e2969fba669	model
 ko	af30f47e324b339b	model
 ko	afabd7feb5bc983b	model
@@ -6874,6 +7029,7 @@ ko	b1d076d2f15c0a03	model
 ko	b1fc5e15cfc5402e	model
 ko	b201257665dd376a	model
 ko	b298445044f949f9	model
+ko	b29ace5cfc9e5640	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	b2b87e439d602d31	model
 ko	b2e87e466aa5d8bb	model
 ko	b2f218a4a4b7f0ff	model
@@ -6912,6 +7068,7 @@ ko	bae50d7d5cbafb45	model
 ko	bae5ee639cdc2c0b	model
 ko	bb6228dbd4cb4a3f	model
 ko	bba421daf385222e	model
+ko	bbde4a6a740f162d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	bbe9a3bf0e32b60d	model
 ko	bc28ceb77ae67654	model
 ko	bc44095cc9bd857a	model
@@ -7049,6 +7206,7 @@ ko	de7cea1316397a78	model
 ko	de84b5cce77b5b1a	model
 ko	deae91b62f42f9b7	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ko	df95afa7c5ef5cc6	model
+ko	dfac15710c7bfa5a	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	dfb9d38e13d1dac5	model
 ko	dff1716324173732	model
 ko	e00c66bb50c1e6c2	model
@@ -7099,6 +7257,7 @@ ko	ebf8edca5828d497	model
 ko	ec574bcad3fc386a	model
 ko	ec59ceb598a1704a	model
 ko	eca37a55a699ef58	model
+ko	ed59089a8dda8d3b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	edbcbd3d757eb41b	model
 ko	ee5a40f578ccaf44	model
 ko	ef3d66205b6aafa7	model
@@ -7108,6 +7267,7 @@ ko	efd992501bbdefa9	model
 ko	f01263d53464b1f2	model
 ko	f02b2f095f6fb454	model
 ko	f051d04559e9d01c	model
+ko	f08f3e590104a6b4	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	f0a9177d9bf5af7e	model
 ko	f0acff333ecf7b69	model
 ko	f127a67365b5f215	model
@@ -7177,12 +7337,14 @@ nl	016aec913e3e6772	model
 nl	017104074ad32da5	model
 nl	01f24ca10a63cd3f	model
 nl	0236b141787b98e9	model
+nl	023f3013515e75bb	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	027ee3d1721a01a9	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 nl	028a7cb1d51305af	model
 nl	03198a5bd83ea572	model
 nl	03bc0ebc4e0151b7	model
 nl	03bf8fe1591a9cc5	model
 nl	0469060075e2da28	model
+nl	04f99edbb453baa3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	051a4ec3178c78b3	model
 nl	056738d4b1cc818b	model
 nl	059343f3c050bfac	model
@@ -7192,6 +7354,7 @@ nl	05c1f7acb711d74e	model
 nl	05fd608fa4dfbd42	model
 nl	061123da68e1c784	model
 nl	067c5707373f0f8b	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
+nl	06f5e8008c5680e7	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	07197403bf48a0a4	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 nl	075138eb53cd8ad6	model
 nl	07948c8769ed5a1e	model
@@ -7328,6 +7491,7 @@ nl	305005f1216bd44c	model
 nl	305b7033ce4cd8bc	model
 nl	3070ec66027c5254	model
 nl	30b2760d36124a2a	model
+nl	30cbd6abe6a24743	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	319db954b62b1b5e	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 nl	31d762d1331bce91	human Hand-translated (kernel and package cleanup, 27.8)
 nl	32215ef4d88cdcc4	model
@@ -7375,6 +7539,7 @@ nl	3e13807d08dc066a	model
 nl	3e2cc4c40cefa0c4	model
 nl	3e30656ae1068a80	model
 nl	3e7f5e372f40c891	model
+nl	3ea0d7699f85f15f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	402a79cfac8e99a6	model
 nl	40a29cd8c353b39c	model
 nl	40d0b90f6526c5b5	model
@@ -7386,6 +7551,8 @@ nl	4237eeab006b77f6	model
 nl	42ca67f3c48191f3	model
 nl	431248429b734882	model
 nl	43301eea89bfb047	model
+nl	437c1de130ab3aa9	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+nl	43cf8b7a69d07ab6	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	43e4616c9d4027b5	model
 nl	43ed2157ea2789e2	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 nl	44868053314c70a5	model
@@ -7396,6 +7563,7 @@ nl	4674504afb29ba68	model
 nl	46829d98ce06305b	model
 nl	46b917ff378ec1e1	model
 nl	47d005da30681b62	model
+nl	48013b7ba89ac606	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	487092ba81ca686c	model
 nl	48c7f50f3c86ad5d	model
 nl	494129433b4672ee	model
@@ -7482,6 +7650,7 @@ nl	6060987eafbe4292	model
 nl	60ccf3cae4050618	model
 nl	613c40007e94c433	model
 nl	615608a2dffffea6	model
+nl	61b25fe8c71875b3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	61d7540f64e045d0	model
 nl	62056859b6108cd7	model
 nl	6205ad843f16670b	model
@@ -7658,6 +7827,7 @@ nl	8d2b2d84e1dc412f	model
 nl	8d373f09665fedea	model
 nl	8d3d10e0352ba11c	model
 nl	8d903badbd24c66b	model
+nl	8dd3ccd9e128c1cc	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	8ddd8cef26d91128	model
 nl	8def1b28ab527bd9	model
 nl	8e287cb1c0b74408	model
@@ -7739,6 +7909,7 @@ nl	a07af86c99d80bc6	model
 nl	a11e6a96e46feb59	model
 nl	a18741b6e3786365	model
 nl	a1f9bff470b41581	model
+nl	a20adb0c22407a30	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	a2211e19e46f39a4	model
 nl	a27ce7a96d63b4c1	model
 nl	a316ce7ae32bdc4d	model
@@ -7780,9 +7951,11 @@ nl	ad13954e41231ed6	model
 nl	ad177e5934655c23	model
 nl	ad76a3580e31c4f5	model
 nl	ad78f36168d7adc2	human Hand-translated (clone to a virtual machine), reviewed
+nl	ae38443f53f72f17	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	ae471ea66a26338a	model
 nl	ae83866dfe766856	model
 nl	aea2117efa658fd5	model
+nl	af911b4105b75699	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	afa98dad113480ca	model
 nl	aff353f7b2e2d809	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 nl	b006111b6ccd06d0	model
@@ -7802,6 +7975,7 @@ nl	b33abb38ab37d1d4	model
 nl	b366e78671cb42d7	model
 nl	b387fe70b9d4d4a1	model
 nl	b3e26ac0d97b6660	model
+nl	b48d72b4cdce0133	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	b62f2e2e70628c03	model
 nl	b6322686e9741369	model
 nl	b633903b402625ff	model
@@ -7834,6 +8008,7 @@ nl	befcc6bf39daa322	model
 nl	bf3aa98c0236f1b2	model
 nl	bf3b505670787d86	model
 nl	bf64741f0bd2db26	model
+nl	bf74e231a81e2a7e	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	bfa5dfe820e8ece7	model
 nl	bfbe6ee6becdf64b	model
 nl	bfc3663c0df76cd3	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -7849,6 +8024,7 @@ nl	c28b654e7ed76bb5	model
 nl	c29375e9bd68d152	model
 nl	c3482c21a1186837	model
 nl	c39ddb4b688601b4	model
+nl	c4032fac3f462957	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	c44ef5c017962ee2	model
 nl	c49778d7b0972f92	model
 nl	c4bff2e02482d523	model
@@ -7892,6 +8068,7 @@ nl	cfa4afea27f87ca5	model
 nl	cfa771cf97063966	model
 nl	d014a56ea52ea407	model
 nl	d0545b0c471ff995	model
+nl	d09b12ccf5c6577f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	d0a3067cfcca61b4	model
 nl	d0c934a3a82b2f46	model
 nl	d0e95271a1935c08	model
@@ -7947,6 +8124,7 @@ nl	de9fdaf62159a7a2	model
 nl	dec399d8dd5351f3	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 nl	dece7068b9031f70	model
 nl	dee2e00f7e085c06	model
+nl	dee2f14b94229f3d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	df54e92ba1fc631e	model
 nl	dfa09516784ece8f	model
 nl	dfbabd87879e9c7c	model
@@ -8020,6 +8198,7 @@ nl	f379e400015e768a	model
 nl	f385333a18a451df	model
 nl	f3b5574830242159	model
 nl	f3f881795d8ce7c4	model
+nl	f4087b9cd3fdc435	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	f42d06f66dd9ca65	model
 nl	f49acee5ccf60250	model
 nl	f4c564671f1ad656	model
@@ -8046,6 +8225,7 @@ nl	f79fd77877b24968	model
 nl	f9dfc25a7d2cb861	model
 nl	fa23f551c0153d10	model
 nl	fad3737ad90bf781	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+nl	fad9e70d0edf57b4	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 nl	fb075c73a7203177	model
 nl	fb820dd2e9a65314	model
 nl	fbe28b4852444da8	model
@@ -8070,6 +8250,7 @@ pt	0034a2c04b3ba7f4	model
 pt	00d32ab783c5c43e	model
 pt	0102d8bd7224556e	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 pt	01af7a4f1ea31cbe	model
+pt	02c6e7dfe1ac8de3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	02d033e337a19c27	model
 pt	03706039bea4d40c	model
 pt	038f0656be365ba4	model
@@ -8151,6 +8332,7 @@ pt	17fc81fae80cfc4f	model
 pt	185b223fb6f72141	human Hand-translated (kernel and package cleanup, 27.8)
 pt	18c06a80b4a562c0	model
 pt	18c84d8dcb8fde65	model
+pt	190a9a8bc19a704f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	1975b4c473102d93	model
 pt	19b5302d14014085	model
 pt	1a1ec2a373b4f0e1	model
@@ -8234,6 +8416,7 @@ pt	2e3be4ed9c99cc5f	model
 pt	2ea2d474228a169f	model
 pt	2edcf4c16f252740	model
 pt	2ef7b16498826bfb	model
+pt	2f5d57e26eab1721	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	2f7a6b30059d3596	model
 pt	2fdd839dd1a1116c	model
 pt	2ff6dc15cde3837a	model
@@ -8244,6 +8427,7 @@ pt	31125c424d93a2e6	model
 pt	3129954bf690b712	model
 pt	313159ed6e33ae7d	model
 pt	315bc546913506a1	model
+pt	3174fed77efebbbd	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	318304c46feb4fc2	model
 pt	318848930d81866a	model
 pt	321301ded51ac25a	model
@@ -8274,6 +8458,7 @@ pt	395458c1e9d89a1b	model
 pt	39868648c28e7d88	model
 pt	399260bd4463cefe	model
 pt	39c99950e851f8f2	model
+pt	3a539bbb0f7d3bea	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	3ac6e571eb127635	model
 pt	3b3961b2b52985af	model
 pt	3b5bce8821a1e1fd	model
@@ -8316,6 +8501,7 @@ pt	44c03f2f31a3cd78	model
 pt	459426482e04ff0f	model
 pt	45d824ee23b299d2	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 pt	45e628b2be0a8175	model
+pt	46651a110f5ccb59	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	467cf08b5a779899	model
 pt	46b988b0af504842	model
 pt	46d0f7f8e56d052a	model
@@ -8323,7 +8509,10 @@ pt	4797e975a9c3fe1b	model
 pt	484e4e3b160554a3	model
 pt	489a9b4168dda17b	model
 pt	48ee176673493704	model
+pt	498c32a0aac898bf	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	49903d7c4a9fdbbd	model
+pt	49ae760d1d17e6b6	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+pt	49c39982539fbac9	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	49d1711f25782329	model
 pt	4a3fe831c1eb08e1	model
 pt	4a6a617b352c275e	model
@@ -8353,6 +8542,7 @@ pt	4fbc66d3fcccae8a	model
 pt	4fcc9b8bd99fc2d8	model
 pt	4fd9542e3f33175b	model
 pt	506300af0ab119ec	model
+pt	50831179cf35d6d7	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	50851fa44ab7c23c	model
 pt	508fb29507ac9027	model
 pt	50ae67d69c838519	model
@@ -8370,6 +8560,7 @@ pt	5387bca15e47b06e	model
 pt	53921fc86835a2ad	model
 pt	53ecd7013c473de3	model
 pt	54a8abbcdfc86d82	model
+pt	55448d97ffce0afd	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	55b2a64971940cfe	model
 pt	561dc951202adbcd	model
 pt	566dade4aed90803	model
@@ -8438,6 +8629,7 @@ pt	65e5ad0872b94632	model
 pt	65f9e047ed3a7039	model
 pt	66e8d90887724da1	model
 pt	6707427090ee924f	model
+pt	670cfa9e600f2df4	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	674eb29652629fe6	model
 pt	6780f41ea6445465	model
 pt	67871e9007b83f7a	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -8453,6 +8645,7 @@ pt	6a1987b600a34cc2	model
 pt	6a56c07e96e27be2	model
 pt	6a7b84a2d2f337ab	model
 pt	6a97c098cb94eeb9	model
+pt	6aea06193f16846d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	6aea532bd961afe7	model
 pt	6af613d12ce1f44c	model
 pt	6b574f4d3719424f	model
@@ -8565,6 +8758,7 @@ pt	8b71903944357467	model
 pt	8b9fd3229049b021	model
 pt	8badd531cfc1fbfd	model
 pt	8c248b4ee2ef16ab	model
+pt	8c44a97ccfb6e000	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	8c4fd3626b755a24	model
 pt	8c88dfe82998895a	model
 pt	8ca1094f4dcd4973	model
@@ -8625,6 +8819,7 @@ pt	9cb0ce0defbf1c21	model
 pt	9ccc102c1fa84287	model
 pt	9d795fa9775cf9c0	model
 pt	9d8db9ed707510d9	model
+pt	9daff5775c72c359	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	9e08ca1a1d2a1473	model
 pt	9e51ce3538726bf0	model
 pt	9f78a6f82b1c4ca2	model
@@ -8696,6 +8891,7 @@ pt	b19516bd419b6503	model
 pt	b1bd75610de84dfa	model
 pt	b1df04de97ce8557	model
 pt	b39be9808501c262	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+pt	b410a883274122b2	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	b4ce0e09acb2dbe0	model
 pt	b4e16f3960df02ef	model
 pt	b600d2ba6f52e366	model
@@ -8779,6 +8975,7 @@ pt	cb0c8b780a8dd8c5	model
 pt	cb595a15246d1425	model
 pt	cb68042643e39f84	model
 pt	cb9340d05c0da819	model
+pt	cb986561bcfc5821	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	cbce2a21d42703a7	model
 pt	cc92955770f8771d	model
 pt	cca2d09bc2a7c497	model
@@ -8792,6 +8989,7 @@ pt	cec1fa6072e48607	model
 pt	cf48baa36e33b973	model
 pt	cf696b6b4c331193	model
 pt	cf729f11f66cb309	model
+pt	cfb6c11126b99df5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	cffea6a204f39fc1	model
 pt	d02861cac04afd05	model
 pt	d05ad3f9db777d81	model
@@ -8893,6 +9091,7 @@ pt	ecf398ca3ade22e4	model
 pt	ed1c0ca3041501cb	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 pt	ee288c40f5c4c808	model
 pt	eea1bab46b74753d	model
+pt	ef9cb6a15cd357bf	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	efc3765ff7f4b959	model
 pt	f0246cb6d8575406	model
 pt	f04705a533c068b5	model
@@ -8930,6 +9129,7 @@ pt	f7f7db6004bd2a6d	model
 pt	f83efb4d695a4120	model
 pt	f861ec32d2fb8cd7	model
 pt	f86625327b02468c	model
+pt	f8e7f3db0476a0a3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 pt	f90bb94fea86fc0c	model
 pt	f9a8a2f3e2b6ede1	model
 pt	f9b60d21e0fb44bc	model
@@ -8992,6 +9192,7 @@ ru	064741994d772233	model
 ru	06a972f134956952	model
 ru	06ad254efa9f30fc	model
 ru	06b4a6bb32c60d6c	model
+ru	06d3a2e442ad7b85	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	06d79b02ec5cc1a1	model
 ru	07046a0ee9d18ce2	model
 ru	0736d23eda06fef5	model
@@ -9055,6 +9256,7 @@ ru	17b49ca6088a1d70	model
 ru	17cc74daee35ebfd	model
 ru	180de85a8af06638	model
 ru	1819545afd2868f6	model
+ru	1823dd102ef4952d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	183edcc478315312	model
 ru	185b4088f4897f69	model
 ru	18a79f57ab1c970e	model
@@ -9070,6 +9272,7 @@ ru	1b7a1daecc45fbb6	model
 ru	1bd876ae9d46e09a	model
 ru	1c0a015f782d6213	model
 ru	1c1cfe9fa1072e47	model
+ru	1ca5c1c51cc55ee3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	1d0264ba9a2c573d	model
 ru	1d363b9c7a463b68	model
 ru	1da0faa3663f056a	model
@@ -9082,6 +9285,7 @@ ru	216b46102aaa41ee	model
 ru	219a2528436dd222	model
 ru	21f787b78c0d7353	model
 ru	2215635f7d01cf71	model
+ru	228176186e584cb5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	22d2d54478c8821f	model
 ru	22dc64508e8cbb14	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ru	232664baae055a3a	model
@@ -9095,6 +9299,7 @@ ru	246ff38d2efaea30	model
 ru	248ecf5a68c0affb	model
 ru	24915bf301ba8c32	model
 ru	24d94ac65e1c22ba	model
+ru	250ceb4f997ccffa	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	25216fa6c66fe7d4	model
 ru	2522af64410fd29c	model
 ru	2529ac6c873fdf83	model
@@ -9170,6 +9375,7 @@ ru	3e813377d9d1f614	model
 ru	3e99fa3e4098e7f1	model
 ru	3eb58950a4c6c557	model
 ru	3f0b3fbe2f6e11ca	model
+ru	3f1e694d486c9c9e	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	3fa09d6b61d68aba	model
 ru	4047f9f81b8885fa	model
 ru	40996bfe79853fee	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -9226,6 +9432,7 @@ ru	4cc87756fa97cbb5	model
 ru	4cd12e34b39c5c75	model
 ru	4d5024b89c4188e4	model
 ru	4da655b025721de3	model
+ru	4daa4bbff279c336	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	4df8394ff159ad77	model
 ru	4e0321918269d9b3	model
 ru	4e14e37e9fadc362	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -9237,6 +9444,7 @@ ru	504479ee1c9ceb80	model
 ru	50773cd640ea1103	model
 ru	50c6f14aef847348	model
 ru	50eb978388ba88bd	model
+ru	5107159faac83297	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	51221a52dbeb5a0a	model
 ru	51265c6e03368e44	model
 ru	5156bed82b74b52b	model
@@ -9312,6 +9520,7 @@ ru	6a4290f435b658a2	model
 ru	6a717fa2d04edb9b	model
 ru	6af1827891326691	model
 ru	6b494e71579e212c	model
+ru	6c5db3bf77610a83	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	6d075d5c4d99b770	model
 ru	6d37341475b30e99	model
 ru	6d69df3dd435534b	model
@@ -9326,6 +9535,7 @@ ru	6fa7dcf2ee0bd6b9	model
 ru	700157aad5deb6ea	model
 ru	70c09d4d1ebe50b8	model
 ru	70c7931d3cfaede4	model
+ru	70e437af17ede2df	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	70fb8395a21ea3d7	model
 ru	710ad94ca29ea397	model
 ru	710ff3c9803bb2ff	model
@@ -9379,6 +9589,7 @@ ru	7d199b1acc05a35b	model
 ru	7d2de44ce83205b8	model
 ru	7d3327e792b5d31c	model
 ru	7d3bfa23b9a1db9c	model
+ru	7d3e2978cdca87ef	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	7d4f3eb8ed701616	model
 ru	7da2be62508d8f10	model
 ru	7e214331af322d90	model
@@ -9403,6 +9614,7 @@ ru	822256a1bf65602d	model
 ru	8234a7d648d1bd4f	model
 ru	823b9ec63c49cff1	model
 ru	82c4cfc02ab92af7	model
+ru	82f71dfd820ced83	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	82f89d6c4df2e8e4	model
 ru	830d73db6df57ab1	model
 ru	8334e36ea018853c	model
@@ -9412,6 +9624,7 @@ ru	8498aa76c82e7d6f	model
 ru	84c44b494873b406	model
 ru	84d01c88dd1f7272	model
 ru	85684567b4fceca9	model
+ru	85ef1ce19eb281b0	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	86526d7e041df8b0	model
 ru	868189cdf377aab3	model
 ru	86954734ed9537ce	model
@@ -9459,6 +9672,7 @@ ru	937b476b524a279a	model
 ru	93902ac91f3323bb	model
 ru	93944182dfac9a02	model
 ru	93e12c5287fb4924	model
+ru	93e403a89392b37c	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	93f0ac1069418436	model
 ru	941dbcaedad6e240	model
 ru	94b6804a8d7a6e94	model
@@ -9497,10 +9711,12 @@ ru	9bd2d7f4ba8fa30b	model
 ru	9c1d5f8fb66c01c3	model
 ru	9cb6a9f06f64248b	model
 ru	9cbb1d94ec7447d3	model
+ru	9d138db32b3ee466	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	9d492f6c0d74f523	model
 ru	9dbb0bfb2913df18	model
 ru	9dc2055540428298	model
 ru	9e21d48c9ef5396f	model
+ru	9e22de060d5b6538	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	9e55963978011f62	model
 ru	9e691de0487345d8	model
 ru	9f32624570d2f8e0	model
@@ -9566,6 +9782,7 @@ ru	aedeaea7e4dd993e	model
 ru	af55919e5f1fb951	model
 ru	af9aa610045e1c18	model
 ru	afd9537c558331d3	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+ru	affa2255926f9493	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	b069003f91b6df44	model
 ru	b103a6b39831915d	model
 ru	b120277d90e151fc	model
@@ -9735,6 +9952,7 @@ ru	e06b3b39ba204a63	model
 ru	e0ee183fe56e04c4	model
 ru	e123a83e4b8c6fa9	model
 ru	e19b2227df8a5e64	model
+ru	e1a0ca6d77a93341	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	e1ba8beb8d5bd5fc	model
 ru	e1cf941bd000f38b	model
 ru	e20b5e7d120530bd	model
@@ -9789,6 +10007,7 @@ ru	eec584e061184b64	model
 ru	eedb33cdfcb8bdb7	model
 ru	eee5744ab38860b0	model
 ru	ef14a4fdc432851b	model
+ru	ef2f3a8a245b4fb9	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	ef87ada1539555e2	model
 ru	efa8a085b7106d7b	model
 ru	efd19c659129f6ff	model
@@ -9846,6 +10065,7 @@ ru	fc3f51f608e963e0	model
 ru	fca64675008ddd9a	model
 ru	fcbfa78a6e4200f4	model
 ru	fd1ef775c809337c	model
+ru	fd7e4c21fae039ac	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ru	fdeb3f8a10cbfad7	model
 ru	fe38fe30e7fb820e	model
 ru	fe48d23a35ccb7ec	model
@@ -9855,6 +10075,7 @@ ru	ffbda70ac219d11a	model
 ru	ffca794a4cebc753	model
 ru	ffd321ee705b08a1	model
 ru	fff637a6a3fe5f8b	model
+zh_CN	003420eb5bc347a5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	005296baf33db2c5	model
 zh_CN	00b45fcb0425781b	model
 zh_CN	00c91e4b62c2bd80	model
@@ -9868,6 +10089,7 @@ zh_CN	0436816c3bece185	model
 zh_CN	044bcaab94eac036	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 zh_CN	0466d25781f4be64	model
 zh_CN	04ff37a1cfb1eb0c	model
+zh_CN	0551ed433a2ea4b8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	055b147ba3af9384	model
 zh_CN	0585d904b9107e87	model
 zh_CN	05aca66804ea695c	model
@@ -9912,6 +10134,8 @@ zh_CN	0f8552129eb31b2b	model
 zh_CN	0f9cfae2eae8eb83	model
 zh_CN	0fbd32f54db1c915	model
 zh_CN	10087ea8c95ba933	model
+zh_CN	109126276a07c286	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+zh_CN	111e019d86120e6a	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	113df297d914413e	model
 zh_CN	116c5c84a8ffcf5c	model
 zh_CN	1261892b86b51d4f	model
@@ -9985,8 +10209,10 @@ zh_CN	24c927c0230ecfaa	model
 zh_CN	24f6b9b2565aa9a7	model
 zh_CN	252ab3c944616cf9	model
 zh_CN	2622f75c6c00bb75	model
+zh_CN	2629043dac1fc418	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	268e8b5e27f63c68	model
 zh_CN	268f81c075d83540	model
+zh_CN	26cfc614a4e86cc1	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	26e9855feb712361	model
 zh_CN	2701f963308bb930	model
 zh_CN	271ba285ce0d8a8d	model
@@ -10141,6 +10367,7 @@ zh_CN	489cb20260846aef	model
 zh_CN	48b7eb5b6c1df064	model
 zh_CN	4925942a0742e5be	model
 zh_CN	497a8702c2bbfbff	model
+zh_CN	49ce8654b005c3d5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	49d2f10184e86963	model
 zh_CN	4aad7c07710e0f11	model
 zh_CN	4b312426ad035d91	model
@@ -10198,6 +10425,7 @@ zh_CN	5edbc5c0eb78d33c	model
 zh_CN	5efa20337e67a852	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_CN	5fb92697172076cc	model
 zh_CN	60ad18a300b1edb6	model
+zh_CN	60be4c312b58a6ad	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	60e39af20ba668ea	model
 zh_CN	60fcd12e876b6ce6	model
 zh_CN	61121c343a2e296e	model
@@ -10247,6 +10475,7 @@ zh_CN	6d65902b3cc663f1	model
 zh_CN	6dda58c331df5167	model
 zh_CN	6e1326f6755d642d	model
 zh_CN	6ebc80d998865929	model
+zh_CN	6f1247601c6813f5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	6fb3eb31a122f64f	model
 zh_CN	6fdf06d55254c827	model
 zh_CN	709aaf57e2057934	model
@@ -10259,6 +10488,7 @@ zh_CN	73147baac63b850a	model
 zh_CN	735af7a522fee26d	model
 zh_CN	736541263611bc05	model
 zh_CN	73f581298e243ab1	model
+zh_CN	73f591cec1fab116	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	740c0b5d5db64fd9	model
 zh_CN	7431ac484e9a1db4	model
 zh_CN	747a33a62ecde62f	model
@@ -10290,6 +10520,7 @@ zh_CN	7b34288f7b0d95d6	model
 zh_CN	7ba216302871fe31	model
 zh_CN	7bb6cf41e54d0335	model
 zh_CN	7c22a71c0f9426ca	model
+zh_CN	7c76560f12240848	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	7c8b1a5d040b978a	model
 zh_CN	7c9b289182e9ed84	model
 zh_CN	7cd30a784250f358	model
@@ -10297,6 +10528,7 @@ zh_CN	7d00321b609573b9	model
 zh_CN	7d9503df900a9046	model
 zh_CN	7daf0e1f6648cf15	model
 zh_CN	7e91f306a31d9520	model
+zh_CN	7ee4a7b31f4f1a23	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	7f2bdadee81d0166	model
 zh_CN	7f6081aabccb5f62	model
 zh_CN	7fa7158227c71436	model
@@ -10419,6 +10651,7 @@ zh_CN	a2869693e1404d24	model
 zh_CN	a2b88b8452d9bc6a	model
 zh_CN	a2e70e9f93568867	model
 zh_CN	a3ca707e06952f29	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
+zh_CN	a43e34ed3a8d3fc5	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	a47be42087377ef9	model
 zh_CN	a4abf674c030b161	model
 zh_CN	a4b0e3e191e247b9	model
@@ -10462,6 +10695,7 @@ zh_CN	b0cd6bbd10fdcde0	model
 zh_CN	b100bd8a42589be6	model
 zh_CN	b12842c279740107	model
 zh_CN	b15db514c6b2f11f	human Hand-translated (kernel and package cleanup, 27.8)
+zh_CN	b1929984afba09fb	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	b1ac5de70d951b54	model
 zh_CN	b1d60bb6b99f3e61	model
 zh_CN	b1e33688509d3620	model
@@ -10505,6 +10739,7 @@ zh_CN	bc106cbeb6179e84	model
 zh_CN	bc18732c950fbf7c	model
 zh_CN	bc3471c28c6432d3	model
 zh_CN	bc6f7b87b1f357b4	model
+zh_CN	bd185b52096462ed	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	bd594243ae54358f	model
 zh_CN	bd94925076eacdbb	model
 zh_CN	bdb61e34c925b572	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -10533,7 +10768,9 @@ zh_CN	c3331efa63299679	model
 zh_CN	c39796a9afcace65	model
 zh_CN	c416f605e343ad9b	model
 zh_CN	c437b2b2aeb6525d	model
+zh_CN	c43b97c9761aaf81	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	c47c3599de10e7ae	model
+zh_CN	c49ea3a5a5e47da3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	c4cb7626fc49b099	model
 zh_CN	c5297faabdaf9af5	model
 zh_CN	c56aeea4437229ae	model
@@ -10567,6 +10804,7 @@ zh_CN	c9f455b0588e7f5a	model
 zh_CN	ca3cf379597582e5	model
 zh_CN	caccf3e69b74a142	model
 zh_CN	cb7068de80761fe6	model
+zh_CN	cb8b539214381ed8	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	cc06a1d42abbd217	model
 zh_CN	cc9917cd588628fc	model
 zh_CN	ccc96f584db76145	model
@@ -10613,6 +10851,7 @@ zh_CN	d8b88cc28568f777	model
 zh_CN	d8ce1e0a465c6855	model
 zh_CN	d9c889e108e5d3ca	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_CN	d9e7a7fa22a1a168	model
+zh_CN	da2e221968c387ef	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	db081723f55eb1c9	model
 zh_CN	db327fe853456698	model
 zh_CN	db91038b215f6b29	model
@@ -10698,6 +10937,7 @@ zh_CN	f1f2f2578db101b0	model
 zh_CN	f21382ca6c55579b	model
 zh_CN	f21c08f6a6271aea	model
 zh_CN	f2240da56738d1c3	model
+zh_CN	f22f0fda46034a74	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_CN	f29e24ab9519759f	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_CN	f2a2126453037194	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_CN	f43f697d45d4ba6d	model
@@ -10837,6 +11077,7 @@ zh_TW	178898a7a68f301e	model
 zh_TW	17b3c0b99bef9c55	model
 zh_TW	185c412ef3d45e1b	model
 zh_TW	18744d8c6101bea5	model
+zh_TW	18cb484792fe9269	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	18f62c3440de0671	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
 zh_TW	1909c16e6151dc38	model
 zh_TW	19647e65cd32ca52	model
@@ -10866,6 +11107,7 @@ zh_TW	2083522f559d75b8	model
 zh_TW	21e23d15df7c553c	model
 zh_TW	221a378c59891638	model
 zh_TW	224350c80de3461c	model
+zh_TW	228078ebfeab6798	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	233390ae9bf33c13	model
 zh_TW	238f6500429621b0	model
 zh_TW	23ae1d02b5c1cafa	model
@@ -10902,6 +11144,7 @@ zh_TW	29d0314411c25a06	model
 zh_TW	2a38b82ba9be6521	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_TW	2a9a0ad2c763094d	model
 zh_TW	2aa1e41488744f23	model
+zh_TW	2ab29ecfef6458d3	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	2abaea95622e2864	model
 zh_TW	2ac9b62338c39123	model
 zh_TW	2aec511b7fe37e5b	model
@@ -10909,14 +11152,17 @@ zh_TW	2b4dc535d8da3516	model
 zh_TW	2b7809a2c3d84a88	model
 zh_TW	2b7aaff4e1ad62b0	model
 zh_TW	2bd4001f341da665	model
+zh_TW	2bfd53df8796a47d	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	2cf174484ffd07b1	model
 zh_TW	2d206eb19ffe46f1	model
 zh_TW	2d4ba001ea08e1af	model
 zh_TW	2d934dee5aec3f72	model
 zh_TW	2dbc316abe205eac	model
+zh_TW	2dce4de1ae7a3c32	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	2dd829df2c5af74f	model
 zh_TW	2dda392aac05a6bc	model
 zh_TW	2df0d7cd75efb8fc	model
+zh_TW	2e0b38262cd2ed3f	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	2e25498f61a3d61b	model
 zh_TW	2e496bdd74e041b8	model
 zh_TW	2e922ded09a6a310	model
@@ -10942,15 +11188,18 @@ zh_TW	350b3e40e5c36254	model
 zh_TW	353630cdcc33c408	model
 zh_TW	354ee1f748b7fb00	model
 zh_TW	35a8c15519dd1895	model
+zh_TW	36b74fb0dc94250b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	37419ead3fa17e73	model
 zh_TW	37a81627670984d9	model
 zh_TW	37bd7a8d0abdcde8	model
 zh_TW	37e864c836049780	model
 zh_TW	3897b2fbf0ac6fb5	model
+zh_TW	38b6d3843d7eb157	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	38da71650d5de2db	model
 zh_TW	39072cc5cca90f49	model
 zh_TW	394d9d0068fa2fde	model
 zh_TW	39d74d677fb1203b	model
+zh_TW	39e24aa84bddfe11	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	3a4526c8d400c1b4	model
 zh_TW	3a528a1a643cf9fd	model
 zh_TW	3a803862a338a8dd	model
@@ -10961,6 +11210,7 @@ zh_TW	3a9e94bd5fda1f23	model
 zh_TW	3aa87902d9a25684	model
 zh_TW	3af86b858e22b7d7	model
 zh_TW	3b16a7f08ed6c12e	model
+zh_TW	3b4c73be96034f5c	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	3b91ac731c79bab4	model
 zh_TW	3b9a4bb78d505760	model
 zh_TW	3c35df9067d767b3	model
@@ -11000,6 +11250,7 @@ zh_TW	45dc53f5e6071fec	model
 zh_TW	4612a4708bf4b228	model
 zh_TW	463fdf2c8ea684f6	model
 zh_TW	4666f30d4b1e9815	model
+zh_TW	47266d13a24eb60b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	473ac7adcbaf46c3	model
 zh_TW	4748bebd9d2e9b71	model
 zh_TW	47a5eb09595d0e2d	model
@@ -11021,6 +11272,7 @@ zh_TW	4ad0a7cbcfe3b695	model
 zh_TW	4adc8ca7fd4b7581	model
 zh_TW	4b6245726e193713	model
 zh_TW	4bac5274f658617b	model
+zh_TW	4bb0a903b5398625	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	4c0fae9cd78946e8	model
 zh_TW	4c5d5a4afefd627c	model
 zh_TW	4c8fc87f1ef9ae25	model
@@ -11070,6 +11322,7 @@ zh_TW	5bb056a1a86d487e	model
 zh_TW	5bbb92b0caeb7cf9	model
 zh_TW	5c3a9cc7edd4645f	model
 zh_TW	5c4fb43a4ceff163	model
+zh_TW	5cb5836babe20b58	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	5cc6d4fbe6d31597	model
 zh_TW	5cdafba46049b2f7	model
 zh_TW	5d5c2938708870c6	model
@@ -11109,6 +11362,7 @@ zh_TW	656ace46a7c3d599	model
 zh_TW	66345dd82f0f98c6	model
 zh_TW	668d4524b2d59f88	model
 zh_TW	66b8e001a07b2300	model
+zh_TW	66ea5ffec6fce588	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	670926f77180bd8f	model
 zh_TW	675a60e7833edad4	model
 zh_TW	677079774c0e38d2	model
@@ -11133,6 +11387,7 @@ zh_TW	6aa7ccf97f088fa1	model
 zh_TW	6ae9f8aebfa3c78f	model
 zh_TW	6b14f2f89dd20786	model
 zh_TW	6b555b08fd3cd4a3	model
+zh_TW	6b7ca03f3392d370	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	6b7e02beb0c20b1b	model
 zh_TW	6bf14ffb46cf7a89	model
 zh_TW	6c116e3ac95edb20	model
@@ -11146,6 +11401,7 @@ zh_TW	6e01c369187cae1a	model
 zh_TW	6e25894b31e31b70	model
 zh_TW	6e75273a7c3ec939	model
 zh_TW	6ea46e8a2554bf3f	model
+zh_TW	6eb62221d40e0f78	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	6eb7969d0b295dbf	model
 zh_TW	6edf42595e23773d	model
 zh_TW	6eed03cc3d59db41	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
@@ -11162,6 +11418,7 @@ zh_TW	70ad62136b734b54	model
 zh_TW	70f0cf06667ed52c	model
 zh_TW	70f5cc774b3cd00f	model
 zh_TW	710a27efa20d2488	model
+zh_TW	71c62fed91f6498b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	71f0d4c75c503ec1	model
 zh_TW	726343d25052dfc4	model
 zh_TW	72e1ff9a24dbcd3f	model
@@ -11339,6 +11596,7 @@ zh_TW	a46272427a34399a	model
 zh_TW	a4983908f5046b60	model
 zh_TW	a4aabae3b1f1848e	model
 zh_TW	a518a6725e747d1b	model
+zh_TW	a5323bca4127b604	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	a5982efb467bab3f	model
 zh_TW	a5bdd5f18dc14dad	model
 zh_TW	a5d5cc1c6a3a0680	model
@@ -11352,6 +11610,7 @@ zh_TW	aa0dcd94126d56a7	model
 zh_TW	aa1b10a1ff9da007	model
 zh_TW	aa8e2d273c7a3604	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 zh_TW	aa95910874e34da6	model
+zh_TW	aad00f0bfbbf6f51	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	ab3c0be0ee09db2f	model
 zh_TW	ac10cbe597c811c9	model
 zh_TW	acc3730f2d41586d	model
@@ -11620,6 +11879,7 @@ zh_TW	f2c79d53f3294812	model
 zh_TW	f2f6d60b08c6dd4f	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 zh_TW	f342601640eadde0	model
 zh_TW	f36c943604d8c3b5	model
+zh_TW	f51378b56980520b	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 zh_TW	f5a265afa49f1c5f	model
 zh_TW	f635db4357496c74	model
 zh_TW	f6591784398d2ca4	model

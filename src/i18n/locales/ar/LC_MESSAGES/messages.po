@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 08:25-0500\n"
+"POT-Creation-Date: 2026-12-10 09:39-0500\n"
 "Language: ar\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -67,6 +67,16 @@ msgid "Message %s (type: %s) exceeded max retries, marked as failed"
 msgstr ""
 "الرسالة %s (النوع: %s) تجاوزت الحد الأقصى لإعادة المحاولة، تم تعليمها كفاشلة"
 
+#: src/security/agent_pq_key.py:68
+#, python-format
+msgid "Created this agent's post-quantum identity key at %s"
+msgstr "تم إنشاء مفتاح الهوية ما بعد الكمومي لهذا الوكيل في %s"
+
+#: src/security/agent_pq_key.py:80
+#, python-format
+msgid "Could not use this agent's post-quantum identity key: %s"
+msgstr "تعذر استخدام مفتاح الهوية ما بعد الكمومي لهذا الوكيل: %s"
+
 #: src/security/certificate_store.py:164
 #, python-brace-format
 msgid "⚠️  Cannot access {config_dir}, falling back to {fallback_dir}"
@@ -84,43 +94,43 @@ msgstr "تعذّر تحميل شهادة هذا المضيف ولن يتم تق�
 
 #: src/security/client_tls.py:114
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on "
-"this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on"
+" this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
 "قيمة server.tls_inspection هي true: لا يتم تثبيت شهادة TLS الخاصة بالخادم "
 "على هذا المضيف. يزيل خادم البروكسي الذي يفحص TLS أيضًا شهادة العميل الخاصة "
 "بهذا المضيف، لذا يجب أن يقبل الخادم هذا المضيف بدونها."
 
-#: src/security/pin_reset.py:35
+#: src/security/pin_reset.py:36
 msgid "Forget the server identity this agent has pinned."
 msgstr "نسيان هوية الخادم التي ثبّتها هذا الوكيل."
 
-#: src/security/pin_reset.py:40
+#: src/security/pin_reset.py:41
 msgid "also remove this host's certificate, its key and the CA"
 msgstr "إزالة شهادة هذا المضيف ومفتاحها وشهادة CA أيضًا"
 
-#: src/security/pin_reset.py:48
+#: src/security/pin_reset.py:49
 #, python-format
 msgid "Removed the server pins and this host's certificate from %s"
 msgstr "تمت إزالة تثبيتات الخادم وشهادة هذا المضيف من %s"
 
-#: src/security/pin_reset.py:52
+#: src/security/pin_reset.py:53
 #, python-format
 msgid "Removed the server pins: %s"
 msgstr "تمت إزالة تثبيتات الخادم: %s"
 
-#: src/security/pin_reset.py:54
+#: src/security/pin_reset.py:55
 #, python-format
 msgid "No server pins to remove: %s"
 msgstr "لا توجد تثبيتات للخادم لإزالتها: %s"
 
-#: src/security/pin_reset.py:56
+#: src/security/pin_reset.py:57
 #, python-format
 msgid "Could not remove the files: %s"
 msgstr "تعذّرت إزالة الملفات: %s"
 
-#: src/security/pin_reset.py:58
+#: src/security/pin_reset.py:59
 msgid "Restart the agent; it pins the server again on its next connection."
 msgstr "أعد تشغيل الوكيل؛ سيثبّت الخادم مجددًا عند الاتصال التالي."
 
@@ -136,7 +146,8 @@ msgstr "استجابة هوية الخادم غير مكتملة"
 #: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
 msgstr ""
-"لا يستطيع الخادم بعد الإفصاح عن هوية TLS الخاصة به؛ ستتم إعادة محاولة التثبيت"
+"لا يستطيع الخادم بعد الإفصاح عن هوية TLS الخاصة به؛ ستتم إعادة محاولة "
+"التثبيت"
 
 #: src/security/server_identity.py:139
 #, python-format
@@ -159,19 +170,19 @@ msgstr ""
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different "
-"certificate. If this server really was replaced, re-pin deliberately: delete "
-"%s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different"
+" certificate. If this server really was replaced, re-pin deliberately: "
+"delete %s or run the agent's reset command, then restart the agent."
 msgstr ""
 "تغيّرت شهادة TLS الخاصة بالخادم وتعذّر التحقق من هذا التغيير (%s). السبب "
-"المرجّح هو خادم بروكسي، أو خادم آخر، يقدّم شهادة مختلفة. إذا كان هذا الخادم قد "
-"استُبدل فعلًا، فأعد التثبيت عن قصد: احذف %s أو شغّل أمر إعادة التعيين الخاص "
-"بالوكيل، ثم أعد تشغيل الوكيل."
+"المرجّح هو خادم بروكسي، أو خادم آخر، يقدّم شهادة مختلفة. إذا كان هذا الخادم "
+"قد استُبدل فعلًا، فأعد التثبيت عن قصد: احذف %s أو شغّل أمر إعادة التعيين "
+"الخاص بالوكيل، ثم أعد تشغيل الوكيل."
 
 #: src/security/server_identity.py:185
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's "
-"identity and is now trusted"
+"The server's TLS certificate changed; the new one is signed by this server's"
+" identity and is now trusted"
 msgstr ""
 "تغيّرت شهادة TLS الخاصة بالخادم؛ الشهادة الجديدة موقّعة بهوية هذا الخادم "
 "وأصبحت موثوقة الآن"
@@ -192,8 +203,8 @@ msgid ""
 "SHA-256 %s). The connection was refused. The agent is checking whether the "
 "server has signed the new certificate."
 msgstr ""
-"قدّم الخادم شهادة TLS لم يثبّتها هذا الوكيل (SPKI SHA-256 %s). تم رفض الاتصال. "
-"يتحقق الوكيل مما إذا كان الخادم قد وقّع الشهادة الجديدة."
+"قدّم الخادم شهادة TLS لم يثبّتها هذا الوكيل (SPKI SHA-256 %s). تم رفض "
+"الاتصال. يتحقق الوكيل مما إذا كان الخادم قد وقّع الشهادة الجديدة."
 
 #: src/security/server_pinning.py:146 src/security/server_pinning.py:154
 msgid "The server identity statement has no valid expiry"
@@ -212,7 +223,8 @@ msgid "The server's identity certificate uses an unsupported key type"
 msgstr "تستخدم شهادة هوية الخادم نوع مفتاح غير مدعوم"
 
 #: src/security/server_pinning.py:213
-msgid "The server identity statement is not signed by its identity certificate"
+msgid ""
+"The server identity statement is not signed by its identity certificate"
 msgstr "بيان هوية الخادم غير موقّع بشهادة الهوية الخاصة به"
 
 #: src/security/server_pinning.py:225
@@ -236,13 +248,13 @@ msgid ""
 "The server identity statement has no post-quantum signature, but this agent "
 "pinned the server's post-quantum key"
 msgstr ""
-"لا يحتوي بيان هوية الخادم على توقيع ما بعد الكم، لكن هذا الوكيل ثبّت مفتاح ما "
-"بعد الكم للخادم"
+"لا يحتوي بيان هوية الخادم على توقيع ما بعد الكم، لكن هذا الوكيل ثبّت مفتاح "
+"ما بعد الكم للخادم"
 
 #: src/security/server_pinning.py:318
 msgid ""
-"The server identity statement is signed by a post-quantum key this agent has "
-"not pinned"
+"The server identity statement is signed by a post-quantum key this agent has"
+" not pinned"
 msgstr "بيان هوية الخادم موقّع بمفتاح ما بعد الكم لم يثبّته هذا الوكيل"
 
 #: src/security/server_pinning.py:329
@@ -284,8 +296,8 @@ msgstr "القفل لا يعمل على تخزين النسخ الاحتياطي
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
-"is empty: it was stopped, or the machine restarted, while it ran"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
+" is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
 "توقف restate (رمز الخروج %(code)s) قبل أن يكتب نتيجة، وسجله %(log)s فارغ: "
 "أُوقف، أو أُعيد تشغيل الجهاز، أثناء عمله"
@@ -378,8 +390,8 @@ msgid ""
 "on RHEL and Fedora)."
 msgstr ""
 "لا يوجد عميل NFS على هذا المضيف، لذا لا يمكنه تركيب تخزين النسخ الاحتياطي. "
-"انقر على \"تجهيز للنسخ الاحتياطي\"، أو ثبّته (nfs-common على Debian وUbuntu، "
-"وnfs-utils على RHEL وFedora)."
+"انقر على \"تجهيز للنسخ الاحتياطي\"، أو ثبّته (nfs-common على Debian وUbuntu،"
+" وnfs-utils على RHEL وFedora)."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:101
 #, python-format
@@ -412,8 +424,8 @@ msgstr "تعذّر إلغاء تركيب تخزين النسخ الاحتياط�
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the "
-"previous one."
+"An off-site copy holds the current repository only; it cannot be read as the"
+" previous one."
 msgstr ""
 "تحتفظ النسخة خارج الموقع بالمستودع الحالي فقط؛ ولا يمكن قراءتها على أنها "
 "المستودع السابق."
@@ -427,7 +439,8 @@ msgid ""
 "This restate cannot read an off-site copy through restate-proxy; upgrade "
 "restate."
 msgstr ""
-"لا يستطيع restate هذا قراءة نسخة خارج الموقع عبر restate-proxy؛ حدّث restate."
+"لا يستطيع restate هذا قراءة نسخة خارج الموقع عبر restate-proxy؛ حدّث "
+"restate."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
 #: src/sysmanage_agent/operations/backup_operations.py:621
@@ -437,15 +450,16 @@ msgstr "إصدار restate هذا لا يدعم: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run "
-"for it."
+"This backup policy has a copy job of its own, so an off-site copy cannot run"
+" for it."
 msgstr ""
 "لسياسة النسخ الاحتياطي هذه مهمة نسخ خاصة بها، لذلك لا يمكن تشغيل نسخة خارج "
 "الموقع لها."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade restate."
+"This restate cannot copy a snapshot to another storage host; upgrade "
+"restate."
 msgstr "لا يستطيع restate هذا نسخ لقطة إلى مضيف تخزين آخر؛ قم بترقية restate."
 
 #: src/sysmanage_agent/backup/retire_mixin.py:101
@@ -497,8 +511,8 @@ msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
 "Run the agent as root, or move the directory aside, then prepare again."
 msgstr ""
-"لا يستطيع الوكيل قراءة %(path)s، لذا لا يمكنه معرفة ما إذا كان يحتوي على نسخ "
-"احتياطية. شغّل الوكيل بصلاحيات root أو انقل الدليل إلى مكان آخر، ثم أعد "
+"لا يستطيع الوكيل قراءة %(path)s، لذا لا يمكنه معرفة ما إذا كان يحتوي على نسخ"
+" احتياطية. شغّل الوكيل بصلاحيات root أو انقل الدليل إلى مكان آخر، ثم أعد "
 "التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:205
@@ -509,10 +523,10 @@ msgid ""
 "prepare again, and copy its contents into the new dataset as root; or 2) "
 "remove it if those backups are no longer needed."
 msgstr ""
-"يحتوي %(path)s على ملفات بالفعل لكنه ليس مجموعة بيانات ZFS خاصة به، والتحضير "
-"لا ينقل النسخ الاحتياطية أبدًا. إما 1) أعد تسميته (مثلًا إلى %(path)s.old)، "
-"وأعد التحضير، وانسخ محتواه إلى مجموعة البيانات الجديدة بصلاحيات root؛ أو 2) "
-"احذفه إذا لم تعد هذه النسخ الاحتياطية مطلوبة."
+"يحتوي %(path)s على ملفات بالفعل لكنه ليس مجموعة بيانات ZFS خاصة به، والتحضير"
+" لا ينقل النسخ الاحتياطية أبدًا. إما 1) أعد تسميته (مثلًا إلى %(path)s.old)،"
+" وأعد التحضير، وانسخ محتواه إلى مجموعة البيانات الجديدة بصلاحيات root؛ أو 2)"
+" احذفه إذا لم تعد هذه النسخ الاحتياطية مطلوبة."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
@@ -541,8 +555,8 @@ msgid ""
 "cannot be limited to it. Wait for that host to report its network details, "
 "then prepare again."
 msgstr ""
-"لا يعرف الخادم بعد عنوان IP للمضيف المنسوخ احتياطيًا، لذا لا يمكن قصر تصديره "
-"عليه. انتظر حتى يبلّغ ذلك المضيف عن بيانات شبكته، ثم أعد التحضير."
+"لا يعرف الخادم بعد عنوان IP للمضيف المنسوخ احتياطيًا، لذا لا يمكن قصر تصديره"
+" عليه. انتظر حتى يبلّغ ذلك المضيف عن بيانات شبكته، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:304
 #, python-format
@@ -556,9 +570,9 @@ msgid ""
 "dataset would not land at the repository. Create a dataset mounted there "
 "(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
 msgstr ""
-"لا توجد مجموعة بيانات ZFS مركّبة عند مسار التخزين %(path)s، لذا لن تقع مجموعة "
-"بيانات فرعية في موضع المستودع. أنشئ مجموعة بيانات مركّبة هناك (zfs create -o "
-"mountpoint=%(path)s POOL/NAME)، ثم أعد التحضير."
+"لا توجد مجموعة بيانات ZFS مركّبة عند مسار التخزين %(path)s، لذا لن تقع "
+"مجموعة بيانات فرعية في موضع المستودع. أنشئ مجموعة بيانات مركّبة هناك (zfs "
+"create -o mountpoint=%(path)s POOL/NAME)، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:427
 #, python-format
@@ -613,8 +627,8 @@ msgstr ""
 
 #: src/sysmanage_agent/backup/transfer.py:160
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as "
-"a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as"
+" a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
 "لا يستطيع restate هذا استعادة لقطة مضيف آخر عبر restate-proxy كنسخة من هذا "
 "المضيف؛ قم بترقية restate إلى 3.5.0.2 أو أحدث."
@@ -630,8 +644,8 @@ msgid ""
 "Not safe to reboot: %s is only partly installed, so the host may not boot. "
 "Repair the package manager first."
 msgstr ""
-"إعادة التشغيل غير آمنة: %s مثبت جزئياً فقط، لذا قد لا يقلع المضيف. أصلح مدير "
-"الحزم أولاً."
+"إعادة التشغيل غير آمنة: %s مثبت جزئياً فقط، لذا قد لا يقلع المضيف. أصلح مدير"
+" الحزم أولاً."
 
 #: src/sysmanage_agent/collection/boot_safety.py:168
 #, python-format
@@ -689,7 +703,8 @@ msgstr "فشل في استعلام مخزن الشهادات Windows %s: %s"
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first %d"
+"Certificate bundle %s holds more than %d certificates; reporting the first "
+"%d"
 msgstr "حزمة الشهادات %s تحتوي على أكثر من %d شهادة؛ إعداد تقرير عن الأولى %d"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
@@ -1914,6 +1929,83 @@ msgstr "فشل في إرسال بيانات المضيفين التابعين"
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "خطأ في جمع/إرسال بيانات المضيفين التابعين: %s"
 
+#: src/sysmanage_agent/communication/command_guard.py:60
+msgid "it is not signed, and this agent requires signed commands"
+msgstr "إنها غير موقعة، وهذا الوكيل يشترط أوامر موقعة"
+
+#: src/sysmanage_agent/communication/command_guard.py:61
+msgid "its signature is not valid"
+msgstr "توقيعها غير صالح"
+
+#: src/sysmanage_agent/communication/command_guard.py:62
+msgid "it is signed by a key this agent does not know"
+msgstr "إنها موقعة بمفتاح لا يعرفه هذا الوكيل"
+
+#: src/sysmanage_agent/communication/command_guard.py:63
+msgid "its signature does not verify"
+msgstr "لا يمكن التحقق من توقيعها"
+
+#: src/sysmanage_agent/communication/command_guard.py:64
+msgid "it was signed for another host"
+msgstr "تم توقيعها لمضيف آخر"
+
+#: src/sysmanage_agent/communication/command_guard.py:65
+msgid "it has expired"
+msgstr "انتهت صلاحيتها"
+
+#: src/sysmanage_agent/communication/command_guard.py:66
+msgid "it is dated in the future (check this host's clock)"
+msgstr "تاريخها في المستقبل (تحقق من ساعة هذا المضيف)"
+
+#: src/sysmanage_agent/communication/command_guard.py:67
+msgid "it was already received once (a replay)"
+msgstr "تم استلامها من قبل (إعادة إرسال)"
+
+#: src/sysmanage_agent/communication/command_guard.py:69
+msgid ""
+"this agent requires signed commands but has no command keys from the server "
+"yet"
+msgstr ""
+"هذا الوكيل يشترط أوامر موقعة لكنه لم يتلق بعد مفاتيح الأوامر من الخادم"
+
+#: src/sysmanage_agent/communication/command_guard.py:72
+msgid "this agent's crypto library cannot check ML-DSA signatures"
+msgstr "مكتبة التشفير لدى هذا الوكيل لا تستطيع التحقق من تواقيع ML-DSA"
+
+#: src/sysmanage_agent/communication/command_guard.py:136
+#, python-format
+msgid "The command keys in %s are unusable: %s"
+msgstr "مفاتيح الأوامر في %s غير صالحة للاستخدام: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:151
+#, python-format
+msgid "Ignoring the server's command keys: %s"
+msgstr "يتم تجاهل مفاتيح الأوامر الخاصة بالخادم: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:181
+#, python-format
+msgid "Could not save the server's command keys: %s"
+msgstr "تعذر حفظ مفاتيح الأوامر الخاصة بالخادم: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:186
+msgid ""
+"Received the server's command-signing keys; from now on this agent obeys "
+"only commands signed with them"
+msgstr ""
+"تم استلام مفاتيح توقيع الأوامر من الخادم؛ من الآن فصاعدا لا ينفذ هذا الوكيل "
+"إلا الأوامر الموقعة بها"
+
+#: src/sysmanage_agent/communication/command_guard.py:272
+#, python-format
+msgid ""
+"Obeying a %s message that this agent cannot check: the server does not sign "
+"its messages yet, or this agent has no command keys from it.  Set "
+"security.require_signed_commands to refuse such messages."
+msgstr ""
+"يتم تنفيذ رسالة %s لا يستطيع هذا الوكيل التحقق منها: الخادم لا يوقع رسائله "
+"بعد، أو ليس لدى هذا الوكيل مفاتيح أوامر منه.  اضبط "
+"security.require_signed_commands لرفض هذه الرسائل."
+
 #: src/sysmanage_agent/communication/data_collector.py:80
 #, python-format
 msgid "Failed to send initial data updates: %s"
@@ -2276,8 +2368,8 @@ msgstr "خطأ في معالجة الرسالة المرسلة %s"
 
 #: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
-"must complete first."
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
+" must complete first."
 msgstr ""
 "لا يمكن استخدامallback HTTP: هذا الوكيل ليس لديه host_id مخزن. يجب إكمال "
 "التسجيل أولاً."
@@ -2289,8 +2381,8 @@ msgid ""
 "WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
 "Allow WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
-"استخدام التحقق عبر HTTP بدلاً من WebSocket: هذه الشبكة رفضت ترقية WebSocket. "
-"ستصل الأوامر مع تأخير يصل إلى بضع ثوانٍ. السماح بالترقيات إلى WebSocket %s "
+"استخدام التحقق عبر HTTP بدلاً من WebSocket: هذه الشبكة رفضت ترقية WebSocket."
+" ستصل الأوامر مع تأخير يصل إلى بضع ثوانٍ. السماح بالترقيات إلى WebSocket %s "
 "لاستعادة التوصيل الفوري."
 
 #: src/sysmanage_agent/communication/http_polling.py:294
@@ -2302,63 +2394,64 @@ msgstr "فشل التحقق (%s); سيتم إعادة المحاولة بعد %d
 msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr "إعادة اختبار ما إذا كان هذا الشبكة يسمح الآن باتصالات WebSocket"
 
-#: src/sysmanage_agent/communication/message_handler.py:248
+#: src/sysmanage_agent/communication/message_handler.py:249
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr "فشل في ترتيب الرسالة: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:286
+#: src/sysmanage_agent/communication/message_handler.py:287
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr "فشل في ترتيب إقرار الأمر للرسالة: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:294
+#: src/sysmanage_agent/communication/message_handler.py:295
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr "خطأ وضع إقرار الأمر لـ %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:333
+#: src/sysmanage_agent/communication/message_handler.py:334
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr "خطأ في الخادم [%s]: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:386
+#: src/sysmanage_agent/communication/message_handler.py:387
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr "لا يمكن تحليل توقيع الرسالة لفحص التقادم: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:439
-#: src/sysmanage_agent/communication/message_handler.py:810
-msgid "Host registration is pending approval. Will continue periodic attempts."
+#: src/sysmanage_agent/communication/message_handler.py:440
+#: src/sysmanage_agent/communication/message_handler.py:859
+msgid ""
+"Host registration is pending approval. Will continue periodic attempts."
 msgstr "تسجيل المضيف معلق انتظار الموافقة. سيتم مواصلة المحاولات الدورية."
 
-#: src/sysmanage_agent/communication/message_handler.py:450
+#: src/sysmanage_agent/communication/message_handler.py:451
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr "يبلغ الخادم عن نقص اسم المضيف في الرسالة. هذا خطأ."
 
-#: src/sysmanage_agent/communication/message_handler.py:453
+#: src/sysmanage_agent/communication/message_handler.py:454
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr "لفشل خادم تحميل الرسالة: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:474
+#: src/sysmanage_agent/communication/message_handler.py:475
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
 msgstr "رُفض تسجيل هذا المضيف؛ سيُسأل الخادم مرة أخرى بعد %d ثانية."
 
-#: src/sysmanage_agent/communication/message_handler.py:512
+#: src/sysmanage_agent/communication/message_handler.py:513
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
-"WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
+" WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
 "الخادم أبلغ عن حالة host_not_registered (الضربة %(n)d/%(limit)d) -- إعادة "
 "الاتصال WITHOUT إلغاء host_id حتى يتمكن الخادم من إعادة تحديد هذا العميل من "
 "مؤشر المستأجر الخاص به؛ سيتم التسجيل مجدداً فقط إذا استمرت هذه الحالة."
 
-#: src/sysmanage_agent/communication/message_handler.py:525
+#: src/sysmanage_agent/communication/message_handler.py:526
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
@@ -2367,37 +2460,37 @@ msgstr ""
 "استمرار حالة host_not_registered (%(n)d ضربات) -- التعامل مع هذا العميل على "
 "أنه غير موجود فعلياً؛ إزالة host_id المخزن وإعادة التسجيل."
 
-#: src/sysmanage_agent/communication/message_handler.py:536
+#: src/sysmanage_agent/communication/message_handler.py:537
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr "خطأ في إزالة المعرف المخزن للمضيف: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:592
+#: src/sysmanage_agent/communication/message_handler.py:593
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr "بث %s: فشل تحديث المخزون البرمجي: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:602
+#: src/sysmanage_agent/communication/message_handler.py:603
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr "بث %s: إجراء غير معروف '%s' -- تم تجاهله"
 
-#: src/sysmanage_agent/communication/message_handler.py:705
+#: src/sysmanage_agent/communication/message_handler.py:706
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr "JSON غير صالح تم استلامه: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:707
+#: src/sysmanage_agent/communication/message_handler.py:708
 #, python-format
 msgid "Error processing message: %s"
 msgstr "خطأ معالجة الرسالة: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:720
+#: src/sysmanage_agent/communication/message_handler.py:721
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: خطأ مستلم الرسالة: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:738
+#: src/sysmanage_agent/communication/message_handler.py:739
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
@@ -2405,21 +2498,36 @@ msgstr ""
 "مستقبل الرسائل: websocket تم إزالتها بواسطة انفصال متوازي؛ الخروج من دورة "
 "الاستقبال لاستئناف الاتصال"
 
-#: src/sysmanage_agent/communication/message_handler.py:773
+#: src/sysmanage_agent/communication/message_handler.py:781
 #, python-format
 msgid "Unknown message type: %s"
 msgstr "نوع الرسالة غير معروف: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:897
+#: src/sysmanage_agent/communication/message_handler.py:791
+#, python-format
+msgid "Ignored a %s message from the server: %s"
+msgstr "تم تجاهل رسالة %s من الخادم: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:797
+#, python-format
+msgid "Refused a %s message from the server: %s"
+msgstr "تم رفض رسالة %s من الخادم: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:819
+#, python-format
+msgid "Refused by the agent: %s"
+msgstr "رفضها الوكيل: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:946
 msgid "Heartbeat failed, connection may be lost"
 msgstr "تعذرheartbeat، قد يكون الاتصال ضائعا"
 
-#: src/sysmanage_agent/communication/message_handler.py:906
+#: src/sysmanage_agent/communication/message_handler.py:955
 #, python-format
 msgid "Message sender error: %s"
 msgstr "خطأ مرسل الرسالة: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:922
+#: src/sysmanage_agent/communication/message_handler.py:971
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr "خطأ في إغلاق معالج الرسائل: %s"
@@ -2556,14 +2664,14 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:266
 msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no "
-"ML-KEM / ML-DSA"
+"The post-quantum channel is required, and this agent's crypto library has no"
+" ML-KEM / ML-DSA"
 msgstr ""
 "قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا تحتوي على ML-KEM / "
 "ML-DSA"
 
 #: src/sysmanage_agent/communication/pq_link.py:272
-#: src/sysmanage_agent/communication/sealed_rest.py:120
+#: src/sysmanage_agent/communication/sealed_rest.py:122
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
 msgstr "تعذّرت قراءة المفتاح المثبّت لقناة ما بعد الكم (%s)؛ لن يتم الاتصال"
@@ -2586,8 +2694,8 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:333
 #: src/sysmanage_agent/communication/pq_link.py:364
-#: src/sysmanage_agent/communication/sealed_rest.py:127
-#: src/sysmanage_agent/communication/sealed_rest.py:158
+#: src/sysmanage_agent/communication/sealed_rest.py:129
+#: src/sysmanage_agent/communication/sealed_rest.py:165
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "تعذّر إنشاء قناة ما بعد الكم: %s"
@@ -2601,7 +2709,7 @@ msgstr ""
 "المفاتيح المثبّتة في الوكيل (python -m src.security.pin_reset) ثم أعد تشغيل "
 "الوكيل."
 
-#: src/sysmanage_agent/communication/sealed_rest.py:56
+#: src/sysmanage_agent/communication/sealed_rest.py:57
 msgid ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
@@ -2609,7 +2717,7 @@ msgstr ""
 "لن يتم الاستطلاع: قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا "
 "تحتوي على ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:62
+#: src/sysmanage_agent/communication/sealed_rest.py:63
 msgid ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
@@ -2617,15 +2725,15 @@ msgstr ""
 "لن يتم الاستطلاع: قناة ما بعد الكم مطلوبة، وهذا الخادم لا يستطيع ختم طلبات "
 "الاستطلاع (قم بترقية الخادم)"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:69
+#: src/sysmanage_agent/communication/sealed_rest.py:70
 msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto "
-"library has no ML-KEM / ML-DSA"
+"Not connecting: the post-quantum channel is required and this agent's crypto"
+" library has no ML-KEM / ML-DSA"
 msgstr ""
 "لن يتم الاتصال: قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا "
 "تحتوي على ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:75
+#: src/sysmanage_agent/communication/sealed_rest.py:76
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
@@ -2809,17 +2917,17 @@ msgstr "انتهت مهلة فحص حالة الخدمة %s: %s"
 msgid "Service status error for %s: %s"
 msgstr "خطأ في حالة الخدمة لـ %s: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:129
+#: src/sysmanage_agent/core/auth_helper.py:136
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "رفض الخادم المصادقة: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:130
+#: src/sysmanage_agent/core/auth_helper.py:137
 msgid "no connection token"
 msgstr "لا يوجد رمز اتصال"
 
-#: src/sysmanage_agent/core/auth_helper.py:146
-#: src/sysmanage_agent/core/auth_helper.py:148
+#: src/sysmanage_agent/core/auth_helper.py:153
+#: src/sysmanage_agent/core/auth_helper.py:155
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "فشل التحقق بالاعتماد على الحالة %s: %s"
@@ -2871,8 +2979,8 @@ msgid ""
 "server, security.enrollment_token; then restart the sysmanage-agent service."
 msgstr ""
 "حرّر %s: اضبط server.url على خادم SysManage الخاص بك، وفي حالة الخادم متعدد "
-"المستأجرين اضبط security.enrollment_token أيضًا؛ ثم أعد تشغيل خدمة sysmanage-"
-"agent."
+"المستأجرين اضبط security.enrollment_token أيضًا؛ ثم أعد تشغيل خدمة "
+"sysmanage-agent."
 
 #: src/sysmanage_agent/core/unconfigured.py:91
 #, python-format
@@ -2888,7 +2996,7 @@ msgid "Configuration found; restart the SysManage Agent service to apply it"
 msgstr "تم العثور على التكوين؛ أعد تشغيل خدمة SysManage Agent لتطبيقه"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/core/version.py:274
+#: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "لا يمكن تحديد إصدار الوكيل، سيتم استخدام 'غير محدد'"
 
@@ -2966,8 +3074,8 @@ msgstr "خطأ في جمع سجلات الأخطاء: %s"
 #: src/sysmanage_agent/operations/backup_operations.py:232
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr ""
-"لا يمكن لجهاز Mac إلا أن يكون مضيفًا منسوخًا احتياطيًا، وليس مضيف تخزين للنسخ "
-"الاحتياطية."
+"لا يمكن لجهاز Mac إلا أن يكون مضيفًا منسوخًا احتياطيًا، وليس مضيف تخزين "
+"للنسخ الاحتياطية."
 
 #: src/sysmanage_agent/operations/backup_operations.py:233
 msgid "This platform cannot take that backup role."
@@ -3687,13 +3795,13 @@ msgstr "Homebrew تم تثبيته بالفعل"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: /"
-"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
-"install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 msgstr ""
-"يتطلب تثبيت Homebrew تدخلاً يدوياً. يرجى التثبيت باستخدام: /bin/bash -c \"$"
-"(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/"
-"install.sh)\""
+"يتطلب تثبيت Homebrew تدخلاً يدوياً. يرجى التثبيت باستخدام: /bin/bash -c "
+"\"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -3938,7 +4046,8 @@ msgstr "يجب أن يكون حجم التبادل الذاكري عددًا ص�
 
 #: src/sysmanage_agent/operations/swap_file.py:80
 #, python-format
-msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid ""
+"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr ""
 "يجب أن يكون حجم التبادل عددًا صحيحًا من جيجابايت من %(low)d إلى %(high)d "
 "ميغابايت."
@@ -3972,7 +4081,8 @@ msgstr "على OpenBSD، يتم إضافة ملف تبادل الذاكرة فق
 
 #: src/sysmanage_agent/operations/swap_file.py:301
 msgid "This host is a container; its swap is the host machine's."
-msgstr "هذا المضيف هو حاوية؛ يتم استخدام ذاكرة التبادل الذاكري للمضيف الرئيسي."
+msgstr ""
+"هذا المضيف هو حاوية؛ يتم استخدام ذاكرة التبادل الذاكري للمضيف الرئيسي."
 
 #: src/sysmanage_agent/operations/system_control.py:65
 msgid "No command specified"
@@ -4181,8 +4291,8 @@ msgstr "فشل في إرسال تحديث نظام التشغيل بعد تغي�
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
-"update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
+" update again."
 msgstr ""
 "لا توجد مساحة كافية على القرص: يتوفر في %(path)s مساحة حرة قدرها %(free)s "
 "ويحتاج هذا التحديث إلى %(need)s على الأقل.  لم يتم تغيير أي شيء؛ حرّر بعض "
@@ -4467,8 +4577,8 @@ msgstr "خطأ أثناء الاستماع للإعلانات: %s"
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this "
-"host on the server."
+"The agent does not replace it on its own; an administrator should check this"
+" host on the server."
 msgstr ""
 "رفض الخادم شهادة هذا المضيف لأنها غير صالحة لهذا المضيف (%s). لا يستبدلها "
 "الوكيل من تلقاء نفسه؛ يجب على المسؤول فحص هذا المضيف على الخادم."
@@ -4507,8 +4617,8 @@ msgstr "أصدر الخادم شهادة لمفتاح مختلف"
 #: src/sysmanage_agent/registration/host_certificate.py:285
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset "
-"deliberately."
+"changed server TLS certificate will not be accepted until the pins are reset"
+" deliberately."
 msgstr ""
 "صدرت شهادة المضيف الجديدة عن جهة CA غير الجهة المثبّتة. لن تُقبل شهادة TLS "
 "متغيّرة للخادم حتى تتم إعادة تعيين التثبيتات عن قصد."
@@ -4526,12 +4636,13 @@ msgstr "لا توجد شهادة بعد: لم تتم الموافقة على ه�
 #: src/sysmanage_agent/registration/host_certificate.py:314
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive "
-"it (%s). Something between the agent and the server may be removing it; the "
-"agent keeps the certificate and asks again later."
+"The server says this host's certificate is still current but did not receive"
+" it (%s). Something between the agent and the server may be removing it; the"
+" agent keeps the certificate and asks again later."
 msgstr ""
-"يفيد الخادم بأن شهادة هذا المضيف لا تزال سارية لكنه لم يستلمها (%s). قد يكون "
-"هناك شيء بين الوكيل والخادم يزيلها؛ يحتفظ الوكيل بالشهادة ويعيد الطلب لاحقًا."
+"يفيد الخادم بأن شهادة هذا المضيف لا تزال سارية لكنه لم يستلمها (%s). قد يكون"
+" هناك شيء بين الوكيل والخادم يزيلها؛ يحتفظ الوكيل بالشهادة ويعيد الطلب "
+"لاحقًا."
 
 #: src/sysmanage_agent/registration/host_certificate.py:323
 #, python-format
@@ -4636,8 +4747,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "فشل في الحصول على بصمة الخادم: %s"
 
 #~ msgid "Certificate-based authentication requires manual host approval"
-#~ msgstr ""
-#~ "تطلب المصادقة القائمة على الشهادات الموافقة اليدوية للنظام المستضياف"
+#~ msgstr "تطلب المصادقة القائمة على الشهادات الموافقة اليدوية للنظام المستضياف"
 
 #~ msgid "Please approve this host in the SysManage web interface"
 #~ msgstr "من فضلك اعتمِ هذا المضيف في واجهة SysManage عبر الإنترنت"
@@ -4819,8 +4929,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "وجدت حزمة %s: %s v%s"
 
 #, python-format
-#~ msgid ""
-#~ "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "تجاوز الدور المتكرر: %s مع الخدمة %s (لدينا بالفعل حزمة %s)"
 
 #, python-format
@@ -4879,8 +4988,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ "Update detection completed: %d updates found (%d security, %d system, %d "
 #~ "application)"
 #~ msgstr ""
-#~ "اكتمل اكتشاف التحديثات: تم العثور على %d تحديث (%d أمان، %d نظام، %d "
-#~ "تطبيق)"
+#~ "اكتمل اكتشاف التحديثات: تم العثور على %d تحديث (%d أمان، %d نظام، %d تطبيق)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -5076,11 +5184,10 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "انتهت دفعة الحزم %s"
 
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates "
-#~ "may not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates may "
+#~ "not be accessible"
 #~ msgstr ""
-#~ "تشغيل جمع الشهادات في الوضع غير المتميز - قد لا يمكن الوصول إلى بعض "
-#~ "الشهادات"
+#~ "تشغيل جمع الشهادات في الوضع غير المتميز - قد لا يمكن الوصول إلى بعض الشهادات"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "جمع شهادات SSL من النظام"
@@ -5178,8 +5285,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "Recovered %d stuck messages on connection establishment"
 #~ msgstr "تم استرداد %d رسالة معلقة"
 
-#~ msgid ""
-#~ "Creating outbound queue processing task from on_connection_established"
+#~ msgid "Creating outbound queue processing task from on_connection_established"
 #~ msgstr "إنشاء مهمة معالجة طابور الصادر من on_connection_established"
 
 #, python-format
@@ -5189,8 +5295,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "Outbound queue processor already running, not starting another"
 #~ msgstr "مُعالِج طابور الصادر قائم بالفعل، لن يتم بدء آخر"
 
-#~ msgid ""
-#~ "Creating inbound queue processing task from on_connection_established"
+#~ msgid "Creating inbound queue processing task from on_connection_established"
 #~ msgstr "إنشاء مهمة معالجة طابور الوارد من on_connection_established"
 
 #, python-format
@@ -5506,8 +5611,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "جارٍ التحقق من حالة الخدمة: %s"
 
 #~ msgid "Updated OS information sent to server after Ubuntu Pro change"
-#~ msgstr ""
-#~ "تم إرسال معلومات نظام التشغيل المحدثة إلى الخادم بعد تغيير Ubuntu Pro"
+#~ msgstr "تم إرسال معلومات نظام التشغيل المحدثة إلى الخادم بعد تغيير Ubuntu Pro"
 
 #, python-format
 #~ msgid "Sending reboot status update: %s"
@@ -5689,10 +5793,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "تم استلام التسجيل ولكن الموافقة معلقة"
 
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come "
-#~ "separately"
-#~ msgstr ""
-#~ "نجاح التسجيل ولكن لم يتم تقديم host_id - قد تأتي الموافقة بشكل منفصل"
+#~ "Registration success but no host_id provided - approval may come separately"
+#~ msgstr "نجاح التسجيل ولكن لم يتم تقديم host_id - قد تأتي الموافقة بشكل منفصل"
 
 #, python-format
 #~ msgid "Received host approval notification: host_id=%s, status=%s"
@@ -5733,8 +5835,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ "Server reports host is not registered. Clearing stored host_id and "
 #~ "triggering re-registration..."
 #~ msgstr ""
-#~ "يبلغ الخادم أن المضيف غير مسجل. سيتم إزالة host_id المخزن وإعادة "
-#~ "التسجيل..."
+#~ "يبلغ الخادم أن المضيف غير مسجل. سيتم إزالة host_id المخزن وإعادة التسجيل..."
 
 #, python-format
 #~ msgid "Using database path from SYSMANAGE_DB_PATH: %s"
@@ -5840,11 +5941,11 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
-#~ "%s, licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
+#~ " licensed: %s)"
 #~ msgstr ""
-#~ "تم اكتشاف Microsoft Defender for Endpoint على macOS (الإصدار: %s، مفعّل: "
-#~ "%s، مرخّص: %s)"
+#~ "تم اكتشاف Microsoft Defender for Endpoint على macOS (الإصدار: %s، مفعّل: %s،"
+#~ " مرخّص: %s)"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -6154,8 +6255,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ "OpenBSD autoinstall in progress. The VM will automatically install and "
 #~ "reboot. This may take 10-15 minutes."
 #~ msgstr ""
-#~ "جارٍ التثبيت التلقائي لـ OpenBSD. سيتم تثبيت الجهاز الافتراضي وإعادة "
-#~ "تشغيله تلقائياً. قد يستغرق هذا 10-15 دقيقة."
+#~ "جارٍ التثبيت التلقائي لـ OpenBSD. سيتم تثبيت الجهاز الافتراضي وإعادة تشغيله "
+#~ "تلقائياً. قد يستغرق هذا 10-15 دقيقة."
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
 #~ msgstr "طلب HTTP للتثبيت التلقائي: %s من %s"

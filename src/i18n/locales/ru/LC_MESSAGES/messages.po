@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 08:25-0500\n"
+"POT-Creation-Date: 2026-12-10 09:39-0500\n"
 "Language: ru\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -69,6 +69,17 @@ msgstr ""
 "Сообщение %s (тип: %s) превысило максимальное количество попыток, отмечено "
 "как неудавшееся"
 
+#: src/security/agent_pq_key.py:68
+#, python-format
+msgid "Created this agent's post-quantum identity key at %s"
+msgstr "Создан постквантовый ключ идентичности этого агента: %s"
+
+#: src/security/agent_pq_key.py:80
+#, python-format
+msgid "Could not use this agent's post-quantum identity key: %s"
+msgstr ""
+"Не удалось использовать постквантовый ключ идентичности этого агента: %s"
+
 #: src/security/certificate_store.py:164
 #, python-brace-format
 msgid "⚠️  Cannot access {config_dir}, falling back to {fallback_dir}"
@@ -86,43 +97,43 @@ msgstr "Не удалось загрузить сертификат этого �
 
 #: src/security/client_tls.py:114
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on "
-"this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on"
+" this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
 "server.tls_inspection равно true: TLS-сертификат сервера на этом хосте не "
 "закрепляется. Прокси с инспекцией TLS также удаляет клиентский сертификат "
 "этого хоста, поэтому сервер должен принимать этот хост без него."
 
-#: src/security/pin_reset.py:35
+#: src/security/pin_reset.py:36
 msgid "Forget the server identity this agent has pinned."
 msgstr "Забыть идентификационные данные сервера, закреплённые этим агентом."
 
-#: src/security/pin_reset.py:40
+#: src/security/pin_reset.py:41
 msgid "also remove this host's certificate, its key and the CA"
 msgstr "также удалить сертификат этого хоста, его ключ и CA"
 
-#: src/security/pin_reset.py:48
+#: src/security/pin_reset.py:49
 #, python-format
 msgid "Removed the server pins and this host's certificate from %s"
 msgstr "Закрепления сервера и сертификат этого хоста удалены из %s"
 
-#: src/security/pin_reset.py:52
+#: src/security/pin_reset.py:53
 #, python-format
 msgid "Removed the server pins: %s"
 msgstr "Закрепления сервера удалены: %s"
 
-#: src/security/pin_reset.py:54
+#: src/security/pin_reset.py:55
 #, python-format
 msgid "No server pins to remove: %s"
 msgstr "Нет закреплений сервера для удаления: %s"
 
-#: src/security/pin_reset.py:56
+#: src/security/pin_reset.py:57
 #, python-format
 msgid "Could not remove the files: %s"
 msgstr "Не удалось удалить файлы: %s"
 
-#: src/security/pin_reset.py:58
+#: src/security/pin_reset.py:59
 msgid "Restart the agent; it pins the server again on its next connection."
 msgstr ""
 "Перезапустите агент; он снова закрепит сервер при следующем подключении."
@@ -139,21 +150,21 @@ msgstr "Ответ с идентификационными данными сер
 #: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
 msgstr ""
-"Сервер пока не может сообщить свои идентификационные данные TLS; закрепление "
-"будет повторено"
+"Сервер пока не может сообщить свои идентификационные данные TLS; закрепление"
+" будет повторено"
 
 #: src/security/server_identity.py:139
 #, python-format
 msgid "Could not pin this server's identity: %s. Pinning will be retried."
 msgstr ""
-"Не удалось закрепить идентификационные данные этого сервера: %s. Закрепление "
-"будет повторено."
+"Не удалось закрепить идентификационные данные этого сервера: %s. Закрепление"
+" будет повторено."
 
 #: src/security/server_identity.py:144
 msgid "Pinned this server's identity; its TLS certificate is now checked"
 msgstr ""
-"Идентификационные данные этого сервера закреплены; теперь его TLS-сертификат "
-"проверяется"
+"Идентификационные данные этого сервера закреплены; теперь его TLS-сертификат"
+" проверяется"
 
 #: src/security/server_identity.py:163
 msgid ""
@@ -161,27 +172,27 @@ msgid ""
 "identity right now; keeping the current pins and trying again later"
 msgstr ""
 "TLS-сертификат сервера изменился, но сервер сейчас не может сообщить свои "
-"идентификационные данные TLS; текущие закрепления сохраняются, попытка будет "
-"повторена позже"
+"идентификационные данные TLS; текущие закрепления сохраняются, попытка будет"
+" повторена позже"
 
 #: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different "
-"certificate. If this server really was replaced, re-pin deliberately: delete "
-"%s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different"
+" certificate. If this server really was replaced, re-pin deliberately: "
+"delete %s or run the agent's reset command, then restart the agent."
 msgstr ""
-"TLS-сертификат сервера изменился, и это изменение не удалось проверить (%s). "
-"Вероятная причина: прокси или другой сервер предъявляет другой сертификат. "
+"TLS-сертификат сервера изменился, и это изменение не удалось проверить (%s)."
+" Вероятная причина: прокси или другой сервер предъявляет другой сертификат. "
 "Если этот сервер действительно заменён, выполните повторное закрепление "
 "намеренно: удалите %s или запустите команду сброса агента, затем "
 "перезапустите агент."
 
 #: src/security/server_identity.py:185
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's "
-"identity and is now trusted"
+"The server's TLS certificate changed; the new one is signed by this server's"
+" identity and is now trusted"
 msgstr ""
 "TLS-сертификат сервера изменился; новый подписан идентификационными данными "
 "этого сервера и теперь считается доверенным"
@@ -227,7 +238,8 @@ msgstr ""
 "Идентификационный сертификат сервера использует неподдерживаемый тип ключа"
 
 #: src/security/server_pinning.py:213
-msgid "The server identity statement is not signed by its identity certificate"
+msgid ""
+"The server identity statement is not signed by its identity certificate"
 msgstr ""
 "Заявление об идентификационных данных сервера не подписано его "
 "идентификационным сертификатом"
@@ -256,8 +268,8 @@ msgstr ""
 
 #: src/security/server_pinning.py:318
 msgid ""
-"The server identity statement is signed by a post-quantum key this agent has "
-"not pinned"
+"The server identity statement is signed by a post-quantum key this agent has"
+" not pinned"
 msgstr ""
 "Заявление об идентификации сервера подписано постквантовым ключом, который "
 "этот агент не закреплял"
@@ -265,20 +277,22 @@ msgstr ""
 #: src/security/server_pinning.py:329
 msgid "The server identity statement's post-quantum signature does not verify"
 msgstr ""
-"Постквантовая подпись заявления об идентификации сервера не проходит проверку"
+"Постквантовая подпись заявления об идентификации сервера не проходит "
+"проверку"
 
 #: src/sysmanage_agent/backup/clone.py:110
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
 msgstr ""
-"Этот restate не может создать виртуальную машину из снимка; обновите restate "
-"до версии 3.5.0.2 или новее."
+"Этот restate не может создать виртуальную машину из снимка; обновите restate"
+" до версии 3.5.0.2 или новее."
 
 #: src/sysmanage_agent/backup/clone_mixin.py:181
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr ""
-"В листе сборки нет виртуальной машины, которую можно создать из этого снимка."
+"В листе сборки нет виртуальной машины, которую можно создать из этого "
+"снимка."
 
 #: src/sysmanage_agent/backup/clone_mixin.py:202
 msgid "restate wrote no installer seed for the clone."
@@ -288,7 +302,8 @@ msgstr "restate не записал начальные данные устано
 #, python-format
 msgid "The backup storage at %(where)s is nearly full (%(free)d MB free)."
 msgstr ""
-"Хранилище резервных копий в %(where)s почти заполнено (свободно %(free)d МБ)."
+"Хранилище резервных копий в %(where)s почти заполнено (свободно %(free)d "
+"МБ)."
 
 #: src/sysmanage_agent/backup/host_mount.py:173
 #, python-format
@@ -305,8 +320,8 @@ msgstr ""
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
-"is empty: it was stopped, or the machine restarted, while it ran"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
+" is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
 "restate остановился (код выхода %(code)s), не записав результат, и его "
 "журнал %(log)s пуст: его остановили или машину перезапустили во время работы"
@@ -440,8 +455,8 @@ msgstr "Не удалось отмонтировать хранилище рез
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the "
-"previous one."
+"An off-site copy holds the current repository only; it cannot be read as the"
+" previous one."
 msgstr ""
 "Внешняя копия содержит только текущий репозиторий; её нельзя прочитать как "
 "предыдущий."
@@ -467,15 +482,16 @@ msgstr "Эта версия restate не поддерживает: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run "
-"for it."
+"This backup policy has a copy job of its own, so an off-site copy cannot run"
+" for it."
 msgstr ""
-"У этой политики резервного копирования есть собственное задание копирования, "
-"поэтому внешнее копирование для неё запустить нельзя."
+"У этой политики резервного копирования есть собственное задание копирования,"
+" поэтому внешнее копирование для неё запустить нельзя."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade restate."
+"This restate cannot copy a snapshot to another storage host; upgrade "
+"restate."
 msgstr ""
 "Эта версия restate не может скопировать снимок на другой хост хранения; "
 "обновите restate."
@@ -529,8 +545,8 @@ msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
 "Run the agent as root, or move the directory aside, then prepare again."
 msgstr ""
-"Агент не может прочитать %(path)s и поэтому не может определить, есть ли там "
-"резервные копии. Запустите агент от root или переместите каталог в другое "
+"Агент не может прочитать %(path)s и поэтому не может определить, есть ли там"
+" резервные копии. Запустите агент от root или переместите каталог в другое "
 "место, затем повторите подготовку."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:205
@@ -543,9 +559,9 @@ msgid ""
 msgstr ""
 "%(path)s уже содержит файлы, но не является отдельным набором данных ZFS, а "
 "подготовка никогда не перемещает резервные копии. Либо 1) переименуйте его "
-"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое "
-"в новый набор данных от root; либо 2) удалите его, если эти резервные копии "
-"больше не нужны."
+"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое"
+" в новый набор данных от root; либо 2) удалите его, если эти резервные копии"
+" больше не нужны."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
@@ -557,9 +573,9 @@ msgid ""
 msgstr ""
 "%(path)s уже содержит файлы, но не является отдельным подтомом btrfs, а "
 "подготовка никогда не перемещает резервные копии. Либо 1) переименуйте его "
-"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое "
-"в новый подтом от root; либо 2) удалите его, если эти резервные копии больше "
-"не нужны."
+"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое"
+" в новый подтом от root; либо 2) удалите его, если эти резервные копии "
+"больше не нужны."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:239
 msgid ""
@@ -640,7 +656,8 @@ msgstr ""
 #: src/sysmanage_agent/backup/storage_retire.py:192
 #, python-format
 msgid "%s does not hold a restate repository; it was left alone."
-msgstr "%s не содержит репозитория для restate; он был оставлен без изменений."
+msgstr ""
+"%s не содержит репозитория для restate; он был оставлен без изменений."
 
 #: src/sysmanage_agent/backup/transfer.py:113
 msgid ""
@@ -652,8 +669,8 @@ msgstr ""
 
 #: src/sysmanage_agent/backup/transfer.py:160
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as "
-"a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as"
+" a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
 "Этот restate не может восстановить снимок другого хоста через restate-proxy "
 "как копию этого хоста; обновите restate до версии 3.5.0.2 или новее."
@@ -729,7 +746,8 @@ msgstr "Не удалось запросить хранилище сертифи
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first %d"
+"Certificate bundle %s holds more than %d certificates; reporting the first "
+"%d"
 msgstr ""
 "Бундл сертификатов %s содержит более %d сертификатов; отчитывается первый %d"
 
@@ -1558,8 +1576,8 @@ msgstr "Не удалось обновить OpenBSD"
 #: src/sysmanage_agent/collection/update_detection_bsd.py:231
 msgid "OpenBSD upgrade timed out after 30 minutes"
 msgstr ""
-"Обновление OpenBSD завершилось ошибкой из-за превышения времени ожидания (30 "
-"минут)"
+"Обновление OpenBSD завершилось ошибкой из-за превышения времени ожидания (30"
+" минут)"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:330
 msgid "FreeBSD upgrade failed"
@@ -1704,8 +1722,8 @@ msgid ""
 "This Mac needs a volume owner's password to install macOS updates. Install "
 "it from System Settings > General > Software Update on the Mac."
 msgstr ""
-"Этому Mac нужен пароль владельца тома, чтобы устанавливать обновления macOS. "
-"Установите обновление на самом Mac: Системные настройки > Основные > "
+"Этому Mac нужен пароль владельца тома, чтобы устанавливать обновления macOS."
+" Установите обновление на самом Mac: Системные настройки > Основные > "
 "Обновление ПО."
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
@@ -1967,6 +1985,86 @@ msgstr "Не удалось отправить данные дочерних х�
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "Ошибка сбора/отправки данных дочерних хостов: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:60
+msgid "it is not signed, and this agent requires signed commands"
+msgstr "оно не подписано, а этот агент требует подписанных команд"
+
+#: src/sysmanage_agent/communication/command_guard.py:61
+msgid "its signature is not valid"
+msgstr "его подпись недействительна"
+
+#: src/sysmanage_agent/communication/command_guard.py:62
+msgid "it is signed by a key this agent does not know"
+msgstr "оно подписано ключом, неизвестным этому агенту"
+
+#: src/sysmanage_agent/communication/command_guard.py:63
+msgid "its signature does not verify"
+msgstr "его подпись не проходит проверку"
+
+#: src/sysmanage_agent/communication/command_guard.py:64
+msgid "it was signed for another host"
+msgstr "оно подписано для другого узла"
+
+#: src/sysmanage_agent/communication/command_guard.py:65
+msgid "it has expired"
+msgstr "срок его действия истек"
+
+#: src/sysmanage_agent/communication/command_guard.py:66
+msgid "it is dated in the future (check this host's clock)"
+msgstr "оно датировано будущим (проверьте часы этого узла)"
+
+#: src/sysmanage_agent/communication/command_guard.py:67
+msgid "it was already received once (a replay)"
+msgstr "оно уже было получено (повтор)"
+
+#: src/sysmanage_agent/communication/command_guard.py:69
+msgid ""
+"this agent requires signed commands but has no command keys from the server "
+"yet"
+msgstr ""
+"этот агент требует подписанных команд, но еще не получил ключи команд от "
+"сервера"
+
+#: src/sysmanage_agent/communication/command_guard.py:72
+msgid "this agent's crypto library cannot check ML-DSA signatures"
+msgstr ""
+"криптографическая библиотека этого агента не может проверять подписи ML-DSA"
+
+#: src/sysmanage_agent/communication/command_guard.py:136
+#, python-format
+msgid "The command keys in %s are unusable: %s"
+msgstr "Ключи команд в %s непригодны: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:151
+#, python-format
+msgid "Ignoring the server's command keys: %s"
+msgstr "Ключи команд сервера игнорируются: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:181
+#, python-format
+msgid "Could not save the server's command keys: %s"
+msgstr "Не удалось сохранить ключи команд сервера: %s"
+
+#: src/sysmanage_agent/communication/command_guard.py:186
+msgid ""
+"Received the server's command-signing keys; from now on this agent obeys "
+"only commands signed with them"
+msgstr ""
+"Получены ключи подписи команд сервера; теперь этот агент выполняет только "
+"команды, подписанные ими"
+
+#: src/sysmanage_agent/communication/command_guard.py:272
+#, python-format
+msgid ""
+"Obeying a %s message that this agent cannot check: the server does not sign "
+"its messages yet, or this agent has no command keys from it.  Set "
+"security.require_signed_commands to refuse such messages."
+msgstr ""
+"Выполняется сообщение %s, которое этот агент не может проверить: сервер еще "
+"не подписывает свои сообщения, или у этого агента нет его ключей команд.  "
+"Установите security.require_signed_commands, чтобы отклонять такие "
+"сообщения."
 
 #: src/sysmanage_agent/communication/data_collector.py:80
 #, python-format
@@ -2336,8 +2434,8 @@ msgstr "Ошибка при обработке опрошенного сообщ
 
 #: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
-"must complete first."
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
+" must complete first."
 msgstr ""
 "Невозможно использовать HTTP-резервное соединение: у этого агента нет "
 "сохраненного host_id. Регистрация должна быть завершена сначала."
@@ -2364,68 +2462,69 @@ msgid "Re-testing whether this network now allows WebSocket connections"
 msgstr ""
 "Проверяется, позволяет ли эта сеть в настоящее время WebSocket-соединения"
 
-#: src/sysmanage_agent/communication/message_handler.py:248
+#: src/sysmanage_agent/communication/message_handler.py:249
 #, python-format
 msgid "Failed to queue message: %s"
 msgstr "Не удалось добавить сообщение: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:286
+#: src/sysmanage_agent/communication/message_handler.py:287
 #, python-format
 msgid "Failed to queue command acknowledgment for message: %s"
 msgstr "Не удалось добавить командное подтверждение для сообщения: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:294
+#: src/sysmanage_agent/communication/message_handler.py:295
 #, python-format
 msgid "Error queueing command acknowledgment for %s: %s"
 msgstr "Ошибка очереди подтверждения команды для %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:333
+#: src/sysmanage_agent/communication/message_handler.py:334
 #, python-format
 msgid "Server error [%s]: %s"
 msgstr "Ошибка сервера [%s]: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:386
+#: src/sysmanage_agent/communication/message_handler.py:387
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr ""
 "Не удалось распарсить метку времени сообщения для проверки устаревших "
 "данных: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:439
-#: src/sysmanage_agent/communication/message_handler.py:810
-msgid "Host registration is pending approval. Will continue periodic attempts."
+#: src/sysmanage_agent/communication/message_handler.py:440
+#: src/sysmanage_agent/communication/message_handler.py:859
+msgid ""
+"Host registration is pending approval. Will continue periodic attempts."
 msgstr ""
 "Регистрация узла ожидает одобрения. Будут продолжены периодические попытки."
 
-#: src/sysmanage_agent/communication/message_handler.py:450
+#: src/sysmanage_agent/communication/message_handler.py:451
 msgid "Server reports missing hostname in message. This is a bug."
 msgstr "Сервер сообщает о недостающем имени хоста в сообщении. Это ошибка."
 
-#: src/sysmanage_agent/communication/message_handler.py:453
+#: src/sysmanage_agent/communication/message_handler.py:454
 #, python-format
 msgid "Server failed to queue message: %s"
 msgstr "Сервер не смог добавить сообщение в очередь: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:474
+#: src/sysmanage_agent/communication/message_handler.py:475
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
 msgstr ""
 "Регистрация этого хоста отклонена; повторный запрос к серверу через %d с."
 
-#: src/sysmanage_agent/communication/message_handler.py:512
+#: src/sysmanage_agent/communication/message_handler.py:513
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
-"WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
+" WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
-"Сервер сообщил о ошибке host_not_registered (недействительно %(n)d/%(limit)d "
-"раза) -- переподключаюсь БЕЗ сброса host_id, чтобы сервер мог повторно "
+"Сервер сообщил о ошибке host_not_registered (недействительно %(n)d/%(limit)d"
+" раза) -- переподключаюсь БЕЗ сброса host_id, чтобы сервер мог повторно "
 "определить этот хост из индекса его арендатора; перезарегистрирую только "
 "если ошибка сохранится."
 
-#: src/sysmanage_agent/communication/message_handler.py:525
+#: src/sysmanage_agent/communication/message_handler.py:526
 #, python-format
 msgid ""
 "host_not_registered persisted (%(n)d strikes) -- treating this host as "
@@ -2435,37 +2534,37 @@ msgstr ""
 "действительно отсутствующим; сбрасываю сохранённый host_id и "
 "перезарегистрируюсь."
 
-#: src/sysmanage_agent/communication/message_handler.py:536
+#: src/sysmanage_agent/communication/message_handler.py:537
 #, python-format
 msgid "Error clearing stored host_id: %s"
 msgstr "Ошибка очистки сохраненного host_id: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:592
+#: src/sysmanage_agent/communication/message_handler.py:593
 #, python-format
 msgid "Broadcast %s: inventory refresh failed: %s"
 msgstr "Рассылка %s: обновление инвентаря не удалось: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:602
+#: src/sysmanage_agent/communication/message_handler.py:603
 #, python-format
 msgid "Broadcast %s: unknown action '%s' -- ignored"
 msgstr "Рассылка %s: неизвестное действие '%s' -- игнорируется"
 
-#: src/sysmanage_agent/communication/message_handler.py:705
+#: src/sysmanage_agent/communication/message_handler.py:706
 #, python-format
 msgid "Invalid JSON received: %s"
 msgstr "Получено недействительное JSON: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:707
+#: src/sysmanage_agent/communication/message_handler.py:708
 #, python-format
 msgid "Error processing message: %s"
 msgstr "Ошибка обработки сообщения: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:720
+#: src/sysmanage_agent/communication/message_handler.py:721
 #, python-format
 msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: Ошибка приемника сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:738
+#: src/sysmanage_agent/communication/message_handler.py:739
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
@@ -2473,21 +2572,36 @@ msgstr ""
 "Приемник сообщений: websocket очищен параллельным отключением; выход из "
 "цикла приема для возможности повторного подключения"
 
-#: src/sysmanage_agent/communication/message_handler.py:773
+#: src/sysmanage_agent/communication/message_handler.py:781
 #, python-format
 msgid "Unknown message type: %s"
 msgstr "Неизвестный тип сообщения: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:897
+#: src/sysmanage_agent/communication/message_handler.py:791
+#, python-format
+msgid "Ignored a %s message from the server: %s"
+msgstr "Сообщение %s от сервера проигнорировано: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:797
+#, python-format
+msgid "Refused a %s message from the server: %s"
+msgstr "Сообщение %s от сервера отклонено: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:819
+#, python-format
+msgid "Refused by the agent: %s"
+msgstr "Отклонено агентом: %s"
+
+#: src/sysmanage_agent/communication/message_handler.py:946
 msgid "Heartbeat failed, connection may be lost"
 msgstr "Сбой сердцебиения, возможно потеряно соединение"
 
-#: src/sysmanage_agent/communication/message_handler.py:906
+#: src/sysmanage_agent/communication/message_handler.py:955
 #, python-format
 msgid "Message sender error: %s"
 msgstr "Ошибка отправителя сообщений: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:922
+#: src/sysmanage_agent/communication/message_handler.py:971
 #, python-format
 msgid "Error closing message handler: %s"
 msgstr "Ошибка закрытия обработчика сообщений: %s"
@@ -2573,7 +2687,8 @@ msgstr "Не удалось создать задачу обработки эк�
 #: src/sysmanage_agent/communication/message_handler_queue.py:716
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
-msgstr "Не удалось создать задачу для обработки входящей очереди сообщений: %s"
+msgstr ""
+"Не удалось создать задачу для обработки входящей очереди сообщений: %s"
 
 #: src/sysmanage_agent/communication/message_handler_queue.py:807
 #, python-format
@@ -2603,8 +2718,8 @@ msgid ""
 "quantum agent channel); from now on this agent connects only to the holder "
 "of this key."
 msgstr ""
-"Постквантовый ключ этого сервера закреплён при первом использовании (SHA-256 "
-"%s). Сравните его с отпечатком на странице сервера «Настройки > Настройка» "
+"Постквантовый ключ этого сервера закреплён при первом использовании (SHA-256"
+" %s). Сравните его с отпечатком на странице сервера «Настройки > Настройка» "
 "(Постквантовый канал агента); отныне агент подключается только к владельцу "
 "этого ключа."
 
@@ -2632,14 +2747,14 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:266
 msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no "
-"ML-KEM / ML-DSA"
+"The post-quantum channel is required, and this agent's crypto library has no"
+" ML-KEM / ML-DSA"
 msgstr ""
 "Постквантовый канал необходим, но криптографическая библиотека агента не "
 "поддерживает ML-KEM / ML-DSA"
 
 #: src/sysmanage_agent/communication/pq_link.py:272
-#: src/sysmanage_agent/communication/sealed_rest.py:120
+#: src/sysmanage_agent/communication/sealed_rest.py:122
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
 msgstr ""
@@ -2651,8 +2766,8 @@ msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
 msgstr ""
-"Подключение не выполняется: постквантовый канал необходим, но этот сервер не "
-"может принимать токен подключения внутри канала (обновите сервер)"
+"Подключение не выполняется: постквантовый канал необходим, но этот сервер не"
+" может принимать токен подключения внутри канала (обновите сервер)"
 
 #: src/sysmanage_agent/communication/pq_link.py:321
 msgid ""
@@ -2664,8 +2779,8 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:333
 #: src/sysmanage_agent/communication/pq_link.py:364
-#: src/sysmanage_agent/communication/sealed_rest.py:127
-#: src/sysmanage_agent/communication/sealed_rest.py:158
+#: src/sysmanage_agent/communication/sealed_rest.py:129
+#: src/sysmanage_agent/communication/sealed_rest.py:165
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "Не удалось установить постквантовый канал: %s"
@@ -2679,7 +2794,7 @@ msgstr ""
 "сбросьте закрепления агента (python -m src.security.pin_reset) и "
 "перезапустите агент."
 
-#: src/sysmanage_agent/communication/sealed_rest.py:56
+#: src/sysmanage_agent/communication/sealed_rest.py:57
 msgid ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
@@ -2687,29 +2802,29 @@ msgstr ""
 "Опрос не выполняется: постквантовый канал необходим, но криптографическая "
 "библиотека этого агента не поддерживает ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:62
+#: src/sysmanage_agent/communication/sealed_rest.py:63
 msgid ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
 msgstr ""
-"Опрос не выполняется: постквантовый канал необходим, но этот сервер не может "
-"запечатывать запросы опроса (обновите сервер)"
+"Опрос не выполняется: постквантовый канал необходим, но этот сервер не может"
+" запечатывать запросы опроса (обновите сервер)"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:69
+#: src/sysmanage_agent/communication/sealed_rest.py:70
 msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto "
-"library has no ML-KEM / ML-DSA"
+"Not connecting: the post-quantum channel is required and this agent's crypto"
+" library has no ML-KEM / ML-DSA"
 msgstr ""
 "Подключение не выполняется: постквантовый канал необходим, но "
 "криптографическая библиотека этого агента не поддерживает ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:75
+#: src/sysmanage_agent/communication/sealed_rest.py:76
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
 msgstr ""
-"Подключение не выполняется: постквантовый канал необходим, но этот сервер не "
-"может запечатывать запросы (обновите сервер)"
+"Подключение не выполняется: постквантовый канал необходим, но этот сервер не"
+" может запечатывать запросы (обновите сервер)"
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2887,17 +3002,17 @@ msgstr "Тайм-аут получения состояния службы %s: %
 msgid "Service status error for %s: %s"
 msgstr "Ошибка состояния службы для %s: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:129
+#: src/sysmanage_agent/core/auth_helper.py:136
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "Сервер отказал в аутентификации: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:130
+#: src/sysmanage_agent/core/auth_helper.py:137
 msgid "no connection token"
 msgstr "нет токена подключения"
 
-#: src/sysmanage_agent/core/auth_helper.py:146
-#: src/sysmanage_agent/core/auth_helper.py:148
+#: src/sysmanage_agent/core/auth_helper.py:153
+#: src/sysmanage_agent/core/auth_helper.py:155
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "Авторизация не удалась с кодом состояния %s: %s"
@@ -2969,7 +3084,7 @@ msgstr ""
 "её"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/core/version.py:274
+#: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Не удалось определить версию агента, используется 'неизвестная'"
 
@@ -3264,7 +3379,8 @@ msgstr "Файлы не предоставлены"
 #: src/sysmanage_agent/operations/generic_deployment.py:540
 #, python-format
 msgid "Rolled back %s from backup %s after failed deployment"
-msgstr "Восстановление %s из резервной копии %s после неудачного развертывания"
+msgstr ""
+"Восстановление %s из резервной копии %s после неудачного развертывания"
 
 #: src/sysmanage_agent/operations/generic_deployment.py:547
 #, python-format
@@ -3770,13 +3886,13 @@ msgstr "Homebrew уже установлен"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: /"
-"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
-"install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 msgstr ""
-"Установка Homebrew требует ручного вмешательства. Установите с помощью: /bin/"
-"bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/"
-"HEAD/install.sh)\""
+"Установка Homebrew требует ручного вмешательства. Установите с помощью: "
+"/bin/bash -c \"$(curl -fsSL "
+"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -4021,9 +4137,11 @@ msgstr "Размер обмена должен быть целым числом 
 
 #: src/sysmanage_agent/operations/swap_file.py:80
 #, python-format
-msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid ""
+"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr ""
-"Размер обмена должен быть целым числом в диапазоне от %(low)d до %(high)d ГБ."
+"Размер обмена должен быть целым числом в диапазоне от %(low)d до %(high)d "
+"ГБ."
 
 #: src/sysmanage_agent/operations/swap_file.py:129
 #, python-format
@@ -4173,7 +4291,8 @@ msgstr "Агент уже находится на последней верси�
 #: src/sysmanage_agent/operations/system_control.py:536
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
-msgstr "Обновление агента до %s началось; агент перезапустится после установки"
+msgstr ""
+"Обновление агента до %s началось; агент перезапустится после установки"
 
 #: src/sysmanage_agent/operations/system_control.py:574
 #, python-format
@@ -4266,8 +4385,8 @@ msgstr "Ошибка отправки обновления ОС после из�
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
-"update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
+" update again."
 msgstr ""
 "Недостаточно места на диске: на %(path)s свободно %(free)s, а этому "
 "обновлению нужно не менее %(need)s.  Ничего не изменено; освободите место "
@@ -4358,7 +4477,8 @@ msgstr "Пользователь %s и группа по умолчанию ус
 #: src/sysmanage_agent/operations/user_account_operations.py:19
 #, python-format
 msgid "User %s deleted but default group deletion failed: %s"
-msgstr "Пользователь %s удалён, но удаление по умолчанию группы не удалось: %s"
+msgstr ""
+"Пользователь %s удалён, но удаление по умолчанию группы не удалось: %s"
 
 #: src/sysmanage_agent/operations/user_account_operations.py:49
 #: src/sysmanage_agent/operations/user_account_operations.py:135
@@ -4552,12 +4672,12 @@ msgstr "Ошибка при прослушивании объявлений: %s"
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this "
-"host on the server."
+"The agent does not replace it on its own; an administrator should check this"
+" host on the server."
 msgstr ""
 "Сервер отклонил сертификат этого хоста как недействительный для этого хоста "
-"(%s). Агент не заменяет его самостоятельно; администратору следует проверить "
-"этот хост на сервере."
+"(%s). Агент не заменяет его самостоятельно; администратору следует проверить"
+" этот хост на сервере."
 
 #: src/sysmanage_agent/registration/host_certificate.py:180
 #, python-format
@@ -4593,8 +4713,8 @@ msgstr "Сервер выпустил сертификат для другого
 #: src/sysmanage_agent/registration/host_certificate.py:285
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset "
-"deliberately."
+"changed server TLS certificate will not be accepted until the pins are reset"
+" deliberately."
 msgstr ""
 "Новый сертификат хоста выпущен не тем CA, который закреплён. Изменённый TLS-"
 "сертификат сервера не будет принят, пока закрепления не будут намеренно "
@@ -4613,9 +4733,9 @@ msgstr "Сертификата пока нет: этот хост не одоб�
 #: src/sysmanage_agent/registration/host_certificate.py:314
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive "
-"it (%s). Something between the agent and the server may be removing it; the "
-"agent keeps the certificate and asks again later."
+"The server says this host's certificate is still current but did not receive"
+" it (%s). Something between the agent and the server may be removing it; the"
+" agent keeps the certificate and asks again later."
 msgstr ""
 "Сервер сообщает, что сертификат этого хоста ещё действителен, но он его не "
 "получил (%s). Возможно, что-то между агентом и сервером удаляет его; агент "
@@ -4752,8 +4872,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
 #~ msgstr ""
-#~ "Рассылка %s: запрос на обновление инвентаря, но data_collector "
-#~ "отсутствует send_software_inventory_update"
+#~ "Рассылка %s: запрос на обновление инвентаря, но data_collector отсутствует "
+#~ "send_software_inventory_update"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -4782,8 +4902,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Message %s failed (attempt %d/%d), scheduled for retry in %d seconds"
 #~ msgstr ""
-#~ "Сообщение %s не удалось (попытка %d/%d), повтор запланирован через %d "
-#~ "секунд"
+#~ "Сообщение %s не удалось (попытка %d/%d), повтор запланирован через %d секунд"
 
 #, python-format
 #~ msgid "Cleaned up %d old messages"
@@ -4908,8 +5027,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Обнаружен пакет %s: %s v%s"
 
 #, python-format
-#~ msgid ""
-#~ "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "Пропуск повторяющейся роли: %s с сервисом %s (уже имеем пакет %s)"
 
 #, python-format
@@ -4969,8 +5087,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Update detection completed: %d updates found (%d security, %d system, %d "
 #~ "application)"
 #~ msgstr ""
-#~ "Обнаружение обновлений завершено: найдено %d обновлений (%d безопасности, "
-#~ "%d системных, %d приложений)"
+#~ "Обнаружение обновлений завершено: найдено %d обновлений (%d безопасности, %d"
+#~ " системных, %d приложений)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -5063,14 +5181,13 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid ".wslconfig not found, creating to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ ".wslconfig не найден, создание для предотвращения автоматического "
-#~ "выключения WSL в %s"
+#~ ".wslconfig не найден, создание для предотвращения автоматического выключения"
+#~ " WSL в %s"
 
 #, python-format
 #~ msgid "Updating .wslconfig to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ "Обновление .wslconfig для предотвращения автоматического отключения WSL в "
-#~ "%s"
+#~ "Обновление .wslconfig для предотвращения автоматического отключения WSL в %s"
 
 #~ msgid ".wslconfig saved successfully"
 #~ msgstr ".wslconfig успешно сохранен"
@@ -5096,8 +5213,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "WSL distribution %s no longer exists, stopping keep-alive"
 #~ msgstr ""
-#~ "Распределение WSL %s больше не существует, остановка поддержания "
-#~ "активности"
+#~ "Распределение WSL %s больше не существует, остановка поддержания активности"
 
 #~ msgid "Initial data updates sent successfully"
 #~ msgstr "Начальные обновления данных успешно отправлены"
@@ -5114,8 +5230,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Отправка начальных данных доступа пользователей..."
 
 #~ msgid "Sending initial software inventory data..."
-#~ msgstr ""
-#~ "Отправка начальных данных инвентаризации программного обеспечения..."
+#~ msgstr "Отправка начальных данных инвентаризации программного обеспечения..."
 
 # OS Version Update Messages
 #~ msgid "Sending initial update check..."
@@ -5134,8 +5249,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Found and sent %d certificates during initial collection"
-#~ msgstr ""
-#~ "Найдено и отправлено %d сертификатов во время первичной сборки данных"
+#~ msgstr "Найдено и отправлено %d сертификатов во время первичной сборки данных"
 
 #~ msgid "No certificates found during initial collection"
 #~ msgstr "В системе не найдено сертификатов"
@@ -5181,11 +5295,11 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Завершено выполнение пакета команд %s"
 
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates "
-#~ "may not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates may "
+#~ "not be accessible"
 #~ msgstr ""
-#~ "Сбор сертификатов в непривилегированном режиме - некоторые сертификаты "
-#~ "могут быть недоступны"
+#~ "Сбор сертификатов в непривилегированном режиме - некоторые сертификаты могут"
+#~ " быть недоступны"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "Сбор SSL-сертификатов с системы"
@@ -5217,8 +5331,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Ignoring stale error message [%s] from %s (registration at %s)"
 #~ msgstr ""
-#~ "Игнорирование устаревшего сообщения об ошибке [%s] от %s (регистрация в "
-#~ "%s)"
+#~ "Игнорирование устаревшего сообщения об ошибке [%s] от %s (регистрация в %s)"
 
 #~ msgid "Stored host_id cleared from database"
 #~ msgstr "Записи одобрения узла и связанные данные удалены из БД"
@@ -5285,8 +5398,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgid "Recovered %d stuck messages on connection establishment"
 #~ msgstr "Восстановлено %d зависших сообщений"
 
-#~ msgid ""
-#~ "Creating outbound queue processing task from on_connection_established"
+#~ msgid "Creating outbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Создание задачи обработки исходящей очереди из on_connection_established"
 
@@ -5297,8 +5409,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgid "Outbound queue processor already running, not starting another"
 #~ msgstr "Выходящий обработчик очереди уже запущен, не начинать новый"
 
-#~ msgid ""
-#~ "Creating inbound queue processing task from on_connection_established"
+#~ msgid "Creating inbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Создание задачи обработки входящей очереди из on_connection_established"
 
@@ -5342,8 +5453,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Queued script execution result for execution_id: %s"
-#~ msgstr ""
-#~ "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
+#~ msgstr "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
 
 #, python-format
 #~ msgid "Stored execution UUID %s for tracking"
@@ -5523,8 +5633,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Правила NAT уже настроены в before.rules"
 
 #~ msgid "UFW not installed; skipping LXD bridge firewall config"
-#~ msgstr ""
-#~ "UFW не установлен; пропускаем конфигурацию брандмауэра для моста LXD"
+#~ msgstr "UFW не установлен; пропускаем конфигурацию брандмауэра для моста LXD"
 
 #, python-format
 #~ msgid "Configuring UFW firewall for LXD bridge: %s"
@@ -5624,8 +5733,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Updated OS information sent to server after Ubuntu Pro change"
 #~ msgstr ""
-#~ "Обновленная информация об ОС отправлена на сервер после изменения Ubuntu "
-#~ "Pro"
+#~ "Обновленная информация об ОС отправлена на сервер после изменения Ubuntu Pro"
 
 #, python-format
 #~ msgid "Sending reboot status update: %s"
@@ -5637,8 +5745,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Received update request: package='%s', manager='%s', bundle_id='%s'"
-#~ msgstr ""
-#~ "Получен запрос обновления: package='%s', manager='%s', bundle_id='%s'"
+#~ msgstr "Получен запрос обновления: package='%s', manager='%s', bundle_id='%s'"
 
 #, python-format
 #~ msgid "Using detected package manager '%s' for %s"
@@ -5650,8 +5757,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Waiting for reconnection to send update results (attempt %d/%d)"
 #~ msgstr ""
-#~ "Ожидание переподключения для отправки результатов обновления (попытка %d/"
-#~ "%d)"
+#~ "Ожидание переподключения для отправки результатов обновления (попытка %d/%d)"
 
 #~ msgid "Rescanning for available updates after batch completion"
 #~ msgstr "Повторное сканирование доступных обновлений после завершения пакета"
@@ -5719,8 +5825,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Script execution enabled from config: %s"
-#~ msgstr ""
-#~ "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
+#~ msgstr "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
 
 #, python-format
 #~ msgid "Basic info script_execution_enabled: %s"
@@ -5788,8 +5893,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "No valid certificates found, checking host approval status..."
 #~ msgstr ""
-#~ "Не найдено действительных сертификатов, проверка статуса одобрения "
-#~ "хоста..."
+#~ "Не найдено действительных сертификатов, проверка статуса одобрения хоста..."
 
 #, python-format
 #~ msgid "Retrieved server fingerprint for validation: %s"
@@ -5806,18 +5910,16 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Запрошено одобрение узла для host_id: %s"
 
 #~ msgid "Registration confirmed, sending initial inventory data..."
-#~ msgstr ""
-#~ "Отправка начальных данных инвентаризации программного обеспечения..."
+#~ msgstr "Отправка начальных данных инвентаризации программного обеспечения..."
 
 #~ msgid "Registration received but approval pending"
 #~ msgstr "Регистрация получена, но ожидается одобрение"
 
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come "
-#~ "separately"
+#~ "Registration success but no host_id provided - approval may come separately"
 #~ msgstr ""
-#~ "Успешная регистрация, но не предоставлен ID хоста - одобрение может "
-#~ "прийти отдельно"
+#~ "Успешная регистрация, но не предоставлен ID хоста - одобрение может прийти "
+#~ "отдельно"
 
 #, python-format
 #~ msgid "Received host approval notification: host_id=%s, status=%s"
@@ -5829,8 +5931,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Queued system_info after approval to update backend connection"
 #~ msgstr ""
-#~ "Системная информация отправлена после одобрения для обновления соединения "
-#~ "с сервером"
+#~ "Системная информация отправлена после одобрения для обновления соединения с "
+#~ "сервером"
 
 #, python-format
 #~ msgid "Deleted %d old host approval record(s) before storing new approval"
@@ -5860,8 +5962,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Server reports host is not registered. Clearing stored host_id and "
 #~ "triggering re-registration..."
 #~ msgstr ""
-#~ "Сервер сообщает, что хост не зарегистрирован. Очищаю сохраненный host_id "
-#~ "и запускаю перерегистрацию..."
+#~ "Сервер сообщает, что хост не зарегистрирован. Очищаю сохраненный host_id и "
+#~ "запускаю перерегистрацию..."
 
 #, python-format
 #~ msgid "[BANNER] %s"
@@ -5972,11 +6074,11 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
-#~ "%s, licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
+#~ " licensed: %s)"
 #~ msgstr ""
-#~ "Обнаружен Microsoft Defender for Endpoint на macOS (версия: %s, включен: "
-#~ "%s, лицензирован: %s)"
+#~ "Обнаружен Microsoft Defender for Endpoint на macOS (версия: %s, включен: %s,"
+#~ " лицензирован: %s)"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -6065,8 +6167,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Chocolatey command result: returncode=%d, stdout='%s', stderr='%s'"
-#~ msgstr ""
-#~ "Результат команды Chocolatey: returncode=%d, stdout='%s', stderr='%s'"
+#~ msgstr "Результат команды Chocolatey: returncode=%d, stdout='%s', stderr='%s'"
 
 #, python-format
 #~ msgid "Windows Update command result: returncode=%d, output='%s'"
@@ -6225,8 +6326,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Обнаружение обновлений прошивки fwupd"
 
 #~ msgid "Could not refresh fwupd metadata (may need privileges)"
-#~ msgstr ""
-#~ "Не удалось обновить метаданные fwupd (могут потребоваться привилегии)"
+#~ msgstr "Не удалось обновить метаданные fwupd (могут потребоваться привилегии)"
 
 #~ msgid "No firmware updates available"
 #~ msgstr "Обновления прошивки недоступны"
@@ -6480,8 +6580,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid " - configuration saved to /etc/modprobe.d/kvm.conf for persistence"
 #~ msgstr ""
-#~ " - конфигурация сохранена в /etc/modprobe.d/kvm.conf для сохранения "
-#~ "настроек"
+#~ " - конфигурация сохранена в /etc/modprobe.d/kvm.conf для сохранения настроек"
 
 # FreeBSD KVM Support
 #~ msgid "Decompressing xz archive: %s"
@@ -6554,8 +6653,7 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Virtualization status update queued for sending to server"
 #~ msgstr ""
-#~ "Обновление статуса виртуализации добавлено в очередь для отправки на "
-#~ "сервер"
+#~ "Обновление статуса виртуализации добавлено в очередь для отправки на сервер"
 
 #~ msgid "qemu-img not found, will try to install: %s"
 #~ msgstr "qemu-img не найден, попытка установки: %s"

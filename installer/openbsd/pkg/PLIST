@@ -95,6 +95,7 @@ libexec/sysmanage-agent/src/i18n/locales/zh_TW/LC_MESSAGES/
 libexec/sysmanage-agent/src/i18n/locales/zh_TW/LC_MESSAGES/messages.po
 libexec/sysmanage-agent/src/security/
 libexec/sysmanage-agent/src/security/__init__.py
+libexec/sysmanage-agent/src/security/agent_pq_key.py
 libexec/sysmanage-agent/src/security/certificate_store.py
 libexec/sysmanage-agent/src/security/client_tls.py
 libexec/sysmanage-agent/src/security/pin_reset.py
@@ -103,6 +104,7 @@ libexec/sysmanage-agent/src/security/pq_native.py
 libexec/sysmanage-agent/src/security/pq_poll.py
 libexec/sysmanage-agent/src/security/server_identity.py
 libexec/sysmanage-agent/src/security/server_pinning.py
+libexec/sysmanage-agent/src/security/signed_command.py
 libexec/sysmanage-agent/src/security/pqnative/
 libexec/sysmanage-agent/src/security/pqnative/_pqnative.c
 libexec/sysmanage-agent/src/security/pqnative/build.py
@@ -363,6 +365,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/communication/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/child_host_collector.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/child_host_reporter.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/clock_probe.py
+libexec/sysmanage-agent/src/sysmanage_agent/communication/command_guard.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/data_collector.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/data_collector_catalog.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/data_collector_senders.py
