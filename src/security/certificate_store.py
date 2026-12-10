@@ -177,6 +177,8 @@ class CertificateStore:
         self.pins_path = self.config_dir / "server_pins.json"
         # The post-quantum channel's pin (ROADMAP 28.23, communication/pq_link).
         self.pq_channel_pin_path = self.config_dir / "server_pq_channel.json"
+        # The server's command-signing keys (ROADMAP 28.4, command_guard).
+        self.command_keys_path = self.config_dir / "server_command_keys.json"
 
     # -- the host's own certificate -------------------------------------
 
@@ -385,7 +387,8 @@ class CertificateStore:
         """Remove the pins, the post-quantum channel's included.  True if
         there were any."""
         removed = False
-        for path in (self.pins_path, self.pq_channel_pin_path):
+        # The command keys were trusted under these pins (ROADMAP 28.4).
+        for path in (self.pins_path, self.pq_channel_pin_path, self.command_keys_path):
             if path.exists():
                 path.unlink()
                 removed = True
@@ -399,6 +402,7 @@ class CertificateStore:
             self.ca_cert_path,
             self.pins_path,
             self.pq_channel_pin_path,
+            self.command_keys_path,
         ]:
             if path.exists():
                 path.unlink()

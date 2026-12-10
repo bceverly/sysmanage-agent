@@ -24,6 +24,7 @@ from src.i18n import _
 from src.security import client_tls
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.collection import public_ip_fetcher
+from src.sysmanage_agent.communication import command_guard
 from src.sysmanage_agent.communication import delivery_confirmation as delivery
 from src.sysmanage_agent.communication import send_on_change
 from src.sysmanage_agent.communication import receive_pump
@@ -762,16 +763,64 @@ class MessageHandler(MessageHandlerQueueMixin):
             return bool(self.agent.needs_registration)
         handler = self._received_message_handlers().get(message_type)
         if handler is not None:
+            # Signed messages (ROADMAP 28.4): checked here, the one door every
+            # message from the server comes through (WebSocket and polling).
+            verdict = await asyncio.to_thread(command_guard.screen, self.agent, data)
+            if not verdict.obey:
+                await self._refuse_message(data, verdict)
+                return False
             # Handlers that only update local state are plain functions.
             outcome = handler(data)
             if inspect.isawaitable(outcome):
                 await outcome
+            await asyncio.to_thread(command_guard.remember, self.agent, verdict)
             return False
         if message_type in self._get_status_confirmation_types():
             self._handle_status_confirmation(message_type, data)
         else:
             self.logger.warning(_("Unknown message type: %s"), message_type)
         return False
+
+    async def _refuse_message(self, data: Dict[str, Any], verdict) -> None:
+        """Log a refused message; a refused command is answered as failed."""
+        message_type = data.get("message_type")
+        queue_message_id = data.get("queue_message_id") or data.get("message_id")
+        if verdict.code == "replayed":
+            # Already obeyed once: answer like a duplicate, run nothing.
+            self.logger.warning(
+                _("Ignored a %s message from the server: %s"),
+                message_type,
+                verdict.reason,
+            )
+        else:
+            self.logger.error(
+                _("Refused a %s message from the server: %s"),
+                message_type,
+                verdict.reason,
+            )
+        if message_type != "command" or not queue_message_id:
+            return
+        await self._send_command_acknowledgment(queue_message_id)
+        if verdict.code == "replayed":
+            return
+        command_data = data.get("data")
+        await self.send_message(
+            self.create_message(
+                "command_result",
+                {
+                    "command_id": data.get("message_id"),
+                    "command_type": (
+                        command_data.get("command_type")
+                        if isinstance(command_data, dict)
+                        else None
+                    ),
+                    "success": False,
+                    "result": {"refused": verdict.code},
+                    "error": _("Refused by the agent: %s") % verdict.reason,
+                    "exit_code": None,
+                },
+            )
+        )
 
     def _received_message_handlers(self) -> Dict[str, Any]:
         """``message_type`` -> handler, async or plain (``error`` is handled apart)."""

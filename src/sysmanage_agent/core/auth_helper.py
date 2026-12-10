@@ -17,6 +17,7 @@ from typing import Optional
 import aiohttp
 
 from src.i18n import _
+from src.security import agent_pq_key
 from src.sysmanage_agent.communication import sealed_rest
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
 
@@ -83,6 +84,12 @@ class AuthenticationHelper:
             return headers
         if host_id and host_token:
             headers = {"x-host-id": str(host_id), "x-host-token": str(host_token)}
+            # Proof that this agent holds its own ML-DSA key: once the server
+            # knows the key, the host token alone gets no connection token.
+            store = getattr(self.agent, "cert_store", None)
+            headers.update(
+                agent_pq_key.proof_headers(getattr(store, "config_dir", None), host_id)
+            )
         return headers
 
     def invalidate_auth_token(self) -> None:

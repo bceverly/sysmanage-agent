@@ -28,12 +28,13 @@ the channel.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any, Dict, Optional, Tuple
 
 from src.i18n import _
 from src.security import pq_channel, pq_poll
-from src.sysmanage_agent.communication import pq_link
+from src.sysmanage_agent.communication import command_guard, pq_link
 
 KEY_PATH = "/api/agent/pq-poll-key"
 SEALED_PATH = "/api/agent/sealed"
@@ -97,6 +98,7 @@ async def poll_key(
         cached is not None
         and cached.fresh()
         and cached.server_key_sha256 == pq_link.pinned_key(agent)
+        and not command_guard.take_refresh()
     ):
         return cached
     if not pq_channel.supported():
@@ -127,6 +129,11 @@ async def poll_key(
             _("The post-quantum channel could not be established: %s") % error
         ) from error
     pq_link.remember_key(agent, pinned, published.server_key_sha256)
+    # The command-signing keys travel with it, signed by the same identity
+    # key (ROADMAP 28.4); kept only under this agent's pin.
+    await asyncio.to_thread(
+        command_guard.accept_announcement, agent, document.get("command_keys")
+    )
     _keys[endpoint.rest_url(KEY_PATH)] = published
     return published
 
