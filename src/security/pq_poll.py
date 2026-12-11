@@ -78,6 +78,7 @@ class StaleKey(ChannelError):
     agent fetches the current one and retries.  Not an attack signal."""
 
 
+_NO_PQ_ALGORITHMS = "this crypto library has no ML-KEM / ML-DSA"
 _SIG_CONTEXT = b"SysManage PQ poll key v1"
 _KDF_INFO = b"SysManage PQ poll v1 keys"
 _AAD_PREFIX = b"SysManage PQ poll v1"
@@ -174,7 +175,7 @@ class PollKey:
         """A fresh key, valid for KEY_LIFETIME_SECONDS."""
         found = pq_channel.modules()
         if found is None:
-            raise ChannelError("this crypto library has no ML-KEM / ML-DSA")
+            raise ChannelError(_NO_PQ_ALGORITHMS)
         start = int(now if now is not None else time.time())
         return cls(
             found[0].MLKEM768PrivateKey.generate(),
@@ -199,7 +200,7 @@ class PollKey:
         """The key :meth:`to_record` wrote."""
         found = pq_channel.modules()
         if found is None:
-            raise ChannelError("this crypto library has no ML-KEM / ML-DSA")
+            raise ChannelError(_NO_PQ_ALGORITHMS)
         b64d = pq_channel._b64d  # pylint: disable=protected-access
         return cls(
             found[0].MLKEM768PrivateKey.from_seed_bytes(b64d(record["mlkem_seed"], 64)),
@@ -351,7 +352,7 @@ def verify_publication(document: Any, pinned_sha256: Optional[str]) -> Published
     """
     found = pq_channel.modules()
     if found is None:
-        raise ChannelError("this crypto library has no ML-KEM / ML-DSA")
+        raise ChannelError(_NO_PQ_ALGORITHMS)
     frame = _envelope(document, "poll_key")
     body_text = frame.get("body")
     if not isinstance(body_text, str):
@@ -400,7 +401,7 @@ class SealedPoll:
     def __init__(self, published: PublishedKey, text: str, now: Optional[float] = None):
         found = pq_channel.modules()
         if found is None:
-            raise ChannelError("this crypto library has no ML-KEM / ML-DSA")
+            raise ChannelError(_NO_PQ_ALGORITHMS)
         if not published.fresh(now):
             raise ChannelError("the poll key is about to expire; fetch the current one")
         try:

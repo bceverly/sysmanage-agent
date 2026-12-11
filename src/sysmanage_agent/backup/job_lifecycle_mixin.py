@@ -21,6 +21,7 @@ from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_probe
+from src.sysmanage_agent.backup import stay_awake
 from src.sysmanage_agent.backup import storage_reaudit
 from src.sysmanage_agent.backup import storage_space
 from src.sysmanage_agent.backup import transfer
@@ -294,6 +295,17 @@ class BackupJobLifecycleMixin:
             return None, offset
 
     async def _watch(self, run_id: str, record: Dict[str, Any], resumed: bool) -> None:
+        # No idle sleep while a run goes on (stay_awake: a sleeping laptop
+        # stalls it and loses its restate-proxy session).
+        stay_awake.RUNS.acquire()
+        try:
+            await self._watch_until_done(run_id, record, resumed)
+        finally:
+            stay_awake.RUNS.release()
+
+    async def _watch_until_done(
+        self, run_id: str, record: Dict[str, Any], resumed: bool
+    ) -> None:
         seen_active, offset, last_sent = resumed, 0, 0.0
         # Which restate this run uses, sent with its progress: the server
         # otherwise learned it only from the finished run, so a run going on

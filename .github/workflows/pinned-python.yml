@@ -37,8 +37,11 @@
 #            workflow still waits for CI on the tagged commit.
 #
 # What it needs (Settings > Secrets and variables > Actions):
-#   SYSMANAGE_APP_ID           variable OR secret (either works): a GitHub
-#                              App's ID, installed on this
+#   SYSMANAGE_APP_CLIENT_ID    variable OR secret (either works): a GitHub
+#                              App's Client ID (Iv..., on the App's settings
+#                              page; NOT its numeric App ID, which
+#                              create-github-app-token deprecated), installed
+#                              on this
 #                              repository with Contents and Pull requests
 #                              read and write (one App serves every
 #                              SysManage repository)
@@ -82,11 +85,11 @@ jobs:
     steps:
       - name: Check the App is configured
         env:
-          APP_ID: ${{ vars.SYSMANAGE_APP_ID || secrets.SYSMANAGE_APP_ID }}
+          APP_ID: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
           HAS_KEY: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY != '' }}
         run: |
           if [ -z "$APP_ID" ] || [ "$HAS_KEY" != true ]; then
-            echo "::error::SYSMANAGE_APP_ID (a variable or a secret) and SYSMANAGE_APP_PRIVATE_KEY (a secret) are not both set; see the top of .github/workflows/pinned-python.yml"
+            echo "::error::SYSMANAGE_APP_CLIENT_ID (a variable or a secret) and SYSMANAGE_APP_PRIVATE_KEY (a secret) are not both set; see the top of .github/workflows/pinned-python.yml"
             exit 1
           fi
 
@@ -94,14 +97,14 @@ jobs:
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.SYSMANAGE_APP_ID || secrets.SYSMANAGE_APP_ID }}
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
 
       - name: A token that can see every SysManage repository's builds
         id: watch
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.SYSMANAGE_APP_ID || secrets.SYSMANAGE_APP_ID }}
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: sysmanage,sysmanage-agent,sysmanage-professional-plus

@@ -55,7 +55,7 @@ wipe(void *ptr, size_t len)
 }
 
 static int
-exact(Py_buffer *buf, Py_ssize_t want, const char *what)
+exact(const Py_buffer *buf, Py_ssize_t want, const char *what)
 {
     if (buf->len != want) {
         PyErr_Format(PyExc_ValueError, "%s must be %zd bytes, got %zd", what,
@@ -70,7 +70,8 @@ static PyObject *
 kem_keypair(PyObject *self, PyObject *args)
 {
     Py_buffer coins;
-    uint8_t pk[KEM_PK], sk[KEM_SK];
+    uint8_t pk[KEM_PK];
+    uint8_t sk[KEM_SK];
     PyObject *out = NULL;
     (void)self;
     if (!PyArg_ParseTuple(args, "y*", &coins))
@@ -91,8 +92,10 @@ kem_keypair(PyObject *self, PyObject *args)
 static PyObject *
 kem_encaps(PyObject *self, PyObject *args)
 {
-    Py_buffer pk, coins;
-    uint8_t ct[KEM_CT], ss[KEM_SS];
+    Py_buffer pk;
+    Py_buffer coins;
+    uint8_t ct[KEM_CT];
+    uint8_t ss[KEM_SS];
     PyObject *out = NULL;
     (void)self;
     if (!PyArg_ParseTuple(args, "y*y*", &pk, &coins))
@@ -115,7 +118,8 @@ kem_encaps(PyObject *self, PyObject *args)
 static PyObject *
 kem_decaps(PyObject *self, PyObject *args)
 {
-    Py_buffer sk, ct;
+    Py_buffer sk;
+    Py_buffer ct;
     uint8_t ss[KEM_SS];
     PyObject *out = NULL;
     (void)self;
@@ -140,7 +144,8 @@ static PyObject *
 dsa_keypair(PyObject *self, PyObject *args)
 {
     Py_buffer seed;
-    uint8_t pk[DSA_PK], sk[DSA_SK];
+    uint8_t pk[DSA_PK];
+    uint8_t sk[DSA_SK];
     PyObject *out = NULL;
     (void)self;
     if (!PyArg_ParseTuple(args, "y*", &seed))
@@ -162,7 +167,9 @@ dsa_keypair(PyObject *self, PyObject *args)
 static PyObject *
 dsa_sign(PyObject *self, PyObject *args)
 {
-    Py_buffer sk, msg, rnd;
+    Py_buffer sk;
+    Py_buffer msg;
+    Py_buffer rnd;
     uint8_t sig[DSA_SIG];
     static const uint8_t pre[2] = {0, 0}; /* pure ML-DSA, context length 0 */
     PyObject *out = NULL;
@@ -186,7 +193,9 @@ dsa_sign(PyObject *self, PyObject *args)
 static PyObject *
 dsa_verify(PyObject *self, PyObject *args)
 {
-    Py_buffer pk, msg, sig;
+    Py_buffer pk;
+    Py_buffer msg;
+    Py_buffer sig;
     int ok = 0;
     (void)self;
     if (!PyArg_ParseTuple(args, "y*y*y*", &pk, &msg, &sig))

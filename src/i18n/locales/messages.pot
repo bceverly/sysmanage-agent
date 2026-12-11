@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sysmanage-agent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 06:21-0500\n"
+"POT-Creation-Date: 2026-12-11 07:56-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -281,34 +281,34 @@ msgstr ""
 msgid "Locking does not work on the backup storage at %(where)s: %(error)s"
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:81
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log "
 "%(log)s is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:88
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:89
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl "
 "-u %(unit)s on this host"
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:163
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:186
 msgid "restate is not installed on this host."
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:225
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:226
 msgid "That backup job is already running."
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:241
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:242
 msgid "The backup job could not be started."
 msgstr ""
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:404
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:416
 msgid "Could not queue the backup report"
 msgstr ""
 
@@ -436,6 +436,16 @@ msgstr ""
 #: src/sysmanage_agent/backup/retire_mixin.py:101
 #, python-format
 msgid "Could not remove the old repository %s: %s"
+msgstr ""
+
+#: src/sysmanage_agent/backup/stay_awake.py:133
+#, python-format
+msgid "Could not keep this machine awake for a backup run: %s"
+msgstr ""
+
+#: src/sysmanage_agent/backup/stay_awake.py:146
+#, python-format
+msgid "Could not let this machine sleep again: %s"
 msgstr ""
 
 #: src/sysmanage_agent/backup/storage_actions_mixin.py:136
