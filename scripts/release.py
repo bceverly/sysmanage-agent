@@ -345,11 +345,29 @@ def main() -> int:
         "--skip-lint", action="store_true", help="Skip the pre-commit `make lint` gate."
     )
     parser.add_argument(
-        "--yes", action="store_true", help="Do not confirm an auto-derived version."
+        "--yes",
+        action="store_true",
+        help="Do not ask before releasing (unattended runs).",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help=(
+            "make force-release: skip the `make lint` gate AND the git hooks "
+            "(pre-commit, pre-push) on the release commit and pushes.  CI still "
+            "tests the tagged commit before anything is published."
+        ),
     )
     args = parser.parse_args()
 
-    skip_lint = args.skip_lint
+    skip_lint = args.skip_lint or args.force
+    # git's own hooks (pre-commit, pre-push) are passed over only when forced.
+    no_verify = ["--no-verify"] if args.force else []
+    if args.force:
+        print(
+            "Forced: `make lint` is not run, and the pre-commit and pre-push hooks "
+            "are passed over.  CI still tests the tagged commit."
+        )
     derived = False
     tags = known_tags()
     current = max(tags) if tags else None
@@ -433,7 +451,7 @@ def main() -> int:
 
     dirty = git("diff", "--quiet", "HEAD", check=False).returncode != 0
     if dirty:
-        committed = git("commit", "-a", "-m", message, check=False)
+        committed = git("commit", *no_verify, "-a", "-m", message, check=False)
         if committed.returncode != 0:
             show_git_output(("commit", "-a", "-m", message), committed)
             restore_markers(bumped)
@@ -457,7 +475,7 @@ def main() -> int:
         )
     print(f"=== {tag} tagged at {head} - pushing ===")
 
-    for push in (["push"], ["push", "origin", tag]):
+    for push in (["push", *no_verify], ["push", *no_verify, "origin", tag]):
         result = git(*push, check=False, timeout=900)
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
