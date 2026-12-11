@@ -98,8 +98,11 @@ case "$OS" in
 		# then goes in RUNTIME_PKGS).  pkgsrc's include path goes to grpcio
 		# ONLY: for every build it put pkgsrc's uv.h (cmake's libuv) ahead
 		# of gevent's own libuv, which then failed.  Lab, NetBSD 10.1,
-		# 2026-12-07.
-		GRPC_PYTHON_CFLAGS="-std=c++17 -fvisibility=hidden -fno-wrapv -fno-exceptions -I/usr/pkg/include"
+		# 2026-12-07.  -g0 here as well: CFLAGS (below) never reaches grpcio's
+		# g++ lines, which kept CPython's "-g -O3", and four of them at once
+		# (cygrpc.cpp is 8.7 MB) failed the NetBSD CI build (2026-12-11).
+		# grpcio puts these flags last on every line, so this -g0 wins.
+		GRPC_PYTHON_CFLAGS="-std=c++17 -fvisibility=hidden -fno-wrapv -fno-exceptions -g0 -I/usr/pkg/include"
 		GRPC_PYTHON_LDFLAGS="-lpthread -L/usr/pkg/lib -Wl,-R/usr/pkg/lib"
 		GRPC_PYTHON_BUILD_SYSTEM_CARES=1
 		export GRPC_PYTHON_CFLAGS GRPC_PYTHON_LDFLAGS GRPC_PYTHON_BUILD_SYSTEM_CARES ;;
