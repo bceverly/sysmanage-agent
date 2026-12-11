@@ -1,0 +1,73 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# The post-quantum C module (pqnative: vendored mlkem-native / mldsa-native)
+# on aarch64 and riscv64 Linux.  OpenBSD, ports FreeBSD and pkgsrc NetBSD run
+# the agent channel on it, so nothing ships unless it builds and agrees with
+# x86_64 here: build-and-release.yml calls this workflow and its release and
+# Launchpad jobs wait for it.  x86_64 Linux and macOS arm64 are covered by
+# tests/test_pq_native.py in ci.yml / multi-os-ci.yml.
+#
+# scripts/pqnative_arch_check.py (identical in sysmanage and sysmanage-agent)
+# compiles with -std=c99 -Wall -Wextra -Werror under gcc and clang, builds
+# with the repository's build.py, and requires the known-answer digest of
+# fixed-seed ML-KEM-768 / ML-DSA-87 outputs to equal x86_64's; it also
+# refuses tampering and, where cryptography has a wheel (aarch64), checks
+# both directions against OpenSSL.  riscv64 runs under qemu (no hosted
+# riscv64 runner), about 4 minutes.
+
+name: Post-quantum C module (aarch64, riscv64)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pq-native:
+    name: pqnative (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+          - arch: riscv64
+            platform: linux/riscv64
+            runner: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Emulate riscv64
+        if: matrix.arch == 'riscv64'
+        run: docker run --rm --privileged tonistiigi/binfmt --install riscv64
+
+      - name: Build and prove with gcc and clang
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          docker run --rm --platform "$PLATFORM" -v "$PWD:/w" -w /w \
+            python:3.13-slim-trixie sh -euc '
+              echo "machine: $(uname -m)"
+              apt-get update -qq
+              apt-get install -y -qq gcc clang >/dev/null
+              # aarch64 has a cryptography wheel (cross-check against
+              # OpenSSL); riscv64 has none, and building it under qemu would
+              # take an hour -- there the x86_64 digest stands in.
+              if [ "$(uname -m)" = aarch64 ]; then
+                pip install -q --root-user-action=ignore cryptography
+              fi
+              for cc in gcc clang; do
+                python3 -I scripts/pqnative_arch_check.py --cc "$cc" src/security/pqnative
+              done
+            '
