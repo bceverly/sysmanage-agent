@@ -282,8 +282,23 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # Captures through it too (restate 3.2.0.0): the server then has
         # this host back up through the proxy, with no NFS mount at all.
         found.append(REMOTE_CAPTURE)
+    if seals_post_quantum(features):
+        # restate 5.1: captures seal to an ML-KEM-1024 + X448 key, and this
+        # agent takes one (job_validation, key_files); the server's Pro+
+        # engine makes such keys only for hosts that say so.
+        found.append(POST_QUANTUM_KEYS)
     found.extend(package_coverage(features))
     return found
+
+
+POST_QUANTUM_KEYS = "post_quantum_keys"
+
+
+def seals_post_quantum(features: Optional[Dict[str, Any]]) -> bool:
+    """restate seals to (and reads with) its own post-quantum keys: its
+    features name the scheme (``encryption.post_quantum``, restate 5.1)."""
+    encryption = (features or {}).get("encryption")
+    return isinstance(encryption, dict) and bool(encryption.get("post_quantum"))
 
 
 REINSTALL = "reinstall"
@@ -378,6 +393,14 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # restate 5.3.0.0: the proxy takes post_quantum_tls in proxy.conf; the
         # server sends it (following "Refuse classical connections") only then.
         found.append(PROXY_POST_QUANTUM)
+    if seals_post_quantum(features) and "rekey_to" in set(
+        (features or {}).get("grant_keys") or []
+    ):
+        # restate 5.1 here and in the restate-proxy that will take the packs
+        # (``with_proxy`` puts the proxy's grant_keys in; rekey_to came with
+        # 5.1): a proxy before it answers 422 to a post-quantum pack, and a
+        # restate before it refuses the repository once one is in.
+        found.append(POST_QUANTUM_KEYS)
     if clone_ready(features):
         # Clone to a VM (27.2): an autoinstall seed that reads one snapshot
         # through the proxy, with a grant for that one restore.

@@ -398,13 +398,26 @@ def check_seal(job: Any) -> Dict[str, Any]:
     return {"mode": mode, "subvolume": subvolume, "snapshot_dir": snapshot_dir, **keep}
 
 
+# restate's own post-quantum public key (restate keygen, 5.1): four lines,
+# the 1624-byte ML-KEM-1024 + X448 public key in base64 (2168 characters).
+_PQ_PUBLIC = re.compile(
+    r"\Arestate-public-key 1\nkem ML-KEM-1024\+X448\nid [0-9A-F]{16}\n"
+    r"key [A-Za-z0-9+/]{2164}[A-Za-z0-9+/=]{4}\Z"
+)
+
+
 def check_key(text: Any, what: str = "encrypt_key") -> Optional[str]:
-    """An armored OpenPGP public key, or None when none was sent."""
+    """An armored OpenPGP public key -- or, as ``encrypt_key``, a restate
+    post-quantum public key -- or None when none was sent."""
     if text is None:
         return None
     if not isinstance(text, str) or len(text.encode("utf-8")) > MAX_KEY_BYTES:
         raise PolicyError(f"{what} must be an armored public key")
     stripped = text.strip()
+    if what == "encrypt_key" and stripped.startswith("restate-"):
+        if not _PQ_PUBLIC.match(stripped):
+            raise PolicyError(f"{what} is not a restate post-quantum PUBLIC key")
+        return stripped + "\n"
     if not stripped.startswith(_KEY_BEGIN) or "PRIVATE KEY" in stripped:
         raise PolicyError(f"{what} must be an armored PUBLIC key")
     return stripped + "\n"

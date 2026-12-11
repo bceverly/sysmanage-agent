@@ -26,6 +26,10 @@ ALLOWED = {
         "the installed package (pqnative/_pqnative*.so, compiled by the package "
         "build), never a path from configuration or request data"
     ),
+    ("4", "scripts/pqnative_arch_check.py"): (
+        "CI only (pq-native-arch.yml): loads the post-quantum C module it has just "
+        "compiled into its own temporary directory, to check its known answers"
+    ),
     ("4", "src/security/pqnative/build.py"): (
         "a build-time tool: loads the module it has just compiled, at a fixed "
         "path beside itself, to self-test it before a package ships it"

@@ -46,6 +46,7 @@ _KEY_NAME = re.compile(r"^[0-9a-f-]{36}-\d{1,2}\.key$")
 # The armor header's marker, without the dashes that make a secret scanner
 # take this check for a key.
 _ARMORED = "BEGIN PGP PRIVATE KEY BLOCK"
+_PQ_SECRET = "restate-secret-key 1\n"
 MAX_KEYS = 16
 
 
@@ -61,12 +62,20 @@ def key_path(run_id: str, index: int) -> str:
     return posixpath.join(key_dir(), f"{run_id}-{index}.key")
 
 
+def _secret_key(key: Any) -> bool:
+    """An armored OpenPGP secret key, or restate's post-quantum one (its
+    first line names it: restate keygen, 5.1)."""
+    if not isinstance(key, str):
+        return False
+    return _ARMORED in key or key.lstrip().startswith(_PQ_SECRET)
+
+
 def check_keys(answer: Any) -> List[str]:
-    """The server's ``{"keys": [...]}``: armored OpenPGP secret keys only."""
+    """The server's ``{"keys": [...]}``: secret keys of either kind only."""
     keys = answer.get("keys") if isinstance(answer, dict) else None
     if not isinstance(keys, list) or not keys or len(keys) > MAX_KEYS:
         raise KeyFetchError(_("The server sent no usable keys"))
-    if not all(isinstance(k, str) and _ARMORED in k for k in keys):
+    if not all(_secret_key(k) for k in keys):
         raise KeyFetchError(_("The server sent something that is not a secret key"))
     return keys
 
