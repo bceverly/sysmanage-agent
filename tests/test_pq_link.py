@@ -274,9 +274,11 @@ def test_a_changed_key_says_how_to_recover(tmp_path, key):
 # ------------------------------------------- the connection token in the channel
 
 
-def _offering(agent, offered=1, token_in_channel=1):
+def _offering(agent, offered=1, token_in_channel=1, legacy=False):
     agent.auth_helper = SimpleNamespace(
-        pq_channel_offered=offered, pq_channel_token=token_in_channel
+        pq_channel_offered=offered,
+        pq_channel_token=token_in_channel,
+        pq_server_legacy=legacy,
     )
     return agent
 
@@ -329,3 +331,29 @@ def test_the_token_is_never_sent_on_a_plain_socket(tmp_path, key):
     with pytest.raises(pq_link.ChannelRefused):
         _run(pq_link.connect(agent, server, "T"))
     assert server.sent == []
+
+
+def test_a_pinned_agent_puts_the_token_in_the_url_only_for_an_older_server(
+    tmp_path, caplog
+):
+    """Server 3.16.0.5 cannot take the token in the channel; its own signed
+    poll key says it is older (pq_server_legacy).  An agent that pinned the
+    key on first use connects (the channel still opens, pinned) and says to
+    upgrade the server; it refuses when the server is not known to be older."""
+    (tmp_path / pq_link.PIN_FILE).write_text('{"v": 1, "mldsa_sha256": "ab"}')
+    agent = _offering(_agent(tmp_path), token_in_channel=0, legacy=True)
+    assert pq_link.socket_url(agent, "wss://s/c", "T") == ("wss://s/c?token=T", None)
+    assert "Upgrade the SysManage server" in caplog.text
+    agent = _offering(_agent(tmp_path), token_in_channel=0, legacy=False)
+    with pytest.raises(pq_link.ChannelRefused, match="connection token inside"):
+        pq_link.socket_url(agent, "wss://s/c", "T")
+
+
+def test_an_agent_told_to_require_the_channel_never_falls_back(tmp_path):
+    agent = _offering(
+        _agent(tmp_path, config={pq_link.CONFIG_KEY: "ab" * 32}),
+        token_in_channel=0,
+        legacy=True,
+    )
+    with pytest.raises(pq_link.ChannelRefused, match="connection token inside"):
+        pq_link.socket_url(agent, "wss://s/c", "T")

@@ -30,11 +30,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any, Dict, Optional, Tuple
 
 from src.i18n import _
 from src.security import pq_channel, pq_poll
 from src.sysmanage_agent.communication import command_guard, pq_link
+
+logger = logging.getLogger(__name__)
 
 KEY_PATH = "/api/agent/pq-poll-key"
 SEALED_PATH = "/api/agent/sealed"
@@ -129,6 +132,7 @@ async def poll_key(
             _("The post-quantum channel could not be established: %s") % error
         ) from error
     pq_link.remember_key(agent, pinned, published.server_key_sha256)
+    _check_features(agent, published)
     # The command-signing keys travel with it, signed by the same identity
     # key (ROADMAP 28.4); kept only under this agent's pin.
     await asyncio.to_thread(
@@ -136,6 +140,54 @@ async def poll_key(
     )
     _keys[endpoint.rest_url(KEY_PATH)] = published
     return published
+
+
+def _check_features(agent, published: pq_poll.PublishedKey) -> None:
+    """Remember a server that says what it seals; refuse an older-style
+    document from one that has said so before (a downgrade or a replay)."""
+    key = published.server_key_sha256
+    if not published.legacy:
+        pq_link.note_features(agent, key)
+        return
+    if pq_link.features_seen(agent, key):
+        raise _refused(
+            _(
+                "This server's signed poll key no longer says what it takes "
+                "sealed, though it did before: the server was downgraded, or "
+                "someone is replaying an old document. Not connecting. If the "
+                "server really was downgraded, delete %s and restart the agent."
+            )
+            % pq_link.pin_path(agent)
+        )
+
+
+def cached(endpoint) -> Optional[pq_poll.PublishedKey]:
+    """The checked poll key held for this server, if any."""
+    return _keys.get(endpoint.rest_url(KEY_PATH))
+
+
+def _not_sealed_here(owner, path: str) -> None:
+    """The server's signed poll key says it is older than this agent and does
+    not take ``path`` sealed.  An agent an administrator told to require the
+    channel refuses; one that pinned the key on first use goes on over TLS
+    only, as agents before 3.16.0.9 did, and says what to upgrade."""
+    if pq_link.insists_explicitly(owner):
+        raise _refused(
+            _(
+                "Not connecting: this agent is set to require the post-quantum "
+                "channel, and the SysManage server is older than this agent and "
+                "cannot take %s inside it. Upgrade the SysManage server."
+            )
+            % path
+        )
+    logger.warning(
+        _(
+            "The SysManage server is older than this agent and cannot take %s "
+            "inside the post-quantum seal, so it goes over TLS only. Upgrade "
+            "the SysManage server."
+        ),
+        path,
+    )
 
 
 async def seal_and_send(  # pylint: disable=too-many-arguments
@@ -189,7 +241,11 @@ async def call(  # pylint: disable=too-many-arguments,too-many-positional-argume
     ``owner`` is anything with the agent's ``config`` and ``cert_store`` (the
     pin lives there).  Sealed, the headers travel inside the seal."""
     headers = {name.lower(): value for name, value in (headers or {}).items()}
-    if await poll_key(owner, session, endpoint, "request") is None:
+    published = await poll_key(owner, session, endpoint, "request")
+    if published is not None and not published.seals(path):
+        _not_sealed_here(owner, path)
+        published = None
+    if published is None:
         async with session.post(
             endpoint.rest_url(path), json=body, headers=headers, proxy=endpoint.proxy()
         ) as response:

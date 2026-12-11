@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 09:39-0500\n"
+"POT-Creation-Date: 2026-12-11 06:21-0500\n"
 "Language: ar\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -19,8 +19,7 @@ msgstr "فشل في إنشاء جداول قاعدة البيانات: %s"
 #: src/database/init.py:151
 #, python-format
 msgid "Failed to get database path from config: %s, using local fallback"
-msgstr ""
-"فشل في الحصول على مسار قاعدة البيانات من التهيئة: %s، استخدام الرجوع المحلي"
+msgstr "فشل في الحصول على مسار قاعدة البيانات من التهيئة: %s، استخدام الرجوع المحلي"
 
 #: src/database/init.py:241
 #, python-format
@@ -64,8 +63,7 @@ msgstr "فشل في إلغاء تسلسل الرسالة %s: %s"
 #: src/database/queue_manager.py:639
 #, python-format
 msgid "Message %s (type: %s) exceeded max retries, marked as failed"
-msgstr ""
-"الرسالة %s (النوع: %s) تجاوزت الحد الأقصى لإعادة المحاولة، تم تعليمها كفاشلة"
+msgstr "الرسالة %s (النوع: %s) تجاوزت الحد الأقصى لإعادة المحاولة، تم تعليمها كفاشلة"
 
 #: src/security/agent_pq_key.py:68
 #, python-format
@@ -93,14 +91,8 @@ msgid "This host's certificate could not be loaded and is not presented: %s"
 msgstr "تعذّر تحميل شهادة هذا المضيف ولن يتم تقديمها: %s"
 
 #: src/security/client_tls.py:114
-msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on"
-" this host. A TLS-inspecting proxy also removes this host's client "
-"certificate, so the server must accept this host without one."
-msgstr ""
-"قيمة server.tls_inspection هي true: لا يتم تثبيت شهادة TLS الخاصة بالخادم "
-"على هذا المضيف. يزيل خادم البروكسي الذي يفحص TLS أيضًا شهادة العميل الخاصة "
-"بهذا المضيف، لذا يجب أن يقبل الخادم هذا المضيف بدونها."
+msgid "server.tls_inspection is true: the server's TLS certificate is not pinned on this host. A TLS-inspecting proxy also removes this host's client certificate, so the server must accept this host without one."
+msgstr "قيمة server.tls_inspection هي true: لا يتم تثبيت شهادة TLS الخاصة بالخادم على هذا المضيف. يزيل خادم البروكسي الذي يفحص TLS أيضًا شهادة العميل الخاصة بهذا المضيف، لذا يجب أن يقبل الخادم هذا المضيف بدونها."
 
 #: src/security/pin_reset.py:36
 msgid "Forget the server identity this agent has pinned."
@@ -145,9 +137,7 @@ msgstr "استجابة هوية الخادم غير مكتملة"
 
 #: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
-msgstr ""
-"لا يستطيع الخادم بعد الإفصاح عن هوية TLS الخاصة به؛ ستتم إعادة محاولة "
-"التثبيت"
+msgstr "لا يستطيع الخادم بعد الإفصاح عن هوية TLS الخاصة به؛ ستتم إعادة محاولة التثبيت"
 
 #: src/security/server_identity.py:139
 #, python-format
@@ -159,33 +149,17 @@ msgid "Pinned this server's identity; its TLS certificate is now checked"
 msgstr "تم تثبيت هوية هذا الخادم؛ يتم الآن التحقق من شهادة TLS الخاصة به"
 
 #: src/security/server_identity.py:163
-msgid ""
-"The server's TLS certificate changed, but the server cannot state its TLS "
-"identity right now; keeping the current pins and trying again later"
-msgstr ""
-"تغيّرت شهادة TLS الخاصة بالخادم، لكن الخادم لا يستطيع الإفصاح عن هوية TLS "
-"الخاصة به الآن؛ سيتم الإبقاء على التثبيتات الحالية وإعادة المحاولة لاحقًا"
+msgid "The server's TLS certificate changed, but the server cannot state its TLS identity right now; keeping the current pins and trying again later"
+msgstr "تغيّرت شهادة TLS الخاصة بالخادم، لكن الخادم لا يستطيع الإفصاح عن هوية TLS الخاصة به الآن؛ سيتم الإبقاء على التثبيتات الحالية وإعادة المحاولة لاحقًا"
 
 #: src/security/server_identity.py:172
 #, python-format
-msgid ""
-"The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different"
-" certificate. If this server really was replaced, re-pin deliberately: "
-"delete %s or run the agent's reset command, then restart the agent."
-msgstr ""
-"تغيّرت شهادة TLS الخاصة بالخادم وتعذّر التحقق من هذا التغيير (%s). السبب "
-"المرجّح هو خادم بروكسي، أو خادم آخر، يقدّم شهادة مختلفة. إذا كان هذا الخادم "
-"قد استُبدل فعلًا، فأعد التثبيت عن قصد: احذف %s أو شغّل أمر إعادة التعيين "
-"الخاص بالوكيل، ثم أعد تشغيل الوكيل."
+msgid "The server's TLS certificate changed and the change could not be verified (%s). The likely cause is a proxy, or another server, presenting a different certificate. If this server really was replaced, re-pin deliberately: delete %s or run the agent's reset command, then restart the agent."
+msgstr "تغيّرت شهادة TLS الخاصة بالخادم وتعذّر التحقق من هذا التغيير (%s). السبب المرجّح هو خادم بروكسي، أو خادم آخر، يقدّم شهادة مختلفة. إذا كان هذا الخادم قد استُبدل فعلًا، فأعد التثبيت عن قصد: احذف %s أو شغّل أمر إعادة التعيين الخاص بالوكيل، ثم أعد تشغيل الوكيل."
 
 #: src/security/server_identity.py:185
-msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's"
-" identity and is now trusted"
-msgstr ""
-"تغيّرت شهادة TLS الخاصة بالخادم؛ الشهادة الجديدة موقّعة بهوية هذا الخادم "
-"وأصبحت موثوقة الآن"
+msgid "The server's TLS certificate changed; the new one is signed by this server's identity and is now trusted"
+msgstr "تغيّرت شهادة TLS الخاصة بالخادم؛ الشهادة الجديدة موقّعة بهوية هذا الخادم وأصبحت موثوقة الآن"
 
 #: src/security/server_identity.py:213
 #, python-format
@@ -198,13 +172,8 @@ msgstr "تتعذّر قراءة بيان هوية الخادم"
 
 #: src/security/server_pinning.py:97
 #, python-format
-msgid ""
-"The server presented a TLS certificate this agent has not pinned (SPKI "
-"SHA-256 %s). The connection was refused. The agent is checking whether the "
-"server has signed the new certificate."
-msgstr ""
-"قدّم الخادم شهادة TLS لم يثبّتها هذا الوكيل (SPKI SHA-256 %s). تم رفض "
-"الاتصال. يتحقق الوكيل مما إذا كان الخادم قد وقّع الشهادة الجديدة."
+msgid "The server presented a TLS certificate this agent has not pinned (SPKI SHA-256 %s). The connection was refused. The agent is checking whether the server has signed the new certificate."
+msgstr "قدّم الخادم شهادة TLS لم يثبّتها هذا الوكيل (SPKI SHA-256 %s). تم رفض الاتصال. يتحقق الوكيل مما إذا كان الخادم قد وقّع الشهادة الجديدة."
 
 #: src/security/server_pinning.py:146 src/security/server_pinning.py:154
 msgid "The server identity statement has no valid expiry"
@@ -223,8 +192,7 @@ msgid "The server's identity certificate uses an unsupported key type"
 msgstr "تستخدم شهادة هوية الخادم نوع مفتاح غير مدعوم"
 
 #: src/security/server_pinning.py:213
-msgid ""
-"The server identity statement is not signed by its identity certificate"
+msgid "The server identity statement is not signed by its identity certificate"
 msgstr "بيان هوية الخادم غير موقّع بشهادة الهوية الخاصة به"
 
 #: src/security/server_pinning.py:225
@@ -236,25 +204,15 @@ msgid "The server's CA is not the CA this agent has pinned"
 msgstr "جهة CA الخاصة بالخادم ليست جهة CA التي ثبّتها هذا الوكيل"
 
 #: src/security/server_pinning.py:269
-msgid ""
-"The certificate on this connection is not one the server's signed statement "
-"lists"
-msgstr ""
-"الشهادة الموجودة على هذا الاتصال ليست من الشهادات المدرجة في البيان الموقّع "
-"من الخادم"
+msgid "The certificate on this connection is not one the server's signed statement lists"
+msgstr "الشهادة الموجودة على هذا الاتصال ليست من الشهادات المدرجة في البيان الموقّع من الخادم"
 
 #: src/security/server_pinning.py:305
-msgid ""
-"The server identity statement has no post-quantum signature, but this agent "
-"pinned the server's post-quantum key"
-msgstr ""
-"لا يحتوي بيان هوية الخادم على توقيع ما بعد الكم، لكن هذا الوكيل ثبّت مفتاح "
-"ما بعد الكم للخادم"
+msgid "The server identity statement has no post-quantum signature, but this agent pinned the server's post-quantum key"
+msgstr "لا يحتوي بيان هوية الخادم على توقيع ما بعد الكم، لكن هذا الوكيل ثبّت مفتاح ما بعد الكم للخادم"
 
 #: src/security/server_pinning.py:318
-msgid ""
-"The server identity statement is signed by a post-quantum key this agent has"
-" not pinned"
+msgid "The server identity statement is signed by a post-quantum key this agent has not pinned"
 msgstr "بيان هوية الخادم موقّع بمفتاح ما بعد الكم لم يثبّته هذا الوكيل"
 
 #: src/security/server_pinning.py:329
@@ -262,12 +220,8 @@ msgid "The server identity statement's post-quantum signature does not verify"
 msgstr "تعذّر التحقق من توقيع ما بعد الكم في بيان هوية الخادم"
 
 #: src/sysmanage_agent/backup/clone.py:110
-msgid ""
-"This restate cannot make a virtual machine from a snapshot; upgrade restate "
-"to 3.5.0.2 or later."
-msgstr ""
-"لا يستطيع restate هذا إنشاء آلة افتراضية من لقطة؛ رقِّ restate إلى الإصدار "
-"3.5.0.2 أو أحدث."
+msgid "This restate cannot make a virtual machine from a snapshot; upgrade restate to 3.5.0.2 or later."
+msgstr "لا يستطيع restate هذا إنشاء آلة افتراضية من لقطة؛ رقِّ restate إلى الإصدار 3.5.0.2 أو أحدث."
 
 #: src/sysmanage_agent/backup/clone_mixin.py:181
 msgid "The build sheet has no virtual machine to make from this snapshot."
@@ -280,8 +234,7 @@ msgstr "لم يكتب restate بذرة مثبّت للنسخة المستنسخ�
 #: src/sysmanage_agent/backup/host_mount.py:167
 #, python-format
 msgid "The backup storage at %(where)s is nearly full (%(free)d MB free)."
-msgstr ""
-"تخزين النسخ الاحتياطي في %(where)s ممتلئ تقريبًا (%(free)d ميغابايت متاحة)."
+msgstr "تخزين النسخ الاحتياطي في %(where)s ممتلئ تقريبًا (%(free)d ميغابايت متاحة)."
 
 #: src/sysmanage_agent/backup/host_mount.py:173
 #, python-format
@@ -295,24 +248,15 @@ msgstr "القفل لا يعمل على تخزين النسخ الاحتياطي
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
-msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
-" is empty: it was stopped, or the machine restarted, while it ran"
-msgstr ""
-"توقف restate (رمز الخروج %(code)s) قبل أن يكتب نتيجة، وسجله %(log)s فارغ: "
-"أُوقف، أو أُعيد تشغيل الجهاز، أثناء عمله"
+msgid "restate stopped (exit %(code)s) before writing a result, and its log %(log)s is empty: it was stopped, or the machine restarted, while it ran"
+msgstr "توقف restate (رمز الخروج %(code)s) قبل أن يكتب نتيجة، وسجله %(log)s فارغ: أُوقف، أو أُعيد تشغيل الجهاز، أثناء عمله"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:88
 #, python-format
-msgid ""
-"restate stopped (exit %(code)s) before writing a result; see journalctl -u "
-"%(unit)s on this host"
-msgstr ""
-"توقف restate (رمز الخروج %(code)s) قبل كتابة نتيجة؛ راجع journalctl -u "
-"%(unit)s على هذا المضيف"
+msgid "restate stopped (exit %(code)s) before writing a result; see journalctl -u %(unit)s on this host"
+msgstr "توقف restate (رمز الخروج %(code)s) قبل كتابة نتيجة؛ راجع journalctl -u %(unit)s على هذا المضيف"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162 src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
 msgid "restate is not installed on this host."
 msgstr "restate غير مثبت على هذا المضيف."
 
@@ -355,23 +299,19 @@ msgstr "لم يُذكر سبب"
 
 #: src/sysmanage_agent/backup/key_files.py:163
 msgid "This operating system has no RAM file system for backup keys"
-msgstr ""
-"لا يحتوي نظام التشغيل هذا على نظام ملفات في الذاكرة (RAM) لمفاتيح النسخ "
-"الاحتياطي"
+msgstr "لا يحتوي نظام التشغيل هذا على نظام ملفات في الذاكرة (RAM) لمفاتيح النسخ الاحتياطي"
 
 #: src/sysmanage_agent/backup/key_files.py:183
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "تعذّر تجهيز نظام ملفات في الذاكرة (RAM) لمفتاح النسخ الاحتياطي: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:202
-#: src/sysmanage_agent/backup/key_files.py:227
+#: src/sysmanage_agent/backup/key_files.py:202 src/sysmanage_agent/backup/key_files.py:227
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "تعذّر تثبيت مفتاح النسخ الاحتياطي: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:272
-#: src/sysmanage_agent/backup/keys_mixin.py:64
+#: src/sysmanage_agent/backup/key_files.py:272 src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "لا يستطيع restate هذا توقيع لقطة؛ قم بترقية restate."
 
@@ -384,23 +324,13 @@ msgid "A signing run needs its key"
 msgstr "تحتاج عملية التوقيع إلى مفتاحها"
 
 #: src/sysmanage_agent/backup/mount_mixin.py:29
-msgid ""
-"This host has no NFS client, so it cannot mount its backup storage. Click "
-"Equip for backup, or install it (nfs-common on Debian and Ubuntu, nfs-utils "
-"on RHEL and Fedora)."
-msgstr ""
-"لا يوجد عميل NFS على هذا المضيف، لذا لا يمكنه تركيب تخزين النسخ الاحتياطي. "
-"انقر على \"تجهيز للنسخ الاحتياطي\"، أو ثبّته (nfs-common على Debian وUbuntu،"
-" وnfs-utils على RHEL وFedora)."
+msgid "This host has no NFS client, so it cannot mount its backup storage. Click Equip for backup, or install it (nfs-common on Debian and Ubuntu, nfs-utils on RHEL and Fedora)."
+msgstr "لا يوجد عميل NFS على هذا المضيف، لذا لا يمكنه تركيب تخزين النسخ الاحتياطي. انقر على \"تجهيز للنسخ الاحتياطي\"، أو ثبّته (nfs-common على Debian وUbuntu، وnfs-utils على RHEL وFedora)."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:101
 #, python-format
-msgid ""
-"The backup storage is not mounted at %(where)s, and the server has not sent "
-"where to mount it from yet."
-msgstr ""
-"تخزين النسخ الاحتياطي غير مركّب على %(where)s، ولم يرسل الخادم بعد المصدر "
-"الذي يُركَّب منه."
+msgid "The backup storage is not mounted at %(where)s, and the server has not sent where to mount it from yet."
+msgstr "تخزين النسخ الاحتياطي غير مركّب على %(where)s، ولم يرسل الخادم بعد المصدر الذي يُركَّب منه."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:116
 #, python-format
@@ -423,43 +353,28 @@ msgid "Could not unmount the backup storage at %s: %s"
 msgstr "تعذّر إلغاء تركيب تخزين النسخ الاحتياطي على %s: %s"
 
 #: src/sysmanage_agent/backup/offsite.py:116
-msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the"
-" previous one."
-msgstr ""
-"تحتفظ النسخة خارج الموقع بالمستودع الحالي فقط؛ ولا يمكن قراءتها على أنها "
-"المستودع السابق."
+msgid "An off-site copy holds the current repository only; it cannot be read as the previous one."
+msgstr "تحتفظ النسخة خارج الموقع بالمستودع الحالي فقط؛ ولا يمكن قراءتها على أنها المستودع السابق."
 
 #: src/sysmanage_agent/backup/offsite.py:129
 msgid "That off-site copy is not configured for this backup policy."
 msgstr "تلك النسخة خارج الموقع غير مُعدّة لسياسة النسخ الاحتياطي هذه."
 
 #: src/sysmanage_agent/backup/offsite.py:146
-msgid ""
-"This restate cannot read an off-site copy through restate-proxy; upgrade "
-"restate."
-msgstr ""
-"لا يستطيع restate هذا قراءة نسخة خارج الموقع عبر restate-proxy؛ حدّث "
-"restate."
+msgid "This restate cannot read an off-site copy through restate-proxy; upgrade restate."
+msgstr "لا يستطيع restate هذا قراءة نسخة خارج الموقع عبر restate-proxy؛ حدّث restate."
 
-#: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:621
+#: src/sysmanage_agent/backup/replica_mixin.py:129 src/sysmanage_agent/operations/backup_operations.py:621
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "إصدار restate هذا لا يدعم: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
-msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run"
-" for it."
-msgstr ""
-"لسياسة النسخ الاحتياطي هذه مهمة نسخ خاصة بها، لذلك لا يمكن تشغيل نسخة خارج "
-"الموقع لها."
+msgid "This backup policy has a copy job of its own, so an off-site copy cannot run for it."
+msgstr "لسياسة النسخ الاحتياطي هذه مهمة نسخ خاصة بها، لذلك لا يمكن تشغيل نسخة خارج الموقع لها."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
-msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade "
-"restate."
+msgid "This restate cannot copy a snapshot to another storage host; upgrade restate."
 msgstr "لا يستطيع restate هذا نسخ لقطة إلى مضيف تخزين آخر؛ قم بترقية restate."
 
 #: src/sysmanage_agent/backup/retire_mixin.py:101
@@ -498,65 +413,31 @@ msgstr "تعذر تشغيل تدقيق التخزين: %s"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:137
 #, python-format
-msgid ""
-"The backup service account %(account)s (user and group) does not exist on "
-"this storage host. Create it, then prepare again."
-msgstr ""
-"حساب خدمة النسخ الاحتياطي %(account)s (المستخدم والمجموعة) غير موجود على "
-"مضيف التخزين هذا. أنشئه، ثم أعد التحضير."
+msgid "The backup service account %(account)s (user and group) does not exist on this storage host. Create it, then prepare again."
+msgstr "حساب خدمة النسخ الاحتياطي %(account)s (المستخدم والمجموعة) غير موجود على مضيف التخزين هذا. أنشئه، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:194
 #, python-format
-msgid ""
-"The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
-"Run the agent as root, or move the directory aside, then prepare again."
-msgstr ""
-"لا يستطيع الوكيل قراءة %(path)s، لذا لا يمكنه معرفة ما إذا كان يحتوي على نسخ"
-" احتياطية. شغّل الوكيل بصلاحيات root أو انقل الدليل إلى مكان آخر، ثم أعد "
-"التحضير."
+msgid "The agent cannot read %(path)s, so it cannot tell whether it holds backups. Run the agent as root, or move the directory aside, then prepare again."
+msgstr "لا يستطيع الوكيل قراءة %(path)s، لذا لا يمكنه معرفة ما إذا كان يحتوي على نسخ احتياطية. شغّل الوكيل بصلاحيات root أو انقل الدليل إلى مكان آخر، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:205
 #, python-format
-msgid ""
-"%(path)s already holds files but is not its own ZFS dataset, and preparing "
-"never moves backups. Either 1) rename it (for example to %(path)s.old), "
-"prepare again, and copy its contents into the new dataset as root; or 2) "
-"remove it if those backups are no longer needed."
-msgstr ""
-"يحتوي %(path)s على ملفات بالفعل لكنه ليس مجموعة بيانات ZFS خاصة به، والتحضير"
-" لا ينقل النسخ الاحتياطية أبدًا. إما 1) أعد تسميته (مثلًا إلى %(path)s.old)،"
-" وأعد التحضير، وانسخ محتواه إلى مجموعة البيانات الجديدة بصلاحيات root؛ أو 2)"
-" احذفه إذا لم تعد هذه النسخ الاحتياطية مطلوبة."
+msgid "%(path)s already holds files but is not its own ZFS dataset, and preparing never moves backups. Either 1) rename it (for example to %(path)s.old), prepare again, and copy its contents into the new dataset as root; or 2) remove it if those backups are no longer needed."
+msgstr "يحتوي %(path)s على ملفات بالفعل لكنه ليس مجموعة بيانات ZFS خاصة به، والتحضير لا ينقل النسخ الاحتياطية أبدًا. إما 1) أعد تسميته (مثلًا إلى %(path)s.old)، وأعد التحضير، وانسخ محتواه إلى مجموعة البيانات الجديدة بصلاحيات root؛ أو 2) احذفه إذا لم تعد هذه النسخ الاحتياطية مطلوبة."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
-msgid ""
-"%(path)s already holds files but is not its own btrfs subvolume, and "
-"preparing never moves backups. Either 1) rename it (for example to "
-"%(path)s.old), prepare again, and copy its contents into the new subvolume "
-"as root; or 2) remove it if those backups are no longer needed."
-msgstr ""
-"يحتوي %(path)s على ملفات بالفعل لكنه ليس وحدة btrfs فرعية خاصة به، والتحضير "
-"لا ينقل النسخ الاحتياطية أبدًا. إما 1) أعد تسميته (مثلًا إلى %(path)s.old)، "
-"وأعد التحضير، وانسخ محتواه إلى الوحدة الفرعية الجديدة بصلاحيات root؛ أو 2) "
-"احذفه إذا لم تعد هذه النسخ الاحتياطية مطلوبة."
+msgid "%(path)s already holds files but is not its own btrfs subvolume, and preparing never moves backups. Either 1) rename it (for example to %(path)s.old), prepare again, and copy its contents into the new subvolume as root; or 2) remove it if those backups are no longer needed."
+msgstr "يحتوي %(path)s على ملفات بالفعل لكنه ليس وحدة btrfs فرعية خاصة به، والتحضير لا ينقل النسخ الاحتياطية أبدًا. إما 1) أعد تسميته (مثلًا إلى %(path)s.old)، وأعد التحضير، وانسخ محتواه إلى الوحدة الفرعية الجديدة بصلاحيات root؛ أو 2) احذفه إذا لم تعد هذه النسخ الاحتياطية مطلوبة."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:239
-msgid ""
-"FreeBSD exports whole filesystems, so each host's repository needs its own "
-"ZFS dataset. Put the storage path on ZFS, then prepare again."
-msgstr ""
-"يصدّر FreeBSD أنظمة ملفات كاملة، لذا يحتاج مستودع كل مضيف إلى مجموعة بيانات "
-"ZFS خاصة به. ضع مسار التخزين على ZFS، ثم أعد التحضير."
+msgid "FreeBSD exports whole filesystems, so each host's repository needs its own ZFS dataset. Put the storage path on ZFS, then prepare again."
+msgstr "يصدّر FreeBSD أنظمة ملفات كاملة، لذا يحتاج مستودع كل مضيف إلى مجموعة بيانات ZFS خاصة به. ضع مسار التخزين على ZFS، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:293
-msgid ""
-"The server does not know the backed-up host's IP address yet, so its export "
-"cannot be limited to it. Wait for that host to report its network details, "
-"then prepare again."
-msgstr ""
-"لا يعرف الخادم بعد عنوان IP للمضيف المنسوخ احتياطيًا، لذا لا يمكن قصر تصديره"
-" عليه. انتظر حتى يبلّغ ذلك المضيف عن بيانات شبكته، ثم أعد التحضير."
+msgid "The server does not know the backed-up host's IP address yet, so its export cannot be limited to it. Wait for that host to report its network details, then prepare again."
+msgstr "لا يعرف الخادم بعد عنوان IP للمضيف المنسوخ احتياطيًا، لذا لا يمكن قصر تصديره عليه. انتظر حتى يبلّغ ذلك المضيف عن بيانات شبكته، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:304
 #, python-format
@@ -565,23 +446,13 @@ msgstr "تحضير التخزين غير مدعوم على %(system)s."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:394
 #, python-format
-msgid ""
-"The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
-"dataset would not land at the repository. Create a dataset mounted there "
-"(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
-msgstr ""
-"لا توجد مجموعة بيانات ZFS مركّبة عند مسار التخزين %(path)s، لذا لن تقع "
-"مجموعة بيانات فرعية في موضع المستودع. أنشئ مجموعة بيانات مركّبة هناك (zfs "
-"create -o mountpoint=%(path)s POOL/NAME)، ثم أعد التحضير."
+msgid "The storage path %(path)s is not where a ZFS dataset is mounted, so a child dataset would not land at the repository. Create a dataset mounted there (zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
+msgstr "لا توجد مجموعة بيانات ZFS مركّبة عند مسار التخزين %(path)s، لذا لن تقع مجموعة بيانات فرعية في موضع المستودع. أنشئ مجموعة بيانات مركّبة هناك (zfs create -o mountpoint=%(path)s POOL/NAME)، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:427
 #, python-format
-msgid ""
-"%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
-"root), then prepare again."
-msgstr ""
-"%(path)s دليل فارغ، وليس وحدة btrfs فرعية. احذفه (rmdir بصلاحيات root)، ثم "
-"أعد التحضير."
+msgid "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as root), then prepare again."
+msgstr "%(path)s دليل فارغ، وليس وحدة btrfs فرعية. احذفه (rmdir بصلاحيات root)، ثم أعد التحضير."
 
 #: src/sysmanage_agent/backup/storage_retire.py:74
 msgid "The repository must be an absolute path."
@@ -618,20 +489,12 @@ msgid "%s does not hold a restate repository; it was left alone."
 msgstr "لا يحتوي %s على مستودع restate؛ تم تركه كما هو."
 
 #: src/sysmanage_agent/backup/transfer.py:113
-msgid ""
-"This storage host's restate-proxy cannot grant one restore of one snapshot; "
-"upgrade restate to 3.5.0.3 or later."
-msgstr ""
-"لا يستطيع restate-proxy على مضيف التخزين هذا منح استعادة واحدة للقطة واحدة؛ "
-"قم بترقية restate إلى 3.5.0.3 أو أحدث."
+msgid "This storage host's restate-proxy cannot grant one restore of one snapshot; upgrade restate to 3.5.0.3 or later."
+msgstr "لا يستطيع restate-proxy على مضيف التخزين هذا منح استعادة واحدة للقطة واحدة؛ قم بترقية restate إلى 3.5.0.3 أو أحدث."
 
 #: src/sysmanage_agent/backup/transfer.py:160
-msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as"
-" a copy of this host; upgrade restate to 3.5.0.2 or later."
-msgstr ""
-"لا يستطيع restate هذا استعادة لقطة مضيف آخر عبر restate-proxy كنسخة من هذا "
-"المضيف؛ قم بترقية restate إلى 3.5.0.2 أو أحدث."
+msgid "This restate cannot restore another host's snapshot through restate-proxy as a copy of this host; upgrade restate to 3.5.0.2 or later."
+msgstr "لا يستطيع restate هذا استعادة لقطة مضيف آخر عبر restate-proxy كنسخة من هذا المضيف؛ قم بترقية restate إلى 3.5.0.2 أو أحدث."
 
 #: src/sysmanage_agent/collection/antivirus_collection.py:72
 #, python-format
@@ -640,37 +503,25 @@ msgstr "خطأ في اكتشاف برنامج الحماية من الفيروس
 
 #: src/sysmanage_agent/collection/boot_safety.py:163
 #, python-format
-msgid ""
-"Not safe to reboot: %s is only partly installed, so the host may not boot. "
-"Repair the package manager first."
-msgstr ""
-"إعادة التشغيل غير آمنة: %s مثبت جزئياً فقط، لذا قد لا يقلع المضيف. أصلح مدير"
-" الحزم أولاً."
+msgid "Not safe to reboot: %s is only partly installed, so the host may not boot. Repair the package manager first."
+msgstr "إعادة التشغيل غير آمنة: %s مثبت جزئياً فقط، لذا قد لا يقلع المضيف. أصلح مدير الحزم أولاً."
 
 #: src/sysmanage_agent/collection/boot_safety.py:168
 #, python-format
-msgid ""
-"Not safe to reboot: kernel %s has no initramfs, so the host may not boot. "
-"Repair the package manager first."
-msgstr ""
-"إعادة التشغيل غير آمنة: النواة %s ليس لها initramfs، لذا قد لا يقلع المضيف. "
-"أصلح مدير الحزم أولاً."
+msgid "Not safe to reboot: kernel %s has no initramfs, so the host may not boot. Repair the package manager first."
+msgstr "إعادة التشغيل غير آمنة: النواة %s ليس لها initramfs، لذا قد لا يقلع المضيف. أصلح مدير الحزم أولاً."
 
 #: src/sysmanage_agent/collection/boot_safety.py:199
 #, python-format
-msgid ""
-"Not rebooting: a package manager (%s) is running. Reboot when it has "
-"finished."
-msgstr ""
-"لن تتم إعادة التشغيل: مدير حزم (%s) قيد التشغيل. أعد التشغيل عندما ينتهي."
+msgid "Not rebooting: a package manager (%s) is running. Reboot when it has finished."
+msgstr "لن تتم إعادة التشغيل: مدير حزم (%s) قيد التشغيل. أعد التشغيل عندما ينتهي."
 
 #: src/sysmanage_agent/collection/certificate_collection.py:55
 #, python-format
 msgid "Unsupported platform for certificate collection: %s"
 msgstr "منصة غير مدعومة لجمع الشهادات: %s"
 
-#: src/sysmanage_agent/collection/certificate_collection.py:62
-#: src/sysmanage_agent/communication/data_collector.py:554
+#: src/sysmanage_agent/collection/certificate_collection.py:62 src/sysmanage_agent/communication/data_collector.py:554
 #, python-format
 msgid "Error collecting certificates: %s"
 msgstr "خطأ في جمع الشهادات: %s"
@@ -702,9 +553,7 @@ msgstr "فشل في استعلام مخزن الشهادات Windows %s: %s"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
-msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first "
-"%d"
+msgid "Certificate bundle %s holds more than %d certificates; reporting the first %d"
 msgstr "حزمة الشهادات %s تحتوي على أكثر من %d شهادة؛ إعداد تقرير عن الأولى %d"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
@@ -717,8 +566,7 @@ msgstr "انتهت المهلة عند استخراج معلومات الشها�
 msgid "OpenSSL/LibreSSL not found, skipping certificate: %s"
 msgstr "OpenSSL/LibreSSL غير موجود، يتم تخطي الشهادة: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:106
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:112
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:106 src/sysmanage_agent/collection/commercial_antivirus_collection.py:112
 #, python-format
 msgid "Error detecting commercial antivirus: %s"
 msgstr "خطأ في اكتشاف برامج حماية تجارية: %s"
@@ -811,9 +659,7 @@ msgstr "خطأ في قراءة ملف تكوين rsyslog %s: %s"
 msgid "Error reading syslog-ng config: %s"
 msgstr "خطأ قراءة ملف syslog-ng config: %s"
 
-#: src/sysmanage_agent/collection/hardware_collection.py:49
-#: src/sysmanage_agent/collection/hardware_collection.py:88
-#: src/sysmanage_agent/operations/user_account_operations.py:17
+#: src/sysmanage_agent/collection/hardware_collection.py:49 src/sysmanage_agent/collection/hardware_collection.py:88 src/sysmanage_agent/operations/user_account_operations.py:17
 #, python-format
 msgid "Unsupported platform: %s"
 msgstr "منصة غير مدعومة لجرد البرمجيات: %s"
@@ -923,8 +769,7 @@ msgstr "فشل في الحصول على معلومات الشبكة Windows با
 msgid "Failed to get Windows network configuration: %s"
 msgstr "فشل في الحصول على تكوين الشبكة Windows: %s"
 
-#: src/sysmanage_agent/collection/hardware_events.py:577
-#: src/sysmanage_agent/communication/hardware_event_loop.py:102
+#: src/sysmanage_agent/collection/hardware_events.py:577 src/sysmanage_agent/communication/hardware_event_loop.py:102
 #, python-format
 msgid "Hardware event source %s stopped: %s"
 msgstr "توقف مصدر أحداث الأجهزة %s: %s"
@@ -1088,9 +933,7 @@ msgstr "اكتشاف الشبكة: الالتقاط المباشر غير متا
 
 #: src/sysmanage_agent/collection/network_discovery_collection.py:598
 #, python-format
-msgid ""
-"Network discovery saw more than %d devices in one window; the rest were not "
-"recorded"
+msgid "Network discovery saw more than %d devices in one window; the rest were not recorded"
 msgstr "رصد اكتشاف الشبكة أكثر من %d جهاز في نافذة واحدة؛ ولم يُسجَّل الباقي"
 
 #: src/sysmanage_agent/collection/os_info_collection.py:153
@@ -1131,10 +974,7 @@ msgstr "فشل في تحليل JSON الخاص بـ Livepatch: %s"
 msgid "Failed to get timezone: %s"
 msgstr "فشل في الحصول على توقيت المنطقة الزمنية: %s"
 
-#: src/sysmanage_agent/collection/package_collection.py:46
-#: src/sysmanage_agent/collection/package_collection.py:66
-#: src/sysmanage_agent/operations/hostname_operations.py:67
-#: src/sysmanage_agent/operations/repository_operations.py:20
+#: src/sysmanage_agent/collection/package_collection.py:46 src/sysmanage_agent/collection/package_collection.py:66 src/sysmanage_agent/operations/hostname_operations.py:67 src/sysmanage_agent/operations/repository_operations.py:20
 #, python-format
 msgid "Unsupported operating system: %s"
 msgstr "نظام التشغيل غير مدعوم: %s"
@@ -1183,8 +1023,7 @@ msgstr "فشل في قراءة نظرة عامة الحزمة المرسلة: %s
 msgid "Failed to store sent package snapshot: %s"
 msgstr "فشل في تخزين نظرة عامة الحزمة المرسلة: %s"
 
-#: src/sysmanage_agent/collection/package_collector_bsd.py:40
-#: src/sysmanage_agent/collection/software_inventory_bsd.py:159
+#: src/sysmanage_agent/collection/package_collector_bsd.py:40 src/sysmanage_agent/collection/software_inventory_bsd.py:159
 #, python-format
 msgid "Failed to collect pkg_info packages: %s"
 msgstr "فشل في جمع حزم pkg_info: %s"
@@ -1222,14 +1061,10 @@ msgid "Error collecting pkgin packages: %s"
 msgstr "خطأ في جمع حزم pkgin: %s"
 
 #: src/sysmanage_agent/collection/package_collector_linux.py:51
-msgid ""
-"Skipping yum collection on host with dnf available (yum is a dnf wrapper on "
-"RHEL/Fedora 8+)"
-msgstr ""
-"تخطي جمع yum على مضيف يتوفر فيه dnf (yum هو غلاف لـ dnf على RHEL/Fedora 8+)"
+msgid "Skipping yum collection on host with dnf available (yum is a dnf wrapper on RHEL/Fedora 8+)"
+msgstr "تخطي جمع yum على مضيف يتوفر فيه dnf (yum هو غلاف لـ dnf على RHEL/Fedora 8+)"
 
-#: src/sysmanage_agent/collection/package_collector_linux.py:64
-#: src/sysmanage_agent/collection/package_collector_windows.py:142
+#: src/sysmanage_agent/collection/package_collector_linux.py:64 src/sysmanage_agent/collection/package_collector_windows.py:142
 #, python-format
 msgid "Failed to collect packages from %s: %s"
 msgstr "فشل جمع الحزم من %s: %s"
@@ -1297,8 +1132,7 @@ msgstr "فشل في الحصول على قائمة حزم Flatpak"
 msgid "Error collecting Flatpak packages: %s"
 msgstr "خطأ في جمع حزم Flatpak: %s"
 
-#: src/sysmanage_agent/collection/package_collector_macos.py:35
-#: src/sysmanage_agent/collection/software_inventory_macos.py:155
+#: src/sysmanage_agent/collection/package_collector_macos.py:35 src/sysmanage_agent/collection/software_inventory_macos.py:155
 #, python-format
 msgid "Failed to collect Homebrew packages: %s"
 msgstr "فشل في جمع حزم Homebrew: %s"
@@ -1346,12 +1180,8 @@ msgstr "لا توجد عملية بالمعرّف PID %d"
 
 #: src/sysmanage_agent/collection/process_collection.py:182
 #, python-format
-msgid ""
-"PID %(pid)d is now '%(actual)s', not '%(expected)s' (process may have been "
-"recycled); kill refused"
-msgstr ""
-"المعرّف PID %(pid)d أصبح الآن '%(actual)s' وليس '%(expected)s' (ربما أعيد "
-"استخدام العملية)؛ تم رفض الإنهاء"
+msgid "PID %(pid)d is now '%(actual)s', not '%(expected)s' (process may have been recycled); kill refused"
+msgstr "المعرّف PID %(pid)d أصبح الآن '%(actual)s' وليس '%(expected)s' (ربما أعيد استخدام العملية)؛ تم رفض الإنهاء"
 
 #: src/sysmanage_agent/collection/process_collection.py:202
 #, python-format
@@ -1363,8 +1193,7 @@ msgstr "تم رفض الإذن عند إنهاء PID %d"
 msgid "public_ip_refresh_service iteration failed: %s"
 msgstr "فشل دورة الخدمة public_ip_refresh_service: %s"
 
-#: src/sysmanage_agent/collection/role_detection.py:161
-#: src/sysmanage_agent/collection/software_inventory_bsd.py:79
+#: src/sysmanage_agent/collection/role_detection.py:161 src/sysmanage_agent/collection/software_inventory_bsd.py:79
 msgid "No packages detected or unsupported package manager"
 msgstr "لم يتم اكتشاف حزم أو مدير حزم غير مدعوم"
 
@@ -1487,9 +1316,7 @@ msgstr "فشل في جمع تطبيقات Microsoft Store: %s"
 msgid "Failed to collect winget packages: %s"
 msgstr "فشل في جمع حزم winget: %s"
 
-#: src/sysmanage_agent/collection/update_apply_batch.py:33
-#: src/sysmanage_agent/collection/update_detection_linux.py:333
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:218
+#: src/sysmanage_agent/collection/update_apply_batch.py:33 src/sysmanage_agent/collection/update_detection_linux.py:333 src/sysmanage_agent/collection/update_detection_macos_apply.py:218
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "فشل تطبيق تحديثات %s: %s"
@@ -1504,9 +1331,7 @@ msgstr "منصة غير مدعومة لتقصي التحديثات: %s"
 msgid "Failed to detect available updates: %s"
 msgstr "فشل في اكتشاف التحديثات المتاحة: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:217
-#: src/sysmanage_agent/operations/package_installation_helpers.py:261
-#: src/sysmanage_agent/operations/package_operations.py:253
+#: src/sysmanage_agent/collection/update_detection.py:217 src/sysmanage_agent/operations/package_installation_helpers.py:261 src/sysmanage_agent/operations/package_operations.py:253
 #, python-format
 msgid "Failed to install package %s: %s"
 msgstr "فشل تثبيت الحزمة %s: %s"
@@ -1582,8 +1407,7 @@ msgstr "فشل في اكتشاف ترقية إصدار OpenBSD: %s"
 msgid "syspatch command failed"
 msgstr "فشل أمر syspatch"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:708
-#: src/sysmanage_agent/collection/update_detection_bsd.py:729
+#: src/sysmanage_agent/collection/update_detection_bsd.py:708 src/sysmanage_agent/collection/update_detection_bsd.py:729
 #, python-format
 msgid "Failed to apply syspatch updates: %s"
 msgstr "فشل في تطبيق تحديثات syspatch: %s"
@@ -1596,14 +1420,12 @@ msgstr "تجاوز الأمر syspatch الوقت المحدّد"
 msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch تجاوز الوقت المحدّد بعد 10 دقائق"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:874
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:676
+#: src/sysmanage_agent/collection/update_detection_bsd.py:874 src/sysmanage_agent/collection/update_detection_windows_apply.py:676
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "مدير حزم غير مدعوم: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:930
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:734
+#: src/sysmanage_agent/collection/update_detection_bsd.py:930 src/sysmanage_agent/collection/update_detection_windows_apply.py:734
 #, python-format
 msgid "Failed to apply updates: %s"
 msgstr "فشل في تطبيق التحديثات: %s"
@@ -1666,12 +1488,8 @@ msgid "Failed to detect macOS version upgrades: %s"
 msgstr "فشل في اكتشاف ترقية إصدار macOS: %s"
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
-msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Install "
-"it from System Settings > General > Software Update on the Mac."
-msgstr ""
-"يحتاج جهاز Mac هذا إلى كلمة سر مالك وحدة التخزين لتثبيت تحديثات macOS. ثبّت "
-"التحديث على جهاز Mac من إعدادات النظام > عام > تحديث البرامج."
+msgid "This Mac needs a volume owner's password to install macOS updates. Install it from System Settings > General > Software Update on the Mac."
+msgstr "يحتاج جهاز Mac هذا إلى كلمة سر مالك وحدة التخزين لتثبيت تحديثات macOS. ثبّت التحديث على جهاز Mac من إعدادات النظام > عام > تحديث البرامج."
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
 #, python-format
@@ -1707,14 +1525,12 @@ msgstr "فشل في اكتشاف تحديثات pkgin: %s"
 msgid "Package '%s' update timed out after %d seconds. Partial output: %s"
 msgstr "انتهت مهلة تحديث الحزمة '%s' بعد %d ثانية. الإخراج الجزئي: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:138
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:244
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:138 src/sysmanage_agent/collection/update_detection_windows_apply.py:244
 #, python-format
 msgid "Failed to update package '%s': %s"
 msgstr "فشل تحديث الحزمة '%s': %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:191
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:258
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:191 src/sysmanage_agent/collection/update_detection_windows_apply.py:258
 #, python-format
 msgid "Exception updating package '%s': %s"
 msgstr "استثناء أثناء تحديث الحزمة '%s': %s"
@@ -1799,8 +1615,7 @@ msgstr "منصة غير مدعومة لجمع المستخدمين: %s"
 msgid "Unsupported platform for group collection: %s"
 msgstr "منصة غير مدعومة لجمع المجموعات: %s"
 
-#: src/sysmanage_agent/collection/user_access_collection.py:96
-#: src/sysmanage_agent/collection/user_access_collection.py:506
+#: src/sysmanage_agent/collection/user_access_collection.py:96 src/sysmanage_agent/collection/user_access_collection.py:506
 msgid "pwd module not available on this platform"
 msgstr "لا يتوفر الوحدةpwd على هذه المنصة"
 
@@ -1809,8 +1624,7 @@ msgstr "لا يتوفر الوحدةpwd على هذه المنصة"
 msgid "Failed to collect Linux users: %s"
 msgstr "فشل في جمع مستخدمي Linux: %s"
 
-#: src/sysmanage_agent/collection/user_access_collection.py:120
-#: src/sysmanage_agent/collection/user_access_collection.py:532
+#: src/sysmanage_agent/collection/user_access_collection.py:120 src/sysmanage_agent/collection/user_access_collection.py:532
 msgid "grp module not available on this platform"
 msgstr "لا يتوفر الوحدةgrp على هذه المنصة"
 
@@ -1864,67 +1678,55 @@ msgstr "فشل في جمع مجموعات BSD: %s"
 msgid "Failed to collect access info: %s"
 msgstr "فشل في جمع معلومات الوصول: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:71
-#: src/sysmanage_agent/wsl/keepalive.py:98
+#: src/sysmanage_agent/communication/child_host_collector.py:71 src/sysmanage_agent/wsl/keepalive.py:98
 #, python-format
 msgid "Could not parse existing .wslconfig: %s"
 msgstr "لا يمكن تحليل ملف .wslconfig الموجود: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:172
-#: src/sysmanage_agent/wsl/keepalive.py:164
+#: src/sysmanage_agent/communication/child_host_collector.py:172 src/sysmanage_agent/wsl/keepalive.py:164
 #, python-format
 msgid "Permission denied writing to %s"
 msgstr "تم رفض الإذن للكتابة إلى %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:174
-#: src/sysmanage_agent/wsl/keepalive.py:166
+#: src/sysmanage_agent/communication/child_host_collector.py:174 src/sysmanage_agent/wsl/keepalive.py:166
 #, python-format
 msgid "Failed to write .wslconfig: %s"
 msgstr "فشل في كتابة .wslconfig: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:206
-#: src/sysmanage_agent/wsl/keepalive.py:186
+#: src/sysmanage_agent/communication/child_host_collector.py:206 src/sysmanage_agent/wsl/keepalive.py:186
 #, python-format
 msgid "WSL shutdown returned non-zero: %s"
 msgstr "إعادة تشغيل WSL عاد بناءً على قيمة غير صفرية: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:209
-#: src/sysmanage_agent/wsl/keepalive.py:188
+#: src/sysmanage_agent/communication/child_host_collector.py:209 src/sysmanage_agent/wsl/keepalive.py:188
 msgid "WSL shutdown timed out"
 msgstr "لفشل إيقاف تشغيل WSL بعد انتهاء الوقت المحدد"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:211
-#: src/sysmanage_agent/wsl/keepalive.py:190
+#: src/sysmanage_agent/communication/child_host_collector.py:211 src/sysmanage_agent/wsl/keepalive.py:190
 #, python-format
 msgid "Failed to shutdown WSL: %s"
 msgstr "فشل في إيقاف تشغيل WSL: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:255
-#: src/sysmanage_agent/communication/child_host_reporter.py:417
+#: src/sysmanage_agent/communication/child_host_collector.py:255 src/sysmanage_agent/communication/child_host_reporter.py:417
 #, python-format
 msgid "Child host heartbeat error: %s"
 msgstr "خطأ في ضربة القلب للمضيف الفرعي: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:342
-#: src/sysmanage_agent/wsl/keepalive.py:241
+#: src/sysmanage_agent/communication/child_host_collector.py:342 src/sysmanage_agent/wsl/keepalive.py:241
 #, python-format
 msgid "Failed to start keep-alive for WSL instance %s: %s"
 msgstr "فشل في بدء تشغيل الحفاظ على الاتصال لحالة WSL %s: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:364
-#: src/sysmanage_agent/wsl/keepalive.py:256
+#: src/sysmanage_agent/communication/child_host_collector.py:364 src/sysmanage_agent/wsl/keepalive.py:256
 #, python-format
 msgid "Had to kill keep-alive process for WSL instance: %s"
 msgstr "اضطررت إلى قتل عملية keep-alive لحالة WSL: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:470
-#: src/sysmanage_agent/communication/child_host_reporter.py:386
+#: src/sysmanage_agent/communication/child_host_collector.py:470 src/sysmanage_agent/communication/child_host_reporter.py:386
 msgid "Failed to send child hosts data"
 msgstr "فشل في إرسال بيانات المضيفين التابعين"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:477
-#: src/sysmanage_agent/communication/child_host_reporter.py:388
-#: src/sysmanage_agent/communication/data_collector.py:429
+#: src/sysmanage_agent/communication/child_host_collector.py:477 src/sysmanage_agent/communication/child_host_reporter.py:388 src/sysmanage_agent/communication/data_collector.py:429
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "خطأ في جمع/إرسال بيانات المضيفين التابعين: %s"
@@ -1962,11 +1764,8 @@ msgid "it was already received once (a replay)"
 msgstr "تم استلامها من قبل (إعادة إرسال)"
 
 #: src/sysmanage_agent/communication/command_guard.py:69
-msgid ""
-"this agent requires signed commands but has no command keys from the server "
-"yet"
-msgstr ""
-"هذا الوكيل يشترط أوامر موقعة لكنه لم يتلق بعد مفاتيح الأوامر من الخادم"
+msgid "this agent requires signed commands but has no command keys from the server yet"
+msgstr "هذا الوكيل يشترط أوامر موقعة لكنه لم يتلق بعد مفاتيح الأوامر من الخادم"
 
 #: src/sysmanage_agent/communication/command_guard.py:72
 msgid "this agent's crypto library cannot check ML-DSA signatures"
@@ -1988,23 +1787,13 @@ msgid "Could not save the server's command keys: %s"
 msgstr "تعذر حفظ مفاتيح الأوامر الخاصة بالخادم: %s"
 
 #: src/sysmanage_agent/communication/command_guard.py:186
-msgid ""
-"Received the server's command-signing keys; from now on this agent obeys "
-"only commands signed with them"
-msgstr ""
-"تم استلام مفاتيح توقيع الأوامر من الخادم؛ من الآن فصاعدا لا ينفذ هذا الوكيل "
-"إلا الأوامر الموقعة بها"
+msgid "Received the server's command-signing keys; from now on this agent obeys only commands signed with them"
+msgstr "تم استلام مفاتيح توقيع الأوامر من الخادم؛ من الآن فصاعدا لا ينفذ هذا الوكيل إلا الأوامر الموقعة بها"
 
 #: src/sysmanage_agent/communication/command_guard.py:272
 #, python-format
-msgid ""
-"Obeying a %s message that this agent cannot check: the server does not sign "
-"its messages yet, or this agent has no command keys from it.  Set "
-"security.require_signed_commands to refuse such messages."
-msgstr ""
-"يتم تنفيذ رسالة %s لا يستطيع هذا الوكيل التحقق منها: الخادم لا يوقع رسائله "
-"بعد، أو ليس لدى هذا الوكيل مفاتيح أوامر منه.  اضبط "
-"security.require_signed_commands لرفض هذه الرسائل."
+msgid "Obeying a %s message that this agent cannot check: the server does not sign its messages yet, or this agent has no command keys from it.  Set security.require_signed_commands to refuse such messages."
+msgstr "يتم تنفيذ رسالة %s لا يستطيع هذا الوكيل التحقق منها: الخادم لا يوقع رسائله بعد، أو ليس لدى هذا الوكيل مفاتيح أوامر منه.  اضبط security.require_signed_commands لرفض هذه الرسائل."
 
 #: src/sysmanage_agent/communication/data_collector.py:80
 #, python-format
@@ -2141,8 +1930,7 @@ msgstr "خطأ في جمع/إرسال بيانات مستودعات الجهات
 msgid "Error collecting/sending antivirus status: %s"
 msgstr "خطأ في جمع/إرسال حالة برنامج الحماية من الفيروسات: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:396
-#: src/sysmanage_agent/operations/system_control.py:193
+#: src/sysmanage_agent/communication/data_collector.py:396 src/sysmanage_agent/operations/system_control.py:193
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
 msgstr "فشل في جمع/إرسال حالة برنامج مضاد للفيروسات التجاري: %s"
@@ -2172,8 +1960,7 @@ msgstr "خطأ في جمع مقاييس المضيف أو إرسالها: %s"
 msgid "Error collecting/sending clock status: %s"
 msgstr "حدث خطأ أثناء جمع/إرسال حالة الساعة: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:417
-#: src/sysmanage_agent/communication/data_collector_senders.py:495
+#: src/sysmanage_agent/communication/data_collector.py:417 src/sysmanage_agent/communication/data_collector_senders.py:495
 #, python-format
 msgid "Error collecting/sending hardware health: %s"
 msgstr "حدث خطأ أثناء جمع/إرسال حالة صحة الأجهزة: %s"
@@ -2259,8 +2046,7 @@ msgstr "فشل في إرسال بيانات حالة برنامج حماية ا�
 
 #: src/sysmanage_agent/communication/data_collector_senders.py:279
 msgid "Cannot send antivirus status data: no host approval"
-msgstr ""
-"لا يمكن إرسال بيانات حالة برنامج مكافحة الفيروسات: لا يوجد موافقة من المضيف"
+msgstr "لا يمكن إرسال بيانات حالة برنامج مكافحة الفيروسات: لا يوجد موافقة من المضيف"
 
 #: src/sysmanage_agent/communication/data_collector_senders.py:315
 msgid "Failed to send firewall status data"
@@ -2324,11 +2110,8 @@ msgstr "فشل إرسال أدلة الامتثال"
 
 #: src/sysmanage_agent/communication/hardware_event_loop.py:86
 #, python-format
-msgid ""
-"Hardware events from %s need a privileged agent; the periodic report "
-"continues"
-msgstr ""
-"تحتاج أحداث الأجهزة من %s إلى وكيل بصلاحيات مرتفعة؛ يستمر التقرير الدوري"
+msgid "Hardware events from %s need a privileged agent; the periodic report continues"
+msgstr "تحتاج أحداث الأجهزة من %s إلى وكيل بصلاحيات مرتفعة؛ يستمر التقرير الدوري"
 
 #: src/sysmanage_agent/communication/hardware_event_loop.py:96
 #, python-format
@@ -2346,17 +2129,14 @@ msgstr "تعذر قراءة قائمة الرسائل الصادرة للتحق�
 #: src/sysmanage_agent/communication/http_polling.py:146
 #, python-format
 msgid "Queued message %s is not readable JSON; not polling it"
-msgstr ""
-"الرسالة %s في قائمة الانتظار ليست JSON قابلة للقراءة؛ لن يتم إرسالها عبر "
-"الاستطلاع"
+msgstr "الرسالة %s في قائمة الانتظار ليست JSON قابلة للقراءة؛ لن يتم إرسالها عبر الاستطلاع"
 
 #: src/sysmanage_agent/communication/http_polling.py:162
 #, python-format
 msgid "Could not mark polled message %s delivered"
 msgstr "لم يتمكن من توثيق الرسالة المرسلة %s كرسلة وصلت"
 
-#: src/sysmanage_agent/communication/http_polling.py:187
-#: src/sysmanage_agent/communication/pq_link.py:346
+#: src/sysmanage_agent/communication/http_polling.py:187 src/sysmanage_agent/communication/pq_link.py:399
 #, python-format
 msgid "Post-quantum channel open (%s); server key %s..."
 msgstr "قناة ما بعد الكم مفتوحة (%s)؛ مفتاح الخادم %s..."
@@ -2367,23 +2147,13 @@ msgid "Error handling polled message %s"
 msgstr "خطأ في معالجة الرسالة المرسلة %s"
 
 #: src/sysmanage_agent/communication/http_polling.py:258
-msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
-" must complete first."
-msgstr ""
-"لا يمكن استخدامallback HTTP: هذا الوكيل ليس لديه host_id مخزن. يجب إكمال "
-"التسجيل أولاً."
+msgid "Cannot use the HTTP fallback: this agent has no stored host_id. Registration must complete first."
+msgstr "لا يمكن استخدامallback HTTP: هذا الوكيل ليس لديه host_id مخزن. يجب إكمال التسجيل أولاً."
 
 #: src/sysmanage_agent/communication/http_polling.py:268
 #, python-format
-msgid ""
-"Using HTTP polling instead of a WebSocket: this network refused the "
-"WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
-"Allow WebSocket upgrades to %s to restore immediate delivery."
-msgstr ""
-"استخدام التحقق عبر HTTP بدلاً من WebSocket: هذه الشبكة رفضت ترقية WebSocket."
-" ستصل الأوامر مع تأخير يصل إلى بضع ثوانٍ. السماح بالترقيات إلى WebSocket %s "
-"لاستعادة التوصيل الفوري."
+msgid "Using HTTP polling instead of a WebSocket: this network refused the WebSocket upgrade. Commands will arrive with up to a few seconds of delay. Allow WebSocket upgrades to %s to restore immediate delivery."
+msgstr "استخدام التحقق عبر HTTP بدلاً من WebSocket: هذه الشبكة رفضت ترقية WebSocket. ستصل الأوامر مع تأخير يصل إلى بضع ثوانٍ. السماح بالترقيات إلى WebSocket %s لاستعادة التوصيل الفوري."
 
 #: src/sysmanage_agent/communication/http_polling.py:294
 #, python-format
@@ -2419,10 +2189,8 @@ msgstr "خطأ في الخادم [%s]: %s"
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr "لا يمكن تحليل توقيع الرسالة لفحص التقادم: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:440
-#: src/sysmanage_agent/communication/message_handler.py:859
-msgid ""
-"Host registration is pending approval. Will continue periodic attempts."
+#: src/sysmanage_agent/communication/message_handler.py:440 src/sysmanage_agent/communication/message_handler.py:859
+msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr "تسجيل المضيف معلق انتظار الموافقة. سيتم مواصلة المحاولات الدورية."
 
 #: src/sysmanage_agent/communication/message_handler.py:451
@@ -2436,29 +2204,18 @@ msgstr "لفشل خادم تحميل الرسالة: %s"
 
 #: src/sysmanage_agent/communication/message_handler.py:475
 #, python-format
-msgid ""
-"This host's registration was refused; asking the server again in %d seconds."
+msgid "This host's registration was refused; asking the server again in %d seconds."
 msgstr "رُفض تسجيل هذا المضيف؛ سيُسأل الخادم مرة أخرى بعد %d ثانية."
 
 #: src/sysmanage_agent/communication/message_handler.py:513
 #, python-format
-msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
-" WITHOUT discarding host_id so the server can re-resolve this host from its "
-"tenant index; will re-register only if it persists."
-msgstr ""
-"الخادم أبلغ عن حالة host_not_registered (الضربة %(n)d/%(limit)d) -- إعادة "
-"الاتصال WITHOUT إلغاء host_id حتى يتمكن الخادم من إعادة تحديد هذا العميل من "
-"مؤشر المستأجر الخاص به؛ سيتم التسجيل مجدداً فقط إذا استمرت هذه الحالة."
+msgid "Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting WITHOUT discarding host_id so the server can re-resolve this host from its tenant index; will re-register only if it persists."
+msgstr "الخادم أبلغ عن حالة host_not_registered (الضربة %(n)d/%(limit)d) -- إعادة الاتصال WITHOUT إلغاء host_id حتى يتمكن الخادم من إعادة تحديد هذا العميل من مؤشر المستأجر الخاص به؛ سيتم التسجيل مجدداً فقط إذا استمرت هذه الحالة."
 
 #: src/sysmanage_agent/communication/message_handler.py:526
 #, python-format
-msgid ""
-"host_not_registered persisted (%(n)d strikes) -- treating this host as "
-"genuinely gone; clearing stored host_id and re-registering."
-msgstr ""
-"استمرار حالة host_not_registered (%(n)d ضربات) -- التعامل مع هذا العميل على "
-"أنه غير موجود فعلياً؛ إزالة host_id المخزن وإعادة التسجيل."
+msgid "host_not_registered persisted (%(n)d strikes) -- treating this host as genuinely gone; clearing stored host_id and re-registering."
+msgstr "استمرار حالة host_not_registered (%(n)d ضربات) -- التعامل مع هذا العميل على أنه غير موجود فعلياً؛ إزالة host_id المخزن وإعادة التسجيل."
 
 #: src/sysmanage_agent/communication/message_handler.py:537
 #, python-format
@@ -2491,12 +2248,8 @@ msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: خطأ مستلم الرسالة: %s"
 
 #: src/sysmanage_agent/communication/message_handler.py:739
-msgid ""
-"Message receiver: websocket cleared by concurrent disconnect; exiting "
-"receive loop to allow reconnect"
-msgstr ""
-"مستقبل الرسائل: websocket تم إزالتها بواسطة انفصال متوازي؛ الخروج من دورة "
-"الاستقبال لاستئناف الاتصال"
+msgid "Message receiver: websocket cleared by concurrent disconnect; exiting receive loop to allow reconnect"
+msgstr "مستقبل الرسائل: websocket تم إزالتها بواسطة انفصال متوازي؛ الخروج من دورة الاستقبال لاستئناف الاتصال"
 
 #: src/sysmanage_agent/communication/message_handler.py:781
 #, python-format
@@ -2581,8 +2334,7 @@ msgstr "خطأ في معالجة الرسالة المجدولة %s: %s"
 msgid "The server did not confirm %d message(s); sending them again"
 msgstr "لم يؤكد الخادم استلام %d رسالة؛ ستُرسل مرة أخرى"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:585
-#: src/sysmanage_agent/communication/message_handler_queue.py:624
+#: src/sysmanage_agent/communication/message_handler_queue.py:585 src/sysmanage_agent/communication/message_handler_queue.py:624
 #, python-format
 msgid "Error requeuing unconfirmed messages: %s"
 msgstr "خطأ في إعادة الرسائل غير المؤكدة إلى قائمة الانتظار: %s"
@@ -2619,11 +2371,8 @@ msgstr "خطأ في حذف رسائل قائمة الانتظار المكتمل
 
 #: src/sysmanage_agent/communication/message_logging_helpers.py:42
 #, python-format
-msgid ""
-">>> [CREATE_CHILD_HOST_DUPLICATE] Skipping duplicate vm_name=%s "
-"queue_message_id=%s"
-msgstr ""
-">>> [CREATE_CHILD_HOST_DUPLICATE] تخطي المكرر vm_name=%s queue_message_id=%s"
+msgid ">>> [CREATE_CHILD_HOST_DUPLICATE] Skipping duplicate vm_name=%s queue_message_id=%s"
+msgstr ">>> [CREATE_CHILD_HOST_DUPLICATE] تخطي المكرر vm_name=%s queue_message_id=%s"
 
 # KVM/libvirt operations
 #: src/sysmanage_agent/communication/network_utils.py:161
@@ -2631,115 +2380,81 @@ msgstr ""
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "لم يتم تحديد اسم المضيف، سيتم استخدام البدلاء: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:181
+#: src/sysmanage_agent/communication/pq_link.py:220
 #, python-format
-msgid ""
-"Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it "
-"with the fingerprint on the server's Settings > Configuration page (Post-"
-"quantum agent channel); from now on this agent connects only to the holder "
-"of this key."
-msgstr ""
-"تم تثبيت مفتاح ما بعد الكم لهذا الخادم عند أول استخدام (SHA-256 %s). قارنه "
-"ببصمة المفتاح في صفحة الإعدادات > تكوين على الخادم (قناة الوكيل لما بعد "
-"الكم)؛ من الآن فصاعدًا لن يتصل هذا الوكيل إلا بحامل هذا المفتاح."
+msgid "Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it with the fingerprint on the server's Settings > Configuration page (Post-quantum agent channel); from now on this agent connects only to the holder of this key."
+msgstr "تم تثبيت مفتاح ما بعد الكم لهذا الخادم عند أول استخدام (SHA-256 %s). قارنه ببصمة المفتاح في صفحة الإعدادات > تكوين على الخادم (قناة الوكيل لما بعد الكم)؛ من الآن فصاعدًا لن يتصل هذا الوكيل إلا بحامل هذا المفتاح."
 
-#: src/sysmanage_agent/communication/pq_link.py:222
+#: src/sysmanage_agent/communication/pq_link.py:261
 #, python-format
-msgid ""
-"A message on the post-quantum channel failed authentication (%s); closing "
-"the connection"
+msgid "A message on the post-quantum channel failed authentication (%s); closing the connection"
 msgstr "فشلت مصادقة رسالة على قناة ما بعد الكم (%s)؛ سيتم إغلاق الاتصال"
 
-#: src/sysmanage_agent/communication/pq_link.py:253
+#: src/sysmanage_agent/communication/pq_link.py:292
 #, python-format
-msgid ""
-"This agent has used the post-quantum channel with this server before, and "
-"the server did not offer it now. That is what a middleman would do; not "
-"connecting. If the server really was downgraded or replaced, delete %s and "
-"restart the agent."
-msgstr ""
-"استخدم هذا الوكيل قناة ما بعد الكم مع هذا الخادم من قبل، ولم يعرضها الخادم "
-"هذه المرة. هذا ما قد يفعله وسيط؛ لن يتم الاتصال. إذا كان الخادم قد خُفّض "
-"إصداره أو استُبدل فعلًا، فاحذف %s وأعد تشغيل الوكيل."
+msgid "This agent has used the post-quantum channel with this server before, and the server did not offer it now. That is what a middleman would do; not connecting. If the server really was downgraded or replaced, delete %s and restart the agent."
+msgstr "استخدم هذا الوكيل قناة ما بعد الكم مع هذا الخادم من قبل، ولم يعرضها الخادم هذه المرة. هذا ما قد يفعله وسيط؛ لن يتم الاتصال. إذا كان الخادم قد خُفّض إصداره أو استُبدل فعلًا، فاحذف %s وأعد تشغيل الوكيل."
 
-#: src/sysmanage_agent/communication/pq_link.py:266
-msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no"
-" ML-KEM / ML-DSA"
-msgstr ""
-"قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا تحتوي على ML-KEM / "
-"ML-DSA"
+#: src/sysmanage_agent/communication/pq_link.py:305
+msgid "The post-quantum channel is required, and this agent's crypto library has no ML-KEM / ML-DSA"
+msgstr "قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا تحتوي على ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/pq_link.py:272
-#: src/sysmanage_agent/communication/sealed_rest.py:122
+#: src/sysmanage_agent/communication/pq_link.py:311 src/sysmanage_agent/communication/sealed_rest.py:125
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
 msgstr "تعذّرت قراءة المفتاح المثبّت لقناة ما بعد الكم (%s)؛ لن يتم الاتصال"
 
-#: src/sysmanage_agent/communication/pq_link.py:297
-msgid ""
-"Not connecting: the post-quantum channel is required and this server cannot "
-"take the connection token inside it (upgrade the server)"
-msgstr ""
-"لن يتم الاتصال: قناة ما بعد الكم مطلوبة، وهذا الخادم لا يستطيع استلام رمز "
-"الاتصال داخلها (قم بترقية الخادم)"
+#: src/sysmanage_agent/communication/pq_link.py:340
+msgid "The SysManage server is older than this agent and cannot take the connection token inside the post-quantum channel, so the token goes in the URL, protected by TLS only. Upgrade the SysManage server."
+msgstr "خادم SysManage أقدم من هذا الوكيل ولا يستطيع استلام رمز الاتصال داخل القناة ما بعد الكمية، لذا يُرسل الرمز في عنوان URL محميًا بـ TLS فقط. حدّث خادم SysManage."
 
-#: src/sysmanage_agent/communication/pq_link.py:321
-msgid ""
-"The server offers the post-quantum channel, but this agent's crypto library "
-"has no ML-KEM / ML-DSA; continuing without it"
-msgstr ""
-"يعرض الخادم قناة ما بعد الكم، لكن مكتبة التشفير في هذا الوكيل لا تحتوي على "
-"ML-KEM / ML-DSA؛ سيستمر الاتصال بدونها"
+#: src/sysmanage_agent/communication/pq_link.py:350
+msgid "Not connecting: the post-quantum channel is required and this server cannot take the connection token inside it (upgrade the server)"
+msgstr "لن يتم الاتصال: قناة ما بعد الكم مطلوبة، وهذا الخادم لا يستطيع استلام رمز الاتصال داخلها (قم بترقية الخادم)"
 
-#: src/sysmanage_agent/communication/pq_link.py:333
-#: src/sysmanage_agent/communication/pq_link.py:364
-#: src/sysmanage_agent/communication/sealed_rest.py:129
-#: src/sysmanage_agent/communication/sealed_rest.py:165
+#: src/sysmanage_agent/communication/pq_link.py:374
+msgid "The server offers the post-quantum channel, but this agent's crypto library has no ML-KEM / ML-DSA; continuing without it"
+msgstr "يعرض الخادم قناة ما بعد الكم، لكن مكتبة التشفير في هذا الوكيل لا تحتوي على ML-KEM / ML-DSA؛ سيستمر الاتصال بدونها"
+
+#: src/sysmanage_agent/communication/pq_link.py:386 src/sysmanage_agent/communication/pq_link.py:417 src/sysmanage_agent/communication/sealed_rest.py:132 src/sysmanage_agent/communication/sealed_rest.py:217
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "تعذّر إنشاء قناة ما بعد الكم: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:338
-msgid ""
-"If this server really was replaced and its post-quantum key lost, run the "
-"agent's pin reset (python -m src.security.pin_reset) and restart the agent."
-msgstr ""
-"إذا كان هذا الخادم قد استُبدل فعلًا وفُقد مفتاحه لما بعد الكم، فأعد تعيين "
-"المفاتيح المثبّتة في الوكيل (python -m src.security.pin_reset) ثم أعد تشغيل "
-"الوكيل."
+#: src/sysmanage_agent/communication/pq_link.py:391
+msgid "If this server really was replaced and its post-quantum key lost, run the agent's pin reset (python -m src.security.pin_reset) and restart the agent."
+msgstr "إذا كان هذا الخادم قد استُبدل فعلًا وفُقد مفتاحه لما بعد الكم، فأعد تعيين المفاتيح المثبّتة في الوكيل (python -m src.security.pin_reset) ثم أعد تشغيل الوكيل."
 
-#: src/sysmanage_agent/communication/sealed_rest.py:57
-msgid ""
-"Not polling: the post-quantum channel is required and this agent's crypto "
-"library has no ML-KEM / ML-DSA"
-msgstr ""
-"لن يتم الاستطلاع: قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا "
-"تحتوي على ML-KEM / ML-DSA"
+#: src/sysmanage_agent/communication/sealed_rest.py:60
+msgid "Not polling: the post-quantum channel is required and this agent's crypto library has no ML-KEM / ML-DSA"
+msgstr "لن يتم الاستطلاع: قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا تحتوي على ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:63
-msgid ""
-"Not polling: the post-quantum channel is required and this server cannot "
-"seal polls (upgrade the server)"
-msgstr ""
-"لن يتم الاستطلاع: قناة ما بعد الكم مطلوبة، وهذا الخادم لا يستطيع ختم طلبات "
-"الاستطلاع (قم بترقية الخادم)"
+#: src/sysmanage_agent/communication/sealed_rest.py:66
+msgid "Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)"
+msgstr "لن يتم الاستطلاع: قناة ما بعد الكم مطلوبة، وهذا الخادم لا يستطيع ختم طلبات الاستطلاع (قم بترقية الخادم)"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:70
-msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto"
-" library has no ML-KEM / ML-DSA"
-msgstr ""
-"لن يتم الاتصال: قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا "
-"تحتوي على ML-KEM / ML-DSA"
+#: src/sysmanage_agent/communication/sealed_rest.py:73
+msgid "Not connecting: the post-quantum channel is required and this agent's crypto library has no ML-KEM / ML-DSA"
+msgstr "لن يتم الاتصال: قناة ما بعد الكم مطلوبة، ومكتبة التشفير في هذا الوكيل لا تحتوي على ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:76
-msgid ""
-"Not connecting: the post-quantum channel is required and this server cannot "
-"seal requests (upgrade the server)"
-msgstr ""
-"لن يتم الاتصال: قناة ما بعد الكم مطلوبة، وهذا الخادم لا يستطيع ختم الطلبات "
-"(قم بترقية الخادم)"
+#: src/sysmanage_agent/communication/sealed_rest.py:79
+msgid "Not connecting: the post-quantum channel is required and this server cannot seal requests (upgrade the server)"
+msgstr "لن يتم الاتصال: قناة ما بعد الكم مطلوبة، وهذا الخادم لا يستطيع ختم الطلبات (قم بترقية الخادم)"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:155
+#, python-format
+msgid "This server's signed poll key no longer says what it takes sealed, though it did before: the server was downgraded, or someone is replaying an old document. Not connecting. If the server really was downgraded, delete %s and restart the agent."
+msgstr "مفتاح الاستطلاع الموقّع لهذا الخادم لم يعد يذكر ما يستلمه مختومًا، مع أنه كان يذكره سابقًا: إما أن الخادم أُعيد إلى إصدار أقدم، أو أن أحدًا يعيد إرسال مستند قديم. لن يتم الاتصال. إذا كان الخادم قد أُعيد فعلًا إلى إصدار أقدم، فاحذف %s وأعد تشغيل الوكيل."
+
+#: src/sysmanage_agent/communication/sealed_rest.py:177
+#, python-format
+msgid "Not connecting: this agent is set to require the post-quantum channel, and the SysManage server is older than this agent and cannot take %s inside it. Upgrade the SysManage server."
+msgstr "لن يتم الاتصال: هذا الوكيل مضبوط على اشتراط القناة ما بعد الكمية، وخادم SysManage أقدم من هذا الوكيل ولا يستطيع استلام %s داخلها. حدّث خادم SysManage."
+
+#: src/sysmanage_agent/communication/sealed_rest.py:185
+#, python-format
+msgid "The SysManage server is older than this agent and cannot take %s inside the post-quantum seal, so it goes over TLS only. Upgrade the SysManage server."
+msgstr "خادم SysManage أقدم من هذا الوكيل ولا يستطيع استلام %s داخل الختم ما بعد الكمي، لذا يُرسل عبر TLS فقط. حدّث خادم SysManage."
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2830,8 +2545,7 @@ msgstr "خطأ في تخزين UUID التنفيذ: %s"
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr "الإجراء غير صالح أو مفقود. يجب أن يكون أحد: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:702
-#: src/sysmanage_agent/core/agent_utils.py:898
+#: src/sysmanage_agent/core/agent_utils.py:702 src/sysmanage_agent/core/agent_utils.py:898
 msgid "No services specified"
 msgstr "لم يتم تحديد أي خدمات"
 
@@ -2849,8 +2563,7 @@ msgstr "اكتمل إجراء الخدمة %(action)s لعدد %(count)d من ا
 msgid "Error in service control handler: %s"
 msgstr "خطأ في معالج التحكم بالخدمة: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:779
-#: src/sysmanage_agent/core/agent_utils.py:869
+#: src/sysmanage_agent/core/agent_utils.py:779 src/sysmanage_agent/core/agent_utils.py:869
 msgid "Unknown error"
 msgstr "خطأ غير معروف"
 
@@ -2917,17 +2630,16 @@ msgstr "انتهت مهلة فحص حالة الخدمة %s: %s"
 msgid "Service status error for %s: %s"
 msgstr "خطأ في حالة الخدمة لـ %s: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:136
+#: src/sysmanage_agent/core/auth_helper.py:139
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "رفض الخادم المصادقة: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:137
+#: src/sysmanage_agent/core/auth_helper.py:140
 msgid "no connection token"
 msgstr "لا يوجد رمز اتصال"
 
-#: src/sysmanage_agent/core/auth_helper.py:153
-#: src/sysmanage_agent/core/auth_helper.py:155
+#: src/sysmanage_agent/core/auth_helper.py:163 src/sysmanage_agent/core/auth_helper.py:165
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "فشل التحقق بالاعتماد على الحالة %s: %s"
@@ -2950,18 +2662,13 @@ msgstr "فشل في تحميل ملف التكوين: %s"
 
 #: src/sysmanage_agent/core/config.py:355
 #, python-format
-msgid ""
-"enrollment_token found at '%s' is ignored; it must be under the top-level "
-"'security' section"
-msgstr ""
-"يتم تجاهل enrollment_token الموجود في '%s'؛ يجب أن يكون ضمن قسم 'security' "
-"في المستوى الأعلى"
+msgid "enrollment_token found at '%s' is ignored; it must be under the top-level 'security' section"
+msgstr "يتم تجاهل enrollment_token الموجود في '%s'؛ يجب أن يكون ضمن قسم 'security' في المستوى الأعلى"
 
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
 #, python-format
 msgid "Failed to queue synthetic command_result for in-flight journal: %s"
-msgstr ""
-"فشل في وضع command_result الاصطناعي في قائمة انتظار السجل قيد التنفيذ: %s"
+msgstr "فشل في وضع command_result الاصطناعي في قائمة انتظار السجل قيد التنفيذ: %s"
 
 #: src/sysmanage_agent/core/unconfigured.py:45
 msgid "no server is configured (server.url is not set)"
@@ -2974,13 +2681,8 @@ msgstr "لا يزال server.url يشير إلى المضيف النموذجي %
 
 #: src/sysmanage_agent/core/unconfigured.py:64
 #, python-format
-msgid ""
-"Edit %s: set server.url to your SysManage server and, for a multi-tenant "
-"server, security.enrollment_token; then restart the sysmanage-agent service."
-msgstr ""
-"حرّر %s: اضبط server.url على خادم SysManage الخاص بك، وفي حالة الخادم متعدد "
-"المستأجرين اضبط security.enrollment_token أيضًا؛ ثم أعد تشغيل خدمة "
-"sysmanage-agent."
+msgid "Edit %s: set server.url to your SysManage server and, for a multi-tenant server, security.enrollment_token; then restart the sysmanage-agent service."
+msgstr "حرّر %s: اضبط server.url على خادم SysManage الخاص بك، وفي حالة الخادم متعدد المستأجرين اضبط security.enrollment_token أيضًا؛ ثم أعد تشغيل خدمة sysmanage-agent."
 
 #: src/sysmanage_agent/core/unconfigured.py:91
 #, python-format
@@ -3035,8 +2737,7 @@ msgstr "خطأ في جمع سجلات النظام: %s"
 msgid "Error collecting configuration files: %s"
 msgstr "خطأ في جمع ملفات التكوين: %s"
 
-#: src/sysmanage_agent/diagnostics/diagnostic_collector.py:462
-#: src/sysmanage_agent/diagnostics/diagnostic_collector.py:633
+#: src/sysmanage_agent/diagnostics/diagnostic_collector.py:462 src/sysmanage_agent/diagnostics/diagnostic_collector.py:633
 #, python-format
 msgid "%s collection failed after %.2f seconds"
 msgstr "فشل جمع %s بعد %.2f ثانية"
@@ -3073,9 +2774,7 @@ msgstr "خطأ في جمع سجلات الأخطاء: %s"
 
 #: src/sysmanage_agent/operations/backup_operations.py:232
 msgid "A Mac can only be a backed-up host, not a backup storage host."
-msgstr ""
-"لا يمكن لجهاز Mac إلا أن يكون مضيفًا منسوخًا احتياطيًا، وليس مضيف تخزين "
-"للنسخ الاحتياطية."
+msgstr "لا يمكن لجهاز Mac إلا أن يكون مضيفًا منسوخًا احتياطيًا، وليس مضيف تخزين للنسخ الاحتياطية."
 
 #: src/sysmanage_agent/operations/backup_operations.py:233
 msgid "This platform cannot take that backup role."
@@ -3096,28 +2795,19 @@ msgid "Could not install the backup jobs: %s"
 msgstr "تعذر تثبيت مهام النسخ الاحتياطي: %s"
 
 #: src/sysmanage_agent/operations/backup_operations.py:584
-msgid ""
-"This host cannot encrypt its backups: restate does not find gpg. Install "
-"GnuPG, and the backup policy is sent again."
-msgstr ""
-"لا يستطيع هذا المضيف تشفير نسخه الاحتياطية: لا يعثر restate على gpg. ثبّت "
-"GnuPG، وستُرسل سياسة النسخ الاحتياطي مرة أخرى."
+msgid "This host cannot encrypt its backups: restate does not find gpg. Install GnuPG, and the backup policy is sent again."
+msgstr "لا يستطيع هذا المضيف تشفير نسخه الاحتياطية: لا يعثر restate على gpg. ثبّت GnuPG، وستُرسل سياسة النسخ الاحتياطي مرة أخرى."
 
 #: src/sysmanage_agent/operations/backup_operations.py:603
-msgid ""
-"This host has no NFSv4 client, so it backs up only through restate-proxy; "
-"its target uses NFS."
-msgstr ""
-"هذا المضيف لا يحتوي على عميل NFSv4، لذا فهو يقوم بالنسخ الاحتياطي فقط من "
-"خلال restate-proxy؛ يستخدم هدفه NFS."
+msgid "This host has no NFSv4 client, so it backs up only through restate-proxy; its target uses NFS."
+msgstr "هذا المضيف لا يحتوي على عميل NFSv4، لذا فهو يقوم بالنسخ الاحتياطي فقط من خلال restate-proxy؛ يستخدم هدفه NFS."
 
 #: src/sysmanage_agent/operations/backup_operations.py:751
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "لا يستطيع restate هذا تشغيل %s كمهمة؛ حدّث restate."
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:74
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:118
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:74 src/sysmanage_agent/operations/bsd_macos_repository_operations.py:118
 msgid "Homebrew is not installed"
 msgstr "Homebrew غير مثبت"
 
@@ -3154,9 +2844,7 @@ msgstr "خطأ في إضافة تاب Homebrew: %s"
 msgid "Error listing FreeBSD repositories: %s"
 msgstr "خطأ أثناء قائمة مستودعات FreeBSD: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:207
-#: src/sysmanage_agent/operations/linux_repository_operations.py:250
-#: src/sysmanage_agent/operations/linux_repository_operations.py:441
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:207 src/sysmanage_agent/operations/linux_repository_operations.py:250 src/sysmanage_agent/operations/linux_repository_operations.py:441
 #, python-format
 msgid "Error reading %s: %s"
 msgstr "خطأ في قراءة %s: %s"
@@ -3165,9 +2853,7 @@ msgstr "خطأ في قراءة %s: %s"
 msgid "Repository URL is required for FreeBSD pkg"
 msgstr "عنوان URL للمستودع مطلوب لـ FreeBSD pkg"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:245
-#: src/sysmanage_agent/operations/linux_repository_operations.py:24
-#: src/sysmanage_agent/operations/windows_repository_operations.py:165
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:245 src/sysmanage_agent/operations/linux_repository_operations.py:24 src/sysmanage_agent/operations/windows_repository_operations.py:165
 msgid "Repository added successfully"
 msgstr "تم إضافة المستودع بنجاح"
 
@@ -3224,8 +2910,7 @@ msgstr "إعادة مزامنة الساعة: فشل %s (%s): %s"
 msgid "Clock resync: %s succeeded"
 msgstr "إعادة مزامنة الساعة: نجح %s"
 
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:168
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:247
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:168 src/sysmanage_agent/operations/config_mgmt_operations.py:247
 msgid "Config profile requested but no executor is installed"
 msgstr "تم طلب ملف تكوين الملف الشخصي ولكن لا يوجد منفذ مثبت"
 
@@ -3324,8 +3009,7 @@ msgstr "أمر wait_condition فارغ"
 msgid "Failed to send progress message: %s"
 msgstr "فشل في إرسال رسالة التقدم: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:152
-#: src/sysmanage_agent/operations/script_operations.py:69
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:152 src/sysmanage_agent/operations/script_operations.py:69
 msgid "Refused a script that was not approved"
 msgstr "تم رفض سكربت لم تتم الموافقة عليه"
 
@@ -3351,8 +3035,7 @@ msgstr "لم يتم إنشاء GNUPGHOME %s للمستخدم %s: %s"
 msgid "Missing required parameter 'armored_key'"
 msgstr "المعلمة المطلوبة 'armored_key' مفقودة"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:232
-#: src/sysmanage_agent/operations/gpg_operations.py:360
+#: src/sysmanage_agent/operations/gpg_operations.py:232 src/sysmanage_agent/operations/gpg_operations.py:360
 msgid "gpg binary not found on this host"
 msgstr "لم يتم العثور على ملف gpg على هذا الجهاز"
 
@@ -3388,12 +3071,8 @@ msgid "gpg delete failed (rc=%s): %s"
 msgstr "فشل حذف gpg (rc=%s): %s"
 
 #: src/sysmanage_agent/operations/gpg_operations.py:439
-msgid ""
-"Running gpg as a specific Windows user is not supported by the agent; "
-"imported into the current keyring instead."
-msgstr ""
-"تنفيذ gpg كمستخدم Windows محدد غير مدعوم بواسطة الوكيل؛ تم استيراده في خاتم "
-"المفاتيح الحالي بدلاً من ذلك."
+msgid "Running gpg as a specific Windows user is not supported by the agent; imported into the current keyring instead."
+msgstr "تنفيذ gpg كمستخدم Windows محدد غير مدعوم بواسطة الوكيل؛ تم استيراده في خاتم المفاتيح الحالي بدلاً من ذلك."
 
 #: src/sysmanage_agent/operations/gpg_operations.py:446
 #, python-format
@@ -3433,8 +3112,7 @@ msgstr "فشل في تغيير اسم المستضيفة: %s"
 msgid "hostnamectl failed, trying manual hostname change: %s"
 msgstr "فشل hostnamectl، محاولة تغيير اسم المضيف يدوياً: %s"
 
-#: src/sysmanage_agent/operations/hostname_operations.py:138
-#: src/sysmanage_agent/operations/hostname_operations.py:144
+#: src/sysmanage_agent/operations/hostname_operations.py:138 src/sysmanage_agent/operations/hostname_operations.py:144
 #, python-format
 msgid "Failed to update /etc/hostname: %s"
 msgstr "فشل في تحديث /etc/hostname: %s"
@@ -3461,8 +3139,7 @@ msgstr "فشل في تغيير اسم الكمبيوتر: %s"
 
 #: src/sysmanage_agent/operations/hostname_operations.py:241
 #, python-format
-msgid ""
-"Hostname changed to %s. A reboot is required for the change to take effect."
+msgid "Hostname changed to %s. A reboot is required for the change to take effect."
 msgstr "تم تغيير اسم المضيف إلى %s. يلزم إعادة التشغيل لكي يسري التغيير."
 
 #: src/sysmanage_agent/operations/hostname_operations.py:276
@@ -3475,8 +3152,7 @@ msgstr "فشل sysrc، محاولة sed: %s"
 msgid "Failed to update /etc/rc.conf: %s"
 msgstr "فشل في تحديث /etc/rc.conf: %s"
 
-#: src/sysmanage_agent/operations/hostname_operations.py:330
-#: src/sysmanage_agent/operations/hostname_operations.py:336
+#: src/sysmanage_agent/operations/hostname_operations.py:330 src/sysmanage_agent/operations/hostname_operations.py:336
 #, python-format
 msgid "Failed to update /etc/myname: %s"
 msgstr "فشل في تحديث /etc/myname: %s"
@@ -3486,13 +3162,11 @@ msgstr "فشل في تحديث /etc/myname: %s"
 msgid "Failed to send hostname change confirmation: %s"
 msgstr "فشل في إرسال تأكيد تغيير اسم المضيف: %s"
 
-#: src/sysmanage_agent/operations/inflight_journal.py:327
-#: src/sysmanage_agent/operations/inflight_journal.py:328
+#: src/sysmanage_agent/operations/inflight_journal.py:327 src/sysmanage_agent/operations/inflight_journal.py:328
 msgid "agent restart while plan was in-flight; subprocess killed"
 msgstr "إعادة تشغيل العامل أثناء تنفيذ الخطة؛ تم إنهاء العملية الفرعية"
 
-#: src/sysmanage_agent/operations/linux_repository_operations.py:26
-#: src/sysmanage_agent/operations/windows_repository_operations.py:176
+#: src/sysmanage_agent/operations/linux_repository_operations.py:26 src/sysmanage_agent/operations/windows_repository_operations.py:176
 #, python-format
 msgid "Failed to add repository: %s"
 msgstr "فشل إضافة المستودع: %s"
@@ -3615,8 +3289,7 @@ msgstr "فشل فحص البرامج الضارة: %s"
 msgid "The scan request has no run id."
 msgstr "لا يحتوي طلب الفحص على معرّف تشغيل."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:88
-#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+#: src/sysmanage_agent/operations/malware_scan_operations.py:88 src/sysmanage_agent/operations/malware_scan_operations.py:179
 msgid "A malware scan is already running on this host."
 msgstr "يوجد فحص للبرامج الضارة قيد التشغيل بالفعل على هذا المضيف."
 
@@ -3644,13 +3317,11 @@ msgstr "تعذّر حفظ إعداد اكتشاف الشبكة: %s"
 msgid "Error sending network discovery report: %s"
 msgstr "خطأ في إرسال تقرير اكتشاف الشبكة: %s"
 
-#: src/sysmanage_agent/operations/network_discovery_operations.py:183
-#: src/sysmanage_agent/operations/network_discovery_operations.py:258
+#: src/sysmanage_agent/operations/network_discovery_operations.py:183 src/sysmanage_agent/operations/network_discovery_operations.py:258
 msgid "Cannot send network discovery report: no host approval"
 msgstr "لا يمكن إرسال تقرير اكتشاف الشبكة: المضيف غير معتمد"
 
-#: src/sysmanage_agent/operations/network_discovery_operations.py:196
-#: src/sysmanage_agent/operations/network_discovery_operations.py:276
+#: src/sysmanage_agent/operations/network_discovery_operations.py:196 src/sysmanage_agent/operations/network_discovery_operations.py:276
 msgid "Failed to send network discovery report"
 msgstr "فشل إرسال تقرير اكتشاف الشبكة"
 
@@ -3717,13 +3388,11 @@ msgstr "فشل في تخزين طلب التثبيت: %s"
 msgid "Failed to update installation tracking record: %s"
 msgstr "فشل في تحديث سجل التتبع للتثبيت: %s"
 
-#: src/sysmanage_agent/operations/package_installation_helpers.py:108
-#: src/sysmanage_agent/operations/package_operations.py:70
+#: src/sysmanage_agent/operations/package_installation_helpers.py:108 src/sysmanage_agent/operations/package_operations.py:70
 msgid "Skipping package with no name"
 msgstr "تخطي حزمة بدون اسم"
 
-#: src/sysmanage_agent/operations/package_installation_helpers.py:109
-#: src/sysmanage_agent/operations/package_operations.py:71
+#: src/sysmanage_agent/operations/package_installation_helpers.py:109 src/sysmanage_agent/operations/package_operations.py:71
 msgid "No package name"
 msgstr "لا يوجد اسم حزمة"
 
@@ -3794,14 +3463,8 @@ msgid "Homebrew is already installed"
 msgstr "Homebrew تم تثبيته بالفعل"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
-msgid ""
-"Homebrew installation requires manual intervention. Please install using: "
-"/bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
-msgstr ""
-"يتطلب تثبيت Homebrew تدخلاً يدوياً. يرجى التثبيت باستخدام: /bin/bash -c "
-"\"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+msgid "Homebrew installation requires manual intervention. Please install using: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+msgstr "يتطلب تثبيت Homebrew تدخلاً يدوياً. يرجى التثبيت باستخدام: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -3846,8 +3509,7 @@ msgstr "فشل في تحديث سجل التتبع للإلغاء: %s"
 msgid "No package name specified"
 msgstr "لم يتم تحديد اسم الحزمة"
 
-#: src/sysmanage_agent/operations/package_operations.py:285
-#: src/sysmanage_agent/operations/package_operations.py:393
+#: src/sysmanage_agent/operations/package_operations.py:285 src/sysmanage_agent/operations/package_operations.py:393
 msgid "No request_id specified"
 msgstr "لم يتم تحديد request_id"
 
@@ -3922,14 +3584,12 @@ msgstr "خطأ في وضع علامة على إكمال تثبيت: %s"
 msgid "Failed to send package installation status update: %s"
 msgstr "فشل في إرسال تحديث حالة تثبيت الحزمة: %s"
 
-#: src/sysmanage_agent/operations/package_operations.py:785
-#: src/sysmanage_agent/operations/repository_operations.py:422
+#: src/sysmanage_agent/operations/package_operations.py:785 src/sysmanage_agent/operations/repository_operations.py:422
 #, python-format
 msgid "Error running package update: %s"
 msgstr "خطأ في تشغيل تحديث الحزم: %s"
 
-#: src/sysmanage_agent/operations/package_operations.py:794
-#: src/sysmanage_agent/operations/repository_operations.py:430
+#: src/sysmanage_agent/operations/package_operations.py:794 src/sysmanage_agent/operations/repository_operations.py:430
 #, python-format
 msgid "Error triggering update detection: %s"
 msgstr "خطأ في تحفيز اكتشاف التحديثات: %s"
@@ -4015,12 +3675,8 @@ msgid "Error re-scanning third-party repositories: %s"
 msgstr "خطأ في إعادة فحص مخازن الجهات الخارجية: %s"
 
 #: src/sysmanage_agent/operations/script_approval.py:42
-msgid ""
-"This host requires approval for scripts, and this script was not approved. "
-"Run it from a saved script that goes through approval."
-msgstr ""
-"يتطلب هذا المضيف الموافقة على السكربتات، ولم تتم الموافقة على هذا السكربت. "
-"شغّله من سكربت محفوظ يمر بمرحلة الموافقة."
+msgid "This host requires approval for scripts, and this script was not approved. Run it from a saved script that goes through approval."
+msgstr "يتطلب هذا المضيف الموافقة على السكربتات، ولم تتم الموافقة على هذا السكربت. شغّله من سكربت محفوظ يمر بمرحلة الموافقة."
 
 #: src/sysmanage_agent/operations/script_operations.py:75
 msgid "Missing required parameter 'script_content'"
@@ -4046,11 +3702,8 @@ msgstr "يجب أن يكون حجم التبادل الذاكري عددًا ص�
 
 #: src/sysmanage_agent/operations/swap_file.py:80
 #, python-format
-msgid ""
-"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
-msgstr ""
-"يجب أن يكون حجم التبادل عددًا صحيحًا من جيجابايت من %(low)d إلى %(high)d "
-"ميغابايت."
+msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgstr "يجب أن يكون حجم التبادل عددًا صحيحًا من جيجابايت من %(low)d إلى %(high)d ميغابايت."
 
 #: src/sysmanage_agent/operations/swap_file.py:129
 #, python-format
@@ -4081,8 +3734,7 @@ msgstr "على OpenBSD، يتم إضافة ملف تبادل الذاكرة فق
 
 #: src/sysmanage_agent/operations/swap_file.py:301
 msgid "This host is a container; its swap is the host machine's."
-msgstr ""
-"هذا المضيف هو حاوية؛ يتم استخدام ذاكرة التبادل الذاكري للمضيف الرئيسي."
+msgstr "هذا المضيف هو حاوية؛ يتم استخدام ذاكرة التبادل الذاكري للمضيف الرئيسي."
 
 #: src/sysmanage_agent/operations/system_control.py:65
 msgid "No command specified"
@@ -4184,8 +3836,7 @@ msgstr "تم تحديث الوكيل بنجاح"
 msgid "This agent runs from a source checkout; update it there"
 msgstr "يُشغّل هذا الوكيل من عملية استنساخ المصدر؛ قم بتحديثه هناك"
 
-#: src/sysmanage_agent/operations/system_control.py:524
-#: src/sysmanage_agent/operations/system_control.py:525
+#: src/sysmanage_agent/operations/system_control.py:524 src/sysmanage_agent/operations/system_control.py:525
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "فشل ترقية الوكيل: %s"
@@ -4219,8 +3870,7 @@ msgstr "رمز Ubuntu Pro مطلوب"
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "تم ربط اشتراك Ubuntu Pro بنجاح"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:94
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:98
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:94 src/sysmanage_agent/operations/ubuntu_pro_operations.py:98
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "فشل في ربط Ubuntu Pro: %s"
@@ -4234,8 +3884,7 @@ msgstr "خطأ في ربط Ubuntu Pro: %s"
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "تم إلغاء ربط اشتراك Ubuntu Pro بنجاح"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:162
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:166
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:162 src/sysmanage_agent/operations/ubuntu_pro_operations.py:166
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "فشل في إلغاء ربط Ubuntu Pro: %s"
@@ -4245,8 +3894,7 @@ msgstr "فشل في إلغاء ربط Ubuntu Pro: %s"
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "خطأ في إلغاء ربط Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:181
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:232
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:181 src/sysmanage_agent/operations/ubuntu_pro_operations.py:232
 msgid "Service name is required"
 msgstr "يجب توفير اسم الخدمة"
 
@@ -4255,8 +3903,7 @@ msgstr "يجب توفير اسم الخدمة"
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "تم تفعيل خدمة Ubuntu Pro %s بنجاح"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:209
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:215
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:209 src/sysmanage_agent/operations/ubuntu_pro_operations.py:215
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "فشل تفعيل خدمة Ubuntu Pro %s: %s"
@@ -4271,8 +3918,7 @@ msgstr "خطأ في تفعيل خدمة Ubuntu Pro %s: %s"
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "تم تعطيل خدمة Ubuntu Pro %s بنجاح"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:266
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260 src/sysmanage_agent/operations/ubuntu_pro_operations.py:266
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "فشل تعطيل خدمة Ubuntu Pro %s: %s"
@@ -4289,14 +3935,8 @@ msgstr "فشل في إرسال تحديث نظام التشغيل بعد تغي�
 
 #: src/sysmanage_agent/operations/update_disk_preflight.py:103
 #, python-format
-msgid ""
-"Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
-" update again."
-msgstr ""
-"لا توجد مساحة كافية على القرص: يتوفر في %(path)s مساحة حرة قدرها %(free)s "
-"ويحتاج هذا التحديث إلى %(need)s على الأقل.  لم يتم تغيير أي شيء؛ حرّر بعض "
-"المساحة أو وسّع القرص، ثم أعد التحديث."
+msgid "Not enough disk space: %(path)s has %(free)s free and this update needs at least %(need)s.  Nothing was changed; free some space or grow the disk, then update again."
+msgstr "لا توجد مساحة كافية على القرص: يتوفر في %(path)s مساحة حرة قدرها %(free)s ويحتاج هذا التحديث إلى %(need)s على الأقل.  لم يتم تغيير أي شيء؛ حرّر بعض المساحة أو وسّع القرص، ثم أعد التحديث."
 
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
@@ -4342,8 +3982,7 @@ msgstr "اسم مدير الحزم مطلوب لـ %s"
 msgid "Could not determine package manager for %s"
 msgstr "تعذر تحديد مدير الحزم لـ %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:270
-#: src/sysmanage_agent/operations/update_operations.py:274
+#: src/sysmanage_agent/operations/update_operations.py:270 src/sysmanage_agent/operations/update_operations.py:274
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "فشل ترقية الوكيل بعد التحديثات: %s"
@@ -4385,8 +4024,7 @@ msgstr "تم حذف المستخدم %s والمجموعة الافتراضية 
 msgid "User %s deleted but default group deletion failed: %s"
 msgstr "تم حذف المستخدم %s بنجاح ولكن فشل حذف المجموعة الافتراضية: %s"
 
-#: src/sysmanage_agent/operations/user_account_operations.py:49
-#: src/sysmanage_agent/operations/user_account_operations.py:135
+#: src/sysmanage_agent/operations/user_account_operations.py:49 src/sysmanage_agent/operations/user_account_operations.py:135
 msgid "Username is required"
 msgstr "اسم المستخدم مطلوب"
 
@@ -4395,8 +4033,7 @@ msgstr "اسم المستخدم مطلوب"
 msgid "Failed to create user %s: %s"
 msgstr "فشل في إنشاء المستخدم %s: %s"
 
-#: src/sysmanage_agent/operations/user_account_operations.py:92
-#: src/sysmanage_agent/operations/user_account_operations.py:178
+#: src/sysmanage_agent/operations/user_account_operations.py:92 src/sysmanage_agent/operations/user_account_operations.py:178
 msgid "Group name is required"
 msgstr "اسم المجموعة مطلوب"
 
@@ -4415,8 +4052,7 @@ msgstr "فشل في حذف المستخدم %s: %s"
 msgid "Failed to delete group %s: %s"
 msgstr "فشل في حذف المجموعة %s: %s"
 
-#: src/sysmanage_agent/operations/user_account_operations.py:323
-#: src/sysmanage_agent/operations/user_account_operations.py:462
+#: src/sysmanage_agent/operations/user_account_operations.py:323 src/sysmanage_agent/operations/user_account_operations.py:462
 #, python-format
 msgid "User %s created successfully"
 msgstr "تم إنشاء المستخدم %s بنجاح"
@@ -4575,31 +4211,18 @@ msgstr "خطأ أثناء الاستماع للإعلانات: %s"
 
 #: src/sysmanage_agent/registration/host_certificate.py:170
 #, python-format
-msgid ""
-"The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this"
-" host on the server."
-msgstr ""
-"رفض الخادم شهادة هذا المضيف لأنها غير صالحة لهذا المضيف (%s). لا يستبدلها "
-"الوكيل من تلقاء نفسه؛ يجب على المسؤول فحص هذا المضيف على الخادم."
+msgid "The server refused this host's certificate as not valid for this host (%s). The agent does not replace it on its own; an administrator should check this host on the server."
+msgstr "رفض الخادم شهادة هذا المضيف لأنها غير صالحة لهذا المضيف (%s). لا يستبدلها الوكيل من تلقاء نفسه؛ يجب على المسؤول فحص هذا المضيف على الخادم."
 
 #: src/sysmanage_agent/registration/host_certificate.py:180
 #, python-format
-msgid ""
-"The server requires a certificate from this host and refused the connection "
-"without one (%s); requesting a certificate now."
-msgstr ""
-"يتطلب الخادم شهادة من هذا المضيف ورفض الاتصال بدونها (%s)؛ جارٍ طلب شهادة "
-"الآن."
+msgid "The server requires a certificate from this host and refused the connection without one (%s); requesting a certificate now."
+msgstr "يتطلب الخادم شهادة من هذا المضيف ورفض الاتصال بدونها (%s)؛ جارٍ طلب شهادة الآن."
 
 #: src/sysmanage_agent/registration/host_certificate.py:188
 #, python-format
-msgid ""
-"The server refused this host's certificate because it has expired (%s); "
-"requesting a new certificate now."
-msgstr ""
-"رفض الخادم شهادة هذا المضيف لأن صلاحيتها انتهت (%s)؛ جارٍ طلب شهادة جديدة "
-"الآن."
+msgid "The server refused this host's certificate because it has expired (%s); requesting a new certificate now."
+msgstr "رفض الخادم شهادة هذا المضيف لأن صلاحيتها انتهت (%s)؛ جارٍ طلب شهادة جديدة الآن."
 
 #: src/sysmanage_agent/registration/host_certificate.py:202
 #, python-format
@@ -4615,13 +4238,8 @@ msgid "The server issued a certificate for a different key"
 msgstr "أصدر الخادم شهادة لمفتاح مختلف"
 
 #: src/sysmanage_agent/registration/host_certificate.py:285
-msgid ""
-"The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset"
-" deliberately."
-msgstr ""
-"صدرت شهادة المضيف الجديدة عن جهة CA غير الجهة المثبّتة. لن تُقبل شهادة TLS "
-"متغيّرة للخادم حتى تتم إعادة تعيين التثبيتات عن قصد."
+msgid "The new host certificate was issued by a CA other than the pinned one. A changed server TLS certificate will not be accepted until the pins are reset deliberately."
+msgstr "صدرت شهادة المضيف الجديدة عن جهة CA غير الجهة المثبّتة. لن تُقبل شهادة TLS متغيّرة للخادم حتى تتم إعادة تعيين التثبيتات عن قصد."
 
 #: src/sysmanage_agent/registration/host_certificate.py:294
 #, python-format
@@ -4635,14 +4253,8 @@ msgstr "لا توجد شهادة بعد: لم تتم الموافقة على ه�
 
 #: src/sysmanage_agent/registration/host_certificate.py:314
 #, python-format
-msgid ""
-"The server says this host's certificate is still current but did not receive"
-" it (%s). Something between the agent and the server may be removing it; the"
-" agent keeps the certificate and asks again later."
-msgstr ""
-"يفيد الخادم بأن شهادة هذا المضيف لا تزال سارية لكنه لم يستلمها (%s). قد يكون"
-" هناك شيء بين الوكيل والخادم يزيلها؛ يحتفظ الوكيل بالشهادة ويعيد الطلب "
-"لاحقًا."
+msgid "The server says this host's certificate is still current but did not receive it (%s). Something between the agent and the server may be removing it; the agent keeps the certificate and asks again later."
+msgstr "يفيد الخادم بأن شهادة هذا المضيف لا تزال سارية لكنه لم يستلمها (%s). قد يكون هناك شيء بين الوكيل والخادم يزيلها؛ يحتفظ الوكيل بالشهادة ويعيد الطلب لاحقًا."
 
 #: src/sysmanage_agent/registration/host_certificate.py:323
 #, python-format
@@ -4659,8 +4271,7 @@ msgstr "خطأ في معالجة إشعار نجاح التسجيل: %s"
 msgid "Error processing host approval notification: %s"
 msgstr "خطأ في معالجة إشعار الموافقة على المستضيفة: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:253
-#: src/sysmanage_agent/registration/registration_manager.py:528
+#: src/sysmanage_agent/registration/registration_manager.py:253 src/sysmanage_agent/registration/registration_manager.py:528
 #, python-format
 msgid "Error clearing host approval records: %s"
 msgstr "خطأ في إزالة سجلات الموافقة للمضيف: %s"
@@ -4771,12 +4382,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "خطأ في جلب الصفحة عند التخطي %d: %s"
 
 #, python-format
-#~ msgid ""
-#~ "Broadcast %s: inventory refresh requested but data_collector lacks "
-#~ "send_software_inventory_update"
-#~ msgstr ""
-#~ "بث %s: تم طلب تحديث المخزون البرمجي ولكن data_collector لا يحتوي على "
-#~ "send_software_inventory_update"
+#~ msgid "Broadcast %s: inventory refresh requested but data_collector lacks send_software_inventory_update"
+#~ msgstr "بث %s: تم طلب تحديث المخزون البرمجي ولكن data_collector لا يحتوي على send_software_inventory_update"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -4804,8 +4411,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 
 #, python-format
 #~ msgid "Message %s failed (attempt %d/%d), scheduled for retry in %d seconds"
-#~ msgstr ""
-#~ "فشلت الرسالة %s (المحاولة %d/%d)، مجدولة لإعادة المحاولة خلال %d ثانية"
+#~ msgstr "فشلت الرسالة %s (المحاولة %d/%d)، مجدولة لإعادة المحاولة خلال %d ثانية"
 
 #, python-format
 #~ msgid "Cleaned up %d old messages"
@@ -4908,8 +4514,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "جلب كتالوج Chocolatey عبر API المستودع المجتمعي"
 
 #, python-format
-#~ msgid ""
-#~ "Successfully collected %d packages from Chocolatey community repository"
+#~ msgid "Successfully collected %d packages from Chocolatey community repository"
 #~ msgstr "تم جمع %d حزمة بنجاح من مستودع Chocolatey المجتمعي"
 
 #, python-format
@@ -4984,11 +4589,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "اكتشاف التحديثات المتاحة"
 
 #, python-format
-#~ msgid ""
-#~ "Update detection completed: %d updates found (%d security, %d system, %d "
-#~ "application)"
-#~ msgstr ""
-#~ "اكتمل اكتشاف التحديثات: تم العثور على %d تحديث (%d أمان، %d نظام، %d تطبيق)"
+#~ msgid "Update detection completed: %d updates found (%d security, %d system, %d application)"
+#~ msgstr "اكتمل اكتشاف التحديثات: تم العثور على %d تحديث (%d أمان، %d نظام، %d تطبيق)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -5093,8 +4695,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "إيقاف تشغيل WSL لتطبيق تغييرات .wslconfig..."
 
 #~ msgid "WSL shutdown complete, new settings will apply on next start"
-#~ msgstr ""
-#~ "انتهى إيقاف تشغيل WSL ، سيتم تطبيق الإعدادات الجديدة في بدء التشغيل التالي"
+#~ msgstr "انتهى إيقاف تشغيل WSL ، سيتم تطبيق الإعدادات الجديدة في بدء التشغيل التالي"
 
 #~ msgid "Starting WSL keep-alive processes"
 #~ msgstr "بدء عمليات keep-alive لـWSL"
@@ -5183,11 +4784,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "Completed packages batch %s"
 #~ msgstr "انتهت دفعة الحزم %s"
 
-#~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates may "
-#~ "not be accessible"
-#~ msgstr ""
-#~ "تشغيل جمع الشهادات في الوضع غير المتميز - قد لا يمكن الوصول إلى بعض الشهادات"
+#~ msgid "Running certificate collection in unprivileged mode - some certificates may not be accessible"
+#~ msgstr "تشغيل جمع الشهادات في الوضع غير المتميز - قد لا يمكن الوصول إلى بعض الشهادات"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "جمع شهادات SSL من النظام"
@@ -5338,8 +4936,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 
 #, python-format
 #~ msgid "Queued script execution result for execution_id: %s"
-#~ msgstr ""
-#~ "تم إدراج نتيجة تنفيذ النص البرمجي في قائمة الانتظار لـ execution_id: %s"
+#~ msgstr "تم إدراج نتيجة تنفيذ النص البرمجي في قائمة الانتظار لـ execution_id: %s"
 
 #, python-format
 #~ msgid "Stored execution UUID %s for tracking"
@@ -5461,8 +5058,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "Collecting Windows System Event Log (this may take 10-30 seconds)..."
 #~ msgstr "جمع سجل النظام Windows (قد يستغرق 10-30 ثانية)..."
 
-#~ msgid ""
-#~ "Collecting Windows Security Event Log (may require admin privileges)..."
+#~ msgid "Collecting Windows Security Event Log (may require admin privileges)..."
 #~ msgstr "جمع سجل أمان Windows (قد يتطلب صلاحيات المسؤول)..."
 
 #, python-format
@@ -5702,8 +5298,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 
 #, python-format
 #~ msgid "Script execution enabled from config: %s"
-#~ msgstr ""
-#~ "تم إدراج نتيجة تنفيذ النص البرمجي في قائمة الانتظار لـ execution_id: %s"
+#~ msgstr "تم إدراج نتيجة تنفيذ النص البرمجي في قائمة الانتظار لـ execution_id: %s"
 
 #, python-format
 #~ msgid "Basic info script_execution_enabled: %s"
@@ -5792,8 +5387,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "Registration received but approval pending"
 #~ msgstr "تم استلام التسجيل ولكن الموافقة معلقة"
 
-#~ msgid ""
-#~ "Registration success but no host_id provided - approval may come separately"
+#~ msgid "Registration success but no host_id provided - approval may come separately"
 #~ msgstr "نجاح التسجيل ولكن لم يتم تقديم host_id - قد تأتي الموافقة بشكل منفصل"
 
 #, python-format
@@ -5831,11 +5425,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "WSL is available but not fully enabled"
 #~ msgstr "يتوفر WSL ولكن لم يتم تفعيله بالكامل"
 
-#~ msgid ""
-#~ "Server reports host is not registered. Clearing stored host_id and "
-#~ "triggering re-registration..."
-#~ msgstr ""
-#~ "يبلغ الخادم أن المضيف غير مسجل. سيتم إزالة host_id المخزن وإعادة التسجيل..."
+#~ msgid "Server reports host is not registered. Clearing stored host_id and triggering re-registration..."
+#~ msgstr "يبلغ الخادم أن المضيف غير مسجل. سيتم إزالة host_id المخزن وإعادة التسجيل..."
 
 #, python-format
 #~ msgid "Using database path from SYSMANAGE_DB_PATH: %s"
@@ -5940,12 +5531,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "لم يتم العثور على Microsoft Defender CLI (mdatp) على macOS"
 
 #, python-format
-#~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
-#~ " licensed: %s)"
-#~ msgstr ""
-#~ "تم اكتشاف Microsoft Defender for Endpoint على macOS (الإصدار: %s، مفعّل: %s،"
-#~ " مرخّص: %s)"
+#~ msgid "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s, licensed: %s)"
+#~ msgstr "تم اكتشاف Microsoft Defender for Endpoint على macOS (الإصدار: %s، مفعّل: %s، مرخّص: %s)"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -6064,9 +5651,7 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgstr "لم يتم توفير عنوان URL لـ Grafana لنشر OpenTelemetry"
 
 #, python-format
-#~ msgid ""
-#~ "OpenTelemetry deployment on %s is not currently supported. Manual "
-#~ "installation required."
+#~ msgid "OpenTelemetry deployment on %s is not currently supported. Manual installation required."
 #~ msgstr "نشر OpenTelemetry على %s غير مدعوم حالياً. التثبيت اليدوي مطلوب."
 
 #, python-format
@@ -6251,12 +5836,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "Setting up autoinstall configuration..."
 #~ msgstr "إعداد تكوين التثبيت التلقائي..."
 
-#~ msgid ""
-#~ "OpenBSD autoinstall in progress. The VM will automatically install and "
-#~ "reboot. This may take 10-15 minutes."
-#~ msgstr ""
-#~ "جارٍ التثبيت التلقائي لـ OpenBSD. سيتم تثبيت الجهاز الافتراضي وإعادة تشغيله "
-#~ "تلقائياً. قد يستغرق هذا 10-15 دقيقة."
+#~ msgid "OpenBSD autoinstall in progress. The VM will automatically install and reboot. This may take 10-15 minutes."
+#~ msgstr "جارٍ التثبيت التلقائي لـ OpenBSD. سيتم تثبيت الجهاز الافتراضي وإعادة تشغيله تلقائياً. قد يستغرق هذا 10-15 دقيقة."
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
 #~ msgstr "طلب HTTP للتثبيت التلقائي: %s من %s"
@@ -6379,12 +5960,8 @@ msgstr "خطأ في التحقق من دعم WSL: %s"
 #~ msgid "Initializing KVM/libvirt"
 #~ msgstr "جاري تهيئة KVM/libvirt"
 
-#~ msgid ""
-#~ "KVM is not available on this system. Ensure /dev/kvm exists and CPU "
-#~ "virtualization is enabled in BIOS."
-#~ msgstr ""
-#~ "KVM غير متاح على هذا النظام. تأكد من وجود /dev/kvm وتمكين المحاكاة "
-#~ "الافتراضية لوحدة المعالجة المركزية في BIOS."
+#~ msgid "KVM is not available on this system. Ensure /dev/kvm exists and CPU virtualization is enabled in BIOS."
+#~ msgstr "KVM غير متاح على هذا النظام. تأكد من وجود /dev/kvm وتمكين المحاكاة الافتراضية لوحدة المعالجة المركزية في BIOS."
 
 #~ msgid "KVM is already initialized and ready to use"
 #~ msgstr "تم تهيئة KVM بالفعل وهو جاهز للاستخدام"

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 09:39-0500\n"
+"POT-Creation-Date: 2026-12-11 06:21-0500\n"
 "Language: ko\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -91,13 +91,8 @@ msgid "This host's certificate could not be loaded and is not presented: %s"
 msgstr "이 호스트의 인증서를 불러올 수 없어 제시하지 않습니다: %s"
 
 #: src/security/client_tls.py:114
-msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on"
-" this host. A TLS-inspecting proxy also removes this host's client "
-"certificate, so the server must accept this host without one."
-msgstr ""
-"server.tls_inspection이 true입니다. 이 호스트에서는 서버의 TLS 인증서를 고정하지 않습니다. TLS를 검사하는 "
-"프록시는 이 호스트의 클라이언트 인증서도 제거하므로, 서버는 인증서 없이 이 호스트를 받아들여야 합니다."
+msgid "server.tls_inspection is true: the server's TLS certificate is not pinned on this host. A TLS-inspecting proxy also removes this host's client certificate, so the server must accept this host without one."
+msgstr "server.tls_inspection이 true입니다. 이 호스트에서는 서버의 TLS 인증서를 고정하지 않습니다. TLS를 검사하는 프록시는 이 호스트의 클라이언트 인증서도 제거하므로, 서버는 인증서 없이 이 호스트를 받아들여야 합니다."
 
 #: src/security/pin_reset.py:36
 msgid "Forget the server identity this agent has pinned."
@@ -154,28 +149,16 @@ msgid "Pinned this server's identity; its TLS certificate is now checked"
 msgstr "이 서버의 신원을 고정했습니다. 이제 서버의 TLS 인증서를 확인합니다"
 
 #: src/security/server_identity.py:163
-msgid ""
-"The server's TLS certificate changed, but the server cannot state its TLS "
-"identity right now; keeping the current pins and trying again later"
-msgstr ""
-"서버의 TLS 인증서가 변경되었지만 서버가 지금은 TLS 신원을 밝힐 수 없습니다. 현재 고정 정보를 유지하고 나중에 다시 시도합니다"
+msgid "The server's TLS certificate changed, but the server cannot state its TLS identity right now; keeping the current pins and trying again later"
+msgstr "서버의 TLS 인증서가 변경되었지만 서버가 지금은 TLS 신원을 밝힐 수 없습니다. 현재 고정 정보를 유지하고 나중에 다시 시도합니다"
 
 #: src/security/server_identity.py:172
 #, python-format
-msgid ""
-"The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different"
-" certificate. If this server really was replaced, re-pin deliberately: "
-"delete %s or run the agent's reset command, then restart the agent."
-msgstr ""
-"서버의 TLS 인증서가 변경되었고 변경 사항을 검증할 수 없습니다 (%s). 프록시 또는 다른 서버가 다른 인증서를 제시하고 있을 "
-"가능성이 높습니다. 이 서버가 실제로 교체되었다면 의도적으로 다시 고정하십시오. %s을(를) 삭제하거나 에이전트의 재설정 명령을 실행한 "
-"다음 에이전트를 다시 시작하십시오."
+msgid "The server's TLS certificate changed and the change could not be verified (%s). The likely cause is a proxy, or another server, presenting a different certificate. If this server really was replaced, re-pin deliberately: delete %s or run the agent's reset command, then restart the agent."
+msgstr "서버의 TLS 인증서가 변경되었고 변경 사항을 검증할 수 없습니다 (%s). 프록시 또는 다른 서버가 다른 인증서를 제시하고 있을 가능성이 높습니다. 이 서버가 실제로 교체되었다면 의도적으로 다시 고정하십시오. %s을(를) 삭제하거나 에이전트의 재설정 명령을 실행한 다음 에이전트를 다시 시작하십시오."
 
 #: src/security/server_identity.py:185
-msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's"
-" identity and is now trusted"
+msgid "The server's TLS certificate changed; the new one is signed by this server's identity and is now trusted"
 msgstr "서버의 TLS 인증서가 변경되었습니다. 새 인증서는 이 서버의 신원으로 서명되었으며 이제 신뢰됩니다"
 
 #: src/security/server_identity.py:213
@@ -189,13 +172,8 @@ msgstr "서버 신원 선언문을 읽을 수 없습니다"
 
 #: src/security/server_pinning.py:97
 #, python-format
-msgid ""
-"The server presented a TLS certificate this agent has not pinned (SPKI "
-"SHA-256 %s). The connection was refused. The agent is checking whether the "
-"server has signed the new certificate."
-msgstr ""
-"서버가 이 에이전트가 고정하지 않은 TLS 인증서를 제시했습니다 (SPKI SHA-256 %s). 연결이 거부되었습니다. 에이전트가 "
-"서버가 새 인증서에 서명했는지 확인하고 있습니다."
+msgid "The server presented a TLS certificate this agent has not pinned (SPKI SHA-256 %s). The connection was refused. The agent is checking whether the server has signed the new certificate."
+msgstr "서버가 이 에이전트가 고정하지 않은 TLS 인증서를 제시했습니다 (SPKI SHA-256 %s). 연결이 거부되었습니다. 에이전트가 서버가 새 인증서에 서명했는지 확인하고 있습니다."
 
 #: src/security/server_pinning.py:146 src/security/server_pinning.py:154
 msgid "The server identity statement has no valid expiry"
@@ -214,8 +192,7 @@ msgid "The server's identity certificate uses an unsupported key type"
 msgstr "서버의 신원 인증서가 지원되지 않는 키 유형을 사용합니다"
 
 #: src/security/server_pinning.py:213
-msgid ""
-"The server identity statement is not signed by its identity certificate"
+msgid "The server identity statement is not signed by its identity certificate"
 msgstr "서버 신원 선언문이 해당 신원 인증서로 서명되지 않았습니다"
 
 #: src/security/server_pinning.py:225
@@ -227,21 +204,15 @@ msgid "The server's CA is not the CA this agent has pinned"
 msgstr "서버의 CA가 이 에이전트가 고정한 CA가 아닙니다"
 
 #: src/security/server_pinning.py:269
-msgid ""
-"The certificate on this connection is not one the server's signed statement "
-"lists"
+msgid "The certificate on this connection is not one the server's signed statement lists"
 msgstr "이 연결의 인증서가 서버의 서명된 선언문에 나열되어 있지 않습니다"
 
 #: src/security/server_pinning.py:305
-msgid ""
-"The server identity statement has no post-quantum signature, but this agent "
-"pinned the server's post-quantum key"
+msgid "The server identity statement has no post-quantum signature, but this agent pinned the server's post-quantum key"
 msgstr "서버 식별 진술서에 포스트 양자 서명이 없지만, 이 에이전트는 서버의 포스트 양자 키를 고정했습니다"
 
 #: src/security/server_pinning.py:318
-msgid ""
-"The server identity statement is signed by a post-quantum key this agent has"
-" not pinned"
+msgid "The server identity statement is signed by a post-quantum key this agent has not pinned"
 msgstr "서버 식별 진술서가 이 에이전트가 고정하지 않은 포스트 양자 키로 서명되었습니다"
 
 #: src/security/server_pinning.py:329
@@ -249,9 +220,7 @@ msgid "The server identity statement's post-quantum signature does not verify"
 msgstr "서버 식별 진술서의 포스트 양자 서명을 확인할 수 없습니다"
 
 #: src/sysmanage_agent/backup/clone.py:110
-msgid ""
-"This restate cannot make a virtual machine from a snapshot; upgrade restate "
-"to 3.5.0.2 or later."
+msgid "This restate cannot make a virtual machine from a snapshot; upgrade restate to 3.5.0.2 or later."
 msgstr "이 restate는 스냅샷으로 가상 머신을 만들 수 없습니다. restate를 3.5.0.2 이상으로 업그레이드하십시오."
 
 #: src/sysmanage_agent/backup/clone_mixin.py:181
@@ -279,24 +248,15 @@ msgstr "%(where)s의 백업 스토리지에서 잠금이 작동하지 않습니�
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:80
 #, python-format
-msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
-" is empty: it was stopped, or the machine restarted, while it ran"
-msgstr ""
-"restate가 결과를 기록하기 전에 중지되었고(종료 코드 %(code)s) 로그 %(log)s가 비어 있습니다. 실행 중에 중지되었거나"
-" 컴퓨터가 다시 시작되었습니다"
+msgid "restate stopped (exit %(code)s) before writing a result, and its log %(log)s is empty: it was stopped, or the machine restarted, while it ran"
+msgstr "restate가 결과를 기록하기 전에 중지되었고(종료 코드 %(code)s) 로그 %(log)s가 비어 있습니다. 실행 중에 중지되었거나 컴퓨터가 다시 시작되었습니다"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:88
 #, python-format
-msgid ""
-"restate stopped (exit %(code)s) before writing a result; see journalctl -u "
-"%(unit)s on this host"
-msgstr ""
-"restate가 결과를 쓰기 전에 중지되었습니다(종료 코드 %(code)s). 이 호스트에서 journalctl -u %(unit)s 를"
-" 확인하세요"
+msgid "restate stopped (exit %(code)s) before writing a result; see journalctl -u %(unit)s on this host"
+msgstr "restate가 결과를 쓰기 전에 중지되었습니다(종료 코드 %(code)s). 이 호스트에서 journalctl -u %(unit)s 를 확인하세요"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:162 src/sysmanage_agent/backup/job_lifecycle_mixin.py:185
 msgid "restate is not installed on this host."
 msgstr "이 호스트에는 restate가 설치되어 있지 않습니다."
 
@@ -346,14 +306,12 @@ msgstr "이 운영 체제에는 백업 키를 위한 RAM 파일 시스템이 없
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "백업 키를 위한 RAM 파일 시스템을 준비할 수 없습니다: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:202
-#: src/sysmanage_agent/backup/key_files.py:227
+#: src/sysmanage_agent/backup/key_files.py:202 src/sysmanage_agent/backup/key_files.py:227
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "백업 키를 설치할 수 없습니다: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:272
-#: src/sysmanage_agent/backup/keys_mixin.py:64
+#: src/sysmanage_agent/backup/key_files.py:272 src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "이 restate는 스냅샷에 서명할 수 없습니다. restate를 업그레이드하십시오."
 
@@ -366,19 +324,12 @@ msgid "A signing run needs its key"
 msgstr "서명 실행에는 키가 필요합니다"
 
 #: src/sysmanage_agent/backup/mount_mixin.py:29
-msgid ""
-"This host has no NFS client, so it cannot mount its backup storage. Click "
-"Equip for backup, or install it (nfs-common on Debian and Ubuntu, nfs-utils "
-"on RHEL and Fedora)."
-msgstr ""
-"이 호스트에는 NFS 클라이언트가 없어 백업 스토리지를 마운트할 수 없습니다. \"백업 준비\"를 클릭하거나 설치하세요(Debian 및 "
-"Ubuntu는 nfs-common, RHEL 및 Fedora는 nfs-utils)."
+msgid "This host has no NFS client, so it cannot mount its backup storage. Click Equip for backup, or install it (nfs-common on Debian and Ubuntu, nfs-utils on RHEL and Fedora)."
+msgstr "이 호스트에는 NFS 클라이언트가 없어 백업 스토리지를 마운트할 수 없습니다. \"백업 준비\"를 클릭하거나 설치하세요(Debian 및 Ubuntu는 nfs-common, RHEL 및 Fedora는 nfs-utils)."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:101
 #, python-format
-msgid ""
-"The backup storage is not mounted at %(where)s, and the server has not sent "
-"where to mount it from yet."
+msgid "The backup storage is not mounted at %(where)s, and the server has not sent where to mount it from yet."
 msgstr "백업 스토리지가 %(where)s에 마운트되어 있지 않으며, 서버가 아직 마운트할 위치를 보내지 않았습니다."
 
 #: src/sysmanage_agent/backup/mount_mixin.py:116
@@ -402,9 +353,7 @@ msgid "Could not unmount the backup storage at %s: %s"
 msgstr "%s의 백업 스토리지를 마운트 해제하지 못했습니다: %s"
 
 #: src/sysmanage_agent/backup/offsite.py:116
-msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the"
-" previous one."
+msgid "An off-site copy holds the current repository only; it cannot be read as the previous one."
 msgstr "오프사이트 복사본은 현재 저장소만 보관합니다. 이전 저장소로 읽을 수 없습니다."
 
 #: src/sysmanage_agent/backup/offsite.py:129
@@ -412,27 +361,20 @@ msgid "That off-site copy is not configured for this backup policy."
 msgstr "해당 오프사이트 복사본은 이 백업 정책에 구성되어 있지 않습니다."
 
 #: src/sysmanage_agent/backup/offsite.py:146
-msgid ""
-"This restate cannot read an off-site copy through restate-proxy; upgrade "
-"restate."
+msgid "This restate cannot read an off-site copy through restate-proxy; upgrade restate."
 msgstr "이 restate는 restate-proxy를 통해 오프사이트 복사본을 읽을 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:621
+#: src/sysmanage_agent/backup/replica_mixin.py:129 src/sysmanage_agent/operations/backup_operations.py:621
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "이 restate 버전은 다음을 지원하지 않습니다: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
-msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run"
-" for it."
+msgid "This backup policy has a copy job of its own, so an off-site copy cannot run for it."
 msgstr "이 백업 정책에는 자체 복사 작업이 있으므로 오프사이트 복사를 실행할 수 없습니다."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
-msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade "
-"restate."
+msgid "This restate cannot copy a snapshot to another storage host; upgrade restate."
 msgstr "이 restate는 다른 스토리지 호스트로 스냅샷을 복사할 수 없습니다. restate를 업그레이드하십시오."
 
 #: src/sysmanage_agent/backup/retire_mixin.py:101
@@ -471,61 +413,31 @@ msgstr "스토리지 감사를 실행할 수 없습니다: %s"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:137
 #, python-format
-msgid ""
-"The backup service account %(account)s (user and group) does not exist on "
-"this storage host. Create it, then prepare again."
-msgstr ""
-"백업 서비스 계정 %(account)s(사용자 및 그룹)이(가) 이 스토리지 호스트에 없습니다. 계정을 만든 다음 다시 준비하세요."
+msgid "The backup service account %(account)s (user and group) does not exist on this storage host. Create it, then prepare again."
+msgstr "백업 서비스 계정 %(account)s(사용자 및 그룹)이(가) 이 스토리지 호스트에 없습니다. 계정을 만든 다음 다시 준비하세요."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:194
 #, python-format
-msgid ""
-"The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
-"Run the agent as root, or move the directory aside, then prepare again."
-msgstr ""
-"에이전트가 %(path)s을(를) 읽을 수 없어 백업이 들어 있는지 알 수 없습니다. 에이전트를 root로 실행하거나 디렉터리를 다른 "
-"곳으로 옮긴 다음 다시 준비하세요."
+msgid "The agent cannot read %(path)s, so it cannot tell whether it holds backups. Run the agent as root, or move the directory aside, then prepare again."
+msgstr "에이전트가 %(path)s을(를) 읽을 수 없어 백업이 들어 있는지 알 수 없습니다. 에이전트를 root로 실행하거나 디렉터리를 다른 곳으로 옮긴 다음 다시 준비하세요."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:205
 #, python-format
-msgid ""
-"%(path)s already holds files but is not its own ZFS dataset, and preparing "
-"never moves backups. Either 1) rename it (for example to %(path)s.old), "
-"prepare again, and copy its contents into the new dataset as root; or 2) "
-"remove it if those backups are no longer needed."
-msgstr ""
-"%(path)s에 이미 파일이 있지만 자체 ZFS 데이터셋이 아니며, 준비 작업은 백업을 절대 옮기지 않습니다. 1) 이름을 바꾸고(예:"
-" %(path)s.old) 다시 준비한 뒤 root로 그 내용을 새 데이터셋에 복사하거나, 2) 해당 백업이 더 이상 필요 없으면 "
-"삭제하세요."
+msgid "%(path)s already holds files but is not its own ZFS dataset, and preparing never moves backups. Either 1) rename it (for example to %(path)s.old), prepare again, and copy its contents into the new dataset as root; or 2) remove it if those backups are no longer needed."
+msgstr "%(path)s에 이미 파일이 있지만 자체 ZFS 데이터셋이 아니며, 준비 작업은 백업을 절대 옮기지 않습니다. 1) 이름을 바꾸고(예: %(path)s.old) 다시 준비한 뒤 root로 그 내용을 새 데이터셋에 복사하거나, 2) 해당 백업이 더 이상 필요 없으면 삭제하세요."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:213
 #, python-format
-msgid ""
-"%(path)s already holds files but is not its own btrfs subvolume, and "
-"preparing never moves backups. Either 1) rename it (for example to "
-"%(path)s.old), prepare again, and copy its contents into the new subvolume "
-"as root; or 2) remove it if those backups are no longer needed."
-msgstr ""
-"%(path)s에 이미 파일이 있지만 자체 btrfs 하위 볼륨이 아니며, 준비 작업은 백업을 절대 옮기지 않습니다. 1) 이름을 "
-"바꾸고(예: %(path)s.old) 다시 준비한 뒤 root로 그 내용을 새 하위 볼륨에 복사하거나, 2) 해당 백업이 더 이상 필요 "
-"없으면 삭제하세요."
+msgid "%(path)s already holds files but is not its own btrfs subvolume, and preparing never moves backups. Either 1) rename it (for example to %(path)s.old), prepare again, and copy its contents into the new subvolume as root; or 2) remove it if those backups are no longer needed."
+msgstr "%(path)s에 이미 파일이 있지만 자체 btrfs 하위 볼륨이 아니며, 준비 작업은 백업을 절대 옮기지 않습니다. 1) 이름을 바꾸고(예: %(path)s.old) 다시 준비한 뒤 root로 그 내용을 새 하위 볼륨에 복사하거나, 2) 해당 백업이 더 이상 필요 없으면 삭제하세요."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:239
-msgid ""
-"FreeBSD exports whole filesystems, so each host's repository needs its own "
-"ZFS dataset. Put the storage path on ZFS, then prepare again."
-msgstr ""
-"FreeBSD는 파일 시스템 전체를 내보내므로 각 호스트의 저장소에는 자체 ZFS 데이터셋이 필요합니다. 스토리지 경로를 ZFS에 둔 "
-"다음 다시 준비하세요."
+msgid "FreeBSD exports whole filesystems, so each host's repository needs its own ZFS dataset. Put the storage path on ZFS, then prepare again."
+msgstr "FreeBSD는 파일 시스템 전체를 내보내므로 각 호스트의 저장소에는 자체 ZFS 데이터셋이 필요합니다. 스토리지 경로를 ZFS에 둔 다음 다시 준비하세요."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:293
-msgid ""
-"The server does not know the backed-up host's IP address yet, so its export "
-"cannot be limited to it. Wait for that host to report its network details, "
-"then prepare again."
-msgstr ""
-"서버가 아직 백업 대상 호스트의 IP 주소를 모르므로 해당 내보내기를 그 주소로 제한할 수 없습니다. 그 호스트가 네트워크 정보를 보고할"
-" 때까지 기다린 다음 다시 준비하세요."
+msgid "The server does not know the backed-up host's IP address yet, so its export cannot be limited to it. Wait for that host to report its network details, then prepare again."
+msgstr "서버가 아직 백업 대상 호스트의 IP 주소를 모르므로 해당 내보내기를 그 주소로 제한할 수 없습니다. 그 호스트가 네트워크 정보를 보고할 때까지 기다린 다음 다시 준비하세요."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:304
 #, python-format
@@ -534,21 +446,13 @@ msgstr "%(system)s에서는 스토리지 준비가 지원되지 않습니다."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:394
 #, python-format
-msgid ""
-"The storage path %(path)s is not where a ZFS dataset is mounted, so a child "
-"dataset would not land at the repository. Create a dataset mounted there "
-"(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
-msgstr ""
-"스토리지 경로 %(path)s에 ZFS 데이터셋이 마운트되어 있지 않아 하위 데이터셋이 저장소 위치에 만들어지지 않습니다. 그곳에 "
-"마운트되는 데이터셋을 만든 다음(zfs create -o mountpoint=%(path)s POOL/NAME) 다시 준비하세요."
+msgid "The storage path %(path)s is not where a ZFS dataset is mounted, so a child dataset would not land at the repository. Create a dataset mounted there (zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
+msgstr "스토리지 경로 %(path)s에 ZFS 데이터셋이 마운트되어 있지 않아 하위 데이터셋이 저장소 위치에 만들어지지 않습니다. 그곳에 마운트되는 데이터셋을 만든 다음(zfs create -o mountpoint=%(path)s POOL/NAME) 다시 준비하세요."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:427
 #, python-format
-msgid ""
-"%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
-"root), then prepare again."
-msgstr ""
-"%(path)s은(는) 빈 디렉터리이며 btrfs 하위 볼륨이 아닙니다. 삭제한 다음(root로 rmdir) 다시 준비하세요."
+msgid "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as root), then prepare again."
+msgstr "%(path)s은(는) 빈 디렉터리이며 btrfs 하위 볼륨이 아닙니다. 삭제한 다음(root로 rmdir) 다시 준비하세요."
 
 #: src/sysmanage_agent/backup/storage_retire.py:74
 msgid "The repository must be an absolute path."
@@ -585,20 +489,12 @@ msgid "%s does not hold a restate repository; it was left alone."
 msgstr "%s은 restate 저장소를 포함하고 있지 않습니다. 그대로 두었습니다."
 
 #: src/sysmanage_agent/backup/transfer.py:113
-msgid ""
-"This storage host's restate-proxy cannot grant one restore of one snapshot; "
-"upgrade restate to 3.5.0.3 or later."
-msgstr ""
-"이 스토리지 호스트의 restate-proxy는 스냅샷 하나에 대한 한 번의 복원을 허용할 수 없습니다. restate를 3.5.0.3 "
-"이상으로 업그레이드하십시오."
+msgid "This storage host's restate-proxy cannot grant one restore of one snapshot; upgrade restate to 3.5.0.3 or later."
+msgstr "이 스토리지 호스트의 restate-proxy는 스냅샷 하나에 대한 한 번의 복원을 허용할 수 없습니다. restate를 3.5.0.3 이상으로 업그레이드하십시오."
 
 #: src/sysmanage_agent/backup/transfer.py:160
-msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as"
-" a copy of this host; upgrade restate to 3.5.0.2 or later."
-msgstr ""
-"이 restate는 다른 호스트의 스냅샷을 restate-proxy를 통해 이 호스트의 복사본으로 복원할 수 없습니다. restate를 "
-"3.5.0.2 이상으로 업그레이드하십시오."
+msgid "This restate cannot restore another host's snapshot through restate-proxy as a copy of this host; upgrade restate to 3.5.0.2 or later."
+msgstr "이 restate는 다른 호스트의 스냅샷을 restate-proxy를 통해 이 호스트의 복사본으로 복원할 수 없습니다. restate를 3.5.0.2 이상으로 업그레이드하십시오."
 
 #: src/sysmanage_agent/collection/antivirus_collection.py:72
 #, python-format
@@ -607,24 +503,17 @@ msgstr "_ANTIVIRUS_ 감지 중 오류: %s"
 
 #: src/sysmanage_agent/collection/boot_safety.py:163
 #, python-format
-msgid ""
-"Not safe to reboot: %s is only partly installed, so the host may not boot. "
-"Repair the package manager first."
+msgid "Not safe to reboot: %s is only partly installed, so the host may not boot. Repair the package manager first."
 msgstr "재부팅이 안전하지 않음: %s이(가) 일부만 설치되어 호스트가 부팅되지 않을 수 있습니다. 먼저 패키지 관리자를 복구하세요."
 
 #: src/sysmanage_agent/collection/boot_safety.py:168
 #, python-format
-msgid ""
-"Not safe to reboot: kernel %s has no initramfs, so the host may not boot. "
-"Repair the package manager first."
-msgstr ""
-"재부팅이 안전하지 않음: 커널 %s에 initramfs가 없어 호스트가 부팅되지 않을 수 있습니다. 먼저 패키지 관리자를 복구하세요."
+msgid "Not safe to reboot: kernel %s has no initramfs, so the host may not boot. Repair the package manager first."
+msgstr "재부팅이 안전하지 않음: 커널 %s에 initramfs가 없어 호스트가 부팅되지 않을 수 있습니다. 먼저 패키지 관리자를 복구하세요."
 
 #: src/sysmanage_agent/collection/boot_safety.py:199
 #, python-format
-msgid ""
-"Not rebooting: a package manager (%s) is running. Reboot when it has "
-"finished."
+msgid "Not rebooting: a package manager (%s) is running. Reboot when it has finished."
 msgstr "재부팅되지 않음: 패키지 관리자 (%s)가 실행 중입니다. 완료하면 재부팅하세요."
 
 #: src/sysmanage_agent/collection/certificate_collection.py:55
@@ -632,8 +521,7 @@ msgstr "재부팅되지 않음: 패키지 관리자 (%s)가 실행 중입니다.
 msgid "Unsupported platform for certificate collection: %s"
 msgstr "서버 인증서 수집에 대한 지원되지 않는 플랫폼: %s"
 
-#: src/sysmanage_agent/collection/certificate_collection.py:62
-#: src/sysmanage_agent/communication/data_collector.py:554
+#: src/sysmanage_agent/collection/certificate_collection.py:62 src/sysmanage_agent/communication/data_collector.py:554
 #, python-format
 msgid "Error collecting certificates: %s"
 msgstr "인증서 수집 중 오류: %s"
@@ -665,9 +553,7 @@ msgstr "Windows 인증서 저장소 %s를 쿼리하는 데 실패했습니다: %
 
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
-msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first "
-"%d"
+msgid "Certificate bundle %s holds more than %d certificates; reporting the first %d"
 msgstr "인증서 번들 %s은 %d개 이상의 인증서를 포함합니다; 첫 번째 %d개를 보고합니다"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
@@ -680,8 +566,7 @@ msgstr "인증서 정보 추출 시간 초과: %s"
 msgid "OpenSSL/LibreSSL not found, skipping certificate: %s"
 msgstr "OpenSSL/LibreSSL 찾을 수 없음, 인증서 건너뜀: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:106
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:112
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:106 src/sysmanage_agent/collection/commercial_antivirus_collection.py:112
 #, python-format
 msgid "Error detecting commercial antivirus: %s"
 msgstr "상업용 _ANTIVIRUS_ 감지 중 오류: %s"
@@ -774,9 +659,7 @@ msgstr "rsyslog 구성 읽기 오류 %s: %s"
 msgid "Error reading syslog-ng config: %s"
 msgstr "syslog-ng 구성 파일 읽는 중 오류: %s"
 
-#: src/sysmanage_agent/collection/hardware_collection.py:49
-#: src/sysmanage_agent/collection/hardware_collection.py:88
-#: src/sysmanage_agent/operations/user_account_operations.py:17
+#: src/sysmanage_agent/collection/hardware_collection.py:49 src/sysmanage_agent/collection/hardware_collection.py:88 src/sysmanage_agent/operations/user_account_operations.py:17
 #, python-format
 msgid "Unsupported platform: %s"
 msgstr "소프트웨어 인벤토리에 지원되지 않는 플랫폼: %s"
@@ -886,8 +769,7 @@ msgstr "ipconfig를 사용하여 Windows 네트워크 정보를 가져오는 데
 msgid "Failed to get Windows network configuration: %s"
 msgstr "Windows 네트워크 구성 정보를 가져오는 데 실패했습니다: %s"
 
-#: src/sysmanage_agent/collection/hardware_events.py:577
-#: src/sysmanage_agent/communication/hardware_event_loop.py:102
+#: src/sysmanage_agent/collection/hardware_events.py:577 src/sysmanage_agent/communication/hardware_event_loop.py:102
 #, python-format
 msgid "Hardware event source %s stopped: %s"
 msgstr "하드웨어 이벤트 소스 %s 중지됨: %s"
@@ -1051,9 +933,7 @@ msgstr "네트워크 검색: 직접 캡처를 사용할 수 없습니다: %s"
 
 #: src/sysmanage_agent/collection/network_discovery_collection.py:598
 #, python-format
-msgid ""
-"Network discovery saw more than %d devices in one window; the rest were not "
-"recorded"
+msgid "Network discovery saw more than %d devices in one window; the rest were not recorded"
 msgstr "네트워크 검색이 한 구간에서 %d개가 넘는 장치를 발견했습니다. 나머지는 기록되지 않았습니다"
 
 #: src/sysmanage_agent/collection/os_info_collection.py:153
@@ -1094,10 +974,7 @@ msgstr "Livepatch JSON 구문 분석에 실패했습니다: %s"
 msgid "Failed to get timezone: %s"
 msgstr "타임존 정보를 가져오는 데 실패했습니다: %s"
 
-#: src/sysmanage_agent/collection/package_collection.py:46
-#: src/sysmanage_agent/collection/package_collection.py:66
-#: src/sysmanage_agent/operations/hostname_operations.py:67
-#: src/sysmanage_agent/operations/repository_operations.py:20
+#: src/sysmanage_agent/collection/package_collection.py:46 src/sysmanage_agent/collection/package_collection.py:66 src/sysmanage_agent/operations/hostname_operations.py:67 src/sysmanage_agent/operations/repository_operations.py:20
 #, python-format
 msgid "Unsupported operating system: %s"
 msgstr "지원되지 않는 운영 체제: %s"
@@ -1146,8 +1023,7 @@ msgstr "전송된 패키지 스냅샷 읽기 실패: %s"
 msgid "Failed to store sent package snapshot: %s"
 msgstr "전송된 패키지 스냅샷 저장 실패: %s"
 
-#: src/sysmanage_agent/collection/package_collector_bsd.py:40
-#: src/sysmanage_agent/collection/software_inventory_bsd.py:159
+#: src/sysmanage_agent/collection/package_collector_bsd.py:40 src/sysmanage_agent/collection/software_inventory_bsd.py:159
 #, python-format
 msgid "Failed to collect pkg_info packages: %s"
 msgstr "pkg_info 패키지 수집 실패: %s"
@@ -1185,13 +1061,10 @@ msgid "Error collecting pkgin packages: %s"
 msgstr "pkgin 패키지 수집 중 오류: %s"
 
 #: src/sysmanage_agent/collection/package_collector_linux.py:51
-msgid ""
-"Skipping yum collection on host with dnf available (yum is a dnf wrapper on "
-"RHEL/Fedora 8+)"
+msgid "Skipping yum collection on host with dnf available (yum is a dnf wrapper on RHEL/Fedora 8+)"
 msgstr "dnf을 사용할 수 있는 호스트에서 yum 수집 건너뜀 (RHEL/Fedora 8+에서 yum은 dnf 래퍼)"
 
-#: src/sysmanage_agent/collection/package_collector_linux.py:64
-#: src/sysmanage_agent/collection/package_collector_windows.py:142
+#: src/sysmanage_agent/collection/package_collector_linux.py:64 src/sysmanage_agent/collection/package_collector_windows.py:142
 #, python-format
 msgid "Failed to collect packages from %s: %s"
 msgstr "%s에서 패키지 수집 실패: %s"
@@ -1259,8 +1132,7 @@ msgstr "Flatpak 패키지 목록 가져오기 실패"
 msgid "Error collecting Flatpak packages: %s"
 msgstr "Flatpak 패키지 수집 오류: %s"
 
-#: src/sysmanage_agent/collection/package_collector_macos.py:35
-#: src/sysmanage_agent/collection/software_inventory_macos.py:155
+#: src/sysmanage_agent/collection/package_collector_macos.py:35 src/sysmanage_agent/collection/software_inventory_macos.py:155
 #, python-format
 msgid "Failed to collect Homebrew packages: %s"
 msgstr "Homebrew 패키지 수집 실패: %s"
@@ -1308,12 +1180,8 @@ msgstr "PID %d 프로세스가 없습니다"
 
 #: src/sysmanage_agent/collection/process_collection.py:182
 #, python-format
-msgid ""
-"PID %(pid)d is now '%(actual)s', not '%(expected)s' (process may have been "
-"recycled); kill refused"
-msgstr ""
-"PID %(pid)d은(는) 이제 '%(expected)s'이(가) 아니라 '%(actual)s'입니다(프로세스가 재사용되었을 수 "
-"있음). 종료가 거부되었습니다"
+msgid "PID %(pid)d is now '%(actual)s', not '%(expected)s' (process may have been recycled); kill refused"
+msgstr "PID %(pid)d은(는) 이제 '%(expected)s'이(가) 아니라 '%(actual)s'입니다(프로세스가 재사용되었을 수 있음). 종료가 거부되었습니다"
 
 #: src/sysmanage_agent/collection/process_collection.py:202
 #, python-format
@@ -1325,8 +1193,7 @@ msgstr "PID %d 종료 중 권한이 거부되었습니다"
 msgid "public_ip_refresh_service iteration failed: %s"
 msgstr "public_ip_refresh_service 반복 실패: %s"
 
-#: src/sysmanage_agent/collection/role_detection.py:161
-#: src/sysmanage_agent/collection/software_inventory_bsd.py:79
+#: src/sysmanage_agent/collection/role_detection.py:161 src/sysmanage_agent/collection/software_inventory_bsd.py:79
 msgid "No packages detected or unsupported package manager"
 msgstr "검색된 패키지가 없거나 지원되지 않는 패키지 매니저"
 
@@ -1449,9 +1316,7 @@ msgstr "Microsoft Store 앱 수집 실패: %s"
 msgid "Failed to collect winget packages: %s"
 msgstr "winget 패키지 수집 실패: %s"
 
-#: src/sysmanage_agent/collection/update_apply_batch.py:33
-#: src/sysmanage_agent/collection/update_detection_linux.py:333
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:218
+#: src/sysmanage_agent/collection/update_apply_batch.py:33 src/sysmanage_agent/collection/update_detection_linux.py:333 src/sysmanage_agent/collection/update_detection_macos_apply.py:218
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "%s 업데이트 적용 실패: %s"
@@ -1466,9 +1331,7 @@ msgstr "업데이트 감지에 대한 지원되지 않는 플랫폼: %s"
 msgid "Failed to detect available updates: %s"
 msgstr "사용 가능한 업데이트 감지 실패: %s"
 
-#: src/sysmanage_agent/collection/update_detection.py:217
-#: src/sysmanage_agent/operations/package_installation_helpers.py:261
-#: src/sysmanage_agent/operations/package_operations.py:253
+#: src/sysmanage_agent/collection/update_detection.py:217 src/sysmanage_agent/operations/package_installation_helpers.py:261 src/sysmanage_agent/operations/package_operations.py:253
 #, python-format
 msgid "Failed to install package %s: %s"
 msgstr "패키지 %s 설치 실패: %s"
@@ -1544,8 +1407,7 @@ msgstr "OpenBSD 버전 업그레이드 감지 실패: %s"
 msgid "syspatch command failed"
 msgstr "syspatch 명령 실패"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:708
-#: src/sysmanage_agent/collection/update_detection_bsd.py:729
+#: src/sysmanage_agent/collection/update_detection_bsd.py:708 src/sysmanage_agent/collection/update_detection_bsd.py:729
 #, python-format
 msgid "Failed to apply syspatch updates: %s"
 msgstr "syspatch 업데이트 적용 실패: %s"
@@ -1558,14 +1420,12 @@ msgstr "syspatch 명령이 시간 초과되었습니다"
 msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch가 10분 후 시간 초과됨"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:874
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:676
+#: src/sysmanage_agent/collection/update_detection_bsd.py:874 src/sysmanage_agent/collection/update_detection_windows_apply.py:676
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "지원되지 않는 패키지 관리자: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:930
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:734
+#: src/sysmanage_agent/collection/update_detection_bsd.py:930 src/sysmanage_agent/collection/update_detection_windows_apply.py:734
 #, python-format
 msgid "Failed to apply updates: %s"
 msgstr "업데이트 적용 실패: %s"
@@ -1628,12 +1488,8 @@ msgid "Failed to detect macOS version upgrades: %s"
 msgstr "macOS 버전 업그레이드 감지 실패: %s"
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
-msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Install "
-"it from System Settings > General > Software Update on the Mac."
-msgstr ""
-"이 Mac에 macOS 업데이트를 설치하려면 볼륨 소유자의 암호가 필요합니다. Mac에서 시스템 설정 > 일반 > 소프트웨어 업데이트로 "
-"설치하십시오."
+msgid "This Mac needs a volume owner's password to install macOS updates. Install it from System Settings > General > Software Update on the Mac."
+msgstr "이 Mac에 macOS 업데이트를 설치하려면 볼륨 소유자의 암호가 필요합니다. Mac에서 시스템 설정 > 일반 > 소프트웨어 업데이트로 설치하십시오."
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
 #, python-format
@@ -1669,14 +1525,12 @@ msgstr "pkgin 업데이트 감지 실패: %s"
 msgid "Package '%s' update timed out after %d seconds. Partial output: %s"
 msgstr "패키지 '%s' 업데이트가 %d초 후 시간 초과. 부분 출력: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:138
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:244
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:138 src/sysmanage_agent/collection/update_detection_windows_apply.py:244
 #, python-format
 msgid "Failed to update package '%s': %s"
 msgstr "패키지 '%s' 업데이트 실패: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:191
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:258
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:191 src/sysmanage_agent/collection/update_detection_windows_apply.py:258
 #, python-format
 msgid "Exception updating package '%s': %s"
 msgstr "패키지 '%s' 업데이트 중 예외 발생: %s"
@@ -1761,8 +1615,7 @@ msgstr "사용자 수집에 대한 지원되지 않는 플랫폼: %s"
 msgid "Unsupported platform for group collection: %s"
 msgstr "그룹 수집을 지원하지 않는 플랫폼: %s"
 
-#: src/sysmanage_agent/collection/user_access_collection.py:96
-#: src/sysmanage_agent/collection/user_access_collection.py:506
+#: src/sysmanage_agent/collection/user_access_collection.py:96 src/sysmanage_agent/collection/user_access_collection.py:506
 msgid "pwd module not available on this platform"
 msgstr "pwd 모듈이 이 플랫폼에서 사용할 수 없습니다"
 
@@ -1771,8 +1624,7 @@ msgstr "pwd 모듈이 이 플랫폼에서 사용할 수 없습니다"
 msgid "Failed to collect Linux users: %s"
 msgstr "Linux 사용자 수집 실패: %s"
 
-#: src/sysmanage_agent/collection/user_access_collection.py:120
-#: src/sysmanage_agent/collection/user_access_collection.py:532
+#: src/sysmanage_agent/collection/user_access_collection.py:120 src/sysmanage_agent/collection/user_access_collection.py:532
 msgid "grp module not available on this platform"
 msgstr "grp 모듈이 이 플랫폼에서 사용할 수 없습니다"
 
@@ -1826,67 +1678,55 @@ msgstr "BSD 그룹 수집 실패: %s"
 msgid "Failed to collect access info: %s"
 msgstr "접근 정보 수집에 실패했습니다: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:71
-#: src/sysmanage_agent/wsl/keepalive.py:98
+#: src/sysmanage_agent/communication/child_host_collector.py:71 src/sysmanage_agent/wsl/keepalive.py:98
 #, python-format
 msgid "Could not parse existing .wslconfig: %s"
 msgstr ".wslconfig 파일 파싱 실패: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:172
-#: src/sysmanage_agent/wsl/keepalive.py:164
+#: src/sysmanage_agent/communication/child_host_collector.py:172 src/sysmanage_agent/wsl/keepalive.py:164
 #, python-format
 msgid "Permission denied writing to %s"
 msgstr "%s에 대한 쓰기 권한이 거부되었습니다"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:174
-#: src/sysmanage_agent/wsl/keepalive.py:166
+#: src/sysmanage_agent/communication/child_host_collector.py:174 src/sysmanage_agent/wsl/keepalive.py:166
 #, python-format
 msgid "Failed to write .wslconfig: %s"
 msgstr ".wslconfig 작성 실패: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:206
-#: src/sysmanage_agent/wsl/keepalive.py:186
+#: src/sysmanage_agent/communication/child_host_collector.py:206 src/sysmanage_agent/wsl/keepalive.py:186
 #, python-format
 msgid "WSL shutdown returned non-zero: %s"
 msgstr "WSL 종료가 비제로 상태 코드를 반환했습니다: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:209
-#: src/sysmanage_agent/wsl/keepalive.py:188
+#: src/sysmanage_agent/communication/child_host_collector.py:209 src/sysmanage_agent/wsl/keepalive.py:188
 msgid "WSL shutdown timed out"
 msgstr "WSL 종료 시간 초과"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:211
-#: src/sysmanage_agent/wsl/keepalive.py:190
+#: src/sysmanage_agent/communication/child_host_collector.py:211 src/sysmanage_agent/wsl/keepalive.py:190
 #, python-format
 msgid "Failed to shutdown WSL: %s"
 msgstr "WSL 종료 실패: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:255
-#: src/sysmanage_agent/communication/child_host_reporter.py:417
+#: src/sysmanage_agent/communication/child_host_collector.py:255 src/sysmanage_agent/communication/child_host_reporter.py:417
 #, python-format
 msgid "Child host heartbeat error: %s"
 msgstr "자식 호스트 허트비트 오류: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:342
-#: src/sysmanage_agent/wsl/keepalive.py:241
+#: src/sysmanage_agent/communication/child_host_collector.py:342 src/sysmanage_agent/wsl/keepalive.py:241
 #, python-format
 msgid "Failed to start keep-alive for WSL instance %s: %s"
 msgstr "WSL 인스턴스 %s keep-alive 시작 실패: %s"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:364
-#: src/sysmanage_agent/wsl/keepalive.py:256
+#: src/sysmanage_agent/communication/child_host_collector.py:364 src/sysmanage_agent/wsl/keepalive.py:256
 #, python-format
 msgid "Had to kill keep-alive process for WSL instance: %s"
 msgstr "WSL 인스턴스(%s)에 대한 keep-alive 프로세스를 종료해야 했습니다."
 
-#: src/sysmanage_agent/communication/child_host_collector.py:470
-#: src/sysmanage_agent/communication/child_host_reporter.py:386
+#: src/sysmanage_agent/communication/child_host_collector.py:470 src/sysmanage_agent/communication/child_host_reporter.py:386
 msgid "Failed to send child hosts data"
 msgstr "자식 호스트 데이터 전송 실패"
 
-#: src/sysmanage_agent/communication/child_host_collector.py:477
-#: src/sysmanage_agent/communication/child_host_reporter.py:388
-#: src/sysmanage_agent/communication/data_collector.py:429
+#: src/sysmanage_agent/communication/child_host_collector.py:477 src/sysmanage_agent/communication/child_host_reporter.py:388 src/sysmanage_agent/communication/data_collector.py:429
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
 msgstr "하위 호스트 데이터 수집/전송 중 오류: %s"
@@ -1924,9 +1764,7 @@ msgid "it was already received once (a replay)"
 msgstr "이미 한 번 수신되었습니다 (재전송)"
 
 #: src/sysmanage_agent/communication/command_guard.py:69
-msgid ""
-"this agent requires signed commands but has no command keys from the server "
-"yet"
+msgid "this agent requires signed commands but has no command keys from the server yet"
 msgstr "이 에이전트는 서명된 명령을 요구하지만 아직 서버의 명령 키가 없습니다"
 
 #: src/sysmanage_agent/communication/command_guard.py:72
@@ -1949,20 +1787,13 @@ msgid "Could not save the server's command keys: %s"
 msgstr "서버의 명령 키를 저장할 수 없습니다: %s"
 
 #: src/sysmanage_agent/communication/command_guard.py:186
-msgid ""
-"Received the server's command-signing keys; from now on this agent obeys "
-"only commands signed with them"
+msgid "Received the server's command-signing keys; from now on this agent obeys only commands signed with them"
 msgstr "서버의 명령 서명 키를 받았습니다. 이제부터 이 에이전트는 이 키로 서명된 명령만 따릅니다"
 
 #: src/sysmanage_agent/communication/command_guard.py:272
 #, python-format
-msgid ""
-"Obeying a %s message that this agent cannot check: the server does not sign "
-"its messages yet, or this agent has no command keys from it.  Set "
-"security.require_signed_commands to refuse such messages."
-msgstr ""
-"이 에이전트가 검사할 수 없는 %s 메시지를 따릅니다: 서버가 아직 메시지에 서명하지 않거나, 이 에이전트에 서버의 명령 키가 없습니다."
-"  이러한 메시지를 거부하려면 security.require_signed_commands를 설정하십시오."
+msgid "Obeying a %s message that this agent cannot check: the server does not sign its messages yet, or this agent has no command keys from it.  Set security.require_signed_commands to refuse such messages."
+msgstr "이 에이전트가 검사할 수 없는 %s 메시지를 따릅니다: 서버가 아직 메시지에 서명하지 않거나, 이 에이전트에 서버의 명령 키가 없습니다.  이러한 메시지를 거부하려면 security.require_signed_commands를 설정하십시오."
 
 #: src/sysmanage_agent/communication/data_collector.py:80
 #, python-format
@@ -2100,8 +1931,7 @@ msgstr "제3자 저장소 데이터 수집/전송 중 오류: %s"
 msgid "Error collecting/sending antivirus status: %s"
 msgstr "_ANTIVIRUS_ 상태 수집/전송 중 오류: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:396
-#: src/sysmanage_agent/operations/system_control.py:193
+#: src/sysmanage_agent/communication/data_collector.py:396 src/sysmanage_agent/operations/system_control.py:193
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
 msgstr "상업용 _ANTIVIRUS_ 상태 수집/전송 실패: %s"
@@ -2131,8 +1961,7 @@ msgstr "호스트 메트릭 수집/전송 오류: %s"
 msgid "Error collecting/sending clock status: %s"
 msgstr "시계 상태 수집/전송 중 오류: %s"
 
-#: src/sysmanage_agent/communication/data_collector.py:417
-#: src/sysmanage_agent/communication/data_collector_senders.py:495
+#: src/sysmanage_agent/communication/data_collector.py:417 src/sysmanage_agent/communication/data_collector_senders.py:495
 #, python-format
 msgid "Error collecting/sending hardware health: %s"
 msgstr "하드웨어 상태 수집/전송 중 오류: %s"
@@ -2283,9 +2112,7 @@ msgstr "규정 준수 증거 전송 실패"
 
 #: src/sysmanage_agent/communication/hardware_event_loop.py:86
 #, python-format
-msgid ""
-"Hardware events from %s need a privileged agent; the periodic report "
-"continues"
+msgid "Hardware events from %s need a privileged agent; the periodic report continues"
 msgstr "%s의 하드웨어 이벤트에는 권한 있는 에이전트가 필요합니다. 정기 보고는 계속됩니다"
 
 #: src/sysmanage_agent/communication/hardware_event_loop.py:96
@@ -2311,8 +2138,7 @@ msgstr "대기열의 메시지 %s은(는) 읽을 수 있는 JSON이 아닙니다
 msgid "Could not mark polled message %s delivered"
 msgstr "폴링된 메시지 %s를 표시할 수 없습니다"
 
-#: src/sysmanage_agent/communication/http_polling.py:187
-#: src/sysmanage_agent/communication/pq_link.py:346
+#: src/sysmanage_agent/communication/http_polling.py:187 src/sysmanage_agent/communication/pq_link.py:399
 #, python-format
 msgid "Post-quantum channel open (%s); server key %s..."
 msgstr "포스트 양자 채널이 열렸습니다(%s). 서버 키 %s..."
@@ -2323,20 +2149,13 @@ msgid "Error handling polled message %s"
 msgstr "폴링된 메시지 %s 처리 중 오류가 발생했습니다"
 
 #: src/sysmanage_agent/communication/http_polling.py:258
-msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
-" must complete first."
+msgid "Cannot use the HTTP fallback: this agent has no stored host_id. Registration must complete first."
 msgstr "HTTPFallback을 사용할 수 없습니다: 이 에이전트에는 저장된 host_id가 없습니다. 등록부터 완료해야 합니다."
 
 #: src/sysmanage_agent/communication/http_polling.py:268
 #, python-format
-msgid ""
-"Using HTTP polling instead of a WebSocket: this network refused the "
-"WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
-"Allow WebSocket upgrades to %s to restore immediate delivery."
-msgstr ""
-"WebSocket 대신 HTTP 폴링을 사용합니다: 이 네트워크는 WebSocket 업그레이드를 거부했습니다. 명령은 최대 몇 초 지연이"
-" 발생할 수 있습니다. %s에서 WebSocket 업그레이드를 허용하여 즉시 전송을 복구하세요"
+msgid "Using HTTP polling instead of a WebSocket: this network refused the WebSocket upgrade. Commands will arrive with up to a few seconds of delay. Allow WebSocket upgrades to %s to restore immediate delivery."
+msgstr "WebSocket 대신 HTTP 폴링을 사용합니다: 이 네트워크는 WebSocket 업그레이드를 거부했습니다. 명령은 최대 몇 초 지연이 발생할 수 있습니다. %s에서 WebSocket 업그레이드를 허용하여 즉시 전송을 복구하세요"
 
 #: src/sysmanage_agent/communication/http_polling.py:294
 #, python-format
@@ -2372,10 +2191,8 @@ msgstr "서버 오류 [%s]: %s"
 msgid "Could not parse message timestamp for stale check: %s"
 msgstr "메시지 타임스탬프 확인을 위한 메시지 타임스탬프 파싱 실패: %s"
 
-#: src/sysmanage_agent/communication/message_handler.py:440
-#: src/sysmanage_agent/communication/message_handler.py:859
-msgid ""
-"Host registration is pending approval. Will continue periodic attempts."
+#: src/sysmanage_agent/communication/message_handler.py:440 src/sysmanage_agent/communication/message_handler.py:859
+msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr "호스트 등록이 승인 대기 중입니다. 주기적으로 다시 시도합니다."
 
 #: src/sysmanage_agent/communication/message_handler.py:451
@@ -2389,28 +2206,18 @@ msgstr "서버가 메시지를 대기열에 추가하지 못했습니다: %s"
 
 #: src/sysmanage_agent/communication/message_handler.py:475
 #, python-format
-msgid ""
-"This host's registration was refused; asking the server again in %d seconds."
+msgid "This host's registration was refused; asking the server again in %d seconds."
 msgstr "이 호스트의 등록이 거부되었습니다. %d초 후에 서버에 다시 요청합니다."
 
 #: src/sysmanage_agent/communication/message_handler.py:513
 #, python-format
-msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
-" WITHOUT discarding host_id so the server can re-resolve this host from its "
-"tenant index; will re-register only if it persists."
-msgstr ""
-"서버에서 host_not_registered (strike %(n)d/%(limit)d)을 보고했습니다 -- 호스트 ID를 제거하지 않고"
-" 재접속합니다. 서버가 해당 호스트를 테넌트 인덱스에서 다시 해결할 수 있도록 합니다; 문제가 지속되면 다시 등록됩니다."
+msgid "Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting WITHOUT discarding host_id so the server can re-resolve this host from its tenant index; will re-register only if it persists."
+msgstr "서버에서 host_not_registered (strike %(n)d/%(limit)d)을 보고했습니다 -- 호스트 ID를 제거하지 않고 재접속합니다. 서버가 해당 호스트를 테넌트 인덱스에서 다시 해결할 수 있도록 합니다; 문제가 지속되면 다시 등록됩니다."
 
 #: src/sysmanage_agent/communication/message_handler.py:526
 #, python-format
-msgid ""
-"host_not_registered persisted (%(n)d strikes) -- treating this host as "
-"genuinely gone; clearing stored host_id and re-registering."
-msgstr ""
-"host_not_registered이 계속 발생 (%(n)d 번째 스트라이크) -- 이 호스트를 실제로 사라진 것으로 처리합니다. 저장된"
-" host_id를 제거하고 재등록합니다."
+msgid "host_not_registered persisted (%(n)d strikes) -- treating this host as genuinely gone; clearing stored host_id and re-registering."
+msgstr "host_not_registered이 계속 발생 (%(n)d 번째 스트라이크) -- 이 호스트를 실제로 사라진 것으로 처리합니다. 저장된 host_id를 제거하고 재등록합니다."
 
 #: src/sysmanage_agent/communication/message_handler.py:537
 #, python-format
@@ -2443,9 +2250,7 @@ msgid "WEBSOCKET_UNKNOWN_ERROR: Message receiver error: %s"
 msgstr "WEBSOCKET_UNKNOWN_ERROR: 메시지 수신 오류: %s"
 
 #: src/sysmanage_agent/communication/message_handler.py:739
-msgid ""
-"Message receiver: websocket cleared by concurrent disconnect; exiting "
-"receive loop to allow reconnect"
+msgid "Message receiver: websocket cleared by concurrent disconnect; exiting receive loop to allow reconnect"
 msgstr "메시지 수신자: 웹소켓이 동시 연결 해제로 인해 비워졌습니다; 다시 연결을 허용하기 위해 수신 루프를 종료합니다"
 
 #: src/sysmanage_agent/communication/message_handler.py:781
@@ -2531,8 +2336,7 @@ msgstr "큐 메시지 %s 처리 중 오류 발생: %s"
 msgid "The server did not confirm %d message(s); sending them again"
 msgstr "서버가 메시지 %d개를 확인하지 않아 다시 보냅니다"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:585
-#: src/sysmanage_agent/communication/message_handler_queue.py:624
+#: src/sysmanage_agent/communication/message_handler_queue.py:585 src/sysmanage_agent/communication/message_handler_queue.py:624
 #, python-format
 msgid "Error requeuing unconfirmed messages: %s"
 msgstr "확인되지 않은 메시지를 다시 대기열에 넣는 중 오류가 발생했습니다: %s"
@@ -2569,11 +2373,8 @@ msgstr "완료된 큐 메시지 정리 중 오류: %s"
 
 #: src/sysmanage_agent/communication/message_logging_helpers.py:42
 #, python-format
-msgid ""
-">>> [CREATE_CHILD_HOST_DUPLICATE] Skipping duplicate vm_name=%s "
-"queue_message_id=%s"
-msgstr ""
-">>> [CREATE_CHILD_HOST_DUPLICATE] 중복 vm_name=%s queue_message_id=%s 건 무시됨"
+msgid ">>> [CREATE_CHILD_HOST_DUPLICATE] Skipping duplicate vm_name=%s queue_message_id=%s"
+msgstr ">>> [CREATE_CHILD_HOST_DUPLICATE] 중복 vm_name=%s queue_message_id=%s 건 무시됨"
 
 # KVM/libvirt operations
 #: src/sysmanage_agent/communication/network_utils.py:161
@@ -2581,101 +2382,81 @@ msgstr ""
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "호스트 이름을 확인할 수 없습니다, 대체 호스트 이름 사용: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:181
+#: src/sysmanage_agent/communication/pq_link.py:220
 #, python-format
-msgid ""
-"Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it "
-"with the fingerprint on the server's Settings > Configuration page (Post-"
-"quantum agent channel); from now on this agent connects only to the holder "
-"of this key."
-msgstr ""
-"처음 사용할 때 이 서버의 포스트 양자 키를 고정했습니다(SHA-256 %s). 서버의 설정 > 구성 페이지(포스트 양자 에이전트 "
-"채널)에 있는 지문과 비교하십시오. 이제부터 이 에이전트는 이 키를 보유한 서버에만 연결합니다."
+msgid "Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it with the fingerprint on the server's Settings > Configuration page (Post-quantum agent channel); from now on this agent connects only to the holder of this key."
+msgstr "처음 사용할 때 이 서버의 포스트 양자 키를 고정했습니다(SHA-256 %s). 서버의 설정 > 구성 페이지(포스트 양자 에이전트 채널)에 있는 지문과 비교하십시오. 이제부터 이 에이전트는 이 키를 보유한 서버에만 연결합니다."
 
-#: src/sysmanage_agent/communication/pq_link.py:222
+#: src/sysmanage_agent/communication/pq_link.py:261
 #, python-format
-msgid ""
-"A message on the post-quantum channel failed authentication (%s); closing "
-"the connection"
+msgid "A message on the post-quantum channel failed authentication (%s); closing the connection"
 msgstr "포스트 양자 채널의 메시지가 인증에 실패했습니다(%s). 연결을 닫습니다"
 
-#: src/sysmanage_agent/communication/pq_link.py:253
+#: src/sysmanage_agent/communication/pq_link.py:292
 #, python-format
-msgid ""
-"This agent has used the post-quantum channel with this server before, and "
-"the server did not offer it now. That is what a middleman would do; not "
-"connecting. If the server really was downgraded or replaced, delete %s and "
-"restart the agent."
-msgstr ""
-"이 에이전트는 이전에 이 서버와 포스트 양자 채널을 사용했지만, 이번에는 서버가 이를 제공하지 않았습니다. 이는 중간자가 할 법한 "
-"동작이므로 연결하지 않습니다. 서버가 실제로 다운그레이드되었거나 교체되었다면 %s을(를) 삭제하고 에이전트를 다시 시작하십시오."
+msgid "This agent has used the post-quantum channel with this server before, and the server did not offer it now. That is what a middleman would do; not connecting. If the server really was downgraded or replaced, delete %s and restart the agent."
+msgstr "이 에이전트는 이전에 이 서버와 포스트 양자 채널을 사용했지만, 이번에는 서버가 이를 제공하지 않았습니다. 이는 중간자가 할 법한 동작이므로 연결하지 않습니다. 서버가 실제로 다운그레이드되었거나 교체되었다면 %s을(를) 삭제하고 에이전트를 다시 시작하십시오."
 
-#: src/sysmanage_agent/communication/pq_link.py:266
-msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no"
-" ML-KEM / ML-DSA"
+#: src/sysmanage_agent/communication/pq_link.py:305
+msgid "The post-quantum channel is required, and this agent's crypto library has no ML-KEM / ML-DSA"
 msgstr "포스트 양자 채널이 필수이지만, 이 에이전트의 암호화 라이브러리에 ML-KEM / ML-DSA가 없습니다"
 
-#: src/sysmanage_agent/communication/pq_link.py:272
-#: src/sysmanage_agent/communication/sealed_rest.py:122
+#: src/sysmanage_agent/communication/pq_link.py:311 src/sysmanage_agent/communication/sealed_rest.py:125
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
 msgstr "포스트 양자 채널의 고정된 키(%s)를 읽을 수 없습니다. 연결하지 않습니다"
 
-#: src/sysmanage_agent/communication/pq_link.py:297
-msgid ""
-"Not connecting: the post-quantum channel is required and this server cannot "
-"take the connection token inside it (upgrade the server)"
-msgstr ""
-"연결하지 않습니다: 포스트 양자 채널이 필수이지만, 이 서버는 채널 안에서 연결 토큰을 받을 수 없습니다(서버를 업그레이드하십시오)"
+#: src/sysmanage_agent/communication/pq_link.py:340
+msgid "The SysManage server is older than this agent and cannot take the connection token inside the post-quantum channel, so the token goes in the URL, protected by TLS only. Upgrade the SysManage server."
+msgstr "SysManage 서버가 이 에이전트보다 오래되어 양자 내성 채널 안에서 연결 토큰을 받을 수 없으므로, 토큰은 TLS로만 보호되는 URL에 담겨 전송됩니다. SysManage 서버를 업그레이드하세요."
 
-#: src/sysmanage_agent/communication/pq_link.py:321
-msgid ""
-"The server offers the post-quantum channel, but this agent's crypto library "
-"has no ML-KEM / ML-DSA; continuing without it"
-msgstr ""
-"서버가 포스트 양자 채널을 제공하지만, 이 에이전트의 암호화 라이브러리에 ML-KEM / ML-DSA가 없습니다. 이 채널 없이 "
-"계속합니다"
+#: src/sysmanage_agent/communication/pq_link.py:350
+msgid "Not connecting: the post-quantum channel is required and this server cannot take the connection token inside it (upgrade the server)"
+msgstr "연결하지 않습니다: 포스트 양자 채널이 필수이지만, 이 서버는 채널 안에서 연결 토큰을 받을 수 없습니다(서버를 업그레이드하십시오)"
 
-#: src/sysmanage_agent/communication/pq_link.py:333
-#: src/sysmanage_agent/communication/pq_link.py:364
-#: src/sysmanage_agent/communication/sealed_rest.py:129
-#: src/sysmanage_agent/communication/sealed_rest.py:165
+#: src/sysmanage_agent/communication/pq_link.py:374
+msgid "The server offers the post-quantum channel, but this agent's crypto library has no ML-KEM / ML-DSA; continuing without it"
+msgstr "서버가 포스트 양자 채널을 제공하지만, 이 에이전트의 암호화 라이브러리에 ML-KEM / ML-DSA가 없습니다. 이 채널 없이 계속합니다"
+
+#: src/sysmanage_agent/communication/pq_link.py:386 src/sysmanage_agent/communication/pq_link.py:417 src/sysmanage_agent/communication/sealed_rest.py:132 src/sysmanage_agent/communication/sealed_rest.py:217
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "포스트 양자 채널을 설정할 수 없습니다: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:338
-msgid ""
-"If this server really was replaced and its post-quantum key lost, run the "
-"agent's pin reset (python -m src.security.pin_reset) and restart the agent."
-msgstr ""
-"이 서버가 실제로 교체되어 포스트 양자 키를 잃었다면, 에이전트의 고정을 재설정(python -m "
-"src.security.pin_reset)한 후 에이전트를 다시 시작하십시오."
+#: src/sysmanage_agent/communication/pq_link.py:391
+msgid "If this server really was replaced and its post-quantum key lost, run the agent's pin reset (python -m src.security.pin_reset) and restart the agent."
+msgstr "이 서버가 실제로 교체되어 포스트 양자 키를 잃었다면, 에이전트의 고정을 재설정(python -m src.security.pin_reset)한 후 에이전트를 다시 시작하십시오."
 
-#: src/sysmanage_agent/communication/sealed_rest.py:57
-msgid ""
-"Not polling: the post-quantum channel is required and this agent's crypto "
-"library has no ML-KEM / ML-DSA"
+#: src/sysmanage_agent/communication/sealed_rest.py:60
+msgid "Not polling: the post-quantum channel is required and this agent's crypto library has no ML-KEM / ML-DSA"
 msgstr "폴링하지 않습니다: 포스트 양자 채널이 필수이지만, 이 에이전트의 암호화 라이브러리에 ML-KEM / ML-DSA가 없습니다"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:63
-msgid ""
-"Not polling: the post-quantum channel is required and this server cannot "
-"seal polls (upgrade the server)"
+#: src/sysmanage_agent/communication/sealed_rest.py:66
+msgid "Not polling: the post-quantum channel is required and this server cannot seal polls (upgrade the server)"
 msgstr "폴링하지 않습니다: 포스트 양자 채널이 필수이지만, 이 서버는 폴링 요청을 봉인할 수 없습니다(서버를 업그레이드하십시오)"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:70
-msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto"
-" library has no ML-KEM / ML-DSA"
+#: src/sysmanage_agent/communication/sealed_rest.py:73
+msgid "Not connecting: the post-quantum channel is required and this agent's crypto library has no ML-KEM / ML-DSA"
 msgstr "연결하지 않습니다: 포스트 양자 채널이 필수이지만, 이 에이전트의 암호화 라이브러리에 ML-KEM / ML-DSA가 없습니다"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:76
-msgid ""
-"Not connecting: the post-quantum channel is required and this server cannot "
-"seal requests (upgrade the server)"
+#: src/sysmanage_agent/communication/sealed_rest.py:79
+msgid "Not connecting: the post-quantum channel is required and this server cannot seal requests (upgrade the server)"
 msgstr "연결하지 않습니다: 포스트 양자 채널이 필수이지만, 이 서버는 요청을 봉인할 수 없습니다(서버를 업그레이드하십시오)"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:155
+#, python-format
+msgid "This server's signed poll key no longer says what it takes sealed, though it did before: the server was downgraded, or someone is replaying an old document. Not connecting. If the server really was downgraded, delete %s and restart the agent."
+msgstr "이 서버의 서명된 폴링 키가 이전에는 밝히던, 봉인하여 받는 항목을 더 이상 밝히지 않습니다. 서버가 이전 버전으로 다운그레이드되었거나 누군가 오래된 문서를 재전송하고 있습니다. 연결하지 않습니다. 서버를 실제로 다운그레이드했다면 %s을(를) 삭제하고 에이전트를 다시 시작하세요."
+
+#: src/sysmanage_agent/communication/sealed_rest.py:177
+#, python-format
+msgid "Not connecting: this agent is set to require the post-quantum channel, and the SysManage server is older than this agent and cannot take %s inside it. Upgrade the SysManage server."
+msgstr "연결하지 않습니다: 이 에이전트는 양자 내성 채널을 필수로 요구하도록 설정되어 있으며, SysManage 서버가 이 에이전트보다 오래되어 그 안에서 %s을(를) 받을 수 없습니다. SysManage 서버를 업그레이드하세요."
+
+#: src/sysmanage_agent/communication/sealed_rest.py:185
+#, python-format
+msgid "The SysManage server is older than this agent and cannot take %s inside the post-quantum seal, so it goes over TLS only. Upgrade the SysManage server."
+msgstr "SysManage 서버가 이 에이전트보다 오래되어 양자 내성 봉인 안에서 %s을(를) 받을 수 없으므로 TLS로만 전송합니다. SysManage 서버를 업그레이드하세요."
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2766,8 +2547,7 @@ msgstr "실행 UUID 저장 오류: %s"
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr "작업이 잘못되었거나 없습니다. 다음 중 하나여야 합니다: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:702
-#: src/sysmanage_agent/core/agent_utils.py:898
+#: src/sysmanage_agent/core/agent_utils.py:702 src/sysmanage_agent/core/agent_utils.py:898
 msgid "No services specified"
 msgstr "지정된 서비스가 없습니다"
 
@@ -2785,8 +2565,7 @@ msgstr "%(count)d개 서비스에 대한 서비스 작업 %(action)s이(가) 완
 msgid "Error in service control handler: %s"
 msgstr "서비스 제어 핸들러 오류: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:779
-#: src/sysmanage_agent/core/agent_utils.py:869
+#: src/sysmanage_agent/core/agent_utils.py:779 src/sysmanage_agent/core/agent_utils.py:869
 msgid "Unknown error"
 msgstr "알 수 없는 오류"
 
@@ -2853,17 +2632,16 @@ msgstr "%s 의 서비스 상태 시간 초과: %s"
 msgid "Service status error for %s: %s"
 msgstr "%s 의 서비스 상태 오류: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:136
+#: src/sysmanage_agent/core/auth_helper.py:139
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "서버에서 인증을 거부했습니다: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:137
+#: src/sysmanage_agent/core/auth_helper.py:140
 msgid "no connection token"
 msgstr "연결 토큰 없음"
 
-#: src/sysmanage_agent/core/auth_helper.py:153
-#: src/sysmanage_agent/core/auth_helper.py:155
+#: src/sysmanage_agent/core/auth_helper.py:163 src/sysmanage_agent/core/auth_helper.py:165
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "인증 실패 상태 코드: %s: %s"
@@ -2886,9 +2664,7 @@ msgstr "구성 파일을 불러오는데 실패했습니다: %s"
 
 #: src/sysmanage_agent/core/config.py:355
 #, python-format
-msgid ""
-"enrollment_token found at '%s' is ignored; it must be under the top-level "
-"'security' section"
+msgid "enrollment_token found at '%s' is ignored; it must be under the top-level 'security' section"
 msgstr "'%s'에 있는 enrollment_token은 무시됩니다. 최상위 'security' 섹션 아래에 있어야 합니다"
 
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
@@ -2907,12 +2683,8 @@ msgstr "server.url이 아직 예제 호스트 %s를 가리키고 있습니다"
 
 #: src/sysmanage_agent/core/unconfigured.py:64
 #, python-format
-msgid ""
-"Edit %s: set server.url to your SysManage server and, for a multi-tenant "
-"server, security.enrollment_token; then restart the sysmanage-agent service."
-msgstr ""
-"%s 파일을 편집하세요: server.url을 SysManage 서버로 설정하고, 다중 테넌트 서버의 경우 "
-"security.enrollment_token도 설정한 후 sysmanage-agent 서비스를 다시 시작하세요."
+msgid "Edit %s: set server.url to your SysManage server and, for a multi-tenant server, security.enrollment_token; then restart the sysmanage-agent service."
+msgstr "%s 파일을 편집하세요: server.url을 SysManage 서버로 설정하고, 다중 테넌트 서버의 경우 security.enrollment_token도 설정한 후 sysmanage-agent 서비스를 다시 시작하세요."
 
 #: src/sysmanage_agent/core/unconfigured.py:91
 #, python-format
@@ -2968,8 +2740,7 @@ msgstr "시스템 로그 수집 중 오류: %s"
 msgid "Error collecting configuration files: %s"
 msgstr "구성 파일 수집 중 오류: %s"
 
-#: src/sysmanage_agent/diagnostics/diagnostic_collector.py:462
-#: src/sysmanage_agent/diagnostics/diagnostic_collector.py:633
+#: src/sysmanage_agent/diagnostics/diagnostic_collector.py:462 src/sysmanage_agent/diagnostics/diagnostic_collector.py:633
 #, python-format
 msgid "%s collection failed after %.2f seconds"
 msgstr "%s 수집이 %.2f초 후에 실패했습니다"
@@ -3027,26 +2798,19 @@ msgid "Could not install the backup jobs: %s"
 msgstr "백업 작업을 설치할 수 없습니다: %s"
 
 #: src/sysmanage_agent/operations/backup_operations.py:584
-msgid ""
-"This host cannot encrypt its backups: restate does not find gpg. Install "
-"GnuPG, and the backup policy is sent again."
-msgstr ""
-"이 호스트는 백업을 암호화할 수 없습니다: restate가 gpg를 찾지 못합니다. GnuPG를 설치하면 백업 정책이 다시 전송됩니다."
+msgid "This host cannot encrypt its backups: restate does not find gpg. Install GnuPG, and the backup policy is sent again."
+msgstr "이 호스트는 백업을 암호화할 수 없습니다: restate가 gpg를 찾지 못합니다. GnuPG를 설치하면 백업 정책이 다시 전송됩니다."
 
 #: src/sysmanage_agent/operations/backup_operations.py:603
-msgid ""
-"This host has no NFSv4 client, so it backs up only through restate-proxy; "
-"its target uses NFS."
-msgstr ""
-"이 호스트에는 NFSv4 클라이언트가 없으므로 restate-proxy를 통해서만 백업합니다. 이 호스트의 대상은 NFS를 사용합니다."
+msgid "This host has no NFSv4 client, so it backs up only through restate-proxy; its target uses NFS."
+msgstr "이 호스트에는 NFSv4 클라이언트가 없으므로 restate-proxy를 통해서만 백업합니다. 이 호스트의 대상은 NFS를 사용합니다."
 
 #: src/sysmanage_agent/operations/backup_operations.py:751
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "이 restate는 %s을(를) 작업으로 실행할 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:74
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:118
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:74 src/sysmanage_agent/operations/bsd_macos_repository_operations.py:118
 msgid "Homebrew is not installed"
 msgstr "Homebrew이 설치되지 않음"
 
@@ -3083,9 +2847,7 @@ msgstr "Homebrew 탭 추가 오류: %s"
 msgid "Error listing FreeBSD repositories: %s"
 msgstr " FreeBSD 레포지토리 목록 가져오기 중 오류: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:207
-#: src/sysmanage_agent/operations/linux_repository_operations.py:250
-#: src/sysmanage_agent/operations/linux_repository_operations.py:441
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:207 src/sysmanage_agent/operations/linux_repository_operations.py:250 src/sysmanage_agent/operations/linux_repository_operations.py:441
 #, python-format
 msgid "Error reading %s: %s"
 msgstr "%s 읽기 오류: %s"
@@ -3094,9 +2856,7 @@ msgstr "%s 읽기 오류: %s"
 msgid "Repository URL is required for FreeBSD pkg"
 msgstr "FreeBSD pkg에는 저장소 URL이 필요함"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:245
-#: src/sysmanage_agent/operations/linux_repository_operations.py:24
-#: src/sysmanage_agent/operations/windows_repository_operations.py:165
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:245 src/sysmanage_agent/operations/linux_repository_operations.py:24 src/sysmanage_agent/operations/windows_repository_operations.py:165
 msgid "Repository added successfully"
 msgstr "레포지토리가 성공적으로 추가되었습니다"
 
@@ -3153,8 +2913,7 @@ msgstr "시계 재동기화: %s 실패 (%s): %s"
 msgid "Clock resync: %s succeeded"
 msgstr "시계 재동기화: %s 성공"
 
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:168
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:247
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:168 src/sysmanage_agent/operations/config_mgmt_operations.py:247
 msgid "Config profile requested but no executor is installed"
 msgstr "요청된 구성 프로필에 대해 실행기가 설치되지 않았습니다"
 
@@ -3253,8 +3012,7 @@ msgstr "빈 wait_condition 명령"
 msgid "Failed to send progress message: %s"
 msgstr "진행 상황 메시지 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:152
-#: src/sysmanage_agent/operations/script_operations.py:69
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:152 src/sysmanage_agent/operations/script_operations.py:69
 msgid "Refused a script that was not approved"
 msgstr "승인되지 않은 스크립트를 거부했습니다"
 
@@ -3280,8 +3038,7 @@ msgstr "GNUPGHOME %s을(를) 사용자 %s에 대해 생성할 수 없습니다: 
 msgid "Missing required parameter 'armored_key'"
 msgstr "필수 매개변수 'armored_key' 누락됨"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:232
-#: src/sysmanage_agent/operations/gpg_operations.py:360
+#: src/sysmanage_agent/operations/gpg_operations.py:232 src/sysmanage_agent/operations/gpg_operations.py:360
 msgid "gpg binary not found on this host"
 msgstr "이 호스트에서 gpg 바이너리를 찾을 수 없습니다."
 
@@ -3317,9 +3074,7 @@ msgid "gpg delete failed (rc=%s): %s"
 msgstr "gpg 삭제 실패 (rc=%s): %s"
 
 #: src/sysmanage_agent/operations/gpg_operations.py:439
-msgid ""
-"Running gpg as a specific Windows user is not supported by the agent; "
-"imported into the current keyring instead."
+msgid "Running gpg as a specific Windows user is not supported by the agent; imported into the current keyring instead."
 msgstr "Windows 사용자를 특정하여 gpg를 실행하는 것은 에이전트에서 지원하지 않습니다; 현재 키링에 가져옵니다."
 
 #: src/sysmanage_agent/operations/gpg_operations.py:446
@@ -3360,8 +3115,7 @@ msgstr "호스트 이름 변경 실패: %s"
 msgid "hostnamectl failed, trying manual hostname change: %s"
 msgstr "hostnamectl 실패, 수동 호스트 이름 변경 시도: %s"
 
-#: src/sysmanage_agent/operations/hostname_operations.py:138
-#: src/sysmanage_agent/operations/hostname_operations.py:144
+#: src/sysmanage_agent/operations/hostname_operations.py:138 src/sysmanage_agent/operations/hostname_operations.py:144
 #, python-format
 msgid "Failed to update /etc/hostname: %s"
 msgstr "/etc/hostname 업데이트 실패: %s"
@@ -3388,8 +3142,7 @@ msgstr "컴퓨터 이름 변경 실패: %s"
 
 #: src/sysmanage_agent/operations/hostname_operations.py:241
 #, python-format
-msgid ""
-"Hostname changed to %s. A reboot is required for the change to take effect."
+msgid "Hostname changed to %s. A reboot is required for the change to take effect."
 msgstr "호스트 이름이 %s(으)로 변경됨. 변경 사항을 적용하려면 재부팅이 필요합니다."
 
 #: src/sysmanage_agent/operations/hostname_operations.py:276
@@ -3402,8 +3155,7 @@ msgstr "sysrc 실패, sed 시도: %s"
 msgid "Failed to update /etc/rc.conf: %s"
 msgstr "/etc/rc.conf 업데이트 실패: %s"
 
-#: src/sysmanage_agent/operations/hostname_operations.py:330
-#: src/sysmanage_agent/operations/hostname_operations.py:336
+#: src/sysmanage_agent/operations/hostname_operations.py:330 src/sysmanage_agent/operations/hostname_operations.py:336
 #, python-format
 msgid "Failed to update /etc/myname: %s"
 msgstr "/etc/myname 업데이트 실패: %s"
@@ -3413,13 +3165,11 @@ msgstr "/etc/myname 업데이트 실패: %s"
 msgid "Failed to send hostname change confirmation: %s"
 msgstr "호스트 이름 변경 확인 메시지 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/inflight_journal.py:327
-#: src/sysmanage_agent/operations/inflight_journal.py:328
+#: src/sysmanage_agent/operations/inflight_journal.py:327 src/sysmanage_agent/operations/inflight_journal.py:328
 msgid "agent restart while plan was in-flight; subprocess killed"
 msgstr "계획 실행 중 에이전트가 다시 시작되어 하위 프로세스가 종료되었습니다"
 
-#: src/sysmanage_agent/operations/linux_repository_operations.py:26
-#: src/sysmanage_agent/operations/windows_repository_operations.py:176
+#: src/sysmanage_agent/operations/linux_repository_operations.py:26 src/sysmanage_agent/operations/windows_repository_operations.py:176
 #, python-format
 msgid "Failed to add repository: %s"
 msgstr "저장소 추가 실패: %s"
@@ -3542,8 +3292,7 @@ msgstr "맬웨어 스캔 실패: %s"
 msgid "The scan request has no run id."
 msgstr "스캔 요청에 실행 ID가 없습니다."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:88
-#: src/sysmanage_agent/operations/malware_scan_operations.py:179
+#: src/sysmanage_agent/operations/malware_scan_operations.py:88 src/sysmanage_agent/operations/malware_scan_operations.py:179
 msgid "A malware scan is already running on this host."
 msgstr "이 호스트에서 이미 맬웨어 스캔이 실행 중입니다."
 
@@ -3571,13 +3320,11 @@ msgstr "네트워크 검색 설정을 저장할 수 없습니다: %s"
 msgid "Error sending network discovery report: %s"
 msgstr "네트워크 검색 보고서 전송 중 오류: %s"
 
-#: src/sysmanage_agent/operations/network_discovery_operations.py:183
-#: src/sysmanage_agent/operations/network_discovery_operations.py:258
+#: src/sysmanage_agent/operations/network_discovery_operations.py:183 src/sysmanage_agent/operations/network_discovery_operations.py:258
 msgid "Cannot send network discovery report: no host approval"
 msgstr "네트워크 검색 보고서를 보낼 수 없습니다: 호스트가 승인되지 않았습니다"
 
-#: src/sysmanage_agent/operations/network_discovery_operations.py:196
-#: src/sysmanage_agent/operations/network_discovery_operations.py:276
+#: src/sysmanage_agent/operations/network_discovery_operations.py:196 src/sysmanage_agent/operations/network_discovery_operations.py:276
 msgid "Failed to send network discovery report"
 msgstr "네트워크 검색 보고서를 보내지 못했습니다"
 
@@ -3644,13 +3391,11 @@ msgstr "설치 요청 저장 실패: %s"
 msgid "Failed to update installation tracking record: %s"
 msgstr "설치 추적 기록 업데이트 실패: %s"
 
-#: src/sysmanage_agent/operations/package_installation_helpers.py:108
-#: src/sysmanage_agent/operations/package_operations.py:70
+#: src/sysmanage_agent/operations/package_installation_helpers.py:108 src/sysmanage_agent/operations/package_operations.py:70
 msgid "Skipping package with no name"
 msgstr "이름이 없는 패키지 건너뜀"
 
-#: src/sysmanage_agent/operations/package_installation_helpers.py:109
-#: src/sysmanage_agent/operations/package_operations.py:71
+#: src/sysmanage_agent/operations/package_installation_helpers.py:109 src/sysmanage_agent/operations/package_operations.py:71
 msgid "No package name"
 msgstr "패키지 이름 없음"
 
@@ -3721,13 +3466,8 @@ msgid "Homebrew is already installed"
 msgstr "Homebrew는 이미 설치되어 있습니다"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:318
-msgid ""
-"Homebrew installation requires manual intervention. Please install using: "
-"/bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
-msgstr ""
-"Homebrew 설치에는 수동 개입이 필요합니다. 다음을 사용하여 설치하세요: /bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+msgid "Homebrew installation requires manual intervention. Please install using: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+msgstr "Homebrew 설치에는 수동 개입이 필요합니다. 다음을 사용하여 설치하세요: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:337
 msgid "The installer script is unexpectedly large"
@@ -3772,8 +3512,7 @@ msgstr "_언인스톨_ 추적 기록 업데이트 실패: %s"
 msgid "No package name specified"
 msgstr "패키지 이름이 지정되지 않음"
 
-#: src/sysmanage_agent/operations/package_operations.py:285
-#: src/sysmanage_agent/operations/package_operations.py:393
+#: src/sysmanage_agent/operations/package_operations.py:285 src/sysmanage_agent/operations/package_operations.py:393
 msgid "No request_id specified"
 msgstr "request_id가 지정되지 않음"
 
@@ -3848,14 +3587,12 @@ msgstr "설치 완료 큐에 오류 발생: %s"
 msgid "Failed to send package installation status update: %s"
 msgstr "_패키지_ 설치 상태 업데이트 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/package_operations.py:785
-#: src/sysmanage_agent/operations/repository_operations.py:422
+#: src/sysmanage_agent/operations/package_operations.py:785 src/sysmanage_agent/operations/repository_operations.py:422
 #, python-format
 msgid "Error running package update: %s"
 msgstr "패키지 업데이트 실행 오류: %s"
 
-#: src/sysmanage_agent/operations/package_operations.py:794
-#: src/sysmanage_agent/operations/repository_operations.py:430
+#: src/sysmanage_agent/operations/package_operations.py:794 src/sysmanage_agent/operations/repository_operations.py:430
 #, python-format
 msgid "Error triggering update detection: %s"
 msgstr "업데이트 감지 트리거 오류: %s"
@@ -3941,11 +3678,8 @@ msgid "Error re-scanning third-party repositories: %s"
 msgstr "제3자 저장소 재스캔 오류: %s"
 
 #: src/sysmanage_agent/operations/script_approval.py:42
-msgid ""
-"This host requires approval for scripts, and this script was not approved. "
-"Run it from a saved script that goes through approval."
-msgstr ""
-"이 호스트는 스크립트에 승인이 필요하며, 이 스크립트는 승인되지 않았습니다. 승인 절차를 거치는 저장된 스크립트에서 실행하세요."
+msgid "This host requires approval for scripts, and this script was not approved. Run it from a saved script that goes through approval."
+msgstr "이 호스트는 스크립트에 승인이 필요하며, 이 스크립트는 승인되지 않았습니다. 승인 절차를 거치는 저장된 스크립트에서 실행하세요."
 
 #: src/sysmanage_agent/operations/script_operations.py:75
 msgid "Missing required parameter 'script_content'"
@@ -3971,8 +3705,7 @@ msgstr "스왑 크기는 전체 MB 숫자여야 합니다."
 
 #: src/sysmanage_agent/operations/swap_file.py:80
 #, python-format
-msgid ""
-"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr "스왑 크기는 %(low)d MB에서 %(high)d MB 사이의 전체 GB 숫자여야 합니다."
 
 #: src/sysmanage_agent/operations/swap_file.py:129
@@ -4106,8 +3839,7 @@ msgstr "에이전트가 성공적으로 업데이트되었습니다"
 msgid "This agent runs from a source checkout; update it there"
 msgstr "이 에이전트는 소스 체크아웃에서 실행됩니다; 그곳에서 업데이트하세요."
 
-#: src/sysmanage_agent/operations/system_control.py:524
-#: src/sysmanage_agent/operations/system_control.py:525
+#: src/sysmanage_agent/operations/system_control.py:524 src/sysmanage_agent/operations/system_control.py:525
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "에이전트 업그레이드 실패: %s"
@@ -4141,8 +3873,7 @@ msgstr "Ubuntu Pro 토큰이 필요합니다"
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "Ubuntu Pro 구독이 성공적으로 연결되었습니다"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:94
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:98
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:94 src/sysmanage_agent/operations/ubuntu_pro_operations.py:98
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "Ubuntu Pro 연결 실패: %s"
@@ -4156,8 +3887,7 @@ msgstr "Ubuntu Pro 연결 오류: %s"
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "Ubuntu Pro 구독이 성공적으로 분리되었습니다"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:162
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:166
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:162 src/sysmanage_agent/operations/ubuntu_pro_operations.py:166
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "Ubuntu Pro 분리 실패: %s"
@@ -4167,8 +3897,7 @@ msgstr "Ubuntu Pro 분리 실패: %s"
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "Ubuntu Pro 분리 오류: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:181
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:232
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:181 src/sysmanage_agent/operations/ubuntu_pro_operations.py:232
 msgid "Service name is required"
 msgstr "서비스 이름은 필수입니다"
 
@@ -4177,8 +3906,7 @@ msgstr "서비스 이름은 필수입니다"
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "Ubuntu Pro 서비스 %s 성공적으로 활성화됨"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:209
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:215
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:209 src/sysmanage_agent/operations/ubuntu_pro_operations.py:215
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro 서비스 %s 활성화 실패: %s"
@@ -4193,8 +3921,7 @@ msgstr "Ubuntu Pro 서비스 %s 활성화 오류: %s"
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "Ubuntu Pro 서비스 %s 성공적으로 비활성화됨"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:266
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260 src/sysmanage_agent/operations/ubuntu_pro_operations.py:266
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro 서비스 %s 비활성화 실패: %s"
@@ -4211,13 +3938,8 @@ msgstr "Ubuntu Pro 변경 후 OS 업데이트 전송 실패: %s"
 
 #: src/sysmanage_agent/operations/update_disk_preflight.py:103
 #, python-format
-msgid ""
-"Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
-" update again."
-msgstr ""
-"디스크 공간이 부족합니다: %(path)s의 여유 공간은 %(free)s이며 이 업데이트에는 최소 %(need)s가 필요합니다.  "
-"아무것도 변경하지 않았습니다. 공간을 확보하거나 디스크를 늘린 후 다시 업데이트하세요."
+msgid "Not enough disk space: %(path)s has %(free)s free and this update needs at least %(need)s.  Nothing was changed; free some space or grow the disk, then update again."
+msgstr "디스크 공간이 부족합니다: %(path)s의 여유 공간은 %(free)s이며 이 업데이트에는 최소 %(need)s가 필요합니다.  아무것도 변경하지 않았습니다. 공간을 확보하거나 디스크를 늘린 후 다시 업데이트하세요."
 
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
@@ -4263,8 +3985,7 @@ msgstr "패키지 매니저를 지정하지 않은 %s"
 msgid "Could not determine package manager for %s"
 msgstr "%s에 대한 패키지 관리자를 확인할 수 없음"
 
-#: src/sysmanage_agent/operations/update_operations.py:270
-#: src/sysmanage_agent/operations/update_operations.py:274
+#: src/sysmanage_agent/operations/update_operations.py:270 src/sysmanage_agent/operations/update_operations.py:274
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "업데이트 후 에이전트 업그레이드에 실패했습니다: %s"
@@ -4306,8 +4027,7 @@ msgstr "사용자 %s 및 기본 그룹 성공적으로 삭제됨"
 msgid "User %s deleted but default group deletion failed: %s"
 msgstr "사용자 %s가 삭제되었지만 기본 그룹 삭제에 실패했습니다: %s"
 
-#: src/sysmanage_agent/operations/user_account_operations.py:49
-#: src/sysmanage_agent/operations/user_account_operations.py:135
+#: src/sysmanage_agent/operations/user_account_operations.py:49 src/sysmanage_agent/operations/user_account_operations.py:135
 msgid "Username is required"
 msgstr "사용자 이름은 필수입니다"
 
@@ -4316,8 +4036,7 @@ msgstr "사용자 이름은 필수입니다"
 msgid "Failed to create user %s: %s"
 msgstr "사용자 생성 실패 %s: %s"
 
-#: src/sysmanage_agent/operations/user_account_operations.py:92
-#: src/sysmanage_agent/operations/user_account_operations.py:178
+#: src/sysmanage_agent/operations/user_account_operations.py:92 src/sysmanage_agent/operations/user_account_operations.py:178
 msgid "Group name is required"
 msgstr "그룹 이름은 필수입니다"
 
@@ -4336,8 +4055,7 @@ msgstr "사용자 삭제 실패 %s: %s"
 msgid "Failed to delete group %s: %s"
 msgstr "그룹 %s 삭제에 실패했습니다: %s"
 
-#: src/sysmanage_agent/operations/user_account_operations.py:323
-#: src/sysmanage_agent/operations/user_account_operations.py:462
+#: src/sysmanage_agent/operations/user_account_operations.py:323 src/sysmanage_agent/operations/user_account_operations.py:462
 #, python-format
 msgid "User %s created successfully"
 msgstr "사용자 %s가 성공적으로 생성됨"
@@ -4496,26 +4214,17 @@ msgstr " 공지사항을 감지하는 중 오류: %s"
 
 #: src/sysmanage_agent/registration/host_certificate.py:170
 #, python-format
-msgid ""
-"The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this"
-" host on the server."
-msgstr ""
-"서버가 이 호스트의 인증서를 이 호스트에 유효하지 않은 것으로 거부했습니다 (%s). 에이전트는 이를 자동으로 교체하지 않습니다. "
-"관리자가 서버에서 이 호스트를 확인해야 합니다."
+msgid "The server refused this host's certificate as not valid for this host (%s). The agent does not replace it on its own; an administrator should check this host on the server."
+msgstr "서버가 이 호스트의 인증서를 이 호스트에 유효하지 않은 것으로 거부했습니다 (%s). 에이전트는 이를 자동으로 교체하지 않습니다. 관리자가 서버에서 이 호스트를 확인해야 합니다."
 
 #: src/sysmanage_agent/registration/host_certificate.py:180
 #, python-format
-msgid ""
-"The server requires a certificate from this host and refused the connection "
-"without one (%s); requesting a certificate now."
+msgid "The server requires a certificate from this host and refused the connection without one (%s); requesting a certificate now."
 msgstr "서버가 이 호스트에 인증서를 요구하며 인증서 없는 연결을 거부했습니다 (%s). 지금 인증서를 요청합니다."
 
 #: src/sysmanage_agent/registration/host_certificate.py:188
 #, python-format
-msgid ""
-"The server refused this host's certificate because it has expired (%s); "
-"requesting a new certificate now."
+msgid "The server refused this host's certificate because it has expired (%s); requesting a new certificate now."
 msgstr "서버가 이 호스트의 인증서가 만료되어 거부했습니다 (%s). 지금 새 인증서를 요청합니다."
 
 #: src/sysmanage_agent/registration/host_certificate.py:202
@@ -4532,13 +4241,8 @@ msgid "The server issued a certificate for a different key"
 msgstr "서버가 다른 키에 대한 인증서를 발급했습니다"
 
 #: src/sysmanage_agent/registration/host_certificate.py:285
-msgid ""
-"The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset"
-" deliberately."
-msgstr ""
-"새 호스트 인증서가 고정된 CA가 아닌 다른 CA에서 발급되었습니다. 고정 정보를 의도적으로 재설정할 때까지 변경된 서버 TLS 인증서는"
-" 허용되지 않습니다."
+msgid "The new host certificate was issued by a CA other than the pinned one. A changed server TLS certificate will not be accepted until the pins are reset deliberately."
+msgstr "새 호스트 인증서가 고정된 CA가 아닌 다른 CA에서 발급되었습니다. 고정 정보를 의도적으로 재설정할 때까지 변경된 서버 TLS 인증서는 허용되지 않습니다."
 
 #: src/sysmanage_agent/registration/host_certificate.py:294
 #, python-format
@@ -4552,13 +4256,8 @@ msgstr "아직 인증서가 없습니다. 이 호스트는 승인되지 않았�
 
 #: src/sysmanage_agent/registration/host_certificate.py:314
 #, python-format
-msgid ""
-"The server says this host's certificate is still current but did not receive"
-" it (%s). Something between the agent and the server may be removing it; the"
-" agent keeps the certificate and asks again later."
-msgstr ""
-"서버는 이 호스트의 인증서가 아직 유효하지만 받지 못했다고 알립니다 (%s). 에이전트와 서버 사이의 무언가가 인증서를 제거하고 있을 수"
-" 있습니다. 에이전트는 인증서를 유지하고 나중에 다시 요청합니다."
+msgid "The server says this host's certificate is still current but did not receive it (%s). Something between the agent and the server may be removing it; the agent keeps the certificate and asks again later."
+msgstr "서버는 이 호스트의 인증서가 아직 유효하지만 받지 못했다고 알립니다 (%s). 에이전트와 서버 사이의 무언가가 인증서를 제거하고 있을 수 있습니다. 에이전트는 인증서를 유지하고 나중에 다시 요청합니다."
 
 #: src/sysmanage_agent/registration/host_certificate.py:323
 #, python-format
@@ -4575,8 +4274,7 @@ msgstr "등록 성공 알림 처리 오류: %s"
 msgid "Error processing host approval notification: %s"
 msgstr "호스트 승인 알림 처리 오류: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:253
-#: src/sysmanage_agent/registration/registration_manager.py:528
+#: src/sysmanage_agent/registration/registration_manager.py:253 src/sysmanage_agent/registration/registration_manager.py:528
 #, python-format
 msgid "Error clearing host approval records: %s"
 msgstr "호스트 승인 기록 삭제 오류: %s"
@@ -4687,11 +4385,8 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgstr "skip %d에서 페이지 가져오기 오류: %s"
 
 #, python-format
-#~ msgid ""
-#~ "Broadcast %s: inventory refresh requested but data_collector lacks "
-#~ "send_software_inventory_update"
-#~ msgstr ""
-#~ "%s: 인벤토리 갱신 요청되었으나 data_collector 는 send_software_inventory_update 를 지원하지 않음"
+#~ msgid "Broadcast %s: inventory refresh requested but data_collector lacks send_software_inventory_update"
+#~ msgstr "%s: 인벤토리 갱신 요청되었으나 data_collector 는 send_software_inventory_update 를 지원하지 않음"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -4822,8 +4517,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgstr "커뮤니티 저장소 API를 통해 Chocolatey 카탈로그 가져오는 중"
 
 #, python-format
-#~ msgid ""
-#~ "Successfully collected %d packages from Chocolatey community repository"
+#~ msgid "Successfully collected %d packages from Chocolatey community repository"
 #~ msgstr "Chocolatey 커뮤니티 저장소에서 %d개의 패키지를 성공적으로 수집"
 
 #, python-format
@@ -4898,9 +4592,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgstr "Homebrew 패키지 수집 중"
 
 #, python-format
-#~ msgid ""
-#~ "Update detection completed: %d updates found (%d security, %d system, %d "
-#~ "application)"
+#~ msgid "Update detection completed: %d updates found (%d security, %d system, %d application)"
 #~ msgstr "업데이트 감지 완료: %d개의 업데이트 발견 (%d 보안, %d 시스템, %d 응용 프로그램)"
 
 #, python-format
@@ -5099,9 +4791,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgid "Completed packages batch %s"
 #~ msgstr "패키지 배치(%s) 완료"
 
-#~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates may "
-#~ "not be accessible"
+#~ msgid "Running certificate collection in unprivileged mode - some certificates may not be accessible"
 #~ msgstr "권한 없는 모드에서 인증서 수집 실행 중 - 일부 인증서에 접근하지 못할 수 있음"
 
 #~ msgid "Collecting SSL certificates from system"
@@ -5376,8 +5066,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgid "Collecting Windows System Event Log (this may take 10-30 seconds)..."
 #~ msgstr "Windows 시스템 이벤트 로그 수집 중 (10-30초 소요될 수 있음)..."
 
-#~ msgid ""
-#~ "Collecting Windows Security Event Log (may require admin privileges)..."
+#~ msgid "Collecting Windows Security Event Log (may require admin privileges)..."
 #~ msgstr "Windows 보안 이벤트 로그 수집 중 (관리자 권한이 필요할 수 있음)..."
 
 #, python-format
@@ -5706,8 +5395,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgid "Registration received but approval pending"
 #~ msgstr "등록은 완료되었지만 승인이 대기 중입니다"
 
-#~ msgid ""
-#~ "Registration success but no host_id provided - approval may come separately"
+#~ msgid "Registration success but no host_id provided - approval may come separately"
 #~ msgstr "등록 성공이지만 host_id가 제공되지 않았습니다 - 승인이 별도로 이루어질 수 있습니다"
 
 #, python-format
@@ -5745,9 +5433,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgid "WSL is available but not fully enabled"
 #~ msgstr "WSL은 사용 가능하지만 완전히 활성화되어 있지 않음"
 
-#~ msgid ""
-#~ "Server reports host is not registered. Clearing stored host_id and "
-#~ "triggering re-registration..."
+#~ msgid "Server reports host is not registered. Clearing stored host_id and triggering re-registration..."
 #~ msgstr "서버가 호스트 등록이 되지 않았음을 보고합니다. 저장된 host_id를 지우고 재등록을 트리거합니다..."
 
 #, python-format
@@ -5857,11 +5543,8 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgstr "macOS에서 Microsoft Defender CLI (mdatp)를 찾을 수 없음"
 
 #, python-format
-#~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
-#~ " licensed: %s)"
-#~ msgstr ""
-#~ "macOS에서 Microsoft Defender for Endpoint 감지됨 (버전: %s, 활성: %s, 라이선스: %s)"
+#~ msgid "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s, licensed: %s)"
+#~ msgstr "macOS에서 Microsoft Defender for Endpoint 감지됨 (버전: %s, 활성: %s, 라이선스: %s)"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -5980,9 +5663,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgstr "OpenTelemetry 배포를 위한 Grafana URL이 제공되지 않음"
 
 #, python-format
-#~ msgid ""
-#~ "OpenTelemetry deployment on %s is not currently supported. Manual "
-#~ "installation required."
+#~ msgid "OpenTelemetry deployment on %s is not currently supported. Manual installation required."
 #~ msgstr "%s에서 OpenTelemetry 배포는 현재 지원되지 않습니다. 수동 설치가 필요합니다."
 
 #, python-format
@@ -6127,9 +5808,7 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgid "Setting up autoinstall configuration..."
 #~ msgstr "자동 설치 구성 설정 중..."
 
-#~ msgid ""
-#~ "OpenBSD autoinstall in progress. The VM will automatically install and "
-#~ "reboot. This may take 10-15 minutes."
+#~ msgid "OpenBSD autoinstall in progress. The VM will automatically install and reboot. This may take 10-15 minutes."
 #~ msgstr "OpenBSD 자동 설치 진행 중. VM이 자동으로 설치되고 재부팅됩니다. 10-15분 정도 소요될 수 있습니다."
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
@@ -6253,11 +5932,8 @@ msgstr "WSL 지원 확인 오류: %s"
 #~ msgid "Initializing KVM/libvirt"
 #~ msgstr "KVM/libvirt 초기화 중"
 
-#~ msgid ""
-#~ "KVM is not available on this system. Ensure /dev/kvm exists and CPU "
-#~ "virtualization is enabled in BIOS."
-#~ msgstr ""
-#~ "이 시스템에서 KVM을 사용할 수 없습니다. /dev/kvm이 존재하고 BIOS에서 CPU 가상화가 활성화되어 있는지 확인하세요."
+#~ msgid "KVM is not available on this system. Ensure /dev/kvm exists and CPU virtualization is enabled in BIOS."
+#~ msgstr "이 시스템에서 KVM을 사용할 수 없습니다. /dev/kvm이 존재하고 BIOS에서 CPU 가상화가 활성화되어 있는지 확인하세요."
 
 #~ msgid "KVM is already initialized and ready to use"
 #~ msgstr "KVM이 이미 초기화되어 사용할 준비가 되었습니다"

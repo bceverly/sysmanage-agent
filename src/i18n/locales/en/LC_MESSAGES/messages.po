@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 09:39-0500\n"
+"POT-Creation-Date: 2026-12-11 06:21-0500\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -2356,7 +2356,7 @@ msgid "Could not mark polled message %s delivered"
 msgstr "Could not mark polled message %s delivered"
 
 #: src/sysmanage_agent/communication/http_polling.py:187
-#: src/sysmanage_agent/communication/pq_link.py:346
+#: src/sysmanage_agent/communication/pq_link.py:399
 #, python-format
 msgid "Post-quantum channel open (%s); server key %s..."
 msgstr "Post-quantum channel open (%s); server key %s..."
@@ -2633,7 +2633,7 @@ msgstr ""
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "Could not determine hostname, using fallback: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:181
+#: src/sysmanage_agent/communication/pq_link.py:220
 #, python-format
 msgid ""
 "Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it "
@@ -2646,7 +2646,7 @@ msgstr ""
 "quantum agent channel); from now on this agent connects only to the holder "
 "of this key."
 
-#: src/sysmanage_agent/communication/pq_link.py:222
+#: src/sysmanage_agent/communication/pq_link.py:261
 #, python-format
 msgid ""
 "A message on the post-quantum channel failed authentication (%s); closing "
@@ -2655,7 +2655,7 @@ msgstr ""
 "A message on the post-quantum channel failed authentication (%s); closing "
 "the connection"
 
-#: src/sysmanage_agent/communication/pq_link.py:253
+#: src/sysmanage_agent/communication/pq_link.py:292
 #, python-format
 msgid ""
 "This agent has used the post-quantum channel with this server before, and "
@@ -2668,7 +2668,7 @@ msgstr ""
 "connecting. If the server really was downgraded or replaced, delete %s and "
 "restart the agent."
 
-#: src/sysmanage_agent/communication/pq_link.py:266
+#: src/sysmanage_agent/communication/pq_link.py:305
 msgid ""
 "The post-quantum channel is required, and this agent's crypto library has no "
 "ML-KEM / ML-DSA"
@@ -2676,13 +2676,23 @@ msgstr ""
 "The post-quantum channel is required, and this agent's crypto library has no "
 "ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/pq_link.py:272
-#: src/sysmanage_agent/communication/sealed_rest.py:122
+#: src/sysmanage_agent/communication/pq_link.py:311
+#: src/sysmanage_agent/communication/sealed_rest.py:125
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
 msgstr "The post-quantum channel pin %s is unreadable; not connecting"
 
-#: src/sysmanage_agent/communication/pq_link.py:297
+#: src/sysmanage_agent/communication/pq_link.py:340
+msgid ""
+"The SysManage server is older than this agent and cannot take the connection "
+"token inside the post-quantum channel, so the token goes in the URL, "
+"protected by TLS only. Upgrade the SysManage server."
+msgstr ""
+"The SysManage server is older than this agent and cannot take the connection "
+"token inside the post-quantum channel, so the token goes in the URL, "
+"protected by TLS only. Upgrade the SysManage server."
+
+#: src/sysmanage_agent/communication/pq_link.py:350
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
@@ -2690,7 +2700,7 @@ msgstr ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
 
-#: src/sysmanage_agent/communication/pq_link.py:321
+#: src/sysmanage_agent/communication/pq_link.py:374
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
@@ -2698,15 +2708,15 @@ msgstr ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
 
-#: src/sysmanage_agent/communication/pq_link.py:333
-#: src/sysmanage_agent/communication/pq_link.py:364
-#: src/sysmanage_agent/communication/sealed_rest.py:129
-#: src/sysmanage_agent/communication/sealed_rest.py:165
+#: src/sysmanage_agent/communication/pq_link.py:386
+#: src/sysmanage_agent/communication/pq_link.py:417
+#: src/sysmanage_agent/communication/sealed_rest.py:132
+#: src/sysmanage_agent/communication/sealed_rest.py:217
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "The post-quantum channel could not be established: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:338
+#: src/sysmanage_agent/communication/pq_link.py:391
 msgid ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
@@ -2714,7 +2724,7 @@ msgstr ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
 
-#: src/sysmanage_agent/communication/sealed_rest.py:57
+#: src/sysmanage_agent/communication/sealed_rest.py:60
 msgid ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
@@ -2722,7 +2732,7 @@ msgstr ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:63
+#: src/sysmanage_agent/communication/sealed_rest.py:66
 msgid ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
@@ -2730,7 +2740,7 @@ msgstr ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:70
+#: src/sysmanage_agent/communication/sealed_rest.py:73
 msgid ""
 "Not connecting: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
@@ -2738,13 +2748,46 @@ msgstr ""
 "Not connecting: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/sealed_rest.py:76
+#: src/sysmanage_agent/communication/sealed_rest.py:79
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
 msgstr ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
+
+#: src/sysmanage_agent/communication/sealed_rest.py:155
+#, python-format
+msgid ""
+"This server's signed poll key no longer says what it takes sealed, though it "
+"did before: the server was downgraded, or someone is replaying an old "
+"document. Not connecting. If the server really was downgraded, delete %s and "
+"restart the agent."
+msgstr ""
+"This server's signed poll key no longer says what it takes sealed, though it "
+"did before: the server was downgraded, or someone is replaying an old "
+"document. Not connecting. If the server really was downgraded, delete %s and "
+"restart the agent."
+
+#: src/sysmanage_agent/communication/sealed_rest.py:177
+#, python-format
+msgid ""
+"Not connecting: this agent is set to require the post-quantum channel, and "
+"the SysManage server is older than this agent and cannot take %s inside it. "
+"Upgrade the SysManage server."
+msgstr ""
+"Not connecting: this agent is set to require the post-quantum channel, and "
+"the SysManage server is older than this agent and cannot take %s inside it. "
+"Upgrade the SysManage server."
+
+#: src/sysmanage_agent/communication/sealed_rest.py:185
+#, python-format
+msgid ""
+"The SysManage server is older than this agent and cannot take %s inside the "
+"post-quantum seal, so it goes over TLS only. Upgrade the SysManage server."
+msgstr ""
+"The SysManage server is older than this agent and cannot take %s inside the "
+"post-quantum seal, so it goes over TLS only. Upgrade the SysManage server."
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:56
 #, python-format
@@ -2922,17 +2965,17 @@ msgstr "Service status timeout for %s: %s"
 msgid "Service status error for %s: %s"
 msgstr "Service status error for %s: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:136
+#: src/sysmanage_agent/core/auth_helper.py:139
 #, python-format
 msgid "Auth refused by server: %s"
 msgstr "Auth refused by server: %s"
 
-#: src/sysmanage_agent/core/auth_helper.py:137
+#: src/sysmanage_agent/core/auth_helper.py:140
 msgid "no connection token"
 msgstr "no connection token"
 
-#: src/sysmanage_agent/core/auth_helper.py:153
-#: src/sysmanage_agent/core/auth_helper.py:155
+#: src/sysmanage_agent/core/auth_helper.py:163
+#: src/sysmanage_agent/core/auth_helper.py:165
 #, python-format
 msgid "Auth failed with status %s: %s"
 msgstr "Auth failed with status %s: %s"

@@ -208,20 +208,27 @@ class PollKey:
         )
 
 
-def publication(poll_key: PollKey, signing_key) -> Dict[str, Any]:
-    """The signed document agents fetch: the poll key's public halves."""
+def publication(
+    poll_key: PollKey, signing_key, features: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    """The signed document agents fetch: the poll key's public halves, and
+    (servers from 3.16.0.6) ``features``: what this server takes sealed.  It
+    sits inside the signed body, so no one in the middle can add or strip it;
+    a document without it is from an older server (see :data:`LEGACY_SEALED`).
+    """
     b64e = pq_channel._b64e  # pylint: disable=protected-access
-    body = json.dumps(
-        {
-            "v": VERSION,
-            "suite": SUITE,
-            "kid": poll_key.kid,
-            "mlkem": b64e(poll_key.mlkem.public_key().public_bytes_raw()),
-            "x25519": b64e(_raw_x25519(poll_key.x25519.public_key())),
-            "mldsa": b64e(signing_key.public_key().public_bytes_raw()),
-            "not_after": poll_key.not_after,
-        }
-    )
+    fields: Dict[str, Any] = {
+        "v": VERSION,
+        "suite": SUITE,
+        "kid": poll_key.kid,
+        "mlkem": b64e(poll_key.mlkem.public_key().public_bytes_raw()),
+        "x25519": b64e(_raw_x25519(poll_key.x25519.public_key())),
+        "mldsa": b64e(signing_key.public_key().public_bytes_raw()),
+        "not_after": poll_key.not_after,
+    }
+    if features is not None:
+        fields["features"] = features
+    body = json.dumps(fields)
     return {
         PROTOCOL: "poll_key",
         "body": body,
@@ -290,6 +297,19 @@ def is_sealed_request(value: Any) -> bool:
 # --------------------------------------------------------------------- agent
 
 
+# The agent REST calls a server sealed before it said so in ``features``
+# (3.16.0.5 and older): the backup-secret calls only.  Registration and
+# /api/agent/auth went plain there, and the connection token in the URL.
+LEGACY_SEALED = frozenset(
+    {
+        "/api/agent/backup-key",
+        "/api/agent/cloud-backup-secret",
+        "/api/agent/cloud-backup-code",
+        "/api/agent/offsite-cloud-secret",
+    }
+)
+
+
 @dataclass
 class PublishedKey:
     """A poll key the agent has checked against its pin."""
@@ -299,6 +319,23 @@ class PublishedKey:
     x25519: bytes
     not_after: int
     server_key_sha256: str
+    # The signed ``features``; None = a server from before it published them.
+    features: Optional[Dict[str, Any]] = None
+
+    @property
+    def legacy(self) -> bool:
+        """Signed by a server that does not say what it seals (3.16.0.5 or older)."""
+        return self.features is None
+
+    def seals(self, path: str) -> bool:
+        """Whether this server takes ``path`` inside the seal."""
+        if self.features is None:
+            return path in LEGACY_SEALED
+        return path in (self.features.get("sealed") or ())
+
+    def token_in_channel(self) -> bool:
+        """Whether this server takes the connection token inside the channel."""
+        return bool(self.features and self.features.get("token_in_channel"))
 
     def fresh(self, now: Optional[float] = None) -> bool:
         """Still worth using (not within REFRESH_MARGIN_SECONDS of expiry)."""
@@ -348,7 +385,13 @@ def verify_publication(document: Any, pinned_sha256: Optional[str]) -> Published
     not_after = body.get("not_after")
     if not isinstance(not_after, int):
         raise ChannelError("the poll key has no expiry")
-    return PublishedKey(body["kid"], mlkem, x25519, not_after, signer_sha256)
+    features = body.get("features")
+    if features is not None and (
+        not isinstance(features, dict)
+        or not isinstance(features.get("sealed", []), list)
+    ):
+        raise ChannelError("the poll key's features are malformed")
+    return PublishedKey(body["kid"], mlkem, x25519, not_after, signer_sha256, features)
 
 
 class SealedPoll:

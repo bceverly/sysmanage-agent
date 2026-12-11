@@ -68,7 +68,14 @@ class FakeServer:
         assert url.endswith(sealed_rest.KEY_PATH)
         if not self.can_seal:
             return _Response(404, {})
-        return _Response(200, pq_poll.publication(self.poll_key, self.signing))
+        # As a current server publishes it: what it seals, signed (2026-12-11).
+        features = {
+            "sealed": ["/api/agent/auth", "/api/host/register"],
+            "token_in_channel": 1,
+        }
+        return _Response(
+            200, pq_poll.publication(self.poll_key, self.signing, features)
+        )
 
     def post(
         self, url, json=None, headers=None, **_

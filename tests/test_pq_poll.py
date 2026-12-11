@@ -152,3 +152,43 @@ def test_is_sealed_request(server):
     poll = pq_poll.SealedPoll(_published(server), "x", now=NOW)
     assert pq_poll.is_sealed_request(poll.envelope)
     assert not pq_poll.is_sealed_request({"host_id": "x", "messages": []})
+
+
+FEATURES = {"sealed": ["/api/agent/auth", "/api/host/register"], "token_in_channel": 1}
+
+
+def test_an_older_server_document_is_legacy_and_seals_only_backup_secrets(server):
+    published = _published(server)
+    assert published.legacy and not published.token_in_channel()
+    assert published.seals("/api/agent/backup-key")
+    assert not published.seals("/api/host/register")
+
+
+def test_features_travel_signed(server):
+    signing, poll_key, _keys, pin = server
+    document = pq_poll.publication(poll_key, signing, FEATURES)
+    published = pq_poll.verify_publication(document, pin)
+    assert not published.legacy and published.token_in_channel()
+    assert published.seals("/api/host/register")
+    assert not published.seals("/api/agent/backup-key")  # only what it lists
+
+
+def test_stripping_the_features_breaks_the_signature(server):
+    """A middleman cannot make a current server look older to reach the
+    agent's fallback: the features are inside the signed body."""
+    signing, poll_key, _keys, pin = server
+    document = pq_poll.publication(poll_key, signing, FEATURES)
+    body = json.loads(document["body"])
+    del body["features"]
+    document["body"] = json.dumps(body)
+    with pytest.raises(pq_channel.ChannelError):
+        pq_poll.verify_publication(document, pin)
+
+
+@pytest.mark.parametrize("features", [[], "x", {"sealed": "x"}])
+def test_malformed_features_are_refused(server, features):
+    signing, poll_key, _keys, pin = server
+    with pytest.raises(pq_channel.ChannelError, match="features"):
+        pq_poll.verify_publication(
+            pq_poll.publication(poll_key, signing, features), pin
+        )

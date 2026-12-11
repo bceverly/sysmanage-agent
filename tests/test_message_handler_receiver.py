@@ -140,17 +140,14 @@ class TestMessageHandlerReceiver:  # pylint: disable=too-many-public-methods
             side_effect=[ack_message, asyncio.CancelledError()]
         )
 
-        # Stop after one message
+        # The second recv() ends the loop.  (A timer that cleared `running`
+        # raced it: on a slow Windows runner the loop exited before the
+        # second recv() and nothing was raised.)
         self.mock_agent.running = True
-
-        async def stop_after_one(*args):
-            await asyncio.sleep(0.01)
-            self.mock_agent.running = False
-
-        asyncio.create_task(stop_after_one(None))
 
         with pytest.raises(asyncio.CancelledError):
             await self.handler.message_receiver()
+        assert self.mock_agent.websocket.recv.await_count == 2
 
     @pytest.mark.asyncio
     async def test_message_receiver_ack_without_queue_id(self):

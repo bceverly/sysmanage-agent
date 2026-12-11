@@ -44,10 +44,12 @@ class FakeServer:
     """GET pq-poll-key and POST /api/agent/sealed, dispatching opened calls
     to ``handlers`` (path -> function(inner) -> (status, body))."""
 
-    def __init__(self, handlers, can_seal=True):
+    def __init__(self, handlers, can_seal=True, features=None):
         self.signing = pq_channel.modules()[1].MLDSA87PrivateKey.generate()
         self.key = pq_poll.PollKey.generate()
         self.handlers, self.can_seal = handlers, can_seal
+        # None = an older server (3.16.0.5): no signed ``features``.
+        self.features = features
         self.envelopes, self.plain = [], []
 
     @property
@@ -57,7 +59,9 @@ class FakeServer:
     def get(self, _url, **_):
         if not self.can_seal:
             return _Response(404, {})
-        return _Response(200, pq_poll.publication(self.key, self.signing))
+        return _Response(
+            200, pq_poll.publication(self.key, self.signing, self.features)
+        )
 
     def post(self, url, json=None, **kwargs):  # pylint: disable=redefined-outer-name
         if not url.endswith(sealed_rest.SEALED_PATH):
@@ -236,3 +240,75 @@ async def test_a_second_401_is_returned_not_retried_forever(tmp_path, endpoint):
         agent, server, endpoint, "/api/agent/backup-key", {"run_id": "r"}
     )
     assert status == 401 and len(calls) == 2
+
+
+REGISTER = "/api/host/register"
+MODERN = {"sealed": [REGISTER, "/api/agent/auth"], "token_in_channel": 1}
+
+
+@pytest.mark.asyncio
+async def test_an_older_server_gets_registration_over_tls_only_and_a_warning(
+    tmp_path, endpoint, caplog
+):
+    """Server 3.16.0.5 seals only the backup-secret calls and its signed poll
+    key says nothing about features: agent 3.16.0.9 sealed its registration
+    anyway, got "malformed" and never registered (production, 2026-12-11)."""
+    server = FakeServer({})
+    status, body = await sealed_rest.call(
+        _agent(tmp_path), server, endpoint, REGISTER, {"hostname": "h"}
+    )
+    assert (status, body) == (200, {"keys": [SECRET]})
+    assert server.plain[0][0].endswith(REGISTER) and server.envelopes == []
+    assert "Upgrade the SysManage server" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_an_agent_told_to_require_the_channel_never_registers_plain(
+    tmp_path, endpoint
+):
+    server = FakeServer({})
+    agent = _agent(tmp_path, {"security.server_pq_key_sha256": server.pin})
+    with pytest.raises(pq_link.ChannelRefused, match="Upgrade the SysManage server"):
+        await sealed_rest.call(agent, server, endpoint, REGISTER, {"hostname": "h"})
+    assert server.plain == []
+
+
+@pytest.mark.asyncio
+async def test_a_server_that_says_it_seals_registration_gets_it_sealed(
+    tmp_path, endpoint
+):
+    server = FakeServer(
+        {REGISTER: lambda _i: (200, {"host_token": "t"})}, features=MODERN
+    )
+    status, body = await sealed_rest.call(
+        _agent(tmp_path), server, endpoint, REGISTER, {"hostname": "h"}
+    )
+    assert (status, body) == (200, {"host_token": "t"})
+    assert server.plain == [] and len(server.envelopes) == 1
+
+
+@pytest.mark.asyncio
+async def test_an_older_document_from_a_server_that_said_more_is_refused(
+    tmp_path, endpoint
+):
+    """The fallback must not be reachable by replaying a signed document from
+    before the server's upgrade (they stay valid up to a day) or by a
+    downgrade: once a key has said what it seals, it must keep saying so."""
+    server = FakeServer({REGISTER: lambda _i: (200, {})}, features=MODERN)
+    agent = _agent(tmp_path)
+    await sealed_rest.call(agent, server, endpoint, REGISTER, {"hostname": "h"})
+    assert pq_link.features_seen(agent, server.pin)
+    sealed_rest._keys.clear()
+    server.features = None  # the same key, an older-style document
+    with pytest.raises(pq_link.ChannelRefused, match="replaying an old document"):
+        await sealed_rest.call(agent, server, endpoint, REGISTER, {"hostname": "h"})
+    assert server.plain == []
+
+
+@pytest.mark.asyncio
+async def test_the_ratchet_survives_a_rewritten_pin(tmp_path, endpoint):
+    server = FakeServer({REGISTER: lambda _i: (200, {})}, features=MODERN)
+    agent = _agent(tmp_path)
+    await sealed_rest.call(agent, server, endpoint, REGISTER, {"hostname": "h"})
+    pq_link.remember_key(agent, server.pin, server.pin)  # rewrites the pin file
+    assert pq_link.features_seen(agent, server.pin)

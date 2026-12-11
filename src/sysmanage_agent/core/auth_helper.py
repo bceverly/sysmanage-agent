@@ -63,6 +63,9 @@ class AuthenticationHelper:
         # with each token.
         self.pq_channel_offered = 0
         self.pq_channel_token = 0
+        # Whether the server's signed poll key says it is older than this
+        # agent (no ``features``): then it cannot take the token in the channel.
+        self.pq_server_legacy = False
         # Server Phase 22.2: after a 429 the reconnect waits at least this
         # long (the server's Retry-After plus jitter, so a refused crowd does
         # not come back in the same second).
@@ -139,8 +142,15 @@ class AuthenticationHelper:
             lifetime = int(data.get("expires_in") or 3600)
             # Whether the server offers the post-quantum channel (28.23).
             self.pq_channel_offered = _int_or_zero(data.get("pq_channel"))
-            # Whether it takes the connection token inside the channel.
-            self.pq_channel_token = _int_or_zero(data.get("pq_channel_token"))
+            # Whether it takes the connection token inside the channel: from
+            # the server's signed poll key where it has one (no one in the
+            # middle can change that), else from this answer.
+            published = sealed_rest.cached(endpoint)
+            self.pq_server_legacy = bool(published and published.legacy)
+            if published is not None and not published.legacy:
+                self.pq_channel_token = int(published.token_in_channel())
+            else:
+                self.pq_channel_token = _int_or_zero(data.get("pq_channel_token"))
             self._token = token
             self._token_good_until = now + max(0, lifetime - self.TOKEN_REFRESH_MARGIN)
             return token

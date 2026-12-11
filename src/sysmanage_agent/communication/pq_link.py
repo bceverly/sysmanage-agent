@@ -158,11 +158,50 @@ def required(agent) -> bool:
     return bool(_configured_key(agent) or _token_key(agent) or _channel_pin(agent))
 
 
-def _save_pin(agent, key_sha256: str) -> None:
+def insists_explicitly(agent) -> bool:
+    """Whether an administrator told this agent which server key to require
+    (its configuration or its enrollment token), rather than it pinning the
+    key on first use.  Such an agent never falls back for an older server."""
+    return bool(_configured_key(agent) or _token_key(agent))
+
+
+def _pin_record(agent) -> dict:
+    path = pin_path(agent)
+    if path is None or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def features_seen(agent, key_sha256: str) -> bool:
+    """Whether the holder of ``key_sha256`` has signed a poll-key document
+    saying what it seals.  Once it has, a document without that (an older
+    server's) is refused: it can only be a downgrade or an old document
+    replayed, and the fallback for older servers must not be reachable then."""
+    record = _pin_record(agent)
+    return bool(
+        record.get("features_seen")
+        and str(record.get("mldsa_sha256", "")).lower() == key_sha256.lower()
+    )
+
+
+def note_features(agent, key_sha256: str) -> None:
+    """Remember that the holder of ``key_sha256`` says what it seals."""
+    if not features_seen(agent, key_sha256) and _channel_pin(agent) == key_sha256:
+        _save_pin(agent, key_sha256, features=True)
+
+
+def _save_pin(agent, key_sha256: str, features: Optional[bool] = None) -> None:
     path = pin_path(agent)
     if path is None:
         return
-    data = json.dumps({"v": PIN_VERSION, "mldsa_sha256": key_sha256}) + "\n"
+    record = {"v": PIN_VERSION, "mldsa_sha256": key_sha256}
+    if features or (features is None and features_seen(agent, key_sha256)):
+        record["features_seen"] = True
+    data = json.dumps(record) + "\n"
     tmp = path.with_suffix(".tmp")
     fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -291,6 +330,20 @@ def socket_url(agent, server_url: str, token: str) -> Tuple[str, Optional[str]]:
     if offered and pq_channel.supported():
         if getattr(helper, "pq_channel_token", 0):
             return server_url, token
+        if getattr(helper, "pq_server_legacy", False) and not insists_explicitly(agent):
+            # The server's own signed poll-key document says it is older than
+            # this agent, so it cannot take the token inside the channel; the
+            # channel itself still opens, pinned.  Said every time: the fix
+            # is upgrading the server.
+            logger.warning(
+                _(
+                    "The SysManage server is older than this agent and cannot "
+                    "take the connection token inside the post-quantum channel, "
+                    "so the token goes in the URL, protected by TLS only. "
+                    "Upgrade the SysManage server."
+                )
+            )
+            return f"{server_url}?token={token}", None
         if required(agent):
             raise ChannelRefused(
                 _(
