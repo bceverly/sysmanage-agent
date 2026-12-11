@@ -35,6 +35,10 @@ REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 PREFIX = "/usr/pkg"
 METADATA = ("+CONTENTS", "+COMMENT", "+DESC", "+INSTALL", "+BUILD_INFO")
+# +BUILD_INFO carries PKGTOOLS_VERSION (without it pkg_add warns "lacks
+# pkg_install version data").  It must never be newer than the oldest
+# supported release's pkg_install (NetBSD 10.0 and 10.1: 20210410), or
+# pkg_add refuses the package.
 
 # The runtime archive's members, as build-runtime.sh writes them (rooted at
 # /, without the leading slash).
@@ -137,6 +141,14 @@ def contents(version: str, files: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _root_owned(info: tarfile.TarInfo) -> tarfile.TarInfo:
+    """Every payload file as root:wheel: tar kept the build user's uid/gid
+    (1001), which pkg_add restored (lab, NetBSD 10.0, 2026-12-11)."""
+    info.uid, info.gid = 0, 0
+    info.uname, info.gname = "root", "wheel"
+    return info
+
+
 def build(version: str, out_dir: Path, runtime: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"sysmanage-agent-{version}.tgz"
@@ -154,7 +166,7 @@ def build(version: str, out_dir: Path, runtime: Path) -> Path:
                 info.mode = 0o755 if name == "+INSTALL" else 0o644
                 tar.addfile(info, io.BytesIO(meta[name]))
             for rel in files:
-                tar.add(root / rel, arcname=rel, recursive=False)
+                tar.add(root / rel, arcname=rel, recursive=False, filter=_root_owned)
     return target
 
 

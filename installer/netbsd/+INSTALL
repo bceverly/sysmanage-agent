@@ -48,6 +48,13 @@ POST-INSTALL)
 		cp /usr/pkg/etc/sysmanage-agent/config.yaml.example \
 			/usr/pkg/etc/sysmanage-agent/config.yaml
 	fi
+	# The copy above was root:wheel 644: the enrollment token an operator
+	# adds would be world-readable (lab, NetBSD 10.0, 2026-12-11).
+	CONFIG=/usr/pkg/etc/sysmanage-agent/config.yaml
+	if [ -f $CONFIG ] && [ ! -L $CONFIG ]; then
+		chown root:sysmanage-agent $CONFIG
+		chmod 640 $CONFIG
+	fi
 
 	# The rc.d script (kept if the operator already has one).
 	RC=/etc/rc.d/sysmanage_agent
@@ -93,9 +100,8 @@ POST-INSTALL)
 	echo ""
 	echo "Next steps:"
 	echo "  1. Edit /usr/pkg/etc/sysmanage-agent/config.yaml to configure"
-	echo "  2. Copy the rc.d script: cp /usr/pkg/share/examples/rc.d/sysmanage_agent /etc/rc.d/"
-	echo "  3. Enable with: echo 'sysmanage_agent=YES' >> /etc/rc.conf"
-	echo "  4. Start with: /etc/rc.d/sysmanage_agent start"
+	echo "  2. Enable with: echo 'sysmanage_agent=YES' >> /etc/rc.conf"
+	echo "  3. Start with: /etc/rc.d/sysmanage_agent start"
 	echo ""
 	;;
 

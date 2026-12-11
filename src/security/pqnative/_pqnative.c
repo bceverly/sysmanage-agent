@@ -32,6 +32,10 @@
 #define MLD_CONFIG_INTERNAL_API_QUALIFIER static
 #define MLD_CONFIG_EXTERNAL_API_QUALIFIER static
 #define MLD_CONFIG_NO_RANDOMIZED_API
+/* Only keypair/signature/verify _internal: the wrapper builds the pure,
+ * empty-context prefix itself, and the unused pre-hash / external-mu /
+ * pk_from_sk entry points stay out (they warned as unused statics). */
+#define MLD_CONFIG_CORE_API_ONLY
 #include "vendor/mldsa/mldsa_native.c"
 #include "vendor/mldsa/mldsa_native.h"
 
@@ -196,13 +200,14 @@ dsa_verify(PyObject *self, PyObject *args)
     Py_buffer pk;
     Py_buffer msg;
     Py_buffer sig;
+    static const uint8_t pre[2] = {0, 0}; /* pure ML-DSA, context length 0 */
     int ok = 0;
     (void)self;
     if (!PyArg_ParseTuple(args, "y*y*y*", &pk, &msg, &sig))
         return NULL;
     if (exact(&pk, DSA_PK, "public key") && sig.len == DSA_SIG)
-        ok = sm_mldsa87_verify(sig.buf, msg.buf, (size_t)msg.len, NULL, 0,
-                               pk.buf) == 0;
+        ok = sm_mldsa87_verify_internal(sig.buf, msg.buf, (size_t)msg.len, pre,
+                                        sizeof pre, pk.buf, 0) == 0;
     PyBuffer_Release(&pk);
     PyBuffer_Release(&msg);
     PyBuffer_Release(&sig);

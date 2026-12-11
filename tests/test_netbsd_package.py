@@ -144,3 +144,35 @@ def test_install_moves_an_old_rc_script_to_the_private_python():
     assert re.sub(pattern, replacement, old) == (
         'procname="/usr/pkg/lib/sysmanage-agent/python/bin/python3.12"'
     )
+
+
+def test_every_payload_file_is_root_owned(tmp_path):
+    # tar kept the build user's uid/gid (1001), which pkg_add restored
+    # (lab, NetBSD 10.0, 2026-12-11).
+    target = mp.build("9.9.9.9", tmp_path, _runtime(tmp_path))
+    with tarfile.open(target) as tar:
+        members = tar.getmembers()
+    assert {(m.uid, m.gid, m.uname, m.gname) for m in members[5:]} == {
+        (0, 0, "root", "wheel")
+    }
+
+
+def test_build_info_names_a_pkg_install_every_supported_release_has():
+    # Without it pkg_add warns "lacks pkg_install version data"; newer than
+    # the target's pkg_install (NetBSD 10.0/10.1: 20210410) and it refuses.
+    info = (REPO / "installer" / "netbsd" / "+BUILD_INFO").read_text(encoding="utf-8")
+    values = dict(line.split("=", 1) for line in info.splitlines() if "=" in line)
+    assert values["PKGTOOLS_VERSION"] <= "20210410"
+    assert not [line for line in info.splitlines() if line and "=" not in line]
+
+
+def test_the_config_holding_the_token_is_not_world_readable():
+    # The copy from the example was root:wheel 644 (lab, NetBSD 10.0,
+    # 2026-12-11): an enrollment token added to it was world-readable.
+    script = (REPO / "installer" / "netbsd" / "+INSTALL").read_text(encoding="utf-8")
+    block = script[
+        script.index("cp /usr/pkg/etc/sysmanage-agent/config.yaml.example") :
+    ]
+    assert "chown root:sysmanage-agent $CONFIG" in block
+    assert "chmod 640 $CONFIG" in block
+    assert "Copy the rc.d script" not in script

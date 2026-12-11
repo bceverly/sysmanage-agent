@@ -226,6 +226,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/seal_retention.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/self_backup.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/self_backup_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/signing.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/stay_awake.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_actions_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_audit.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/storage_fs.py
