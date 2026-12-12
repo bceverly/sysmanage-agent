@@ -161,6 +161,10 @@ def target(
     if system in ("FreeBSD", "OpenBSD", "NetBSD") and machine in BSD_MACHINES:
         found = release.release_of(release_text or platform.release()) or ""
         return Target(system.lower(), found, "amd64")
+    if system == "Darwin" and exists(release.PKG_RECEIPT):
+        # Installed from the release package: upgraded the same way, even
+        # where Homebrew is present (it has no restate to upgrade).
+        return Target(release.MACOS_PKG, "", machine)
     if system == "Darwin" and any(exists(path) for path in HOMEBREW):
         return Target(MACOS, "", machine)
     if system == "Windows" and machine in WINDOWS_ARCHES:

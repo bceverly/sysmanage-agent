@@ -47,8 +47,24 @@
 #                              SysManage repository)
 #   SYSMANAGE_APP_PRIVATE_KEY  secret: that App's private key
 # The App also needs Actions: read, and to be installed on sysmanage,
-# sysmanage-agent and sysmanage-professional-plus: the run first waits until
-# none of the three is building (see "Wait for builds to finish").
+# sysmanage-agent and sysmanage-professional-plus: a run changes nothing while
+# any of the three is building (see "Are builds running?"); and Issues: read
+# and write, for the issue it opens when something has waited too long.
+#
+# Resilience (Bryan, 2026-12-12; one daily run waiting for idle runners kept
+# failing):
+#   - It runs every three hours, each repository on its own slot (sysmanage
+#     at :43 past 0, 3, 6 ... UTC; sysmanage-agent 90 minutes later), and a
+#     slot whose runners are busy skips at once, green, instead of waiting;
+#     the first quiet slot does the work.  The plan itself still runs while
+#     builds are busy (it starts none), so a waiting fix is always seen.
+#   - Network trouble is retried (the script's _get; the gh calls here); an
+#     upstream still unreachable after that skips the slot with a warning.  A
+#     wrong checksum or signature, or a failed release, stays a failure.
+#   - A fix rated critical or high that the last release lacks for 24 hours,
+#     or pins unchecked for 24 hours, opens one issue, "Pinned Python updates
+#     need attention", updated by later runs and closed once nothing waits.
+#     When each was first seen lives in the Actions cache (pinned-python-state).
 # A pull request or tag pushed with the workflow's own GITHUB_TOKEN starts no
 # other workflow -- no CI on the PR, no release on the tag -- so the App's
 # token is used; without it the run says so and stops.
@@ -58,9 +74,12 @@ name: Pinned Python updates
 
 on:
   schedule:
-    # Daily, 17:43 UTC: after OpenSSL's ~14:00 UTC releases have had time to
-    # reach a python-build-standalone release.
-    - cron: "43 17 * * *"
+    # Every three hours.  Both slots are listed in both repositories (this
+    # file is the same in each); the job's `if` runs each on its own:
+    # sysmanage on the first, sysmanage-agent on the second, 90 minutes
+    # later, so one's release builds do not hold the other back.
+    - cron: "43 */3 * * *"
+    - cron: "13 1-23/3 * * *"
   workflow_dispatch:
     inputs:
       release:
@@ -80,6 +99,9 @@ permissions:
 jobs:
   refresh:
     name: Pinned Python
+    if: >-
+      github.event_name != 'schedule' ||
+      ((github.event.schedule == '43 */3 * * *') == endsWith(github.repository, '/sysmanage'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -93,13 +115,6 @@ jobs:
             exit 1
           fi
 
-      - name: A token from the App
-        id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
-
       - name: A token that can see every SysManage repository's builds
         id: watch
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -110,42 +125,58 @@ jobs:
           repositories: sysmanage,sysmanage-agent,sysmanage-professional-plus
           permission-actions: read
 
-      # Never refresh while any of the three projects is building: they share
-      # self-hosted runners, and a refresh starts builds of its own (2026-12-10).
-      # The other project's refresh (same schedule) is not a build: waiting on
-      # it would leave both waiting on each other.  An hour at most; if they
-      # are still building then, nothing happens today and tomorrow's run
-      # tries again.
-      - name: Wait for builds to finish
+      # Never start builds while any of the three projects is building: they
+      # share self-hosted runners (2026-12-10).  The other project's refresh
+      # is not a build.  Busy: this slot skips at once (green) and the next
+      # one, three hours on, tries again -- waiting here outlived the App's
+      # one-hour token (2026-12-12).  GitHub's API not answering after three
+      # tries skips the slot too, with a warning.
+      - name: Are builds running?
         id: builds
         env:
           GH_TOKEN: ${{ steps.watch.outputs.token }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          set -euo pipefail
-          busy() {
-            for repo in sysmanage sysmanage-agent sysmanage-professional-plus; do
-              for status in requested pending queued in_progress; do
-                gh api "repos/$OWNER/$repo/actions/runs?status=$status&per_page=100" \
-                  --jq '.workflow_runs[] | select(.path | test("pinned-python[.]yml") | not) | "\(.repository.full_name): \(.name) #\(.run_number) (\(.status))"'
-              done
+          set -uo pipefail
+          api() {
+            for delay in 15 45 0; do
+              if gh api "$@" 2> "$RUNNER_TEMP/api.err"; then return 0; fi
+              [ "$delay" -gt 0 ] && sleep "$delay"
             done
+            cat "$RUNNER_TEMP/api.err" >&2
+            return 1
           }
-          for check in $(seq 1 30); do
-            RUNNING="$(busy)"
-            if [ -z "$RUNNING" ]; then
-              echo "proceed=yes" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Check $check of 30: builds are running; waiting two minutes:"
-            echo "$RUNNING"
-            sleep 120
+          RUNNING=""
+          for repo in sysmanage sysmanage-agent sysmanage-professional-plus; do
+            for status in requested pending queued in_progress; do
+              if ! found="$(api "repos/$OWNER/$repo/actions/runs?status=$status&per_page=100" \
+                --jq '.workflow_runs[] | select(.path | test("pinned-python[.]yml") | not) | "\(.repository.full_name): \(.name) #\(.run_number) (\(.status))"')"; then
+                echo "::warning::Could not read $repo's builds from GitHub; this slot changes nothing and the next one tries again."
+                echo "proceed=no" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              RUNNING="$RUNNING${found:+$found
+          }"
+            done
           done
+          if [ -z "$RUNNING" ]; then
+            echo "proceed=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           {
-            echo "Builds were still running after an hour; nothing was done today (tomorrow's run tries again):"
+            echo "Builds are running, so this slot opens no pull request and cuts no release; the next slot (three hours on) tries again:"
+            echo
             echo "$RUNNING"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           echo "proceed=no" >> "$GITHUB_OUTPUT"
+
+      # Made after the builds check, so it has its whole hour for what follows.
+      - name: A token from the App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
 
       # The whole history and every tag: the last release and its pins.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -170,11 +201,10 @@ jobs:
           # The helper as main has it: the release step works on an older tree.
           cp scripts/pinned_python_refresh.py "$RUNNER_TEMP/refresh.py"
 
-      # Everything after this follows from the plan's outputs, so skipping
-      # it skips the pull request and the release.
+      # Runs even while builds are busy (it starts none), so a waiting fix is
+      # always seen; the pull request and the release wait for a quiet slot.
       - name: Plan
         id: plan
-        if: steps.builds.outputs.proceed == 'yes'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
@@ -189,13 +219,25 @@ jobs:
             git show "$LAST_TAG:$f" > "$REL/$f" 2> /dev/null || rm -f "$REL/$f"
           done
           # Prints pr=, release=, severity= and tag= lines: step outputs.
-          $H plan --out "$RUNNER_TEMP/plan.json" --released "$REL" | tee -a "$GITHUB_OUTPUT"
-          if ! grep -q '^tag=.' "$GITHUB_OUTPUT"; then
+          # Exit 75: an upstream could not be reached, even after retries --
+          # a warning and the next slot, never a failed run.
+          set +e
+          $H plan --out "$RUNNER_TEMP/plan.json" --released "$REL" > "$RUNNER_TEMP/plan.out"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 75 ]; then
+            rm -f "$RUNNER_TEMP/plan.json"
+            echo "::warning::An upstream release could not be reached; nothing was planned this slot and the next one tries again."
+            exit 0
+          fi
+          [ "$rc" -eq 0 ] || exit "$rc"
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/plan.out"
+          if ! grep -q '^tag=.' "$RUNNER_TEMP/plan.out"; then
             echo "Every pinned Python is the newest on its line, on main and in $LAST_TAG; nothing to do." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Open or update the pull request
-        if: steps.plan.outputs.pr == '1'
+        if: steps.plan.outputs.pr == '1' && steps.builds.outputs.proceed == 'yes'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ steps.plan.outputs.tag }}
@@ -255,9 +297,14 @@ jobs:
           echo "Fixes rated $SEVERITY at most; $LAST_TAG was $DAYS day(s) ago; the policy waits $WAIT; already released: $DONE; asked: $ASKED; release: $GO" |
             tee -a "$GITHUB_STEP_SUMMARY"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
+          echo "done=$DONE" >> "$GITHUB_OUTPUT"
+          if [ "$GO" = yes ] && [ "${{ steps.builds.outputs.proceed }}" != yes ]; then
+            echo "Builds are running: the release waits for the next quiet slot." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Release the pin bump on the last release
-        if: steps.decide.outputs.go == 'yes'
+        id: release
+        if: steps.decide.outputs.go == 'yes' && steps.builds.outputs.proceed == 'yes'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ steps.plan.outputs.tag }}
@@ -284,3 +331,67 @@ jobs:
             echo
             $H show "$RUNNER_TEMP/plan.json" --kind release
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "released=yes" >> "$GITHUB_OUTPUT"
+
+      # An urgent fix waiting, or pins unchecked, for 24 hours: one issue,
+      # updated by later runs and closed once nothing waits.  Runs whatever
+      # happened above.  The state (when each was first seen) is in the cache.
+      - name: Restore the waiting state
+        if: always()
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        with:
+          path: ${{ runner.temp }}/pinned-python-state
+          key: pinned-python-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pinned-python-state-
+
+      - name: Open, update or close the attention issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          DONE: ${{ steps.decide.outputs.done }}
+          RELEASED: ${{ steps.release.outputs.released }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          if [ ! -f "$RUNNER_TEMP/refresh.py" ]; then
+            echo "::warning::The run stopped before the refresh helper was ready; the waiting state is unchanged."
+            exit 0
+          fi
+          ARGS=(--state "$RUNNER_TEMP/pinned-python-state/state.json" --body "$RUNNER_TEMP/issue.md" --run-url "$RUN_URL")
+          [ -f "$RUNNER_TEMP/plan.json" ] && ARGS+=(--plan "$RUNNER_TEMP/plan.json")
+          [ "$DONE" = yes ] && ARGS+=(--done)
+          [ "$RELEASED" = yes ] && ARGS+=(--released)
+          VERDICT="$(python3 "$RUNNER_TEMP/refresh.py" attention "${ARGS[@]}")" || exit 1
+          TITLE="Pinned Python updates need attention"
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::warning::No App token: the attention issue was not checked."
+            exit 0
+          fi
+          if ! NUM="$(gh issue list --state open --limit 100 --json number,title \
+              --jq '.[] | select(.title == "Pinned Python updates need attention") | .number' | head -1)"; then
+            echo "::warning::Could not list issues; give the App Issues: read and write (see the top of this file)."
+            exit 0
+          fi
+          case "$VERDICT" in
+          issue=open)
+            cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$NUM" ]; then
+              gh issue edit "$NUM" --body-file "$RUNNER_TEMP/issue.md" ||
+                echo "::warning::Could not update issue #$NUM."
+            else
+              gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md" ||
+                echo "::warning::Could not open the attention issue; give the App Issues: read and write."
+            fi ;;
+          *)
+            if [ -n "$NUM" ]; then
+              gh issue close "$NUM" --comment "Nothing is waiting any more ($RUN_URL)." ||
+                echo "::warning::Could not close issue #$NUM."
+            fi ;;
+          esac
+
+      - name: Save the waiting state
+        if: always()
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        with:
+          path: ${{ runner.temp }}/pinned-python-state
+          key: pinned-python-state-${{ github.run_id }}-${{ github.run_attempt }}

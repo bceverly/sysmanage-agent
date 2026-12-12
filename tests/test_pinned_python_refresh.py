@@ -248,8 +248,15 @@ def _wait_step():
     )
     steps = workflow["jobs"]["refresh"]["steps"]
     plan = next(s for s in steps if s.get("id") == "plan")
-    # Everything after the plan hangs off its outputs.
-    assert plan["if"] == "steps.builds.outputs.proceed == 'yes'"
+    # The plan runs even while builds are busy (it starts none), so a waiting
+    # fix is always seen; only what starts builds waits for a quiet slot
+    # (2026-12-12).
+    assert "if" not in plan
+    gated = [
+        s for s in steps if s.get("name", "").startswith(("Open or update", "Release"))
+    ]
+    assert len(gated) == 2
+    assert all("steps.builds.outputs.proceed == 'yes'" in s["if"] for s in gated)
     watch = next(s for s in steps if s.get("id") == "watch")
     assert watch["with"]["repositories"] == (
         "sysmanage,sysmanage-agent,sysmanage-professional-plus"
@@ -308,6 +315,7 @@ def test_no_refresh_while_any_project_builds(tmp_path, runs, proceed):
         "OWNER": "o",
         "GITHUB_OUTPUT": str(tmp_path / "out"),
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+        "RUNNER_TEMP": str(tmp_path),
     }
     done = subprocess.run(  # nosec B603 B607
         ["bash", "-e", "-c", _wait_step()],
@@ -319,6 +327,45 @@ def test_no_refresh_while_any_project_builds(tmp_path, runs, proceed):
     )
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "out").read_text(encoding="utf-8") == f"proceed={proceed}\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
+@pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
+def test_github_not_answering_skips_the_slot_green(tmp_path):
+    """Three failed tries: a warning and proceed=no, never a failed run
+    (2026-12-12: an expired token's 401s failed the whole job)."""
+    import subprocess  # pylint: disable=import-outside-toplevel
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "gh").write_text(
+        f'#!/bin/sh\necho try >> "{tmp_path}/tries"\n'
+        'echo "gh: Bad credentials (HTTP 401)" >&2\nexit 1\n',
+        encoding="utf-8",
+    )
+    (bin_dir / "sleep").write_text("#!/bin/sh\n:\n", encoding="utf-8")
+    for tool in ("gh", "sleep"):
+        (bin_dir / tool).chmod(0o755)
+    (tmp_path / "out").write_text("", encoding="utf-8")
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "OWNER": "o",
+        "GITHUB_OUTPUT": str(tmp_path / "out"),
+        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+        "RUNNER_TEMP": str(tmp_path),
+    }
+    done = subprocess.run(  # nosec B603 B607
+        ["bash", "-e", "-c", _wait_step()],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "out").read_text(encoding="utf-8") == "proceed=no\n"
+    assert "::warning::Could not read" in done.stdout
+    assert (tmp_path / "tries").read_text().count("try") == 3
 
 
 # --- The BSD private Python's sources (a "source" group) ---------------------
@@ -534,3 +581,183 @@ def test_the_real_flatpak_manifest_is_followed():
             continue  # the server repository has no flatpak
         text = (refresh.ROOT / path).read_text(encoding="utf-8")
         assert len(refresh._CPYTHON_SOURCE.findall(text)) == 1, path
+
+
+# ---- resilience (2026-12-12) ------------------------------------------------
+
+import urllib.error  # noqa: E402  # pylint: disable=wrong-import-position,wrong-import-order
+
+
+def _http(code, headers=None):
+    error = urllib.error.HTTPError("https://x", code, "x", headers or {}, io.BytesIO())
+    _OPENED.append(error)
+    return error
+
+
+_OPENED = []
+
+
+@pytest.fixture(autouse=True)
+def _close_http_errors():
+    """HTTPError holds a file; close the fakes so no ResourceWarning."""
+    yield
+    while _OPENED:
+        _OPENED.pop().close()
+
+
+@pytest.mark.parametrize(
+    "error, retried",
+    [
+        (urllib.error.URLError("connection reset"), True),
+        (TimeoutError("timed out"), True),
+        (_http(502), True),
+        (_http(429), True),
+        (_http(403, {"x-ratelimit-remaining": "0"}), True),
+        (_http(403), False),
+        (_http(404), False),
+        (ValueError("bad checksum"), False),
+    ],
+)
+def test_only_network_trouble_is_retried(error, retried):
+    assert refresh.transient(error) is retried
+
+
+def test_a_dropped_connection_is_retried_then_succeeds():
+    answers = [urllib.error.URLError("reset"), _http(503), b"body"]
+    slept = []
+
+    def once(_url, _api):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    assert refresh._get("https://x", once=once, sleep=slept.append) == b"body"
+    assert slept == list(refresh.RETRY_DELAYS)
+
+
+def test_lasting_trouble_is_unreachable_and_a_real_answer_is_not_retried():
+    def down(_url, _api):
+        raise urllib.error.URLError("no route")
+
+    with pytest.raises(refresh.Unreachable):
+        refresh._get("https://x", once=down, sleep=lambda _s: None)
+
+    slept = []
+
+    def missing(_url, _api):
+        raise _http(404)
+
+    with pytest.raises(urllib.error.HTTPError):
+        refresh._get("https://x", once=missing, sleep=slept.append)
+    assert not slept
+
+
+def test_an_unreachable_upstream_exits_75_for_the_workflow(
+    monkeypatch, tmp_path, capsys
+):
+    def unreachable(*_a, **_k):
+        raise refresh.Unreachable("api.github.com: no route")
+
+    monkeypatch.setattr(refresh, "plan", unreachable)
+    assert refresh.main(["plan", "--out", str(tmp_path / "p.json")]) == 75
+    assert "unreachable" in capsys.readouterr().err
+    assert not (tmp_path / "p.json").exists()
+
+
+HOUR = 3600.0
+
+
+def _urgent(tag="20261212", severity="critical", release=True):
+    return {"groups": [{"new": {"tag": tag}}], "release": release, "severity": severity}
+
+
+def test_an_urgent_fix_opens_the_issue_only_after_24_hours():
+    state, problems = refresh.attention({}, _urgent(), now=0.0)
+    assert state["waiting"]["20261212"]["since"] == 0.0 and not problems
+    state, problems = refresh.attention(state, _urgent(), now=23 * HOUR)
+    assert not problems
+    state, problems = refresh.attention(state, _urgent(), now=25 * HOUR)
+    assert (
+        len(problems) == 1 and "critical" in problems[0] and "25 hours" in problems[0]
+    )
+
+
+def test_released_or_not_urgent_waits_for_nothing():
+    state, _ = refresh.attention({}, _urgent(), now=0.0)
+    assert refresh.attention(state, _urgent(), done=True, now=30 * HOUR) == (
+        {"checked": 30 * HOUR, "waiting": {}},
+        [],
+    )
+    assert refresh.attention(state, _urgent(), released=True, now=30 * HOUR)[1] == []
+    assert (
+        refresh.attention(state, _urgent(severity="moderate"), now=30 * HOUR)[1] == []
+    )
+    assert refresh.attention(state, _urgent(release=False), now=30 * HOUR)[1] == []
+
+
+def test_a_newer_fix_restarts_the_clock():
+    state, _ = refresh.attention({}, _urgent("20261210"), now=0.0)
+    state, problems = refresh.attention(state, _urgent("20261212"), now=30 * HOUR)
+    assert list(state["waiting"]) == ["20261212"] and not problems
+
+
+def test_pins_unchecked_for_24_hours_open_the_issue():
+    state, _ = refresh.attention({}, _urgent(release=False), now=0.0)
+    state, problems = refresh.attention(state, None, now=10 * HOUR)
+    assert not problems and state["checked"] == 0.0
+    _, problems = refresh.attention(state, None, now=26 * HOUR)
+    assert len(problems) == 1 and "not been checked for 26 hours" in problems[0]
+
+
+def test_an_unreachable_run_keeps_the_waiting_fix():
+    state, _ = refresh.attention({}, _urgent(), now=0.0)
+    _, problems = refresh.attention(state, None, now=25 * HOUR)
+    assert len(problems) == 2  # still waiting, and unchecked
+
+
+def test_the_attention_command_writes_state_and_body(tmp_path, capsys):
+    state = tmp_path / "s" / "state.json"
+    state.parent.mkdir()
+    state.write_text(
+        json.dumps(
+            {
+                "checked": 0.0,
+                "waiting": {"20261212": {"since": 0.0, "severity": "high"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    plan_file = tmp_path / "plan.json"
+    plan_file.write_text(json.dumps(_urgent(severity="high")), encoding="utf-8")
+    body = tmp_path / "issue.md"
+    args = [
+        "attention",
+        "--state",
+        str(state),
+        "--plan",
+        str(plan_file),
+        "--body",
+        str(body),
+        "--now",
+        str(30 * HOUR),
+        "--run-url",
+        "https://run/1",
+    ]
+    assert refresh.main(args) == 0
+    assert capsys.readouterr().out.strip() == "issue=open"
+    assert "rated high" in body.read_text() and "https://run/1" in body.read_text()
+    assert json.loads(state.read_text())["checked"] == 30 * HOUR
+    assert refresh.main(args + ["--released"]) == 0
+    assert capsys.readouterr().out.strip() == "issue=close" and body.read_text() == ""
+
+
+def test_the_workflow_skips_busy_slots_instead_of_waiting():
+    path = ROOT / ".github" / "workflows" / "pinned-python.yml"
+    if not path.is_file():
+        pytest.skip("no workflow in this checkout")
+    text = path.read_text(encoding="utf-8")
+    assert '- cron: "43 */3 * * *"' in text and '- cron: "13 1-23/3 * * *"' in text
+    assert "sleep 120" not in text  # no long wait to outlive the App token
+    assert "Open, update or close the attention issue" in text
+    assert "steps.builds.outputs.proceed == 'yes'" in text

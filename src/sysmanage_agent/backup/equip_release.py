@@ -33,6 +33,12 @@ Windows: the release's unsigned MSI for this processor
 (``restate-VERSION-windows-x86_64.msi`` or ``-aarch64.msi``), installed with
 ``msiexec /i FILE /qn /norestart``; 3010 and 1641 (a restart asked for) are
 successes too.  A newer MSI upgrades an older one in place.
+
+macOS, where restate came from the release's package rather than Homebrew
+(its receipt says so, ``PKG_RECEIPT``): ``restate-VERSION-macos-universal.pkg``
+(restate and restate-proxy), installed with ``installer -pkg FILE -target /``,
+which upgrades in place (macbookair, 2026-12-12: 4.1.0.7 installed this way,
+Homebrew present but with no restate, so no update was ever listed).
 """
 
 import asyncio
@@ -55,7 +61,11 @@ FREEBSD, OPENBSD, NETBSD = "freebsd", "openbsd", "netbsd"
 ALPINE, EL, LEAP, TUMBLEWEED = "alpine", "el", "leap", "tumbleweed"
 DEBIAN = "debian"
 WINDOWS = "windows"
-KINDS = (FREEBSD, OPENBSD, NETBSD, ALPINE, EL, LEAP, TUMBLEWEED, DEBIAN, WINDOWS)
+MACOS_PKG = "macos-pkg"
+KINDS = (FREEBSD, OPENBSD, NETBSD, ALPINE, EL, LEAP, TUMBLEWEED, DEBIAN, WINDOWS,
+         MACOS_PKG)  # fmt: skip
+# The receipt macOS keeps for restate's release package.
+PKG_RECEIPT = "/var/db/receipts/com.github.bceverly.restate.plist"
 # msiexec: done, and done with a restart asked for (now, or later).
 MSI_SUCCESS = (0, 3010, 1641)
 # Debian's packages are named for dpkg's architectures.
@@ -122,6 +132,7 @@ def asset_names(  # pylint: disable=too-many-arguments,too-many-positional-argum
         LEAP: [f"restate-{version}-1.opensuseleap{release}.{arch}.rpm"],
         DEBIAN: [f"restate-{version}-debian{release}-{deb_arch}.deb"],
         WINDOWS: [f"restate-{version}-windows-{arch}.msi"],
+        MACOS_PKG: [f"restate-{version}-macos-universal.pkg"],
     }.get(kind)
     if names and proxy and kind in PROXY_KINDS:
         names = names + [names[0].replace("restate-", "restate-proxy-", 1)]
@@ -143,7 +154,7 @@ def offered(kind: str, listed: Dict[str, str]) -> str:
         FREEBSD: "-freebsd-", OPENBSD: "-openbsd-", NETBSD: "-netbsd-",
         ALPINE: "-alpine", EL: ".el", LEAP: ".opensuseleap",
         TUMBLEWEED: ".opensusetumbleweed", DEBIAN: "-debian",
-        WINDOWS: "-windows-",
+        WINDOWS: "-windows-", MACOS_PKG: "-macos-",
     }  # fmt: skip
     return ", ".join(sorted(n for n in listed if marks.get(kind, "\0") in n))
 
@@ -173,6 +184,8 @@ def install_steps(
         return [["/usr/sbin/pkg_add", *(["-U"] if upgrade else []), paths[0]]]
     if kind == WINDOWS:
         return [["msiexec", "/i", ntpath.normpath(paths[0]), "/qn", "/norestart"]]
+    if kind == MACOS_PKG:
+        return [["/usr/sbin/installer", "-pkg", paths[0], "-target", "/"]]
     if kind == ALPINE:
         return [["apk", "add", "nfs-utils"],
                 ["apk", "add", "--allow-untrusted", *paths]]  # fmt: skip

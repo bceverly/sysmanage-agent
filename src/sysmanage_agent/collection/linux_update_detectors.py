@@ -12,6 +12,7 @@ across different package managers.
 
 import json
 import logging
+import os
 import re
 import subprocess  # nosec B404
 from typing import Optional
@@ -19,6 +20,40 @@ from typing import Optional
 from src.i18n import _
 
 logger = logging.getLogger(__name__)
+
+
+def _as_root(argv):
+    """``argv`` through ``sudo -n`` unless the agent already runs as root.
+
+    Refreshing a package index needs root: the agent runs as its own user,
+    and a bare ``apt-get update`` failed there every hour, silently, so the
+    updates it reported came from whatever index Ubuntu's apt-daily timer
+    last fetched (a patch run installed restate 5.4.0.2 an hour after 5.5.0.1
+    was published, 2026-12-12).  The agent's sudoers allows these commands.
+    """
+    if not hasattr(os, "geteuid") or os.geteuid() == 0:
+        return list(argv)
+    return ["sudo", "-n"] + list(argv)
+
+
+def _refresh(argv, timeout):
+    """Refresh a package index, saying so when it fails: the updates are then
+    read from an older index, and an update published since is missed."""
+    try:
+        result = subprocess.run(  # nosec B603, B607
+            _as_root(argv), capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        logger.warning("Could not refresh the package index (%s): %s", argv[0], error)
+        return
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip().splitlines()
+        logger.warning(
+            "Could not refresh the package index (%s, exit %s): %s",
+            " ".join(argv),
+            result.returncode,
+            detail[-1] if detail else "no output",
+        )
 
 
 class LinuxUpdateDetector:
@@ -39,13 +74,8 @@ class LinuxUpdateDetector:
         try:
             logger.debug("Detecting APT updates")
 
-            # Update package list
-            subprocess.run(  # nosec B603, B607
-                ["apt-get", "update"],
-                capture_output=True,
-                timeout=60,
-                check=False,
-            )
+            # Update package list (as root: see _as_root)
+            _refresh(["apt-get", "update"], 300)
 
             # Get list of upgradable packages
             result = subprocess.run(  # nosec B603, B607
@@ -288,13 +318,8 @@ class LinuxUpdateDetector:
         try:
             logger.debug("Detecting Pacman updates")
 
-            # Sync package database
-            subprocess.run(  # nosec B603, B607
-                ["pacman", "-Sy"],
-                capture_output=True,
-                timeout=60,
-                check=False,
-            )
+            # Sync package database (as root: see _as_root)
+            _refresh(["pacman", "-Sy"], 300)
 
             result = subprocess.run(  # nosec B603, B607
                 ["pacman", "-Qu"],
@@ -331,9 +356,8 @@ class LinuxUpdateDetector:
         """Detect updates from apk (Alpine) -- 2026-11-23: never detected."""
         updates = []
         try:
-            subprocess.run(  # nosec B603, B607
-                ["apk", "update", "-q"], capture_output=True, timeout=120, check=False
-            )
+            # Exactly "apk update": the agent's sudoers allows no arguments.
+            _refresh(["apk", "update"], 120)
             result = subprocess.run(  # nosec B603, B607
                 ["apk", "version", "-l", "<"],
                 capture_output=True, text=True, timeout=60, check=False,

@@ -43,6 +43,7 @@ sent to the GitHub API (rate limits).
 
 import argparse
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -51,6 +52,8 @@ import subprocess  # nosec B404  # runs the downloaded interpreter, fixed args
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -167,7 +170,38 @@ def groups(root: Path = ROOT):
     return held
 
 
-def _get(url: str, api: bool = False) -> bytes:
+# Network trouble is retried (2026-12-12): one dropped connection or a GitHub
+# 502 failed the whole day's run.  A wrong checksum or signature is never
+# retried: that is the answer, and it stays a hard failure.
+RETRY_DELAYS = (10, 30)  # seconds before the second and the third attempt
+TRANSIENT_HTTP = frozenset({408, 425, 429, 500, 502, 503, 504})
+EXIT_UNREACHABLE = 75  # EX_TEMPFAIL: the workflow skips to its next slot
+
+
+class Unreachable(OSError):
+    """An upstream that could not be reached, after the retries."""
+
+
+def transient(error: Exception) -> bool:
+    """Worth another try: a timeout, a dropped connection, a rate limit or a
+    server error -- not a 404 or any other answer the server meant."""
+    if isinstance(error, urllib.error.HTTPError):
+        limited = error.code == 403 and (
+            (error.headers or {}).get("x-ratelimit-remaining") == "0"
+        )
+        return error.code in TRANSIENT_HTTP or limited
+    return isinstance(
+        error,
+        (
+            urllib.error.URLError,
+            TimeoutError,
+            ConnectionError,
+            http.client.IncompleteRead,
+        ),
+    )
+
+
+def _get_once(url: str, api: bool) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "sysmanage-ci"})
     token = os.environ.get("GH_TOKEN")
     if api and token:
@@ -175,6 +209,21 @@ def _get(url: str, api: bool = False) -> bytes:
     # nosemgrep: dynamic-urllib-use-detected -- only this script's own https:// constants
     with urllib.request.urlopen(request, timeout=300) as response:  # nosec B310
         return response.read()
+
+
+def _get(url: str, api: bool = False, once=_get_once, sleep=time.sleep) -> bytes:
+    """``url``'s body, retried on network trouble; Unreachable when it lasts."""
+    for attempt in range(len(RETRY_DELAYS) + 1):
+        try:
+            return once(url, api)
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            if not transient(error):
+                raise
+            if attempt == len(RETRY_DELAYS):
+                raise Unreachable(f"{url}: {error}") from error
+            print(f"pinned_python_refresh: {url}: {error}; retrying", file=sys.stderr)
+            sleep(RETRY_DELAYS[attempt])
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 def version_key(version):
@@ -708,6 +757,92 @@ def apply_plan(result: dict, root: Path, kind: str = "main") -> None:
             apply(root, group, entry["new"])
 
 
+def plan_tag(result: dict) -> str:
+    """The newest release tag the plan moves any pin to ('' for none)."""
+    tags = [entry["new"]["tag"] for entry in result["groups"] if entry.get("new")]
+    return max(tags, key=version_key, default="")
+
+
+# How long a critical or high fix may wait unreleased, or the pins go
+# unchecked, before the workflow opens an issue (Bryan, 2026-12-12).
+ATTENTION_AFTER = 24 * 3600
+URGENT = ("critical", "high")
+
+
+def attention(
+    state: dict,
+    result=None,
+    done: bool = False,
+    released: bool = False,
+    now: float = 0.0,
+):
+    """``(new state, problems)`` after one run.
+
+    ``state`` carries ``checked`` (when the pins were last checked, a plan
+    made) and ``waiting`` ({tag: {"since", "severity"}}: an urgent fix the
+    last release lacks, and when it was first seen).  ``result`` is this
+    run's plan, None when the upstreams could not be reached.  ``done``: an
+    earlier run already released it; ``released``: this run did.  Problems
+    are what has lasted past ATTENTION_AFTER, as sentences for the issue."""
+    checked = state.get("checked")
+    if checked is None:
+        checked = now  # the clock starts at the first run
+    waiting = dict(state.get("waiting") or {})
+    if result is not None:
+        checked = now
+        tag = plan_tag(result)
+        urgent = result.get("release") and result.get("severity") in URGENT
+        if urgent and tag and not (done or released):
+            since = (waiting.get(tag) or {}).get("since", now)
+            waiting = {tag: {"since": since, "severity": result["severity"]}}
+        else:
+            waiting = {}
+    problems = []
+    for tag, entry in sorted(waiting.items()):
+        hours = int((now - entry["since"]) // 3600)
+        if now - entry["since"] >= ATTENTION_AFTER:
+            problems.append(
+                f"A fix rated {entry['severity']} (pinned Pythons at {tag}) was found "
+                f"{hours} hours ago and has not been released yet: the builds were "
+                "busy at every check since, or the release failed."
+            )
+    if now - checked >= ATTENTION_AFTER:
+        problems.append(
+            f"The pinned Pythons have not been checked for {int((now - checked) // 3600)} "
+            "hours: the upstream releases could not be reached, or the plan failed."
+        )
+    return {"checked": checked, "waiting": waiting}, problems
+
+
+def _attention_command(args) -> int:
+    state = {}
+    if args.state.exists():
+        try:
+            state = json.loads(args.state.read_text(encoding="utf-8"))
+        except ValueError:
+            state = {}  # a damaged state only restarts the clocks
+    result = None
+    if args.plan and args.plan.exists():
+        result = json.loads(args.plan.read_text(encoding="utf-8"))
+    new, problems = attention(
+        state, result, args.done, args.released, args.now or time.time()
+    )
+    args.state.parent.mkdir(parents=True, exist_ok=True)
+    args.state.write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
+    body = ""
+    if problems:
+        body = "\n".join(f"- {line}" for line in problems)
+        if args.run_url:
+            body += f"\n\nLast checked by {args.run_url}."
+        body += (
+            "\n\nOpened by .github/workflows/pinned-python.yml; it closes this "
+            "itself once nothing is waiting.\n"
+        )
+    args.body.write_text(body, encoding="utf-8")
+    print(f"issue={'open' if problems else 'close'}")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -719,6 +854,14 @@ def main(argv=None) -> int:
     apply_cmd.add_argument("plan", type=Path)
     apply_cmd.add_argument("--root", type=Path, default=ROOT)
     apply_cmd.add_argument("--kind", choices=("main", "release"), default="main")
+    attn = sub.add_parser("attention")
+    attn.add_argument("--state", type=Path, required=True)
+    attn.add_argument("--plan", type=Path)
+    attn.add_argument("--done", action="store_true")
+    attn.add_argument("--released", action="store_true")
+    attn.add_argument("--now", type=float, default=0.0)
+    attn.add_argument("--run-url", default="")
+    attn.add_argument("--body", type=Path, required=True)
     show_cmd = sub.add_parser("show")
     show_cmd.add_argument("plan", type=Path)
     show_cmd.add_argument("--kind", choices=("main", "release"), default="main")
@@ -727,18 +870,20 @@ def main(argv=None) -> int:
     if args.command == "files":
         print("\n".join(spec["path"] for group in groups() for spec in group["files"]))
         return 0
+    if args.command == "attention":
+        return _attention_command(args)
     if args.command == "plan":
         try:
             result = plan(ROOT, args.released)
+        except Unreachable as error:
+            print(f"pinned_python_refresh: unreachable: {error}", file=sys.stderr)
+            return EXIT_UNREACHABLE
         except ValueError as error:
             print(f"pinned_python_refresh: {error}", file=sys.stderr)
             return 1
         args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-        tags = [entry["new"]["tag"] for entry in result["groups"] if entry["new"]]
         print(f"pr={int(result['pr'])}\nrelease={int(result['release'])}")
-        print(
-            f"severity={result['severity']}\ntag={max(tags, key=version_key, default='')}"
-        )
+        print(f"severity={result['severity']}\ntag={plan_tag(result)}")
         return 0
     result = json.loads(args.plan.read_text(encoding="utf-8"))
     if args.command == "apply":
