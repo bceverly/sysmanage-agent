@@ -133,7 +133,7 @@ def load_keys(agent) -> Optional[Dict[str, signed_command.CommandKey]]:
             )
         }
     except (OSError, ValueError, AttributeError, signed_command.Refused) as error:
-        logger.error(_("The command keys in %s are unusable: %s"), path, error)
+        logger.exception(_("The command keys in %s are unusable: %s"), path, error)
         return {}
 
 
@@ -178,7 +178,7 @@ def accept_announcement(agent, document: Any) -> bool:
             handle.write(text)
         os.replace(tmp, path)
     except OSError as error:
-        logger.error(_("Could not save the server's command keys: %s"), error)
+        logger.exception(_("Could not save the server's command keys: %s"), error)
         return False
     if first:
         logger.info(

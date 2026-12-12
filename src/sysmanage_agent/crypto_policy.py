@@ -86,19 +86,25 @@ def fips_override(configs=None) -> bool:
         text = _read(path)
         if text is None:
             continue
-        in_security = False
-        for line in text.splitlines():
-            bare = line.split("#", 1)[0].rstrip()
-            if not bare.strip():
-                continue
-            if not line[0].isspace():
-                in_security = bare.strip() == "security:"
-                continue
-            key, sep, value = bare.strip().partition(":")
-            if in_security and sep and key.strip() == FIPS_OVERRIDE_KEY:
-                return _yaml_true(value)
-        return False
+        value = _security_setting(text, FIPS_OVERRIDE_KEY)
+        return value is not None and _yaml_true(value)
     return False
+
+
+def _security_setting(text: str, wanted: str):
+    """The raw value of ``security.<wanted>`` in a block-style YAML file."""
+    in_security = False
+    for line in text.splitlines():
+        bare = line.split("#", 1)[0].rstrip()
+        if not bare.strip():
+            continue
+        if not line[0].isspace():
+            in_security = bare.strip() == "security:"
+            continue
+        key, sep, value = bare.strip().partition(":")
+        if in_security and sep and key.strip() == wanted:
+            return value
+    return None
 
 
 def augmented_policy(text: str):
@@ -169,21 +175,13 @@ def apply(
     augmented = augmented_policy(policy_text)
     if augmented is None:
         return "already-post-quantum"
-    for config in configs:
-        system = _read(config)
-        if system is not None:
-            break
-    else:
+    system = _first_config(configs)
+    if system is None:
         return "no-system-config"
     if policy not in system:
         return "unrecognized-config"
-    try:
-        directory = _writable_dir()
-        own_policy = os.path.join(directory, "opensslcnf.config")
-        own_config = os.path.join(directory, "openssl.cnf")
-        _write(own_policy, augmented)
-        _write(own_config, system.replace(policy, own_policy))
-    except OSError:
+    own_config = _write_own(policy, augmented, system)
+    if own_config is None:
         return "not-written"
     environ["OPENSSL_CONF"] = own_config
     environ[MARKER] = own_config
@@ -191,6 +189,29 @@ def apply(
         reexec = _reexec
     reexec(environ)
     return "augmented"
+
+
+def _first_config(configs):
+    """The text of the first system OpenSSL configuration that exists."""
+    for config in configs:
+        system = _read(config)
+        if system is not None:
+            return system
+    return None
+
+
+def _write_own(policy: str, augmented: str, system: str):
+    """Write this agent's policy and configuration; the configuration's path,
+    or None when they could not be written."""
+    try:
+        directory = _writable_dir()
+        own_policy = os.path.join(directory, "opensslcnf.config")
+        own_config = os.path.join(directory, "openssl.cnf")
+        _write(own_policy, augmented)
+        _write(own_config, system.replace(policy, own_policy))
+    except OSError:
+        return None
+    return own_config
 
 
 def _reexec(environ) -> None:

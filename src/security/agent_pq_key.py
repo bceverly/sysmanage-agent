@@ -76,7 +76,7 @@ def proof_headers(config_dir, host_id, now: Optional[int] = None) -> Dict[str, s
     try:
         key = load_or_create(config_dir)
     except (OSError, ValueError) as error:
-        logger.error(
+        logger.exception(
             _("Could not use this agent's post-quantum identity key: %s"), error
         )
         return {}

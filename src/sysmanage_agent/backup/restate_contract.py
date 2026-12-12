@@ -369,43 +369,56 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
     ``proxy_bandwidth``, the proxy reads bandwidth lines in a grant; and
     ``replica_copy``, it copies snapshots into another storage host's
     repository through that host's restate-proxy (``copies_remote``)."""
-    found = ["keep_yearly"] if supports(features, "keep_yearly") else []
-    # Legal hold (27.2): restate 3.4.0.0 keeps named snapshots in a prune.
-    if (
-        supports(features, "keep_snapshot")
-        or (features or {}).get("keep_snapshot") is True
-    ):
-        found.append("keep_snapshot")
-    if supports_job_command(features, "sign") and supports(features, "sign_with"):
-        found.append("sign")
-    if supports(features, "trusted_key"):
-        found.append("signatures")
-    # restate-proxy reads a grant's bandwidth lines (restate 3.2.1.4 lists
-    # ``grant_keys``): the server sends its Pro+ bandwidth rules only then.
-    keys = (features or {}).get("grant_keys")
-    if isinstance(keys, list) and "bandwidth" in keys:
-        found.append("proxy_bandwidth")
-    if copies_remote(features):
+    checks = (
+        ("keep_yearly", lambda f: supports(f, "keep_yearly")),
+        ("keep_snapshot", _keeps_snapshots),
+        (
+            "sign",
+            lambda f: supports_job_command(f, "sign") and supports(f, "sign_with"),
+        ),
+        ("signatures", lambda f: supports(f, "trusted_key")),
+        ("proxy_bandwidth", _proxy_bandwidth),
         # Off-site copies (27.3): the server sends this host its replicas
         # and asks it to copy snapshots into them only then.
-        found.append(REPLICA_COPY)
-    if "post_quantum_tls" in ((features or {}).get(PROXY_CONFIG_KEYS) or []):
-        # restate 5.3.0.0: the proxy takes post_quantum_tls in proxy.conf; the
-        # server sends it (following "Refuse classical connections") only then.
-        found.append(PROXY_POST_QUANTUM)
-    if seals_post_quantum(features) and "rekey_to" in set(
-        (features or {}).get("grant_keys") or []
-    ):
-        # restate 5.1 here and in the restate-proxy that will take the packs
-        # (``with_proxy`` puts the proxy's grant_keys in; rekey_to came with
-        # 5.1): a proxy before it answers 422 to a post-quantum pack, and a
-        # restate before it refuses the repository once one is in.
-        found.append(POST_QUANTUM_KEYS)
-    if clone_ready(features):
+        (REPLICA_COPY, copies_remote),
+        (PROXY_POST_QUANTUM, _proxy_post_quantum),
+        (POST_QUANTUM_KEYS, _post_quantum_keys),
         # Clone to a VM (27.2): an autoinstall seed that reads one snapshot
         # through the proxy, with a grant for that one restore.
-        found.append(CLONE_VM)
-    return found
+        (CLONE_VM, clone_ready),
+    )
+    return [name for name, check in checks if check(features)]
+
+
+def _keeps_snapshots(features: Optional[Dict[str, Any]]) -> bool:
+    """Legal hold (27.2): restate 3.4.0.0 keeps named snapshots in a prune."""
+    return (
+        supports(features, "keep_snapshot")
+        or (features or {}).get("keep_snapshot") is True
+    )
+
+
+def _proxy_bandwidth(features: Optional[Dict[str, Any]]) -> bool:
+    """restate-proxy reads a grant's bandwidth lines (restate 3.2.1.4 lists
+    ``grant_keys``): the server sends its Pro+ bandwidth rules only then."""
+    keys = (features or {}).get("grant_keys")
+    return isinstance(keys, list) and "bandwidth" in keys
+
+
+def _proxy_post_quantum(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 5.3.0.0: the proxy takes post_quantum_tls in proxy.conf; the
+    server sends it (following "Refuse classical connections") only then."""
+    return "post_quantum_tls" in ((features or {}).get(PROXY_CONFIG_KEYS) or [])
+
+
+def _post_quantum_keys(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 5.1 here and in the restate-proxy that will take the packs
+    (``with_proxy`` puts the proxy's grant_keys in; rekey_to came with 5.1):
+    a proxy before it answers 422 to a post-quantum pack, and a restate
+    before it refuses the repository once one is in."""
+    return seals_post_quantum(features) and "rekey_to" in set(
+        (features or {}).get("grant_keys") or []
+    )
 
 
 CLONE_VM = "clone_vm"
