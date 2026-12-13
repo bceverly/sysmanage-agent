@@ -19,7 +19,7 @@ from typing import (  # pylint: disable=unused-import  # Any used in child class
     List,
 )
 
-from src.sysmanage_agent.collection import kernel_state
+from src.sysmanage_agent.collection import kernel_state, reboot_state
 
 # Platform-specific imports
 try:
@@ -216,11 +216,9 @@ class UpdateDetectorBase:
         """Check if a system reboot is required for updates."""
         if self.platform == "linux":
             return self._detect_linux_reboot_required()
-        if self.platform == "darwin":
-            return self._detect_darwin_reboot_required()
-        if self.platform == "windows":
-            return len(self.available_updates) > 0
-        return False
+        # Everywhere else, the OS's own signal (reboot_state): "any update
+        # available" from an empty list never said so (2026-12-13).
+        return reboot_state.pending_reason(self.platform) is not None
 
     def _get_preferred_linux_manager(self, managers: List[str]) -> str:
         """Get the preferred package manager for Linux systems.

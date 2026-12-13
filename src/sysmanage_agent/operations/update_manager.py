@@ -12,7 +12,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from src.sysmanage_agent.collection import boot_unlock, kernel_state
+from src.sysmanage_agent.collection import boot_unlock, kernel_state, reboot_state
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 from src.sysmanage_agent.operations.update_operations import UpdateOperations
 from src.i18n import _
@@ -80,7 +80,9 @@ class UpdateManager:
         try:
             detector = UpdateDetector()
             requires_reboot = detector.check_reboot_required()
-            reason = _kernel_reason() if requires_reboot else None
+            reason = None
+            if requires_reboot:
+                reason = _kernel_reason() or reboot_state.pending_reason()
 
             result = {
                 "success": True,

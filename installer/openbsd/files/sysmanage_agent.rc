@@ -26,6 +26,23 @@ rc_pre() {
 	install -d -m 0750 $(dirname ${SYSMANAGE_DB_PATH})
 	install -d -m 0750 ${SYSMANAGE_LOG_DIR}
 
+	# Bring the database along from where agents before 3.16.0.17 kept it.
+	# Until then rc_start lost SYSMANAGE_DB_PATH (see below), so the agent
+	# fell back to /var/lib/sysmanage-agent or its working directory, /root.
+	# Starting on an empty database instead throws away the host's token:
+	# the server no longer knows it, and every report is refused (t480,
+	# 3.16.0.4 -> 3.16.0.17, 2026-12-13).  Moved, never copied, so one
+	# database is the host's; only when the new one does not exist yet.
+	if [ ! -e ${SYSMANAGE_DB_PATH} ]; then
+		for _old in /var/lib/sysmanage-agent/agent.db /root/agent.db; do
+			if [ -s ${_old} ]; then
+				mv ${_old} ${SYSMANAGE_DB_PATH}
+				echo "Moved the agent database from ${_old} to ${SYSMANAGE_DB_PATH}"
+				break
+			fi
+		done
+	fi
+
 	# Copy example config if no config exists
 	if [ ! -f ${SYSMANAGE_CONFIG} ] && [ -f /usr/local/share/examples/sysmanage-agent/sysmanage-agent-system.yaml ]; then
 		cp /usr/local/share/examples/sysmanage-agent/sysmanage-agent-system.yaml ${SYSMANAGE_CONFIG}

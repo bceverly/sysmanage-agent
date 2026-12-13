@@ -293,24 +293,28 @@ class TestCheckRebootRequired:
         assert result is True
 
     def test_reboot_required_macos_system_update(self, detector):
-        """Test reboot required for macOS system update."""
+        """A macOS update waiting for a restart (2026-12-13: the OS's own signal, reboot_state, not the
+        update list)."""
         detector.platform = "darwin"
         detector.available_updates = [
             {"package_name": "macOS Sequoia", "is_system_update": True}
         ]
-
-        result = detector.check_reboot_required()
-
-        assert result is True
+        with patch(
+            "src.sysmanage_agent.collection.reboot_state.pending_reason",
+            return_value="An update that needs a restart is waiting: macOS Sequoia",
+        ):
+            assert detector.check_reboot_required() is True
 
     def test_reboot_required_windows(self, detector):
-        """Test reboot required for Windows with any update."""
+        """An available Windows update alone needs no restart (2026-12-13: the OS's own signal, reboot_state, not the
+        update list)."""
         detector.platform = "windows"
         detector.available_updates = [{"package_name": "KB12345"}]
-
-        result = detector.check_reboot_required()
-
-        assert result is True
+        with patch(
+            "src.sysmanage_agent.collection.reboot_state.pending_reason",
+            return_value=None,
+        ):
+            assert detector.check_reboot_required() is False
 
     def test_reboot_not_required(self, detector):
         """Test reboot not required when no conditions match."""

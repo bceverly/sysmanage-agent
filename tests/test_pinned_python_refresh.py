@@ -265,6 +265,12 @@ def _wait_step():
     return next(s for s in steps if s.get("id") == "builds")["run"]
 
 
+# By full path: the steps run with a PATH of the fake tools, /usr/bin and
+# /bin, and the BSDs keep bash in /usr/local/bin or /usr/pkg/bin
+# ("No such file or directory: 'bash'", every BSD CI leg, 2026-12-12).
+BASH = shutil.which("bash") or "bash"
+
+
 # Windows: "bash" is WSL's launcher (no distribution on the runners) and the
 # fake gh is a shell script, like the other shell-script tests here.
 @pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
@@ -318,7 +324,7 @@ def test_no_refresh_while_any_project_builds(tmp_path, runs, proceed):
         "RUNNER_TEMP": str(tmp_path),
     }
     done = subprocess.run(  # nosec B603 B607
-        ["bash", "-e", "-c", _wait_step()],
+        [BASH, "-e", "-c", _wait_step()],
         env=env,
         capture_output=True,
         text=True,
@@ -329,6 +335,7 @@ def test_no_refresh_while_any_project_builds(tmp_path, runs, proceed):
     assert (tmp_path / "out").read_text(encoding="utf-8") == f"proceed={proceed}\n"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
 @pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
 @pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
 def test_github_not_answering_skips_the_slot_green(tmp_path):
@@ -355,7 +362,7 @@ def test_github_not_answering_skips_the_slot_green(tmp_path):
         "RUNNER_TEMP": str(tmp_path),
     }
     done = subprocess.run(  # nosec B603 B607
-        ["bash", "-e", "-c", _wait_step()],
+        [BASH, "-e", "-c", _wait_step()],
         env=env,
         capture_output=True,
         text=True,

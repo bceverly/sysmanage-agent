@@ -109,44 +109,52 @@ class TestRebootRequiredDetection:
         assert result is False
 
     def test_macos_reboot_required_system_update(self, base_detector):
-        """Test macOS reboot detection with system update."""
+        """A macOS update waiting for a restart (2026-12-13: the OS's own signal, reboot_state, not the
+        update list)."""
         base_detector.platform = "darwin"
         base_detector.available_updates = [
             {"package_name": "macOS Sonoma 14.3", "is_system_update": True}
         ]
-
-        result = base_detector.check_reboot_required()
-
-        assert result is True
+        with patch(
+            "src.sysmanage_agent.collection.reboot_state.pending_reason",
+            return_value="An update that needs a restart is waiting: macOS Sonoma 14.3",
+        ):
+            assert base_detector.check_reboot_required() is True
 
     def test_macos_reboot_not_required(self, base_detector):
-        """Test macOS reboot not required for app updates."""
+        """macOS with nothing waiting for a restart (2026-12-13: the OS's own signal, reboot_state, not the
+        update list)."""
         base_detector.platform = "darwin"
         base_detector.available_updates = [
             {"package_name": "Firefox", "is_system_update": False}
         ]
-
-        result = base_detector.check_reboot_required()
-
-        assert result is False
+        with patch(
+            "src.sysmanage_agent.collection.reboot_state.pending_reason",
+            return_value=None,
+        ):
+            assert base_detector.check_reboot_required() is False
 
     def test_windows_reboot_always_required(self, base_detector):
-        """Test Windows reboot detection (always required with updates)."""
+        """Windows waiting for a restart (2026-12-13: the OS's own signal, reboot_state, not the
+        update list)."""
         base_detector.platform = "windows"
         base_detector.available_updates = [{"package_name": "KB12345"}]
-
-        result = base_detector.check_reboot_required()
-
-        assert result is True
+        with patch(
+            "src.sysmanage_agent.collection.reboot_state.pending_reason",
+            return_value="Installed Windows updates are waiting for a restart",
+        ):
+            assert base_detector.check_reboot_required() is True
 
     def test_windows_reboot_not_required_no_updates(self, base_detector):
-        """Test Windows reboot not required when no updates."""
+        """An available Windows update alone needs no restart (2026-12-13: the OS's own signal, reboot_state, not the
+        update list)."""
         base_detector.platform = "windows"
-        base_detector.available_updates = []
-
-        result = base_detector.check_reboot_required()
-
-        assert result is False
+        base_detector.available_updates = [{"package_name": "KB12345"}]
+        with patch(
+            "src.sysmanage_agent.collection.reboot_state.pending_reason",
+            return_value=None,
+        ):
+            assert base_detector.check_reboot_required() is False
 
 
 # =============================================================================

@@ -296,6 +296,18 @@ def _linux_privileged(argv: List[str], systemd: Optional[bool] = None) -> List[s
     return _privileged(host_mount.in_host_namespace(argv, "Linux", systemd), "Linux")
 
 
+def tool_text(out: bytes) -> str:
+    """A tool's output as text.  Windows' own tools (msiexec, sc) write
+    UTF-16: read as UTF-8, "Another program is being installed" came out
+    with a NUL between every letter (x13s, 2026-12-13)."""
+    if out.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return out.decode("utf-16", "replace")
+    # No byte-order mark: mostly ASCII, so every other byte is a NUL.
+    if len(out) >= 4 and out[1::2].count(0) * 2 > len(out) // 2:
+        return out.decode("utf-16-le", "replace")
+    return out.decode("utf-8", "replace")
+
+
 async def _run(argv: List[str]) -> Tuple[int, str]:
     proc = await asyncio.create_subprocess_exec(
         *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, cwd="/"
@@ -306,7 +318,7 @@ async def _run(argv: List[str]) -> Tuple[int, str]:
         proc.kill()
         await proc.wait()
         return 124, f"{argv[0]} did not finish in {INSTALL_SECONDS} seconds"
-    return proc.returncode or 0, out.decode("utf-8", "replace")
+    return proc.returncode or 0, tool_text(out)
 
 
 _failed = release.failed

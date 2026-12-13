@@ -47,6 +47,7 @@ except ImportError:
     pwd = None  # Windows
 
 from src.i18n import _
+from src.sysmanage_agent.collection import reboot_state
 
 logger = logging.getLogger(__name__)
 
@@ -361,6 +362,7 @@ class MacOSUpdateDetector(MacOSApplyMixin, UpdateDetectorBase):
                 return
 
             lines = result.stdout.strip().split("\n")
+            listed = []
             i = 0
             while i < len(lines):
                 line = lines[i]
@@ -377,6 +379,10 @@ class MacOSUpdateDetector(MacOSApplyMixin, UpdateDetectorBase):
                     i += 1
                 update = self._process_softwareupdate_entry(label, details_line)
                 self.available_updates.append(update)
+                listed.append(update)
+            # What the reboot check reads (reboot_state): a check of its own
+            # would run softwareupdate again, a minute and the network.
+            reboot_state.remember_macos_restarts(listed)
 
         except Exception as error:
             logger.exception(

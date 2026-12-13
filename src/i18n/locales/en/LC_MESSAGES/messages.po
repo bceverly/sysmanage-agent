@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 07:56-0500\n"
+"POT-Creation-Date: 2026-12-13 07:39-0500\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -326,52 +326,52 @@ msgstr "The backup job could not be started."
 msgid "Could not queue the backup report"
 msgstr "Could not queue the backup report"
 
-#: src/sysmanage_agent/backup/key_files.py:68
+#: src/sysmanage_agent/backup/key_files.py:77
 msgid "The server sent no usable keys"
 msgstr "The server sent no usable keys"
 
-#: src/sysmanage_agent/backup/key_files.py:70
+#: src/sysmanage_agent/backup/key_files.py:79
 msgid "The server sent something that is not a secret key"
 msgstr "The server sent something that is not a secret key"
 
-#: src/sysmanage_agent/backup/key_files.py:78
+#: src/sysmanage_agent/backup/key_files.py:87
 msgid "No tmpfs to stage the key on"
 msgstr "No tmpfs to stage the key on"
 
-#: src/sysmanage_agent/backup/key_files.py:120
+#: src/sysmanage_agent/backup/key_files.py:129
 msgid "This host is not approved yet"
 msgstr "This host is not approved yet"
 
-#: src/sysmanage_agent/backup/key_files.py:136
+#: src/sysmanage_agent/backup/key_files.py:145
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:144
+#: src/sysmanage_agent/backup/key_files.py:153
 msgid "no reason given"
 msgstr "no reason given"
 
-#: src/sysmanage_agent/backup/key_files.py:163
+#: src/sysmanage_agent/backup/key_files.py:172
 msgid "This operating system has no RAM file system for backup keys"
 msgstr "This operating system has no RAM file system for backup keys"
 
-#: src/sysmanage_agent/backup/key_files.py:183
+#: src/sysmanage_agent/backup/key_files.py:192
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "Could not prepare a RAM file system for the backup key: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:202
-#: src/sysmanage_agent/backup/key_files.py:227
+#: src/sysmanage_agent/backup/key_files.py:211
+#: src/sysmanage_agent/backup/key_files.py:236
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "Could not install the backup key: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:272
+#: src/sysmanage_agent/backup/key_files.py:281
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "This restate cannot sign a snapshot; upgrade restate."
 
-#: src/sysmanage_agent/backup/key_files.py:275
+#: src/sysmanage_agent/backup/key_files.py:284
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "This restate cannot decrypt an encrypted repository; upgrade restate."
 
@@ -1025,62 +1025,62 @@ msgstr "Failed to apply Fedora release upgrade: %s"
 msgid "Failed to apply openSUSE release upgrade: %s"
 msgstr "Failed to apply openSUSE release upgrade: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:63
+#: src/sysmanage_agent/collection/linux_update_detectors.py:93
 #, python-format
 msgid "Failed to detect APT updates: %s"
 msgstr "Failed to detect APT updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:149
+#: src/sysmanage_agent/collection/linux_update_detectors.py:179
 #, python-format
 msgid "Failed to detect Snap updates: %s"
 msgstr "Failed to detect Snap updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:190
+#: src/sysmanage_agent/collection/linux_update_detectors.py:220
 #, python-format
 msgid "Failed to detect Flatpak updates: %s"
 msgstr "Failed to detect Flatpak updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:230
+#: src/sysmanage_agent/collection/linux_update_detectors.py:260
 #, python-format
 msgid "Failed to detect DNF updates: %s"
 msgstr "Failed to detect DNF updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:252
+#: src/sysmanage_agent/collection/linux_update_detectors.py:282
 #, python-format
 msgid "Failed to detect Zypper updates: %s"
 msgstr "Failed to detect Zypper updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:322
+#: src/sysmanage_agent/collection/linux_update_detectors.py:347
 #, python-format
 msgid "Failed to detect Pacman updates: %s"
 msgstr "Failed to detect Pacman updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:344
+#: src/sysmanage_agent/collection/linux_update_detectors.py:368
 #, python-format
 msgid "Failed to detect apk updates: %s"
 msgstr "Failed to detect apk updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:388
+#: src/sysmanage_agent/collection/linux_update_detectors.py:412
 msgid "fwupd daemon not running or no permissions"
 msgstr "fwupd daemon not running or no permissions"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:410
+#: src/sysmanage_agent/collection/linux_update_detectors.py:434
 #, python-format
 msgid "Failed to detect fwupd updates: %s"
 msgstr "Failed to detect fwupd updates: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:444
+#: src/sysmanage_agent/collection/linux_update_detectors.py:468
 #, python-format
 msgid "Failed to parse fwupd JSON output: %s"
 msgstr "Failed to parse fwupd JSON output: %s"
 
-#: src/sysmanage_agent/collection/linux_update_detectors.py:446
+#: src/sysmanage_agent/collection/linux_update_detectors.py:470
 #, python-format
 msgid "Error processing fwupd updates: %s"
 msgstr "Error processing fwupd updates: %s"
 
 # Firmware update messages
-#: src/sysmanage_agent/collection/linux_update_detectors.py:463
+#: src/sysmanage_agent/collection/linux_update_detectors.py:487
 msgid "Unknown Device"
 msgstr "Unknown Device"
 
@@ -1374,6 +1374,37 @@ msgstr "Access denied terminating PID %d"
 msgid "public_ip_refresh_service iteration failed: %s"
 msgstr "public_ip_refresh_service iteration failed: %s"
 
+#: src/sysmanage_agent/collection/reboot_state.py:90
+msgid "Installed Windows updates are waiting for a restart"
+msgstr "Installed Windows updates are waiting for a restart"
+
+#: src/sysmanage_agent/collection/reboot_state.py:99
+msgid "Files are waiting to be replaced at the next restart"
+msgstr "Files are waiting to be replaced at the next restart"
+
+#: src/sysmanage_agent/collection/reboot_state.py:108
+#, python-format
+msgid "An update that needs a restart is waiting: %s"
+msgstr "An update that needs a restart is waiting: %s"
+
+#: src/sysmanage_agent/collection/reboot_state.py:117
+#: src/sysmanage_agent/operations/update_manager.py:29
+#, python-format
+msgid "Kernel %(installed)s is installed; %(running)s is running"
+msgstr "Kernel %(installed)s is installed; %(running)s is running"
+
+#: src/sysmanage_agent/collection/reboot_state.py:126
+msgid "An upgrade is waiting for a restart"
+msgstr "An upgrade is waiting for a restart"
+
+#: src/sysmanage_agent/collection/reboot_state.py:133
+msgid "A system patch was installed after the last restart"
+msgstr "A system patch was installed after the last restart"
+
+#: src/sysmanage_agent/collection/reboot_state.py:139
+msgid "A new kernel was installed after the last restart"
+msgstr "A new kernel was installed after the last restart"
+
 #: src/sysmanage_agent/collection/role_detection.py:161
 #: src/sysmanage_agent/collection/software_inventory_bsd.py:79
 msgid "No packages detected or unsupported package manager"
@@ -1634,44 +1665,44 @@ msgstr "Failed to detect Linux version upgrades: %s"
 msgid "Unsupported package manager for apply: %s"
 msgstr "Unsupported package manager for apply: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:170
+#: src/sysmanage_agent/collection/update_detection_macos.py:171
 #, python-format
 msgid "Homebrew update failed: %s"
 msgstr "Homebrew update failed: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:218
+#: src/sysmanage_agent/collection/update_detection_macos.py:219
 msgid "Failed to parse Homebrew JSON output"
 msgstr "Failed to parse Homebrew JSON output"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:221
+#: src/sysmanage_agent/collection/update_detection_macos.py:222
 #, python-format
 msgid "Failed to detect Homebrew updates: %s"
 msgstr "Failed to detect Homebrew updates: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:383
+#: src/sysmanage_agent/collection/update_detection_macos.py:389
 #, python-format
 msgid "Failed to detect Mac App Store updates: %s"
 msgstr "Failed to detect Mac App Store updates: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:414
+#: src/sysmanage_agent/collection/update_detection_macos.py:420
 #, python-format
 msgid "Failed to detect MacPorts updates: %s"
 msgstr "Failed to detect MacPorts updates: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:470
+#: src/sysmanage_agent/collection/update_detection_macos.py:476
 #, python-format
 msgid "Failed to update package %s: %s"
 msgstr "Failed to update package %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:526
+#: src/sysmanage_agent/collection/update_detection_macos.py:532
 msgid "macOS upgrade failed"
 msgstr "macOS upgrade failed"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:541
+#: src/sysmanage_agent/collection/update_detection_macos.py:547
 msgid "macOS upgrade timed out after 2 hours"
 msgstr "macOS upgrade timed out after 2 hours"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:641
+#: src/sysmanage_agent/collection/update_detection_macos.py:647
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "Failed to detect macOS version upgrades: %s"
@@ -4350,17 +4381,12 @@ msgstr ""
 "least %(need)s.  Nothing was changed; free some space or grow the disk, then "
 "update again."
 
-#: src/sysmanage_agent/operations/update_manager.py:29
-#, python-format
-msgid "Kernel %(installed)s is installed; %(running)s is running"
-msgstr "Kernel %(installed)s is installed; %(running)s is running"
-
-#: src/sysmanage_agent/operations/update_manager.py:99
+#: src/sysmanage_agent/operations/update_manager.py:101
 #, python-format
 msgid "Failed to check reboot status: %s"
 msgstr "Failed to check reboot status: %s"
 
-#: src/sysmanage_agent/operations/update_manager.py:146
+#: src/sysmanage_agent/operations/update_manager.py:148
 #, python-format
 msgid "Failed to send reboot status update: %s"
 msgstr "Failed to send reboot status update: %s"
