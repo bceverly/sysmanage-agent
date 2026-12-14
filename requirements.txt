@@ -24,7 +24,7 @@ defusedxml>=0.7.1
 # its own tool venv, so it is no longer installed here at all.
 
 # Database dependencies
-SQLAlchemy>=2.0.43
+SQLAlchemy>=2.1.10
 alembic>=1.16.5
 # Transitive but SHIPPED at runtime, so pinned to their patched releases:
 #   Mako  -- pulled by alembic (migration templates).  PYSEC-2026-2617 fixed in 1.3.12.
