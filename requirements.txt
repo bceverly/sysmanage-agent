@@ -8,7 +8,7 @@ PyYAML>=6.0.2
 # Runtime pins stay BARE floors, never ``; python_version`` markers: the RPM
 # vendor step runs ``pip download --python-version X``, which evaluates markers
 # against the build host's Python, not the target's.
-aiohttp>=3.14.4
+aiohttp>=3.14.5
 cryptography>=50.0.0  # 49.0.0 and 50.0.0 fix six advisories open on 48.x (code scanning 2026-11-10).
 psutil>=5.9.0
 bcrypt>=4.0.0
