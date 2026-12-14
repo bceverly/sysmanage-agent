@@ -275,7 +275,7 @@ jobs:
           echo "Size: $(du -h "$DEB_FILE" | cut -f1)"
 
       - name: Upload .deb as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-deb-${{ matrix.arch }}
           path: |
@@ -286,7 +286,7 @@ jobs:
         # SBOM is architecture-independent; upload it once (amd64 leg) to avoid
         # a duplicate-artifact-name collision across the matrix.
         if: matrix.arch == 'amd64'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-sbom
           path: |
@@ -392,7 +392,7 @@ jobs:
           sha256sum "$DEB_FILE" > "$DEB_FILE.sha256"
 
       - name: Upload .deb as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-deb-${{ matrix.arch }}
           path: |
@@ -635,7 +635,7 @@ jobs:
           echo "Size: $(du -h "$RPM_FILE" | cut -f1)"
 
       - name: Upload .rpm as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: |
@@ -855,7 +855,7 @@ jobs:
           echo "Size: $(du -h "$RPM_FILE" | cut -f1)"
 
       - name: Upload .rpm as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-rpm-${{ matrix.target }}
           path: |
@@ -964,7 +964,7 @@ jobs:
           echo "SHA256: $(cat "$PKG_FILE.sha256")"
 
       - name: Upload .pkg as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-macos-pkg
           path: |
@@ -1176,7 +1176,7 @@ jobs:
           Get-Content "$exe.sha256"
 
       - name: Upload MSI as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-windows-${{ matrix.arch }}-msi
           path: |
@@ -1184,7 +1184,7 @@ jobs:
             installer/dist/sysmanage-agent-*.msi.sha256
 
       - name: Upload bundle as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-windows-${{ matrix.arch }}-bundle
           path: |
@@ -1337,7 +1337,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Upload the runtime
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-python-${{ matrix.name }}-amd64
           # The choice always; the runtime only where it was built.
@@ -1476,7 +1476,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Upload the runtime
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
           path: |
@@ -1735,7 +1735,7 @@ jobs:
           tar -tf "$PKG_FILE" | head -20
 
       - name: Upload .pkg as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-${{ matrix.leg }}-pkg
           path: |
@@ -1869,7 +1869,7 @@ jobs:
           cat "$PKG_FILE.sha256"
 
       - name: Upload .tgz as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # netbsd10 keeps the artifact name the release job reads.
           name: ${{ matrix.leg == 'netbsd10' && 'sysmanage-agent-netbsd-tgz' || format('sysmanage-agent-{0}-tgz', matrix.leg) }}
@@ -2134,7 +2134,7 @@ jobs:
           cat "sysmanage-agent-${VERSION}-openbsd-port.tar.gz.sha256"
 
       - name: Upload tarball as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-openbsd-port
           path: |
@@ -2269,7 +2269,7 @@ jobs:
           ls -lh sysmanage-agent-"$VERSION".flatpak
 
       - name: Upload Flatpak as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-flatpak
           path: |
@@ -2359,7 +2359,7 @@ jobs:
           cat "${PKG_FILE}.sha256"
 
       - name: Upload OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-openbsd-${{ matrix.openbsd-version }}${{ matrix.arch != 'amd64' && format('-{0}', matrix.arch) || '' }}-pkg
           path: |
@@ -2538,7 +2538,7 @@ jobs:
           cat "${PKG_FILE}.sha256"
 
       - name: Upload Alpine ${{ matrix.alpine-version }} package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-alpine-${{ matrix.alpine-version }}-${{ matrix.arch }}-pkg
           path: |
@@ -3941,7 +3941,7 @@ jobs:
 
       - name: Keep the report
         if: always() && steps.fetch.outputs.prev != ''
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: behavior-diff
           path: ${{ runner.temp }}/mal/behavior-diff.md
@@ -4479,7 +4479,7 @@ jobs:
       # The tarball the check above read, for the source-tarball-check job.
       - name: Keep the published source tarball
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-source-launchpad-${{ matrix.release }}
           path: /tmp/sysmanage-agent_*+ppa1~${{ matrix.release }}1.tar.*
@@ -4695,7 +4695,7 @@ jobs:
       # commit before anything is published.
       - name: Keep the published source tarball
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-source-obs
           path: /tmp/sysmanage-agent-${{ steps.version.outputs.version }}.tar.gz
@@ -5091,7 +5091,7 @@ jobs:
       # commit before anything is published.
       - name: Keep the published source tarball
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-source-copr
           path: /tmp/sysmanage-agent-${{ steps.version.outputs.version }}.tar.gz
@@ -6277,7 +6277,7 @@ jobs:
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-freebsd-port
           path: |
@@ -6375,7 +6375,7 @@ jobs:
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-openbsd-port-submission
           path: |
@@ -6507,7 +6507,7 @@ jobs:
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-netbsd-pkgsrc
           path: |
