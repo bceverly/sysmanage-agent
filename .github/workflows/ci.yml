@@ -142,7 +142,7 @@ jobs:
     - name: Create Pull Request for coverage badge update
       if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && matrix.python-version == '3.12'
       id: coverage-pr
-      uses: peter-evans/create-pull-request@c0f553fe549906ede9cf27b5156039d195d2ece0 # v8
+      uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
       with:
         token: ${{ secrets.AUTO_MERGE_TOKEN }}
         # ``base: main`` is required because this step only runs on
