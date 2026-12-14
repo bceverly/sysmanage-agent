@@ -81,7 +81,7 @@ pytest>=9.0.3
 pytest-asyncio>=0.21.0
 pytest-cov>=4.0.0
 pytest-xdist>=3.0.0
-coverage>=7.0.0
+coverage>=7.18.0
 
 # --- Transitive security pins for DEV / CI tooling only (pip-audit, requests)
 #     -- NOT shipped with the agent runtime.  Pinned to their patched releases
