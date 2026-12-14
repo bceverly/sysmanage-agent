@@ -1249,7 +1249,7 @@ jobs:
 
       - name: Restore a cached runtime
         id: cache
-        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: bsd-runtime
           key: bsd-runtime-${{ matrix.name }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'requirements-prod.txt') }}
@@ -1388,7 +1388,7 @@ jobs:
 
       - name: Restore a cached runtime
         id: cache
-        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: bsd-runtime
           key: bsd-runtime-cross-r1-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'installer/bsd-lab/runtime-leg.sh', 'requirements-prod.txt') }}

@@ -348,7 +348,7 @@ jobs:
       # happened above.  The state (when each was first seen) is in the cache.
       - name: Restore the waiting state
         if: always()
-        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ${{ runner.temp }}/pinned-python-state
           key: pinned-python-state-${{ github.run_id }}-${{ github.run_attempt }}
