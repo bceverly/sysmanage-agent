@@ -10,7 +10,7 @@ PyYAML>=6.0.2
 # against the build host's Python, not the target's.
 aiohttp>=3.14.4
 cryptography>=50.0.0  # 49.0.0 and 50.0.0 fix six advisories open on 48.x (code scanning 2026-11-10).
-psutil>=5.9.0
+psutil>=7.2.2
 bcrypt>=4.0.0
 aiofiles>=24.1.0
 # defusedxml is used by package_collector_windows when parsing the
