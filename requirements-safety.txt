@@ -23,7 +23,7 @@ safety-schemas==0.0.16
 # through the real click, so typer's callback wrapper reads a click context
 # that was never pushed ("There is no active click context").  safety 3.8.1
 # caps typer itself; the explicit pin keeps that true if a release drops it.
-typer<0.26
+typer<0.30
 # nltk arrives through safety (never imported by our code); 3.10.4 fixes
 # CVE-2026-81726 (model-artifact APIs bypass the path sandbox) and carries
 # the CVE-2025-14009 downloader Zip Slip fix (3.9.3).
