@@ -13,6 +13,15 @@ updates:
       day: "monday"
       time: "09:00"
     open-pull-requests-limit: 10
+    # One PR for all version bumps and one for all security fixes,
+    # instead of one PR per package, each running the full CI (2026-12-14).
+    groups:
+      pip-updates:
+        applies-to: version-updates
+        patterns: ["*"]
+      pip-security:
+        applies-to: security-updates
+        patterns: ["*"]
     reviewers:
       - "bceverly"
     assignees:
@@ -49,6 +58,15 @@ updates:
       day: "monday"
       time: "09:00"
     open-pull-requests-limit: 5
+    # One PR for all version bumps and one for all security fixes,
+    # instead of one PR per package, each running the full CI (2026-12-14).
+    groups:
+      github-actions-updates:
+        applies-to: version-updates
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
     reviewers:
       - "bceverly"
     assignees:
