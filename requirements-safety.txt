@@ -18,7 +18,7 @@
 # sysmanage by scripts/sync_supply_chain_tooling.py (ROADMAP 28.31; CI used
 # to pin safety three different ways).
 safety==3.8.1
-safety-schemas==0.0.16
+safety-schemas==0.0.22
 # typer 0.26+ vendors its own ``_click`` while safety dispatches its CLI
 # through the real click, so typer's callback wrapper reads a click context
 # that was never pushed ("There is no active click context").  safety 3.8.1
