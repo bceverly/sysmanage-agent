@@ -8,7 +8,6 @@ Utility functions for the SysManage agent to reduce main.py complexity.
 
 import asyncio
 import logging
-import shutil
 import socket
 import uuid
 from datetime import datetime, timezone
@@ -20,7 +19,12 @@ from src.database.models import Priority, ScriptExecution
 from src.i18n import N_, _
 from src.sysmanage_agent.collection.package_collection import PackageCollector
 from src.sysmanage_agent.communication import send_on_change
-from src.sysmanage_agent.core import bsd_service_control, schedule_jitter
+from src.sysmanage_agent.core import (
+    bsd_service_control,
+    root_helper,
+    schedule_jitter,
+    service_manager,
+)
 
 # Re-export async utilities for backwards compatibility
 # pylint: disable=unused-import
@@ -49,7 +53,11 @@ from src.sysmanage_agent.core.auth_helper import (  # noqa: F401 - re-export
     AuthenticationHelper,
 )
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
-from src.sysmanage_agent.core.agent_privileges import escalate_service_cmd
+from src.sysmanage_agent.core.agent_privileges import (
+    escalate_service_cmd,
+    privilege_mode,
+    privilege_report,
+)
 from src.sysmanage_agent.core.inflight_reconcile import (  # noqa: F401 - re-export
     reconcile_inflight_journal,
 )
@@ -114,7 +122,7 @@ class UpdateChecker:
                 )  # Check every minute if it's time for update check
 
             except asyncio.CancelledError:
-                self.logger.debug("Update checker cancelled")
+                self.logger.debug("Update checker canceled")
                 raise
             except Exception as error:
                 self.logger.error(_("Update checker error: %s"), error)
@@ -214,7 +222,7 @@ class PackageCollectionScheduler:
                 )  # Check every 5 minutes if it's time for package collection
 
             except asyncio.CancelledError:
-                self.logger.debug("Package collection scheduler cancelled")
+                self.logger.debug("Package collection scheduler canceled")
                 raise
             except Exception as error:
                 self.logger.error(_("Package collection scheduler error: %s"), error)
@@ -264,8 +272,12 @@ class MessageProcessor:
         try:
             # The server asked: whatever this command reports goes out even if
             # unchanged (send-on-change, server Phase 22.1).
-            with send_on_change.forced():
-                result = await self._dispatch_command(command_type, parameters)
+            token = root_helper.set_current_message(message, self.agent)
+            try:
+                with send_on_change.forced():
+                    result = await self._dispatch_command(command_type, parameters)
+            finally:
+                root_helper.reset_current_message(token)
         except Exception as error:
             result = {"success": False, "error": str(error)}
 
@@ -318,17 +330,22 @@ class MessageProcessor:
         """
         from src.sysmanage_agent.core.capabilities import (  # noqa: PLC0415
             build_capability_report,
+            release_upgrade_section,
         )
         from src.sysmanage_agent.core.capability_probes import (  # noqa: PLC0415
             build_excluded_from_env,
             detect_suppressed,
             host_properties,
+            sandbox_kind,
         )
 
         try:
             handlers = self._get_command_handlers()
             suppressed = detect_suppressed(
-                handlers, build_excluded=build_excluded_from_env()
+                handlers,
+                build_excluded=build_excluded_from_env(),
+                privilege=privilege_mode(),
+                sandbox=sandbox_kind(),
             )
             # Reached through the agent, and defensively: this method is
             # called on doubles that carry only the handler map.  A missing
@@ -337,7 +354,12 @@ class MessageProcessor:
             # opted this host into osquery.
             agent = getattr(self, "agent", None)
             report = build_capability_report(
-                handlers, suppressed, getattr(agent, "config", None), host_properties()
+                handlers,
+                suppressed,
+                getattr(agent, "config", None),
+                host_properties(),
+                privilege_report(),
+                release_upgrade_section(),
             )
             return {"success": True, "result": report}
         except Exception as error:  # pylint: disable=broad-except
@@ -419,7 +441,6 @@ class MessageProcessor:
             "equip_backup": self.agent.equip_backup,
             "repair_package_manager": self.agent.repair_package_manager,
             "check_backup_storage": self.agent.check_backup_storage,
-            "list_nfs_peers": self.agent.list_nfs_peers,
             # 24.12: iCloud Photos to local, on the backup storage host.
             "cloud_backup_enable": self.agent.cloud_backup_enable,
             "cloud_backup_run": self.agent.cloud_backup_run,
@@ -770,6 +791,15 @@ class MessageProcessor:
                 self.logger.error(_(_SYSTEMCTL_NOT_FOUND))
                 return {"success": False, "error": _(_SYSTEMCTL_NOT_FOUND)}
 
+            if service_manager.is_windows_restart(action):
+                # sc.exe has no restart: stop, wait for STOPPED, start (G-11).
+                ok, error = await service_manager.windows_restart(
+                    cmd[0], service, run_command_async
+                )
+                if ok:
+                    return self._service_ok(action, service)
+                return self._service_failed(action, service, error)
+
             result = await run_command_async(escalate_service_cmd(cmd), timeout=30.0)
 
             if result.returncode == 0:
@@ -794,57 +824,10 @@ class MessageProcessor:
 
     @staticmethod
     def _build_service_control_cmd(action: str, service: str) -> Optional[list]:
-        """Pick the right service-manager invocation for this host.
-
-        Returns the argv list to pass to run_command_async, or None if no
-        supported manager is available.
-
-        Detection order: systemctl (most Linux), rc-service/rc-update (OpenRC),
-        launchctl (macOS), sc.exe (Windows). The first one found on PATH wins.
-        The BSDs never reach here: ``bsd_service_control`` handles them.
-        """
-        # systemctl handles all five actions natively
-        systemctl_path = shutil.which("systemctl")
-        if systemctl_path:
-            return [systemctl_path, action, service]
-
-        # OpenRC: enable/disable use rc-update; start/stop/restart use rc-service
-        rc_service = shutil.which("rc-service")
-        rc_update = shutil.which("rc-update")
-        if rc_service and rc_update:
-            if action in ("enable", "disable"):
-                # rc-update add <svc> default | rc-update del <svc> default
-                rc_action = "add" if action == "enable" else "del"
-                return [rc_update, rc_action, service, "default"]
-            return [rc_service, service, action]
-
-        # macOS launchctl. Service names on macOS are typically reverse-DNS
-        # (e.g. com.sysmanage.agent) and may need a domain prefix in newer
-        # macOS; this minimal form covers system daemons in /Library/LaunchDaemons.
-        launchctl_path = shutil.which("launchctl")
-        if launchctl_path:
-            mapping = {
-                "start": ["start", service],
-                "stop": ["stop", service],
-                "restart": ["kickstart", "-k", f"system/{service}"],
-                "enable": ["enable", f"system/{service}"],
-                "disable": ["disable", f"system/{service}"],
-            }
-            return [launchctl_path] + mapping[action]
-
-        # Windows sc.exe
-        sc_path = shutil.which("sc.exe") or shutil.which("sc")
-        if sc_path:
-            mapping = {
-                "start": ["start", service],
-                "stop": ["stop", service],
-                "restart": ["stop", service],  # caller should issue stop+start
-                "enable": ["config", service, "start=", "auto"],
-                "disable": ["config", service, "start=", "disabled"],
-            }
-            return [sc_path] + mapping[action]
-
-        return None
+        """The service-manager argv for this host (``service_manager``):
+        systemctl, OpenRC, launchctl or sc.exe, whichever is on PATH first;
+        None when there is none.  The BSDs never reach here."""
+        return service_manager.build_control_cmd(action, service)
 
     async def _bsd_service_control_action(
         self, system: str, action: str, service: str
@@ -860,7 +843,7 @@ class MessageProcessor:
             if ok:
                 return self._service_ok(action, service)
             return self._service_failed(action, service, error)
-        result = await run_command_async(cmd, timeout=60.0)
+        result = await run_command_async(escalate_service_cmd(cmd), timeout=60.0)
         output = f"{result.stdout}\n{result.stderr}"
         if result.returncode == 0 or bsd_service_control.already_in_state(
             action, output
@@ -928,41 +911,23 @@ class MessageProcessor:
             return {"success": False, "error": str(error)}
 
     async def _detect_single_service_status(self, service: str) -> Dict[str, Any]:
-        """Detect the status of a single systemd service using async subprocess.
-
-        Args:
-            service: The service name to check
+        """The status of one service with this host's service manager:
+        systemd, OpenRC, launchd, Windows SCM or the BSDs' rc.d / rcctl
+        (``service_manager.service_status``; G-12).
 
         Returns:
-            Dict with success, status, and active fields
+            Dict with success, status (in systemd's words) and active fields
         """
         try:
             self.logger.info("Checking status for service: %s", service)
-
-            systemctl_path = shutil.which("systemctl")
-            if not systemctl_path:
-                self.logger.error(_(_SYSTEMCTL_NOT_FOUND))
-                return {
-                    "success": False,
-                    "status": "unknown",
-                    "error": _(_SYSTEMCTL_NOT_FOUND),
-                }
-
-            cmd = [systemctl_path, "is-active", service]
-            result = await run_command_async(cmd, timeout=10.0)
-
-            # systemctl is-active returns:
-            # - 0 if active
-            # - 3 if inactive/stopped
-            # - other codes for failed, unknown, etc.
-            status = result.stdout.strip()  # active, inactive, failed, unknown, etc.
-
-            self.logger.info("Service %s status: %s", service, status)
-            return {
-                "success": True,
-                "status": status,
-                "active": status == "active",
-            }
+            result = await service_manager.service_status(service, run_command_async)
+            if result.get("success"):
+                self.logger.info("Service %s status: %s", service, result["status"])
+            else:
+                self.logger.error(
+                    _("Service status error for %s: %s"), service, result.get("error")
+                )
+            return result
 
         except asyncio.TimeoutError:
             error_msg = _("Service status check timed out after 10 seconds")

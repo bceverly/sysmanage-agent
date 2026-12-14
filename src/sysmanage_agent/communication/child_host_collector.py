@@ -249,7 +249,7 @@ class ChildHostCollector:
                     await self.send_child_hosts_update()
                     self.logger.debug("AGENT_DEBUG: Child host heartbeat completed")
                 except asyncio.CancelledError:
-                    self.logger.debug("Child host heartbeat cancelled")
+                    self.logger.debug("Child host heartbeat canceled")
                     raise
                 except Exception as error:
                     self.logger.error(_("Child host heartbeat error: %s"), error)

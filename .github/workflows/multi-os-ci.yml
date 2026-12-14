@@ -2,16 +2,16 @@ name: Multi-OS CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main ]
 
-# Per-PR / per-push correctness coverage across the three OSes the
-# agent ships to from GitHub-hosted runners (Linux, macOS, Windows).
-# Pinned to a single Python version (3.12) so the matrix axis here
-# is OS rather than Python -- the exhaustive Python-version matrix
-# (3.9-3.14) lives in ``ci.yml`` and only fires on release tag pushes
-# so we're not paying for a 3 × 6 = 18-cell matrix on every commit.
+# Per-PR / per-push correctness coverage on the non-Linux OSes the agent
+# ships to from GitHub-hosted runners (macOS, Windows).  Pinned to a single
+# Python version (3.12) so the matrix axis here is OS rather than Python.
+# Linux is ci.yml's job: its 3.11-3.14 matrix runs on the same push and PR
+# events, so the ubuntu-latest leg that repeated it (and the SonarCloud scan
+# that read its coverage) moved there (ROADMAP 28.31 fix wave 2).
 #
 # BSD coverage (FreeBSD / OpenBSD / NetBSD) is handled separately
 # -- GitHub-hosted runners don't natively support BSDs, and the
@@ -46,10 +46,12 @@ jobs:
       # the second one being a "cancelled" result.
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, macos-latest, windows-latest ]
+        os: [ macos-latest, windows-latest ]
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
     - name: Set up Python 3.12
       uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -77,8 +79,8 @@ jobs:
 
     - name: Run backend tests
       # Mirrors the test invocation in ``ci.yml`` so the per-OS
-      # coverage here exercises exactly the same suite the per-
-      # Python-version matrix exercises on tag push.
+      # coverage here exercises exactly the same suite as its
+      # per-Python-version matrix.
       run: |
         python -m pytest tests/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-report=xml --cov-report=term-missing
 
@@ -89,56 +91,3 @@ jobs:
         files: ./coverage.xml
         flags: backend-${{ matrix.os }}
         name: backend-coverage-${{ matrix.os }}
-
-    # The SonarCloud job below scans this coverage instead of running the
-    # suite again (2026-12-10).
-    - name: Keep the coverage for SonarCloud
-      if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-      with:
-        name: sonar-coverage
-        path: coverage.xml
-        retention-days: 1
-
-  # SonarCloud analysis of main (it was sonarcloud.yml until 2026-12-10),
-  # from the Linux leg's coverage above: the old workflow re-ran the whole
-  # suite on every push to main just to produce the same report.  Only on
-  # main, with sonar.branch.name=main forced: an analysis from a tag checkout
-  # used to be filed under a throwaway refs/tags/... branch.
-  sonarcloud:
-    name: SonarCloud Code Analysis
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: [test-backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-      with:
-        fetch-depth: 0  # full history for accurate SCM blame / new-code detection
-
-    - name: Fetch the coverage
-      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-      with:
-        name: sonar-coverage
-        path: .
-
-    - name: Cache SonarCloud packages
-      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
-      with:
-        path: ~/.sonar/cache
-        key: ${{ runner.os }}-sonar
-        restore-keys: ${{ runner.os }}-sonar
-
-    - name: SonarCloud Scan
-      # SHA-pinned to a verified release; semgrep misreads the 40-char SHA as a
-      # SonarQube API key.  Real auth is SONAR_TOKEN from GitHub Secrets.
-      # nosemgrep: generic.secrets.security.detected-sonarqube-docs-api-key.detected-sonarqube-docs-api-key
-      uses: SonarSource/sonarqube-scan-action@dcc5211de53084482f1c6779dda263459f5274f6 # master-2026-02-22
-      with:
-        args: >
-          -Dsonar.branch.name=main
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

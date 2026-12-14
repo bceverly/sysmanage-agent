@@ -187,10 +187,14 @@ def test_kmsg_reader_reads_from_the_end(tmp_path):
 
 
 def test_source_for():
-    assert he.source_for("Linux")[0] == "kernel"
+    assert he.source_for("Linux", root=True)[0] == "kernel"
+    assert he.source_for("Linux", root=False)[0] == "journal"
     assert he.source_for("FreeBSD")[0] == "devd"
     assert he.source_for("Windows")[0] == "eventlog"
-    assert he.source_for("Darwin") is None
+    assert he.source_for("Darwin")[0] == "log"
+    assert he.source_for("OpenBSD")[0] == "syslog"
+    assert he.source_for("NetBSD")[0] == "syslog"
+    assert he.source_for("Plan9") is None
 
 
 # --- the loop --------------------------------------------------------------------

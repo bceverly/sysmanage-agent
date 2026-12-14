@@ -162,7 +162,7 @@ def parse_secedit(text: str) -> Dict[str, Any]:
     found: Dict[str, Any] = {}
     in_section = False
     for raw in text.splitlines():
-        line = raw.strip().lstrip("﻿")
+        line = raw.strip().lstrip("\ufeff")
         if line.startswith("["):
             in_section = line.lower() == "[system access]"
             continue
@@ -211,7 +211,7 @@ def win_security_policy() -> Section:
 def parse_auditpol(text: str) -> Dict[str, str]:
     """``auditpol /r`` CSV: subcategory (lower-case) -> inclusion setting."""
     found: Dict[str, str] = {}
-    for row in csv.DictReader(io.StringIO(text.lstrip("﻿"))):
+    for row in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))):
         name = (row.get("Subcategory") or "").strip()
         if name:
             found[name.lower()] = (row.get("Inclusion Setting") or "").strip()

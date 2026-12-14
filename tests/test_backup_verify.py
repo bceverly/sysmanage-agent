@@ -29,6 +29,26 @@ from tests.test_backup_key_files import (  # noqa: F401  # pylint: disable=unuse
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Unix-only feature")
 
+# keyed_ops' restate, reaching the repository through restate-proxy (the only
+# way since 28.10).
+PROXY_KEYED = dict(
+    KEYED,
+    remote_repository=True,
+    remote_capture=True,
+    job_keys=sorted(set(KEYED["job_keys"]) | {
+        "repository_token_file", "repository_ca_file", "repository_pin_sha256"
+    }),
+)  # fmt: skip
+
+
+@pytest.fixture
+def proxy_keyed(keyed_ops, monkeypatch):
+    monkeypatch.setattr(
+        BackupOperations, "_features", staticmethod(lambda: PROXY_KEYED)
+    )
+    return keyed_ops
+
+
 KW = {"repository": "/mnt/backups/t14-1", "state_dir": "/var/lib/sysmanage-agent",
       "group": "sysmanage-agent"}  # fmt: skip
 
@@ -52,10 +72,10 @@ def test_the_host_offers_verify_only_where_check_runs_as_a_job():
 
 @pytest.mark.asyncio
 async def test_an_encrypted_verification_gets_every_key_for_that_run(
-    keyed_ops, monkeypatch
+    proxy_keyed, monkeypatch
 ):
-    ops = keyed_ops
-    can_check = dict(KEYED, job_commands=KEYED["job_commands"] + ["check"])
+    ops = proxy_keyed
+    can_check = dict(PROXY_KEYED, job_commands=KEYED["job_commands"] + ["check"])
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: can_check))
     await ops.backup_configure(_host_policy())
     answer = await ops.backup_run(
@@ -70,8 +90,8 @@ async def test_an_encrypted_verification_gets_every_key_for_that_run(
 
 
 @pytest.mark.asyncio
-async def test_a_restate_without_a_check_job_is_refused_clearly(keyed_ops):
-    ops = keyed_ops  # KEYED lists no "check" job command
+async def test_a_restate_without_a_check_job_is_refused_clearly(proxy_keyed):
+    ops = proxy_keyed  # KEYED lists no "check" job command
     await ops.backup_configure(_host_policy())
     answer = await ops.backup_run({"run_id": RID, "policy_id": PID, "action": "verify"})
     assert answer["reason"] == "tool_outdated"

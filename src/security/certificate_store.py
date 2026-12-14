@@ -7,7 +7,7 @@ Certificate storage for agent mutual TLS and server pinning (ROADMAP 25.10).
 
 Holds, in one directory:
 
-* ``client.key`` -- the host's EC P-256 private key.  Generated on this host
+* ``client.key`` -- the host's EC P-384 private key.  Generated on this host
   and never sent anywhere; created 0600 (the mode is set when the file is
   created, not afterwards, so there is no moment it is readable by others).
 * ``client.crt`` -- the certificate the server issued for that key (0644).

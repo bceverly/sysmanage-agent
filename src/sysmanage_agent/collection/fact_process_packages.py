@@ -49,6 +49,7 @@ _BSD_PKG_DB = "/var/db/pkg"
 # Where an OpenBSD / NetBSD package's +CONTENTS paths are rooted until a
 # ``@cwd`` line says otherwise.
 _BSD_DEFAULT_PREFIX = {"openbsd": "/usr/local", "netbsd": "/usr/pkg"}
+_APK_DB = "/lib/apk/db/installed"
 _BREW_CELLARS = ("/opt/homebrew/Cellar/", "/usr/local/Cellar/")
 _TIMEOUT = 10
 
@@ -104,6 +105,12 @@ def resolve_owners(paths: Iterable[str]) -> Tuple[Dict[str, Owner], Optional[str
         rest = paths - set(snaps)
         if os.path.isdir(_DPKG_INFO):
             return {**_dpkg_owners(rest), **snaps}, "dpkg"
+        # Alpine and Arch (28.16 C22): before rpm, which an Arch host may
+        # carry as a tool without any rpm database.
+        if os.path.isfile(_APK_DB):
+            return {**_apk_owners(rest), **snaps}, "apk"
+        if shutil.which("pacman"):
+            return {**_pacman_owners(rest), **snaps}, "pacman"
         if shutil.which("rpm"):
             return {**_rpm_owners(rest), **snaps}, "rpm"
         return (snaps, "snap") if snaps else ({}, None)
@@ -189,6 +196,56 @@ def _run(cmd: List[str]) -> Optional[str]:
         logger.debug("%s failed: %s", cmd[0], exc)
         return None
     return result.stdout if result.returncode == 0 else None
+
+
+def _apk_owners(paths: set, db: str = _APK_DB) -> Dict[str, Owner]:
+    """Alpine's installed database: ``P:`` package, ``V:`` version, ``F:``
+    a directory, ``R:`` a file in it (paths without the leading slash)."""
+    owners: Dict[str, Owner] = {}
+    package = version = folder = None
+    try:
+        with open(db, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                key, value = line[:2], line[2:].rstrip("\n")
+                if key == "P:":
+                    package, version, folder = value, None, None
+                elif key == "V:":
+                    version = value
+                elif key == "F:":
+                    folder = value
+                elif key == "R:" and package:
+                    path = "/" + posixpath.join(folder or "", value)
+                    if path in paths and path not in owners:
+                        owners[path] = (package, version, "apk")
+    except OSError:
+        pass
+    return owners
+
+
+def _pacman_owners(paths: set) -> Dict[str, Owner]:
+    """``pacman -Qo`` for every path at once ("<path> is owned by <pkg>
+    <version>"); pacman reads its local database unprivileged."""
+    owners: Dict[str, Owner] = {}
+    # pacman exits 1 when any path is unowned: read what it printed anyway.
+    out = _run_any(["pacman", "-Qo", *sorted(paths)]) if paths else None
+    for line in (out or "").splitlines():
+        path, marker, rest = line.partition(" is owned by ")
+        words = rest.split()
+        if marker and len(words) >= 2 and path in paths:
+            owners[path] = (words[0], words[1], "pacman")
+    return owners
+
+
+def _run_any(cmd: List[str]) -> Optional[str]:
+    """stdout whatever the exit status (None when the tool cannot run)."""
+    try:
+        result = subprocess.run(  # nosec B603
+            cmd, capture_output=True, text=True, timeout=_TIMEOUT, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.debug("%s failed: %s", cmd[0], exc)
+        return None
+    return result.stdout
 
 
 def _rpm_owners(paths: set) -> Dict[str, Owner]:

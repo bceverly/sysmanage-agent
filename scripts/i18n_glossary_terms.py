@@ -63,12 +63,14 @@ TERMS: Dict[str, Dict[str, Dict[str, object]]] = {
             # NOT "anfitrión"/"anfitrião": Spanish and Portuguese genuinely
             # use them for a host SYSTEM (sistema anfitrión). Only the guest
             # words are the inversion.
-            "es": ["invitado", "hospedero", "hospederos"],  # lodgers
+            # "hospedador"/"hospedeiro": machine output for the column label,
+            # not what Spanish/Portuguese IT says (canonical "host").
+            "es": ["invitado", "hospedero", "hospederos", "hospedador", "hospedadores"],
             "it": ["ospite"],
             # NOT "servidor": pt values rendering host as server were measured
             # (2026-10-11), but most host sentences also say "server", so the
             # word has an innocent reading and is fixed by hand instead.
-            "pt": ["convidado"],
+            "pt": ["convidado", "hospedeiro", "hospedeiros"],
             # The VERB "to host"; measured as the plural noun 2026-10-11.
             "nl": ["gast", "gasten", "hosten"],
         },

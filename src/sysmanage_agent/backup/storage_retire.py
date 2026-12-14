@@ -14,7 +14,7 @@ itself for that policy, so a server can never point it at anything else:
 
 * **forget** (the host moved to another storage host): the repository must
   be the one the policy is configured with here.  Its job files, rules
-  file, key file, export and proxy grants go with it, and the agent forgets
+  file, key file and proxy grants go with it, and the agent forgets
   the policy.
 * **keep** (the host moved to another target on this same storage host):
   the repository must be one the policy was configured with here before
@@ -209,10 +209,6 @@ def forget_files(policy_id: str, entry: Dict[str, Any]) -> List[str]:
     paths = [contract.job_path(policy_id, action) for action in sorted(actions)]
     paths += [job_builder.rules_path(policy_id), contract.key_path(policy_id)]
     return paths
-
-
-def export_file(policy_id: str) -> str:
-    return storage_prepare.exports_file(policy_id)
 
 
 def grants_for(

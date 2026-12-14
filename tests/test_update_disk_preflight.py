@@ -95,15 +95,38 @@ async def test_a_refused_batch_never_reaches_the_package_manager():
     with patch(
         "src.sysmanage_agent.operations.update_operations.UpdateDetector",
         return_value=detector,
-    ), patch.object(preflight, "shortage", return_value="Not enough disk space"):
+    ), patch.object(
+        preflight,
+        "shortfall",
+        return_value={"mount": "/", "free": 280 * MIB, "need": 512 * MIB},
+    ):
         await ops._apply_updates_background(
             ["systemd"], None,
             [{"package_name": "systemd", "package_manager": "apt"}],
         )  # fmt: skip
     detector.apply_updates.assert_not_called()
     sent = agent.create_message.call_args.args[1]
-    assert sent["failed_packages"][0]["error"] == "Not enough disk space"
+    failed = sent["failed_packages"][0]
+    assert failed["error"].startswith("Not enough disk space: / has 280 MB free")
+    # The server keeps these on the host and shows why updates are refused.
+    assert failed["reason"] == "disk_space"
+    assert (failed["disk_mount"], failed["disk_free"], failed["disk_need"]) == (
+        "/",
+        280 * MIB,
+        512 * MIB,
+    )
     assert sent["updated_packages"] == []
+
+
+def test_the_shortfall_names_the_filesystem_and_this_agents_floor(monkeypatch):
+    monkeypatch.setattr(preflight.os.path, "isdir", lambda p: p == "/")
+    usage, device = _disks({"/": 100 * MIB}, {"/": 1})
+    assert preflight.shortfall([SYSTEMD], usage=usage, device_of=device) == {
+        "mount": "/",
+        "free": 100 * MIB,
+        "need": preflight.MIN_FREE,
+    }
+    assert preflight.shortfall([], usage=usage, device_of=device) is None
 
 
 def test_a_small_bsd_root_holding_no_packages_is_enough(monkeypatch):

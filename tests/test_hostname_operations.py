@@ -528,43 +528,33 @@ class TestHostnameOperations:
                 assert "Failed to set runtime hostname" in result["error"]
 
     @pytest.mark.asyncio
-    async def test_change_freebsd_hostname_fallback_to_sed(self):
-        """Test FreeBSD hostname change falls back to sed when sysrc fails."""
+    async def test_change_freebsd_hostname_never_falls_back_to_sed(self):
+        """A failed sysrc is reported: there is no sed fallback (sudoers
+        grants no sed, server ROADMAP 28.24)."""
         hostname_success = AsyncProcessResult(returncode=0, stdout="", stderr="")
-        sysrc_fail = AsyncProcessResult(
-            returncode=1, stdout="", stderr="sysrc: command not found"
-        )
-        sed_success = AsyncProcessResult(returncode=0, stdout="", stderr="")
+        sysrc_fail = AsyncProcessResult(returncode=1, stdout="", stderr="sysrc: denied")
+        calls = []
 
-        call_count = 0
-
-        async def mock_run_command(*_args, **_kwargs):
-            nonlocal call_count
-            call_count += 1
-            if call_count == 1:  # hostname command
-                return hostname_success
-            if call_count == 2:  # sysrc fails
-                return sysrc_fail
-            # sed succeeds
-            return sed_success
+        async def mock_run_command(argv, **_kwargs):
+            calls.append(list(argv))
+            return hostname_success if len(calls) == 1 else sysrc_fail
 
         with patch("platform.system", return_value="FreeBSD"):
             with patch(
                 "src.sysmanage_agent.operations.hostname_operations.run_command_async",
                 side_effect=mock_run_command,
             ):
-                with patch.object(
-                    self.hostname_ops, "_send_hostname_update", new_callable=AsyncMock
-                ):
-                    parameters = {"new_hostname": "new-freebsd-host"}
-                    result = await self.hostname_ops.change_hostname(parameters)
+                result = await self.hostname_ops.change_hostname(
+                    {"new_hostname": "new-freebsd-host"}
+                )
 
-                    assert result["success"] is True
-                    assert "new-freebsd-host" in result["result"]
+        assert result["success"] is False
+        assert "sysrc: denied" in result["error"]
+        assert len(calls) == 2 and not any("sed" in argv for argv in calls)
 
     @pytest.mark.asyncio
-    async def test_change_freebsd_hostname_sed_failure(self):
-        """Test FreeBSD hostname change fails when both sysrc and sed fail."""
+    async def test_change_freebsd_hostname_sysrc_failure(self):
+        """Test FreeBSD hostname change fails when sysrc fails."""
         hostname_success = AsyncProcessResult(returncode=0, stdout="", stderr="")
         sysrc_fail = AsyncProcessResult(
             returncode=1, stdout="", stderr="sysrc: command not found"

@@ -7,7 +7,12 @@
 import asyncio
 from unittest.mock import patch
 
+import pytest
+
 from src.sysmanage_agent.operations import package_cleanup as pc
+
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
 
 AUTOREMOVE = """NOTE: This is only a simulation!
 Purg linux-image-6.8.0-139-generic [6.8.0-139.139]
@@ -145,7 +150,15 @@ def test_apply_removes_exactly_the_approved_list():
     real = [argv for argv in fake.ran if argv[0] == "sudo"]
     # the protected 139 was approved by mistake and is still not removed
     assert real == [
-        ["sudo", "apt-get", "remove", "--purge", "-y", "linux-image-6.8.0-94-generic"]
+        [
+            "sudo",
+            "-n",
+            "apt-get",
+            "remove",
+            "--purge",
+            "-y",
+            "linux-image-6.8.0-94-generic",
+        ]
     ]
 
 

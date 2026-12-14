@@ -7,15 +7,14 @@ BSD hardware collector for SysManage Agent.
 Handles BSD-specific (OpenBSD, FreeBSD, NetBSD) hardware information gathering.
 """
 
-import glob
 import logging
-import os
 import platform
 import re
 import subprocess  # nosec B404
 from typing import Any, Dict, List, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.collection import bsd_disks
 from .hardware_collector_base import HardwareCollectorBase
 
 logger = logging.getLogger(__name__)
@@ -179,10 +178,15 @@ class HardwareCollectorBSD(HardwareCollectorBase):
         return memory_info
 
     def _parse_df_storage_devices(self) -> List[Dict[str, Any]]:
-        """Parse mounted filesystem information from df -h output."""
+        """Parse mounted filesystem information from ``df -k`` output."""
         storage_devices = []
+        if not hasattr(self, "_mounted_names"):
+            self._mounted_names = set()
+        # -k: exact sizes.  -h rounded to two digits ("1.0G" for 1.04 GB),
+        # so the server's percent and the host metric's disagreed and the
+        # host's fullest mount was cleared (ROADMAP 28.16).
         result = subprocess.run(
-            ["df", "-h"],
+            ["df", "-k"],
             capture_output=True,
             text=True,
             timeout=30,
@@ -194,6 +198,9 @@ class HardwareCollectorBSD(HardwareCollectorBase):
         lines = result.stdout.strip().split("\n")[1:]  # Skip header
         for line in lines:
             parts = line.split()
+            if parts:
+                # Mounted, even where skipped below (/tmp): not "unmounted".
+                self._mounted_names.add(parts[0])
             if len(parts) >= 6:
                 device_info = self._process_df_line(parts)
                 if device_info is not None:
@@ -210,15 +217,15 @@ class HardwareCollectorBSD(HardwareCollectorBase):
             return None
 
         is_physical = self._is_physical_volume_bsd(device_name, mount_point)
-        capacity_bytes = self._parse_size_to_bytes(parts[1])
-        used_bytes = self._parse_size_to_bytes(parts[2])
-        available_bytes = self._parse_size_to_bytes(parts[3])
+        capacity_bytes = self._df_bytes(parts[1])
+        used_bytes = self._df_bytes(parts[2])
+        available_bytes = self._df_bytes(parts[3])
 
         return {
             "name": device_name,
-            "size": parts[1],
-            "used": parts[2],
-            "available": parts[3],
+            "size": self._df_human(parts[1], capacity_bytes),
+            "used": self._df_human(parts[2], used_bytes),
+            "available": self._df_human(parts[3], available_bytes),
             "mount_point": mount_point,
             "type": "unknown",
             "is_physical": is_physical,
@@ -228,6 +235,18 @@ class HardwareCollectorBSD(HardwareCollectorBase):
             "available_bytes": available_bytes,
             "file_system": "unknown",
         }
+
+    def _df_bytes(self, value: str) -> int:
+        """Bytes from a ``df -k`` field (KB; negative when root's reserve is
+        in use) or, from an older caller, a human size."""
+        if re.fullmatch(r"-?\d+", value or ""):
+            return max(0, int(value)) * 1024
+        return self._parse_size_to_bytes(value)
+
+    def _df_human(self, value: str, size_bytes: int) -> str:
+        if re.fullmatch(r"-?\d+", value or ""):
+            return self._bytes_to_human_readable(size_bytes)
+        return value
 
     def _collect_mount_filesystem_types(
         self, storage_devices: List[Dict[str, Any]]
@@ -252,6 +271,11 @@ class HardwareCollectorBSD(HardwareCollectorBase):
                 type_idx = parts.index("type") + 1
                 if type_idx < len(parts):
                     device_types[device] = parts[type_idx]
+                continue
+            # FreeBSD: "/dev/ada0p2 on / (ufs, local, soft-updates)"
+            match = re.match(r"^(\S+) on .+? \((\w+)[,)]", line)
+            if match:
+                device_types[match.group(1)] = match.group(2)
 
         for device in storage_devices:
             if device["name"] in device_types:
@@ -262,6 +286,7 @@ class HardwareCollectorBSD(HardwareCollectorBase):
         """Get storage information on OpenBSD/FreeBSD using df and mount."""
 
         storage_devices = []
+        self._mounted_names = set()
         try:
             storage_devices = self._parse_df_storage_devices()
             self._collect_mount_filesystem_types(storage_devices)
@@ -344,100 +369,47 @@ class HardwareCollectorBSD(HardwareCollectorBase):
         return device_name.startswith("/dev/")
 
     def _add_physical_bsd_devices(self, storage_devices: List[Dict[str, Any]]) -> None:
-        """Add physical storage devices that may not appear in df output."""
+        """The host's real disks and their partitions (``bsd_disks``), the
+        ones ``df`` did not already list.  Was a glob of /dev that took every
+        OpenBSD/NetBSD partition node for a zero-size disk and missed
+        FreeBSD's ``nda`` NVMe disks (ROADMAP 28.16 C2/C3)."""
+        existing = {device.get("name") for device in storage_devices}
+        existing |= getattr(self, "_mounted_names", set())
+        disks, partitions = bsd_disks.disks_and_partitions(platform.system())
+        for name, size in disks.items():
+            path = f"/dev/{name}"
+            if path not in existing:
+                storage_devices.append(self._unmounted_device(path, size, "raw"))
+                existing.add(path)
+        for part in partitions:
+            path = f"/dev/{part['name']}"
+            if path not in existing:
+                device = self._unmounted_device(path, part["bytes"], part["type"])
+                device.update(is_physical=False, device_type="logical",
+                              parent=f"/dev/{part['parent']}")  # fmt: skip
+                storage_devices.append(device)
+                existing.add(path)
 
-        # Track devices we already have to avoid duplicates
-        existing_devices = {device["name"] for device in storage_devices}
-
-        # Physical device patterns to search for
-        device_patterns = [
-            "/dev/ada*",  # FreeBSD SATA drives
-            "/dev/da*",  # FreeBSD SCSI/USB drives
-            "/dev/nvd*",  # NVMe drives
-            "/dev/sd*",  # OpenBSD/some FreeBSD SCSI drives
-            "/dev/wd*",  # OpenBSD IDE/SATA drives
-        ]
-
-        for pattern in device_patterns:
-            for device_path in glob.glob(pattern):
-                self._process_physical_device(
-                    device_path, storage_devices, existing_devices
-                )
-
-    def _process_physical_device(
-        self,
-        device_path: str,
-        storage_devices: List[Dict[str, Any]],
-        existing_devices: set,
-    ) -> None:
-        """Process a single physical device and add it to storage_devices if valid."""
-        # Skip partition devices (e.g., ada0p1, ada0s1), focus on whole disks
-        base_device = device_path
-        if any(c in os.path.basename(device_path) for c in ["p", "s"]):
-            # This looks like a partition, get the base device
-            match = re.match(r"(/dev/[a-z]+\d+)", device_path)
-            if match:
-                base_device = match.group(1)
-            else:
-                return  # Skip if we can't determine base device
-
-        # Skip if we already have this device
-        if base_device in existing_devices:
-            return
-
-        try:
-            # Get device size using diskinfo if available
-            size_bytes = 0
-            size_human = "Unknown"
-
-            try:
-                # Use full path to diskinfo for security
-                diskinfo_path = "/usr/sbin/diskinfo"
-                if os.path.exists(diskinfo_path):
-                    result = subprocess.run(  # nosec B603
-                        [diskinfo_path, base_device],
-                        capture_output=True,
-                        text=True,
-                        timeout=10,
-                        check=False,
-                    )
-                    if result.returncode == 0:
-                        # diskinfo output format: device_name size_bytes sector_size ...
-                        parts = result.stdout.strip().split("\t")
-                        if len(parts) >= 2:
-                            size_bytes = int(parts[1])
-                            # Convert to human readable
-                            size_human = self._bytes_to_human_readable(size_bytes)
-            except (subprocess.TimeoutExpired, ValueError, FileNotFoundError):
-                # diskinfo not available or failed, try stat
-                try:
-                    stat_result = os.stat(base_device)
-                    size_bytes = stat_result.st_size
-                    size_human = self._bytes_to_human_readable(size_bytes)
-                except (OSError, AttributeError):
-                    pass
-
-            # Add the physical device
-            device_info = {
-                "name": base_device,
-                "size": size_human,
-                "used": "N/A",  # Not applicable for raw devices
-                "available": "N/A",  # Not applicable for raw devices
-                "mount_point": "",  # Raw devices are not mounted
-                "type": "block",
-                "is_physical": True,
-                "device_type": "physical",
-                "capacity_bytes": size_bytes,
-                "used_bytes": 0,  # Not applicable for raw devices
-                "available_bytes": size_bytes,  # Whole device is "available"
-                "file_system": "raw",  # Raw block device
-            }
-            storage_devices.append(device_info)
-            existing_devices.add(base_device)
-
-        except Exception as error:
-            # Skip devices we can't access, log for debugging
-            logger.debug("Skipping device %s: %s", base_device, error)
+    def _unmounted_device(
+        self, path: str, size_bytes: int, file_system: str
+    ) -> Dict[str, Any]:
+        """A disk or partition no filesystem of the host has mounted."""
+        return {
+            "name": path,
+            "size": (
+                self._bytes_to_human_readable(size_bytes) if size_bytes else "Unknown"
+            ),
+            "used": "N/A",
+            "available": "N/A",
+            "mount_point": "",
+            "type": "block",
+            "is_physical": True,
+            "device_type": "physical",
+            "capacity_bytes": size_bytes,
+            "used_bytes": 0,
+            "available_bytes": size_bytes,
+            "file_system": file_system,
+        }
 
     def _detect_interface_header(
         self, line: str, original_line: str

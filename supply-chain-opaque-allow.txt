@@ -1,0 +1,20 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Opaque-content allowlist, read by scripts/check_opaque_content.py
+# (make lint-opaque-content).  Content a reviewer cannot read by eye is
+# refused unless a line here names it and says WHY it is safe.
+#
+# Format: <glob> <kind>[,<kind>...] <reason, including where it comes from>
+# Kinds: binary disguised minified base64 entropy (or * for all).
+# Globs match repo-relative paths; ** crosses directories, * does not.
+# Keep entries narrow: a glob for a whole directory hides the next blob too.
+# Every entry below was reviewed by opening the file on 2026-12-14.
+
+installer/ubuntu-snap-strict/snap/gui/banner.png binary Snap Store banner (PNG)
+installer/windows/sysmanage-agent.ico binary Windows installer icon (ICO of PNGs)
+tests/fixtures/hardware_health/windows_event_kernel_general.xml minified captured Windows event-log XML (one line, as Windows emits it) for the hardware-health parser tests
+tests/fixtures/hardware_health/windows_hw.json minified captured single-line PowerShell ConvertTo-Json output for the hardware-health tests
+tests/fixtures/hardware_health/windows_hw_whea.json minified captured single-line PowerShell ConvertTo-Json output (WHEA errors) for the hardware-health tests
+tests/test_certificate_collection.py entropy public CA certificates (DigiCert) as parser fixtures

@@ -249,7 +249,7 @@ def test_repins_are_rate_limited():
 def test_correct_statement_verifies_rsa_and_ec(pki):
     observed = "a" * 64
     assert verify_statement(identity_document(pki, [observed]), pki.sha256, observed)
-    ec_key = ec.generate_private_key(ec.SECP256R1())
+    ec_key = ec.generate_private_key(ec.SECP384R1())
     ident, ident_key = pki.issue("sysmanage-server", key=ec_key)
     doc = identity_document(
         pki, [observed], identity_cert=ident, identity_key=ident_key
@@ -258,7 +258,7 @@ def test_correct_statement_verifies_rsa_and_ec(pki):
 
 
 def test_statement_signed_by_another_key_is_rejected(pki):
-    other = ec.generate_private_key(ec.SECP256R1())
+    other = ec.generate_private_key(ec.SECP384R1())
     doc = identity_document(pki, ["a" * 64], sign_with=other)
     with pytest.raises(IdentityError, match="not signed"):
         verify_statement(doc, pki.sha256, "a" * 64)

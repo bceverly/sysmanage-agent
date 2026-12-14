@@ -11,6 +11,8 @@ This module contains parsing logic for different BSD firewall systems.
 import subprocess  # nosec B404
 from typing import List, Optional
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+
 # Constants for rule parsing
 _TO_ANY_PATTERN = " to any "
 
@@ -188,7 +190,7 @@ class BsdFirewallParsers:
 
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["pfctl", "-s", "rules"],
+                elevate(["pfctl", "-s", "rules"]),
                 capture_output=True,
                 text=True,
                 timeout=5,

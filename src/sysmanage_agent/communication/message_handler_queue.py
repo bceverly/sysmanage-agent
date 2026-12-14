@@ -36,12 +36,10 @@ _RECOVERED_SINCE_START = threading.Event()
 # held a clock resync until the server gave up on it.  These are queued
 # URGENT and run by the express lane as well; only add a command that is
 # quick and safe to run concurrently with any other.
-# list_nfs_peers (25.8) answers while a host holds its connection open.
 EXPRESS_COMMANDS = frozenset(
     {
         "resync_clock",
         "check_backup_storage",
-        "list_nfs_peers",
         # Run scan waits on it: never behind a long command (2026-11-30).
         "collect_compliance_evidence",
     }

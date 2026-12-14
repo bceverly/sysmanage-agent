@@ -17,28 +17,42 @@
 permit nopass _sysmanage as root cmd /usr/sbin/pkg_add
 permit nopass _sysmanage as root cmd /usr/sbin/pkg_delete
 permit nopass _sysmanage as root cmd /usr/sbin/pkg_info
+# Package manager health (C20): pkg_check, never asking, changing nothing.
+permit nopass _sysmanage as root cmd /usr/sbin/pkg_check args -I -n -x
 
 # System update via syspatch.
 permit nopass _sysmanage as root cmd /usr/sbin/syspatch
 permit nopass _sysmanage as root cmd /usr/sbin/sysupgrade
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
-# rsync is the snapshot + restore workhorse -- without it, ``snapshot``
-# plans fail at the live-tree -> .snapshots/<id>/ copy with a
-# "doas: command not permitted" error.
-permit nopass _sysmanage as root cmd /usr/local/bin/rsync
-permit nopass _sysmanage as root cmd /usr/bin/rsync
+# NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
+# any arguments each was a way to become root (systemd-run runs anything,
+# rsync -e / --rsync-path run a program, curl -o and mv overwrite any file).
+# The server's plans that run them as root (mirror syncs and snapshots,
+# content views, air-gap ingest and collection, downloads) hand each such
+# step to the root helper, which runs it only as the server's signed plan
+# holds it (installer/common/agent-helper-plan, op plan_step).
 
 # Helper utilities the mirroring/snapshot/import plans run via doas.
 permit nopass _sysmanage as root cmd /bin/mkdir
-permit nopass _sysmanage as root cmd /usr/bin/find
-permit nopass _sysmanage as root cmd /bin/chmod
-permit nopass _sysmanage as root cmd /sbin/chown
-permit nopass _sysmanage as root cmd /usr/bin/sed
-permit nopass _sysmanage as root cmd /bin/rm
+# NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
+# snap install rule (server ROADMAP 28.24): with any arguments each was a way
+# to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
+# of a program root runs, useradd -o -u 0, snap install --dangerous).  The
+# server's plans run them as steps of their own, which the root helper runs
+# only as the signed plan holds them (agent-helper-plan, plan_step), and
+# writes a plan's files from the signed content (plan_file).  The agent's own
+# uses are narrow helper ops that build their argv from checked fields:
+# agent-helper-ops (a store snap or acknowledged .snap file, an account from
+# the server's signed create_host_user, repository files the signed command
+# names, the APT codename, NetBSD rc.d, fips=1, ufw / LXD forwarding, its swap
+# line) and agent-helper-backup (restate's files, backup keys, the proxy key
+# and drop-in, a storage repository's peek, sweep, owner and protection).
+# No /bin/rm (server ROADMAP 28.24): a bare rm let this account delete any
+# file as root; a signed plan's rm goes through the root helper below
+# (installer/common/agent-helper-files).
 
 # Generic file deployment.
-permit nopass _sysmanage as root cmd /usr/bin/install
 
 # Service Management (rcctl).
 permit nopass _sysmanage as root cmd /usr/sbin/rcctl
@@ -54,8 +68,25 @@ permit nopass _sysmanage as root cmd /sbin/reboot
 # helper, which checks every argument and builds the pf rules itself.
 permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-drill-firewall
 permit nopass _sysmanage as root cmd /sbin/halt
+# The narrow root helper: configuration profiles, a named user's OpenPGP
+# keyring, quarantine.  One fixed word; it checks each request (standard
+# input) against its own root-owned rules file.
+permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-agent-helper args request
 
 # Compliance evidence (2026-11-23): the SysManage BSD baseline reads the
 # EFFECTIVE sshd settings, and sshd -T needs root (it loads the host keys).
 # pfctl -s info (pf running) is covered by the pfctl rule above.
 permit nopass _sysmanage as root cmd /usr/sbin/sshd args -T
+
+# ROADMAP 28.16: the handlers the other packages' sudoers grant, for an agent
+# run as _sysmanage (the release package runs it as root today).
+# core/sudo_allowlist.py lists every command this file permits, and
+# tests/test_sudoers_allowlist.py holds the two together.
+permit nopass _sysmanage as root cmd /bin/hostname
+permit nopass _sysmanage as root cmd /usr/bin/tee args /etc/myname
+permit nopass _sysmanage as root cmd /usr/sbin/userdel
+permit nopass _sysmanage as root cmd /usr/sbin/groupadd
+permit nopass _sysmanage as root cmd /usr/sbin/groupdel
+permit nopass _sysmanage as root cmd /bin/kill
+permit nopass _sysmanage as root cmd /usr/sbin/rdate
+permit nopass _sysmanage as root cmd /usr/sbin/vmctl args status

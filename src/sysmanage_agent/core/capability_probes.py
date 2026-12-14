@@ -40,17 +40,18 @@ DESIGN RULES
 import os
 import platform
 import shutil
-from typing import Callable, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from src.sysmanage_agent.backup import equip as backup_equip
 from src.sysmanage_agent.backup import restate_probe
-from src.sysmanage_agent.backup import nfs_peers
 from src.sysmanage_agent.backup import storage_reach
 from src.sysmanage_agent.cloud_backup import kind_tools as cloud_kind_tools
 from src.sysmanage_agent.cloud_backup import tool as cloud_tool
 from src.sysmanage_agent.collection import package_manager_health
 from src.sysmanage_agent.offsite_cloud import operations as offsite_operations
+from src.sysmanage_agent.operations import package_applicability
 from src.sysmanage_agent.operations import package_cleanup
+from src.sysmanage_agent.operations import release_upgrade_probe
 from src.sysmanage_agent.collection import malware_scan
 from src.sysmanage_agent.operations import config_mgmt_locator
 
@@ -60,6 +61,11 @@ REASON_MISSING_TOOL = "missing_tool"
 REASON_WRONG_PLATFORM = "wrong_platform"
 # Reserved for the build-time mechanism; nothing emits it yet.
 REASON_BUILD_EXCLUDED = "build_excluded"
+# The agent runs unprivileged and has no working sudo (ROADMAP 28.16): no
+# sudo installed (NetBSD without pkgsrc sudo), no sudoers grant, or a sandbox
+# (Flatpak, a Homebrew user service).  The commands that must act as root are
+# not advertised there -- the server would dispatch them to certain failure.
+REASON_NOT_PRIVILEGED = "not_privileged"
 
 # Reasons that mean "this OS cannot host this capability AT ALL", as opposed to
 # "this host is missing something it could have".
@@ -73,17 +79,21 @@ REASON_BUILD_EXCLUDED = "build_excluded"
 #
 # REASON_MISSING_TOOL is deliberately NOT here: a missing `virsh` on Linux is a
 # real gap the operator can close by installing it.
-# REASON_NO_NFSV4_CLIENT (25.8): OpenBSD and NetBSD cannot mount the
-# repository -- an NFSv4 export, and their clients speak v2 and v3 -- which no
-# operator can fix on the host; it names why rather than a bare wrong_platform.
-# With a restate that captures through restate-proxy (25.5) they back up that
-# way instead, and the reason is not given.
-REASON_NO_NFSV4_CLIENT = "no_nfsv4_client"
 # REASON_NO_ZFS (27.3): the off-site cloud copy sends ZFS snapshots, so a host
 # without ZFS is not a storage host it applies to -- not a gap to close.
 REASON_NO_ZFS = "no_zfs"
+# ROADMAP 28.16: the strict snap is refreshed by snapd, never by the agent.
+REASON_SANDBOXED = package_applicability.REASON_SANDBOXED
+# ROADMAP 28.16 C-1: the legacy child-host command types are stubs that
+# always refuse; child hosts are managed through the Pro+ engine's
+# deployment plans.  Not a gap in this host, so not counted as limited.
+REASON_ENGINE_PLAN = "engine_plan"
+# ROADMAP 28.16 (release upgrades): Arch is rolling, Amazon Linux 2 has no
+# in-place path, an Apple Silicon Mac needs a volume owner's password and
+# Windows Server has no feature updates -- the OS's limits, not the agent's.
 INAPPLICABLE_REASONS = frozenset(
-    {REASON_WRONG_PLATFORM, REASON_NO_NFSV4_CLIENT, REASON_NO_ZFS}
+    {REASON_WRONG_PLATFORM, REASON_NO_ZFS, REASON_SANDBOXED, REASON_ENGINE_PLAN}
+    | release_upgrade_probe.INAPPLICABLE
 )
 
 
@@ -164,7 +174,7 @@ _REQUIRED_DISTROS: Dict[str, Tuple[Tuple[str, ...], str]] = {
 # The predicate takes the SAME injected lookup AND system the tables use, so a
 # test that says "pretend this is Windows with every tool present" gets one
 # consistent answer instead of one that depends on the machine running it.
-# Honouring `lookup` but not `system` would silently probe the wrong branch.
+# Honoring `lookup` but not `system` would silently probe the wrong branch.
 #
 # The predicate must obey design rule 3 as strictly as the rest of this module:
 # ``config_mgmt_locator`` is filesystem lookups only, and has its own tests
@@ -191,8 +201,6 @@ _REASONED_LOCATORS: Dict[str, Callable[..., Optional[str]]] = {
     "repair_package_manager": package_manager_health.unavailable_reason,
     # A TCP connection: every agent can make one.
     "check_backup_storage": storage_reach.unavailable_reason,
-    # 25.8: where a storage host can run (Linux, FreeBSD): no privilege.
-    "list_nfs_peers": nfs_peers.unavailable_reason,
     # 24.12: where icloudpd can be installed; runs once it has been.
     "cloud_backup_enable": cloud_tool.enable_unavailable_reason,
     "cloud_backup_remove": cloud_tool.enable_unavailable_reason,
@@ -212,7 +220,158 @@ _REASONED_LOCATORS: Dict[str, Callable[..., Optional[str]]] = {
     # 27.3: the off-site cloud copy runs where ZFS does (Linux, FreeBSD).
     "offsite_cloud_run": offsite_operations.unavailable_reason,
     "package_cleanup": package_cleanup.unavailable_reason,
+    # 28.16: the release upgrade this host can run (release_upgrade_probe).
+    "os_release_upgrade": release_upgrade_probe.unavailable_reason,
+    # 28.16: repositories on OpenBSD, tap enable/disable on macOS, and
+    # update_agent in the strict snap do not apply.
+    **package_applicability.LOCATORS,
 }
+
+
+# Commands that act as root on every OS (user accounts, hostname, services,
+# power, the clock, swap, FIPS, repositories, quarantine...).  Suppressed only
+# when the agent has NO path to root (privilege mode "none"), never on a root
+# or sudo agent.  Package installs are not here: a Homebrew user installs
+# packages as that user.
+PRIVILEGED_COMMANDS = frozenset(
+    {
+        "restart_service",
+        "service_control",
+        "reboot_system",
+        "shutdown_system",
+        "os_release_upgrade",
+        "fips_enable",
+        "fips_disable",
+        "add_third_party_repository",
+        "delete_third_party_repositories",
+        "enable_third_party_repositories",
+        "disable_third_party_repositories",
+        "kill_process",
+        "create_host_user",
+        "create_host_group",
+        "delete_host_user",
+        "delete_host_group",
+        "change_hostname",
+        "ubuntu_pro_attach",
+        "ubuntu_pro_detach",
+        "ubuntu_pro_enable_service",
+        "ubuntu_pro_disable_service",
+        "resync_clock",
+        "ensure_swap",
+        "remove_swap",
+        "quarantine_file",
+        "restore_file",
+        "package_cleanup",
+        "repair_package_manager",
+        "enable_kvm_modules",
+        "disable_kvm_modules",
+        "backup_configure",
+        "backup_run",
+        "backup_restore",
+        "equip_backup",
+    }
+)
+
+
+# ROADMAP 28.16 G-28/G-29/C-11/D17: the strict snap and the Flatpak cannot
+# act on the host (no host root, no host /etc, their own process namespace).
+# Besides PRIVILEGED_COMMANDS, these would run inside the sandbox (a script,
+# a plan, a file deployment, a scan of the sandbox's own files) or need the
+# host's package manager, mounts or services.  update_agent is not here: the
+# Flatpak updates itself (exit 75 + ``flatpak update`` in its unit), and the
+# strict snap's is package_applicability's.
+SANDBOX_BLOCKED_COMMANDS = frozenset(
+    {
+        "execute_shell",
+        "execute_script",
+        "execute_command_sequence",
+        "deploy_files",
+        "apply_deployment_plan",
+        "apply_config_profile",
+        "install_package",
+        "install_packages",
+        "uninstall_packages",
+        "update_system",
+        "apply_updates",
+        "enable_package_manager",
+        "install_gpg_key",
+        "remove_gpg_key",
+        "sync_custom_metrics",
+        "run_malware_scan",
+        "cloud_backup_enable",
+        "cloud_backup_remove",
+        "cloud_backup_run",
+        "cloud_drive_run",
+        "cloud_dav_run",
+        "cloud_notes_run",
+        "offsite_cloud_run",
+    }
+)
+
+# Reads that would see the sandbox instead of the host (ROADMAP 28.16 C28,
+# A29/G-28/C29): the strict snap plugs only network and the observe
+# interfaces, and the Flatpak has no host /usr, /etc or /var/lib and its own
+# process namespace.  Both are reporting-only builds, so these are not
+# advertised either -- the native package is the one that answers them.
+_SANDBOX_READS = frozenset(
+    {
+        "check_reboot_status",
+        "check_updates",
+        "collect_available_packages",
+        "collect_certificates",
+        "collect_compliance_evidence",
+        "collect_diagnostics",
+        "collect_roles",
+        "configure_network_discovery",
+        "get_service_status",
+        "list_third_party_repositories",
+    }
+)
+SANDBOX_READ_COMMANDS = {
+    "snap_strict": _SANDBOX_READS | {"update_os_version"},
+    "flatpak": _SANDBOX_READS
+    | {"collect_processes", "run_query_pack", "update_user_access"},
+}
+
+# The published strict snap's name (installer/ubuntu-snap-strict).
+STRICT_SNAP_NAME = "sysmanage-agent-strict"
+
+
+def sandbox_kind(environ: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """``"flatpak"`` / ``"snap_strict"`` when the agent runs in one of those
+    sandboxes, else None.  Environment and file reads only (design rule 3);
+    a classic snap is unconfined and is not a sandbox."""
+    env = os.environ if environ is None else environ
+    if env.get("FLATPAK_ID") or (environ is None and os.path.exists("/.flatpak-info")):
+        return "flatpak"
+    if not env.get("SNAP_NAME"):
+        return None
+    if env.get("SNAP_NAME") == STRICT_SNAP_NAME:
+        return "snap_strict"
+    snap_yaml = os.path.join(env.get("SNAP", ""), "meta", "snap.yaml")
+    try:
+        with open(snap_yaml, "r", encoding="utf-8") as handle:
+            for line in handle:
+                key, _sep, value = line.partition(":")
+                if key.strip() == "confinement":
+                    return "snap_strict" if value.strip() == "strict" else None
+    except OSError:
+        return None
+    return "snap_strict"  # snapd's default confinement is strict
+
+
+def _sandbox_blocks(sandbox: str, command: str) -> bool:
+    """A reporting-only (sandboxed) build does not advertise this command."""
+    return (
+        command in PRIVILEGED_COMMANDS
+        or command in SANDBOX_BLOCKED_COMMANDS
+        or command in SANDBOX_READ_COMMANDS.get(sandbox, frozenset())
+    )
+
+
+def _legacy_stub(handler: Any) -> bool:
+    """A handler marked ``legacy_stub`` (operations/child_host_ops_stub)."""
+    return getattr(handler, "legacy_stub", False) is True
 
 
 def host_properties(
@@ -220,7 +379,7 @@ def host_properties(
 ) -> List[str]:
     """Capabilities that are properties of this host rather than command
     groups, for ``build_capability_report``: ``backup_proxy_only`` where
-    backups can go through restate-proxy alone."""
+    this host's restate backs up through restate-proxy."""
     system = system or platform.system()
     if restate_probe.proxy_only(system, lookup or _which):
         return [restate_probe.PROXY_ONLY_CAPABILITY]
@@ -330,6 +489,8 @@ def detect_suppressed(
     which=None,
     build_excluded: Optional[Mapping[str, str]] = None,
     distro_ids: Optional[Iterable[str]] = None,
+    privilege: Optional[str] = None,
+    sandbox: Optional[str] = None,
 ) -> Dict[str, str]:
     """Map each unusable command to a reason code.
 
@@ -341,6 +502,16 @@ def detect_suppressed(
             ``{command: reason}``.  Merged in as-is -- this is the seam that
             keeps build-time trimming from needing any new plumbing.
         distro_ids: override for os-release ID/ID_LIKE lookup (tests).
+        privilege: the agent's privilege mode (``core.agent_privileges.
+            privilege_mode``).  ``"none"`` suppresses PRIVILEGED_COMMANDS;
+            omitted (or ``root`` / ``sudo``), nothing is suppressed for it.
+        sandbox: ``sandbox_kind()`` (the caller's; tests pass one).  When
+            set, PRIVILEGED_COMMANDS, SANDBOX_BLOCKED_COMMANDS and that
+            sandbox's SANDBOX_READ_COMMANDS are suppressed as ``sandboxed``.
+
+    ``available`` may be the handler map itself: a handler marked
+    ``legacy_stub`` (one that always refuses) is suppressed as
+    ``engine_plan`` before anything else.
 
     Returns:
         ``{command: reason_code}`` for commands that must NOT be advertised.
@@ -355,10 +526,17 @@ def detect_suppressed(
     )
     suppressed: Dict[str, str] = {}
 
+    handlers = available if isinstance(available, Mapping) else {}
     for command in available:
         reason = _suppression_reason(command, this_system, these_distros, lookup)
+        if _legacy_stub(handlers.get(command)):
+            reason = REASON_ENGINE_PLAN
         if reason:
             suppressed[command] = reason
+        elif sandbox and _sandbox_blocks(sandbox, command):
+            suppressed[command] = REASON_SANDBOXED
+        elif privilege == "none" and command in PRIVILEGED_COMMANDS:
+            suppressed[command] = REASON_NOT_PRIVILEGED
 
     if build_excluded:
         # Build-time wins: if an artifact shipped without the code, no runtime

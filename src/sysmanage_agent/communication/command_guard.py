@@ -42,6 +42,9 @@ from src.security import signed_command
 from src.sysmanage_agent.communication import pq_link
 
 KEYS_FILE = "server_command_keys.json"
+# The signed document itself, as received: the root helper checks it again
+# under its own pin before it trusts a key (installer/common/agent-helper).
+DOCUMENT_FILE = "server_command_keys.signed.json"
 NONCE_FILE = "command_nonces.db"
 CONFIG_REQUIRE = "security.require_signed_commands"
 MAX_NONCES = 50000
@@ -97,6 +100,34 @@ def _path(agent, name: str) -> Optional[Path]:
 
 def keys_path(agent) -> Optional[Path]:
     return _path(agent, KEYS_FILE)
+
+
+def signed_document(agent) -> Optional[Any]:
+    """The last genuine command-keys document, as the server signed it."""
+    path = _path(agent, DOCUMENT_FILE)
+    if path is None or not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _keep_document(agent, document: Any) -> None:
+    path = _path(agent, DOCUMENT_FILE)
+    if path is None:
+        return
+    text = document if isinstance(document, str) else json.dumps(document)
+    try:
+        if path.exists() and path.read_text(encoding="utf-8") == text:
+            return
+        tmp = path.with_name(f"{path.name}.tmp")
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp, path)
+    except OSError as error:
+        logger.warning(_("Could not save the server's command keys: %s"), error)
 
 
 def _configured(agent) -> bool:
@@ -168,6 +199,7 @@ def accept_announcement(agent, document: Any) -> bool:
         ],
     }
     text = json.dumps(record, sort_keys=True)
+    _keep_document(agent, document)
     try:
         if path.exists() and path.read_text(encoding="utf-8") == text:
             return True

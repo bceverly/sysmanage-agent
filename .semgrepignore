@@ -12,6 +12,9 @@ installer/flatpak/org.sysmanage.Agent.yaml
 *.pyc
 __pycache__/
 .venv/
+.venv-safety/
+.venv-semgrep/
+.venv-supplychain/
 .pytest_cache/
 *.egg-info/
 

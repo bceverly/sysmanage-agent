@@ -16,7 +16,9 @@ import tempfile
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.core.agent_utils import is_running_privileged
+from src.sysmanage_agent.operations import homebrew_install
 from src.i18n import N_, _
 
 # Constants for repeated error messages
@@ -39,10 +41,7 @@ async def _run_package_install(
         Tuple of (return_code, stdout_text, stderr_text)
     """
     process = await asyncio.create_subprocess_exec(  # nosec B603 B607
-        "sudo",
-        package_manager_path,
-        *install_args,
-        package_name,
+        *elevate([package_manager_path, *install_args, package_name]),
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -70,6 +69,16 @@ def _get_linux_package_manager() -> Optional[Tuple[str, List[str]]]:
     zypper_path = shutil.which("zypper")
     if zypper_path:
         return zypper_path, ["install", "-y"]
+
+    # Arch and Alpine (GAP-A16): enabling Flatpak there failed with "No
+    # supported package manager found".
+    pacman_path = shutil.which("pacman")
+    if pacman_path:
+        return pacman_path, ["-S", "--noconfirm", "--needed"]
+
+    apk_path = shutil.which("apk")
+    if apk_path:
+        return apk_path, ["add"]
 
     return None
 
@@ -242,12 +251,15 @@ class PackageManagerOperations:
 
         try:
             process = await asyncio.create_subprocess_exec(  # nosec B603 B607
-                "sudo",
-                flatpak_path,
-                "remote-add",
-                "--if-not-exists",
-                "flathub",
-                "https://flathub.org/repo/flathub.flatpakrepo",
+                *elevate(
+                    [
+                        flatpak_path,
+                        "remote-add",
+                        "--if-not-exists",
+                        "flathub",
+                        "https://flathub.org/repo/flathub.flatpakrepo",
+                    ]
+                ),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
@@ -286,11 +298,7 @@ class PackageManagerOperations:
 
         try:
             process = await asyncio.create_subprocess_exec(  # nosec B603 B607
-                "sudo",
-                systemctl_path,
-                "enable",
-                "--now",
-                "snapd.socket",
+                *elevate([systemctl_path, "enable", "--now", "snapd.socket"]),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
@@ -300,9 +308,8 @@ class PackageManagerOperations:
 
     async def _enable_homebrew(self) -> Dict[str, Any]:  # NOSONAR
         """Enable Homebrew package manager on macOS or Linux."""
-        # Check if homebrew is already installed
-        brew_path = shutil.which("brew")
-        if brew_path:
+        # Root's PATH has no Homebrew bin directory: look there too.
+        if homebrew_install.installed_brew():
             self.logger.info("Homebrew is already installed")
             return {
                 "success": True,
@@ -310,12 +317,16 @@ class PackageManagerOperations:
                 "already_installed": True,
             }
 
-        # Homebrew installation requires user interaction and cannot be
-        # easily automated in a non-interactive way. Return guidance instead.
+        if self.system == "Darwin":
+            # For the person at the screen, unattended (28.16 A16).
+            return await homebrew_install.install()
+        # Linux: Homebrew there is a per-user add-on; return guidance.
         return {
             "success": False,
             "error": _(
                 "Homebrew installation requires manual intervention. "
+                # Text shown to the operator (Homebrew's documented installer), never run.
+                # nosemgrep: backdoor-shell-fetch-or-decode-into-interpreter
                 'Please install using: /bin/bash -c "$(curl -fsSL '
                 'https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
             ),

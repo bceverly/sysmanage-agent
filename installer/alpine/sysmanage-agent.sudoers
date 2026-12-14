@@ -3,10 +3,12 @@
 # File location: /etc/sudoers.d/sysmanage-agent
 # Permissions: 0440 (enforced by package installer)
 #
-# Alpine ships with sudo as an optional package but most installs use
-# doas; this file is consulted only on hosts where sudo was installed
-# alongside the agent.  The Alpine APKBUILD's post-install script
-# detects which is present.
+# NOT INSTALLED by the Alpine package (ROADMAP 28.16): the OpenRC service
+# runs the agent as root, and the agent's privileged runner
+# (core/agent_privileges.elevate) never prefixes sudo when it is root, so
+# nothing reads this file.  It is kept only for a hand-made deployment that
+# runs the agent as the sysmanage-agent user; the packaged builds' sudoers
+# files are the ones core/sudo_allowlist.py and its test hold to account.
 
 # Package Management (APK).
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/apk update
@@ -20,10 +22,13 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/apk del *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/apk upgrade *
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
-# rsync is the snapshot + restore workhorse -- without it, ``snapshot``
-# plans fail at the live-tree -> .snapshots/<id>/ copy with the
-# "user not allowed to run" error.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rsync
+# NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
+# any arguments each was a way to become root (systemd-run runs anything,
+# rsync -e / --rsync-path run a program, curl -o and mv overwrite any file).
+# The server's plans that run them as root (mirror syncs and snapshots,
+# content views, air-gap ingest and collection, downloads) hand each such
+# step to the root helper, which runs it only as the server's signed plan
+# holds it (installer/common/agent-helper-plan, op plan_step).
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
@@ -34,10 +39,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xorriso
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum, /bin/sha256sum
 # Optical-disc burn (build_iso_plan with a burn_device set): ``sudo
 # growisofs`` writes the ISO, ``sudo eject`` ejects the disc.  The
-# CVE/compliance snapshot fetch uses ``sudo curl``.  Bare-binary grants.
+# Bare-binary grants.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/growisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/eject
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/curl
 # Air-gap repository ingestion (Pro+ airgap_repository_engine): loop-mount
 # the transferred ISO / optical media read-only then unmount.  busybox +
 # util-linux paths.
@@ -45,18 +49,30 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mount, /usr/bin/mount
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/umount, /usr/bin/umount
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/createrepo_c
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/reposync
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/trickle
+# No trickle (2026-12-14): it runs whatever command it is handed, so
+# ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
+# trickle as the agent, around the command it caps.
 
-# Helper utilities the mirroring/snapshot/import plans run via sudo.
+# mkdir creates the per-mirror tree before apt-mirror lays it out.
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir, /usr/bin/mkdir
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/find
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/chmod, /usr/bin/chmod
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/chown, /usr/bin/chown
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/sed, /usr/bin/sed
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/rm, /usr/bin/rm
-
-# Generic file deployment via ``sudo install`` (used by deploy_files).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/install
+# NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
+# snap install rule (server ROADMAP 28.24): with any arguments each was a way
+# to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
+# of a program root runs, useradd -o -u 0, snap install --dangerous).  The
+# server's plans run them as steps of their own, which the root helper runs
+# only as the signed plan holds them (agent-helper-plan, plan_step), and
+# writes a plan's files from the signed content (plan_file).  The agent's own
+# uses are narrow helper ops that build their argv from checked fields:
+# agent-helper-ops (a store snap or acknowledged .snap file, an account from
+# the server's signed create_host_user, repository files the signed command
+# names, the APT codename, NetBSD rc.d, fips=1, ufw / LXD forwarding, its swap
+# line) and agent-helper-backup (restate's files, backup keys, the proxy key
+# and drop-in, a storage repository's peek, sweep, owner and protection).
+# NO rm rule (server ROADMAP 28.24): a bare ``rm`` let this account delete
+# any file as root.  What the agent removes as root -- the files it installs
+# (by directory and name pattern), a repository list file or a plan's rm that
+# the server's signed command names, its swap -- goes through the root
+# helper (sysmanage-agent-helper request, installer/common/agent-helper-files).
 
 # Service Management (OpenRC).
 # Bare-binary grant: ``rc-service <name> start`` places a wildcard in the
@@ -88,8 +104,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates
 # the flow end-to-end against a live agent on 2026-08-25.
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
-#            cannot write, execute or modify anything.  ``find`` is already
-#            granted and discloses strictly more.
+#            cannot write, execute or modify anything.
 #   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
 #            atomic flip that repoints an environment at a version.
 #   nginx -- validating the generated serving config before reload.
@@ -97,7 +112,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
 # enforce; the apt index generation was rewritten to run unprivileged and be
-# placed with ``install`` instead.
+# placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ln, /bin/ln
@@ -112,8 +127,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/nginx, /usr/bin/nginx
 # would also match extra options such as ``--result PATH`` -- a root-owned
 # write anywhere.  restate itself refuses a job file that is not root's and in
 # a directory only root can change.  Needs sudo 1.9.10 or later (Alpine 3.20
-# ships 1.9.15).  The export is mounted and unmounted with the mount, umount
-# and mkdir grants above.
+# ships 1.9.15).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(prune|check|copy|du|repack|protect|sign|signatures|capture|estimate|snapshots|restore|list|status|diff|verify|transfer|clone|clone_sheet)\.conf$
 # restate-proxy (server ROADMAP 25.5): a storage host's prepare makes the
 # repository of a host that backs up through the proxy, which restate cannot
@@ -122,6 +136,14 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate ^run /etc/restate/jobs\.d/
 # component starting with a dot (so no ``..``).  restate init only ever makes
 # a new repository in an empty or missing directory; it refuses anything else.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate ^init (--encrypt-to /etc/restate/keys/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.asc )?/[A-Za-z0-9_-]+(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$
+# Backups of hosts that are gone (server ROADMAP 28.24): listing a storage
+# path's repositories (restate repos), removing one (restate destroy, its ZFS
+# dataset or emptied btrfs subvolume), its restate-proxy grant and the proxy
+# reload all go through the root helper (sysmanage-agent-helper request, ops
+# repo_*), which builds each argv itself from the server's signed command.
+# There is deliberately NO restate repos / destroy rule here: sudo's trailing
+# ``*`` matches spaces and restate's getopt permutes, so such a rule let this
+# account add --even-protected or --result FILE (written as root).
 
 # The antivirus memory floor (ClamAV): SysManage's own swap file, 1 to 8 GB,
 # at one of four exact paths.  Every allowed dd is spelled out in full: sudo-rs
@@ -170,7 +192,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/virt-install, /usr/bin/virsh, /usr/
 # every argument (a drill id, PORT=address groups, IPv4 and IPv6, no
 # loopback, link-local or multicast) and builds the rules itself -- nft is never granted directly.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-drill-firewall apply *, /usr/sbin/sysmanage-drill-firewall add *, /usr/sbin/sysmanage-drill-firewall remove *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mv, /bin/mv
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/genisoimage, /usr/bin/mkisofs, /usr/bin/xorrisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xz, /bin/xz, /usr/bin/gunzip, /bin/gunzip, /usr/bin/bunzip2, /bin/bunzip2
 Cmnd_Alias SYSMANAGE_KVM_MODULES = /usr/sbin/modprobe kvm_intel nested\=1, \
@@ -185,3 +206,9 @@ Cmnd_Alias SYSMANAGE_KVM_MODULES = /usr/sbin/modprobe kvm_intel nested\=1, \
     /sbin/modprobe -r kvm
 sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_KVM_MODULES
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG libvirt sysmanage-agent, /usr/sbin/usermod -aG kvm sysmanage-agent
+
+# The narrow root helper (installer/common/agent-helper): configuration
+# profiles, a named user's OpenPGP keyring, quarantine of another user's file.
+# One fixed word; the request comes on standard input and the helper checks
+# it against its own root-owned rules file before acting.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-agent-helper request

@@ -44,6 +44,8 @@ import shutil
 import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Callable, Dict, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+
 logger = logging.getLogger(__name__)
 
 # Per-source outcome, reported with the identity so the server can say WHY a
@@ -151,7 +153,9 @@ def _tool(name: str) -> str:
     found = shutil.which(name)
     if found:
         return found
-    for directory in ("/sbin", "/usr/sbin", "/usr/bin", "/bin"):
+    # pkg / pkgsrc put smartctl in /usr/local/sbin or /usr/pkg/sbin.
+    for directory in ("/sbin", "/usr/sbin", "/usr/bin", "/bin", "/usr/local/sbin",
+                      "/usr/pkg/sbin"):  # fmt: skip
         candidate = os.path.join(directory, name)
         if os.path.isfile(candidate):
             return candidate
@@ -218,17 +222,24 @@ _ROOT_ONLY_DMI = ("product_uuid", "product_serial", "board_serial")
 
 def _sudo_read(path: str) -> Tuple[Optional[str], str]:
     """``sudo -n cat <path>`` for one root-only DMI file."""
+    return _sudo_run([_tool("cat"), path])
+
+
+def _sudo_run(command, system: Optional[str] = None) -> Tuple[Optional[str], str]:
+    """One root-only read through ``sudo -n`` (the sudoers file names each
+    exact form); UNPRIVILEGED when this agent cannot elevate it."""
     # Imported here: hardware_health_privilege imports this module.
     from src.sysmanage_agent.collection.hardware_health_privilege import (  # noqa: PLC0415  # pylint: disable=import-outside-toplevel
         refused,
     )
 
-    cat = _tool("cat")
-    if not os.path.isabs(cat) or not shutil.which("sudo"):
+    argv = elevate(command, system)
+    if not os.path.isabs(command[0]) or argv[0] not in ("sudo", "doas"):
         return None, UNPRIVILEGED
+    path = command[-1]
     try:
         result = subprocess.run(  # nosec B603  # fixed argv, no shell
-            ["sudo", "-n", cat, path],
+            argv,
             capture_output=True,
             text=True,
             timeout=_TIMEOUT,
@@ -277,11 +288,30 @@ def _openbsd() -> Dict[str, Tuple[Optional[str], str]]:
     }
 
 
+# Root-only on NetBSD; a packaged agent reads them through ``sudo -n sysctl``
+# (one exact rule per key in the NetBSD sudoers, 28.16 C4).
+_NETBSD_ROOT_ONLY = (
+    "machdep.dmi.system-uuid",
+    "machdep.dmi.system-serial",
+    "machdep.dmi.board-serial",
+)
+
+
+def _netbsd_sysctl(key: str) -> Tuple[Optional[str], str]:
+    value, status = _sysctl(key)
+    if status == UNPRIVILEGED and key in _NETBSD_ROOT_ONLY:
+        elevated = _sudo_run([_tool("sysctl"), "-n", key], "NetBSD")
+        # No sudo rule (or no sudo): still "unprivileged", not "failed".
+        if elevated[1] == RAN:
+            return elevated
+    return value, status
+
+
 def _netbsd() -> Dict[str, Tuple[Optional[str], str]]:
     return {
-        "system_uuid": _sysctl("machdep.dmi.system-uuid"),
-        "system_serial": _sysctl("machdep.dmi.system-serial"),
-        "board_serial": _sysctl("machdep.dmi.board-serial"),
+        "system_uuid": _netbsd_sysctl("machdep.dmi.system-uuid"),
+        "system_serial": _netbsd_sysctl("machdep.dmi.system-serial"),
+        "board_serial": _netbsd_sysctl("machdep.dmi.board-serial"),
         "vendor": _sysctl("machdep.dmi.system-vendor"),
         "model": _sysctl("machdep.dmi.system-product"),
     }

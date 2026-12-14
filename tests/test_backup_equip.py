@@ -2,7 +2,7 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-"""Equip for backup: install restate and the NFS client wherever restate is
+"""Equip for backup: install restate (never an NFS client, 28.10) wherever restate is
 packaged (Ubuntu's PPA, Fedora's COPR, Homebrew on macOS, and the checked
 release packages for EL, openSUSE, Alpine and the BSDs), and refuse with a
 reason code everywhere else.  The server sends nothing but the request."""
@@ -67,15 +67,18 @@ def test_where_equip_is_offered(system, info, machine, expected):
     assert equip.unavailable_reason(None, system, info, machine) == expected
 
 
-def test_macos_is_offered_only_with_homebrew():
+def test_macos_is_offered_with_or_without_homebrew():
     def brew(path):
         return path == "/opt/homebrew/bin/brew"
 
     assert equip.unavailable_reason(None, "Darwin", {}, "arm64", exists=brew) is None
+    # No Homebrew: restate's own release package (28.16 D10).
     assert (
         equip.unavailable_reason(None, "Darwin", {}, "arm64", exists=lambda _p: False)
-        == "wrong_platform"
+        is None
     )
+    found = equip.target("Darwin", {}, "arm64", exists=lambda _p: False)
+    assert found.kind == equip.release.MACOS_PKG
 
 
 def test_the_release_parts():
@@ -107,7 +110,7 @@ def test_ubuntu_adds_the_ppa_then_installs(monkeypatch):
     assert result == {"success": True, "installed": "ppa"}
     bare = [a[2:] if a[:2] == ["sudo", "-n"] else a for a in ran]
     assert bare == equip.ubuntu_steps()
-    assert bare[-1] == ["apt-get", "install", "-y", "restate", "nfs-common"]
+    assert bare[-1] == ["apt-get", "install", "-y", "restate"]
 
 
 def test_under_systemd_the_steps_run_in_the_hosts_mount_namespace(monkeypatch):

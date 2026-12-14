@@ -64,7 +64,7 @@ cp /workspace/requirements.txt /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || tru
 cp /workspace/requirements-prod.txt /tmp/sysmanage-agent-$VERSION/
 mkdir -p /tmp/sysmanage-agent-$VERSION/installer/python /tmp/sysmanage-agent-$VERSION/installer/common
 cp /workspace/installer/python/pinned_python.py /tmp/sysmanage-agent-$VERSION/installer/python/
-cp /workspace/installer/common/malware-scan /workspace/installer/common/drill-firewall /tmp/sysmanage-agent-$VERSION/installer/common/
+cp /workspace/installer/common/malware-scan /workspace/installer/common/drill-firewall /workspace/installer/common/agent-helper /workspace/installer/common/agent-helper-crypto /workspace/installer/common/agent-helper-repos /workspace/installer/common/agent-helper-files /workspace/installer/common/agent-helper-plan /workspace/installer/common/agent-helper-ops /workspace/installer/common/agent-helper-backup /workspace/installer/common/agent-helper.json /tmp/sysmanage-agent-$VERSION/installer/common/
 cp /workspace/sysmanage-agent-system.yaml /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
 cp /workspace/README.md /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true
 cp /workspace/LICENSE /tmp/sysmanage-agent-$VERSION/ 2>/dev/null || true

@@ -15,8 +15,11 @@ The rules, in short:
   run on the storage side (``storage`` role, the NAS's own agent);
 * a host capture is always ``append_only``;
 * the repository is ``<mount_point>/<repo_dir>``; the mount point sits under a
-  backup root, and for a host it must currently be an NFS mount; the real
-  path of the repository must stay inside it (no ``..``, no symlink escape);
+  backup root, and the real path of the repository must stay inside it (no
+  ``..``, no symlink escape);
+* a host reaches its repository through restate-proxy alone (28.10): a policy
+  that still names an NFS export, mount or previous NFS repository is refused
+  (``NfsRemoved``), and so is a storage policy whose target is not on the proxy;
 * every path a job names is absolute and confined to an allow-listed root;
 * booleans are booleans, counts are bounded integers, names match strict
   patterns, and an unknown key is an error.
@@ -29,12 +32,14 @@ import re
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.i18n import _
+
 HOST_ACTIONS = ("capture", "snapshots", "estimate")
 STORAGE_ACTIONS = (
     "prune", "check", "copy", "du", "repack", "protect", "seal", "signatures",
 )  # fmt: skip
 # ``self``: the storage host's own backup (24.13) -- it captures its OS into a
-# repository on its own pool, written locally (no NFS mount), and runs that
+# repository on its own pool, written locally (nothing mounted), and runs that
 # repository's storage-side jobs too.
 SELF = "self"
 ROLES = {
@@ -68,7 +73,6 @@ RULES_ROOTS = ("/etc/restate", "/usr/share/restate")
 # world-writable directory such as /tmp or /var/tmp, where another local user
 # could plant the path first and steer root's temporary files.
 TMP_ROOTS = BACKUP_ROOTS
-NFS_TYPES = ("nfs", "nfs4")
 
 # The keys the SERVER may send for each action.  The agent fills command,
 # repository, result, progress, report_group and encrypt_to itself.
@@ -164,6 +168,24 @@ MAX_KEY_BYTES = 65536
 
 class PolicyError(ValueError):
     """The policy is refused; the message says why (sent to the server)."""
+
+
+class NfsRemoved(PolicyError):
+    """A policy (or a saved one) still names SysManage's NFS transport, which
+    this agent no longer has (28.10): restate-proxy is the only way a host
+    reaches its backup storage."""
+
+    def __init__(self) -> None:
+        super().__init__(nfs_removed_message())
+
+
+def nfs_removed_message() -> str:
+    """The plain reason an NFS job is refused, for the operator."""
+    return _(
+        "This backup target uses NFS, which this agent no longer supports. "
+        "Switch the target to restate-proxy on the server, and the backup "
+        "policy is sent again."
+    )
 
 
 def check_uuid(value: Any, what: str) -> str:
@@ -449,31 +471,22 @@ def check_target(
     role: str,
     target: Any,
     *,
-    mountinfo: Callable[[], str],
     realpath: Callable[[str], str] = posixpath.realpath,
     isdir: Callable[[str], bool] = posixpath.isdir,
-    managed: bool = False,
     zfs_mounts: Callable[[], Any] = lambda: (),
-    mount_table: Optional[Callable[[], Dict[str, str]]] = None,
     system: Optional[str] = None,
 ) -> Tuple[str, str]:
     """``(mount_point, repository)`` for the target, both real paths.
-    ``mount_table``: ``{point: type}`` where there is no mountinfo (off
-    Linux); ``system``: platform.system(), looked up when not given."""
+    A host mounts nothing (it reaches the repository through restate-proxy),
+    so only a storage host's mount point must exist here.  ``system``:
+    platform.system(), looked up when not given."""
     if not isinstance(target, dict):
         raise PolicyError("target must be an object")
     mount_point = _target_mount_point(role, target, zfs_mounts, system)
     repo_dir = target.get("repo_dir")
     if not isinstance(repo_dir, str) or not _REPO_DIR.match(repo_dir):
         raise PolicyError("repo_dir must be a single directory name")
-    if role == "host" and not managed:
-        # The share at the mount point, or -- one export per host -- the
-        # host's own repository mounted at <mount_point>/<repo_dir>.
-        # (managed: the agent mounts that export itself while a job runs, or
-        # the host captures through restate-proxy and mounts nothing.)
-        mounts = mount_table() if mount_table else mount_types(mountinfo())
-        _check_nfs_mounted(mounts, mount_point, repo_dir)
-    elif role in ("storage", SELF) and not isdir(mount_point):
+    if role in ("storage", SELF) and not isdir(mount_point):
         raise PolicyError("mount_point is not a directory on this host")
     real_mount = realpath(mount_point)
     repository = posixpath.join(mount_point, repo_dir)
@@ -497,15 +510,9 @@ def _target_mount_point(
     return confined_path(target.get("mount_point"), roots, "mount_point")
 
 
-def _check_nfs_mounted(mounts: Dict[str, str], mount_point: str, repo_dir: str):
-    own = posixpath.join(mount_point, repo_dir)
-    if mounts.get(mount_point) not in NFS_TYPES and mounts.get(own) not in NFS_TYPES:
-        raise PolicyError("mount_point is not an NFS mount on this host")
-
-
 def check_address(value: Any) -> Optional[str]:
-    """The backed-up host's address (storage side: whom its export may
-    serve), or None when the server does not know it."""
+    """The backed-up host's address, or None when the server does not know
+    it."""
     if value in (None, ""):
         return None
     try:
@@ -523,29 +530,11 @@ def check_account(value: Any) -> str:
     return value
 
 
-_NFS_PATH = re.compile(r"^/[A-Za-z0-9_.@+/-]*$")
-
-
-def check_nfs_source(value: Any) -> Optional[Dict[str, str]]:
-    """``{"server", "path"}`` -- the export to mount -- or None when the
-    server did not send one (the operator mounts it)."""
-    if value in (None, {}):
-        return None
-    if not isinstance(value, dict) or set(value) != {"server", "path"}:
-        raise PolicyError("nfs must have exactly server and path")
-    try:
-        server = str(ipaddress.ip_address(str(value["server"])))
-    except ValueError as error:
-        raise PolicyError("nfs server is not an IP address") from error
-    path = value["path"]
-    if (
-        not isinstance(path, str)
-        or not _NFS_PATH.match(path)
-        or posixpath.normpath(path) != path
-        or ".." in path.split("/")
-    ):
-        raise PolicyError("nfs path must be an absolute, normalized path")
-    return {"server": server, "path": path}
+def _names_nfs(block: Any) -> bool:
+    """A target (or its previous repository) still carries an NFS export to
+    mount: ``{"nfs": {"server", "path"}}`` -- the transport removed in 28.10.
+    An empty or null ``nfs`` names nothing."""
+    return isinstance(block, dict) and block.get("nfs") not in (None, {})
 
 
 def check_previous(
@@ -553,23 +542,38 @@ def check_previous(
 ) -> Optional[Dict[str, Any]]:
     """The repository before an encrypted one (Pro+ backup_engine: restate
     cannot convert a repository, so encryption starts a new one and the old
-    stays restorable): ``{"repository", "nfs"}`` beside the current one
-    under the same mount point, or None."""
+    stays restorable): ``{"repository"}`` beside the current one under the
+    same mount point, or None.  One that names an NFS export is refused."""
     previous = target.get("previous") if isinstance(target, dict) else None
     if previous in (None, {}):
         return None
+    if _names_nfs(previous):
+        raise NfsRemoved()
     if not isinstance(previous, dict) or not set(previous) <= {"repo_dir", "nfs"}:
-        raise PolicyError("previous must have repo_dir and optionally nfs")
+        raise PolicyError("previous must have repo_dir only")
     repo_dir = previous.get("repo_dir")
     if not isinstance(repo_dir, str) or not _REPO_DIR.match(repo_dir):
         raise PolicyError("previous repo_dir must be a single directory name")
     where = posixpath.join(mount_point, repo_dir)
     if where == repository:
         raise PolicyError("previous repo_dir must differ from repo_dir")
-    return {"repository": where, "nfs": check_nfs_source(previous.get("nfs"))}
+    return {"repository": where}
 
 
-def check_policy(params: Any, *, mountinfo: Callable[[], str], **fs) -> Dict[str, Any]:
+def check_not_nfs(role: str, target: Any, proxy: Optional[Dict[str, Any]]) -> None:
+    """Refuse a policy that still uses SysManage's NFS transport (28.10): a
+    host target with an NFS export, with no restate-proxy, or told to capture
+    some other way than through it; a storage target not on the proxy, or
+    asked to export the repository over NFS."""
+    if role == "host":
+        if _names_nfs(target) or not proxy or proxy.get("capture") is False:
+            raise NfsRemoved()
+    elif role == "storage":
+        if not proxy or not proxy.get("enabled"):
+            raise NfsRemoved()
+
+
+def check_policy(params: Any, **fs) -> Dict[str, Any]:
     """The whole ``backup_configure`` request, validated and normalized."""
     if not isinstance(params, dict):
         raise PolicyError("parameters must be an object")
@@ -584,26 +588,11 @@ def check_policy(params: Any, *, mountinfo: Callable[[], str], **fs) -> Dict[str
     if refused:
         raise PolicyError(f"a {role} policy may not run: {', '.join(refused)}")
     target = params.get("target") or {}
-    nfs = (
-        check_nfs_source(target.get("nfs"))
-        if role == "host" and isinstance(target, dict)
-        else None
-    )
     proxy = _check_proxy(
         role, target.get("proxy") if isinstance(target, dict) else None
     )
-    # A host that captures through restate-proxy mounts nothing, so there is
-    # no NFS mount to demand -- its target may carry no nfs block at all
-    # while the storage host has not exported the repository (production,
-    # x13s, 2026-12-02).  A genuine NFS target still needs its mount.
-    captures_by_proxy = role == "host" and bool(proxy and proxy.get("capture"))
-    mount_point, repository = check_target(
-        role,
-        params.get("target"),
-        mountinfo=mountinfo,
-        managed=nfs is not None or captures_by_proxy,
-        **fs,
-    )
+    mount_point, repository = check_target(role, params.get("target"), **fs)
+    check_not_nfs(role, target, proxy)
     return {
         "policy_id": policy_id,
         "role": role,
@@ -611,7 +600,6 @@ def check_policy(params: Any, *, mountinfo: Callable[[], str], **fs) -> Dict[str
         "repository": repository,
         "client_address": check_address(target.get("client_address")),
         "service_account": check_account(target.get("service_account")),
-        "nfs": nfs,
         "previous": (
             check_previous(target, mount_point, repository) if role == "host" else None
         ),

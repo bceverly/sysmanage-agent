@@ -4,9 +4,9 @@
 
 """Backing up through restate-proxy (server ROADMAP 25.5, restate 3.2.0.0):
 the capture and its snapshot listing name the proxy and nothing is mounted;
-OpenBSD and NetBSD back up only that way; the storage host makes such a
-host's repository instead of exporting it; and the reach check completes a
-TLS handshake with the proxy as restate's curl will."""
+since 28.10 every host backs up only that way; the storage host makes each
+host's repository and exports nothing; and the reach check completes a TLS
+handshake with the proxy as restate's curl will."""
 
 # pylint: disable=protected-access,redefined-outer-name,unused-import
 
@@ -25,6 +25,7 @@ from src.sysmanage_agent.backup import self_backup
 from src.sysmanage_agent.backup import storage_audit
 from src.sysmanage_agent.backup import storage_prepare
 from src.sysmanage_agent.backup import storage_reach
+from src.sysmanage_agent.backup.job_validation import NfsRemoved
 from src.sysmanage_agent.operations.backup_operations import BackupOperations
 from tests.backup_ops_support import (  # noqa: F401
     FEATURES,
@@ -40,6 +41,8 @@ from tests.backup_ops_support import (  # noqa: F401
 from tests.test_backup_proxy import HOST, REMOTE, TID, URL, _cert, remote  # noqa: F401
 
 CAPTURES = {**REMOTE, "remote_capture": True}
+# A restate that reads through the proxy but cannot capture through it.
+READS = {k: v for k, v in REMOTE.items() if k != "remote_capture"}
 _PUBLIC_KEY = (
     "-----BEGIN PGP PUBLIC KEY BLOCK-----\nx\n-----END PGP PUBLIC KEY BLOCK-----"
 )
@@ -70,7 +73,7 @@ def _captured(**proxy):
 
 def test_the_host_says_its_restate_captures_through_a_proxy():
     assert "remote_capture" in contract.host_abilities(CAPTURES)
-    assert "remote_capture" not in contract.host_abilities(REMOTE)
+    assert "remote_capture" not in contract.host_abilities(READS)
 
 
 @pytest.mark.asyncio
@@ -89,10 +92,6 @@ async def test_the_capture_and_its_listing_name_the_proxy(captures):
 async def test_a_capture_through_the_proxy_mounts_nothing(
     captures, monkeypatch, job_files
 ):
-    checked = []
-    monkeypatch.setattr(
-        "src.sysmanage_agent.backup.host_mount.preflight", checked.append
-    )
     await captures.backup_configure(_captured())
     _touch_jobs(job_files, "capture")
     answer = await captures.backup_run(
@@ -100,24 +99,27 @@ async def test_a_capture_through_the_proxy_mounts_nothing(
     )
     assert answer["success"] is True, answer
     assert not captures.fake.ran("mount")
-    assert not checked  # no NFS mount to check
     for task in list(captures._tasks):
         task.cancel()
 
 
 @pytest.mark.asyncio
-async def test_without_the_servers_word_the_capture_stays_on_nfs(captures):
+async def test_without_the_servers_word_to_capture_through_it_the_policy_is_refused(
+    captures,
+):
+    # capture false meant "capture over NFS", which is gone (28.10).
     params = _host_policy()
-    params["target"] = {**params["target"], "proxy": {"url": URL}}
-    await captures.backup_configure(params)
-    assert captures.rendered["capture"]["repository"] != URL
-    assert captures._policy(PID)["remote_jobs"] == []
+    params["target"] = {**params["target"], "proxy": {"url": URL, "capture": False}}
+    answer = await captures.backup_configure(params)
+    assert answer["success"] is False and answer["reason"] == "invalid_policy"
+    assert "capture" not in captures.rendered
 
 
 @pytest.mark.asyncio
-async def test_a_restate_that_only_reads_through_it_captures_over_nfs(remote):
-    await remote.backup_configure(_captured())
-    assert remote._policy(PID)["remote_jobs"] == []
+async def test_a_restate_that_only_reads_through_it_cannot_back_up(remote, monkeypatch):
+    monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: READS))
+    answer = await remote.backup_configure(_captured())
+    assert answer["success"] is False and answer["reason"] == "tool_outdated"
 
 
 def test_the_capture_flag_is_checked():
@@ -126,18 +128,18 @@ def test_the_capture_flag_is_checked():
     assert access.check_host_proxy({"url": URL, "capture": True})["capture"] is True
 
 
-# --- OpenBSD and NetBSD --------------------------------------------------
+# --- every platform, OpenBSD and NetBSD among them --------------------------
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("system", ["OpenBSD", "NetBSD"])
-async def test_a_host_with_no_nfsv4_client_refuses_an_nfs_policy(
-    captures, monkeypatch, system
-):
+@pytest.mark.parametrize("system", ["Linux", "FreeBSD", "OpenBSD", "NetBSD"])
+async def test_an_nfs_policy_is_refused_everywhere(captures, monkeypatch, system):
     monkeypatch.setattr(platform, "system", lambda: system)
-    answer = await captures.backup_configure(_host_policy())
-    assert answer["success"] is False
-    assert answer["reason"] == restate_probe.REASON_NO_NFSV4_CLIENT
+    nfs = _host_policy()
+    nfs["target"] = {k: v for k, v in nfs["target"].items() if k != "proxy"}
+    answer = await captures.backup_configure(nfs)
+    assert answer["success"] is False and answer["reason"] == "invalid_policy"
+    assert "restate-proxy" in answer["error"]
     answer = await captures.backup_configure(_captured())
     assert answer["success"] is True
 
@@ -159,7 +161,7 @@ def test_they_can_back_up_once_restate_captures_through_a_proxy(system, tmp_path
         )
 
     restate_probe.forget()
-    assert reason(REMOTE) == restate_probe.REASON_NO_NFSV4_CLIENT
+    assert reason(READS) == restate_probe.REASON_TOOL_OUTDATED
     restate_probe.forget()
     assert reason(CAPTURES) is None
     assert job_runner.runner_for(system) == job_runner.DETACH
@@ -183,10 +185,10 @@ def test_their_mount_table_is_read_from_mount_with_types():
 def _proxied(**over):
     policy = {"policy_id": PID, "role": "storage",
               "repository": "/srv/backups/restate/h-1",
-              "mount_point": "/srv/backups/restate", "client_address": None,
+              "mount_point": "/srv/backups/restate",
               "service_account": "restate",
               "proxy": {"target_id": TID, "enabled": True, "grants": [],
-                        "clients": [HOST], "export": False}}  # fmt: skip
+                        "clients": [HOST]}}  # fmt: skip
     policy.update(over)
     return policy
 
@@ -198,7 +200,7 @@ def test_a_proxy_host_gets_no_export_and_its_repository_is_made(monkeypatch):
         is_subvolume=lambda path: False,
         listdir=lambda path: (_ for _ in ()).throw(FileNotFoundError()),
     )  # fmt: skip
-    assert steps["export_file"] is None and steps["reload"] is False
+    assert set(steps) == {"kind", "commands", "protect", "init"}  # no export
     assert steps["init"] == {"repository": "/srv/backups/restate/h-1",
                              "owner": "restate:restate", "encrypt_to": None}  # fmt: skip
     assert storage_prepare.init_owner_argv(
@@ -210,7 +212,7 @@ def test_a_proxy_host_gets_no_export_and_its_repository_is_made(monkeypatch):
     ]
 
 
-def test_an_nfs_host_still_needs_its_address_and_gets_no_init(monkeypatch):
+def test_an_nfs_export_is_refused_not_prepared(monkeypatch):
     monkeypatch.setattr(storage_prepare, "_ids", lambda account: (990, 990))
     nfs = _proxied(proxy={"target_id": TID, "enabled": True, "grants": [],
                           "clients": [HOST], "export": True})  # fmt: skip
@@ -218,7 +220,7 @@ def test_an_nfs_host_still_needs_its_address_and_gets_no_init(monkeypatch):
         storage_prepare.plan(nfs, system="Linux", fstype="ext4", datasets={},
                              is_subvolume=lambda path: False,
                              listdir=lambda path: [])  # fmt: skip
-    assert refused.value.code == "no_address"
+    assert refused.value.code == "nfs_removed"
 
 
 @pytest.mark.asyncio
@@ -236,27 +238,19 @@ async def test_init_leaves_a_repository_that_is_there_already(ops, monkeypatch):
     assert not any(argv[0] == "chown" for argv in ops.fake.calls)
 
 
-def test_the_storage_proxy_block_says_whether_a_host_needs_its_export():
+def test_the_storage_proxy_block_refuses_an_nfs_export():
     block = {"target_id": TID, "enabled": True, "grants": [], "clients": [HOST]}
-    assert access.check_storage_proxy(block)["export"] is True  # an older server
-    assert access.check_storage_proxy({**block, "export": False})["export"] is False
-    off = {**block, "enabled": False, "export": False}
-    assert access.check_storage_proxy(off)["export"] is True  # back on NFS
-    assert not access.needs_export({"proxy": {**block, "export": False}})
+    assert "export" not in access.check_storage_proxy(block)
+    assert "export" not in access.check_storage_proxy({**block, "export": False})
+    for enabled in (True, False):
+        with pytest.raises(NfsRemoved):
+            access.check_storage_proxy({**block, "enabled": enabled, "export": True})
+    assert not hasattr(access, "needs_export")
 
 
-def test_a_proxy_host_has_no_export_to_audit(monkeypatch):
-    monkeypatch.setattr(storage_audit, "baseline", lambda *a, **k: [])
-    monkeypatch.setattr(storage_audit, "layout_findings", lambda *a, **k: [])
-    monkeypatch.setattr(storage_audit, "space_findings", lambda *a, **k: [])
-    monkeypatch.setattr(storage_audit, "filesystem_findings",
-                        lambda *a: [{"code": "own_filesystem", "level": "ok"}])  # fmt: skip
-    called = []
-    monkeypatch.setattr(storage_audit, "export_findings",
-                        lambda *a, **k: called.append(1) or [])  # fmt: skip
-    storage_audit.audit("/srv/x", client=None, account="restate",
-                        read_text=lambda p: None, export=False)  # fmt: skip
-    assert not called
+def test_the_audit_has_no_export_findings():
+    assert not hasattr(storage_audit, "export_findings")
+    assert not hasattr(storage_audit, "client_path")
 
 
 def test_a_proxy_repository_not_made_yet_is_said_so(monkeypatch, tmp_path):
@@ -272,10 +266,9 @@ def test_a_proxy_repository_not_made_yet_is_said_so(monkeypatch, tmp_path):
     monkeypatch.setattr(storage_audit, "layout_findings",
                         lambda *a, **k: checked.append("layout") or [])  # fmt: skip
 
-    def codes(repository, export=False):
+    def codes(repository):
         return {f["code"]: f["level"] for f in storage_audit.audit(
-            str(repository), client=None, account="restate",
-            read_text=lambda p: None, export=export)}  # fmt: skip
+            str(repository), account="restate", read_text=lambda p: None)}  # fmt: skip
 
     assert codes(tmp_path / "web01") == {"repository_made": "error"}
     assert not checked
@@ -285,9 +278,6 @@ def test_a_proxy_repository_not_made_yet_is_said_so(monkeypatch, tmp_path):
         "own_filesystem": "ok",
     }
     assert checked == ["filesystem", "layout"]
-    # Over NFS the export findings already say what Prepare storage makes.
-    monkeypatch.setattr(storage_audit, "export_findings", lambda *a, **k: [])
-    assert "repository_made" not in codes(tmp_path / "db01", export=True)
 
 
 # --- the reach check -----------------------------------------------------
@@ -368,7 +358,7 @@ async def test_a_certificate_the_host_does_not_trust_is_said():
 
 
 @pytest.mark.asyncio
-async def test_an_nfs_target_is_still_checked_on_2049():
+async def test_a_target_without_a_proxy_is_not_tried_on_2049():
     seen = []
 
     async def connect(address, port, **tls):
@@ -376,7 +366,7 @@ async def test_an_nfs_target_is_still_checked_on_2049():
         return None, _Writer()
 
     answer = await storage_reach.check({"address": "192.168.4.10"}, connect=connect)
-    assert seen == [2049] and "tls" not in answer
+    assert seen == [] and answer["error"] == "no_proxy" and "tls" not in answer
 
 
 @pytest.mark.asyncio
@@ -390,13 +380,13 @@ async def test_the_repository_is_made_before_its_ownership_and_append_rule(
     async def checked(argv):
         done.append(argv[0])
 
-    async def init(repository, owner, encrypt_to=None):
+    async def init(repository, owner, encrypt_to=None, signed=None):
+        assert signed is None  # a root agent runs its own steps
         done.append("init")
 
     monkeypatch.setattr(ops, "_checked", checked)
     monkeypatch.setattr(ops, "_init_repository", init)
     steps = {"kind": storage_prepare.PLAIN, "commands": [["mkdir", "-m", "700", "/srv/x"]],
-             "export_file": None, "reload": False,
              "protect": [["chown", "root:restate", "/srv/x"], ["chmod", "0770", "/srv/x"]],
              "init": {"repository": "/srv/x", "owner": "restate:restate"}}  # fmt: skip
     await ops._prepare_steps(PID, steps)

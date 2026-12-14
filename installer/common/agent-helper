@@ -1,0 +1,1000 @@
+#!/usr/bin/python3 -IS
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper -- the agent's narrow root helper.
+
+A packaged agent runs as the unprivileged ``sysmanage-agent`` user and
+reaches root for narrow, checked actions only (playbooks, keys, quarantine
+here; the rest in the parts named below).  sudoers (doas on OpenBSD) lets
+the agent run THIS file with one fixed word and nothing else:
+
+    sysmanage-agent-helper request          (the request on standard input)
+
+The request is one JSON object with an ``op``; the answer is one JSON object
+on standard output: ``{"ok": true, ...}``, or ``{"ok": false, "code": ...,
+"detail": ...}`` (exit 64 for a refusal, 1 for a failure).  Every decision is
+logged to syslog (auth facility) with the caller, the op and the verdict --
+never key material.
+
+    {"op": "playbook", "envelope": <the server's signed command message>,
+                       "announcement": <the server's signed command keys>}
+    {"op": "playbook", "path": "/abs/path/in/a/root-owned/playbook/dir.yml",
+                       "check_mode": false}
+    {"op": "gpg_import", "user": "alice" | null, "armored_key": "...",
+                         "fingerprint": "40 or 64 hex digits"}
+    {"op": "gpg_remove", "user": "alice" | null, "fingerprint": "...",
+                         "has_private": false}
+    {"op": "quarantine", "finding_id": "...", "path": "/abs", "sha256": "..."}
+    {"op": "restore", "finding_id": "..."}
+The other ops (REPO_OPS ... BACKUP_OPS below) live in root-owned parts next
+to this file: <this name>-repos, -files (removals), -plan (signed plan steps
+and files), -ops (narrow host changes) and -backup (backup files, storage).
+
+THE RULES FILE (default deny)
+-----------------------------
+``/etc/sysmanage-agent-helper.json`` (``/usr/local/etc`` on FreeBSD,
+``/usr/pkg/etc`` on NetBSD): JSON, owned by root and writable by root
+alone, as is every directory above it -- otherwise it is not read and every
+request is refused.  A section that is absent or false refuses its ops (an
+absent one of the parts' sections as ``rules_section_missing``, naming the
+section, the file and what to add: a package upgrade never rewrites a rules
+file the admin edited):
+
+    playbooks.signed            playbooks only inside a server-signed command
+    playbooks.directories       ...or from these root-owned directories
+    playbooks.server_identity_sha256 / pin_on_first_use
+    playbooks.max_bytes, max_timeout
+    gpg.named_users, gpg.host_keyring, gpg.min_uid, gpg.deny_users
+    quarantine.enabled, quarantine.store, quarantine.max_bytes,
+    quarantine.deny_prefixes
+    repositories.enabled, repositories.roots, repositories.grants_dir,
+    repositories.max_timeout
+    agent_files, repository_files, plan_removals, swap, backup_storage,
+    plan_steps, host_changes, backup_files
+
+SIGNED PLAYBOOKS
+----------------
+The playbook is taken from the server's signed command message itself
+(``apply_config_profile``, or one wrapped in ``generic_command``), never from
+a separate field.  The message is checked exactly as the agent checks it
+(src/security/signed_command.py; a test signs with that module and checks
+here): Ed25519 AND ML-DSA-87 over the same canonical bytes, a validity window,
+and a nonce this helper has not seen.  The command keys must come in a
+command-keys document signed (ML-DSA-87) by the server identity this helper
+has pinned in its own root-owned state -- set in the rules file, or pinned on
+the first verified document when ``pin_on_first_use`` is true.  Both
+algorithms are implemented here from FIPS 204 / RFC 8032 with the standard
+library only, because this file must not import code the agent's account can
+write.  ansible-playbook runs as root with ``-i localhost, -c local``, a clean
+environment, an empty ansible.cfg and a working directory of its own; the
+executable (and its interpreter) must be root-owned.
+
+REFUSALS (``code``)
+-------------------
+not_root, no_rules, bad_rules, bad_request, unknown_op, op_disabled, rules_section_missing;
+playbooks: unsigned, malformed, no_pin, bad_signature, unknown_key, expired, not_yet_valid,
+replayed, wrong_command, uses_spec, empty_playbook, too_large, remote_target,
+not_allowed_path, untrusted_path, no_ansible, timeout;
+keys: bad_user, no_such_user, user_denied, home_not_owned, bad_fingerprint, not_public_key,
+fingerprint_mismatch, no_gpg;
+quarantine: invalid_id, bad_path, denied_path, symlink, not_found, not_regular_file,
+hard_linked, too_large, file_changed, already_quarantined, no_record, path_occupied,
+parent_missing, parent_owner_changed, bad_store;
+the parts' codes: see agent-helper-repos, -files, -plan, -ops, -backup.
+
+This file must stay owned by root and writable by root alone.
+"""
+
+import errno
+import fcntl
+import hashlib
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+TRUSTED_UID = 0
+MAX_REQUEST = 16 * 1024 * 1024
+MAX_RULES = 64 * 1024
+CHUNK = 1024 * 1024
+SAFE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin:/usr/pkg/bin:/usr/pkg/sbin"
+HOST_NS_FLAG = "--in-host-namespace"
+STDERR_TAIL = 4000
+MAX_OUTPUT = 8 * 1024 * 1024
+
+
+class Refused(Exception):
+    """A request the rules or the checks below do not allow."""
+
+    def __init__(self, code, detail="", **extra):
+        super().__init__(detail or code)
+        self.code = code
+        self.detail = detail or code
+        self.extra = extra
+
+
+def platform_paths(system=None):
+    """(rules file, state directory) for this OS."""
+    system = system or sys.platform
+    if system.startswith("netbsd"):
+        return "/usr/pkg/etc/sysmanage-agent-helper.json", "/var/db/sysmanage-agent-helper"
+    if system.startswith("freebsd"):
+        return "/usr/local/etc/sysmanage-agent-helper.json", "/var/db/sysmanage-agent-helper"
+    if system == "darwin" or system.startswith("openbsd"):
+        return "/etc/sysmanage-agent-helper.json", "/var/db/sysmanage-agent-helper"
+    return "/etc/sysmanage-agent-helper.json", "/var/lib/sysmanage-agent-helper"
+
+
+# --------------------------------------------------------------- logging
+
+
+def log(op, verdict, code="", **details):
+    """One syslog line per decision (auth facility); stderr when no syslog."""
+    caller = os.environ.get("SUDO_USER") or os.environ.get("DOAS_USER") or "?"
+    extra = " ".join(f"{k}={v}" for k, v in sorted(details.items()) if v not in (None, ""))
+    line = f"op={op} verdict={verdict} code={code or '-'} caller={caller} {extra}".strip()
+    try:
+        import syslog  # pylint: disable=import-outside-toplevel
+
+        facility = getattr(syslog, "LOG_AUTHPRIV", syslog.LOG_AUTH)
+        syslog.openlog("sysmanage-agent-helper", syslog.LOG_PID, facility)
+        syslog.syslog(syslog.LOG_NOTICE if verdict == "allowed" else syslog.LOG_WARNING, line)
+    except (ImportError, OSError):
+        print(f"sysmanage-agent-helper: {line}", file=sys.stderr)
+
+
+# ------------------------------------------------------- trust of the files
+
+
+def _trusted_owner(uid):
+    return uid in (0, TRUSTED_UID)
+
+
+def _safe_mode(info):
+    """Owned by root and writable by it alone -- or a root-owned sticky
+    directory (/tmp), where no one else can rename root's entries."""
+    if not _trusted_owner(info.st_uid):
+        return False
+    if stat.S_ISDIR(info.st_mode) and info.st_mode & stat.S_ISVTX and info.st_uid == 0:
+        return True
+    return not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+
+
+def trusted_chain(path):
+    """True when ``path`` and every directory above it, as written AND as
+    resolved, are owned by root and writable by root alone."""
+    for candidate in {os.path.abspath(path), os.path.realpath(path)}:
+        current = candidate
+        while True:
+            try:
+                info = os.lstat(current)
+            except OSError:
+                return False
+            if not stat.S_ISLNK(info.st_mode) and not _safe_mode(info):
+                return False
+            if stat.S_ISLNK(info.st_mode) and not _trusted_owner(info.st_uid):
+                return False
+            parent = os.path.dirname(current)
+            if parent == current:
+                break
+            current = parent
+    return True
+
+
+def read_trusted(path, limit):
+    """The bytes of a root-owned file reached through a root-owned chain."""
+    if not trusted_chain(path):
+        raise Refused("untrusted_path", path)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0))
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or not _safe_mode(info):
+            raise Refused("untrusted_path", path)
+        data = os.read(fd, limit + 1)
+    finally:
+        os.close(fd)
+    if len(data) > limit:
+        raise Refused("too_large", path)
+    return data
+
+
+def load_rules(path):
+    try:
+        data = read_trusted(path, MAX_RULES)
+    except FileNotFoundError as error:
+        raise Refused("no_rules", path) from error
+    except Refused as error:
+        raise Refused("no_rules", f"{path}: {error.detail}") from error
+    try:
+        rules = json.loads(data.decode("utf-8"))
+    except ValueError as error:
+        raise Refused("bad_rules", str(error)) from error
+    if not isinstance(rules, dict):
+        raise Refused("bad_rules", "not a JSON object")
+    return rules
+
+
+def section(rules, name):
+    value = rules.get(name)
+    return value if isinstance(value, dict) else {}
+
+
+RULES = {"path": platform_paths()[0]}
+
+
+def require_section(rules, name, example):
+    """A part's section: absent says what to add and where (an upgrade
+    leaves an edited rules file as it was); false is op_disabled."""
+    if name not in rules:
+        wanted = json.dumps({name: example})
+        raise Refused("rules_section_missing", f'{RULES["path"]} has no "{name}" section; '
+                      f"add {wanted}", section=name, rules_file=RULES["path"],
+                      example={name: example})  # fmt: skip
+    value = section(rules, name)
+    if not value.get("enabled"):
+        raise Refused("op_disabled", f"{name} is off in the rules")
+    return value
+
+
+def find_tool(names, path=None):
+    """The first root-owned executable of these names on the fixed PATH."""
+    for directory in (path or SAFE_PATH).split(":"):
+        for name in names:
+            candidate = os.path.join(directory, name)
+            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                if trusted_chain(candidate) and _trusted_interpreter(candidate):
+                    return candidate
+    return None
+
+
+def _trusted_interpreter(path):
+    """A script's ``#!`` interpreter must be root-owned too (``env`` looks
+    only on the fixed PATH, which is root's)."""
+    try:
+        with open(path, "rb") as handle:
+            first = handle.readline(512)
+    except OSError:
+        return False
+    if not first.startswith(b"#!"):
+        return True
+    words = first[2:].decode("utf-8", "replace").split()
+    return bool(words) and trusted_chain(words[0])
+
+
+# ------------------------------------------- the helper's other parts
+
+
+def load_part(part):
+    """A part of the helper, from the root-owned file beside this one
+    (``<this name>-<part>``), run in a namespace of its own with ``Refused``
+    and this file's globals (``HELPER``)."""
+    here = os.path.realpath(__file__)
+    path = os.path.join(os.path.dirname(here), os.path.basename(here) + "-" + part)
+    source = read_trusted(path, 1 << 20)
+    namespace = {"__name__": f"sysmanage_agent_helper_{part}", "Refused": Refused,
+                 "HELPER": globals()}  # fmt: skip
+    exec(compile(source, path, "exec"), namespace)  # nosec B102 # pylint: disable=exec-used
+    return namespace
+
+
+def load_crypto():
+    """The signature checks (``<this name>-crypto``)."""
+    return load_part("crypto")
+
+
+# ------------------------------------------------- the helper's own state
+
+
+class State:
+    """The helper's root-owned directory: identity pin, nonces, runs."""
+
+    def __init__(self, directory):
+        self.directory = directory
+        if not os.path.isdir(directory):
+            os.makedirs(directory, mode=0o700, exist_ok=True)
+        info = os.lstat(directory)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != TRUSTED_UID or info.st_mode & 0o077:
+            raise Refused("bad_store", f"{directory} is not root's alone")
+
+    def _path(self, name):
+        return os.path.join(self.directory, name)
+
+    def read(self, name, default):
+        try:
+            with open(self._path(name), "r", encoding="utf-8") as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return default
+
+    def write(self, name, value):
+        fd, tmp = tempfile.mkstemp(dir=self.directory)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(value, handle)
+        os.replace(tmp, self._path(name))
+
+    def lock(self):
+        handle = open(self._path("lock"), "a", encoding="utf-8")  # noqa: SIM115
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        return handle
+
+
+def trusted_keys(rules, state, announcement):
+    """The command keys under the pinned identity (pinning it on first use
+    when the rules allow), as ``announced_keys`` returns them."""
+    settings = section(rules, "playbooks")
+    pin = settings.get("server_identity_sha256") or state.read("trust.json", {}).get(
+        "identity_sha256"
+    )
+    if not pin and not settings.get("pin_on_first_use"):
+        raise Refused("no_pin", "no server identity is pinned for the helper")
+    identity, keys = load_crypto()["announced_keys"](announcement, pin or None)
+    if not pin:
+        state.write("trust.json", {"identity_sha256": identity, "pinned_at": int(time.time())})
+        log("playbook", "pinned", identity=identity)
+    return keys
+
+
+def check_nonce(state, meta, now):
+    """Refuse a nonce already obeyed; remember this one until it expires."""
+    nonces = {k: v for k, v in state.read("nonces.json", {}).items() if v >= now - 600}
+    if meta["nonce"] in nonces:
+        raise Refused("replayed", "this command was already run once")
+    nonces[meta["nonce"]] = meta["expires_at"]
+    state.write("nonces.json", nonces)
+
+
+# ------------------------------------------------------------- playbooks
+
+_DELEGATE = re.compile(r"^\s*(?:-\s+)?delegate_to\s*:\s*['\"]?([^'\"\s#]+)", re.M)
+_CONNECTION = re.compile(r"ansible_(?:connection|host)\s*[:=]\s*['\"]?([^'\"\s#,}]+)")
+_LOCAL = {"localhost", "127.0.0.1", "::1", "local"}
+
+CALLBACK_SOURCE = '''
+from __future__ import absolute_import, division, print_function
+import json
+from ansible.plugins.callback import CallbackBase
+__metaclass__ = type
+class CallbackModule(CallbackBase):
+    CALLBACK_VERSION = 2.0
+    CALLBACK_TYPE = "stdout"
+    CALLBACK_NAME = "sysmanage_json"
+    def _emit(self, payload):
+        self._display.display(json.dumps(payload, sort_keys=True, default=str))
+    def _task(self, result, status, changed=False):
+        self._emit(
+            {
+                "type": "task",
+                "host": result._host.get_name(),
+                "task": result._task.get_name(),
+                "status": status,
+                "changed": bool(changed),
+                "msg": result._result.get("msg"),
+            }
+        )
+    def v2_runner_on_ok(self, result):
+        changed = bool(
+            result._result.get("changed")
+        )
+        self._task(result, "changed" if changed else "ok", changed)
+    def v2_runner_on_failed(self, result, ignore_errors=False):
+        self._task(result, "failed")
+    def v2_runner_on_skipped(self, result):
+        self._task(result, "skipped")
+    def v2_runner_on_unreachable(self, result):
+        self._task(result, "unreachable")
+    _STAT_KEYS = {
+        "ok": "ok",
+        "changed": "changed",
+        "failed": "failures",
+        "skipped": "skipped",
+        "unreachable": "unreachable",
+    }
+    def v2_playbook_on_stats(self, stats):
+        totals = dict.fromkeys(self._STAT_KEYS, 0)
+        for host in stats.processed:
+            summary = stats.summarize(host)
+            for ours, theirs in self._STAT_KEYS.items():
+                totals[ours] += summary.get(theirs, 0)
+        totals["ok"] = max(0, totals["ok"] - totals["changed"])
+        totals["type"] = "recap"
+        self._emit(totals)
+'''
+
+
+def profile_command(envelope):
+    """``(parameters)`` of a signed apply_config_profile (one wrapper deep)."""
+    if envelope.get("message_type") != "command" or not isinstance(envelope.get("data"), dict):
+        raise Refused("wrong_command", "not a command message")
+    data = envelope["data"]
+    if data.get("command_type") == "generic_command":
+        data = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    if data.get("command_type") != "apply_config_profile":
+        raise Refused("wrong_command", f"{data.get('command_type')} is not a profile")
+    params = data.get("parameters")
+    return params if isinstance(params, dict) else {}
+
+
+def check_playbook(text, limit):
+    """The playbook text, refused when empty, too large or aimed elsewhere."""
+    if not isinstance(text, str) or not text.strip():
+        raise Refused("empty_playbook")
+    if len(text.encode("utf-8")) > limit:
+        raise Refused("too_large", "the playbook is larger than the rules allow")
+    for found in _DELEGATE.findall(text) + _CONNECTION.findall(text):
+        if found.lower() not in _LOCAL and "inventory_hostname" not in found:
+            raise Refused("remote_target", f"the playbook reaches another host ({found})")
+    return text
+
+
+def signed_playbook(rules, state, request, now):
+    """``(playbook, check_mode, timeout, message_id)`` from a signed command."""
+    if not section(rules, "playbooks").get("signed"):
+        raise Refused("op_disabled", "signed playbooks are off in the rules")
+    envelope = request.get("envelope")
+    if not isinstance(envelope, dict):
+        raise Refused("unsigned", "no signed command was passed")
+    keys = trusted_keys(rules, state, request.get("announcement"))
+    meta = load_crypto()["verify_envelope"](envelope, keys, now)
+    params = profile_command(envelope)
+    if params.get("spec"):
+        raise Refused("uses_spec", "only built-in ansible profiles run through the helper")
+    profile = params.get("profile") if isinstance(params.get("profile"), dict) else {}
+    check_nonce(state, meta, now)
+    return (profile.get("playbook"), bool(params.get("check_mode")), params.get("timeout"),
+            envelope.get("message_id"))  # fmt: skip
+
+
+def directory_playbook(rules, request):
+    """``(playbook, check_mode, None, None)`` from a root-owned directory."""
+    path = request.get("path")
+    allowed = section(rules, "playbooks").get("directories") or []
+    if not isinstance(path, str) or not os.path.isabs(path) or os.path.normpath(path) != path:
+        raise Refused("bad_path", "the playbook path must be absolute and normalized")
+    real = os.path.realpath(path)
+    if not any(
+        isinstance(d, str) and os.path.isabs(d) and real.startswith(os.path.realpath(d) + os.sep)
+        for d in allowed
+    ):
+        raise Refused("not_allowed_path", f"{path} is not in a playbook directory of the rules")
+    limit = int(section(rules, "playbooks").get("max_bytes") or 1048576)
+    return read_trusted(path, limit).decode("utf-8", "replace"), bool(request.get("check_mode")), None, None
+
+
+def ansible_env(workdir, system=None):
+    utf8 = "en_US.UTF-8" if (system or sys.platform) == "darwin" else "C.UTF-8"
+    return {
+        "PATH": SAFE_PATH, "HOME": workdir, "LANG": utf8, "LC_ALL": utf8,
+        "ANSIBLE_CONFIG": os.path.join(workdir, "ansible.cfg"),
+        "ANSIBLE_STDOUT_CALLBACK": "sysmanage_json",
+        "ANSIBLE_CALLBACK_PLUGINS": os.path.join(workdir, "callbacks"),
+        "ANSIBLE_LOCAL_TEMP": os.path.join(workdir, "tmp"),
+        "ANSIBLE_NOCOLOR": "1", "ANSIBLE_FORCE_COLOR": "0",
+        "ANSIBLE_RETRY_FILES_ENABLED": "0", "ANSIBLE_LOCALHOST_WARNING": "False",
+        "ANSIBLE_INVENTORY_UNPARSED_WARNING": "False",
+    }  # fmt: skip
+
+
+def run_playbook(rules, state, playbook, check_mode, timeout):
+    """ansible-playbook as root against this host only; its output."""
+    settings = section(rules, "playbooks")
+    executable = find_tool(("ansible-playbook",))
+    if executable is None:
+        raise Refused("no_ansible", "no root-owned ansible-playbook on the fixed PATH")
+    limit = int(settings.get("max_timeout") or 7200)
+    seconds = min(int(timeout or 1800), limit)
+    workdir = tempfile.mkdtemp(prefix="run-", dir=state.directory)
+    try:
+        os.makedirs(os.path.join(workdir, "callbacks"), mode=0o700)
+        os.makedirs(os.path.join(workdir, "tmp"), mode=0o700)
+        for name, text in (("ansible.cfg", ""), ("profile.yml", playbook),
+                           (os.path.join("callbacks", "sysmanage_json.py"), CALLBACK_SOURCE)):
+            with open(os.path.join(workdir, name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        argv = [executable, "-i", "localhost,", "-c", "local", os.path.join(workdir, "profile.yml")]
+        if check_mode:
+            argv.append("--check")
+        return _spawn(argv, ansible_env(workdir), workdir, seconds)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _spawn(argv, env, cwd, seconds):
+    with subprocess.Popen(  # nosec B603 - fixed, checked argv
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd=cwd, env=env, start_new_session=True,
+    ) as proc:  # fmt: skip
+        try:
+            out, err = proc.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired as error:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            raise Refused("timeout", f"the playbook ran longer than {seconds} seconds") from error
+    return {
+        "exit_code": proc.returncode,
+        "stdout": out[-MAX_OUTPUT:].decode("utf-8", "replace"),
+        "stderr": err[-STDERR_TAIL:].decode("utf-8", "replace"),
+    }
+
+
+def op_playbook(rules, state, request):
+    now = int(time.time())
+    if request.get("path") is not None:
+        playbook, check_mode, timeout, message_id = directory_playbook(rules, request)
+    else:
+        playbook, check_mode, timeout, message_id = signed_playbook(rules, state, request, now)
+    limit = int(section(rules, "playbooks").get("max_bytes") or 1048576)
+    check_playbook(playbook, limit)
+    digest = hashlib.sha256(playbook.encode("utf-8")).hexdigest()
+    log("playbook", "allowed", message=message_id, path=request.get("path"), sha256=digest)
+    result = run_playbook(rules, state, playbook, check_mode, timeout)
+    result.update({"ok": True, "check_mode": check_mode, "sha256": digest})
+    return result
+
+
+# ------------------------------------------------------------ OpenPGP keys
+
+_USER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
+_FPR = re.compile(r"^(?:[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64})$")
+
+
+def key_owner(rules, user):
+    """``(pw entry, op detail)`` of the keyring's owner, after the rules."""
+    settings = section(rules, "gpg")
+    if user is None:
+        if not settings.get("host_keyring"):
+            raise Refused("op_disabled", "the host keyring is off in the rules")
+        return pwd.getpwuid(0)
+    if not settings.get("named_users"):
+        raise Refused("op_disabled", "named users' keyrings are off in the rules")
+    if not isinstance(user, str) or not _USER.match(user):
+        raise Refused("bad_user", "not a user name")
+    try:
+        entry = pwd.getpwnam(user)
+    except KeyError as error:
+        raise Refused("no_such_user", user) from error
+    denied = settings.get("deny_users") or ["root"]
+    if user in denied or entry.pw_uid < int(settings.get("min_uid", 1000)):
+        raise Refused("user_denied", f"{user} is not a user the rules allow")
+    try:
+        home = os.stat(entry.pw_dir)
+    except OSError as error:
+        raise Refused("home_not_owned", f"{user} has no home directory") from error
+    if not stat.S_ISDIR(home.st_mode) or home.st_uid != entry.pw_uid:
+        raise Refused("home_not_owned", f"{entry.pw_dir} is not {user}'s")
+    return entry
+
+
+def gpg_as(entry, args, stdin=None, runner=subprocess.run):
+    """gpg as the keyring's owner (privileges dropped before exec)."""
+    gpg = find_tool(("gpg2", "gpg"))
+    if gpg is None:
+        raise Refused("no_gpg", "no root-owned gpg on the fixed PATH")
+    env = {"HOME": entry.pw_dir, "PATH": SAFE_PATH, "LC_ALL": "C"}
+    drop = {}
+    if entry.pw_uid != os.geteuid():
+        drop = {"user": entry.pw_uid, "group": entry.pw_gid,
+                "extra_groups": os.getgrouplist(entry.pw_name, entry.pw_gid)}  # fmt: skip
+    return runner(  # nosec B603 - fixed argv
+        [gpg, "--batch", "--no-tty", *args], input=stdin, capture_output=True,
+        env=env, cwd="/", timeout=120, check=False, umask=0o077, **drop,
+    )  # fmt: skip
+
+
+def _fingerprint(request):
+    value = request.get("fingerprint")
+    if not isinstance(value, str) or not _FPR.match(value):
+        raise Refused("bad_fingerprint", "a 40 or 64 digit hex fingerprint is required")
+    return value.upper()
+
+
+def check_public_key(rules, armored):
+    limit = int(section(rules, "gpg").get("max_key_bytes") or 262144)
+    if not isinstance(armored, str) or len(armored.encode("utf-8")) > limit:
+        raise Refused("not_public_key", "no key, or larger than the rules allow")
+    if "-----BEGIN PGP PUBLIC KEY BLOCK-----" not in armored or "PRIVATE KEY" in armored:
+        raise Refused("not_public_key", "only an armored OpenPGP public key is accepted")
+    return armored.encode("utf-8")
+
+
+def op_gpg_import(rules, request, runner=subprocess.run):
+    fpr = _fingerprint(request)
+    material = check_public_key(rules, request.get("armored_key"))
+    entry = key_owner(rules, request.get("user"))
+    shown = gpg_as(entry, ["--with-colons", "--import-options", "show-only", "--import"],
+                   material, runner)  # fmt: skip
+    records = [line.split(":") for line in shown.stdout.decode("utf-8", "replace").splitlines()]
+    if any(r[0] in ("sec", "ssb") for r in records):
+        raise Refused("not_public_key", "the block carries secret key material")
+    if fpr not in {r[9].upper() for r in records if r[0] == "fpr" and len(r) > 9}:
+        raise Refused("fingerprint_mismatch", "the key's fingerprint is not the one named")
+    log("gpg_import", "allowed", user=entry.pw_name, fingerprint=fpr)
+    done = gpg_as(entry, ["--import"], material, runner)
+    present = gpg_as(entry, ["--with-colons", "--list-keys", fpr], None, runner).returncode == 0
+    return {"ok": present, "present": present, "exit_code": done.returncode,
+            "stderr": done.stderr.decode("utf-8", "replace")[-STDERR_TAIL:],
+            "code": "" if present else "import_failed"}  # fmt: skip
+
+
+def op_gpg_remove(rules, request, runner=subprocess.run):
+    fpr = _fingerprint(request)
+    entry = key_owner(rules, request.get("user"))
+    log("gpg_remove", "allowed", user=entry.pw_name, fingerprint=fpr)
+    if request.get("has_private"):
+        gpg_as(entry, ["--yes", "--delete-secret-keys", fpr], None, runner)
+    done = gpg_as(entry, ["--yes", "--delete-keys", fpr], None, runner)
+    present = gpg_as(entry, ["--with-colons", "--list-keys", fpr], None, runner).returncode == 0
+    return {"ok": not present, "present": present, "exit_code": done.returncode,
+            "stderr": done.stderr.decode("utf-8", "replace")[-STDERR_TAIL:],
+            "code": "" if not present else "remove_failed"}  # fmt: skip
+
+
+# ---------------------------------------------------------- quarantine
+
+_ID = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+_OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+_DEFAULT_DENY = ("/proc", "/sys", "/dev", "/run")
+
+
+def _check_path(path):
+    if (not isinstance(path, str) or "\0" in path or len(path) > 4096
+            or not os.path.isabs(path) or os.path.normpath(path) != path or path == "/"):  # fmt: skip
+        raise Refused("bad_path", "an absolute, normalized file path is required")
+    return path
+
+
+def open_parent(path, hops=16):
+    """``(fd of the parent directory, final name, canonical path)``.  No
+    symlink is followed unless it is root's own in a directory only root
+    can change (FreeBSD's /home -> /usr/home), and never the last name."""
+    parts = [p for p in path.split("/") if p]
+    fd, walked = os.open("/", _OPEN_DIR), []
+    try:
+        while len(parts) > 1:
+            name = parts.pop(0)
+            if name == ".":
+                continue
+            info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if stat.S_ISLNK(info.st_mode):
+                if hops <= 0 or not _trusted_owner(info.st_uid) or not _safe_mode(os.fstat(fd)):
+                    raise Refused("symlink", f"/{'/'.join(walked + [name])} is a symlink")
+                target = os.readlink(name, dir_fd=fd)
+                hops -= 1
+                parts = [p for p in target.split("/") if p] + parts
+                if target.startswith("/"):
+                    os.close(fd)
+                    fd, walked = os.open("/", _OPEN_DIR), []
+                continue
+            if name == "..":
+                raise Refused("bad_path", "a relative symlink climbs out")
+            new_fd = os.open(name, _OPEN_DIR, dir_fd=fd)
+            os.close(fd)
+            fd = new_fd
+            walked.append(name)
+        return fd, parts[0], "/" + "/".join(walked + parts)
+    except FileNotFoundError as error:
+        os.close(fd)
+        raise Refused("parent_missing", path) from error
+    except Refused:
+        os.close(fd)
+        raise
+    except OSError as error:
+        os.close(fd)
+        code = "symlink" if error.errno in (errno.ELOOP, errno.ENOTDIR) else "parent_missing"
+        raise Refused(code, f"{path}: {error.strerror}") from error
+
+
+class Store:
+    """The quarantine store: root's alone (0700), one .bin and .json per id."""
+
+    def __init__(self, rules, state_dir):
+        settings = section(rules, "quarantine")
+        if not settings.get("enabled"):
+            raise Refused("op_disabled", "quarantine is off in the rules")
+        self.path = settings.get("store") or os.path.join(state_dir, "quarantine")
+        self.max_bytes = int(settings.get("max_bytes") or 4 * 1024**3)
+        self.deny = [p for p in settings.get("deny_prefixes") or _DEFAULT_DENY if isinstance(p, str)]
+        self.deny += [self.path, state_dir]
+        os.makedirs(self.path, mode=0o700, exist_ok=True)
+        self.fd = os.open(self.path, _OPEN_DIR)
+        info = os.fstat(self.fd)
+        if info.st_uid != TRUSTED_UID or info.st_mode & 0o077:
+            os.close(self.fd)
+            raise Refused("bad_store", f"{self.path} is not root's alone")
+
+    def denied(self, path):
+        return any(path == p or path.startswith(p.rstrip("/") + "/") for p in self.deny)
+
+    def manifest(self, finding_id):
+        try:
+            fd = os.open(f"{finding_id}.json", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=self.fd)
+        except FileNotFoundError:
+            return None
+        with os.fdopen(fd, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def write_manifest(self, finding_id, manifest):
+        tmp = f"{finding_id}.json.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600, dir_fd=self.fd)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle)
+        os.rename(tmp, f"{finding_id}.json", src_dir_fd=self.fd, dst_dir_fd=self.fd)
+
+    def remove(self, name):
+        try:
+            os.unlink(name, dir_fd=self.fd)
+        except FileNotFoundError:
+            pass
+
+
+def _copy(src_fd, dst_fd):
+    digest = hashlib.sha256()
+    while True:
+        chunk = os.read(src_fd, CHUNK)
+        if not chunk:
+            break
+        digest.update(chunk)
+        view = memoryview(chunk)
+        while view:
+            view = view[os.write(dst_fd, view):]
+    os.fsync(dst_fd)
+    return digest.hexdigest()
+
+
+def _check_id(request):
+    finding_id = request.get("finding_id")
+    if not isinstance(finding_id, str) or not _ID.match(finding_id):
+        raise Refused("invalid_id", "not a finding id")
+    return finding_id
+
+
+def _open_target(parent, name, store):
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=parent)
+    except FileNotFoundError as error:
+        raise Refused("not_found", name) from error
+    except OSError as error:
+        code = "symlink" if error.errno == errno.ELOOP else "not_found"
+        raise Refused(code, f"{name}: {error.strerror}") from error
+    info = os.fstat(fd)
+    problem = None
+    if not stat.S_ISREG(info.st_mode):
+        problem = Refused("not_regular_file", name)
+    elif info.st_nlink > 1:
+        problem = Refused("hard_linked", f"{name} has other hard links")
+    elif info.st_size > store.max_bytes:
+        problem = Refused("too_large", name)
+    if problem:
+        os.close(fd)
+        raise problem
+    return fd, info
+
+
+def op_quarantine(rules, state_dir, request):
+    finding_id = _check_id(request)
+    path = _check_path(request.get("path"))
+    expected = str(request.get("sha256") or "").lower()
+    store = Store(rules, state_dir)
+    old = store.manifest(finding_id)
+    if old is not None:
+        if old.get("original_path") == path and not os.path.lexists(path):
+            return {"ok": True, "quarantine": old}
+        raise Refused("already_quarantined", finding_id)
+    parent, name, canonical_path = open_parent(path)
+    try:
+        if store.denied(canonical_path):
+            raise Refused("denied_path", f"{canonical_path} may not be quarantined")
+        src, info = _open_target(parent, name, store)
+        try:
+            manifest = _store_copy(store, finding_id, src, info, canonical_path, expected)
+            now = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if (now.st_dev, now.st_ino) != (info.st_dev, info.st_ino):
+                store.remove(f"{finding_id}.bin")
+                raise Refused("file_changed", f"{canonical_path} was replaced meanwhile")
+            store.write_manifest(finding_id, manifest)
+            os.unlink(name, dir_fd=parent)
+        finally:
+            os.close(src)
+    finally:
+        os.close(parent)
+    log("quarantine", "allowed", finding=finding_id, path=canonical_path, sha256=manifest["sha256"])
+    return {"ok": True, "quarantine": manifest}
+
+
+def _store_copy(store, finding_id, src, info, canonical_path, expected):
+    tmp = f"{finding_id}.bin.tmp"
+    store.remove(tmp)
+    dst = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=store.fd)
+    try:
+        actual = _copy(src, dst)
+        os.fchmod(dst, 0o400)  # neither executable nor writable; the store is 0700
+    finally:
+        os.close(dst)
+    if expected and actual != expected:
+        store.remove(tmp)
+        raise Refused("file_changed", "the file is not the one the scan saw")
+    os.rename(tmp, f"{finding_id}.bin", src_dir_fd=store.fd, dst_dir_fd=store.fd)
+    return {
+        "finding_id": finding_id, "original_path": canonical_path, "sha256": actual,
+        "size": info.st_size, "mode": stat.S_IMODE(info.st_mode), "uid": info.st_uid,
+        "gid": info.st_gid, "mtime": info.st_mtime, "quarantined_at": time.time(),
+        "location": os.path.join(store.path, f"{finding_id}.bin"),
+    }  # fmt: skip
+
+
+def op_restore(rules, state_dir, request):
+    finding_id = _check_id(request)
+    store = Store(rules, state_dir)
+    manifest = store.manifest(finding_id)
+    if manifest is None:
+        raise Refused("no_record", finding_id)
+    original = _check_path(manifest.get("original_path"))
+    parent, name, _canonical = open_parent(original)
+    try:
+        owner = os.fstat(parent).st_uid
+        if owner not in (TRUSTED_UID, manifest.get("uid")):
+            raise Refused("parent_owner_changed", f"{os.path.dirname(original)} changed hands")
+        try:
+            os.stat(name, dir_fd=parent, follow_symlinks=False)
+            raise Refused("path_occupied", original)
+        except FileNotFoundError:
+            pass
+        _put_back(store, finding_id, parent, name, manifest)
+    finally:
+        os.close(parent)
+    store.remove(f"{finding_id}.bin")
+    store.remove(f"{finding_id}.json")
+    log("restore", "allowed", finding=finding_id, path=original)
+    return {"ok": True, "quarantine": manifest}
+
+
+def _put_back(store, finding_id, parent, name, manifest):
+    src = os.open(f"{finding_id}.bin", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=store.fd)
+    try:
+        dst = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+        try:
+            if manifest.get("uid") is not None:
+                os.fchown(dst, int(manifest["uid"]), int(manifest["gid"]))
+            actual = _copy(src, dst)
+            if actual != manifest.get("sha256"):
+                os.unlink(name, dir_fd=parent)
+                raise Refused("file_changed", "the stored copy no longer matches its record")
+            os.fchmod(dst, int(manifest["mode"]))
+            if os.utime in os.supports_fd:
+                os.utime(dst, (manifest["mtime"], manifest["mtime"]))
+        finally:
+            os.close(dst)
+    finally:
+        os.close(src)
+
+
+# ----------------------------------------------------------------- main
+
+# Whole restate repositories on a storage host: <this name>-repos.
+REPO_OPS = ("repo_list", "repo_destroy", "repo_btrfs_cleanup", "repo_grants_remove",
+            "proxy_reload")
+# Removing what the agent manages as root (28.24): <this name>-files.
+FILE_OPS = ("file_remove", "run_dir_remove", "repo_file_remove", "plan_remove",
+            "swap_remove", "seal_remove", "offsite_prune", "storage_retire")
+# A root step or file of the server's signed plan, as signed (28.24): <this name>-plan.
+PLAN_OPS = ("plan_step", "plan_file")
+# Narrow host changes the agent makes as root (28.24): <this name>-ops.
+HOST_OPS = ("snap_install", "user_add", "sources_codename", "rc_script_install",
+            "rc_conf_set", "grub_fips", "ufw_forward_accept", "repo_file_write",
+            "swap_fstab", "swap_file_mode")
+# Backup files and storage the agent manages as root (28.24): <this name>-backup.
+BACKUP_OPS = ("file_put", "proxy_unit_user", "proxy_key_owner", "key_dir_mode", "storage_peek",
+              "storage_sweep", "storage_init_owner", "storage_protect", "cloud_account_file")
+PARTS = {**{op: "repos" for op in REPO_OPS}, **{op: "files" for op in FILE_OPS},
+         **{op: "plan" for op in PLAN_OPS}, **{op: "ops" for op in HOST_OPS},
+         **{op: "backup" for op in BACKUP_OPS}}  # fmt: skip
+OPS = ("playbook", "gpg_import", "gpg_remove", "quarantine", "restore") + tuple(PARTS)
+
+
+def handle_request(request, rules_path=None, state_dir=None):
+    """The answer to one request (a dict); raises Refused."""
+    default_rules, default_state = platform_paths()
+    RULES["path"] = rules_path or default_rules
+    rules = load_rules(RULES["path"])
+    state_dir = section(rules, "state").get("directory") or state_dir or default_state
+    op = request.get("op")
+    if op not in OPS:
+        raise Refused("unknown_op", str(op))
+    if op == "gpg_import":
+        return op_gpg_import(rules, request)
+    if op == "gpg_remove":
+        return op_gpg_remove(rules, request)
+    state = State(state_dir)
+    if op == "quarantine":
+        return op_quarantine(rules, state.directory, request)
+    if op == "restore":
+        return op_restore(rules, state.directory, request)
+    if op in PARTS:
+        return load_part(PARTS[op])["handle"](rules, state, request)
+    with state.lock():
+        return op_playbook(rules, state, request)
+
+
+def read_request(stream):
+    return parse_request(stream.read(MAX_REQUEST + 1))
+
+
+def parse_request(data):
+    if len(data) > MAX_REQUEST:
+        raise Refused("bad_request", "the request is too large")
+    try:
+        request = json.loads(data.decode("utf-8"))
+    except ValueError as error:
+        raise Refused("bad_request", "the request is not JSON") from error
+    if not isinstance(request, dict):
+        raise Refused("bad_request", "the request is not a JSON object")
+    return request
+
+
+# Ops that work where the agent does, as sudo's children did: a deployment
+# plan's root step reads what the plan's earlier steps made in the agent's
+# private /tmp, and the snap client streams a file the agent downloaded.
+AGENT_NAMESPACE_OPS = ("plan_step", "plan_file", "snap_install")
+
+
+def host_namespace(argv, data=b""):
+    """Linux: the agent's unit gives it a private mount namespace (no /home,
+    a private /tmp) that sudo's children inherit; work in PID 1's instead.
+    ``None`` when this process already may; else this request answered there
+    (``(stdout bytes, exit code)``)."""
+    if HOST_NS_FLAG in argv or not os.path.exists("/proc/1/ns/mnt"):
+        return None
+    try:
+        if os.readlink("/proc/self/ns/mnt") == os.readlink("/proc/1/ns/mnt"):
+            return None
+    except OSError:
+        return None
+    nsenter = find_tool(("nsenter",))
+    if not nsenter:
+        return None
+    done = subprocess.run(  # nosec B603 - fixed argv, this file again
+        [nsenter, "--target", "1", "--mount", "--", sys.executable, "-IS",
+         os.path.abspath(__file__), "request", HOST_NS_FLAG],
+        input=data, stdout=subprocess.PIPE, check=False,
+    )  # fmt: skip
+    return done.stdout, done.returncode
+
+
+def main(argv):
+    os.umask(0o077)
+    request = {}
+    try:
+        if not argv or argv[0] != "request" or len(argv) > 2:
+            raise Refused("bad_request", "usage: sysmanage-agent-helper request")
+        if os.geteuid() != 0:
+            raise Refused("not_root", "the helper runs only as root")
+        data = sys.stdin.buffer.read(MAX_REQUEST + 1)
+        request = parse_request(data)
+        if request.get("op") not in AGENT_NAMESPACE_OPS:
+            relayed = host_namespace(argv, data)
+            if relayed is not None:
+                sys.stdout.buffer.write(relayed[0])
+                sys.stdout.flush()
+                return relayed[1]
+        answer = handle_request(request)
+        code = 0 if answer.get("ok") else 1
+    except Refused as error:
+        log(str(request.get("op")), "refused", error.code, detail=error.detail)
+        answer = {**error.extra, "ok": False, "code": error.code, "detail": error.detail}
+        code = 64
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        log(str(request.get("op")), "failed", "error", detail=str(error))
+        answer, code = {"ok": False, "code": "error", "detail": str(error)}, 1
+    sys.stdout.write(json.dumps(answer) + "\n")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

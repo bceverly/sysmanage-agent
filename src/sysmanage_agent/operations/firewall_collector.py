@@ -14,29 +14,57 @@ as these subprocess calls are safe by design.
 
 import json
 import logging
-import os
 import platform
-import shutil
+import re
 import subprocess  # nosec B404
-from typing import Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.operations.firewall_bsd_parsers import BsdFirewallParsers
 from src.sysmanage_agent.operations.firewall_linux_parsers import LinuxFirewallParsers
 from src.sysmanage_agent.operations.firewall_port_helpers import FirewallPortHelpers
 
 
 def _ufw_status_argv() -> list:
-    """``ufw status verbose`` -- through sudo when not root.  ufw refuses
+    """``ufw status verbose`` -- through the privileged runner.  ufw refuses
     anyone but root, so the packaged agent (an unprivileged user) read every
     ufw host as having no firewall at all (production, 2026-11-29: an active
     ufw shown as "firewall off").  The packages' sudoers allow exactly
     ``/usr/sbin/ufw status *``; ``verbose`` also spells out application
     profiles as their ports ("Apache Full" -> 80,443/tcp)."""
-    geteuid = getattr(os, "geteuid", None)
-    if geteuid is None or geteuid() == 0:
-        return ["ufw", "status", "verbose"]
-    return ["sudo", "-n", shutil.which("ufw") or "/usr/sbin/ufw", "status", "verbose"]
+    return elevate(["ufw", "status", "verbose"])
+
+
+# macOS's own firewall (System Settings > Network > Firewall); pf is off by
+# default there, so reading pf alone called every Mac "disabled" (C11).
+SOCKETFILTERFW = "/usr/libexec/ApplicationFirewall/socketfilterfw"
+MACOS_APP_FIREWALL = "macOS Application Firewall"
+_FIREWALL_NAME_MAX = 255  # the server's column
+
+# A read that failed because the tool is not there (or its device is not:
+# pf not loaded is "/dev/pf: No such file or directory") means no firewall
+# of that kind; one refused for want of privilege means the agent could not
+# tell, and must not be reported as "no firewall" (ROADMAP 28.16).
+_ABSENT = re.compile(r"command not found|no such file or directory", re.IGNORECASE)
+_DENIED = re.compile(
+    r"permission denied|operation not permitted|password is required"
+    r"|not allowed to|need to be root|must be root|must be run as root"
+    r"|not in the sudoers|terminal is required|access is denied"
+    r"|requires elevation",
+    re.IGNORECASE,
+)
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _first_line(text: str) -> str:
+    for line in text.splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
 
 
 class FirewallCollector:
@@ -51,6 +79,8 @@ class FirewallCollector:
         self.linux_parsers = LinuxFirewallParsers(self.logger)
         self.bsd_parsers = BsdFirewallParsers(self.logger)
         self.port_helpers = FirewallPortHelpers(self.logger)
+        # Why a present firewall could not be read, this collection.
+        self._read_errors: List[str] = []
 
     def collect_firewall_status(self) -> Dict:
         """
@@ -63,6 +93,7 @@ class FirewallCollector:
                 - tcp_open_ports: List of open TCP ports/ranges (list or None)
                 - udp_open_ports: List of open UDP ports/ranges (list or None)
         """
+        self._read_errors = []
         try:
             if self.system == "Linux":
                 return self._collect_linux_firewall()
@@ -78,7 +109,31 @@ class FirewallCollector:
             return self._empty_status()
         except Exception as exc:
             self.logger.error(_("Error collecting firewall status: %s"), exc)
+            self._read_errors.append(str(exc))
+            return self._unreadable_status()
+
+    def _note_failure(self, name: str, result: Any) -> None:
+        """Remember a firewall tool that is there but refused to answer."""
+        output = f"{_text(result.stderr)}\n{_text(result.stdout)}"
+        if _DENIED.search(output) and not _ABSENT.search(output):
+            self._read_errors.append(f"{name}: {_first_line(output)}")
+
+    def _note_timeout(self, name: str) -> None:
+        self._read_errors.append(f"{name}: timed out")
+
+    def _unreadable_status(self) -> Dict:
+        """ "Unknown", with the reason, instead of "no firewall": the server
+        stores the name as it is, so the operator reads why."""
+        if not self._read_errors:
             return self._empty_status()
+        reason = "; ".join(self._read_errors)
+        name = _("unknown (could not read: %s)") % reason
+        if len(name) > _FIREWALL_NAME_MAX:
+            name = name[: _FIREWALL_NAME_MAX - 3] + "..."
+        status = self._empty_status()
+        status["firewall_name"] = name
+        status["read_error"] = reason  # additive: an older server ignores it
+        return status
 
     def _empty_status(self) -> Dict:
         """Return empty firewall status."""
@@ -106,7 +161,7 @@ class FirewallCollector:
             if result is not None:
                 return result
 
-        return self._empty_status()
+        return self._unreadable_status()
 
     def _collect_ufw(self) -> Optional[Dict]:
         """Collect ufw firewall status (Ubuntu/Debian)."""
@@ -119,6 +174,7 @@ class FirewallCollector:
                 check=False,
             )
             if result.returncode != 0:
+                self._note_failure("ufw", result)
                 return None
 
             enabled = "Status: active" in result.stdout
@@ -134,14 +190,17 @@ class FirewallCollector:
                 ipv6_tcp_ports,
                 ipv6_udp_ports,
             )
-        except (FileNotFoundError, subprocess.TimeoutExpired):
+        except FileNotFoundError:
+            return None
+        except subprocess.TimeoutExpired:
+            self._note_timeout("ufw")
             return None
 
     def _collect_firewalld(self) -> Optional[Dict]:
         """Collect firewalld status (RHEL/CentOS/Fedora)."""
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["firewall-cmd", "--state"],
+                elevate(["firewall-cmd", "--state"]),
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -156,24 +215,39 @@ class FirewallCollector:
                     "firewalld", True, ipv4_tcp_ports, ipv4_udp_ports
                 )
 
-            if "not running" in result.stdout or result.returncode != 0:
+            if "not running" in _text(result.stdout):
+                return self._build_disabled_status("firewalld")
+            if result.returncode != 0:
+                # "sudo: firewall-cmd: command not found" is no firewalld,
+                # and a refused sudo is a read failure -- neither is a
+                # firewalld that is turned off.
+                output = f"{_text(result.stderr)}\n{_text(result.stdout)}"
+                if _ABSENT.search(output):
+                    return None
+                if _DENIED.search(output):
+                    self._note_failure("firewalld", result)
+                    return None
                 return self._build_disabled_status("firewalld")
 
             return None
-        except (FileNotFoundError, subprocess.TimeoutExpired):
+        except FileNotFoundError:
+            return None
+        except subprocess.TimeoutExpired:
+            self._note_timeout("firewalld")
             return None
 
     def _collect_iptables(self) -> Optional[Dict]:
         """Collect iptables firewall status (legacy Linux)."""
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["iptables", "-L", "-n"],
+                elevate(["iptables", "-L", "-n"]),
                 capture_output=True,
                 text=True,
                 timeout=5,
                 check=False,
             )
             if result.returncode != 0:
+                self._note_failure("iptables", result)
                 return None
 
             has_rules = len(result.stdout.strip().split("\n")) > 8
@@ -183,20 +257,26 @@ class FirewallCollector:
             return self._build_firewall_status_legacy(
                 "iptables", has_rules, ipv4_tcp_ports, ipv4_udp_ports
             )
-        except (FileNotFoundError, subprocess.TimeoutExpired):
+        except FileNotFoundError:
+            return None
+        except subprocess.TimeoutExpired:
+            self._note_timeout("iptables")
             return None
 
     def _collect_nftables(self) -> Optional[Dict]:
         """Collect nftables firewall status."""
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["nft", "list", "ruleset"],
+                elevate(["nft", "list", "ruleset"]),
                 capture_output=True,
                 text=True,
                 timeout=5,
                 check=False,
             )
-            if result.returncode != 0 or not result.stdout.strip():
+            if result.returncode != 0:
+                self._note_failure("nftables", result)
+                return None
+            if not result.stdout.strip():
                 return None
 
             ipv4_tcp_ports, ipv4_udp_ports, _ipv6_tcp, _ipv6_udp = (
@@ -205,7 +285,10 @@ class FirewallCollector:
             return self._build_firewall_status_legacy(
                 "nftables", True, ipv4_tcp_ports, ipv4_udp_ports
             )
-        except (FileNotFoundError, subprocess.TimeoutExpired):
+        except FileNotFoundError:
+            return None
+        except subprocess.TimeoutExpired:
+            self._note_timeout("nftables")
             return None
 
     def _build_firewall_status_with_ipv6(
@@ -302,56 +385,102 @@ class FirewallCollector:
                     "ipv4_ports": json.dumps(ipv4_ports) if ipv4_ports else None,
                     "ipv6_ports": json.dumps(ipv6_ports) if ipv6_ports else None,
                 }
+            # netsh is on every Windows: a failure is a failed read.
+            output = f"{_text(result.stderr)}\n{_text(result.stdout)}"
+            self._read_errors.append(
+                f"netsh: {_first_line(output) or result.returncode}"
+            )
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             self.logger.debug("Windows firewall check failed: %s", exc)
+            self._read_errors.append(f"netsh: {exc}")
 
-        return self._empty_status()
+        return self._unreadable_status()
 
     def _collect_macos_firewall(self) -> Dict:
-        """Collect firewall status on macOS (pf)."""
+        """macOS: the Application Firewall (what System Settings turns on)
+        first, pf beside it.  Reading pf alone reported a Mac whose firewall
+        is on as "disabled" (ROADMAP 28.16 C11)."""
+        app_enabled = self._read_application_firewall()
+        pf_status = self._collect_macos_pf()
+        pf_on = bool(pf_status and pf_status["enabled"])
+        if app_enabled:
+            status = dict(pf_status) if pf_on else self._build_disabled_status("")
+            status["firewall_name"] = (
+                f"{MACOS_APP_FIREWALL} + pf (Packet Filter)"
+                if pf_on
+                else MACOS_APP_FIREWALL
+            )
+            status["enabled"] = True
+            return status
+        if pf_on:
+            return pf_status
+        if app_enabled is False:
+            return self._build_disabled_status(MACOS_APP_FIREWALL)
+        if pf_status is not None:
+            return pf_status
+        return self._unreadable_status()
+
+    def _read_application_firewall(self) -> Optional[bool]:
+        """``socketfilterfw --getglobalstate``: True / False, or None when
+        it could not be read (the reason noted)."""
         try:
-            # Check if pf (packet filter) is enabled
-            result = subprocess.run(  # nosec B603 B607
-                ["pfctl", "-s", "info"],
+            result = subprocess.run(  # nosec B603
+                [SOCKETFILTERFW, "--getglobalstate"],
                 capture_output=True,
                 text=True,
                 timeout=5,
                 check=False,
             )
-            if result.returncode == 0:
-                enabled = "Status: Enabled" in result.stdout
-                ipv4_tcp_ports, ipv4_udp_ports, ipv6_tcp_ports, ipv6_udp_ports = (
-                    self.bsd_parsers.get_pf_ports()
+        except FileNotFoundError:
+            return None
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            self._read_errors.append(f"socketfilterfw: {exc}")
+            return None
+        output = _text(result.stdout)
+        if result.returncode != 0 or "Firewall is" not in output:
+            self._read_errors.append(
+                "socketfilterfw: "
+                + (
+                    _first_line(_text(result.stderr) or output)
+                    or str(result.returncode)
                 )
+            )
+            return None
+        state = re.search(r"State = (\d+)", output)
+        if state:
+            return int(state.group(1)) > 0
+        return "disabled" not in output.lower()
 
-                # Merge IPv4 and IPv6 ports with protocol tags
-                ipv4_ports = self.port_helpers.merge_ports_with_protocols(
-                    ipv4_tcp_ports, ipv4_udp_ports
-                )
-                ipv6_ports = self.port_helpers.merge_ports_with_protocols(
-                    ipv6_tcp_ports, ipv6_udp_ports
-                )
-
-                # Legacy combined lists for backward compatibility
-                all_tcp_ports = sorted(set(ipv4_tcp_ports + ipv6_tcp_ports))
-                all_udp_ports = sorted(set(ipv4_udp_ports + ipv6_udp_ports))
-
-                return {
-                    "firewall_name": "pf (Packet Filter)",
-                    "enabled": enabled,
-                    "tcp_open_ports": (
-                        json.dumps(all_tcp_ports) if all_tcp_ports else None
-                    ),
-                    "udp_open_ports": (
-                        json.dumps(all_udp_ports) if all_udp_ports else None
-                    ),
-                    "ipv4_ports": json.dumps(ipv4_ports) if ipv4_ports else None,
-                    "ipv6_ports": json.dumps(ipv6_ports) if ipv6_ports else None,
-                }
-        except (FileNotFoundError, subprocess.TimeoutExpired, PermissionError):
-            pass
-
-        return self._empty_status()
+    def _collect_macos_pf(self) -> Optional[Dict]:
+        """pf (packet filter) on macOS; None when it could not be read."""
+        try:
+            result = subprocess.run(  # nosec B603 B607
+                elevate(["pfctl", "-s", "info"]),
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if result.returncode != 0:
+                self._note_failure("pf", result)
+                return None
+            enabled = "Status: Enabled" in result.stdout
+            ipv4_tcp_ports, ipv4_udp_ports, ipv6_tcp_ports, ipv6_udp_ports = (
+                self.bsd_parsers.get_pf_ports()
+            )
+            return self._build_firewall_status_with_ipv6(
+                "pf (Packet Filter)",
+                enabled,
+                ipv4_tcp_ports,
+                ipv4_udp_ports,
+                ipv6_tcp_ports,
+                ipv6_udp_ports,
+            )
+        except (FileNotFoundError, PermissionError):
+            return None
+        except subprocess.TimeoutExpired:
+            self._note_timeout("pf")
+            return None
 
     def _collect_bsd_firewall(self) -> Dict:
         """Collect firewall status on BSD systems (pf, ipfw, npf)."""
@@ -371,19 +500,20 @@ class FirewallCollector:
         if result is not None:
             return result
 
-        return self._empty_status()
+        return self._unreadable_status()
 
     def _collect_npf(self) -> Optional[Dict]:
         """Collect NPF firewall status (NetBSD)."""
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["npfctl", "show"],
+                elevate(["npfctl", "show"]),
                 capture_output=True,
                 text=True,
                 timeout=5,
                 check=False,
             )
             if result.returncode != 0:
+                self._note_failure("npf", result)
                 return None
 
             enabled = self._is_npf_enabled(result.stdout)
@@ -432,13 +562,14 @@ class FirewallCollector:
         """Collect pf firewall status (OpenBSD default, FreeBSD option)."""
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["pfctl", "-s", "info"],
+                elevate(["pfctl", "-s", "info"]),
                 capture_output=True,
                 text=True,
                 timeout=5,
                 check=False,
             )
             if result.returncode != 0:
+                self._note_failure("pf", result)
                 return None
 
             enabled = "Status: Enabled" in result.stdout
@@ -461,13 +592,16 @@ class FirewallCollector:
         """Collect ipfw firewall status (FreeBSD option)."""
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["ipfw", "show"],
+                elevate(["ipfw", "show"]),
                 capture_output=True,
                 text=True,
                 timeout=5,
                 check=False,
             )
-            if result.returncode != 0 or not result.stdout.strip():
+            if result.returncode != 0:
+                self._note_failure("ipfw", result)
+                return None
+            if not result.stdout.strip():
                 return None
 
             enabled = self._is_ipfw_enabled()

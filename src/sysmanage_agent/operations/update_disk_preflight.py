@@ -76,13 +76,13 @@ def _human(size: int) -> str:
     return f"{size / MIB:.0f} MB"
 
 
-def shortage(
+def shortfall(
     packages: List[Dict[str, Any]],
     usage: Callable = shutil.disk_usage,
     device_of: Optional[Callable] = None,
-) -> Optional[str]:
-    """Why this batch must not start, or None when every filesystem it
-    writes to has room."""
+) -> Optional[Dict[str, Any]]:
+    """``{"mount", "free", "need"}`` (bytes) of the first filesystem this
+    batch writes to that is under its floor, or None when each has room."""
     if not packages:
         return None
     device_of = device_of or (lambda path: os.stat(path).st_dev)
@@ -99,21 +99,63 @@ def shortage(
             continue
         seen.add(device)
         if free < need:
-            return _(
-                "Not enough disk space: %(path)s has %(free)s free and this "
-                "update needs at least %(need)s.  Nothing was changed; free "
-                "some space or grow the disk, then update again."
-            ) % {"path": path, "free": _human(free), "need": _human(need)}
+            return {"mount": path, "free": int(free), "need": int(need)}
     return None
 
 
-def refused(packages: List[Dict[str, Any]], reason: str) -> List[Dict[str, Any]]:
-    """Every package of the batch, reported back as failed with ``reason``."""
+def describe(short: Dict[str, Any]) -> str:
+    """The refusal, in words, for a ``shortfall``."""
+    return _(
+        "Not enough disk space: %(path)s has %(free)s free and this "
+        "update needs at least %(need)s.  Nothing was changed; free "
+        "some space or grow the disk, then update again."
+    ) % {
+        "path": short["mount"],
+        "free": _human(short["free"]),
+        "need": _human(short["need"]),
+    }
+
+
+def shortage(
+    packages: List[Dict[str, Any]],
+    usage: Callable = shutil.disk_usage,
+    device_of: Optional[Callable] = None,
+) -> Optional[str]:
+    """Why this batch must not start, or None when every filesystem it
+    writes to has room."""
+    short = shortfall(packages, usage, device_of)
+    return describe(short) if short else None
+
+
+# The refusal's code, so the server can tell the operator why (ROADMAP
+# 28.16: t480 refused updates while the UI showed no warning).
+REASON_DISK_SPACE = "disk_space"
+
+
+def refused(
+    packages: List[Dict[str, Any]],
+    reason: str,
+    short: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """Every package of the batch, reported back as failed with ``reason``;
+    with the ``shortfall`` too, the filesystem, its free space and this
+    agent's floor for it, which the server keeps on the host."""
+    detail = (
+        {
+            "reason": REASON_DISK_SPACE,
+            "disk_mount": short["mount"],
+            "disk_free": short["free"],
+            "disk_need": short["need"],
+        }
+        if short
+        else {}
+    )
     return [
         {
             "package_name": package.get("name"),
             "package_manager": package.get("package_manager"),
             "error": reason,
+            **detail,
         }
         for package in packages
     ]

@@ -21,9 +21,11 @@ from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.operations import backup_operations as ops_module
 from src.sysmanage_agent.operations.backup_operations import BackupOperations
+from src.sysmanage_agent.backup import proxy_access
 from tests.backup_ops_support import (  # noqa: F401  pylint: disable=unused-import
     FEATURES,
     PID,
+    PROXY_FEATURES,
     RID,
     STORAGE_TARGET,
     FakeRun,
@@ -31,7 +33,6 @@ from tests.backup_ops_support import (  # noqa: F401  pylint: disable=unused-imp
     _fake_target,
     _host_policy,
     _sent,
-    _storage_policy,
     _touch_jobs,
     _write,
     agent,
@@ -41,6 +42,16 @@ from tests.backup_ops_support import (  # noqa: F401  pylint: disable=unused-imp
 
 # restate is Linux-only; the driver uses POSIX paths and modes throughout.
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux-only feature")
+
+# A storage target on restate-proxy: the only kind a storage host takes (28.10).
+PROXY_STORAGE = {"target_id": "9a000000-0000-4000-8000-0000000000d1",
+                 "enabled": True, "grants": [], "clients": []}  # fmt: skip
+
+
+def _storage_policy(seal):
+    return {"policy_id": PID, "role": "storage",
+            "target": dict(STORAGE_TARGET, proxy=PROXY_STORAGE),
+            "jobs": {"check": {"read_all": True}, "seal": seal}}  # fmt: skip
 
 
 # ---------------------------------------------------------------------------
@@ -72,19 +83,24 @@ async def test_every_command_refuses_when_restate_is_unusable(
 @pytest.mark.asyncio
 async def test_configure_installs_root_owned_job_files(ops):
     answer = await ops.backup_configure(_host_policy())
+    tokens = answer.pop("proxy_tokens")
+    assert set(tokens) == {"current"}
     assert answer == {"success": True, "policy_id": PID,
                       "installed": ["capture", "snapshots"], "removed": [],
-                      "hooks": [], "abilities": [],
+                      "hooks": [],
+                      "abilities": ["remote_repository", "offsite_read",
+                                    "remote_capture"],
                       "network_mounts": {"excluded": [], "kept": [], "native": False},
                       "restate_version": "2.0.0.0"}  # fmt: skip
     installs = ops.fake.ran("install")
     # The network-mount rules file is always there for a host (empty here),
-    # so a share mounted before the next capture can still be left out.
+    # so a share mounted before the next capture can still be left out; the
+    # proxy token comes before the jobs that name it.
     assert [c[-1] for c in installs] == [
-        job_builder.network_rules_path(PID),
+        job_builder.network_rules_path(PID), proxy_access.token_path(PID),
         contract.job_path(PID, "capture"), contract.job_path(PID, "snapshots"),
     ]  # fmt: skip
-    assert installs[0][:2] == ["sudo", "-n"] or os.geteuid() == 0
+    assert installs[0][0] == "install"  # never through sudo (28.24)
     assert ["-m", "644", "-o", "0", "-g", "0"] == installs[0][-9:-3]
     staged = os.listdir(os.path.join(ops.state_dir, "backup"))
     assert not [n for n in staged if n.startswith(".job-")]  # staging cleaned up
@@ -99,11 +115,11 @@ async def test_hook_options_go_only_to_a_restate_that_has_them(
 ):
     """restate 3.0.0.0+ takes postgresql.stop=never; an older one runs the hook
     on its own settings (stop-and-copy), which is still a backup."""
-    keys = FEATURES["job_keys"] + (["hook_option"] if has_it else [])
+    keys = PROXY_FEATURES["job_keys"] + (["hook_option"] if has_it else [])
     monkeypatch.setattr(
         BackupOperations,
         "_features",
-        staticmethod(lambda: {**FEATURES, "job_keys": keys}),
+        staticmethod(lambda: {**PROXY_FEATURES, "job_keys": keys}),
     )
     rendered = []
     real = contract.render_job
@@ -163,23 +179,37 @@ async def test_a_refused_host_configure_still_reports_its_restate_abilities(ops)
 
 @pytest.mark.asyncio
 async def test_keys_this_restate_lacks_are_refused_as_outdated(ops, monkeypatch):
-    old = {"version": "2.0.0.0", "job_keys": ["command", "repository"]}
+    old = {**PROXY_FEATURES, "job_keys": ["command", "repository",
+                                          "repository_token_file"]}  # fmt: skip
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: old))
     answer = await ops.backup_configure(_host_policy())
     assert answer["reason"] == "tool_outdated"
     assert "append_only" in answer["error"]
-    assert not ops.fake.ran("install")
+    assert not [c for c in ops.fake.ran("install") if c[-1].endswith(".conf")]
+
+
+@pytest.mark.asyncio
+async def test_a_restate_that_cannot_capture_through_the_proxy_is_outdated(
+    ops, monkeypatch
+):
+    """restate-proxy is the only way to the repository (28.10): a restate
+    that cannot capture through it gets no job files, and is told why."""
+    monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: FEATURES))
+    answer = await ops.backup_configure(_host_policy())
+    assert answer["reason"] == "tool_outdated"
+    assert "restate-proxy" in answer["error"]
+    assert not ops.fake.ran("install", contract.job_path(PID, "capture"))
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("has_create", [True, False], ids=["create", "no-create"])
-async def test_capture_creates_its_repository_only_when_restate_can(
+async def test_a_capture_through_the_proxy_never_creates_its_repository(
     ops, monkeypatch, has_create
 ):
-    # restate's ``create`` key makes the first capture initialize its own
-    # repository; a restate without it (2.0.0.1) still gets a job it can run.
-    keys = FEATURES["job_keys"] + (["create"] if has_create else [])
-    features = {"version": "2.0.0.1", "job_keys": keys}
+    # Through restate-proxy restate cannot make a repository (the storage
+    # host's prepare does), so ``create`` goes whatever this restate takes.
+    keys = PROXY_FEATURES["job_keys"] + (["create"] if has_create else [])
+    features = {**PROXY_FEATURES, "version": "2.0.0.1", "job_keys": keys}
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: features))
     rendered = []
     real = contract.render_job
@@ -190,8 +220,7 @@ async def test_capture_creates_its_repository_only_when_restate_can(
     assert answer["success"], answer
     capture = next(job for job in rendered if job["command"] == "capture")
     snapshots = next(job for job in rendered if job["command"] == "snapshots")
-    assert capture.get("create") is (True if has_create else None)
-    assert "create" not in snapshots
+    assert "create" not in capture and "create" not in snapshots
 
 
 @pytest.mark.asyncio
@@ -243,7 +272,8 @@ async def test_the_agents_own_database_scratch_files_are_left_out(
     assert f"expendable {db}\n" not in text  # the database itself is kept
     assert str(rules) in installed[contract.job_path(PID, "capture")]
     # A restate that takes no rules files is sent none.
-    old = dict(FEATURES, job_keys=[k for k in FEATURES["job_keys"] if k != "rules"])
+    old = dict(PROXY_FEATURES,
+               job_keys=[k for k in PROXY_FEATURES["job_keys"] if k != "rules"])  # fmt: skip
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: old))
     installed.clear()
     assert (await ops.backup_configure(_host_policy()))["success"]
@@ -258,7 +288,7 @@ async def test_repack_is_installed_only_where_restate_has_it(
     ops, monkeypatch, has_repack
 ):
     commands = ["capture", "prune", "check", "du"] + (["repack"] if has_repack else [])
-    features = dict(FEATURES, commands=commands)
+    features = dict(PROXY_FEATURES, commands=commands)
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: features))
     rendered = []
     real = contract.render_job
@@ -286,8 +316,8 @@ async def test_protect_is_installed_only_where_restate_has_it(
     commands = ["capture", "prune", "check", "du"] + (
         ["protect"] if has_protect else []
     )
-    features = dict(FEATURES, commands=commands,
-                    job_keys=FEATURES["job_keys"] + ["group"])  # fmt: skip
+    features = dict(PROXY_FEATURES, commands=commands,
+                    job_keys=PROXY_FEATURES["job_keys"] + ["group"])  # fmt: skip
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: features))
     rendered = []
     real = contract.render_job
@@ -296,7 +326,7 @@ async def test_protect_is_installed_only_where_restate_has_it(
     )
     policy = _storage_policy({"mode": "none"})
     policy["jobs"]["protect"] = {}
-    policy["target"] = dict(STORAGE_TARGET, service_account="backup_1")
+    policy["target"] = dict(policy["target"], service_account="backup_1")
     answer = await ops.backup_configure(policy)
     assert answer["success"], answer
     assert ("protect" in answer["installed"]) is has_protect
@@ -416,6 +446,26 @@ async def test_a_run_reports_its_result_for_every_exit_code(
         "2.0.0.0"
     }
     assert RID not in ops._load("inflight.json")
+
+
+@pytest.mark.asyncio
+async def test_a_run_reports_the_restate_it_started_with(ops, agent, job_files):
+    """restate upgraded mid-run (Equip, macbookair 2026-12-13): the result
+    names the binary the run used, not the one installed meanwhile."""
+    await ops.backup_configure(_host_policy())
+    _touch_jobs(job_files, "capture")
+    unit = contract.unit_name(PID, "capture")
+    await ops.backup_run({"run_id": RID, "policy_id": PID, "action": "capture"})
+    ops.fake.active.add(unit)
+    await asyncio.sleep(0.01)
+    started = ops._features
+    ops._features = lambda: {**(started() or {}), "version": "5.5.0.2"}
+    result = {"schema": 1, "exit": 0, "status": "ok", "snapshot": "repo::s1"}
+    _write(job_builder.result_path(ops.state_dir, PID, "capture"), json.dumps(result))
+    ops.fake.exit_status = "0"
+    ops.fake.active.discard(unit)
+    await _drain(ops)
+    assert _sent(agent, "backup_result")[0]["restate_version"] == "2.0.0.0"
 
 
 @pytest.mark.asyncio
@@ -631,9 +681,13 @@ async def test_a_hostile_restore_request_is_refused(ops):
 
 def test_privileged_prefixes_sudo_unless_root(monkeypatch):
     monkeypatch.setattr(os, "geteuid", lambda: 1000, raising=False)
-    assert BackupOperations._privileged(["rm"]) == ["sudo", "-n", "rm"]
-    monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
+    assert BackupOperations._privileged(["zfs"]) == ["sudo", "-n", "zfs"]
+    # No install grant (28.24): a sudo agent's root helper writes the files.
+    assert BackupOperations._privileged(["install"]) == ["install"]
+    # No rm through sudo (28.24): removals go through the root helper.
     assert BackupOperations._privileged(["rm"]) == ["rm"]
+    monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
+    assert BackupOperations._privileged(["install"]) == ["install"]
 
 
 @pytest.mark.asyncio

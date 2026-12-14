@@ -92,6 +92,15 @@ endif
 	# The read-only malware scan helper: root's alone, outside /opt/sysmanage-agent
 	install -D -m 755 installer/common/malware-scan debian/sysmanage-agent/usr/sbin/sysmanage-malware-scan
 	install -D -m 755 installer/common/drill-firewall debian/sysmanage-agent/usr/sbin/sysmanage-drill-firewall
+	# The narrow root helper and its root-owned rules (a conffile)
+	install -D -m 755 installer/common/agent-helper debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper
+	install -D -m 644 installer/common/agent-helper-crypto debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-crypto
+	install -D -m 644 installer/common/agent-helper-repos debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-repos
+	install -D -m 644 installer/common/agent-helper-files debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-files
+	install -D -m 644 installer/common/agent-helper-plan debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-plan
+	install -D -m 644 installer/common/agent-helper-ops debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-ops
+	install -D -m 644 installer/common/agent-helper-backup debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-backup
+	install -D -m 644 installer/common/agent-helper.json debian/sysmanage-agent/etc/sysmanage-agent-helper.json
 
 # postinst starts the agent, and restarts it on upgrade, on every series;
 # debhelper's own start would restart it a second time where it finds the

@@ -195,8 +195,13 @@ def cloning(ops, monkeypatch):
 
 
 async def _configure(ops):
-    answer = await ops.backup_configure({"policy_id": PID, "role": "storage", "target": STORAGE_TARGET,
-                                "jobs": {"prune": {"keep_last": 3}}})  # fmt: skip
+    # A storage target on restate-proxy, the only kind there is (28.10).
+    proxy = {"target_id": "9a000000-0000-4000-8000-0000000000d1",
+             "enabled": True, "grants": [], "clients": []}  # fmt: skip
+    answer = await ops.backup_configure({
+        "policy_id": PID, "role": "storage",
+        "target": dict(STORAGE_TARGET, proxy=proxy),
+        "jobs": {"prune": {"keep_last": 3}}})  # fmt: skip
     assert answer.get("success"), answer
 
 

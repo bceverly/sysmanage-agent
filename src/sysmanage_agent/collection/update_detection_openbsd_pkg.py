@@ -18,11 +18,11 @@ is ``pkg_add -I -u`` with the installed names, flavor and all, through doas
 """
 
 import logging
-import os
 import subprocess  # nosec B404
 from typing import Dict, List, Optional, Tuple
 
 from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import elevate
 
 from .update_apply_batch import run_batch
 
@@ -126,7 +126,8 @@ def parse_pkg_add_dry_run(output: str) -> List[Dict]:
 
 
 def _privileged(argv: List[str]) -> List[str]:
-    return list(argv) if os.geteuid() == 0 else ["doas", "-n"] + list(argv)
+    """``doas -n`` when not root (the privileged runner; OpenBSD only)."""
+    return elevate(argv, "OpenBSD")
 
 
 class OpenBSDPackageUpdateMixin:

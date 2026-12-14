@@ -12,6 +12,7 @@ import logging
 import socket
 from typing import Any, Dict
 from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import elevate_shell
 from src.sysmanage_agent.collection import pro_status_cache
 
 
@@ -70,7 +71,7 @@ class UbuntuProOperations:
             # Run pro attach command with the provided token
             # Use --no-auto-enable to prevent hanging on service enablement
             # (e.g., livepatch snap install hangs in LXD containers)
-            command = f"sudo pro attach --no-auto-enable {token}"
+            command = elevate_shell(f"pro attach --no-auto-enable {token}")
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command, "timeout": 180}
             )
@@ -120,7 +121,7 @@ class UbuntuProOperations:
         for service in wanted:
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {
-                    "command": f"sudo -n pro enable {service} --assume-yes",
+                    "command": elevate_shell(f"pro enable {service} --assume-yes"),
                     "timeout": 300,
                 }
             )
@@ -141,7 +142,7 @@ class UbuntuProOperations:
             self.logger.info("Detaching Ubuntu Pro subscription...")
 
             # Run pro detach command
-            command = "sudo pro detach --assume-yes"
+            command = elevate_shell("pro detach --assume-yes")
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -184,7 +185,7 @@ class UbuntuProOperations:
             self.logger.info("Enabling Ubuntu Pro service: %s", service_name)
 
             # Run pro enable command
-            command = f"sudo -n pro enable {service_name} --assume-yes"
+            command = elevate_shell(f"pro enable {service_name} --assume-yes")
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -235,7 +236,7 @@ class UbuntuProOperations:
             self.logger.info("Disabling Ubuntu Pro service: %s", service_name)
 
             # Run pro disable command
-            command = f"sudo -n pro disable {service_name} --assume-yes"
+            command = elevate_shell(f"pro disable {service_name} --assume-yes")
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )

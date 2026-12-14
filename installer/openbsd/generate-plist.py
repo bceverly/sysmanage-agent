@@ -43,7 +43,15 @@ def generate_plist():
     # The restore drill network helper (root's alone, installed by do-install).
     plist_lines.append("@mode 0755")
     plist_lines.append("sbin/sysmanage-drill-firewall")
+    # The narrow root helper (configuration profiles, keyrings, quarantine).
+    plist_lines.append("sbin/sysmanage-agent-helper")
     plist_lines.append("@mode")
+    plist_lines.append("sbin/sysmanage-agent-helper-crypto")
+    plist_lines.append("sbin/sysmanage-agent-helper-repos")
+    plist_lines.append("sbin/sysmanage-agent-helper-files")
+    plist_lines.append("sbin/sysmanage-agent-helper-plan")
+    plist_lines.append("sbin/sysmanage-agent-helper-ops")
+    plist_lines.append("sbin/sysmanage-agent-helper-backup")
 
     # Add alembic.ini if it exists
     if (repo_root / "alembic.ini").exists():
@@ -246,6 +254,14 @@ def generate_plist():
             "share/examples/sysmanage-agent/",
             "share/examples/sysmanage-agent/sysmanage-agent-system.yaml",
             "@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml",
+            "@mode 0644",
+            "@owner root",
+            "@group wheel",
+            "share/examples/sysmanage-agent/agent-helper.json",
+            "@sample ${SYSCONFDIR}/sysmanage-agent-helper.json",
+            "@mode",
+            "@owner",
+            "@group",
         ]
     )
 

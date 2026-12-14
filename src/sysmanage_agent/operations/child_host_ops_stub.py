@@ -48,8 +48,18 @@ at near-zero runtime cost, and avoids per-method linter suppressions.
 import asyncio
 import logging
 import platform
-from typing import Any, Dict
+from typing import Any, Callable, Dict
 from src.i18n import _
+
+
+def legacy_stub(method: Callable) -> Callable:
+    """Mark a handler that never does the work: the capability report then
+    leaves its command out (``capability_probes``, reason ``engine_plan``)
+    instead of offering what is sure to be refused (ROADMAP 28.16 C-1).
+    Child hosts are managed through the Pro+ engine's deployment plans
+    (``apply_deployment_plan``), never through these command types."""
+    method.legacy_stub = True
+    return method
 
 
 def _feature_not_licensed() -> Dict[str, Any]:
@@ -80,6 +90,7 @@ class ChildHostOperations:
     # Read-only / capability probes
     # ------------------------------------------------------------------
 
+    @legacy_stub
     async def check_virtualization_support(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:
@@ -99,6 +110,7 @@ class ChildHostOperations:
             "platform": platform.system().lower(),
         }
 
+    @legacy_stub
     async def list_child_hosts(self, _parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Empty listing -- the active reporter bypasses this method.
 
@@ -134,6 +146,7 @@ class ChildHostOperations:
     # Write / lifecycle ops -- all return feature-not-licensed
     # ------------------------------------------------------------------
 
+    @legacy_stub
     async def create_child_host(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -141,6 +154,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def enable_wsl(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -148,6 +162,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def initialize_lxd(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -155,6 +170,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def initialize_vmm(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -162,6 +178,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def initialize_kvm(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -169,6 +186,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def initialize_bhyve(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -176,6 +194,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def disable_bhyve(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -183,6 +202,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def enable_kvm_modules(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -190,6 +210,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def disable_kvm_modules(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -197,6 +218,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def start_child_host(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -204,6 +226,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def stop_child_host(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -211,6 +234,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def restart_child_host(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -218,6 +242,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def delete_child_host(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -225,6 +250,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def update_child_agent(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -232,6 +258,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def setup_kvm_networking(
         self, _parameters: Dict[str, Any]
     ) -> Dict[str, Any]:  # NOSONAR - async required by dispatcher interface
@@ -239,6 +266,7 @@ class ChildHostOperations:
         await asyncio.sleep(0)
         return _feature_not_licensed()
 
+    @legacy_stub
     async def list_kvm_networks(self, _parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Read-only network list -- empty in stub."""
         await asyncio.sleep(0)

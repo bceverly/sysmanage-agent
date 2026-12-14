@@ -136,12 +136,14 @@ def test_product_named_managers_reach_their_installers():
     detector = UpdateDetector()
     fake = Mock()
     fake._install_with_choco = Mock(return_value={"success": True})
-    fake._install_with_pkg = Mock(return_value={"success": True})
+    fake._install_with_pkg_add = Mock(return_value={"success": True})
     detector.detector = fake
     assert detector.install_package("clamav", "chocolatey")["success"]
     assert detector.install_package("clamav", "pkg_add")["success"]
     fake._install_with_choco.assert_called_once_with("clamav")
-    fake._install_with_pkg.assert_called_once_with("clamav")
+    # pkg_add has its own installer now (pkgin or pkg_add on NetBSD; it
+    # hands over to pkg on OpenBSD), ROADMAP 28.16 GAP-A25.
+    fake._install_with_pkg_add.assert_called_once_with("clamav")
 
 
 class TestAlreadyInState:

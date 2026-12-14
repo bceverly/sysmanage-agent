@@ -612,11 +612,17 @@ class TestPackageOperations:
             assert "Package not installed" in result["failed_packages"][0]["error"]
 
     @pytest.mark.asyncio
-    async def test_uninstall_packages_non_apt_not_implemented(self):
-        """Test uninstallation of non-apt packages (not implemented)."""
-        with patch(
-            "src.sysmanage_agent.operations.package_operations.get_database_manager"
-        ) as mock_db_manager:
+    async def test_uninstall_packages_non_apt_uses_package_uninstall(self):
+        """A dnf removal goes through operations/package_uninstall (GAP-A1)."""
+        with (
+            patch(
+                "src.sysmanage_agent.operations.package_operations.get_database_manager"
+            ) as mock_db_manager,
+            patch(
+                "src.sysmanage_agent.operations.package_operations.package_uninstall.uninstall",
+                return_value={"success": True, "output": "Removed"},
+            ) as mock_uninstall,
+        ):
             mock_session = MagicMock()
             mock_db_manager.return_value.get_session.return_value.__enter__.return_value = (
                 mock_session
@@ -630,9 +636,38 @@ class TestPackageOperations:
 
             result = await self.package_ops.uninstall_packages(parameters)
 
+            assert result["success"] is True
+            assert result["successful_packages"][0]["package_name"] == "htop"
+            mock_uninstall.assert_called_once_with("dnf", ["htop"])
+
+    @pytest.mark.asyncio
+    async def test_uninstall_packages_non_apt_failure(self):
+        """A failed removal fails each package in the group with the reason."""
+        with (
+            patch(
+                "src.sysmanage_agent.operations.package_operations.get_database_manager"
+            ) as mock_db_manager,
+            patch(
+                "src.sysmanage_agent.operations.package_operations.package_uninstall.uninstall",
+                return_value={"success": False, "error": "pacman failed: no target"},
+            ),
+        ):
+            mock_session = MagicMock()
+            mock_db_manager.return_value.get_session.return_value.__enter__.return_value = (
+                mock_session
+            )
+            parameters = {
+                "request_id": "uninstall-pacman",
+                "packages": [
+                    {"package_name": "htop", "package_manager": "pacman"},
+                    {"package_name": "vim", "package_manager": "pacman"},
+                ],
+                "requested_by": "user",
+            }
+            result = await self.package_ops.uninstall_packages(parameters)
             assert result["success"] is False
-            assert len(result["failed_packages"]) == 1
-            assert "not implemented" in result["failed_packages"][0]["error"].lower()
+            assert len(result["failed_packages"]) == 2
+            assert "no target" in result["failed_packages"][0]["error"]
 
     @pytest.mark.asyncio
     async def test_uninstall_packages_auto_detection(self):
@@ -652,14 +687,19 @@ class TestPackageOperations:
             self.package_ops._uninstall_packages_with_apt = AsyncMock(
                 return_value={"success": True}
             )
-
             parameters = {
                 "request_id": "uninstall-auto",
                 "packages": [{"package_name": "git", "package_manager": "auto"}],
                 "requested_by": "user",
             }
 
-            result = await self.package_ops.uninstall_packages(parameters)
+            # "auto" is the host's own manager, never a blanket apt.
+            with patch(
+                "src.sysmanage_agent.operations.package_operations."
+                "package_installation_helpers._host_package_manager",
+                return_value="apt",
+            ):
+                result = await self.package_ops.uninstall_packages(parameters)
 
             assert result["success"] is True
 

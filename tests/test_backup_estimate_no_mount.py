@@ -2,9 +2,10 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-"""An estimate reads the live host and no repository, so it never mounts the
-backup storage on any OS: a Linux host with no NFS client backing up through
-restate-proxy could not make its first backup (lab, 2026-12-03)."""
+"""An estimate reads the live host and no repository, so it never needs
+restate-proxy: it is started as remote whatever the policy's remote jobs,
+and only a job that names the repository goes through the proxy (or is
+refused, since 28.10)."""
 
 # pylint: disable=protected-access,redefined-outer-name,unused-import
 
@@ -31,7 +32,7 @@ from tests.backup_ops_support import (  # noqa: F401
         ("capture", ["capture", "snapshots"], True),
     ],
 )
-def test_only_repository_jobs_mount(
+def test_only_repository_jobs_need_the_proxy(
     ops, job_files, monkeypatch, action, remote_jobs, remote
 ):
     _touch_jobs(job_files, action)

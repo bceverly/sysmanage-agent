@@ -82,6 +82,20 @@ for _mod_name in _firewall_modules_to_patch:
 
 
 @pytest.fixture
+def unprivileged_sudo():
+    """Pin the privileged runner to "unprivileged agent, sudo installed"
+    (ROADMAP 28.16), so a test that expects ``sudo -n`` in a command gets it
+    whether the suite runs as root, as a user, or on Windows CI."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import agent_privileges
+
+    with patch.object(agent_privileges, "is_root", return_value=False), patch.object(
+        agent_privileges, "_sudo_installed", return_value=True
+    ):
+        yield
+
+
+@pytest.fixture
 def test_db_path():
     """Create a unique test database path for each test."""
     test_db_fd, test_db_file = tempfile.mkstemp(
@@ -343,6 +357,25 @@ def _isolated_run_ledger(request):
         run_ledger, "forget", side_effect=lambda name: runs.pop(name, None)
     ):
         yield runs
+
+
+@pytest.fixture(autouse=True)
+def _no_release_index_network(monkeypatch, tmp_path):
+    """The update scan reads vendor release indexes over the network
+    (collection/release_targets) and saves what it found in the agent's
+    state directory.  A test that runs a detector must neither reach the
+    internet nor write beside a developer's real agent database: the index
+    is "unreachable" and the state directory is the test's own, unless the
+    test passes its own opener and directory."""
+    from src.sysmanage_agent.collection import (  # pylint: disable=import-outside-toplevel
+        release_targets,
+    )
+
+    def _offline(*_args, **_kwargs):
+        raise OSError("no network in tests")
+
+    monkeypatch.setattr(release_targets.urllib.request, "urlopen", _offline)
+    monkeypatch.setattr(release_targets, "_state_dir", lambda: str(tmp_path))
 
 
 @pytest.fixture(autouse=True)

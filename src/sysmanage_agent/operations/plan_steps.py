@@ -1,0 +1,127 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""A deployment plan's root step and root-owned file, through the root
+helper (server ROADMAP 28.24).
+
+The sudoers files used to grant systemd-run, find, GNU sed, rsync, curl,
+chmod, chown, install and mv with any arguments: each a way for the agent's
+account to become root.  They were there for the server's plans (the
+open-source plan builders and the Pro+ engines), which run them as root.  An
+agent that elevates through sudo (doas) now hands such a step to its root
+helper with the server's signed plan (op ``plan_step``), and the helper runs
+it only if that plan holds exactly this step as root, once per occurrence.
+A file of a signed plan (``deploy_files``, a command sequence's
+``deploy_file``) that the agent cannot write itself is written by the helper
+from the signed content (op ``plan_file``) instead of ``sudo install``.
+
+A root agent, and a step without root, runs as before.
+"""
+
+import os
+from typing import Any, Dict, List, Optional
+
+from src.sysmanage_agent.core import root_files, root_helper
+from src.sysmanage_agent.core.agent_privileges import is_root
+
+# The programs the helper's plan_step runs (installer/common/agent-helper-plan
+# PLAN_TOOLS): sudoers grants none of them any more.
+PLAN_TOOLS = frozenset(
+    {
+        "systemd-run",
+        "find",
+        "sed",
+        "rsync",
+        "curl",
+        "chmod",
+        "chown",
+        "install",
+        "mv",
+        "useradd",
+        "snap",
+        "skopeo",
+    }
+)
+ESCALATORS = ("sudo", "doas")
+# The helper's own start-up and the signature checks, on top of the step.
+MARGIN = 60
+
+
+def program(argv: List[str]) -> Optional[str]:
+    """The program a step runs (``sudo`` / ``doas`` and ``-n`` dropped)."""
+    words = [str(w) for w in argv]
+    if words[:1] and words[0] in ESCALATORS:
+        words = words[2:] if words[1:2] == ["-n"] else words[1:]
+    return os.path.basename(words[0]) if words else None
+
+
+def uses_helper() -> bool:
+    """Root work goes through the helper: not root, and the helper is here."""
+    return not is_root() and root_files.use_helper()
+
+
+def through_helper(argv: List[str], spec: Dict[str, Any]) -> bool:
+    """This step runs one of PLAN_TOOLS as root, and the helper is the way."""
+    as_root = spec.get("sudo") is True or (bool(argv) and argv[0] in ESCALATORS)
+    return as_root and program(argv) in PLAN_TOOLS and uses_helper()
+
+
+def _timeout(spec: Dict[str, Any]) -> int:
+    try:
+        return max(1, int(spec.get("timeout", 60)))
+    except (TypeError, ValueError):
+        return 60
+
+
+async def run(
+    argv: List[str],
+    spec: Dict[str, Any],
+    ok_exit_codes: tuple,
+    extras: Dict[str, Any],
+) -> tuple:
+    """``(result, error message or None, hard failure)`` as the plan runner
+    reports a command."""
+    description = spec.get("description") or " ".join(str(w) for w in argv)
+    ignore_errors = bool(spec.get("ignore_errors", False))
+    payload = {"op": "plan_step", "argv": list(argv), **root_helper.signed_fields()}
+    answer = await root_helper.request(payload, timeout=_timeout(spec) + MARGIN)
+    ran = "exit_code" in answer
+    code = int(answer.get("exit_code", 1)) if ran else 1
+    stdout = str(answer.get("stdout") or "")
+    stderr = str(answer.get("stderr") or "")
+    if not ran:
+        stderr = root_helper.reason(answer)
+    success = ran and code in ok_exit_codes
+    result = {
+        "argv": argv,
+        "description": description,
+        "returncode": code,
+        "stdout": stdout[-2000:],
+        "stderr": stderr[-2000:],
+        "success": success,
+        **extras,
+    }
+    if success:
+        return result, None, False
+    return (
+        result,
+        f"Command '{description}' exited {code}: {stderr[:300]}",
+        not ignore_errors,
+    )
+
+
+async def write_file(path: str) -> Dict[str, Any]:
+    """The signed command's file at ``path``, written by the helper from the
+    signed content (keeping ``<path>.sysmanage.bak`` first when the signed
+    spec asks for a backup)."""
+    payload = {"op": "plan_file", "path": path, "action": "write",
+               **root_helper.signed_fields()}  # fmt: skip
+    return await root_helper.request(payload)
+
+
+async def restore_file(path: str) -> Dict[str, Any]:
+    """``<path>.sysmanage.bak`` put back in place by the helper."""
+    payload = {"op": "plan_file", "path": path, "action": "restore",
+               **root_helper.signed_fields()}  # fmt: skip
+    return await root_helper.request(payload)

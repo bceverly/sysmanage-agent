@@ -6,8 +6,10 @@
 enable): the virtualization engine runs their shell logic as the agent and
 puts ``sudo -n`` on each root command, so every Linux sudoers must grant
 those commands by name -- and never ``sh``, which would be arbitrary root.
-The engine's own test pins the same tool list
-(test_virtualization_engine_sudo.py)."""
+curl, mv and install are not granted any more (server ROADMAP 28.24): the
+plans run them as steps of their own, which the root helper runs exactly as
+signed (test_sudoers_narrowed.py).  The engine's own test pins the same tool
+list (test_virtualization_engine_sudo.py)."""
 
 import re
 from pathlib import Path
@@ -16,9 +18,9 @@ import pytest
 
 INSTALLER = Path(__file__).resolve().parent.parent / "installer"
 LINUX = ("ubuntu", "centos", "opensuse", "alpine")
-KVM_TOOLS = ("virt-install", "virsh", "qemu-img", "mv", "genisoimage", "mkisofs",
-             "xorrisofs", "xorriso", "xz", "gunzip", "bunzip2", "curl", "test",
-             "mkdir", "rm", "install", "sha256sum")  # fmt: skip
+KVM_TOOLS = ("virt-install", "virsh", "qemu-img", "genisoimage", "mkisofs",
+             "xorrisofs", "xorriso", "xz", "gunzip", "bunzip2", "test", "mkdir",
+             "sha256sum")  # fmt: skip
 
 
 def _grants(distro):
@@ -32,6 +34,15 @@ def test_every_kvm_tool_is_granted_by_name(distro):
     granted = " ".join(_grants(distro))
     for tool in KVM_TOOLS:
         assert re.search(rf"/{re.escape(tool)}(?=[\s,]|$)", granted), (distro, tool)
+
+
+@pytest.mark.parametrize("distro", LINUX)
+def test_rm_is_not_granted(distro):
+    """No bare rm (server ROADMAP 28.24): a plan's argv ``sudo rm`` step goes
+    through the root helper's plan_remove; an ``sudo -n rm`` inside a
+    plan's shell script cannot, and must become an argv step."""
+    granted = " ".join(_grants(distro))
+    assert not re.search(r"/rm(?=[\s,]|$)", granted), distro
 
 
 @pytest.mark.parametrize("distro", LINUX)
@@ -61,4 +72,6 @@ def test_drill_firewall_is_the_helper_only_never_nft(distro):
     assert "/usr/sbin/sysmanage-drill-firewall add *" in granted
     assert "/usr/sbin/sysmanage-drill-firewall remove *" in granted
     if distro != "alpine":
+        # The one nft grant is the firewall report's exact read (28.16).
+        granted = granted.replace("/usr/sbin/nft list ruleset", "")
         assert not re.search(r"/nft(?=[\s,]|$)", granted)

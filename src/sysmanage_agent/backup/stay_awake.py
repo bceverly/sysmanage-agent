@@ -13,7 +13,10 @@ the agent watches at least one run it holds an idle-sleep assertion:
 * macOS: ``caffeinate -i -w <agent pid>`` (ends with the agent, too);
 * Windows: ``SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)``
   on a thread of its own (the state belongs to the thread that set it);
-* elsewhere nothing: servers do not idle-sleep.
+* Linux with systemd: ``systemd-inhibit --what=idle`` around a ``tail
+  --pid=<agent pid>`` (ends with the agent, too) -- a GNOME or KDE laptop
+  idle-suspends like any other (ROADMAP 28.16 D16);
+* elsewhere nothing (the BSDs' apmd idle suspend is left documented).
 
 Only IDLE sleep is held off: closing a lid or choosing Sleep still sleeps.
 """
@@ -23,13 +26,15 @@ import os
 import subprocess  # nosec B404  # fixed argv, no shell
 import sys
 import threading
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 from src.i18n import _
 
 logger = logging.getLogger(__name__)
 
 CAFFEINATE = "/usr/bin/caffeinate"
+SYSTEMD_INHIBIT = "/usr/bin/systemd-inhibit"
+SYSTEMD_RUNNING = "/run/systemd/system"
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 
@@ -49,9 +54,12 @@ class _Caffeinate(_Holder):
         self._popen = popen
         self._proc: Optional[Any] = None
 
-    def start(self) -> None:
+    def argv(self) -> List[str]:
         # -w: caffeinate also ends if the agent dies, so none is left behind.
-        argv = [CAFFEINATE, "-i", "-w", str(os.getpid())]
+        return [CAFFEINATE, "-i", "-w", str(os.getpid())]
+
+    def start(self) -> None:
+        argv = self.argv()
         # pylint: disable-next=consider-using-with  # lives until stop()
         self._proc = self._popen(  # nosec B603  # fixed argv, no shell
             argv,
@@ -69,6 +77,17 @@ class _Caffeinate(_Holder):
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             proc.kill()
+
+
+class _SystemdInhibit(_Caffeinate):
+    """An idle inhibitor lock held by a process that ends with the agent."""
+
+    def argv(self) -> List[str]:
+        return [
+            SYSTEMD_INHIBIT, "--what=idle", "--mode=block",
+            "--who=sysmanage-agent", "--why=backup run",
+            "tail", f"--pid={os.getpid()}", "-f", "/dev/null",
+        ]  # fmt: skip
 
 
 class _ExecutionState(_Holder):
@@ -109,6 +128,9 @@ def _holder_for(platform: str) -> Optional[_Holder]:
         return _Caffeinate() if os.path.exists(CAFFEINATE) else None
     if platform == "win32":
         return _ExecutionState()
+    if platform.startswith("linux"):
+        running = os.path.isdir(SYSTEMD_RUNNING) and os.path.exists(SYSTEMD_INHIBIT)
+        return _SystemdInhibit() if running else None
     return None
 
 

@@ -26,6 +26,7 @@ from tests.backup_ops_support import (  # noqa: F401
     FEATURES,
     PID,
     RID,
+    PROXY_URL,
     STORAGE_TARGET,
     agent,
     ops,
@@ -60,7 +61,7 @@ COPYING = {
 def _pem(count: int = 1) -> str:
     out = []
     for serial in range(1, count + 1):
-        key = ec.generate_private_key(ec.SECP256R1())
+        key = ec.generate_private_key(ec.SECP384R1())
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"ca{serial}")])
         now = datetime.now(timezone.utc)
         cert = (
@@ -100,9 +101,14 @@ def storage(ops, monkeypatch, tmp_path):
     return ops
 
 
+TID = "9a000000-0000-4000-8000-0000000000d1"
+# A restate-proxy target: the only kind a storage host takes (28.10).
+STORAGE_PROXY = {"target_id": TID, "enabled": True, "grants": [], "clients": []}
+
+
 def _policy(replica_list=None, **over):
     params = {"policy_id": PID, "role": "storage",
-              "target": {**STORAGE_TARGET, "repo_dir": "h-1"},
+              "target": {**STORAGE_TARGET, "repo_dir": "h-1", "proxy": STORAGE_PROXY},
               "jobs": {"check": {"read_all": False}, "seal": {"mode": "none"}}}  # fmt: skip
     if replica_list is not None:
         params["replicas"] = replica_list
@@ -198,7 +204,8 @@ def test_replicas_are_checked_strictly():
 @pytest.mark.asyncio
 async def test_only_a_storage_policy_may_have_replicas(storage):
     host = {"policy_id": PID, "role": "host",
-            "target": {"mount_point": "/mnt/sysmanage-backup", "repo_dir": "nas-1"},
+            "target": {"mount_point": "/mnt/sysmanage-backup", "repo_dir": "nas-1",
+                       "proxy": {"url": PROXY_URL}},
             "jobs": {"capture": {}}, "replicas": [{"id": R1, "url": URL1}]}  # fmt: skip
     answer = await storage.backup_configure(host)
     assert answer["success"] is False and answer["reason"] == "invalid_policy"

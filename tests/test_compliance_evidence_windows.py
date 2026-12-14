@@ -29,7 +29,7 @@ AUDITPOL = (
 
 
 def test_secedit_system_access_only_with_numbers_as_ints():
-    found = win.parse_secedit("﻿" + SECEDIT)
+    found = win.parse_secedit("\ufeff" + SECEDIT)
     assert found["minimumpasswordlength"] == 14 and found["lockoutbadcount"] == 0
     assert found["newadministratorname"] == "Administrator"
     assert "auditsystemevents" not in found

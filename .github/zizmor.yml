@@ -1,0 +1,14 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# zizmor configuration (make lint-workflows; ROADMAP 28.28).  Keep this
+# short: a finding is fixed in the workflow, or ignored on its own line with
+# "# zizmor: ignore[<audit>]" and the reason beside it.  Only an audit whose
+# advice cannot be followed at all is turned off here.
+rules:
+  # Suggests "uses: $/.github/actions/..." for this repository's own
+  # composite actions.  actionlint (which also gates) rejects that form as an
+  # invalid action reference, and "./" already means this same checkout.
+  self-repository:
+    disable: true

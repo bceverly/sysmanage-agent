@@ -1,0 +1,14 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Hidden-character allowlist, read by scripts/check_hidden_chars.py
+# (make lint-hidden-chars).  Bidi controls, invisible characters and
+# look-alike letters are refused unless a line here names the file and says
+# WHY the character must stay.  Prefer an escape (\u00a0) in the source.
+#
+# Format: <glob> <kind>[,<kind>...] <reason>
+# Kinds: bidi bidi-mark zero-width tag control confusable (or * for all).
+# Every entry below was reviewed on 2026-12-14.
+
+src/security/pqnative/vendor/** confusable vendored mlkem-native / mldsa-native C: math italic letters in comments, kept byte-for-byte

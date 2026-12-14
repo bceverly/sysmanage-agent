@@ -597,19 +597,19 @@ class TestMultiPlatformSupport(TestDiagnosticCollectorSetup):
     @pytest.mark.asyncio
     @patch(_PLATFORM_SYSTEM, return_value="Darwin")
     async def test_collect_system_logs_macos(self, mock_platform, collector):
-        """Test system log collection on macOS (falls through to Unix path)."""
+        """macOS reads its unified log (``log show``), not journalctl (28.16)."""
         collector.system_ops.execute_shell_command = AsyncMock(
             side_effect=[
-                {"success": True, "result": {"stdout": "journalctl output"}},
-                {"success": True, "result": {"stdout": "dmesg output"}},
+                {"success": True, "result": {"stdout": "log output"}},
                 {"success": True, "result": {"stdout": "auth log"}},
             ]
         )
 
         result = await collector._collect_system_logs()
 
-        # macOS uses the Unix path (non-Windows)
-        assert "journalctl_recent" in result or "dmesg_recent" in result
+        assert result == {"log_recent": "log output", "auth_log": "auth log"}
+        first = collector.system_ops.execute_shell_command.call_args_list[0]
+        assert first.args[0]["command"].startswith("log show")
 
     @pytest.mark.asyncio
     @patch(_PLATFORM_SYSTEM, return_value="Linux")

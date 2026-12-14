@@ -19,9 +19,19 @@ per run), and restate reads them with ``decrypt_with``:
 * the files are removed when the run ends -- and at agent start, any a crash
   left behind (``stale``).
 
+Off Linux (ROADMAP 28.16 D1/D2): the BSDs mount a small RAM filesystem of
+the agent's own; macOS attaches a RAM disk (``hdiutil attach -nomount
+ram://``) and mounts an HFS+ filesystem made on it there, so a key never
+reaches a disk there either; Windows has no RAM filesystem, so each key is
+written by the agent (SYSTEM) into ``backup-keys`` under its Windows state
+directory (``windows_backup.state_dir``) with the ACL restate checks (SYSTEM and Administrators alone,
+``windows_backup.write_file``) and removed when the run ends.
+
 Nothing here logs a key; messages name the run at most.
 """
 
+import asyncio
+import ntpath
 import os
 import platform
 import posixpath
@@ -30,6 +40,8 @@ import tempfile
 from typing import Any, Dict, Iterable, List, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.backup import windows_backup
+from src.sysmanage_agent.core import root_backup, root_files
 
 KEY_DIR = "/run/sysmanage-agent/backup-keys"
 # The BSDs have no /run and no tmpfs mounted by default (FreeBSD's /var/run
@@ -54,12 +66,24 @@ class KeyFetchError(Exception):
     """The run's keys could not be had; the message says why (never a key)."""
 
 
+# macOS: an 8 MB RAM disk (512-byte sectors) with an HFS+ filesystem on it.
+DARWIN_RAMDISK = "ram://16384"
+
+
 def key_dir() -> str:
-    return KEY_DIR if SYSTEM == "Linux" else BSD_KEY_DIR
+    if SYSTEM == "Linux":
+        return KEY_DIR
+    if SYSTEM == "Windows":
+        return ntpath.join(windows_backup.state_dir(), "backup-keys")
+    return BSD_KEY_DIR
+
+
+def _join(directory: str, name: str) -> str:
+    return (ntpath if SYSTEM == "Windows" else posixpath).join(directory, name)
 
 
 def key_path(run_id: str, index: int) -> str:
-    return posixpath.join(key_dir(), f"{run_id}-{index}.key")
+    return _join(key_dir(), f"{run_id}-{index}.key")
 
 
 def _secret_key(key: Any) -> bool:
@@ -111,7 +135,7 @@ def stale(names: Iterable[str], keep: Iterable[str]) -> List[str]:
 
 
 def key_path_of(name: str) -> str:
-    return posixpath.join(key_dir(), name)
+    return _join(key_dir(), name)
 
 
 async def fetch(agent: Any, run_id: str, session_factory=None) -> List[str]:
@@ -174,19 +198,78 @@ def ramfs_mount_argvs(system: str = "") -> List[List[str]]:
 
 
 def ramfs_mounted(mount_output: str) -> bool:
-    """Is ``BSD_KEY_DIR`` a tmpfs / mfs mount, per ``mount`` (no arguments)?"""
+    """Is ``BSD_KEY_DIR`` a tmpfs / mfs mount (macOS: the HFS+ RAM disk the
+    agent mounted there, under /private), per ``mount`` (no arguments)?"""
     for line in mount_output.splitlines():
-        if f" on {BSD_KEY_DIR} " in line + " " and ("tmpfs" in line or "mfs" in line):
+        padded = line + " "
+        if f" on {BSD_KEY_DIR} " in padded and ("tmpfs" in line or "mfs" in line):
+            return True
+        darwin = (
+            f" on /private{BSD_KEY_DIR} (" in line or f" on {BSD_KEY_DIR} (" in line
+        )
+        if darwin and "(hfs," in line:
             return True
     return False
+
+
+def darwin_ramdisk_argvs(device: str) -> List[List[str]]:
+    """After ``hdiutil attach -nomount ram://N`` answered ``device``: an
+    HFS+ filesystem whose root is root's 0755, mounted on ``BSD_KEY_DIR``."""
+    target = BSD_KEY_DIR
+    return [
+        ["newfs_hfs", "-U", "0", "-G", "0", "-M", "755", "-v", "sysmanage-keys",
+         device],
+        ["mkdir", "-p", "-m", "0755", target],
+        ["mount", "-t", "hfs", "-o", "nobrowse,nodev,nosuid", device, target],
+        ["chmod", "0755", target],
+    ]  # fmt: skip
+
+
+def parse_hdiutil_device(output: str) -> Optional[str]:
+    """``/dev/diskN`` from ``hdiutil attach -nomount``'s answer."""
+    match = re.search(r"(/dev/disk\d+)\b", output or "")
+    return match.group(1) if match else None
+
+
+async def _ramfs_step(argv: List[str], run, privileged):
+    """One step making the key directory; its mkdir and chmod (of exactly
+    ``BSD_KEY_DIR``) through the root helper where there is one (no mkdir or
+    chmod through sudo since 28.24).  ``(code, out, err)``."""
+    if argv[0] in ("mkdir", "chmod") and root_backup.use_helper():
+        error = await root_backup.key_dir()
+        return (1, "", error) if error else (0, "", "")
+    return await run(privileged(argv))
+
+
+async def _ensure_darwin_ramdisk(run, privileged) -> None:
+    code, out, err = await run(
+        privileged(["hdiutil", "attach", "-nomount", DARWIN_RAMDISK])
+    )
+    device = parse_hdiutil_device(out) if code == 0 else None
+    if device is None:
+        raise KeyFetchError(
+            _("Could not prepare a RAM file system for the backup key: %s")
+            % (err or out.strip() or code)
+        )
+    for argv in darwin_ramdisk_argvs(device):
+        code, _out, err = await _ramfs_step(argv, run, privileged)
+        if code != 0:
+            await run(privileged(["hdiutil", "detach", device]))
+            raise KeyFetchError(
+                _("Could not prepare a RAM file system for the backup key: %s")
+                % (err or code)
+            )
 
 
 async def _ensure_ramfs(run, privileged) -> None:
     code, out, _err = await run(["mount"])
     if code == 0 and ramfs_mounted(out):
         return
+    if SYSTEM == "Darwin":
+        await _ensure_darwin_ramdisk(run, privileged)
+        return
     for argv in ramfs_mount_argvs():
-        code, _out, err = await run(privileged(argv))
+        code, _out, err = await _ramfs_step(argv, run, privileged)
         if code != 0:
             raise KeyFetchError(
                 _("Could not prepare a RAM file system for the backup key: %s")
@@ -216,10 +299,36 @@ async def _install_bsd(keys: List[str], run_id: str, run, privileged) -> List[st
     return paths
 
 
+async def _install_by_helper(
+    keys: List[str], run_id: str, run, privileged
+) -> List[str]:
+    """Each key in a request to the root helper (never argv, never a staged
+    file), which writes it root's 0600 into the key directory (no install,
+    tee or chmod through sudo since 28.24)."""
+    if SYSTEM != "Linux":
+        await _ensure_ramfs(run, privileged)
+    paths: List[str] = []
+    try:
+        for index, key in enumerate(keys):
+            dest = key_path(run_id, index)
+            error = await root_backup.put_file(dest, key)
+            if error:
+                raise KeyFetchError(_("Could not install the backup key: %s") % error)
+            paths.append(dest)
+    except BaseException:
+        await remove(paths, run, privileged)
+        raise
+    return paths
+
+
 async def install(keys: List[str], run_id: str, run, privileged) -> List[str]:
     """Install ``keys`` for ``run_id``; their paths.  ``run`` / ``privileged``
     are the agent's own subprocess helpers.  A failure removes what was
     installed and raises KeyFetchError."""
+    if SYSTEM == "Windows":
+        return await _install_windows(keys, run_id)
+    if root_backup.use_helper():
+        return await _install_by_helper(keys, run_id, run, privileged)
     if SYSTEM != "Linux":
         return await _install_bsd(keys, run_id, run, privileged)
     paths: List[str] = []
@@ -242,11 +351,46 @@ async def install(keys: List[str], run_id: str, run, privileged) -> List[str]:
     return paths
 
 
+async def _install_windows(keys: List[str], run_id: str) -> List[str]:
+    """Each key written by the agent (SYSTEM) with the protected ACL."""
+    loop = asyncio.get_running_loop()
+    paths: List[str] = []
+    try:
+        for index, key in enumerate(keys):
+            dest = key_path(run_id, index)
+            try:
+                await loop.run_in_executor(None, windows_backup.write_file, key, dest)
+            except OSError as error:
+                raise KeyFetchError(
+                    _("Could not install the backup key: %s") % error
+                ) from error
+            paths.append(dest)
+    except BaseException:
+        _remove_windows(paths)
+        raise
+    return paths
+
+
+def _remove_windows(paths: List[str]) -> None:
+    for path in paths:
+        try:
+            windows_backup.remove_file(path)
+        except OSError:
+            pass  # a stale one is swept at start
+
+
 async def remove(paths: List[str], run, privileged) -> None:
     """Remove key files; never raises (a stale one is swept at start)."""
     if not paths:
         return
+    if SYSTEM == "Windows":
+        _remove_windows(paths)
+        return
     try:
+        if root_files.use_helper():
+            # No rm through sudo (28.24): the helper removes key files only.
+            await root_files.remove_files(paths)
+            return
         await run(privileged(remove_argv(paths)))
     except Exception:  # pylint: disable=broad-except
         pass

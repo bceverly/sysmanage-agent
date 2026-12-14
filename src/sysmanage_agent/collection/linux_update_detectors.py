@@ -12,11 +12,11 @@ across different package managers.
 
 import json
 import logging
-import os
 import re
 import subprocess  # nosec B404
 from typing import Optional
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.i18n import _
 
 logger = logging.getLogger(__name__)
@@ -31,9 +31,7 @@ def _as_root(argv):
     last fetched (a patch run installed restate 5.4.0.2 an hour after 5.5.0.1
     was published, 2026-12-12).  The agent's sudoers allows these commands.
     """
-    if not hasattr(os, "geteuid") or os.geteuid() == 0:
-        return list(argv)
-    return ["sudo", "-n"] + list(argv)
+    return elevate(argv)
 
 
 def _refresh(argv, timeout):

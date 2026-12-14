@@ -157,7 +157,7 @@ def test_freebsd_repository_check():
 def test_freebsd_has_a_channel_and_installs_with_the_granted_command():
     assert upgrade.channel("freebsd", "amd64", "14.4-RELEASE-p8") == (
         "freebsd",
-        "sysmanage-agent-{v}.pkg",
+        "sysmanage-agent-{v}-freebsd14.pkg",
     )
     with patch.object(upgrade.os, "geteuid", return_value=1001, create=True):
         steps = upgrade.install_steps("freebsd", "/tmp/x/sysmanage-agent-3.16.0.4.pkg")

@@ -23,7 +23,6 @@ from src.sysmanage_agent.collection import kernel_state
 from src.i18n import _
 from src.security import client_tls
 from src.sysmanage_agent.backup import restate_probe
-from src.sysmanage_agent.collection import public_ip_fetcher
 from src.sysmanage_agent.communication import command_guard
 from src.sysmanage_agent.communication import delivery_confirmation as delivery
 from src.sysmanage_agent.communication import send_on_change
@@ -194,12 +193,8 @@ class MessageHandler(MessageHandlerQueueMixin):
         """Create heartbeat message."""
         # Include system info in heartbeat to allow server to recreate deleted hosts
         system_info = self.agent.registration.get_system_info()
-        # Phase 12.7: include the cached public IP so the server can
-        # resolve it to (country, subdivision, city, lat/lon) via the
-        # GeoLite2 chain.  ``public_ip_fetcher.get()`` returns the
-        # last value fetched by the background refresh service (or
-        # None on airgapped agents -- server-side just skips the geo
-        # update in that case).
+        # No public IP: the agent never asks a third party for it.  The server
+        # records the address it sees the connection come from (2026-12-14).
         payload = {
             "agent_status": "healthy",
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -225,9 +220,6 @@ class MessageHandler(MessageHandlerQueueMixin):
             payload["backup_tools"] = restate_probe.tool_versions()
         except Exception as error:  # pylint: disable=broad-except
             self.logger.debug("restate versions not read: %s", error)
-        public_ip = public_ip_fetcher.get()
-        if public_ip:
-            payload["public_ip"] = public_ip
         booted = _boot_time()
         if booted:
             payload["boot_time"] = booted
@@ -949,7 +941,7 @@ class MessageHandler(MessageHandlerQueueMixin):
                         return
             except asyncio.CancelledError:
                 # Graceful shutdown - re-raise to propagate cancellation
-                self.logger.debug("Message sender cancelled")
+                self.logger.debug("Message sender canceled")
                 raise
             except Exception as error:
                 self.logger.error(_("Message sender error: %s"), error)

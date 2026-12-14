@@ -14,13 +14,18 @@ import logging
 import subprocess  # nosec B404
 from typing import Any, Dict, List, Optional
 
+from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.i18n import _
 
-from . import package_holds
+from . import distro_family, package_holds, release_targets
 from .linux_system_update_detectors import LinuxSystemUpdateDetector
 from .linux_update_applicators import LinuxUpdateApplicator
 from .linux_update_detectors import LinuxUpdateDetector as LinuxPkgDetector
 from .update_detection_base import UpdateDetectorBase
+
+# The root helper's own limit for one snap install is 1800 seconds.
+SNAP_TIMEOUT = 1860
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +79,11 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         self.available_updates.extend(updates)
 
     def _detect_pacman_updates(self):
-        """Detect updates from Pacman (Arch Linux)."""
-        self.available_updates.extend(self.pkg_detector.detect_pacman_updates())
+        """Detect updates from Pacman (Arch Linux); IgnorePkg / IgnoreGroup
+        marked held."""
+        updates = self.pkg_detector.detect_pacman_updates()
+        package_holds.mark(updates, package_holds.pacman_ignored())
+        self.available_updates.extend(updates)
 
     def _detect_fwupd_updates(self):
         """Detect firmware updates from fwupd."""
@@ -201,10 +209,15 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         )
 
     def _detect_fedora_version_upgrades(self):
-        """Detect available Fedora version upgrades."""
-        self.available_updates.extend(
-            self.sys_detector.detect_fedora_version_upgrades()
-        )
+        """Fedora's newer releases from fedoraproject.org/releases.json
+        (collection/release_targets).  ``dnf system-upgrade list`` (the old
+        check) lists upgrades already DOWNLOADED, so it found nothing."""
+        self.available_updates.extend(release_targets.refresh("Linux"))
+
+    def _detect_alpine_version_upgrades(self):
+        """Alpine's newer stable branch, for the server's target picker (no
+        update-scan row: the server has no row name for it yet)."""
+        self.available_updates.extend(release_targets.refresh("Linux"))
 
     def _detect_opensuse_version_upgrades(self):
         """Detect available openSUSE version upgrades."""
@@ -213,28 +226,20 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         )
 
     def _detect_linux_system_updates(self):
-        """Detect Linux distribution-specific system updates."""
-        try:
-            # Detect distribution
-            distro = None
-            try:
-                with open("/etc/os-release", "r", encoding="utf-8") as file_handle:
-                    for line in file_handle:
-                        if line.startswith("ID="):
-                            distro = line.split("=")[1].strip().strip('"').lower()
-                            break
-            except Exception:  # nosec B110
-                pass
+        """Detect Linux distribution-specific system updates.
 
-            # Call appropriate system update detection
-            if distro in ["ubuntu", "debian", "linuxmint"]:
-                self._detect_debian_system_updates()
-            elif distro in ["fedora", "rhel", "centos", "rocky", "almalinux", "ol"]:
-                self._detect_redhat_system_updates()
-            elif distro == "arch":
-                self._detect_arch_system_updates()
-            elif distro in ["opensuse", "opensuse-leap", "opensuse-tumbleweed"]:
-                self._detect_suse_system_updates()
+        By os-release ID and ID_LIKE (collection/distro_family): matching ID
+        alone left Amazon Linux (``amzn``) and SLES (``sles``) unclassified
+        (GAP-A32)."""
+        try:
+            handler = {
+                distro_family.DEBIAN: self._detect_debian_system_updates,
+                distro_family.RHEL: self._detect_redhat_system_updates,
+                distro_family.ARCH: self._detect_arch_system_updates,
+                distro_family.SUSE: self._detect_suse_system_updates,
+            }.get(distro_family.family())
+            if handler is not None:
+                handler()
 
         except Exception as error:
             logger.exception(_("Failed to detect Linux system updates: %s"), str(error))
@@ -260,6 +265,8 @@ class LinuxUpdateDetector(UpdateDetectorBase):
                 self._detect_fedora_version_upgrades()
             elif distro in ["opensuse", "opensuse-leap", "opensuse-tumbleweed"]:
                 self._detect_opensuse_version_upgrades()
+            elif distro == "alpine":
+                self._detect_alpine_version_upgrades()
 
         except Exception as error:
             logger.exception(
@@ -368,9 +375,15 @@ class LinuxUpdateDetector(UpdateDetectorBase):
             "dnf": self._apply_dnf_updates,
             "yum": self._apply_dnf_updates,
             "fwupd": self._apply_fwupd_updates,
+            # Detection names these with a hyphen and the dispatch knew only
+            # the underscore, so a detected release upgrade could never be
+            # applied (GAP-A7): both spellings.
             "ubuntu_release": self._apply_ubuntu_release_updates,
+            "ubuntu-release": self._apply_ubuntu_release_updates,
             "fedora_release": self._apply_fedora_release_updates,
+            "fedora-release": self._apply_fedora_release_updates,
             "opensuse_release": self._apply_opensuse_release_updates,
+            "opensuse-release": self._apply_opensuse_release_updates,
             "zypper": self.applicator.apply_zypper_updates,
             "pacman": self.applicator.apply_pacman_updates,
             "apk": self.applicator.apply_apk_updates,
@@ -427,11 +440,11 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using apt package manager."""
         try:
             subprocess.run(  # nosec B603, B607
-                ["sudo", "apt", "update"], capture_output=True, check=True, timeout=120
+                elevate(["apt", "update"]), capture_output=True, check=True, timeout=120
             )
 
             result = subprocess.run(  # nosec B603, B607
-                ["sudo", "apt", "install", "-y", package_name],
+                elevate(["apt", "install", "-y", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -470,7 +483,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using yum package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                ["sudo", "yum", "install", "-y", package_name],
+                elevate(["yum", "install", "-y", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -489,7 +502,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using dnf package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                ["sudo", "dnf", "install", "-y", package_name],
+                elevate(["dnf", "install", "-y", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -508,7 +521,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using pacman package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                ["sudo", "pacman", "-S", "--noconfirm", package_name],
+                elevate(["pacman", "-S", "--noconfirm", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -527,7 +540,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using zypper package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                ["sudo", "zypper", "install", "-y", package_name],
+                elevate(["zypper", "install", "-y", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -542,16 +555,44 @@ class LinuxUpdateDetector(UpdateDetectorBase):
                 "error": f"Failed to install {package_name}: {error.stderr or error.stdout}",
             }
 
+    def _install_with_apk(self, package_name: str) -> Dict[str, Any]:
+        """Install package using apk (Alpine; the agent runs as root there).
+
+        Alpine had no installer at all, so "auto" ran apt-get (GAP-A3)."""
+        try:
+            result = subprocess.run(  # nosec B603, B607
+                elevate(["apk", "add", package_name]),
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=True,
+            )
+            return {"success": True, "version": "unknown", "output": result.stdout}
+        except subprocess.CalledProcessError as error:
+            return {
+                "success": False,
+                "error": f"Failed to install {package_name}: {error.stderr or error.stdout}",
+            }
+        except subprocess.TimeoutExpired:
+            return {
+                "success": False,
+                "error": f"Installation of {package_name} timed out",
+            }
+
     def _install_with_snap(self, package_name: str) -> Dict[str, Any]:
         """Install package using the snap package manager (Phase 17.1).
 
         Snaps that use classic confinement must be installed with ``--classic``;
         snapd reports that as an install error, so retry once with ``--classic``
-        when the first attempt asks for it.
+        when the first attempt asks for it.  An agent that elevates through
+        sudo asks its root helper (op ``snap_install``): sudoers grants no
+        ``snap install *`` since 28.24.
         """
+        if root_helper.available():
+            return self._install_snap_through_helper(package_name)
         try:
             result = subprocess.run(  # nosec B603, B607
-                ["sudo", "snap", "install", package_name],
+                elevate(["snap", "install", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -564,7 +605,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
             if "--classic" in stderr or "classic" in stderr.lower():
                 try:
                     result = subprocess.run(  # nosec B603, B607
-                        ["sudo", "snap", "install", "--classic", package_name],
+                        elevate(["snap", "install", "--classic", package_name]),
                         capture_output=True,
                         text=True,
                         timeout=300,
@@ -585,6 +626,27 @@ class LinuxUpdateDetector(UpdateDetectorBase):
                 "success": False,
                 "error": f"Failed to install {package_name}: {error.stderr or error.stdout}",
             }
+
+    @staticmethod
+    def _install_snap_through_helper(package_name: str) -> Dict[str, Any]:
+        """``snap install`` (and once more with ``--classic`` when snapd asks
+        for it) through the root helper, which builds the argv itself."""
+        payload = {"op": "snap_install", "name": package_name, "classic": False}
+        answer = root_helper.request_sync(payload, timeout=SNAP_TIMEOUT)
+        stderr = str(answer.get("stderr") or "")
+        if not answer.get("ok") and "classic" in stderr.lower():
+            payload["classic"] = True
+            answer = root_helper.request_sync(payload, timeout=SNAP_TIMEOUT)
+        if answer.get("ok"):
+            return {"success": True, "version": "unknown",
+                    "output": answer.get("stdout", "")}  # fmt: skip
+        detail = (
+            answer.get("stderr") or answer.get("stdout") or root_helper.reason(answer)
+        )
+        return {
+            "success": False,
+            "error": f"Failed to install {package_name}: {detail}",
+        }
 
     # ========== Update Orchestration ==========
 
@@ -614,6 +676,8 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         if "zypper" in managers:
             self._detect_zypper_updates()
         if "apk" in managers:
-            self.available_updates.extend(self.pkg_detector.detect_apk_updates())
+            updates = self.pkg_detector.detect_apk_updates()
+            package_holds.mark(updates, package_holds.apk_pinned())
+            self.available_updates.extend(updates)
         if "fwupd" in managers:
             self._detect_fwupd_updates()

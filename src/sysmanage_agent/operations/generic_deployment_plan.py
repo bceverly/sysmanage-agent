@@ -25,8 +25,10 @@ import tempfile
 import uuid
 from typing import Any, Dict, Optional
 
+from src.sysmanage_agent.core.agent_privileges import is_root
 from src.i18n import _
 from src.sysmanage_agent.operations import inflight_journal
+from src.sysmanage_agent.operations import plan_removal, plan_steps
 from src.sysmanage_agent.operations import script_approval
 from src.sysmanage_agent.operations.generic_deployment_helpers import (
     _decode_command_output,
@@ -41,7 +43,7 @@ _PLAN_MESSAGE_ID: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar
 
 
 def _parse_pkg_entry(entry: Any) -> tuple:
-    """Normalise a plan-package entry into (name, manager, error_msg)."""
+    """Normalize a plan-package entry into (name, manager, error_msg)."""
     if isinstance(entry, str):
         return entry, None, None
     if isinstance(entry, dict):
@@ -404,16 +406,31 @@ class GenericDeploymentPlanMixin:
         description_key = spec.get("description_key")
         description_params = spec.get("description_params")
         run_argv = list(argv)
-        # ``os.geteuid`` is Unix-only.  On Windows ``spec.get("sudo")``
-        # is meaningless anyway -- there's no sudo -- so short-circuit
-        # the whole branch when ``geteuid`` isn't available.
-        if spec.get("sudo") and hasattr(os, "geteuid") and os.geteuid() != 0:
+        # ``sudo: true`` -- the server's engine marks a step as needing root.
+        # Root (and Windows, which has no sudo) runs it as it is; an
+        # unprivileged agent prefixes ``sudo -n``.  Not ``elevate``: the
+        # step's program comes from the server's plan, and the engines'
+        # tools are checked against the sudoers files by their own tests,
+        # so the allowlist here must not silently drop the prefix.
+        if spec.get("sudo") and not is_root():
             run_argv = ["sudo", "-n"] + run_argv
 
         envelope_extras = {}
         if description_key:
             envelope_extras["description_key"] = description_key
             envelope_extras["description_params"] = description_params or {}
+        if plan_removal.through_helper(argv, spec):
+            # No rm through sudo (28.24): the root helper runs it from the
+            # server's signed plan.
+            return await plan_removal.run(
+                argv, description, ignore_errors, envelope_extras
+            )
+        if plan_steps.through_helper(argv, spec):
+            # No root-equivalent tool through sudo (28.24): the root helper
+            # runs the step exactly as the server signed it.
+            return await plan_steps.run(
+                argv, spec, _ok_exit_codes(spec), envelope_extras
+            )
 
         try:
             return await self._exec_plan_command(
@@ -453,7 +470,7 @@ class GenericDeploymentPlanMixin:
     async def _heartbeat_watchdog(self, message_id: str) -> None:
         """Refresh the in-flight journal heartbeat every 30 s while a subprocess runs.
 
-        Cancelled by ``_exec_plan_command``'s ``finally`` block once the
+        Canceled by ``_exec_plan_command``'s ``finally`` block once the
         subprocess returns or times out.  No try/except for
         ``CancelledError`` here -- the journal is stateless from the
         watchdog's perspective (``journal_heartbeat`` is a single
@@ -581,7 +598,7 @@ class GenericDeploymentPlanMixin:
         the ``timeout`` parameter line above suppresses the rule until the
         minimum supported Python is bumped to 3.11.
 
-        The cwd/HOME sanitisation and the subprocess-with-watchdog dance
+        The cwd/HOME sanitization and the subprocess-with-watchdog dance
         are factored into ``_safe_cwd_and_env`` and
         ``_spawn_and_communicate`` to keep this function's cognitive
         complexity under Sonar's threshold.

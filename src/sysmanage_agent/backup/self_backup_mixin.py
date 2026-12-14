@@ -19,7 +19,6 @@ from typing import Any, Dict, List, Optional
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import self_backup
-from src.sysmanage_agent.backup import storage_audit
 from src.sysmanage_agent.backup import storage_fs
 from src.sysmanage_agent.backup.job_validation import CAPTURING_ROLES, SELF
 
@@ -123,9 +122,4 @@ class SelfBackupMixin:
             # An audit that could not run stays None, so the server keeps
             # what it last knew rather than taking the proxy's part as all.
             reply["storage_audit"] = await self._storage_findings(policy, entry)
-            # Where a host mounts its repository over NFSv4 (the server
-            # sends it to the host, which mounts it only while a job runs).
-            reply["nfs_path"] = storage_audit.client_path(
-                platform.system(), policy["repository"]
-            )
         return reply

@@ -137,6 +137,4 @@ class BackupTransferMixin:
         """The run's token, CA, signer key and job file (run_id is a
         checked uuid: one directory of this run's)."""
         await self._remove_root_file(contract.job_path(policy_id, transfer.ACTION))
-        await self._run(
-            self._privileged(["rm", "-rf", "--", transfer.work_dir(run_id)])
-        )
+        await self._remove_run_dir("transfer", run_id, transfer.work_dir(run_id))

@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import platform
 import re
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
@@ -493,6 +494,17 @@ def temperature_state(
 # --- the entry point ---------------------------------------------------------
 
 
+def _event_source(report: "Report", system: str) -> None:
+    """Which live hardware-event source this host has, or why none (28.16
+    C17), beside the collectors that ran."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.collection import hardware_events_logs
+
+    root = not hasattr(os, "geteuid") or os.geteuid() == 0
+    name, detail = hardware_events_logs.describe(system, root)
+    report.source("hardware_events", RAN if name else ABSENT, detail)
+
+
 def collect_hardware_health(
     system: Optional[str] = None,
     run: Optional[Runner] = None,
@@ -503,12 +515,13 @@ def collect_hardware_health(
     system = system or platform.system()
     if run is None:
         run = _run
-        if system == "Linux":  # an unprivileged agent reads through sudo -n
+        if system in ("Linux", "FreeBSD", "NetBSD"):
+            # An unprivileged package reads through sudo -n (C15 / C16).
             from src.sysmanage_agent.collection.hardware_health_privilege import (
                 privileged_runner,
             )
 
-            run = privileged_runner(_run)
+            run = privileged_runner(_run, system=system)
     report = Report()
     try:
         if system == "Linux":
@@ -523,6 +536,7 @@ def collect_hardware_health(
             report.source("platform", ABSENT, f"no collectors for {system}")
             return report.as_dict()
         osmod.collect(report, system, run, read)
+        _event_source(report, system)
         if system in ("Linux", "FreeBSD", "Windows"):  # vendor RAID CLIs, the BMC
             from src.sysmanage_agent.collection import hardware_health_vendor
 

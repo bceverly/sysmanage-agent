@@ -23,6 +23,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.utils.tool_lookup import which_result
 from src.sysmanage_agent.collection import commercial_av_vendors as vendors
 from src.sysmanage_agent.collection import malware_scan_legs as scan_legs
 
@@ -322,15 +323,9 @@ class CommercialAntivirusCollector:
         """
         try:
             # Check if mdatp command exists
-            which_result = subprocess.run(
-                ["which", "mdatp"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )  # nosec B603 B607
+            found = which_result("mdatp")
 
-            if which_result.returncode != 0:
+            if found.returncode != 0:
                 self.logger.info("Microsoft Defender CLI (mdatp) not found on macOS")
                 return None
 

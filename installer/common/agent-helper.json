@@ -1,0 +1,91 @@
+{
+  "comment": "Rules for sysmanage-agent-helper, the agent's narrow root helper. Default deny: an op whose section is absent or false is refused. Keep this file owned by root and writable by root alone, or the helper reads none of it. See the helper's own header for every field.",
+  "version": 1,
+  "playbooks": {
+    "comment": "signed: run a playbook only from inside a server-signed apply_config_profile command. directories: also allow playbooks from these root-owned directories. server_identity_sha256: the server identity to trust; empty pins the first one seen when pin_on_first_use is true.",
+    "signed": true,
+    "pin_on_first_use": true,
+    "server_identity_sha256": "",
+    "directories": [],
+    "max_bytes": 1048576,
+    "max_timeout": 7200
+  },
+  "gpg": {
+    "comment": "Public keys only. named_users: an existing user's keyring, written as that user. host_keyring: root's own keyring (a host key).",
+    "named_users": true,
+    "host_keyring": true,
+    "min_uid": 1000,
+    "deny_users": [
+      "root"
+    ],
+    "max_key_bytes": 262144
+  },
+  "quarantine": {
+    "comment": "Copies kept in a root-only store under the helper's state directory, restored with the original owner, mode and time.",
+    "enabled": true,
+    "max_bytes": 4294967296,
+    "deny_prefixes": [
+      "/proc",
+      "/sys",
+      "/dev",
+      "/run"
+    ]
+  },
+  "repositories": {
+    "comment": "Whole restate repositories on a storage host (backups of hosts that are gone). A removal always needs the server's signed command, and --even-protected only when that command says so; a listing needs the signed command naming its path, or a path under one of roots. roots: when not empty, every storage path must resolve inside one of these. grants_dir: restate-proxy's grants. max_timeout: seconds one restate repos or destroy may run.",
+    "enabled": true,
+    "roots": [],
+    "grants_dir": "/etc/restate/proxy.d",
+    "max_timeout": 14400
+  },
+  "agent_files": {
+    "comment": "Files the agent installs as root and removes again: restate's job, key, rules, token, proxy CA and restate-proxy grant files under /etc/restate, a clone or transfer run's files and directory, a run's backup key file, pacman's stale lock. Each by directory and name pattern; never any other path.",
+    "enabled": true
+  },
+  "repository_files": {
+    "comment": "Repository list files removed when the server's signed command deletes a repository: only a file it names, directly in one of directories, ending .list, .sources, .repo or .conf.",
+    "enabled": true,
+    "directories": [
+      "/etc/apt/sources.list.d",
+      "/etc/yum.repos.d",
+      "/etc/zypp/repos.d",
+      "/usr/local/etc/pkg/repos"
+    ]
+  },
+  "plan_removals": {
+    "comment": "An rm the server's signed deployment plan runs as root, exactly as signed (-f, -r, -R; absolute paths), once per plan; never /, a top-level directory, /proc, /sys, /dev, /boot, sudoers or the helper's own rules and state, nor a path under deny_prefixes (more paths to protect).",
+    "enabled": true,
+    "deny_prefixes": []
+  },
+  "swap": {
+    "comment": "SysManage's own swap: <mount>/sysmanage.swap, the btrfs subvolume <mount>/sysmanage-swap (mount /, /var, /home or /usr) or the ZFS volume <pool>/sysmanage-swap, never one still in use.",
+    "enabled": true
+  },
+  "backup_storage": {
+    "comment": "A storage host's backup removals. seal_remove (signed seal run): one sysmanage-<uuid> seal, never the newest, never one younger than seal_min_age_days. offsite_prune: one sysmanage-offsite-<time> snapshot, never one of the two newest. storage_retire (signed retire run): the restate repository it names. roots: when not empty, every storage path must resolve inside one of these. max_timeout: seconds one removal may run.",
+    "enabled": true,
+    "roots": [],
+    "seal_min_age_days": 1,
+    "max_timeout": 14400
+  },
+  "plan_steps": {
+    "comment": "A root step or file of the server's signed deployment plan (or deploy_files / command sequence), exactly as signed and once per occurrence: steps running systemd-run, find, sed, rsync, curl, chmod, chown, install, mv, useradd, snap or skopeo, which sudoers no longer grants; files written from the signed content with its mode and owner. Never a path under deny_prefixes or the helper's built-in deny list (/proc, /sys, /dev, /boot, sudoers, doas.conf, the helper's own rules and state). max_timeout: seconds one step may run.",
+    "enabled": true,
+    "deny_prefixes": [],
+    "max_timeout": 14400
+  },
+  "host_changes": {
+    "comment": "Narrow host changes the agent makes as root, each built by the helper from checked fields: snap install (store name or .snap file, never --dangerous/--devmode); useradd only from the server's signed create_host_user, never uid 0 or a gid-0 primary group, a shell from /etc/shells, a home under home_roots; the APT sources' release codename (only the running one); NetBSD rc.d script copied from pkgsrc's examples and <svc>=YES|NO in rc.conf; fips=1 in /etc/default/grub; ufw's forward policy, LXD's NAT block and ip_forward drop-in; a repository file the server's signed repository command names, with only lines it accounts for; SysManage's own swap line in /etc/fstab and its swap file's mode. Files are edited without following symlinks and keep their mode and owner.",
+    "enabled": true,
+    "home_roots": [
+      "/home",
+      "/usr/home",
+      "/var/home",
+      "/export/home"
+    ]
+  },
+  "backup_files": {
+    "comment": "Backup files and storage the agent makes, owns or protects as root: restate's job, key, rules, token, proxy CA, grant and proxy files under /etc/restate, a clone or transfer run's files, a run's backup key (written from the request's content with the family's own mode, root's), restate-proxy's systemd drop-in (built from the account) and key owner, the BSD key directory, a storage repository's peek and stale pre-flight sweep, its owner and append-only protection (inside the server's signed prepare), and a cloud backup directory given to the agent. Storage paths: inside backup_storage.roots, or with none under /srv, /mnt, /media, /var/backups or a ZFS dataset's mount point outside the system trees.",
+    "enabled": true
+  }
+}

@@ -1,0 +1,461 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper-plan -- a root step or file of the server's signed
+deployment plan, exactly as signed, for the agent's root helper
+(installer/common/agent-helper), which reads this file through a root-owned
+path and runs it in a namespace of its own: ``Refused`` and ``HELPER`` (the
+helper's own globals) come from it.  Not executable, never imported from the
+agent's tree.
+
+Before this (server ROADMAP 28.24), every package's sudoers file granted
+systemd-run, find, GNU sed, rsync, curl, chmod, chown, install and mv with
+any arguments, ``snap install *`` and ``useradd *``: each one a way for the
+agent's account to become root (``find -exec``, ``sed e``, ``rsync -e``,
+``curl -o /etc/...``, ``chmod u+s``, ``systemd-run`` of anything).  They were
+there because the server's plans (the open-source plan builders and the Pro+
+engines) run them as root.  Now a plan's root step that runs one of them goes
+through here, and only as the server signed it:
+
+    {"op": "plan_step", "argv": [<the plan step's argv, as signed>], <signed>}
+    {"op": "plan_file", "path": "/abs", "action": "write" | "restore",
+                        <signed>}
+
+``<signed>`` is ``envelope`` (the server's signed command message, checked as
+the playbook op checks one) and ``announcement`` (its command keys).
+
+* plan_step: the signed ``apply_deployment_plan`` must hold a command whose
+  ``argv`` is exactly this one, run as root (a leading ``sudo`` / ``doas``,
+  with or without ``-n``, or ``"sudo": true``), and its program must be one
+  of PLAN_TOOLS.  The helper runs the root-owned program of that name on its
+  fixed PATH, with a clean environment, from ``/``, with no input, for at most
+  the step's own timeout (and the rules' ``max_timeout``).  Each such command
+  runs as many times as the plan holds it, and no more.
+* plan_file: a file of the signed ``apply_deployment_plan``, ``deploy_files``
+  or ``execute_command_sequence`` (a ``deploy_file`` step), written from the
+  signed content itself -- never from anything the agent hands over -- with
+  the signed mode and owner, missing parent directories made (0755, root),
+  without following a symlink the agent could have planted, and the old file
+  kept as ``<path>.sysmanage.bak`` first when the spec asks for a backup.
+  ``restore`` puts that backup back (a failed check of what was written).
+  Never a path under the built-in deny list or the rules' ``deny_prefixes``.
+
+Both run where the agent runs (its own mount namespace, as sudo's children
+did): a step reads what the plan's earlier steps made in the agent's /tmp.
+
+RULES: the ``plan_steps`` section (absent: rules_section_missing, false:
+op_disabled): enabled, deny_prefixes, max_timeout.
+
+REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
+not_signed, bad_option, bad_program, bad_path, denied_path, not_a_file,
+symlink, mismatch, no_backup, replayed, no_tool, timeout.
+"""
+
+import hashlib
+import json
+import os
+import secrets
+import signal
+import stat
+import subprocess  # nosec B404 - argv exactly as the server signed it
+import time
+
+try:
+    Refused  # noqa: B018  # pylint: disable=used-before-assignment
+except NameError:  # loaded on its own (never in use)
+
+    class Refused(Exception):  # pylint: disable=function-redefined
+        """A request that must not be obeyed."""
+
+        def __init__(self, code, detail="", **extra):
+            super().__init__(detail or code)
+            self.code = code
+            self.detail = detail or code
+            self.extra = extra
+
+
+HELPER = globals().get("HELPER") or {}
+
+# The programs sudoers no longer grants that the server's plans run as root.
+PLAN_TOOLS = ("systemd-run", "find", "sed", "rsync", "curl", "chmod", "chown",
+              "install", "mv", "useradd", "snap", "skopeo")  # fmt: skip
+ESCALATORS = ("sudo", "doas")
+STEP_COMMANDS = ("apply_deployment_plan",)
+FILE_COMMANDS = ("apply_deployment_plan", "deploy_files", "execute_command_sequence")
+# Never written by a plan whatever the rules add (deny_prefixes adds more).
+DENY = ["/proc", "/sys", "/dev", "/boot", "/etc/sudoers", "/etc/sudoers.d",
+        "/etc/doas.conf", "/usr/local/etc/sudoers", "/usr/local/etc/sudoers.d",
+        "/usr/pkg/etc/sudoers", "/usr/pkg/etc/sudoers.d",
+        "/etc/sysmanage-agent-helper.json",
+        "/usr/local/etc/sysmanage-agent-helper.json",
+        "/usr/pkg/etc/sysmanage-agent-helper.json", "/var/lib/sysmanage-agent-helper",
+        "/var/db/sysmanage-agent-helper"]  # fmt: skip
+BACKUP_SUFFIX = ".sysmanage.bak"
+DEFAULT_TIMEOUT = 60
+MAX_TIMEOUT = 4 * 3600
+STDOUT_TAIL = 64 * 1024
+STDERR_TAIL = 4000
+MAX_PATH = 1024
+MAX_CONTENT = 64 * 1024 * 1024
+_OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+
+# What a missing section should hold, as the refusal tells the admin.
+SECTIONS = {
+    "plan_steps": {"enabled": True, "deny_prefixes": [], "max_timeout": MAX_TIMEOUT},
+}
+
+
+def _log(op, verdict, code="", **details):
+    if HELPER.get("log"):
+        HELPER["log"](op, verdict, code, **details)
+
+
+def settings(rules, name):
+    """The section, refused when absent (saying what to add) or off."""
+    require = HELPER.get("require_section")
+    if require is not None:
+        return require(rules, name, SECTIONS[name])
+    conf = rules.get(name)
+    if not isinstance(conf, dict) or not conf.get("enabled"):
+        raise Refused("op_disabled", f"{name} is off in the rules")
+    return conf
+
+
+# ------------------------------------------------------- the server's word
+
+
+def command_of(envelope, types):
+    """``(command type, parameters)`` of a signed command, one
+    generic_command deep, refused unless it is one of ``types``."""
+    if envelope.get("message_type") != "command" or not isinstance(envelope.get("data"), dict):
+        raise Refused("wrong_command", "not a command message")
+    data = envelope["data"]
+    if data.get("command_type") == "generic_command":
+        data = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    kind = data.get("command_type")
+    if kind not in types:
+        raise Refused("wrong_command", f"{kind} is not {' or '.join(types)}")
+    params = data.get("parameters")
+    return kind, params if isinstance(params, dict) else {}
+
+
+def signed(rules, state, request, now, types):
+    """``(signature fields, command type, parameters)`` of the server's
+    signed command."""
+    envelope = request.get("envelope")
+    if not isinstance(envelope, dict):
+        raise Refused("unsigned", "no signed command was passed")
+    keys = HELPER["trusted_keys"](rules, state, request.get("announcement"))
+    meta = HELPER["load_crypto"]()["verify_envelope"](envelope, keys, now)
+    kind, params = command_of(envelope, types)
+    return meta, kind, params
+
+
+def once(state, meta, step, now, times=1):
+    """A step of a signed command runs at most ``times`` times."""
+    with state.lock():
+        nonces = {k: v for k, v in state.read("nonces.json", {}).items() if v >= now - 600}
+        for turn in range(times):
+            key = f"{meta['nonce']}:{step}:{turn}"
+            if key not in nonces:
+                nonces[key] = meta["expires_at"]
+                state.write("nonces.json", nonces)
+                return
+        raise Refused("replayed", f"this command's {step} was already run")
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()[:32]
+
+
+def _plan(params):
+    plan = params.get("plan")
+    return plan if isinstance(plan, dict) else params
+
+
+# ------------------------------------------------------------- plan_step
+
+
+def root_words(argv):
+    """The words a root step runs (``sudo`` / ``doas`` and ``-n`` dropped)."""
+    words = list(argv)
+    if words[:1] and words[0] in ESCALATORS:
+        words = words[2:] if words[1:2] == ["-n"] else words[1:]
+    return words
+
+
+def check_argv(argv):
+    """``(program name, the words after it)`` of a step this part may run."""
+    if not isinstance(argv, list) or not argv or len(argv) > 4096:
+        raise Refused("bad_option", "no argv")
+    if not all(isinstance(w, str) and "\0" not in w for w in argv):
+        raise Refused("bad_option", "every word must be text")
+    words = root_words(argv)
+    if not words:
+        raise Refused("bad_option", "the step runs nothing")
+    first = words[0]
+    program = os.path.basename(first)
+    if program not in PLAN_TOOLS or (first != program and not first.startswith("/")):
+        raise Refused("bad_program", f"{first} is not a program plan steps may run")
+    return program, words[1:]
+
+
+def _timeout(conf, command):
+    try:
+        wanted = int(command.get("timeout") or DEFAULT_TIMEOUT)
+    except (TypeError, ValueError):
+        wanted = DEFAULT_TIMEOUT
+    try:
+        ceiling = int(conf.get("max_timeout") or MAX_TIMEOUT)
+    except (TypeError, ValueError):
+        ceiling = MAX_TIMEOUT
+    return max(1, min(wanted, ceiling))
+
+
+def run_step(argv, seconds):
+    """``{"exit_code", "stdout", "stderr"}`` of the signed argv."""
+    env = {"PATH": HELPER["SAFE_PATH"], "LC_ALL": "C", "LANG": "C", "HOME": "/root"}
+    with subprocess.Popen(  # nosec B603 - argv exactly as the server signed it
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd="/", env=env, start_new_session=True,
+    ) as proc:  # fmt: skip
+        try:
+            out, err = proc.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired as error:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            name = os.path.basename(argv[0])
+            raise Refused("timeout", f"{name} ran longer than {seconds} seconds") from error
+    return {"exit_code": proc.returncode,
+            "stdout": out[-STDOUT_TAIL:].decode("utf-8", "replace"),
+            "stderr": err[-STDERR_TAIL:].decode("utf-8", "replace")}  # fmt: skip
+
+
+def op_plan_step(rules, state, request, now):
+    conf = settings(rules, "plan_steps")
+    argv = request.get("argv")
+    program, rest = check_argv(argv)
+    meta, _kind, params = signed(rules, state, request, now, STEP_COMMANDS)
+    as_root = argv[0] in ESCALATORS
+    commands = [c for c in _plan(params).get("commands") or [] if isinstance(c, dict)]
+    matches = [c for c in commands
+               if c.get("argv") == argv and (as_root or c.get("sudo") is True)]  # fmt: skip
+    if not matches:
+        raise Refused("not_signed", "the server's plan runs no such step as root")
+    found = HELPER["find_tool"]((program,))
+    if found is None:
+        raise Refused("no_tool", f"no root-owned {program} on the fixed PATH")
+    once(state, meta, "plan_step:" + _digest(argv), now, times=len(matches))
+    done = run_step([found] + rest, _timeout(conf, matches[0]))
+    _log("plan_step", "allowed", program=program, exit_code=done["exit_code"])
+    return {"ok": done["exit_code"] == 0, **done}
+
+
+# ------------------------------------------------------------- plan_file
+
+
+def check_path(value):
+    """An absolute, normalized path below ``/`` (so never an option)."""
+    if (
+        not isinstance(value, str)
+        or not value.startswith("/")
+        or value.startswith("//")
+        or len(value) > MAX_PATH
+        or "\0" in value
+        or value.count("/") < 2
+        or os.path.normpath(value) != value
+    ):
+        raise Refused("bad_path", "the path must be an absolute, normalized path")
+    return value
+
+
+def _within(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def check_allowed(path, conf):
+    deny = DENY + [d for d in conf.get("deny_prefixes") or [] if isinstance(d, str)]
+    if any(_within(path, d) for d in deny):
+        raise Refused("denied_path", f"{path} may not be written by a plan")
+    return path
+
+
+def file_specs(kind, params):
+    """Every file spec of the signed command."""
+    if kind == "execute_command_sequence":
+        steps = params.get("steps") or []
+        return [s for s in steps if isinstance(s, dict) and s.get("type") == "deploy_file"]
+    return [f for f in _plan(params).get("files") or [] if isinstance(f, dict)]
+
+
+def file_mode(spec):
+    """The agent's reading of a spec's mode: ``permissions`` (octal text)
+    first, then ``mode`` (an int or octal text); 0644 when unusable."""
+    for value in (spec.get("permissions"), spec.get("mode")):
+        if isinstance(value, bool) or value is None:
+            continue
+        if isinstance(value, int):
+            return value if 0 <= value <= 0o7777 else 0o644
+        try:
+            parsed = int(str(value), 8)
+        except ValueError:
+            return 0o644
+        return parsed if 0 <= parsed <= 0o7777 else 0o644
+    return 0o644
+
+
+def _owner(spec, key):
+    value = spec.get(key, 0)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise Refused("bad_option", f"{key} must be a number")
+    return value
+
+
+def file_bytes(spec):
+    """The bytes the agent writes for a spec (a final newline added, as the
+    agent's own write does), checked against ``expected_sha256``."""
+    content = spec.get("content")
+    if not isinstance(content, str):
+        raise Refused("bad_option", "the signed file has no content")
+    if content and not content.endswith("\n"):
+        content += "\n"
+    data = content.encode("utf-8")
+    if len(data) > MAX_CONTENT:
+        raise Refused("bad_option", "the signed file is too large")
+    expected = spec.get("expected_sha256")
+    if expected and hashlib.sha256(data).hexdigest() != str(expected).lower():
+        raise Refused("mismatch", "the signed content does not match its expected_sha256")
+    return data
+
+
+def make_parents(path):
+    """Every missing directory above ``path`` made (0755, root), each walked
+    without following a symlink the agent could have planted."""
+    parts = [p for p in path.split("/") if p][:-1]
+    for depth in range(1, len(parts) + 1):
+        fd, name, canonical = HELPER["open_parent"]("/" + "/".join(parts[:depth]))
+        try:
+            try:
+                info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                os.mkdir(name, 0o700, dir_fd=fd)
+                made = os.open(name, _OPEN_DIR, dir_fd=fd)
+                try:
+                    os.fchmod(made, 0o755)
+                finally:
+                    os.close(made)
+                continue
+            if not (stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+                raise Refused("not_a_directory", f"{canonical} is not a directory")
+        finally:
+            os.close(fd)
+
+
+def _temp_name(name):
+    return f".{name[:64]}.sysmanage-{secrets.token_hex(8)}"
+
+
+def write_at(fd, name, data, mode, uid, gid, times=None):
+    """``name`` in ``fd`` replaced by ``data`` (owner, then mode), atomically."""
+    temp = _temp_name(name)
+    out = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
+    try:
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(out, view):]
+            os.fchown(out, uid, gid)
+            os.fchmod(out, mode)
+            if times is not None:
+                os.utime(out, ns=times)
+            os.fsync(out)
+        finally:
+            os.close(out)
+        os.rename(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+    except BaseException:
+        try:
+            os.unlink(temp, dir_fd=fd)
+        except OSError:
+            pass
+        raise
+
+
+def back_up(fd, name, canonical):
+    """``<name>.sysmanage.bak`` beside it: same bytes, mode, owner and time.
+    None when there was nothing to keep."""
+    try:
+        source = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise Refused("symlink", f"{canonical} is a symlink") from error
+    try:
+        info = os.fstat(source)
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused("not_a_file", f"{canonical} is not a regular file")
+        chunks = []
+        while True:
+            chunk = os.read(source, 1 << 20)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    finally:
+        os.close(source)
+    write_at(fd, name + BACKUP_SUFFIX, b"".join(chunks), stat.S_IMODE(info.st_mode),
+             info.st_uid, info.st_gid, (info.st_atime_ns, info.st_mtime_ns))  # fmt: skip
+    return canonical + BACKUP_SUFFIX
+
+
+def restore_backup(fd, name, canonical):
+    try:
+        info = os.stat(name + BACKUP_SUFFIX, dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError as error:
+        raise Refused("no_backup", f"{canonical}{BACKUP_SUFFIX} does not exist") from error
+    if not stat.S_ISREG(info.st_mode):
+        raise Refused("not_a_file", f"{canonical}{BACKUP_SUFFIX} is not a regular file")
+    os.rename(name + BACKUP_SUFFIX, name, src_dir_fd=fd, dst_dir_fd=fd)
+
+
+def op_plan_file(rules, state, request, now):
+    conf = settings(rules, "plan_steps")
+    path = check_allowed(check_path(request.get("path")), conf)
+    action = request.get("action") or "write"
+    if action not in ("write", "restore"):
+        raise Refused("bad_option", f"action {action!r} is not write or restore")
+    meta, kind, params = signed(rules, state, request, now, FILE_COMMANDS)
+    specs = [s for s in file_specs(kind, params) if s.get("path") == path]
+    if not specs:
+        raise Refused("not_signed", f"the server's command writes no file {path}")
+    spec = specs[0]
+    if action == "restore" and not spec.get("backup"):
+        raise Refused("no_backup", f"the server's command keeps no backup of {path}")
+    data = file_bytes(spec) if action == "write" else b""
+    uid, gid = _owner(spec, "owner_uid"), _owner(spec, "owner_gid")
+    once(state, meta, f"plan_file:{action}:" + _digest(path), now, times=len(specs))
+    if action == "write":
+        make_parents(path)
+    fd, name, canonical = HELPER["open_parent"](path)
+    try:
+        check_allowed(canonical, conf)
+        if action == "restore":
+            restore_backup(fd, name, canonical)
+            _log("plan_file", "allowed", path=canonical, action=action)
+            return {"ok": True, "path": canonical}
+        backup = back_up(fd, name, canonical) if spec.get("backup") else None
+        write_at(fd, name, data, file_mode(spec), uid, gid)
+    finally:
+        os.close(fd)
+    _log("plan_file", "allowed", path=canonical, action=action)
+    return {"ok": True, "path": canonical, "backup_path": backup,
+            "sha256": hashlib.sha256(data).hexdigest()}  # fmt: skip
+
+
+OPS = {"plan_step": op_plan_step, "plan_file": op_plan_file}
+
+
+def handle(rules, state, request):
+    """The answer to one request (a dict); raises Refused."""
+    op = OPS.get(request.get("op"))
+    if op is None:
+        raise Refused("unknown_op", str(request.get("op")))
+    return op(rules, state, request, int(time.time()))

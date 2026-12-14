@@ -36,6 +36,9 @@ _POSIX_ONLY = pytest.mark.skipif(
     reason="os.geteuid is POSIX-only; the escalation prefix is a BSD concern",
 )
 
+# The release index is read over the network (collection/release_targets).
+OPENER = "src.sysmanage_agent.collection.release_targets.urllib.request.urlopen"
+
 # Anything here would change the machine rather than describe it.
 MUTATING = {
     ("freebsd-update", "upgrade"),
@@ -61,7 +64,8 @@ def test_version_upgrade_detection_runs_nothing_mutating():
     with patch(
         "src.sysmanage_agent.collection.update_detection_bsd.subprocess.run"
     ) as run:
-        detector._detect_freebsd_version_upgrades()  # pylint: disable=protected-access
+        with patch(OPENER, side_effect=OSError("offline")):
+            detector._detect_freebsd_version_upgrades()  # pylint: disable=protected-access
     assert _argv_pairs(run.call_args_list).isdisjoint(MUTATING)
 
 
@@ -71,11 +75,12 @@ def test_version_upgrade_detection_claims_nothing_without_evidence():
     detector = BSDUpdateDetector()
     detector.available_updates = []
     with patch("src.sysmanage_agent.collection.update_detection_bsd.subprocess.run"):
-        detector._detect_freebsd_version_upgrades()  # pylint: disable=protected-access
+        with patch(OPENER, side_effect=OSError("offline")):
+            detector._detect_freebsd_version_upgrades()  # pylint: disable=protected-access
     assert detector.available_updates == []
 
 
-def test_the_pkg_check_uses_the_remote_catalogue():
+def test_the_pkg_check_uses_the_remote_catalog():
     """Without ``-R`` pkg compares against the ports INDEX and fetches it over
     the network: measured at over 400 seconds versus 6 with it, so the timeout
     fired every time and the host reported zero updates while 28 were due.

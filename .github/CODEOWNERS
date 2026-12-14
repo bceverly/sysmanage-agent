@@ -1,0 +1,56 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# CODEOWNERS (ROADMAP 28.28): the files where one bad change becomes a
+# backdoor -- CI and release workflows, packaging, root helpers and sudoers,
+# signing and licensing, authentication and post-quantum code, database
+# migrations.  With "Require review from Code Owners" turned on in the
+# branch protection rule for main, a pull request touching any of these
+# cannot merge without @bceverly's approval.  The last matching line wins,
+# so keep specific paths below general ones.
+
+# CI, release automation and the supply-chain gates themselves
+/.github/                               @bceverly
+/Makefile                               @bceverly
+/supply-chain.mk                        @bceverly
+/supply-chain-*.txt                     @bceverly
+/requirements-supplychain.txt           @bceverly
+/.semgrep/                              @bceverly
+/.semgrepignore                         @bceverly
+/scripts/hooks/                         @bceverly
+/scripts/release.py                     @bceverly
+/scripts/check_license_headers.py      @bceverly
+/scripts/supply_chain_*.py              @bceverly
+/scripts/check_hidden_chars.py          @bceverly
+/scripts/check_opaque_content.py        @bceverly
+/scripts/run_backdoor_rules.py          @bceverly
+/scripts/sync_*.py                      @bceverly
+
+# Dependencies: a new or loosened pin is a supply-chain change
+/requirements*.txt                      @bceverly
+/constraints-test.txt                   @bceverly
+
+# Packaging and installers, including every sudoers file and the agent's
+# root helper (installer/common/agent-helper*)
+/installer/                             @bceverly
+/packaging/                             @bceverly
+/installer/common/agent-helper*         @bceverly
+/installer/**/*sudoers*                 @bceverly
+/sysmanage-agent-system.yaml            @bceverly
+/scripts/restart_agents.sh              @bceverly
+/upgrade.cmd                            @bceverly
+
+# Server identity, pinning, signed commands, post-quantum crypto, signing
+/src/security/                          @bceverly
+/src/sysmanage_agent/crypto_policy.py   @bceverly
+/src/sysmanage_agent/core/auth_helper.py  @bceverly
+/src/sysmanage_agent/backup/signing.py  @bceverly
+/src/sysmanage_agent/offsite_cloud/crypto.py  @bceverly
+/src/sysmanage_agent/registration/      @bceverly
+/src/database/host_identity.py          @bceverly
+/src/database/registration_nonce.py     @bceverly
+
+# Database migrations
+/src/database/alembic/                  @bceverly
+/alembic.ini                            @bceverly

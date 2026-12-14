@@ -50,6 +50,8 @@ import platform
 import subprocess  # nosec B404 # required for hypervisor list shell
 from typing import Any, Dict, List, TYPE_CHECKING
 
+from src.sysmanage_agent.communication import child_host_desktop
+from src.sysmanage_agent.core.agent_privileges import elevate_shell
 from src.i18n import _
 from src.sysmanage_agent.wsl.keepalive import WslKeepalive, is_windows
 
@@ -66,9 +68,9 @@ _LISTING_SHELL = (
     "echo '===LXD==='\n"
     "command -v lxc >/dev/null 2>&1 && lxc list --format json 2>/dev/null || echo '[]'\n"
     "echo '===KVM==='\n"
-    "command -v virsh >/dev/null 2>&1 && sudo virsh list --all 2>/dev/null || true\n"
+    "command -v virsh >/dev/null 2>&1 && {virsh} 2>/dev/null || true\n"
     "echo '===BHYVE==='\n"
-    "command -v vm >/dev/null 2>&1 && sudo vm list 2>/dev/null || true\n"
+    "command -v vm >/dev/null 2>&1 && {vm} 2>/dev/null || true\n"
     "echo '===BHYVE_META==='\n"
     "if [ -d /vm/metadata ]; then\n"
     "  for f in /vm/metadata/*.json; do\n"
@@ -78,11 +80,30 @@ _LISTING_SHELL = (
     "  done\n"
     "fi\n"
     "echo '===VMM==='\n"
-    "command -v vmctl >/dev/null 2>&1 && sudo vmctl status 2>/dev/null || true\n"
+    "command -v vmctl >/dev/null 2>&1 && {vmctl} 2>/dev/null || true\n"
     "echo '===WSL==='\n"
     "command -v wsl >/dev/null 2>&1 && wsl --list --verbose 2>/dev/null || true\n"
     "exit 0\n"
 )
+
+
+# platform.system().lower() of every OS with a child-host listing.
+_REPORTING_SYSTEMS = ("windows", "linux", "openbsd", "freebsd", "darwin", "netbsd")
+
+
+def _listing_shell() -> str:
+    """The listing shell with each hypervisor query as this host must run it:
+    through the privileged runner, so no ``sudo`` where the agent is root
+    (OpenBSD has none -- vmm guests never listed) and ``sudo -n`` with a rule
+    where it is not (FreeBSD's ``vm list``, ROADMAP 28.16 G-25)."""
+    queries = {
+        "virsh": "virsh list --all",
+        "vm": "vm list",
+        "vmctl": "vmctl status",
+    }
+    return _LISTING_SHELL.format(
+        **{name: elevate_shell(query) for name, query in queries.items()}
+    )
 
 
 def _split_section_blocks(stdout: str) -> Dict[str, str]:
@@ -266,7 +287,7 @@ def _parse_wsl(text: str) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     seen_header = False
     for line in text.splitlines():
-        stripped = line.strip("﻿").rstrip()
+        stripped = line.strip("\ufeff").rstrip()
         if not stripped.strip():
             continue
         if not seen_header:
@@ -286,6 +307,13 @@ def _parse_wsl(text: str) -> List[Dict[str, Any]]:
             }
         )
     return out
+
+
+def decode_wsl_output(raw: bytes) -> str:
+    """``wsl.exe`` writes UTF-16LE (UTF-8 when ``WSL_UTF8=1``)."""
+    if b"\x00" in raw:
+        return raw.decode("utf-16-le", errors="ignore").replace("\x00", "")
+    return raw.decode("utf-8", errors="ignore")
 
 
 def _parse_listing_stdout(stdout: str) -> List[Dict[str, Any]]:
@@ -338,9 +366,11 @@ class ChildHostReporter:
 
     def _run_listing_shell(self) -> str:
         """Run the listing shell and return its stdout (or empty string on failure)."""
+        if is_windows():
+            return self._run_windows_listing()
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["sh", "-c", _LISTING_SHELL],
+                ["sh", "-c", _listing_shell()],
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -351,14 +381,42 @@ class ChildHostReporter:
             self.logger.debug("Listing shell failed: %s", exc)
             return ""
 
+    def _run_windows_listing(self) -> str:
+        """Windows has no ``sh``: the listing shell's FileNotFoundError meant
+        WSL instances were never reported (G-24).  ``wsl --list --verbose``
+        is run directly and wrapped in the shell's WSL section, so the same
+        parser reads it."""
+        try:
+            result = subprocess.run(  # nosec B603 B607
+                ["wsl", "--list", "--verbose"],
+                capture_output=True,
+                timeout=30,
+                check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            self.logger.debug("WSL listing failed: %s", exc)
+            return ""
+        if result.returncode != 0:
+            return ""
+        return "===WSL===\n" + decode_wsl_output(result.stdout or b"")
+
+    def _list_child_hosts(self, os_type: str) -> List[Dict[str, Any]]:
+        """macOS and NetBSD have their own listing (G-26); every other OS
+        runs the listing shell."""
+        if os_type in child_host_desktop.SYSTEMS:
+            return child_host_desktop.list_children(os_type)
+        return _parse_listing_stdout(self._run_listing_shell())
+
     async def send_child_hosts_update(self) -> None:
         """Run the listing shell and ship a ``child_host_list_update`` to the server."""
         os_type = platform.system().lower()
-        if os_type not in ("windows", "linux", "openbsd", "freebsd"):
+        if os_type not in _REPORTING_SYSTEMS:
             return
         try:
-            stdout = self._run_listing_shell()
-            child_hosts = _parse_listing_stdout(stdout)
+            # Up to 30 s of subprocess: off the event loop, so heartbeats and
+            # the receive loop keep running meanwhile.
+            child_hosts = await asyncio.to_thread(self._list_child_hosts, os_type)
 
             child_hosts_info: Dict[str, Any] = {
                 "success": True,
@@ -411,7 +469,7 @@ class ChildHostReporter:
                     await self.send_child_hosts_update()
                     self.logger.debug("AGENT_DEBUG: Child host heartbeat completed")
                 except asyncio.CancelledError:
-                    self.logger.debug("Child host heartbeat cancelled")
+                    self.logger.debug("Child host heartbeat canceled")
                     raise
                 except Exception as exc:  # pylint: disable=broad-exception-caught
                     self.logger.error(_("Child host heartbeat error: %s"), exc)

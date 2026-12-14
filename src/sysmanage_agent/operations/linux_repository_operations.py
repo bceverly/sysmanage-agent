@@ -9,10 +9,17 @@ Linux Repository Operations Helper Module
 This module contains Linux-specific repository operations for APT, YUM/DNF, and Zypper.
 """
 
+import asyncio
 import logging
 import os
+import re
+import shlex
 from typing import Any, Dict, Optional
+
+from src.sysmanage_agent.core.agent_privileges import elevate_shell
 from urllib.parse import urlparse
+
+from src.sysmanage_agent.operations import repository_files
 
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
 from src.i18n import N_, _
@@ -256,11 +263,10 @@ class LinuxRepositoryOperations:
     async def add_apt_repository(self, repo_identifier: str) -> Dict[str, Any]:
         """Add APT repository (PPA or manual)."""
         try:
-            # Use sudo only if not running as root
-            sudo_prefix = "" if os.geteuid() == 0 else "sudo -n "
-
             # Both PPA and non-PPA use the same command format
-            command = f"{sudo_prefix}add-apt-repository -y '{repo_identifier}'"
+            command = elevate_shell(
+                f"add-apt-repository -y {shlex.quote(repo_identifier)}"
+            )
 
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
@@ -296,25 +302,29 @@ class LinuxRepositoryOperations:
             self.logger.error(_("Error adding APT repository: %s"), error)
             return {"success": False, "error": str(error)}
 
+    @staticmethod
+    async def _remove_repository_file(file_path: str) -> Dict[str, Any]:
+        """Remove a repository list file -- never through a shell (the path is
+        the server's), and through the root helper where the agent elevates
+        (repository_files.remove_root_file)."""
+        error = await asyncio.to_thread(repository_files.remove_root_file, file_path)
+        return {"success": not error, "result": {"stderr": error or ""}}
+
     async def delete_apt_repository(self, repo: Dict[str, Any]) -> Dict[str, Any]:
         """Delete APT repository."""
         try:
             repo_name = repo.get("name", "")
             file_path = repo.get("file_path", "")
 
-            # Use sudo only if not running as root
-            sudo_prefix = "" if os.geteuid() == 0 else "sudo -n "
-
             # Prefer direct file removal for .sources files (DEB822 format)
             # as add-apt-repository --remove may not work properly with them
             if file_path and os.path.exists(file_path):
-                command = f"{sudo_prefix}rm -f '{file_path}'"
-                result = await self.agent_instance.system_ops.execute_shell_command(
-                    {"command": command}
-                )
+                result = await self._remove_repository_file(file_path)
             elif repo_name.startswith("ppa:"):
                 # For .list files or when no file_path, use add-apt-repository
-                command = f"{sudo_prefix}add-apt-repository --remove -y '{repo_name}'"
+                command = elevate_shell(
+                    f"add-apt-repository --remove -y {shlex.quote(repo_name)}"
+                )
                 result = await self.agent_instance.system_ops.execute_shell_command(
                     {"command": command}
                 )
@@ -329,43 +339,50 @@ class LinuxRepositoryOperations:
             self.logger.error(_("Error deleting APT repository: %s"), error)
             return {"success": False, "error": str(error)}
 
-    async def enable_apt_repository(self, file_path: str) -> Dict[str, Any]:
-        """Enable APT repository by uncommenting lines in the file."""
-        try:
-            if not file_path or not os.path.exists(file_path):
-                return {"success": False, "error": _(_REPO_FILE_NOT_FOUND)}
+    async def _toggle_apt_repository(
+        self, file_path: str, enabled: bool
+    ) -> Dict[str, Any]:
+        """Enable or disable every entry in one APT source file.
 
-            command = f"sudo sed -i 's/^# *deb /deb /' {file_path}"
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
+        A ``.list`` file's ``deb`` lines are (un)commented as sed did
+        (``toggle_list_lines``; no sed through sudo since 28.24).  A deb822
+        ``.sources`` file (Ubuntu 24.04+, Debian 13) has no ``deb`` lines for
+        sed to find, so the old command changed nothing and still reported
+        success (GAP-A13); there each stanza gets ``Enabled: no`` (or loses
+        it).  Either file is replaced as root (repository_files)."""
+        if not file_path or not os.path.exists(file_path):
+            return {"success": False, "error": _(_REPO_FILE_NOT_FOUND)}
+        toggle = (
+            set_deb822_enabled
+            if file_path.endswith(_EXT_SOURCES)
+            else toggle_list_lines
+        )
+        content = repository_files.read_text(file_path)
+        changed = toggle(content, enabled)
+        if changed != content:
+            error = await asyncio.to_thread(
+                repository_files.write_root_file, file_path, changed
             )
+            if error:
+                return {"success": False, "error": error}
+        if enabled:
+            return {"success": True, "result": _(_REPO_ENABLED_SUCCESS)}
+        return {"success": True, "result": _(_REPO_DISABLED_SUCCESS)}
 
-            if result["success"]:
-                return {"success": True, "result": _(_REPO_ENABLED_SUCCESS)}
-
-            return {"success": False, "error": result["result"]["stderr"]}
+    async def enable_apt_repository(self, file_path: str) -> Dict[str, Any]:
+        """Enable APT repository (uncomment ``.list`` lines, or drop
+        ``Enabled: no`` from a deb822 ``.sources`` file)."""
+        try:
+            return await self._toggle_apt_repository(file_path, True)
         except Exception as error:
             self.logger.error(_("Error enabling APT repository: %s"), error)
             return {"success": False, "error": str(error)}
 
     async def disable_apt_repository(self, file_path: str) -> Dict[str, Any]:
-        """Disable APT repository by commenting out lines in the file."""
+        """Disable APT repository (comment ``.list`` lines, or mark each
+        deb822 stanza ``Enabled: no``)."""
         try:
-            if not file_path or not os.path.exists(file_path):
-                return {"success": False, "error": _(_REPO_FILE_NOT_FOUND)}
-
-            command = f"sudo sed -i 's/^deb /# deb /' {file_path}"
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
-
-            if result["success"]:
-                return {
-                    "success": True,
-                    "result": _(_REPO_DISABLED_SUCCESS),
-                }
-
-            return {"success": False, "error": result["result"]["stderr"]}
+            return await self._toggle_apt_repository(file_path, False)
         except Exception as error:
             self.logger.error(_("Error disabling APT repository: %s"), error)
             return {"success": False, "error": str(error)}
@@ -450,7 +467,9 @@ class LinuxRepositoryOperations:
         try:
             # Check if it's a COPR repo (format: user/project)
             if "/" in repo_identifier and not repo_identifier.startswith("http"):
-                command = f"sudo -n dnf copr enable -y {repo_identifier}"
+                command = elevate_shell(
+                    f"dnf copr enable -y {shlex.quote(repo_identifier)}"
+                )
             else:
                 return {
                     "success": False,
@@ -499,15 +518,12 @@ class LinuxRepositoryOperations:
             file_path = repo.get("file_path", "")
 
             if "copr" in repo_type.lower() or "copr" in repo_name.lower():
-                command = f"sudo dnf copr remove -y {repo_name}"
+                command = elevate_shell(f"dnf copr remove -y {shlex.quote(repo_name)}")
                 result = await self.agent_instance.system_ops.execute_shell_command(
                     {"command": command}
                 )
             elif file_path and os.path.exists(file_path):
-                command = f"sudo rm -f {file_path}"
-                result = await self.agent_instance.system_ops.execute_shell_command(
-                    {"command": command}
-                )
+                result = await self._remove_repository_file(file_path)
             else:
                 return {"success": False, "error": _(_REPO_FILE_NOT_FOUND)}
 
@@ -522,7 +538,9 @@ class LinuxRepositoryOperations:
     async def enable_yum_repository(self, repo_name: str) -> Dict[str, Any]:
         """Enable YUM/DNF repository."""
         try:
-            command = f"sudo dnf config-manager --set-enabled {repo_name}"
+            command = elevate_shell(
+                f"dnf config-manager --set-enabled {shlex.quote(repo_name)}"
+            )
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -538,7 +556,9 @@ class LinuxRepositoryOperations:
     async def disable_yum_repository(self, repo_name: str) -> Dict[str, Any]:
         """Disable YUM/DNF repository."""
         try:
-            command = f"sudo dnf config-manager --set-disabled {repo_name}"
+            command = elevate_shell(
+                f"dnf config-manager --set-disabled {shlex.quote(repo_name)}"
+            )
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -622,7 +642,9 @@ class LinuxRepositoryOperations:
                     "error": _("Repository URL is required for Zypper"),
                 }
 
-            command = f"sudo -n zypper addrepo -f {url} {alias}"
+            command = elevate_shell(
+                f"zypper addrepo -f {shlex.quote(url)} {shlex.quote(alias)}"
+            )
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -662,7 +684,7 @@ class LinuxRepositoryOperations:
         try:
             repo_name = repo.get("name", "")
 
-            command = f"sudo zypper removerepo {repo_name}"
+            command = elevate_shell(f"zypper removerepo {shlex.quote(repo_name)}")
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -678,7 +700,9 @@ class LinuxRepositoryOperations:
     async def enable_zypper_repository(self, repo_name: str) -> Dict[str, Any]:
         """Enable Zypper repository."""
         try:
-            command = f"sudo zypper modifyrepo --enable {repo_name}"
+            command = elevate_shell(
+                f"zypper modifyrepo --enable {shlex.quote(repo_name)}"
+            )
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -694,7 +718,9 @@ class LinuxRepositoryOperations:
     async def disable_zypper_repository(self, repo_name: str) -> Dict[str, Any]:
         """Disable Zypper repository."""
         try:
-            command = f"sudo zypper modifyrepo --disable {repo_name}"
+            command = elevate_shell(
+                f"zypper modifyrepo --disable {shlex.quote(repo_name)}"
+            )
             result = await self.agent_instance.system_ops.execute_shell_command(
                 {"command": command}
             )
@@ -709,3 +735,38 @@ class LinuxRepositoryOperations:
         except Exception as error:
             self.logger.error(_("Error disabling Zypper repository: %s"), error)
             return {"success": False, "error": str(error)}
+
+
+def toggle_list_lines(content: str, enabled: bool) -> str:
+    """A one-line-style ``.list`` file with its ``deb`` lines uncommented
+    (``s/^# *deb /deb /``) or commented (``s/^deb /# deb /``), as sed did."""
+    if enabled:
+        return re.sub(r"(?m)^# *deb ", "deb ", content)
+    return re.sub(r"(?m)^deb ", "# deb ", content)
+
+
+def _is_field(line: str) -> bool:
+    """A deb822 field line (not blank, a comment or a continuation)."""
+    return bool(line.strip()) and not line.startswith(("#", " ", "\t"))
+
+
+def set_deb822_enabled(content: str, enabled: bool) -> str:
+    """``content`` (a deb822 ``.sources`` file) with every stanza enabled
+    (no ``Enabled`` field: the default is yes) or disabled (``Enabled: no``
+    before the stanza's first field).  Comments and other fields are kept."""
+    out = []
+    in_stanza = False
+    for line in content.splitlines():
+        if not line.strip():
+            in_stanza = False
+            out.append(line)
+            continue
+        if _is_field(line) and line.split(":", 1)[0].strip().lower() == "enabled":
+            continue
+        if _is_field(line) and not in_stanza:
+            in_stanza = True
+            if not enabled:
+                out.append("Enabled: no")
+        out.append(line)
+    text = "\n".join(out)
+    return text + "\n" if content.endswith("\n") else text

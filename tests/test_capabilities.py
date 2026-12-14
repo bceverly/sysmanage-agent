@@ -93,8 +93,8 @@ def test_baseline_agent_advertises_everything():
 
 
 def test_a_host_property_is_reported_only_beside_its_group():
-    """``backup_proxy_only`` (a Linux host with no NFS client whose restate
-    captures through restate-proxy) qualifies backups: never alone."""
+    """``backup_proxy_only`` (a host whose restate captures through
+    restate-proxy) qualifies backups: never alone."""
     live = _live_command_types()
     report = build_capability_report(
         {c: None for c in live}, properties=["backup_proxy_only"]

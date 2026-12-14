@@ -396,6 +396,26 @@ class TestPlatformInfoCollection:
         assert os_info["distribution_codename"] == "xia"
         assert os_info["ubuntu_codename"] == "noble"
 
+    def test_os_release_id_and_id_like_are_sent(self):
+        """28.16: the server resolves the family from ID / ID_LIKE first, so
+        Oracle, Amazon Linux and SLES are known by identity."""
+        for release, distro_id, id_like in (
+            ({"NAME": "Oracle Linux Server", "ID": "ol", "ID_LIKE": "fedora"},
+             "ol", "fedora"),
+            ({"NAME": "Amazon Linux", "ID": "amzn", "ID_LIKE": "fedora"},
+             "amzn", "fedora"),
+            ({"NAME": "SLES", "ID": "sles", "ID_LIKE": "suse"}, "sles", "suse"),
+            ({"NAME": "Fedora Linux", "ID": "Fedora"}, "fedora", ""),
+        ):  # fmt: skip
+            with patch(
+                "src.sysmanage_agent.collection.os_info_collection.platform.freedesktop_os_release",
+                return_value=release,
+                create=True,
+            ):
+                os_info = self.collector._collect_linux_os_info()
+            assert os_info["distribution_id"] == distro_id
+            assert os_info["distribution_id_like"] == id_like
+
     def test_a_non_ubuntu_distribution_has_no_ubuntu_codename(self):
         with patch(
             "src.sysmanage_agent.collection.os_info_collection.platform.freedesktop_os_release",

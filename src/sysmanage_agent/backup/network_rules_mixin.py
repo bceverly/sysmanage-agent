@@ -46,7 +46,6 @@ class NetworkRulesMixin:
         return network_mounts.scan(
             text,
             table=table,
-            repository_mount=policy.get("mount_point"),
             keep_paths=capture.get("keep_paths") or policy.get("keep_paths") or [],
         )
 

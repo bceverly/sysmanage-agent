@@ -25,6 +25,7 @@ from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.operations.backup_operations import BackupOperations
 from tests.backup_ops_support import (  # noqa: F401  pylint: disable=unused-import
     FEATURES,
+    PROXY_FEATURES,
     PID,
     RID,
     _drain,
@@ -47,9 +48,9 @@ MOUNTINFO = "\n".join(
     ]
 )
 NATIVE = dict(
-    FEATURES,
+    PROXY_FEATURES,
     skips_network_mounts=True,
-    job_keys=sorted(set(FEATURES["job_keys"]) | {"rules", "include_mount"}),
+    job_keys=sorted(set(PROXY_FEATURES["job_keys"]) | {"rules", "include_mount"}),
 )
 
 
@@ -64,7 +65,8 @@ def written(ops, monkeypatch):
     """``{dest: content}`` of every root file the agent installs."""
     files = {}
 
-    async def install(content, dest):
+    async def install(content, dest, mode="644"):
+        del mode
         files[dest] = content
 
     monkeypatch.setattr(ops, "_install_root_file", install)
@@ -138,7 +140,9 @@ async def test_native_restate_without_include_mount_gets_no_such_key(
 async def test_an_older_restate_keeps_the_rules_file_and_no_include_mount(
     ops, written, monkeypatch
 ):
-    old = dict(FEATURES, job_keys=sorted(set(FEATURES["job_keys"]) | {"rules"}))
+    old = dict(
+        PROXY_FEATURES, job_keys=sorted(set(PROXY_FEATURES["job_keys"]) | {"rules"})
+    )
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: old))
     answer = await ops.backup_configure(_keeping(SHARE + "/**"))
     assert answer["success"], answer

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import subprocess  # nosec B404
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+
 
 class LinuxFirewallParsers:
     """Parsers for Linux firewall systems."""
@@ -122,7 +124,7 @@ class LinuxFirewallParsers:
 
         try:
             result = subprocess.run(  # nosec B603 B607
-                ["firewall-cmd", "--list-ports"],
+                elevate(["firewall-cmd", "--list-ports"]),
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -193,14 +195,14 @@ class LinuxFirewallParsers:
 
         # Parse IPv4 iptables rules
         ipv4_output = self._run_iptables_command(
-            ["iptables", "-L", "INPUT", "-n", "--line-numbers"]
+            elevate(["iptables", "-L", "INPUT", "-n", "--line-numbers"])
         )
         if ipv4_output:
             self._parse_iptables_output(ipv4_output, ipv4_tcp_ports, ipv4_udp_ports)
 
         # Parse IPv6 ip6tables rules
         ipv6_output = self._run_iptables_command(
-            ["ip6tables", "-L", "INPUT", "-n", "--line-numbers"]
+            elevate(["ip6tables", "-L", "INPUT", "-n", "--line-numbers"])
         )
         if ipv6_output:
             self._parse_iptables_output(ipv6_output, ipv6_tcp_ports, ipv6_udp_ports)

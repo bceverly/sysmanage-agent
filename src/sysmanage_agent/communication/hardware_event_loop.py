@@ -81,7 +81,7 @@ class HardwareEventLoop:
         if found is None:
             return  # no event source on this platform: the periodic report
         name, reader = found
-        if not self._privileged():
+        if name in hardware_events.ROOT_SOURCES and not self._privileged():
             logger.info(
                 _("Hardware events from %s need a privileged agent; "
                   "the periodic report continues"),

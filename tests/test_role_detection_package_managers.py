@@ -342,3 +342,46 @@ class TestCommandHelpers:
         with patch("shutil.which", return_value="/usr/bin/test"):
             result = detector._get_command_path("test")
         assert result == "/usr/bin/test"
+
+
+class TestAlpineAndPkgInfo:
+    """Alpine apk and OpenBSD/NetBSD pkg_info (ROADMAP 28.16 C5/C6)."""
+
+    def test_apk_versions_keep_the_release(self, detector):
+        done = Mock(returncode=0, stdout="musl-1.2.5-r0\nnginx-mod-http-1.26.2-r1\nx\n")
+        with patch.object(detector, "_get_command_path", return_value="/sbin/apk"):
+            with patch("subprocess.run", return_value=done):
+                result = detector._get_apk_packages()
+        assert result == {"musl": "1.2.5-r0", "nginx-mod-http": "1.26.2-r1"}
+
+    def test_alpine_uses_apk(self, detector):
+        def exists(cmd):
+            return cmd == "apk"
+
+        with patch.object(
+            detector, "_command_exists", side_effect=exists
+        ), patch.object(
+            detector, "_get_apk_packages", return_value={"nginx": "1.26.2-r1"}
+        ):
+            assert detector._collect_linux_packages() == {"nginx": "1.26.2-r1"}
+
+    def test_pkg_info_names_and_versions(self, logger):
+        detector = PackageManagerDetector("openbsd", logger)
+        done = Mock(
+            returncode=0, stdout="nginx-1.26.2 robust web server\npy3-x-2.1p0 y\n"
+        )
+        with patch.object(
+            detector, "_get_command_path", return_value="/usr/sbin/pkg_info"
+        ):
+            with patch("subprocess.run", return_value=done):
+                result = detector._get_pkg_info_packages()
+        assert result == {"nginx": "1.26.2", "py3-x": "2.1p0"}
+
+    def test_openbsd_without_pkg_uses_pkg_info(self, logger):
+        detector = PackageManagerDetector("openbsd", logger)
+        with patch.object(
+            detector, "_command_exists", side_effect=lambda cmd: cmd == "pkg_info"
+        ), patch.object(
+            detector, "_get_pkg_info_packages", return_value={"nginx": "1.26.2"}
+        ):
+            assert detector._collect_bsd_packages() == {"nginx": "1.26.2"}

@@ -264,3 +264,49 @@ def test_linear_rewrites_read_real_output_unchanged():
     w32_status = ts.parse_w32tm_status(w32)
     assert w32_status["synchronized"] is True
     assert w32_status["source"] == "time.windows.com"
+
+
+def _table_runner(table):
+    def run(argv):
+        return table.get(" ".join(argv), (-1, ""))
+
+    return run
+
+
+def test_alpine_openntpd_is_read_with_ntpctl():
+    """Alpine has no systemd: OpenNTPD was reported as no service at all
+    (ROADMAP 28.16 C14)."""
+    status_text = "1/1 peers valid, clock synced, stratum 3"
+    run = _table_runner(
+        {"ntpctl -s status": (0, status_text), "ntpctl -s peers": (0, "")}
+    )
+    status = ts.collect_time_status("Linux", run, read=lambda _p: None)
+    assert status["service"] == "openntpd"
+    assert status["synchronized"] is True
+
+
+def test_alpine_openntpd_installed_but_stopped():
+    run = _table_runner({"ntpctl -s status": (1, "ntpctl: connect: No such file")})
+    status = ts.collect_time_status("Linux", run, read=lambda _p: None)
+    assert (status["service"], status["running"]) == ("openntpd", False)
+
+
+def test_alpine_busybox_ntpd_running_sync_unknown():
+    run = _table_runner({"rc-service ntpd status": (0, " * status: started")})
+    status = ts.collect_time_status("Linux", run, read=lambda _p: None)
+    assert (status["service"], status["running"], status["synchronized"]) == (
+        "ntpd",
+        True,
+        None,
+    )
+
+
+def test_alpine_busybox_ntpd_stopped_and_absent():
+    run = _table_runner({"rc-service ntpd status": (3, " * status: stopped")})
+    status = ts.collect_time_status("Linux", run, read=lambda _p: None)
+    assert (status["service"], status["running"]) == ("ntpd", False)
+    missing = _table_runner(
+        {"rc-service ntpd status": (1, " * rc-service: service `ntpd' does not exist")}
+    )
+    status = ts.collect_time_status("Linux", missing, read=lambda _p: None)
+    assert status["service"] == "none"

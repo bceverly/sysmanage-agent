@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import tarfile
+from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -63,8 +64,105 @@ def _repo(chan, asset, version="3.15.0.28", body=PACKAGE, checksum=None):
         ("Windows", "ARM64", "11", "windows", "sysmanage-agent-{v}-windows-arm64.msi"),
         ("Windows", "AMD64", "11", "windows", "sysmanage-agent-{v}-windows-x64.msi"),
         ("Darwin", "arm64", "25.0", "mac", "sysmanage-agent-{v}-macos.pkg"),
-        ("OpenBSD", "amd64", "8.0", "openbsd", "sysmanage-agent-{v}-openbsd80.tgz"),
+        ("OpenBSD", "amd64", "8.0", "openbsd", "8.0/sysmanage-agent-{v}p0.tgz"),
+        ("OpenBSD", "amd64", "7.9", "openbsd", "7.9/sysmanage-agent-{v}p0.tgz"),
         ("NetBSD", "amd64", "10.1", "netbsd", "sysmanage-agent-{v}.tgz"),
+        ("NetBSD", "amd64", "11.0", "netbsd", "sysmanage-agent-{v}-netbsd11.tgz"),
+        # 28.25: the other processors carry release and processor.
+        ("NetBSD", "x86_64", "10.1", "netbsd", "sysmanage-agent-{v}.tgz"),
+        (
+            "NetBSD",
+            "aarch64",
+            "10.1",
+            "netbsd",
+            "sysmanage-agent-{v}-netbsd10-aarch64.tgz",
+        ),
+        (
+            "NetBSD",
+            "aarch64",
+            "11.0",
+            "netbsd",
+            "sysmanage-agent-{v}-netbsd11-aarch64.tgz",
+        ),
+        (
+            "NetBSD",
+            "riscv64",
+            "11.0",
+            "netbsd",
+            "sysmanage-agent-{v}-netbsd11-riscv64.tgz",
+        ),
+        ("OpenBSD", "arm64", "8.0", "openbsd", "8.0/arm64/sysmanage-agent-{v}p0.tgz"),
+        ("OpenBSD", "aarch64", "7.9", "openbsd", "7.9/arm64/sysmanage-agent-{v}p0.tgz"),
+        (
+            "OpenBSD",
+            "riscv64",
+            "8.0",
+            "openbsd",
+            "8.0/riscv64/sysmanage-agent-{v}p0.tgz",
+        ),
+        (
+            "OpenBSD",
+            "powerpc64",
+            "8.0",
+            "openbsd",
+            "8.0/powerpc64/sysmanage-agent-{v}p0.tgz",
+        ),
+        (
+            "FreeBSD",
+            "amd64",
+            "15.1-RELEASE",
+            "freebsd",
+            "sysmanage-agent-{v}-freebsd15.pkg",
+        ),
+        (
+            "alpine",
+            "ppc64le",
+            "3.22.1",
+            "alpine",
+            "sysmanage-agent-{v}-alpine322-ppc64le.apk",
+        ),
+        (
+            "alpine",
+            "s390x",
+            "3.23.0",
+            "alpine",
+            "sysmanage-agent-{v}-alpine323-s390x.apk",
+        ),
+        (
+            "alpine",
+            "riscv64",
+            "3.25.0",
+            "alpine",
+            "sysmanage-agent-{v}-alpine325-riscv64.apk",
+        ),
+        (
+            "FreeBSD",
+            "aarch64",
+            "14.5-RELEASE",
+            "freebsd",
+            "sysmanage-agent-{v}-freebsd14-aarch64.pkg",
+        ),
+        (
+            "FreeBSD",
+            "arm64",
+            "15.1-RELEASE",
+            "freebsd",
+            "sysmanage-agent-{v}-freebsd15-aarch64.pkg",
+        ),
+        (
+            "FreeBSD",
+            "riscv64",
+            "15.1-RELEASE",
+            "freebsd",
+            "sysmanage-agent-{v}-freebsd15-riscv64.pkg",
+        ),
+        (
+            "FreeBSD",
+            "powerpc64le",
+            "14.5-RELEASE",
+            "freebsd",
+            "sysmanage-agent-{v}-freebsd14-powerpc64le.pkg",
+        ),
         ("alpine", "x86_64", "3.20.3", "alpine", "sysmanage-agent-{v}-alpine320.apk"),
         (
             "alpine",
@@ -84,6 +182,33 @@ def test_each_platform_finds_the_package_the_release_publishes(
 def test_a_platform_with_no_package_says_so():
     with pytest.raises(up.UpgradeError):
         up.channel("Plan9", "x", "4")
+
+
+@pytest.mark.parametrize(
+    "system, machine",
+    [
+        ("NetBSD", "evbarm"),
+        ("NetBSD", "powerpc"),
+        ("FreeBSD", "powerpc"),
+        ("FreeBSD", "riscv"),
+        ("OpenBSD", "sparc64"),
+        ("FreeBSD", "powerpc64"),
+    ],
+)
+def test_a_bsd_processor_with_no_package_is_refused_not_given_amd64(system, machine):
+    """28.25: an unknown processor (or a board name) never falls back to the
+    amd64 package, which could not start there."""
+    with pytest.raises(up.UpgradeError, match="no .* agent package"):
+        up.channel(system, machine, "11.0")
+
+
+def test_a_bsd_host_names_its_processor_not_its_board(monkeypatch):
+    monkeypatch.setattr(up.platform, "machine", lambda: "evbarm")
+    monkeypatch.setattr(up.platform, "processor", lambda: "aarch64")
+    assert up.host_machine("netbsd") == "aarch64"
+    assert up.host_machine("Linux") == "evbarm"
+    monkeypatch.setattr(up.platform, "processor", lambda: "")
+    assert up.host_machine("netbsd") == "evbarm"
 
 
 def test_versions_compare_as_numbers_and_unknown_upgrades():
@@ -145,6 +270,56 @@ def test_a_bsd_package_is_renamed_to_the_name_it_declares(tmp_path):
         up.as_declared(str(stranger))
 
 
+def test_openbsd_downloads_its_release_build_under_its_own_name(tmp_path):
+    # ROADMAP 28.16: published per release, under the name pkg_add expects.
+    body = _bsd_package("sysmanage-agent-3.15.0.28p0")
+    fetch = _repo("openbsd", "8.0/sysmanage-agent-3.15.0.28p0.tgz", body=body)
+    with patch.object(up, "_workdir", return_value=str(tmp_path)), patch.object(
+        up.platform, "release", return_value="8.0"
+    ), patch.object(up.os, "geteuid", return_value=1000, create=True):
+        out = up.upgrade(None, "3.15.0.23p0", fetch=fetch, popen=Mock(),
+                         system="OpenBSD")  # fmt: skip
+    assert out["started"]
+    package = tmp_path / "sysmanage-agent-3.15.0.28p0.tgz"
+    assert package.read_bytes() == body
+    plan = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))["steps"]
+    assert plan[0][-1] == str(package)
+
+
+def test_openbsd_falls_back_to_the_flat_name_older_releases_published(tmp_path):
+    body = _bsd_package("sysmanage-agent-3.15.0.28p0")
+    fetch = _repo("openbsd", "sysmanage-agent-3.15.0.28-openbsd80.tgz", body=body)
+    with patch.object(up, "_workdir", return_value=str(tmp_path)), patch.object(
+        up.platform, "release", return_value="8.0"
+    ), patch.object(up.os, "geteuid", return_value=1000, create=True):
+        out = up.upgrade(None, "3.15.0.23p0", fetch=fetch, popen=Mock(),
+                         system="OpenBSD")  # fmt: skip
+    assert out["started"]
+    # Renamed to the declared name before pkg_add sees it.
+    assert (tmp_path / "sysmanage-agent-3.15.0.28p0.tgz").read_bytes() == body
+    assert not (tmp_path / "sysmanage-agent-3.15.0.28-openbsd80.tgz").exists()
+
+
+def test_legacy_names():
+    assert up.legacy_asset("7.9/sysmanage-agent-3.16.0.1p0.tgz") == (
+        "sysmanage-agent-3.16.0.1-openbsd79.tgz"
+    )
+    assert up.legacy_asset("sysmanage-agent-3.16.0.1-freebsd14.pkg") == (
+        "sysmanage-agent-3.16.0.1.pkg"
+    )
+    assert up.legacy_asset("sysmanage-agent-3.16.0.1-freebsd15.pkg") is None
+    assert up.legacy_asset("sysmanage-agent-3.16.0.1-freebsd14-aarch64.pkg") is None
+    assert up.legacy_asset("8.0/arm64/sysmanage-agent-3.16.0.1p0.tgz") == (
+        "sysmanage-agent-3.16.0.1-openbsd80-arm64.tgz"
+    )
+    assert up.legacy_asset("sysmanage-agent-3.16.0.1.tgz") is None
+
+
+def test_an_unknown_openbsd_release_is_refused():
+    with pytest.raises(up.UpgradeError):
+        up.channel("OpenBSD", "amd64", "8.0-current")
+
+
 def test_openbsd_uses_doas_and_rcctl_and_root_needs_neither():
     with patch.object(up.os, "geteuid", return_value=0, create=True):
         assert up.install_steps("openbsd", "/t/p.tgz")[0][0] == "/usr/sbin/pkg_add"
@@ -167,11 +342,31 @@ def test_windows_runs_msiexec_from_a_system_task(tmp_path):
         return subprocess.CompletedProcess(argv, 0, "SUCCESS", "")
 
     up.windows_task(str(tmp_path), str(tmp_path / "a.msi"), run)
-    script = (tmp_path / "upgrade.cmd").read_text(encoding="ascii")
+    raw = (tmp_path / "upgrade.cmd").read_bytes()
+    assert raw.count(b"\r\n") == raw.count(b"\n")  # CRLF only
+    script = raw.decode("ascii")
     assert 'msiexec /i "' in script and "/qn" in script
     assert "sc start SysManageAgent" in script
     assert ran[0][:3] == ["schtasks", "/Create", "/TN"] and "SYSTEM" in ran[0]
     assert ran[1] == ["schtasks", "/Run", "/TN", up.TASK_NAME]
+
+
+def test_the_windows_script_survives_a_failed_install():
+    """x13s 2026-12-14: stop and wait first, no Restart Manager, retry the
+    install, and keep starting the agent until it runs."""
+    lines = up.windows_script(r"C:\u\a.msi", r"C:\u\m.log", r"C:\u\r.txt").split("\r\n")
+    text = "\n".join(lines)
+    order = [
+        next(i for i, line in enumerate(lines) if line.startswith(prefix))
+        for prefix in ("sc stop SysManageAgent", ":waitstop", 'start "" /wait msiexec',
+                       "net start msiserver", ":startloop")
+    ]  # fmt: skip
+    assert order == sorted(order)
+    assert "MSIRESTARTMANAGERCONTROL=Disable" in text and "/l*v+" in text
+    assert f"if %try% geq {up.MSI_ATTEMPTS} goto start" in text
+    assert 'find "RUNNING" >nul && goto done' in text
+    assert "timeout" not in text  # no console in a scheduled task
+    assert lines[-2].startswith("schtasks /Delete /TN " + up.TASK_NAME)
 
 
 def test_a_failed_task_is_the_error():
@@ -475,6 +670,7 @@ def test_a_flatpak_agent_exits_for_its_unit_to_update_it(monkeypatch):
 
     control = _control()
     monkeypatch.setenv("FLATPAK_ID", "org.sysmanage.Agent")
+    monkeypatch.setenv("SYSMANAGE_FLATPAK_UPDATER", "1")
     monkeypatch.delenv("SNAP_NAME", raising=False)
     loop = Mock()
     with patch("platform.system", return_value="Linux"), patch.object(
@@ -482,10 +678,45 @@ def test_a_flatpak_agent_exits_for_its_unit_to_update_it(monkeypatch):
     ):
         result = asyncio.run(control.update_agent())
     assert result["success"] is True
+    assert "cannot update the agent itself" in result["result"]
+    assert "flatpak update" in result["result"]
     delay, exit_fn, code = loop.call_later.call_args.args
     assert (
         exit_fn is os._exit and code == 75 and delay > 0
     )  # pylint: disable=protected-access
+
+
+def test_a_flatpak_agent_no_unit_started_says_what_to_run(monkeypatch):
+    # Exiting would only stop it: nothing would update or restart it.
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.operations import system_control as module
+
+    control = _control()
+    monkeypatch.setenv("FLATPAK_ID", "org.sysmanage.Agent")
+    monkeypatch.delenv("SYSMANAGE_FLATPAK_UPDATER", raising=False)
+    monkeypatch.delenv("SNAP_NAME", raising=False)
+    loop = Mock()
+    with patch("platform.system", return_value="Linux"), patch.object(
+        module.asyncio, "get_running_loop", return_value=loop
+    ):
+        result = asyncio.run(control.update_agent())
+    assert result["success"] is False
+    assert "cannot update the agent itself" in result["error"]
+    assert "flatpak update org.sysmanage.Agent" in result["error"]
+    assert "sysmanage-service-install.sh" in result["error"]
+    loop.call_later.assert_not_called()
+
+
+def test_the_flatpak_unit_tells_the_agent_it_updates_it():
+    script = (
+        Path(__file__).resolve().parents[1]
+        / "installer/flatpak/sysmanage-service-install.sh"
+    ).read_text(encoding="utf-8")
+    assert "ExecStartPre=-/usr/bin/flatpak update" in script
+    assert (
+        "ExecStart=/usr/bin/flatpak run --env=SYSMANAGE_FLATPAK_UPDATER=1 "
+        "org.sysmanage.Agent" in script
+    )
 
 
 def test_arch_version_comes_from_pacman():
@@ -503,10 +734,10 @@ def test_arch_version_comes_from_pacman():
 @pytest.mark.parametrize(
     "system, euid, expected",
     [
-        ("Linux", 1001, "sudo shutdown -r +1"),
+        ("Linux", 1001, "sudo -n shutdown -r +1"),
         ("OpenBSD", 0, "/sbin/shutdown -r +1"),  # t480: root, and no sudo at all
         ("OpenBSD", 1001, "doas -n /sbin/shutdown -r +1"),
-        ("NetBSD", 1001, "sudo /sbin/shutdown -r +1"),  # PATH has no /sbin
+        ("NetBSD", 1001, "sudo -n /sbin/shutdown -r +1"),  # PATH has no /sbin
         ("Darwin", 0, "/sbin/shutdown -r +1"),
     ],
 )
@@ -589,3 +820,22 @@ def test_alpine_installs_the_verified_apk_and_restarts_through_openrc(tmp_path):
         ["/sbin/rc-service", "sysmanage-agent", "restart"],
     ]
     assert popen.call_args.kwargs["start_new_session"] is True
+
+
+def test_the_release_publishes_openbsd_where_the_agent_looks():
+    workflow = (
+        Path(__file__).resolve().parents[1] / ".github/workflows/build-and-release.yml"
+    ).read_text(encoding="utf-8")
+    # The package is built with REVISION = 0, so it declares <v>p0 (the
+    # recipe the release job and lab hardware share, 28.25) ...
+    recipe = (
+        Path(__file__).resolve().parents[1] / "installer/bsd-lab/openbsd-package.sh"
+    ).read_text(encoding="utf-8")
+    assert 'sed -i "s/^REVISION.*=.*/REVISION = 0/" Makefile' in recipe
+    assert "sh installer/bsd-lab/openbsd-package.sh" in workflow
+    assert up.OPENBSD_NAME == "sysmanage-agent-{v}p0.tgz"
+    # ... and is published per release under that name, next to its checksum.
+    assert 'DIR="repo/agent/openbsd/packages/$VERSION/$REL$ARCH"' in workflow
+    assert 'cp "$PKG" "$DIR/$NAME.tgz"' in workflow
+    assert 'sha256sum "$NAME.tgz" > "$NAME.tgz.sha256"' in workflow
+    assert '"$NAME" != "sysmanage-agent-${VERSION}p0"' in workflow

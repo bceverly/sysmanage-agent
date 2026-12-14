@@ -23,6 +23,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/yum *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rpm -i *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rpm -U *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rpm -e *
+# Release upgrade on RHEL / Rocky / Alma / Oracle (os_release_upgrade):
+# leapp upgrade [--target <version>].
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/leapp *
 
 # Firmware updates via fwupd (apply_fwupd_updates).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/fwupdmgr update *
@@ -33,6 +36,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/snap refresh *
 # ``snap remove <name> --revision=<rev>``, never the revision in use.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/snap remove *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/flatpak update -y *
+# uninstall_packages with flatpak.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/flatpak uninstall -y *
 
 # Repository Management
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dnf config-manager *
@@ -40,30 +45,38 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/yum-config-manager *
 # sudo 1.9.x rejects wildcards inside command arguments (only
 # end-of-argument wildcards are accepted, and not inside path
 # components).  Bare commands; the agent's own code constrains paths.
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/sed, /usr/bin/sed
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/rm, /usr/bin/rm
-
-# Generic file deployment via ``sudo install`` (used by repository
-# mirror apply, agent config push, and any deploy_files step).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/install
+# NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
+# snap install rule (server ROADMAP 28.24): with any arguments each was a way
+# to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
+# of a program root runs, useradd -o -u 0, snap install --dangerous).  The
+# server's plans run them as steps of their own, which the root helper runs
+# only as the signed plan holds them (agent-helper-plan, plan_step), and
+# writes a plan's files from the signed content (plan_file).  The agent's own
+# uses are narrow helper ops that build their argv from checked fields:
+# agent-helper-ops (a store snap or acknowledged .snap file, an account from
+# the server's signed create_host_user, repository files the signed command
+# names, the APT codename, NetBSD rc.d, fips=1, ufw / LXD forwarding, its swap
+# line) and agent-helper-backup (restate's files, backup keys, the proxy key
+# and drop-in, a storage repository's peek, sweep, owner and protection).
+# NO rm rule (server ROADMAP 28.24): a bare ``rm`` let this account delete
+# any file as root.  What the agent removes as root -- the files it installs
+# (by directory and name pattern), a repository list file or a plan's rm that
+# the server's signed command names, its swap -- goes through the root
+# helper (sysmanage-agent-helper request, installer/common/agent-helper-files).
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
-# rsync is the snapshot + restore workhorse -- without it,
-# ``snapshot`` plans fail at the live-tree -> .snapshots/<id>/ copy
-# with sudo's "user not allowed to run" error.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/createrepo_c, /usr/sbin/createrepo
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/reposync
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/trickle
-# Memory containment for mirror syncs (repository_mirroring_engine).
-# reposync / createrepo can parse the full upstream index into RAM and
-# OOM a small mirror host, taking the sysmanage-agent down with it.
-# The engine wraps the sync in a transient systemd scope
-# (``systemd-run --scope -p MemoryMax=…``) so a runaway sync is
-# contained to a cgroup OOM instead of a machine-wide one.  Bare-binary
-# grant; the engine decides the argv and skips the wrap at run time
-# when this grant is absent, so older hosts simply run uncapped.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemd-run, /bin/systemd-run
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rsync
+# No trickle (2026-12-14): it runs whatever command it is handed, so
+# ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
+# trickle as the agent, around the command it caps.
+# NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
+# any arguments each was a way to become root (systemd-run runs anything,
+# rsync -e / --rsync-path run a program, curl -o and mv overwrite any file).
+# The server's plans that run them as root (mirror syncs and snapshots,
+# content views, air-gap ingest and collection, downloads) hand each such
+# step to the root helper, which runs it only as the server's signed plan
+# holds it (installer/common/agent-helper-plan, op plan_step).
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
@@ -73,27 +86,17 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xorriso
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum
 # Optical-disc burn (build_iso_plan with a burn_device set): ``sudo
 # growisofs`` writes the ISO, ``sudo eject`` ejects the disc.  The
-# CVE/compliance snapshot fetch uses ``sudo curl``.  Bare-binary grants.
+# Bare-binary grants.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/growisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/eject
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/curl
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mkdir, /bin/mkdir
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/find
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chmod, /bin/chmod
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chown, /bin/chown
 
 # Air-gap repository ingestion (Pro+ airgap_repository_engine).  The
 # repository ingestion orchestrator loop-mounts the transferred ISO
 # read-only, rsyncs the verified payload into the local mirror tree,
-# then unmounts.  Bare-binary grants, same philosophy as rsync above.
+# then unmounts.  Bare-binary grants; the rsync is a signed plan step.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mount, /bin/mount
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/umount, /bin/umount
-# Backup storage mounts on systemd hosts: the agent's unit has a private
-# mount namespace (PrivateTmp/ProtectHome), so a plain mount(8) is invisible
-# to restate's job unit and the capture lands on the local disk.  systemd-mount
-# asks PID 1 to mount in the host's namespace instead.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemd-mount, /bin/systemd-mount
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemd-umount, /bin/systemd-umount
 
 # Systemd Service Management
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl start *, /bin/systemctl start *
@@ -144,8 +147,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust
 # the flow end-to-end against a live agent on 2026-08-25.
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
-#            cannot write, execute or modify anything.  ``find`` is already
-#            granted and discloses strictly more.
+#            cannot write, execute or modify anything.
 #   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
 #            atomic flip that repoints an environment at a version.
 #   nginx -- validating the generated serving config before reload.
@@ -153,7 +155,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
 # enforce; the apt index generation was rewritten to run unprivileged and be
-# placed with ``install`` instead.
+# placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ln, /bin/ln
@@ -458,7 +460,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_COMPLIANCE_READ
 
 # Backups with restate (server ROADMAP Phase 24).  The agent starts the fixed
 # restate-job@<policy>.<action> unit restate ships; the job file it runs was
-# validated by the agent and installed root-owned with ``install`` above.
+# validated by the agent and written root-owned by the root helper
+# (agent-helper-backup, file_put).
 # ``--no-block`` comes before ``start``, so the ``start *`` rule does not
 # cover it (and sudo refuses a partial wildcard like ``restate-job@*``; this
 # grants nothing ``start *`` does not).  The seal rule lets a NAS's agent
@@ -471,9 +474,10 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs snapshot *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume snapshot -r *, /usr/sbin/btrfs subvolume snapshot -r *, /sbin/btrfs subvolume snapshot -r *
 # "Prepare storage for this host" (started by an administrator from the
 # Backups page): the repository becomes its own ZFS dataset or btrfs
-# subvolume, exported to that one host only through an /etc/exports.d file
-# (installed with ``install``, then ``exportfs -ra``).  The agent builds every
-# argument from the policy it validated; ownership uses chown/chmod above.
+# subvolume.  Hosts reach it through restate-proxy alone: nothing is exported
+# over NFS.  The agent builds every argument from the policy it validated;
+# ownership and protection are the root helper's storage_init_owner and
+# storage_protect (inside the server's signed prepare).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs create *
 # restate-proxy (server ROADMAP 25.5): a storage host's prepare makes the
 # repository of a host that backs up through the proxy, which restate cannot
@@ -483,36 +487,42 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs create *
 # missing directory, and refuses anything else.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate init *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate init *
-# ZFS's create and mount run in the host's mount namespace (PID 1's): the
-# agent's unit (PrivateTmp/ProtectHome) has its own, and a dataset mounted
-# there alone left NFS exporting the empty directory beneath it.
+# Backups of hosts that are gone (server ROADMAP 28.24): listing a storage
+# path's repositories (restate repos), removing one (restate destroy, its ZFS
+# dataset or emptied btrfs subvolume), its restate-proxy grant and the proxy
+# reload all go through the root helper (sysmanage-agent-helper request, ops
+# repo_*), which builds each argv itself from the server's signed command.
+# There is deliberately NO restate repos / destroy rule here: sudo's trailing
+# ``*`` matches spaces and restate's getopt permutes, so such a rule let this
+# account add --even-protected or --result FILE (written as root).
+# ZFS's create runs in the host's mount namespace (PID 1's): the agent's
+# unit (PrivateTmp/ProtectHome) has its own, and a dataset mounted there
+# alone is not where restate-proxy, in the host's namespace, looks.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs create *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs mount *
 # A moved host's old repository, removed once its keep date passes (server
-# ROADMAP 27.3): its own dataset is destroyed where it is mounted, in the
-# host's mount namespace.  The agent removes only a repository it served
-# itself for that policy; ``rm`` and ``chattr -a`` (append-only and
-# immutable flags, ``chattr -a -i -R``) are granted above and below.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs destroy -r *
+# ROADMAP 27.3): NO zfs destroy rule (28.24).  ``zfs destroy -r *`` (here
+# and through nsenter) let this account destroy any dataset with all its
+# snapshots.  The root helper removes it (op storage_retire, in the host's
+# mount namespace), only inside the server's signed retire naming it and only
+# a directory holding restate's marker: its own dataset, its own subvolume or
+# the directory.
 # Equip for backup: the install steps run in the host's mount namespace
 # (the agent's unit has its own, with /root read-only: add-apt-repository
 # failed writing /root/.launchpadlib).  The same commands as above, through
 # nsenter.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- dnf *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume create *, /usr/sbin/btrfs subvolume create *, /sbin/btrfs subvolume create *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/exportfs -ra
 # Then the repository directory is made append-only for the hosts with the
-# append-only flag (chattr +a), never the sticky bit: a Linux NFS client
-# with fs.protected_regular=2 refuses files it made in a sticky directory.
-# chattr -a first, as a flagged directory refuses chown/chmod.
+# append-only flag (chattr +a), never the sticky bit.
+# chattr -a first, as a flagged directory refuses a change of owner or mode.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chattr +a *, /bin/chattr +a *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chattr -a *, /bin/chattr -a *
 # Seal retention: after each seal the storage host removes its own seals
-# older than the target's "keep seals for" days, never the newest -- only
-# ``<dataset>@sysmanage-<run id>`` snapshots it listed itself (ZFS, recursive:
-# every host's child dataset was sealed too) or btrfs seals it recorded making.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs destroy -r *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume delete *, /usr/sbin/btrfs subvolume delete *, /sbin/btrfs subvolume delete *
+# older than the target's "keep seals for" days, never the newest.  NO zfs
+# destroy or btrfs subvolume delete rule (28.24): those let this account
+# destroy any dataset or subvolume.  The root helper removes a seal (op
+# seal_remove) only inside the server's signed seal, only a
+# ``sysmanage-<run id>`` seal, never the newest.
 # The off-site cloud copy (server ROADMAP 27.3): the storage host sends each
 # dataset under its storage path to S3 itself.  ``zfs send`` of one snapshot
 # (``-i`` for an incremental), the copy's own ``@sysmanage-offsite-<time>``
@@ -520,11 +530,11 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume delete *, /usr/sbin
 # restore's ``zfs receive -u`` into a NEW dataset (which it refuses to
 # replace).  Trailing wildcards, as sudo-rs has no regular expressions and
 # refuses a wildcard inside an argument (``*@sysmanage-offsite-*`` made the
-# whole file invalid); ``destroy *`` grants nothing ``destroy -r *`` above
-# does not.  The agent builds every argument from names it checked
-# (offsite_cloud/datasets.py).
+# whole file invalid).  The agent builds every argument from names it checked
+# (offsite_cloud/datasets.py).  The old snapshots go through the root helper
+# (op offsite_prune: one ``@sysmanage-offsite-<time>`` snapshot, never one of
+# the two newest): ``zfs destroy *`` let this account destroy any dataset.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs send *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs destroy *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs receive -u *
 
 # The antivirus memory floor (ClamAV): SysManage's own swap file, 1 to 8 GB,
@@ -542,6 +552,33 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/dd bs=1048576 count=1024 if=/dev/zero o
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/mkswap /sysmanage.swap, /usr/sbin/mkswap /var/sysmanage.swap, /usr/sbin/mkswap /home/sysmanage.swap, /usr/sbin/mkswap /usr/sysmanage.swap, /sbin/mkswap /sysmanage.swap, /sbin/mkswap /var/sysmanage.swap, /sbin/mkswap /home/sysmanage.swap, /sbin/mkswap /usr/sysmanage.swap
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapon /sysmanage.swap, /usr/sbin/swapon /var/sysmanage.swap, /usr/sbin/swapon /home/sysmanage.swap, /usr/sbin/swapon /usr/sysmanage.swap, /sbin/swapon /sysmanage.swap, /sbin/swapon /var/sysmanage.swap, /sbin/swapon /home/sysmanage.swap, /sbin/swapon /usr/sysmanage.swap
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapoff /sysmanage.swap, /usr/sbin/swapoff /var/sysmanage.swap, /usr/sbin/swapoff /home/sysmanage.swap, /usr/sbin/swapoff /usr/sysmanage.swap, /sbin/swapoff /sysmanage.swap, /sbin/swapoff /var/sysmanage.swap, /sbin/swapoff /home/sysmanage.swap, /sbin/swapoff /usr/sysmanage.swap
+
+# The antivirus memory floor on btrfs (G-21): SysManage's swap file in a
+# subvolume of its own (<mount>/sysmanage-swap, created by the btrfs
+# subvolume rule above, deleted by the root helper's swap_remove), made by ``btrfs filesystem mkswapfile`` at
+# exactly 1 to 8 GB, then turned on and off.  Each size and path is spelled
+# out, as for dd: sudo-rs allows no wildcard inside an argument.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs filesystem mkswapfile --size 1g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 2g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 3g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 4g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 5g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 6g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 7g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 8g /sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs filesystem mkswapfile --size 1g /var/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 2g /var/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 3g /var/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 4g /var/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 5g /var/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 6g /var/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 7g /var/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 8g /var/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs filesystem mkswapfile --size 1g /home/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 2g /home/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 3g /home/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 4g /home/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 5g /home/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 6g /home/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 7g /home/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 8g /home/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs filesystem mkswapfile --size 1g /usr/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 2g /usr/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 3g /usr/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 4g /usr/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 5g /usr/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 6g /usr/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 7g /usr/sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 8g /usr/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs filesystem mkswapfile --size 1g /sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 2g /sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 3g /sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 4g /sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 5g /sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 6g /sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 7g /sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 8g /sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs filesystem mkswapfile --size 1g /var/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 2g /var/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 3g /var/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 4g /var/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 5g /var/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 6g /var/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 7g /var/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 8g /var/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs filesystem mkswapfile --size 1g /home/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 2g /home/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 3g /home/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 4g /home/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 5g /home/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 6g /home/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 7g /home/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 8g /home/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs filesystem mkswapfile --size 1g /usr/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 2g /usr/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 3g /usr/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 4g /usr/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 5g /usr/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 6g /usr/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 7g /usr/sysmanage-swap/sysmanage.swap, /usr/sbin/btrfs filesystem mkswapfile --size 8g /usr/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/btrfs filesystem mkswapfile --size 1g /sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 2g /sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 3g /sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 4g /sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 5g /sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 6g /sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 7g /sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 8g /sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/btrfs filesystem mkswapfile --size 1g /var/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 2g /var/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 3g /var/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 4g /var/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 5g /var/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 6g /var/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 7g /var/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 8g /var/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/btrfs filesystem mkswapfile --size 1g /home/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 2g /home/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 3g /home/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 4g /home/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 5g /home/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 6g /home/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 7g /home/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 8g /home/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/btrfs filesystem mkswapfile --size 1g /usr/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 2g /usr/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 3g /usr/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 4g /usr/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 5g /usr/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 6g /usr/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 7g /usr/sysmanage-swap/sysmanage.swap, /sbin/btrfs filesystem mkswapfile --size 8g /usr/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapon /sysmanage-swap/sysmanage.swap, /usr/sbin/swapon /var/sysmanage-swap/sysmanage.swap, /usr/sbin/swapon /home/sysmanage-swap/sysmanage.swap, /usr/sbin/swapon /usr/sysmanage-swap/sysmanage.swap, /sbin/swapon /sysmanage-swap/sysmanage.swap, /sbin/swapon /var/sysmanage-swap/sysmanage.swap, /sbin/swapon /home/sysmanage-swap/sysmanage.swap, /sbin/swapon /usr/sysmanage-swap/sysmanage.swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapoff /sysmanage-swap/sysmanage.swap, /usr/sbin/swapoff /var/sysmanage-swap/sysmanage.swap, /usr/sbin/swapoff /home/sysmanage-swap/sysmanage.swap, /usr/sbin/swapoff /usr/sysmanage-swap/sysmanage.swap, /sbin/swapoff /sysmanage-swap/sysmanage.swap, /sbin/swapoff /var/sysmanage-swap/sysmanage.swap, /sbin/swapoff /home/sysmanage-swap/sysmanage.swap, /sbin/swapoff /usr/sysmanage-swap/sysmanage.swap
+# ... and on a ZFS root (G-21): a swap volume <pool>/sysmanage-swap, made
+# by the ``zfs create *`` rule above and removed by the root helper's
+# swap_remove; its
+# device is named exactly, so the pool must be rpool or zroot.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/mkswap -f /dev/zvol/rpool/sysmanage-swap, /usr/sbin/mkswap -f /dev/zvol/zroot/sysmanage-swap, /sbin/mkswap -f /dev/zvol/rpool/sysmanage-swap, /sbin/mkswap -f /dev/zvol/zroot/sysmanage-swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapon /dev/zvol/rpool/sysmanage-swap, /usr/sbin/swapon /dev/zvol/zroot/sysmanage-swap, /sbin/swapon /dev/zvol/rpool/sysmanage-swap, /sbin/swapon /dev/zvol/zroot/sysmanage-swap
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapoff /dev/zvol/rpool/sysmanage-swap, /usr/sbin/swapoff /dev/zvol/zroot/sysmanage-swap, /sbin/swapoff /dev/zvol/rpool/sysmanage-swap, /sbin/swapoff /dev/zvol/zroot/sysmanage-swap
 
 # Malware scans' rootkit leg (2026-11-25): chkrootkit and rkhunter read what
 # only root can.  These exact arguments only -- nothing that updates their
@@ -586,7 +623,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/virt-install, /usr/bin/virsh, /usr/
 # every argument (a drill id, PORT=address groups, IPv4 and IPv6, no
 # loopback, link-local or multicast) and builds the rules itself -- nft is never granted directly.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-drill-firewall apply *, /usr/sbin/sysmanage-drill-firewall add *, /usr/sbin/sysmanage-drill-firewall remove *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mv, /bin/mv
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/genisoimage, /usr/bin/mkisofs, /usr/bin/xorrisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xz, /bin/xz, /usr/bin/gunzip, /bin/gunzip, /usr/bin/bunzip2, /bin/bunzip2
 Cmnd_Alias SYSMANAGE_KVM_MODULES = /usr/sbin/modprobe kvm_intel nested\=1, \
@@ -601,3 +637,67 @@ Cmnd_Alias SYSMANAGE_KVM_MODULES = /usr/sbin/modprobe kvm_intel nested\=1, \
     /sbin/modprobe -r kvm
 sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_KVM_MODULES
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG libvirt sysmanage-agent, /usr/sbin/usermod -aG kvm sysmanage-agent
+
+# ROADMAP 28.16: the handlers that had no rule.  core/sudo_allowlist.py lists
+# every path this file grants and tests/test_sudoers_allowlist.py holds the two
+# together, so a new privileged call needs a line there and a rule here.
+# change_hostname: the name is validated by the agent before it gets here.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/hostnamectl set-hostname *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/hostname *, /bin/hostname *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/hostname
+# Host user and group accounts (create/delete_host_user, create/delete_host_group).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/userdel *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/groupadd *, /usr/sbin/groupdel *
+# kill_process for a process that is not the agent's own: SIGTERM or SIGKILL.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/kill -s TERM *, /usr/bin/kill -s KILL *
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill -s TERM *, /bin/kill -s KILL *
+# resync_clock: step the clock through the host's own time service
+# (restarting systemd-timesyncd or ntpd is granted above as systemctl restart).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chronyc makestep
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/chronyd -q *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sntp -sS *
+# Firewall status: these read-only listings only (both need CAP_NET_ADMIN, so
+# a host filtering with raw iptables or nftables read as "no firewall").
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/iptables -L -n, /usr/sbin/iptables -L INPUT -n --line-numbers
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ip6tables -L INPUT -n --line-numbers
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/nft list ruleset
+# LXD bridge setup (initialize_lxd): IPv4 forwarding on, nothing else.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysctl -w net.ipv4.ip_forward\=1
+
+# ufw status (the firewall collector reads it through sudo; ufw refuses
+# anyone but root).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ufw status *
+
+# FIPS mode (fips_enable / fips_disable) on EL9 and AL2023; EL10 removed the
+# tool, so there the command fails with its own "not found".
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/fips-mode-setup --enable, /usr/bin/fips-mode-setup --disable
+# Fedora 42 and later dropped fips-mode-setup (G-19); its documented
+# replacement: the FIPS crypto policy and fips=1 on every kernel (plus
+# boot=UUID=<uuid> of a separate /boot, the trailing argument), and back.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-crypto-policies --set FIPS, /usr/bin/update-crypto-policies --set DEFAULT
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/grubby --update-kernel=ALL --args=fips=1, /usr/sbin/grubby --update-kernel=ALL --args=fips=1 *, /usr/sbin/grubby --update-kernel=ALL --remove-args=fips=1
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/grubby --update-kernel=ALL --args=fips=1, /usr/bin/grubby --update-kernel=ALL --args=fips=1 *, /usr/bin/grubby --update-kernel=ALL --remove-args=fips=1
+# enable_package_manager for Flatpak: add the Flathub remote, exactly this one.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/flatpak remote-add --if-not-exists flathub https\://flathub.org/repo/flathub.flatpakrepo
+# install_package with "snap" (the agent installs a snap by name).
+# A content view's snaps on a consuming host (Pro+ snap_proxy_engine
+# build_snap_repoint_plan): their signed assertions, acknowledged so the
+# blobs verify offline.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/snap ack *
+# LXD init (Pro+ container_engine build_lxd_init_plan): the plan's shell runs
+# as the agent and each of these exactly, at its /snap/bin path (RHEL's sudo
+# secure_path has no /snap/bin) -- never a shell, nor a bare lxc (lxc exec
+# into a privileged container would be root).
+sysmanage-agent ALL=(ALL) NOPASSWD: /snap/bin/lxd init --auto
+sysmanage-agent ALL=(ALL) NOPASSWD: /snap/bin/lxc list
+sysmanage-agent ALL=(ALL) NOPASSWD: /snap/bin/lxc profile set default security.nesting true, /snap/bin/lxc profile set default boot.autostart true
+sysmanage-agent ALL=(ALL) NOPASSWD: /snap/bin/lxc network set lxdbr0 ipv4.nat true
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG lxd sysmanage-agent
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysctl -w net.ipv6.conf.all.forwarding\=1
+
+# The narrow root helper (installer/common/agent-helper): configuration
+# profiles, a named user's OpenPGP keyring, quarantine of another user's file.
+# One fixed word; the request comes on standard input and the helper checks
+# it against its own root-owned rules file before acting.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-agent-helper request

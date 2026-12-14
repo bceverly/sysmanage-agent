@@ -18,7 +18,7 @@ POSIX runs ``ansible-playbook``; Windows runs ``dsc.exe``.  Both are
 subprocessed with an argv list and both hand back the same dict, so the server
 and the UI never branch on platform.
 
-OBSERVED BEHAVIOUR, NOT ASSUMED (both validated against real binaries,
+OBSERVED BEHAVIOR, NOT ASSUMED (both validated against real binaries,
 ansible-core 2.21.3 and dsc 3.2.3, 2026-08-26):
 
 * ``dsc`` writes its structured logs to STDERR with ANSI color codes, and its
@@ -45,7 +45,9 @@ import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
+from src.sysmanage_agent.communication import command_guard
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
+from src.sysmanage_agent.core import root_helper
 from src.sysmanage_agent.operations import config_mgmt_locator as locator
 from src.sysmanage_agent.operations import config_mgmt_readers as readers
 from src.sysmanage_agent.operations import config_mgmt_results as results
@@ -60,6 +62,8 @@ REASON_NO_EXECUTOR = "executor_missing"
 REASON_BAD_SPEC = "spec_invalid"
 REASON_EMPTY_PROFILE = "profile_empty"
 REASON_TIMEOUT = "timeout"
+# The root helper refused the profile (its code is in ``helper_code``).
+REASON_HELPER_REFUSED = "helper_refused"
 
 
 def _callback_plugin_dir() -> str:
@@ -162,6 +166,12 @@ class ConfigMgmtOperations:
         if spec:
             return {**await self._apply_with_spec(spec, timeout), **echo}
 
+        if platform.system() != "Windows" and root_helper.available():
+            return {
+                **await self._apply_with_helper(profile, check_mode, timeout),
+                **echo,
+            }
+
         executor = locator.find_executor()
         if not executor:
             self.logger.warning(
@@ -176,6 +186,47 @@ class ConfigMgmtOperations:
                 executor, profile, check_mode, timeout
             )
         return {**outcome, **echo}
+
+    async def _apply_with_helper(
+        self, profile: Dict[str, Any], check_mode: bool, timeout: int
+    ) -> Dict[str, Any]:
+        """An unprivileged agent (sudo mode): ansible-playbook runs as root
+        through the root helper, which takes the playbook from the server's
+        signed message (or a root-owned playbook directory) -- never from the
+        agent alone."""
+        if profile.get("playbook_path"):
+            payload = {
+                "op": "playbook",
+                "path": profile.get("playbook_path"),
+                "check_mode": check_mode,
+            }
+        else:
+            payload = {
+                "op": "playbook",
+                "envelope": root_helper.current_message(),
+                "announcement": command_guard.signed_document(self.agent),
+            }
+        answer = await root_helper.request(payload, timeout=timeout + 60)
+        if not answer.get("ok"):
+            self.logger.warning(
+                _("The root helper refused the configuration profile: %s"),
+                answer.get("detail") or answer.get("code"),
+            )
+            return self._failure(
+                REASON_HELPER_REFUSED,
+                helper_code=answer.get("code"),
+                detail=answer.get("detail"),
+                executor=locator.POSIX_EXECUTOR,
+                check_mode=check_mode,
+            )
+        code = int(answer.get("exit_code") or 0)
+        parsed = results.parse_stream(str(answer.get("stdout") or ""), code)
+        parsed["executor"] = locator.POSIX_EXECUTOR
+        parsed["check_mode"] = check_mode
+        parsed["privileged"] = True
+        if not parsed["success"]:
+            parsed["stderr"] = str(answer.get("stderr") or "")[-4000:]
+        return parsed
 
     @staticmethod
     def _failure(reason: str, **extra) -> Dict[str, Any]:

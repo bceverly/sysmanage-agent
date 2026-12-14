@@ -30,11 +30,31 @@ from tests.test_backup_key_files import (  # noqa: F401  # pylint: disable=unuse
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Unix-only feature")
 
+# keyed_ops' restate, reaching the repository through restate-proxy (the only
+# way since 28.10).
+PROXY_KEYED = dict(
+    KEYED,
+    remote_repository=True,
+    remote_capture=True,
+    job_keys=sorted(set(KEYED["job_keys"]) | {
+        "repository_token_file", "repository_ca_file", "repository_pin_sha256"
+    }),
+)  # fmt: skip
+
+
+@pytest.fixture
+def proxy_keyed(keyed_ops, monkeypatch):
+    monkeypatch.setattr(
+        BackupOperations, "_features", staticmethod(lambda: PROXY_KEYED)
+    )
+    return keyed_ops
+
+
 KW = {"repository": "/mnt/backups/t14-1", "state_dir": "/var/lib/sysmanage-agent",
       "group": "sysmanage-agent"}  # fmt: skip
 CAN_DIFF = dict(
-    KEYED,
-    job_keys=KEYED["job_keys"] + ["from", "to", "packages"],
+    PROXY_KEYED,
+    job_keys=PROXY_KEYED["job_keys"] + ["from", "to", "packages"],
     job_commands=KEYED["job_commands"] + ["diff"],
 )
 
@@ -96,8 +116,8 @@ def test_a_plain_restore_has_no_packages_key():
 
 
 @pytest.mark.asyncio
-async def test_an_encrypted_diff_gets_every_key_for_that_run(keyed_ops, monkeypatch):
-    ops = keyed_ops
+async def test_an_encrypted_diff_gets_every_key_for_that_run(proxy_keyed, monkeypatch):
+    ops = proxy_keyed
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: CAN_DIFF))
     await ops.backup_configure(_host_policy())
     answer = await ops.backup_run(
@@ -113,8 +133,8 @@ async def test_an_encrypted_diff_gets_every_key_for_that_run(keyed_ops, monkeypa
 
 
 @pytest.mark.asyncio
-async def test_a_restate_without_a_diff_job_is_refused_clearly(keyed_ops):
-    ops = keyed_ops  # KEYED lists no "diff" job command
+async def test_a_restate_without_a_diff_job_is_refused_clearly(proxy_keyed):
+    ops = proxy_keyed  # KEYED lists no "diff" job command
     await ops.backup_configure(_host_policy())
     answer = await ops.backup_run({"run_id": RID, "policy_id": PID, "action": "diff"})
     assert answer["reason"] == "tool_outdated"

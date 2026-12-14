@@ -1,0 +1,13 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Supply-chain analysis tools (ROADMAP 28.28), installed into their OWN venv
+# (.venv-supplychain) by scripts/supply_chain_tools.py -- never into the
+# application venv, for the reason semgrep has its own (a scanner must not
+# pin the application's dependencies).  Exact pins: move them on purpose.
+# The same file is in all four repositories (sync_supply_chain_tooling.py).
+zizmor==1.33.1
+deptry==0.25.1
+vulture==2.16
+mypy==2.4.1

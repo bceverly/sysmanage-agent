@@ -22,6 +22,7 @@ from src.sysmanage_agent.operations.backup_operations import BackupOperations
 from tests.backup_ops_support import (  # noqa: F401  # pylint: disable=unused-import
     FEATURES,
     PID,
+    PROXY_FEATURES,
     RID,
     STORAGE_TARGET,
     _host_policy,
@@ -36,14 +37,20 @@ PUBLIC = (
     "-----BEGIN PGP PUBLIC KEY BLOCK-----\nsigner\n-----END PGP PUBLIC KEY BLOCK-----\n"
 )
 SIGNING = dict(
-    FEATURES,
-    job_keys=FEATURES["job_keys"] + ["sign_with", "trusted_key", "keep_yearly"],
+    PROXY_FEATURES,
+    job_keys=PROXY_FEATURES["job_keys"] + ["sign_with", "trusted_key", "keep_yearly"],
     job_commands=["capture", "sign", "restore", "check"],
 )
 
 
+TID = "9a000000-0000-4000-8000-0000000000d1"
+
+
 def _storage_policy():
-    return {"policy_id": PID, "role": "storage", "target": STORAGE_TARGET,
+    # A restate-proxy target: the only kind a storage host takes (28.10).
+    proxy = {"target_id": TID, "enabled": True, "grants": [], "clients": []}
+    return {"policy_id": PID, "role": "storage",
+            "target": {**STORAGE_TARGET, "proxy": proxy},
             "jobs": {"prune": {"keep_last": 3}, "seal": {"mode": "none"}}}  # fmt: skip
 
 

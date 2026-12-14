@@ -19,7 +19,7 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 %global __os_install_post /usr/lib/rpm/brp-compress %{nil}
 
 # Disable automatic Python dependency generation
-# We manually specify python311 in Requires
+# We manually specify the SUSE / EL8 python in Requires (below)
 %global __requires_exclude ^python\\(abi\\)
 # The bundled Python and the venv are private to the agent: they must not
 # provide libraries to the rest of the system, and their own libraries
@@ -29,11 +29,19 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 %global __requires_exclude_from ^/opt/sysmanage-agent/(python|\\.venv)/.*$
 
 # Handle different Python package names across distributions
-# openSUSE uses python311-* packages
-# Fedora, RHEL, CentOS, Amazon Linux use python3-* packages
+# SLE 15 SP7 and Tumbleweed use python311-* packages; Leap 16 and SLES 16
+# ship Python 3.13 only (python311 is unresolvable there); EL8 has
+# python3.11; Fedora, RHEL 9+, CentOS, Amazon Linux use python3-* packages
+%if 0%{?suse_version} >= 1600 && 0%{?suse_version} < 1699
+%global suse_python python313
+%global legacy_python_bin python3.13
+%else
+%global suse_python python311
+%global legacy_python_bin python3.11
+%endif
 %if 0%{?suse_version}
-BuildRequires:  python311-devel
-BuildRequires:  python311-pip
+BuildRequires:  %{suse_python}-devel
+BuildRequires:  %{suse_python}-pip
 %else
 %if 0%{?el8}
 BuildRequires:  python3.11-devel
@@ -45,7 +53,15 @@ BuildRequires:  python3-pip
 %endif
 
 BuildRequires:  python3-setuptools
+%if 0%{?openeuler_version}
+# openEuler 24.03 (OBS repository openEuler_24.03) has no
+# systemd-rpm-macros package: systemd itself ships macros.systemd there.
+# Checked against the 24.03 LTS "everything" repository on 2026-12-14,
+# after OBS reported "nothing provides systemd-rpm-macros".
+BuildRequires:  systemd
+%else
 BuildRequires:  systemd-rpm-macros
+%endif
 # Owner of /etc/sudoers.d in the build root, so OBS's filelist check sees
 # the directory our sudoers drop-in lands in as owned.
 BuildRequires:  sudo
@@ -60,8 +76,8 @@ BuildRequires:  fdupes
 # the .rpm with rpm -i and no repository, where a hard Requires on pip
 # refuses it, as the .deb's did on the air-gap lab server (2026-11-25).
 %if 0%{?suse_version}
-Requires:       python311
-Recommends:     python311-pip
+Requires:       %{suse_python}
+Recommends:     %{suse_python}-pip
 %else
 %if 0%{?el8}
 Requires:       python3.11
@@ -84,7 +100,12 @@ Requires(postun): systemd
 # by default, so every managed host got the virtualization toolchain.  Only
 # hosts that run VMs need these; install them there.
 Suggests:       genisoimage
+%if 0%{?openeuler_version}
+# openEuler packages qemu-img on its own; it has no qemu-tools.
+Suggests:       qemu-img
+%else
 Suggests:       qemu-tools
+%endif
 Suggests:       virt-install
 Suggests:       libvirt-client
 
@@ -130,11 +151,12 @@ cp -r vendor %{buildroot}/opt/sysmanage-agent/
 rm -rf %{buildroot}/opt/sysmanage-agent/vendor/python
 
 # Create virtualenv and install Python dependencies from vendor directory
-# Use python3.11 for openSUSE and EL8, python3 for Fedora/RHEL 9+/Amazon Linux
+# python3.11 or python3.13 for SUSE (legacy_python_bin above) and python3.11
+# for EL8, python3 for Fedora/RHEL 9+/Amazon Linux.
 # The system Python when it can do post-quantum key exchange, else the
 # pinned one with OpenSSL 3.5 (installer/python/venv-python.sh; 28.18).
 %if 0%{?suse_version} || 0%{?el8}
-VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent python3.11)
+VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent %{legacy_python_bin})
 %else
 VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent python3)
 %endif
@@ -192,6 +214,15 @@ install -m 440 -D installer/opensuse/sysmanage-agent.sudoers %{buildroot}/etc/su
 # The read-only malware scan helper: root's alone, outside /opt/sysmanage-agent
 install -m 755 -D installer/common/malware-scan %{buildroot}/usr/sbin/sysmanage-malware-scan
 install -m 755 -D installer/common/drill-firewall %{buildroot}/usr/sbin/sysmanage-drill-firewall
+# The narrow root helper and its root-owned rules
+install -m 755 -D installer/common/agent-helper %{buildroot}/usr/sbin/sysmanage-agent-helper
+install -m 644 -D installer/common/agent-helper-crypto %{buildroot}/usr/sbin/sysmanage-agent-helper-crypto
+install -m 644 -D installer/common/agent-helper-repos %{buildroot}/usr/sbin/sysmanage-agent-helper-repos
+install -m 644 -D installer/common/agent-helper-files %{buildroot}/usr/sbin/sysmanage-agent-helper-files
+install -m 644 -D installer/common/agent-helper-plan %{buildroot}/usr/sbin/sysmanage-agent-helper-plan
+install -m 644 -D installer/common/agent-helper-ops %{buildroot}/usr/sbin/sysmanage-agent-helper-ops
+install -m 644 -D installer/common/agent-helper-backup %{buildroot}/usr/sbin/sysmanage-agent-helper-backup
+install -m 644 -D installer/common/agent-helper.json %{buildroot}/etc/sysmanage-agent-helper.json
 
 # Install SBOM (Software Bill of Materials)
 install -d %{buildroot}/usr/share/doc/sysmanage-agent/sbom
@@ -204,8 +235,12 @@ fi
 %if 0%{?suse_version}
 %service_add_pre sysmanage-agent.service
 %else
+%if ! 0%{?openeuler_version}
 %systemd_pre sysmanage-agent.service
 %endif
+%endif
+# openEuler's macros.systemd (from systemd 255) defines no %%systemd_pre;
+# left in, the literal line would fail this scriptlet and the install.
 if ! getent group sysmanage-agent >/dev/null; then
     groupadd --system sysmanage-agent
 fi
@@ -235,7 +270,7 @@ chmod 750 /etc/sysmanage-agent
 # A rebuild uses the bundled Python when the package carries one (28.18).
 %if 0%{?suse_version} || 0%{?el8}
 AGENT_PYTHON=/opt/sysmanage-agent/python/bin/python3
-[ -x "$AGENT_PYTHON" ] || AGENT_PYTHON=python3.11
+[ -x "$AGENT_PYTHON" ] || AGENT_PYTHON=%{legacy_python_bin}
 sh /opt/sysmanage-agent/ensure-venv.sh /opt/sysmanage-agent "$AGENT_PYTHON"
 %else
 AGENT_PYTHON=/opt/sysmanage-agent/python/bin/python3
@@ -332,6 +367,14 @@ fi
 %config(noreplace) /etc/sudoers.d/sysmanage-agent
 %attr(0755,root,root) /usr/sbin/sysmanage-malware-scan
 %attr(0755,root,root) /usr/sbin/sysmanage-drill-firewall
+%attr(0755,root,root) /usr/sbin/sysmanage-agent-helper
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-crypto
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-repos
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-files
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-plan
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-ops
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-backup
+%config(noreplace) %attr(0644,root,root) /etc/sysmanage-agent-helper.json
 %dir /usr/share/doc/sysmanage-agent
 %doc /usr/share/doc/sysmanage-agent/sbom/
 

@@ -22,7 +22,8 @@ try:
 except ImportError:  # Windows
     pwd = None  # type: ignore[assignment]
 
-from src.sysmanage_agent.core import aiofiles_compat as aiofiles
+from src.sysmanage_agent.core.agent_privileges import elevate_shell
+from src.sysmanage_agent.operations import bsd_repository_changes
 from src.i18n import _
 
 HOMEBREW_PATHS = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
@@ -207,148 +208,40 @@ class BSDMacOSRepositoryOperations:
             self.logger.warning(_("Error reading %s: %s"), filepath, error)
 
     async def add_freebsd_repository(self, repo_name: str, url: str) -> Dict[str, Any]:
-        """Add a pkg repository on FreeBSD."""
+        """Add a pkg repository on FreeBSD (written as root, GAP-A14)."""
         try:
-            if not url:
-                return {
-                    "success": False,
-                    "error": _("Repository URL is required for FreeBSD pkg"),
-                }
-
-            # Create repository configuration
-            repos_dir = "/usr/local/etc/pkg/repos"
-            repo_file = f"{repos_dir}/{repo_name}.conf"
-
-            # Ensure repos directory exists
-            os.makedirs(repos_dir, exist_ok=True)
-
-            # Write repository configuration
-            config_content = f'{repo_name}: {{\n  url: "{url}",\n  enabled: yes\n}}\n'
-
-            async with aiofiles.open(repo_file, "w", encoding="utf-8") as file_handle:
-                await file_handle.write(config_content)
-
-            # Update pkg database
+            result = await bsd_repository_changes.freebsd_add(repo_name, url)
+            if not result["success"]:
+                return result
             update_result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": "sudo pkg update"}
+                {"command": elevate_shell("pkg update")}
             )
-
             self.logger.debug(
                 "pkg update command result: success=%s, exit_code=%s",
                 update_result.get("success"),
                 update_result.get("exit_code"),
             )
-
             self.logger.info("Repository %s added successfully", repo_name)
-            return {
-                "success": True,
-                "result": _("Repository added successfully"),
-                "output": f"Created {repo_file}",
-            }
+            return {**result, "output": f"Created {repo_name}.conf"}
         except Exception as error:
             self.logger.error(_("Error adding FreeBSD repository: %s"), error)
             return {"success": False, "error": str(error)}
 
     # ========== NetBSD Operations ==========
 
-    async def list_netbsd_repositories(
-        self,
-    ) -> list:  # NOSONAR - async required by caller interface
-        """List pkgsrc repositories on NetBSD."""
-        await asyncio.sleep(0)  # Yield to event loop for interface consistency
-        repositories = []
-
+    async def list_netbsd_repositories(self) -> list:
+        """pkgin repositories on NetBSD (repositories.conf, GAP-A15)."""
         try:
-            # Check for pkgsrc-wip
-            wip_path = "/usr/pkgsrc/wip"
-            if os.path.exists(wip_path):
-                repositories.append(
-                    {
-                        "name": "pkgsrc-wip",
-                        "type": "pkgsrc-wip",
-                        "url": "https://github.com/NetBSD/pkgsrc-wip",
-                        "enabled": True,
-                        "file_path": wip_path,
-                    }
-                )
-
-            # Check for custom pkgsrc directories
-            pkgsrc_base = "/usr/pkgsrc"
-            if os.path.exists(pkgsrc_base):
-                for item in os.listdir(pkgsrc_base):
-                    item_path = os.path.join(pkgsrc_base, item)
-                    if os.path.isdir(item_path) and item not in [
-                        "wip",
-                        "distfiles",
-                        "packages",
-                    ]:
-                        # Check if it looks like a custom pkgsrc overlay
-                        if os.path.exists(os.path.join(item_path, "Makefile")):
-                            repositories.append(
-                                {
-                                    "name": item,
-                                    "type": "pkgsrc custom",
-                                    "url": "",
-                                    "enabled": True,
-                                    "file_path": item_path,
-                                }
-                            )
+            return await bsd_repository_changes.netbsd_list()
         except Exception as error:
             self.logger.error(_("Error listing NetBSD repositories: %s"), error)
-
-        return repositories
+            return []
 
     async def add_netbsd_repository(self, repo_name: str, url: str) -> Dict[str, Any]:
-        """Add a pkgsrc repository on NetBSD."""
+        """Add a pkgin repository on NetBSD: a line in repositories.conf
+        (a pkgsrc source tree cloned with git is not a binary repository)."""
         try:
-            if not url:
-                return {
-                    "success": False,
-                    "error": _("Repository URL is required for NetBSD pkgsrc"),
-                }
-
-            # Clone the repository into /usr/pkgsrc
-            target_path = f"/usr/pkgsrc/{repo_name}"
-
-            if os.path.exists(target_path):
-                return {
-                    "success": False,
-                    "error": _("Repository directory already exists: %s") % target_path,
-                }
-
-            # Clone using git
-            command = f"git clone {url} {target_path}"
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
-
-            self.logger.debug(
-                "git clone command result: success=%s, exit_code=%s, stdout=%s, stderr=%s",
-                result.get("success"),
-                result.get("exit_code"),
-                result.get("result", {}).get("stdout", "")[:200],
-                result.get("result", {}).get("stderr", "")[:200],
-            )
-
-            if result["success"]:
-                self.logger.info("Repository %s cloned successfully", repo_name)
-                return {
-                    "success": True,
-                    "result": _("Repository cloned successfully"),
-                    "output": result["result"]["stdout"],
-                }
-
-            self.logger.error(
-                _("Failed to clone repository %s: %s"),
-                repo_name,
-                result["result"].get("stderr", ""),
-            )
-            return {
-                "success": False,
-                "error": _("Failed to clone repository: %s")
-                % result["result"]["stderr"],
-                "output": result["result"]["stderr"],
-            }
+            return await bsd_repository_changes.netbsd_change(repo_name, "add", url)
         except Exception as error:
             self.logger.error(_("Error adding NetBSD repository: %s"), error)
             return {"success": False, "error": str(error)}

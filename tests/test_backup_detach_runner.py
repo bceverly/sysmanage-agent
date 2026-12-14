@@ -18,7 +18,6 @@ import time
 
 import pytest
 
-from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import restate_contract as contract
@@ -225,6 +224,10 @@ async def test_a_job_starts_through_detach_and_is_watched_by_its_pidfile(
 ):
     monkeypatch.setattr(ops_module, "START_GRACE_SECONDS", -1)
     policy = _storage_policy({"mode": "zfs_snapshot", "dataset": "tank/b"})
+    # A storage target is on restate-proxy (28.10); the shared helper's is not.
+    policy["target"] = {**policy["target"], "proxy": {
+        "target_id": "9a000000-0000-4000-8000-0000000000d1", "enabled": True,
+        "grants": [], "clients": []}}  # fmt: skip
     policy["jobs"]["prune"] = {"keep_last": 7}
     assert (await alpine.backup_configure(policy))["success"]
     _touch_jobs(job_files, "prune")
@@ -244,23 +247,8 @@ async def test_a_job_starts_through_detach_and_is_watched_by_its_pidfile(
 
 
 # ---------------------------------------------------------------------------
-# mounting off Linux
+# off Linux: a host mounts nothing (restate-proxy only, 28.10)
 # ---------------------------------------------------------------------------
-
-SOURCE = {"server": "192.168.4.10", "path": "/srv/backups/restate/mac-1234"}
-
-
-def test_each_platform_mounts_nfsv4_in_its_own_words():
-    where = "/Volumes/backups/mac-1234"
-    assert host_mount.mount_argv(SOURCE, where, system="FreeBSD") == [
-        "mount", "-t", "nfs", "-o", "nfsv4,tcp,hard,nosuid",
-        "192.168.4.10:/srv/backups/restate/mac-1234", where]  # fmt: skip
-    assert host_mount.mount_argv(SOURCE, where, system="Darwin") == [
-        "mount", "-t", "nfs", "-o", "vers=4,tcp,hard,nosuid,nodev,resvport",
-        "192.168.4.10:/srv/backups/restate/mac-1234", where]  # fmt: skip
-    # Linux without systemd (Alpine): plain mount, as before.
-    assert host_mount.mount_argv(SOURCE, where, systemd=False)[:3] == [
-        "mount", "-t", "nfs4"]  # fmt: skip
 
 
 def test_the_mac_mount_table_is_read_from_mount():
@@ -273,38 +261,31 @@ def test_the_mac_mount_table_is_read_from_mount():
     mounts = {m.point: m.fstype for m in self_backup.darwin_mounts(out)}
     assert mounts == {"/": "apfs", "/Volumes/backups/mac-1234": "nfs",
                       "/System/Volumes/Data/home": "autofs"}  # fmt: skip
-    assert host_mount.mounted_nfs("/Volumes/backups/mac-1234", mounts)
 
 
 def test_a_mac_may_mount_under_volumes_and_nobody_else_may():
     target = {"mount_point": "/Volumes/backups", "repo_dir": "mac-1234"}
     point, repository = validation.check_target(
-        "host", target, mountinfo=lambda: "", managed=True, system="Darwin",
-        realpath=lambda p: p,
+        "host", target, system="Darwin", realpath=lambda p: p,
     )  # fmt: skip
     assert (point, repository) == ("/Volumes/backups", "/Volumes/backups/mac-1234")
     with pytest.raises(validation.PolicyError):
         validation.check_target(
-            "host", target, mountinfo=lambda: "", managed=True, system="Linux",
-            realpath=lambda p: p,
+            "host", target, system="Linux", realpath=lambda p: p,
         )  # fmt: skip
 
 
-def test_an_operator_mount_off_linux_is_found_in_the_platform_table():
+def test_a_hosts_mount_point_need_not_be_mounted_or_even_exist():
+    # It names the repository on the storage host; nothing is mounted here.
     target = {"mount_point": "/mnt/backups", "repo_dir": "fbsd-1"}
-    point, _repo = validation.check_target(
-        "host", target, mountinfo=lambda: "", system="FreeBSD",
-        mount_table=lambda: {"/mnt/backups/fbsd-1": "nfs"}, realpath=lambda p: p,
+    point, repository = validation.check_target(
+        "host", target, system="FreeBSD", realpath=lambda p: p,
+        isdir=lambda p: False,
     )  # fmt: skip
-    assert point == "/mnt/backups"
-    with pytest.raises(validation.PolicyError):
-        validation.check_target(
-            "host", target, mountinfo=lambda: "", system="FreeBSD",
-            mount_table=lambda: {}, realpath=lambda p: p,
-        )  # fmt: skip
+    assert (point, repository) == ("/mnt/backups", "/mnt/backups/fbsd-1")
 
 
-def test_a_macs_shares_and_automounts_are_left_out_but_not_its_storage():
+def test_a_macs_shares_and_automounts_are_left_out_and_its_old_storage_too():
     from src.sysmanage_agent.backup import (  # pylint: disable=import-outside-toplevel
         network_mounts,
     )
@@ -316,9 +297,10 @@ def test_a_macs_shares_and_automounts_are_left_out_but_not_its_storage():
         "/Volumes/Old": "afpfs",
         "/System/Volumes/Data/home": "autofs",
     }
-    found = network_mounts.scan("", repository_mount="/Volumes/backups", table=table)
+    found = network_mounts.scan("", table=table)
     assert found.excluded == [
         "/System/Volumes/Data/home",
         "/Volumes/Old",
         "/Volumes/Team",
+        "/Volumes/backups/mac-1234",
     ]

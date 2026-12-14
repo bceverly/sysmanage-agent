@@ -26,12 +26,17 @@ from src.i18n import _
 from src.sysmanage_agent.communication import sealed_rest, tls_report
 from src.sysmanage_agent.core import backoff
 from src.sysmanage_agent.collection.hardware_collection import HardwareCollector
+from src.sysmanage_agent.core.agent_privileges import privilege_mode, privilege_report
 from src.sysmanage_agent.core.agent_utils import is_running_privileged
-from src.sysmanage_agent.core.capabilities import build_capability_report
+from src.sysmanage_agent.core.capabilities import (
+    build_capability_report,
+    release_upgrade_section,
+)
 from src.sysmanage_agent.core.capability_probes import (
     build_excluded_from_env,
     detect_suppressed,
     host_properties,
+    sandbox_kind,
 )
 from src.sysmanage_agent.core.version import get_agent_version
 from src.sysmanage_agent.collection.os_info_collection import OSInfoCollector
@@ -149,10 +154,18 @@ class ClientRegistration:
             # Advertise what this HOST can deliver, not merely what was built:
             # every build ships initialize_bhyve, including on Linux.
             suppressed = detect_suppressed(
-                handlers, build_excluded=build_excluded_from_env()
+                handlers,
+                build_excluded=build_excluded_from_env(),
+                privilege=privilege_mode(),
+                sandbox=sandbox_kind(),
             )
             return build_capability_report(
-                handlers, suppressed, self.config, host_properties()
+                handlers,
+                suppressed,
+                self.config,
+                host_properties(),
+                privilege_report(),
+                release_upgrade_section(),
             )
         except Exception:  # pylint: disable=broad-except
             self.logger.warning(

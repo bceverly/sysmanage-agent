@@ -16,6 +16,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from src.sysmanage_agent.collection import compliance_evidence as ce
+from src.sysmanage_agent.core import agent_privileges as ap
 from src.sysmanage_agent.collection import compliance_evidence_parsers as parse
 from src.sysmanage_agent.collection.hardware_health_privilege import refused
 from src.sysmanage_agent.communication import send_on_change
@@ -163,7 +164,9 @@ def host(monkeypatch):
     monkeypatch.setattr(ce, "_root", lambda: fake.root)
     monkeypatch.setattr(ce, "_isdir", lambda path: path in fake.dirs)
     monkeypatch.setattr(ce, "_tool", lambda name: f"/usr/sbin/{name}")
-    monkeypatch.setattr(ce.shutil, "which", lambda name: f"/usr/bin/{name}")
+    # The privileged runner (28.16): sudo installed, root only when fake says.
+    monkeypatch.setattr(ap, "_sudo_installed", lambda: True)
+    monkeypatch.setattr(ap, "is_root", lambda: fake.root)
     return fake
 
 
@@ -248,6 +251,33 @@ def test_services_take_the_first_unit_that_exists(host):
     assert value["cron"] == {"enabled": True, "unit": "crond"}
     assert value["auditd"]["enabled"] is False
     assert "rsyslog" not in value
+
+
+def test_openrc_services_come_from_rc_update(host, monkeypatch):
+    """Alpine: no systemctl, so every service rule read "not collected"
+    (ROADMAP 28.16 C18)."""
+    monkeypatch.setattr(
+        ce, "_tool", lambda name: name if name == "systemctl" else f"/sbin/{name}"
+    )
+    host.commands[("/sbin/rc-update", "show", "-v")] = (
+        0,
+        "            crond |      default\n"
+        "             sshd |      default\n"
+        "           auditd |\n"
+        "          chronyd | boot default\n",
+    )
+    value, status = ce.services()
+    assert status == ce.RAN
+    assert value["cron"] == {"enabled": True, "unit": "crond"}
+    assert value["sshd"]["enabled"] is True
+    assert value["auditd"]["enabled"] is False
+    assert value["chrony"]["unit"] == "chronyd"
+    assert "rsyslog" not in value
+
+
+def test_no_service_manager_at_all_is_still_absent(host, monkeypatch):
+    monkeypatch.setattr(ce, "_tool", lambda name: name)
+    assert ce.services() == (None, ce.ABSENT)
 
 
 def test_pam_and_faillock_and_login_defs_and_umask(host):

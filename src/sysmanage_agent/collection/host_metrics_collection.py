@@ -52,6 +52,21 @@ def _round(value: float) -> float:
     return round(float(value), 2)
 
 
+def _used_percent(usage: Any) -> Optional[float]:
+    """Used % as the server reckons it from the disk list: (total - free) /
+    total, root's reserve counted as used.  psutil's own ``percent`` leaves
+    the reserve out of the total, so on any ext4 / FFS / UFS filesystem the
+    two disagreed by more than the server's 1% tolerance and it cleared the
+    host's fullest mount and free space every time this metric arrived (t480,
+    ROADMAP 28.16)."""
+    if usage is None:
+        return None
+    total = getattr(usage, "total", 0) or 0
+    if total <= 0:
+        return None
+    return 100.0 * (total - usage.free) / total
+
+
 class HostMetricsCollector:
     """Reads the five host metrics; one instance lives for the agent's life."""
 
@@ -94,8 +109,9 @@ class HostMetricsCollector:
                 lambda p=part.mountpoint: psutil.disk_usage(p),
                 f"disk usage of {part.mountpoint}",
             )
-            if usage is not None and (fullest is None or usage.percent > fullest):
-                fullest = usage.percent
+            percent = _used_percent(usage)
+            if percent is not None and (fullest is None or percent > fullest):
+                fullest = percent
         return fullest
 
     def collect(self) -> Dict[str, Any]:

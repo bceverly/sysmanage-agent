@@ -147,9 +147,8 @@ def build_jobs(
 
     ``seal`` is not a restate job (the agent snapshots the NAS's dataset
     itself), so it is left out here.  ``can_create``: this restate takes the
-    capture key ``create``, so a host's first capture makes its repository
-    (over NFS only the HOST can: the storage side's files must belong to the
-    export's mapped user).  ``network_rules``: the agent's network-mount
+    capture key ``create`` (a capture through restate-proxy drops it: the
+    storage host's prepare makes the repository).  ``network_rules``: the agent's network-mount
     rules file is installed, and the walks (capture, estimate) read it.
     ``scratch``: the agent's own scratch files, in the policy's rules file.
     ``include_mounts``: the network mounts an operator's keep path leads

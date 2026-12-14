@@ -46,6 +46,7 @@ import subprocess
 import socket
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
+from src.sysmanage_agent.collection import fact_bsd_sockets
 from src.sysmanage_agent.collection.fact_native_columns import NATIVE_COLUMNS
 from src.sysmanage_agent.core.fact_schema import (
     PROVIDER_NATIVE,
@@ -677,8 +678,7 @@ def _packages_for(collector, table: str) -> List[Dict[str, Any]]:
 # wrong answer of the worst kind: ``WHERE protocol = 6``, which is what a
 # published osquery pack writes for TCP, matches NOTHING, and ``protocol = 1``
 # (ICMP, in IANA terms) matches every TCP socket. The query succeeds either
-# way. Found on the first live round trip, 2026-09-21, when a FreeBSD host
-# reported sshd on port 22 with protocol 1.
+# way (a FreeBSD host reported sshd on port 22 with protocol 1, 2026-09-21).
 #
 # ``family`` needs no such map: psutil's AddressFamily values ARE the OS
 # AF_* constants, which is exactly what osquery reports.
@@ -698,8 +698,8 @@ def can_enumerate_sockets() -> bool:
     can be complete.  Linux's ``/proc/net/*`` is world-readable: there the
     unprivileged packaged agent sees every listener (only others' pids miss).
     """
-    if platform.system() == "Linux":
-        return True
+    if platform.system() == "Linux" or fact_bsd_sockets.applies():
+        return True  # an unprivileged BSD agent: sockstat through sudo (C21)
     geteuid = getattr(os, "geteuid", None)
     if geteuid is not None:
         return geteuid() == 0
@@ -711,13 +711,10 @@ def can_enumerate_sockets() -> bool:
         return False
 
 
-# ``socket.AF_UNIX`` does not exist on Windows, and referencing it there is an
-# AttributeError rather than a graceful absence. The value is 1 on every POSIX
-# platform and osquery reports family "1" for a unix socket everywhere, so the
-# fallback is the contract's own answer rather than a guess. Production never
-# reached the attribute on Windows (psutil rejects kind="unix" there and the
-# caller returns early), but a mocked test did -- and a constant that only
-# resolves on some platforms is a trap regardless of who trips it first.
+# ``socket.AF_UNIX`` does not exist on Windows (an AttributeError there).  The
+# value is 1 on every POSIX platform and osquery reports family "1" for a unix
+# socket everywhere, so the fallback is the contract's own answer.  Production
+# never reached it on Windows, but a mocked test did.
 _AF_UNIX = int(getattr(socket, "AF_UNIX", 1))
 
 
@@ -776,6 +773,8 @@ def build_listening_ports(_collector=None) -> List[Dict[str, Any]]:
     """osquery ``listening_ports`` via psutil, which the agent already uses."""
     import psutil  # noqa: PLC0415
 
+    if fact_bsd_sockets.applies():
+        return fact_bsd_sockets.listening_ports()
     out = []
     for conn in psutil.net_connections(kind="inet"):
         if conn.status != psutil.CONN_LISTEN or conn.laddr is None:

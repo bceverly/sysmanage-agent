@@ -279,8 +279,8 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # ``offsite``.
         found.append(OFFSITE_READ)
     if captures_remote(features):
-        # Captures through it too (restate 3.2.0.0): the server then has
-        # this host back up through the proxy, with no NFS mount at all.
+        # Captures through it too (restate 3.2.0.0): the only way a host
+        # backs up (28.10).
         found.append(REMOTE_CAPTURE)
     if seals_post_quantum(features):
         # restate 5.1: captures seal to an ML-KEM-1024 + X448 key, and this
@@ -386,8 +386,17 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # Clone to a VM (27.2): an autoinstall seed that reads one snapshot
         # through the proxy, with a grant for that one restore.
         (CLONE_VM, clone_ready),
+        # Backups of hosts that are gone (28.24, restate 5.6.0.0): every
+        # repository under a path listed (``repos``), and one removed whole
+        # once its identity is confirmed (``destroy``).
+        (REPO_LIST, lambda f: (f or {}).get("repos") is True),
+        (REPO_DESTROY, lambda f: (f or {}).get("destroy") is True),
     )
     return [name for name, check in checks if check(features)]
+
+
+REPO_LIST = "repo_list"
+REPO_DESTROY = "repo_destroy"
 
 
 def _keeps_snapshots(features: Optional[Dict[str, Any]]) -> bool:

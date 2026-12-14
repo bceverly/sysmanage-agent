@@ -14,15 +14,14 @@ checked again, whatever the server checked:
   base64url, ``rsp_`` -- installs it root's alone, and reports only its
   SHA-256; the token never leaves the host.  Read jobs (restore, browse,
   compare, verify) then name the URL and the token file instead of a mount,
-  and so do the capture and its snapshot listing once the server says
-  ``capture`` (this host's restate captures through a proxy, 3.2.0.0):
-  such a host never mounts its storage.
+  and so do the capture and its snapshot listing (restate 3.2.0.0 captures
+  through a proxy).  A host never mounts its storage: restate-proxy is the
+  only way it reaches the repository (28.10).
 * **The storage host's side.**  The server sends this host's grants and the
   target's clients.  The agent writes one ``/etc/restate/proxy.d/<client>.conf``
   per grant, naming the repository it already serves, and removes every grant
-  it labelled for the target whose client is no longer the target's -- a host
-  that left, or was deleted -- and all of them when the target is back on NFS.
-  It never touches a grant someone wrote by hand.
+  it labeled for the target whose client is no longer the target's -- a host
+  that left, or was deleted.  It never touches a grant someone wrote by hand.
 """
 
 import base64
@@ -32,12 +31,12 @@ import os
 import posixpath
 import re
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 from cryptography import x509
 
 from src.sysmanage_agent.backup import restate_paths
-from src.sysmanage_agent.backup.job_validation import PolicyError
+from src.sysmanage_agent.backup.job_validation import NfsRemoved, PolicyError
 
 # A backed-up host's side: under %ProgramData%\restate on Windows.
 TOKEN_DIR = restate_paths.etc("tokens")
@@ -112,8 +111,8 @@ def check_ca(value: Any) -> str:
 def check_host_proxy(value: Any) -> Optional[Dict[str, Any]]:
     """A backed-up host's ``target.proxy``: ``url``, optionally
     ``previous_url`` (the same client with ``.previous``), ``pin_sha256``,
-    ``ca`` and ``capture`` (the capture goes through it too).  None when the
-    server sent none."""
+    ``ca`` and ``capture`` (always true now: there is no other way to
+    capture).  None when the server sent none."""
     if value is None:
         return None
     if not isinstance(value, dict) or not set(value) <= {
@@ -244,13 +243,13 @@ def _check_grant(grant: Any) -> Dict[str, Any]:
 
 def check_storage_proxy(value: Any) -> Optional[Dict[str, Any]]:
     """A storage host's ``target.proxy``: ``target_id``, ``enabled``, this
-    host's ``grants``, every one of the target's ``clients``, and
-    ``export``: false when the host captures through the proxy too (25.5),
-    so it needs no NFS export and prepare makes its repository instead.
-    None when the server sent none (an older server)."""
+    host's ``grants`` and every one of the target's ``clients``.  None when
+    the server sent none (an older server, whose target is on NFS: refused by
+    job_validation.check_not_nfs).  ``export: true`` -- an NFS export for
+    the host -- is refused (28.10); prepare always makes the repository."""
     if value is None:
         return None
-    target_id, export = _check_storage_proxy_fields(value)
+    target_id = _check_storage_proxy_fields(value)
     grants, clients = value["grants"], value["clients"]
     if not isinstance(grants, list) or len(grants) > 2:
         raise PolicyError("proxy grants must be a list of at most two")
@@ -269,7 +268,6 @@ def check_storage_proxy(value: Any) -> Optional[Dict[str, Any]]:
     return {"target_id": target_id, "enabled": value["enabled"],
             "grants": checked if value["enabled"] else [],
             "clients": sorted(set(clients)),
-            "export": export or not value["enabled"],
             "cert": proxy_service.check_cert(value.get("cert"))
             if value["enabled"] else None,
             "post_quantum_tls": check_post_quantum_tls(value.get("post_quantum_tls"))}  # fmt: skip
@@ -299,9 +297,9 @@ def render_proxy_conf(mode: str) -> str:
     )
 
 
-def _check_storage_proxy_fields(value: Any) -> Tuple[str, bool]:
+def _check_storage_proxy_fields(value: Any) -> str:
     """A storage ``target.proxy``'s keys, ``target_id``, ``enabled`` and
-    ``export``: ``(target_id, export)``."""
+    ``export`` (false, or absent); its ``target_id``."""
     keys = {"target_id", "enabled", "grants", "clients"}
     if not isinstance(value, dict) or not keys <= set(value) <= keys | {
         "export",
@@ -314,16 +312,12 @@ def _check_storage_proxy_fields(value: Any) -> Tuple[str, bool]:
         raise PolicyError("proxy target_id is not a UUID")
     if not isinstance(value["enabled"], bool):
         raise PolicyError("proxy enabled must be true or false")
-    export = value.get("export", True)
+    export = value.get("export", False)
     if not isinstance(export, bool):
         raise PolicyError("proxy export must be true or false")
-    return target_id, export
-
-
-def needs_export(policy: Dict[str, Any]) -> bool:
-    """A storage policy's host still mounts its repository over NFS."""
-    proxy = policy.get("proxy") or {}
-    return proxy.get("export", True) is not False
+    if export:
+        raise NfsRemoved()  # the host would mount its repository over NFS
+    return target_id
 
 
 # --- the host's tokens and read jobs -------------------------------------

@@ -266,7 +266,7 @@ def test_merged_raises_when_the_last_source_fails():
 
 
 def test_linux_runs_the_kernel_log_and_the_journal():
-    name, reader = he.source_for("Linux")
+    name, reader = he.source_for("Linux", root=True)
     assert name == "kernel"
     assert reader.__qualname__.startswith("merged")
 

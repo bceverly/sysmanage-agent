@@ -14,6 +14,7 @@ import subprocess  # nosec B404
 from typing import Dict, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.utils.tool_lookup import which_result
 
 # What SysManage's antivirus deploy plan installs to keep signatures current
 # (sysmanage backend/services/av_plan_builder.py) -- detection must look for
@@ -156,16 +157,10 @@ class AntivirusCollector:
         """Check for ClamAV on Unix-like systems."""
         try:
             # Try to find clamscan binary
-            which_result = subprocess.run(  # nosec B603 B607
-                ["which", "clamscan"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )
+            found = which_result("clamscan")
 
-            if which_result.returncode == 0:
-                install_path = which_result.stdout.strip()
+            if found.returncode == 0:
+                install_path = found.stdout.strip()
 
                 # Get version
                 version = None
@@ -306,15 +301,9 @@ class AntivirusCollector:
         """Check for chkrootkit on Unix-like systems."""
         try:
             # Try to find chkrootkit binary
-            which_result = subprocess.run(
-                ["which", "chkrootkit"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )  # nosec B603 B607
+            found = which_result("chkrootkit")
 
-            if which_result.returncode != 0:
+            if found.returncode != 0:
                 return {
                     "software_name": None,
                     "install_path": None,
@@ -322,7 +311,7 @@ class AntivirusCollector:
                     "enabled": None,
                 }
 
-            install_path = which_result.stdout.strip()
+            install_path = found.stdout.strip()
             version = self._get_chkrootkit_version()
             enabled = self._is_in_cron("chkrootkit")
 
@@ -374,15 +363,9 @@ class AntivirusCollector:
         """Check for rkhunter on Unix-like systems."""
         try:
             # Try to find rkhunter binary
-            which_result = subprocess.run(
-                ["which", "rkhunter"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )  # nosec B603 B607
+            found = which_result("rkhunter")
 
-            if which_result.returncode != 0:
+            if found.returncode != 0:
                 return {
                     "software_name": None,
                     "install_path": None,
@@ -390,7 +373,7 @@ class AntivirusCollector:
                     "enabled": None,
                 }
 
-            install_path = which_result.stdout.strip()
+            install_path = found.stdout.strip()
             version = self._get_rkhunter_version()
             enabled = self._is_in_cron("rkhunter")
 

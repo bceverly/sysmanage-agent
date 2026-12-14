@@ -25,7 +25,11 @@ from src.sysmanage_agent.backup import proxy_service as service
 
 logger = logging.getLogger(__name__)
 from src.sysmanage_agent.backup import restate_contract as contract
+from src.sysmanage_agent.core import root_backup
 
+# Alpine: restate's OpenRC script for the proxy (restate packaging/openrc).
+OPENRC_SERVICE = "restate-proxy"
+OPENRC_INIT = "/etc/init.d/restate-proxy"
 PROXY_BINARIES = (
     "/usr/local/sbin/restate-proxy",
     "/usr/local/bin/restate-proxy",
@@ -86,7 +90,8 @@ class BackupProxyMixin:
         self, policy: Dict[str, Any], features: Dict[str, Any]
     ) -> Dict[str, Any]:
         """Tokens of this host's own for the proxy: made once, kept root's
-        alone, reported only as hashes.  Removed when the target is on NFS."""
+        alone, reported only as hashes.  Removed when this restate cannot
+        read through a proxy (a host policy without one is refused)."""
         policy_id = policy["policy_id"]
         proxy = policy.get("proxy")
         if not proxy or not contract.reads_remote(features):
@@ -242,9 +247,6 @@ class BackupProxyMixin:
         a certificate is wanted)."""
         proxy = policy["proxy"]
         account = policy.get("service_account") or "restate"
-        if not proxy["enabled"]:
-            await self._stop_proxy_service(account)
-            return {}
         if proxy_binary() is None:
             return {"proxy_service": "not_installed"}
         if not _account_exists(account):
@@ -267,8 +269,7 @@ class BackupProxyMixin:
         if os.path.exists(access.PROXY_KEY):
             # Every configure: a key installed while the account was missing,
             # or re-owned by hand, is the account's again (idempotent).
-            await self._run(self._privileged(
-                ["chown", f"{account}:{account}", access.PROXY_KEY]))  # fmt: skip
+            await self._own_proxy_key(account)
         if os.path.exists(access.PROXY_CERT) and os.path.exists(access.PROXY_KEY):
             await self._start_proxy_service(restart=changed)
             out["proxy_service"] = "started"
@@ -294,8 +295,7 @@ class BackupProxyMixin:
             await self._install_root_file(
                 service.key_pem(pending), access.PROXY_KEY, mode="600"
             )
-            await self._run(self._privileged(
-                ["chown", f"{account}:{account}", access.PROXY_KEY]))  # fmt: skip
+            await self._own_proxy_key(account)
             await self._install_root_file(pem, access.PROXY_CERT)
             os.unlink(pending_path)
             return True, None
@@ -310,6 +310,27 @@ class BackupProxyMixin:
             service.write_private(pending_path, service.key_pem(pending))
         return False, service.csr_pem(pending, cert["name"])
 
+    async def _own_proxy_key(self, account: str) -> None:
+        """restate-proxy's key, the account's: through the root helper where
+        there is one (no chown through sudo since 28.24)."""
+        if root_backup.use_helper():
+            error = await root_backup.proxy_key_owner(account)
+            if error:
+                logger.warning("restate-proxy key not given to %s: %s", account, error)
+            return
+        await self._run(self._privileged(
+            ["chown", f"{account}:{account}", access.PROXY_KEY]))  # fmt: skip
+
+    async def _install_drop_in(self, account: str, text: str) -> None:
+        """restate-proxy's drop-in: the helper builds it from the account
+        alone (a unit file of the agent's text would be root)."""
+        if root_backup.use_helper():
+            error = await root_backup.proxy_unit_user(account)
+            if error:
+                raise PermissionError(error)
+            return
+        await self._install_root_file(text, service.DROP_IN)
+
     def _proxy_systemd(self) -> bool:
         return platform.system() == "Linux" and host_mount.systemd_running()
 
@@ -323,7 +344,7 @@ class BackupProxyMixin:
         if self._proxy_systemd():
             text = service.drop_in(account)
             if _read_text(service.DROP_IN) != text:
-                await self._install_root_file(text, service.DROP_IN)
+                await self._install_drop_in(account, text)
                 await self._run(self._privileged(["systemctl", "daemon-reload"]))
                 return True
         elif platform.system() == "FreeBSD":
@@ -346,25 +367,23 @@ class BackupProxyMixin:
             await self._run_daemon_start(
                 self._privileged(["service", service.FREEBSD_SERVICE, action])
             )
-
-    async def _stop_proxy_service(self, account: str) -> None:
-        """Back on NFS: stop and disable the service this agent turned on --
-        never one an operator runs by hand (no drop-in, no knob of ours)."""
-        if self._proxy_systemd():
-            if not os.path.exists(service.DROP_IN):
-                return
-            await self._run(self._privileged(["systemctl", "disable", service.UNIT]))
-            await self._run(self._privileged(["systemctl", "stop", service.UNIT]))
-            await self._remove_root_file(service.DROP_IN)
-            await self._run(self._privileged(["systemctl", "daemon-reload"]))
-        elif platform.system() == "FreeBSD":
-            code, out, _err = await self._run(["sysrc", "-n", "restate_proxy_user"])
-            if code != 0 or out.strip() != account:
-                return
-            await self._run(
-                self._privileged(["service", service.FREEBSD_SERVICE, "stop"])
+        elif self._proxy_openrc():
+            # Alpine (28.16 D12).  restate's init script runs the proxy as
+            # its own restate-proxy account (command_user is fixed there), so
+            # the run-as account cannot be set from here.
+            await self._run(self._privileged(["rc-update", "add", OPENRC_SERVICE]))
+            action = "restart" if restart else "start"
+            await self._run_daemon_start(
+                self._privileged(["rc-service", OPENRC_SERVICE, action])
             )
-            await self._run(self._privileged(["sysrc", "restate_proxy_enable=NO"]))
+
+    @staticmethod
+    def _proxy_openrc() -> bool:
+        return (
+            platform.system() == "Linux"
+            and not host_mount.systemd_running()
+            and os.path.exists(OPENRC_INIT)
+        )
 
     async def _storage_findings(
         self, policy: Dict[str, Any], audited: Optional[Dict[str, Any]] = None

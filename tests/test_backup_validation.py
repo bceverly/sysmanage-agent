@@ -17,13 +17,18 @@ from src.sysmanage_agent.backup import job_validation as v
 
 PID = "3f2a0000-0000-4000-8000-0000000000c1"
 RID = "7b1c0000-0000-4000-8000-0000000000aa"
-NFS = "36 25 0:44 / /mnt/sysmanage-backup rw,relatime shared:1 - nfs4 nas:/srv rw\n"
+PROXY_URL = "https://nas.example.lan:8443/v1/5e000000-0000-4000-8000-0000000000b2"
+STORAGE_PROXY = {"target_id": "9a000000-0000-4000-8000-0000000000d1",
+                 "enabled": True, "grants": [], "clients": []}  # fmt: skip
 KEY = (
     "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQENB\n-----END PGP PUBLIC KEY BLOCK-----"
 )
 
 
 def _params(**over):
+    """A policy whose target is on restate-proxy (the only transport since
+    28.10): a host's proxy URL, or a storage host's enabled proxy block,
+    added to any target given without one."""
     params = {
         "policy_id": PID,
         "role": "host",
@@ -31,13 +36,17 @@ def _params(**over):
         "jobs": {"capture": {"quiesce": True}, "snapshots": {}},
     }
     params.update(over)
+    target = params["target"]
+    if isinstance(target, dict) and "proxy" not in target:
+        proxy = STORAGE_PROXY if params["role"] == "storage" else {"url": PROXY_URL}
+        params["target"] = {**target, "proxy": proxy}
     return params
 
 
-def _check(params, mountinfo=NFS, **fs):
+def _check(params, **fs):
     fs.setdefault("realpath", lambda p: p)
     fs.setdefault("isdir", lambda p: True)
-    return v.check_policy(params, mountinfo=lambda: mountinfo, **fs)
+    return v.check_policy(params, **fs)
 
 
 def test_a_good_host_policy_is_normalized():
@@ -79,14 +88,6 @@ def test_a_storage_policy_may_not_capture():
 def test_hostile_targets_are_refused(target, why):
     with pytest.raises(v.PolicyError, match=why):
         _check(_params(target=target))
-
-
-def test_a_host_target_must_be_an_nfs_mount_right_now():
-    local = "36 25 0:44 / /mnt/sysmanage-backup rw - ext4 /dev/sda1 rw\n"
-    with pytest.raises(v.PolicyError, match="NFS"):
-        _check(_params(), mountinfo=local)
-    with pytest.raises(v.PolicyError, match="NFS"):
-        _check(_params(), mountinfo="")
 
 
 def test_a_symlinked_repository_cannot_escape_the_mount():
@@ -279,6 +280,7 @@ def test_seal_jobs(seal, ok):
     "key",
     [
         "not a key",
+        # nosemgrep: detected-pgp-private-key-block -- an empty armor block as test input (no key material), proving it is refused
         "-----BEGIN PGP PRIVATE KEY BLOCK-----\nx\n-----END PGP PRIVATE KEY BLOCK-----",
         KEY + "\nPRIVATE KEY",
         "x" * (v.MAX_KEY_BYTES + 1),
@@ -551,18 +553,6 @@ def test_a_restore_preview_plans_from_the_index_when_restate_can(can_plan):
     assert "plan" not in job and job["dry_run"] is False  # a real restore
 
 
-def test_a_host_may_mount_its_own_repository_rather_than_the_share():
-    # one export per host: /mnt/backups/<repo_dir> is the NFS mount itself
-    info = "36 25 0:31 / /mnt/backups/h-1 rw shared:1 - nfs4 nas:/h-1 rw\n"
-    target = {"mount_point": "/mnt/backups", "repo_dir": "h-1"}
-    _mount, repo = v.check_target("host", target, mountinfo=lambda: info,
-                                 realpath=lambda p: p, isdir=lambda p: True)  # fmt: skip
-    assert repo == "/mnt/backups/h-1"
-    with pytest.raises(v.PolicyError):
-        v.check_target("host", target, mountinfo=lambda: "", realpath=lambda p: p,
-                       isdir=lambda p: True)  # fmt: skip
-
-
 @pytest.mark.parametrize(
     "address,account,ok",
     [("192.168.4.196", "restate", True), (None, None, True), ("fe80::1", "backup_1", True),
@@ -580,55 +570,92 @@ def test_storage_target_address_and_account_are_validated(address, account, ok):
             v.check_account(account)
 
 
-@pytest.mark.parametrize(
-    "value",
-    [{"server": "nas.lab", "path": "/restate/x"},
-     {"server": "192.168.4.10", "path": "restate/x"},
-     {"server": "192.168.4.10", "path": "/restate/../etc"},
-     {"server": "192.168.4.10", "path": "/a b"},
-     {"server": "192.168.4.10"},
-     {"server": "192.168.4.10", "path": "/x", "options": "suid"}],
-)  # fmt: skip
-def test_a_bad_nfs_source_is_refused(value):
-    with pytest.raises(v.PolicyError):
-        v.check_nfs_source(value)
-
-
-def test_a_good_nfs_source_is_normalized():
-    got = v.check_nfs_source({"server": "fe80::1", "path": "/restate/t14-1"})
-    assert got == {"server": "fe80::1", "path": "/restate/t14-1"}
-    assert v.check_nfs_source(None) is None
-
-
-_PROXY_URL = "https://nas.example.lan:8443/v1/5e000000-0000-4000-8000-0000000000b2"
-_NO_MOUNTS = {"linux": {}, "windows": {"mount_table": lambda: {}, "system": "Windows"},
-              "macos": {"mount_table": lambda: {}, "system": "Darwin"}}  # fmt: skip
+_NO_MOUNTS = {"linux": {}, "windows": {"system": "Windows"},
+              "macos": {"system": "Darwin"}}  # fmt: skip
 
 
 def _proxy_target(capture, mount_point="/mnt/sysmanage-backup"):
     return {"mount_point": mount_point, "repo_dir": "nas-1a2b3c4d",
-            "proxy": {"url": _PROXY_URL, "capture": capture}}  # fmt: skip
+            "proxy": {"url": PROXY_URL, "capture": capture}}  # fmt: skip
 
 
 @pytest.mark.parametrize("system", sorted(_NO_MOUNTS))
-def test_a_proxy_capture_host_needs_no_nfs_mount(system):
-    # production, x13s, 2026-12-02: no nfs block yet, nothing mounted
-    policy = _check(_params(target=_proxy_target(True)), mountinfo="",
-                    **_NO_MOUNTS[system])  # fmt: skip
-    assert policy["nfs"] is None and policy["proxy"]["capture"] is True
+def test_a_proxy_host_needs_no_mount_on_any_system(system):
+    # production, x13s, 2026-12-02: nothing mounted, and nothing to mount
+    policy = _check(_params(target=_proxy_target(True)), **_NO_MOUNTS[system])
+    assert "nfs" not in policy and policy["proxy"]["capture"] is True
     assert policy["repository"] == "/mnt/sysmanage-backup/nas-1a2b3c4d"
-
-
-@pytest.mark.parametrize("system", sorted(_NO_MOUNTS))
-def test_an_nfs_target_without_its_mount_is_still_refused(system):
-    with pytest.raises(v.PolicyError, match="NFS mount"):
-        _check(_params(), mountinfo="", **_NO_MOUNTS[system])
-    # a proxy that only reads (restore and browse) still needs the mount
-    with pytest.raises(v.PolicyError, match="NFS mount"):
-        _check(_params(target=_proxy_target(False)), mountinfo="",
-               **_NO_MOUNTS[system])  # fmt: skip
 
 
 def test_a_proxy_capture_flag_must_still_be_a_boolean():
     with pytest.raises(v.PolicyError, match="capture must be true or false"):
-        _check(_params(target=_proxy_target("yes")), mountinfo="")
+        _check(_params(target=_proxy_target("yes")))
+
+
+# --- 28.10: the NFS transport is gone ---------------------------------------
+
+_NFS = {"server": "192.168.4.10", "path": "/restate/nas-1a2b3c4d"}
+
+
+def _refused_as_nfs(params):
+    with pytest.raises(v.NfsRemoved) as refused:
+        _check(params)
+    assert "restate-proxy" in str(refused.value)
+    assert isinstance(refused.value, v.PolicyError)  # refused like any other
+    return refused.value
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        {"mount_point": "/mnt/sysmanage-backup", "repo_dir": "nas-1a2b3c4d",
+         "nfs": _NFS, "proxy": {"url": PROXY_URL}},
+        {"mount_point": "/mnt/sysmanage-backup", "repo_dir": "nas-1a2b3c4d",
+         "proxy": None},
+        {"mount_point": "/mnt/sysmanage-backup", "repo_dir": "nas-1a2b3c4d",
+         "nfs": _NFS, "proxy": None},
+        _proxy_target(False),
+    ],
+    ids=["nfs-source", "no-proxy", "nfs-only", "capture-not-through-proxy"],
+)  # fmt: skip
+def test_a_host_job_file_naming_nfs_is_refused_with_a_plain_reason(target):
+    _refused_as_nfs(_params(target=target))
+
+
+def test_a_previous_nfs_repository_is_refused():
+    target = {**_proxy_target(True),
+              "previous": {"repo_dir": "nas-old", "nfs": _NFS}}  # fmt: skip
+    _refused_as_nfs(_params(target=target))
+
+
+def test_an_empty_nfs_block_names_nothing():
+    target = {**_proxy_target(True), "nfs": None,
+              "previous": {"repo_dir": "nas-old", "nfs": {}}}  # fmt: skip
+    policy = _check(_params(target=target))
+    assert policy["previous"] == {"repository": "/mnt/sysmanage-backup/nas-old"}
+
+
+@pytest.mark.parametrize(
+    "proxy",
+    [None, {**STORAGE_PROXY, "enabled": False}, {**STORAGE_PROXY, "export": True}],
+    ids=["no-proxy", "proxy-disabled", "nfs-export"],
+)  # fmt: skip
+def test_a_storage_job_file_still_on_nfs_is_refused(proxy):
+    target = {"mount_point": "/srv/backups/restate", "repo_dir": "h-1", "proxy": proxy}
+    _refused_as_nfs(_params(role="storage", jobs={"prune": {"keep_last": 3}},
+                            target=target))  # fmt: skip
+
+
+def test_a_storage_target_on_the_proxy_is_accepted_without_an_export():
+    target = {"mount_point": "/srv/backups/restate", "repo_dir": "h-1",
+              "proxy": {**STORAGE_PROXY, "export": False}}  # fmt: skip
+    policy = _check(_params(role="storage", jobs={"prune": {"keep_last": 3}},
+                            target=target))  # fmt: skip
+    assert policy["proxy"]["enabled"] is True and "export" not in policy["proxy"]
+
+
+def test_the_self_role_needs_no_proxy():
+    policy = _check(_params(role="self", jobs={"capture": {}},
+                            target={"mount_point": "/srv/backups/restate",
+                                    "repo_dir": "self-1", "proxy": None}))  # fmt: skip
+    assert policy["role"] == "self" and policy["proxy"] is None

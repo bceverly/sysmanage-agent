@@ -2,13 +2,14 @@
 
 ## Supported Versions
 
-We provide security updates for the following versions of SysManage Agent:
+Security fixes go into the current release line only, the same line as the
+SysManage server.  A fix ships as a new build of that line (version numbers
+are `MAJOR.MINOR.PATCH.BUILD`); upgrade to the newest build to get it.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| 0.9.x   | :white_check_mark: |
-| < 0.9   | :x:                |
+| 3.16.x  | :white_check_mark: |
+| < 3.16  | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -16,7 +17,18 @@ We take security seriously. If you discover a security vulnerability, please fol
 
 ### 🔒 For Security Issues (DO NOT create public issues)
 
-1. **Email**: Send details to security@sysmanage.org
+1. **Report privately**, by either channel:
+   - **GitHub private vulnerability reporting** (preferred):
+     <https://github.com/bceverly/sysmanage-agent/security/advisories/new>
+   - **Email**: security@sysmanage.org
+
+   <!-- PGP KEY SPOT: when the security team's public key is published,
+        replace this paragraph with its fingerprint and the link
+        https://sysmanage.org/security-public-key.asc (see the server
+        repository's docs/planning/security-pgp-key.md). -->
+   A PGP key for encrypted reports has not been published yet.  Until it
+   is, use GitHub private vulnerability reporting for anything sensitive,
+   or send a short email first and we will arrange a secure channel.
 2. **Include**: 
    - Description of the vulnerability
    - Steps to reproduce  
@@ -29,7 +41,7 @@ We take security seriously. If you discover a security vulnerability, please fol
 
 ### 📋 For Non-Security Issues
 
-For general bugs and feature requests, please use [GitHub Issues](https://github.com/YOUR_USERNAME/sysmanage-agent/issues).
+For general bugs and feature requests, please use [GitHub Issues](https://github.com/bceverly/sysmanage-agent/issues).
 
 ## Security Measures
 
@@ -301,6 +313,26 @@ The SysManage Agent is designed to be secure against:
 - **System Trust**: Agent operates within user privilege boundaries
 - **Network Trust**: All communication encrypted and authenticated
 
+### Known Gaps (as of 2026-12-13)
+What is not done yet, and why:
+- **OpenBSD packages are unsigned**: installed with `pkg_add -D unsigned`
+  (by hand and by the agent's self-upgrade) because the release workflow has
+  no signify key or signing step yet; the self-upgrade checks the published
+  SHA-256 over HTTPS instead.
+- **Alpine packages are signed with a throwaway key**: installed with
+  `apk add --allow-untrusted` until a published, stable signing key exists;
+  the published SHA-256 is what is checked.
+- **The macOS .pkg is not Developer ID signed or notarized**: that needs an
+  Apple Developer Program membership and CI signing, which are not set up.
+- **macOS and Windows applications are not assessed for vulnerabilities**:
+  Homebrew formulas, apps and App Store apps (and Windows applications) only
+  match CPEs fuzzily and no sound advisory source is wired in, so scans
+  report them as "not assessed" rather than guess; only the OS itself is
+  checked.
+- **NetBSD in-place upgrade not yet proven on a real host**: the package now
+  carries the `+BUILD_INFO` fields `pkg_create` records, but a real
+  `pkg_add -u` from one release to the next still has to be run on a lab VM.
+
 ## Responsible Disclosure
 
 We follow responsible disclosure practices:
@@ -347,4 +379,4 @@ websocket:
 
 - **Security Team**: security@sysmanage.org
 - **General Contact**: contact@sysmanage.org
-- **GitHub Issues**: https://github.com/YOUR_USERNAME/sysmanage-agent/issues
+- **GitHub Issues**: https://github.com/bceverly/sysmanage-agent/issues

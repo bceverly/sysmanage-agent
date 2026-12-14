@@ -32,19 +32,23 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+from src.sysmanage_agent.core import root_backup, root_files
 from src.database.base import current_database_path
 from src.i18n import _
 from src.sysmanage_agent.backup import clone
-from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import proxy_access
 from src.sysmanage_agent.backup.clone_mixin import BackupCloneMixin
-from src.sysmanage_agent.backup.job_lifecycle_mixin import BackupJobLifecycleMixin
+from src.sysmanage_agent.backup.job_lifecycle_mixin import (
+    BackupJobLifecycleMixin,
+    proxy_outdated_message,
+)
+from src.sysmanage_agent.backup.gone_repos_mixin import BackupGoneReposMixin
 from src.sysmanage_agent.backup.keys_mixin import BackupKeysMixin
-from src.sysmanage_agent.backup.mount_mixin import BackupMountMixin
 from src.sysmanage_agent.backup.network_rules_mixin import NetworkRulesMixin
 from src.sysmanage_agent.backup.proxy_mixin import BackupProxyMixin
 from src.sysmanage_agent.backup.replica_mixin import BackupReplicaMixin
@@ -60,10 +64,10 @@ from src.sysmanage_agent.backup import storage_prepare
 from src.sysmanage_agent.backup import storage_retire
 from src.sysmanage_agent.backup import replicas
 from src.sysmanage_agent.backup import drill_probe
+from src.sysmanage_agent.backup import gone_repos
 from src.sysmanage_agent.backup import transfer
 from src.sysmanage_agent.backup import repository_choice
 from src.sysmanage_agent.backup import restate_probe
-from src.sysmanage_agent.backup import self_backup
 from src.sysmanage_agent.backup import signing
 from src.sysmanage_agent.backup import windows_backup
 
@@ -195,11 +199,11 @@ def _through_proxy(
     proxy_state: Dict[str, Any],
     features: Dict[str, Any],
 ) -> List[str]:
-    """Point the capture and its snapshot listing at the proxy when this
-    host captures through it (25.5): the URL, the token file and the CA or
-    pin instead of the mount.  ``create`` goes: through a proxy restate
-    cannot make a repository, so the storage host's prepare makes it.  The
-    actions that now go through the proxy."""
+    """Point the capture and its snapshot listing at the proxy (25.5; the
+    only way since 28.10): the URL, the token file and the CA or pin.
+    ``create`` goes: through a proxy restate cannot make a repository, so
+    the storage host's prepare makes it.  The actions that go through the
+    proxy (none when this restate cannot)."""
     tokens = proxy_state.get("proxy_tokens")
     if not repository_choice.captures_remote(policy, tokens, features):
         return []
@@ -249,7 +253,6 @@ def _allowed_actions(policy: Optional[Dict[str, Any]]) -> List[str]:
 
 
 class BackupOperations(  # pylint: disable=too-many-ancestors
-    BackupMountMixin,
     NetworkRulesMixin,
     BackupKeysMixin,
     SelfBackupMixin,
@@ -260,6 +263,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
     BackupRetireMixin,
     BackupCloneMixin,
     BackupTransferMixin,
+    BackupGoneReposMixin,
 ):
     """The agent's half of Phase 24: the restate driver."""
 
@@ -312,10 +316,8 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
 
     @staticmethod
     def _privileged(argv: List[str]) -> List[str]:
-        # Windows has no geteuid: the agent runs as SYSTEM, with no sudo.
-        if not hasattr(os, "geteuid") or os.geteuid() == 0:
-            return list(argv)
-        return ["sudo", "-n"] + list(argv)
+        # The privileged runner: nothing as root or SYSTEM, else sudo -n.
+        return elevate(argv)
 
     @staticmethod
     async def _run_daemon_start(argv: List[str]) -> Tuple[int, str, str]:
@@ -357,13 +359,20 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         self, content: str, dest: str, mode: str = "644"
     ) -> None:
         """Write ``content`` to ``dest`` root-owned (0644, or ``mode``: 600
-        for a proxy token) via ``sudo install``.  Windows: written by the
-        agent (SYSTEM) itself, SYSTEM's and Administrators' alone."""
+        for a proxy token) via ``install`` as root.  Windows: written by the
+        agent (SYSTEM) itself, SYSTEM's and Administrators' alone.  Through
+        sudo (doas): the root helper writes it, with the mode of the file's
+        family (no install through sudo since 28.24)."""
         self._ensure_dirs()
         if platform.system() == "Windows":
             await asyncio.get_running_loop().run_in_executor(
                 None, windows_backup.write_file, content, dest
             )
+            return
+        if root_backup.use_helper():
+            error = await root_backup.put_file(dest, content)
+            if error:
+                raise PermissionError(error)
             return
         staged = _stage_file(content, self._backup_dir())
         try:
@@ -400,7 +409,24 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         if platform.system() == "Windows":
             windows_backup.remove_file(path)
             return
+        if root_files.use_helper():
+            # No rm through sudo any more (28.24): the helper removes only a
+            # file of a family the agent installs.
+            error = await root_files.remove_file(path)
+            if error:
+                self.logger.warning("Could not remove %s: %s", path, error)
+            return
         await self._run(self._privileged(["rm", "-f", "--", path]))
+
+    async def _remove_run_dir(self, kind: str, run_id: str, path: str) -> None:
+        """A clone's or transfer's own directory (``run_id`` is a checked
+        uuid): through the helper, which removes exactly that one."""
+        if root_files.use_helper():
+            error = await root_files.remove_run_dir(kind, run_id)
+            if error:
+                self.logger.warning("Could not remove %s: %s", path, error)
+            return
+        await self._run(self._privileged(["rm", "-rf", "--", path]))
 
     def _render_job(self, job: Dict[str, Any]) -> str:
         """A job file's text; on Windows as restate runs it there
@@ -455,21 +481,20 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         try:
             policy = validation.check_policy(
                 parameters,
-                mountinfo=lambda: _read_text(host_mount.HOST_MOUNTINFO)
-                or _read_text(host_mount.SELF_MOUNTINFO)
-                or "",
                 zfs_mounts=lambda: storage_fs.zfs_mount_points(_read_text),
-                mount_table=(
-                    None
-                    if platform.system() == "Linux"
-                    else lambda: self_backup.mount_types(platform.system())
-                ),
             )
             if policy["role"] not in job_runner.roles_for(
                 platform.system(), self.runner
             ):
                 return self._refusal("wrong_platform", _wrong_platform(policy["role"]))
             return await self._apply_policy(policy)
+        except validation.NfsRemoved as error:
+            # A target still on NFS (28.10): refused like any invalid
+            # policy, with the plain reason, and logged once.
+            self._log_nfs_refusal(str((parameters or {}).get("policy_id"))[:64])
+            return self._with_abilities(
+                parameters, self._refusal("invalid_policy", str(error))
+            )
         except validation.PolicyError as error:
             return self._with_abilities(
                 parameters, self._refusal("invalid_policy", str(error))
@@ -484,8 +509,8 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         """A refused configure still says what this host's restate can do.
         The server sends a restate-proxy target's settings only once it knows
         the host can read through the proxy -- and learned that only from an
-        ACCEPTED configure, so a host whose first (NFS) configure could not
-        work, on a site with no NFS (an air gap, 2026-11-24), never got one."""
+        ACCEPTED configure, so a host whose first configure was refused
+        (an air gap, 2026-11-24) never got one."""
         if (parameters or {}).get("role") in validation.CAPTURING_ROLES:
             features = self._features() or {}
             refusal["abilities"] = contract.host_abilities(features)
@@ -530,7 +555,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         if platform.system() == "Windows":
             vss = windows_backup.vss_available(features)
             jobs = {a: windows_backup.adapt_job(job, vss) for a, job in jobs.items()}
-        refused = self._cannot_run(policy_id, jobs, remote_jobs, features)
+        refused = self._cannot_run(policy, jobs, remote_jobs, features)
         if refused:
             return refused
         for action, job in jobs.items():
@@ -588,21 +613,22 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
 
     def _cannot_run(
         self,
-        policy_id: str,
+        policy: Dict[str, Any],
         jobs: Dict[str, Any],
         remote_jobs: List[str],
         features: Dict[str, Any],
     ) -> Optional[Dict[str, Any]]:
         """The refusal for jobs this host or its restate cannot run, or
         None (dropping the hook options this restate does not take)."""
-        if platform.system() in job_runner.NO_NFSV4 and "capture" not in remote_jobs:
-            # No NFSv4 client to mount the repository with (25.5).
+        policy_id = policy["policy_id"]
+        if (
+            policy["role"] == "host"
+            and "capture" in jobs
+            and "capture" not in remote_jobs
+        ):
+            # restate-proxy is the only way to the repository (28.10).
             return self._refusal(
-                restate_probe.REASON_NO_NFSV4_CLIENT,
-                _(
-                    "This host has no NFSv4 client, so it backs up only "
-                    "through restate-proxy; its target uses NFS."
-                ),
+                restate_probe.REASON_TOOL_OUTDATED, proxy_outdated_message()
             )
         dropped = _drop_hook_options(jobs, features)
         if dropped:
@@ -667,6 +693,10 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         refusal = None if probing else self._unusable()
         if refusal:
             return refusal
+        if (parameters or {}).get("action") in gone_repos.ACTIONS:
+            # A storage path's repositories listed, or one removed whole
+            # (28.24): under no policy -- their hosts are gone.
+            return self._start_gone(parameters)
         try:
             run_id = validation.check_uuid((parameters or {}).get("run_id"), "run_id")
             policy_id = validation.check_uuid(parameters.get("policy_id"), "policy_id")
@@ -726,10 +756,8 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             policies = self._load(POLICIES_FILE)
             policies.setdefault(policy_id, {})["network_excluded"] = excluded
             self._save(POLICIES_FILE, policies)
-        # An estimate reads the live host and no repository: nothing to mount
-        # on any OS.  Mounting anyway failed a first backup through
-        # restate-proxy on a Linux host with no NFS client ("This host has no
-        # NFS client", lab autoupd-lab2 / -lab3, 2026-12-03).
+        # An estimate reads the live host and no repository: it needs no
+        # proxy either.
         remote = action == "estimate" or action in (policy.get("remote_jobs") or [])
         return await self._start_job(run_id, policy_id, action, remote=remote)
 
@@ -841,7 +869,6 @@ def _saved_policy(  # pylint: disable=too-many-arguments,too-many-positional-arg
         "seal": policy["jobs"].get("seal"),
         "client_address": policy.get("client_address"),
         "service_account": policy.get("service_account", "restate"),
-        "nfs": policy.get("nfs"),
         "previous": policy.get("previous"),
         # For the network-mount refresh before each walk.
         "network_rules": network_rules,
@@ -856,6 +883,6 @@ def _saved_policy(  # pylint: disable=too-many-arguments,too-many-positional-arg
         # The public key a storage host's prepare makes a proxy host's
         # repository encrypted to (restate init --encrypt-to).
         "encrypt_to": encrypt_to,
-        # The configured jobs that go through the proxy: never mounted.
+        # The configured jobs that go through the proxy.
         "remote_jobs": remote_jobs,
     }

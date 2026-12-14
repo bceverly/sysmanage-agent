@@ -48,9 +48,22 @@ def test_only_desktop_platforms_hold_anything(monkeypatch):
     monkeypatch.setattr(os.path, "exists", lambda path: True)
     assert isinstance(stay_awake._holder_for("darwin"), stay_awake._Caffeinate)
     assert isinstance(stay_awake._holder_for("win32"), stay_awake._ExecutionState)
-    assert stay_awake._holder_for("linux") is None
     assert stay_awake._holder_for("openbsd8") is None
+    # Linux: only where systemd runs (a server idles too, harmlessly).
+    monkeypatch.setattr(os.path, "isdir", lambda path: False)
+    assert stay_awake._holder_for("linux") is None
     assert stay_awake.StayAwake(platform="linux")._holder is None
+
+
+def test_systemd_linux_holds_an_idle_inhibitor(monkeypatch):
+    """A GNOME/KDE laptop idle-suspends mid-run too (ROADMAP 28.16 D16)."""
+    monkeypatch.setattr(os.path, "exists", lambda path: True)
+    monkeypatch.setattr(os.path, "isdir", lambda path: True)
+    holder = stay_awake._holder_for("linux")
+    assert isinstance(holder, stay_awake._SystemdInhibit)
+    argv = holder.argv()
+    assert argv[:3] == ["/usr/bin/systemd-inhibit", "--what=idle", "--mode=block"]
+    assert f"--pid={os.getpid()}" in argv  # ends with the agent
 
 
 class _Proc:

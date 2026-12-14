@@ -30,12 +30,14 @@ logger = logging.getLogger(__name__)
 # pylint: disable=wrong-import-position
 from .update_detection_base import UpdateDetectorBase
 from .update_detection_windows_apply import WindowsUpdateApplierMixin
+from .update_detection_windows_extra import WindowsExtraUpdatesMixin
 from .update_detection_windows_install import WindowsPackageInstallerMixin
 from .update_detection_windows_packages import WindowsPackageDetectorMixin
 from .update_detection_windows_system import WindowsSystemDetectorMixin
 
 
 class WindowsUpdateDetector(
+    WindowsExtraUpdatesMixin,
     WindowsPackageDetectorMixin,
     WindowsSystemDetectorMixin,
     WindowsUpdateApplierMixin,

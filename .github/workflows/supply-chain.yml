@@ -1,0 +1,122 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Supply-chain and backdoor defenses (ROADMAP 28.28).  The same make targets
+# run locally; see supply-chain.mk.
+#
+#   gates     hidden characters, opaque content, zizmor + actionlint, the
+#             security check matrix: GATING
+#   backdoor  the .semgrep/backdoor.yml rules: GATING
+#   advisory  OSV-Scanner, deptry, vulture, mypy: counts only, except the
+#             ones listed in SUPPLY_GATING in the Makefile (none here yet),
+#             which fail on a new finding.  No continue-on-error (ROADMAP
+#             28.31): with it, SUPPLY_GATING could never fail the job.
+name: Supply chain
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # A tool that cannot be installed is a failure here, not a skip.
+  SUPPLY_CHAIN_REQUIRED: "1"
+
+jobs:
+  gates:
+    name: Hidden chars, opaque content, workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Hidden characters (Trojan Source)
+        if: always()
+        run: make lint-hidden-chars PYTHON=python3
+
+      - name: Opaque content
+        if: always()
+        run: make lint-opaque-content PYTHON=python3
+
+      - name: Workflows (zizmor + actionlint)
+        if: always()
+        run: make lint-workflows PYTHON=python3
+
+      # ROADMAP 28.31: this repository's security checks still match its
+      # column of ci-security-matrix.txt (a changed scanner, pin or mode must
+      # be declared and the matrix regenerated in sysmanage).
+      - name: Security check matrix
+        if: always()
+        run: make lint-security-matrix PYTHON=python3
+
+  backdoor:
+    name: Backdoor Semgrep rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      # Pinned by digest (1.188.0): a moved tag cannot swap the scanner.
+      image: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      # The wrapper hands semgrep the file list itself, so .semgrepignore
+      # cannot exempt a directory from these rules.
+      - name: Backdoor rules
+        run: python3 scripts/run_backdoor_rules.py --semgrep semgrep
+
+  advisory:
+    name: OSV, deptry, vulture, mypy (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6 # zizmor: ignore[cache-poisoning]
+        with:
+          python-version: "3.12"
+          # Speeds up the application venv below; this job publishes nothing.
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # deptry and mypy read the application's installed packages.
+      - name: Application venv
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -c constraints-test.txt -r requirements.txt
+
+      - name: OSV-Scanner
+        if: always()
+        run: make analyze-osv PYTHON=.venv/bin/python
+
+      - name: deptry
+        if: always()
+        run: make analyze-deptry PYTHON=.venv/bin/python
+
+      - name: vulture
+        if: always()
+        run: make analyze-vulture PYTHON=.venv/bin/python
+
+      - name: mypy
+        if: always()
+        run: make analyze-types PYTHON=.venv/bin/python

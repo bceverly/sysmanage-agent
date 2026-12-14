@@ -24,8 +24,9 @@ lines as evidence:
               seen: disk, storport / stornvme / storahci, NTFS, WHEA-Logger
               (machine checks), Kernel-Power 41 (unexpected loss of power)
 
-Other systems (macOS, OpenBSD, NetBSD) have no source here yet and keep the
-periodic report.  Matching is pure functions of the text, tested against
+* Linux, unprivileged, macOS, OpenBSD, NetBSD -- the system's own logs
+              (``hardware_events_logs``: the journal, ``log stream``,
+              /var/log/messages; ROADMAP 28.16 C17)  Matching is pure functions of the text, tested against
 recordings; each source is a thin reader that yields lines.
 """
 
@@ -41,8 +42,11 @@ import selectors
 import socket
 import subprocess  # nosec B404
 import threading
-import xml.etree.ElementTree as ET  # nosec B405  # our own wevtutil output
 from typing import Callable, Dict, Iterator, List, Optional, Tuple
+
+# defusedxml, not xml.etree: the event text comes from wevtutil, but an event
+# message can carry text another program wrote (semgrep use-defused-xml).
+import defusedxml.ElementTree as ET
 
 from src.i18n import _
 
@@ -232,7 +236,7 @@ def parse_wevtutil_xml(text: str) -> List[Dict[str, str]]:
     """``wevtutil qe ... /f:RenderedXml`` (events back to back, no root)."""
     events = []
     try:
-        root = ET.fromstring(f"<Events>{text.strip()}</Events>")  # nosec B314
+        root = ET.fromstring(f"<Events>{text.strip()}</Events>")
     except ET.ParseError:
         return events
     for node in root:
@@ -586,13 +590,34 @@ def _sleep(seconds: float, stopped: Callable[[], bool]) -> None:
         time.sleep(min(0.5, end - time.monotonic()))
 
 
-def source_for(system: Optional[str] = None) -> Optional[Tuple[str, LineSource]]:
+# Sources that need root (or an administrator); the journal and syslog
+# readers depend on file permissions alone (hardware_events_logs).
+ROOT_SOURCES = frozenset({"kernel", "devd", "eventlog", "log"})
+
+
+def source_for(
+    system: Optional[str] = None, root: Optional[bool] = None
+) -> Optional[Tuple[str, LineSource]]:
     """This platform's event source, or None (the periodic report only)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.collection import hardware_events_logs as logs
+
     system = system or platform.system()
+    if root is None:
+        root = not hasattr(os, "geteuid") or os.geteuid() == 0
     if system == "Linux":
+        if not root:
+            # /dev/kmsg is closed to a non-root user under dmesg_restrict;
+            # the journal is not (the unit's systemd-journal group, C17).
+            return "journal", merged(
+                ("kernel", logs.linux_journal_kernel), ("journal", linux_journal)
+            )
         return "kernel", merged(("kernel", linux_kmsg), ("journal", linux_journal))
-    if system == "FreeBSD":
-        return "devd", freebsd_devd
-    if system == "Windows":
-        return "eventlog", windows_eventlog
-    return None
+    sources = {
+        "FreeBSD": ("devd", freebsd_devd),
+        "Windows": ("eventlog", windows_eventlog),
+        "Darwin": ("log", logs.macos_log_stream),
+        "OpenBSD": ("syslog", logs.bsd_syslog),
+        "NetBSD": ("syslog", logs.bsd_syslog),
+    }
+    return sources.get(system)

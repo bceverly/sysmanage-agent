@@ -50,8 +50,14 @@ def bsd(ops, monkeypatch):
     return ops
 
 
+# A storage target is on restate-proxy (28.10); the shared helper's is not.
+PROXY = {"target_id": "9a000000-0000-4000-8000-0000000000d1", "enabled": True,
+         "grants": [], "clients": []}  # fmt: skip
+
+
 def _prune_policy():
     policy = _storage_policy({"mode": "zfs_snapshot", "dataset": "zroot/b"})
+    policy["target"] = {**policy["target"], "proxy": PROXY}
     policy["jobs"]["prune"] = {"keep_last": 7}
     return policy
 
@@ -73,10 +79,10 @@ def test_runners_by_platform():
     for system in ("SunOS", "", None):
         assert job_runner.runner_for(system) is None
     # Windows (2026-11-30): restate.exe started by the agent, a host only,
-    # through restate-proxy only.
+    # through restate-proxy -- as every host since 28.10.
     assert job_runner.runner_for("Windows") == job_runner.WINDOWS
     assert job_runner.roles_for("Windows", job_runner.WINDOWS) == ("host",)
-    assert "Windows" in job_runner.NO_NFSV4
+    assert not hasattr(job_runner, "NO_NFSV4")
     assert job_runner.spawned(job_runner.WINDOWS)
     assert not job_runner.spawned(job_runner.DETACH)
     # 25.8: FreeBSD backs up as a host too; a Mac only as a host.
@@ -148,7 +154,7 @@ async def test_freebsd_install_makes_the_directory_without_gnu_dash_d(
     assert answer["success"], answer
     installs = bsd.fake.ran("install")
     assert all("-D" not in argv for argv in installs)
-    assert installs[0] == ["sudo", "-n", "install", "-d", "-m", "755", "-o", "0",
+    assert installs[0] == ["install", "-d", "-m", "755", "-o", "0",
                            "-g", "0", "--", str(jobs)]  # fmt: skip
     dests = [argv[-1] for argv in installs[1:]]
     assert str(jobs / f"{PID}.prune.conf") in dests

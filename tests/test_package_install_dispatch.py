@@ -14,8 +14,13 @@ import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from src.sysmanage_agent.operations import package_installation_helpers as helpers
 from src.sysmanage_agent.operations.package_operations import PackageOperations
+
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,7 +59,7 @@ def test_apt_gets_its_settings_from_the_environment_not_sudo_arguments():
         )  # pylint: disable=protected-access
     assert result["success"]
     for args, kwargs in calls:
-        assert args[:2] == ("sudo", "apt-get")
+        assert args[:3] == ("sudo", "-n", "apt-get")
         assert not [a for a in args if "=" in a and a.split("=")[0].isupper()]
         assert kwargs["env"]["DEBIAN_FRONTEND"] == "noninteractive"
 

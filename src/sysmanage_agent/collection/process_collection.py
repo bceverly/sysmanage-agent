@@ -13,6 +13,7 @@ doesn't ship tens of thousands of rows every interval.
 """
 
 import logging
+import subprocess  # nosec B404 # fixed argv through the privileged runner
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -20,6 +21,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import psutil
 
 from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import (
+    is_root,
+    needs_elevation,
+    run_privileged,
+)
 
 # Cap the snapshot so a host with thousands of processes doesn't flood the
 # server.  We keep the most resource-hungry ones (the ones an operator would
@@ -197,10 +203,14 @@ class ProcessCollector:
             except psutil.TimeoutExpired:
                 exited = False
         except psutil.AccessDenied:
-            return {
-                "success": False,
-                "error": _("Access denied terminating PID %d") % pid,
-            }
+            # Not the agent's own process: an unprivileged agent signals it
+            # through ``sudo -n kill`` (ROADMAP 28.16), then reaps as above.
+            if not _signal_privileged(pid, force):
+                return {
+                    "success": False,
+                    "error": _("Access denied terminating PID %d") % pid,
+                }
+            exited = _wait_gone(proc)
         except psutil.NoSuchProcess:
             # Already gone between lookup and signal -- treat as success.
             exited = True
@@ -216,3 +226,26 @@ class ProcessCollector:
             "signal": "SIGKILL" if force else "SIGTERM",
             "exited": exited,
         }
+
+
+def _signal_privileged(pid: int, force: bool) -> bool:
+    """``kill -s TERM|KILL <pid>`` through the privileged runner.  Only for a
+    real process other than init, and only where it can elevate."""
+    argv = ["kill", "-s", "KILL" if force else "TERM", str(int(pid))]
+    if pid <= 1 or is_root() or not needs_elevation(argv):
+        return False
+    try:
+        result = run_privileged(argv, capture_output=True, text=True, timeout=10)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
+def _wait_gone(proc) -> bool:
+    try:
+        proc.wait(timeout=5)
+        return True
+    except psutil.TimeoutExpired:
+        return False
+    except psutil.Error:
+        return True  # gone (or no longer ours to wait on): it exited

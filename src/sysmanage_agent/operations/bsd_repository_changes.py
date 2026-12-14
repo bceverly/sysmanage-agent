@@ -1,0 +1,207 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""Third-party repositories on FreeBSD, NetBSD and macOS, beyond listing.
+
+Delete, enable and disable refused every OS but Linux, although listing and
+adding worked on FreeBSD, NetBSD and macOS -- the UI could add a repository
+it could never remove (ROADMAP 28.16, GAP-A12).  Adding was broken too:
+
+* FreeBSD wrote ``/usr/local/etc/pkg/repos/<name>.conf`` as the
+  unprivileged agent user ("Permission denied", GAP-A14).  The file now goes
+  in through ``repository_files.write_root_file``; ``enabled: yes|no`` in it
+  is what enable / disable change, and delete removes it.
+* NetBSD cloned a pkgsrc source tree with git into ``/usr/pkgsrc`` -- not a
+  binary repository at all, and unwritable for the agent (GAP-A15).  pkgin
+  reads its repositories from ``/usr/pkg/etc/pkgin/repositories.conf``, one
+  URL per line, ``#`` to disable: that file is what list / add / delete /
+  enable / disable now change, then ``pkgin update``.  The official
+  ``*.netbsd.org`` repositories are not third-party and are not listed.
+* macOS: ``brew untap`` removes a tap.  Homebrew taps cannot be disabled
+  (not applicable; capability_probes says so).
+"""
+
+import asyncio
+import logging
+import os
+import re
+import shlex
+from typing import Any, Dict, Optional
+from urllib.parse import urlparse
+
+from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import elevate_shell
+from src.sysmanage_agent.operations import repository_files
+from src.sysmanage_agent.operations.apk_pacman_repository_operations import (
+    apk_add,
+    apk_edit,
+    line_entry,
+)
+
+logger = logging.getLogger(__name__)
+
+FREEBSD_REPOS_DIR = "/usr/local/etc/pkg/repos"
+PKGIN_REPOSITORIES = "/usr/pkg/etc/pkgin/repositories.conf"
+
+_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
+_URL_OK = re.compile(r"^(https?|ftp|file|pkg\+https?)://[^\s\"#{}]+$")
+_ENABLED = re.compile(r"(\benabled\s*:\s*)(\"?)(yes|no|true|false|on|off)\2", re.I)
+
+
+def _done(message: str) -> Dict[str, Any]:
+    return {"success": True, "result": message}
+
+
+def _failed(error: str) -> Dict[str, Any]:
+    return {"success": False, "error": error}
+
+
+# ---------------------------------------------------------------- FreeBSD ---
+
+
+def freebsd_config(name: str, url: str) -> str:
+    """A pkg repository configuration file."""
+    return f'{name}: {{\n  url: "{url}",\n  enabled: yes\n}}\n'
+
+
+def freebsd_toggle(content: str, enable: bool) -> str:
+    """``content`` with its ``enabled:`` set (added when absent)."""
+    value = "yes" if enable else "no"
+    if _ENABLED.search(content):
+        return _ENABLED.sub(lambda m: f"{m.group(1)}{value}", content, count=1)
+    head, brace, tail = content.rpartition("}")
+    if not brace:
+        return content
+    return f"{head.rstrip()}\n  enabled: {value}\n}}{tail}"
+
+
+def _freebsd_path(name: str) -> Optional[str]:
+    if not _NAME.match(name or ""):
+        return None
+    return os.path.join(FREEBSD_REPOS_DIR, f"{name}.conf")
+
+
+async def freebsd_add(name: str, url: str) -> Dict[str, Any]:
+    """Write ``<name>.conf`` as root."""
+    if not url:
+        return _failed(_("Repository URL is required for FreeBSD pkg"))
+    path = _freebsd_path(name)
+    if path is None or not _URL_OK.match(url):
+        return _failed(_("Invalid repository name or URL"))
+    error = await asyncio.to_thread(
+        repository_files.write_root_file, path, freebsd_config(name, url), "FreeBSD"
+    )
+    return _failed(error) if error else _done(_("Repository added successfully"))
+
+
+async def freebsd_change(name: str, action: str) -> Dict[str, Any]:
+    """Delete, enable or disable ``<name>.conf``."""
+    path = _freebsd_path(name)
+    if path is None or not os.path.isfile(path):
+        return _failed(_("Repository not found: %s") % name)
+    if action == "delete":
+        error = await asyncio.to_thread(
+            repository_files.remove_root_file, path, "FreeBSD"
+        )
+        return _failed(error) if error else _done(_("Repository removed successfully"))
+    content = await asyncio.to_thread(repository_files.read_text, path)
+    error = await asyncio.to_thread(
+        repository_files.write_root_file,
+        path,
+        freebsd_toggle(content, action == "enable"),
+        "FreeBSD",
+    )
+    if error:
+        return _failed(error)
+    return _done(
+        _("Repository enabled successfully")
+        if action == "enable"
+        else _("Repository disabled successfully")
+    )
+
+
+# ----------------------------------------------------------------- NetBSD ---
+
+
+def _netbsd_official(url: str) -> bool:
+    host = urlparse(url).hostname or ""
+    return host == "netbsd.org" or host.endswith(".netbsd.org")
+
+
+def parse_pkgin(content: str) -> list:
+    """The third-party repositories in ``repositories.conf``."""
+    repositories = []
+    for line in content.splitlines():
+        entry = line_entry(line)
+        if entry is None or _netbsd_official(entry[2]):
+            continue
+        repositories.append(
+            {"name": entry[2], "type": "pkgin", "url": entry[2],
+             "enabled": entry[0], "file_path": PKGIN_REPOSITORIES}
+        )  # fmt: skip
+    return repositories
+
+
+async def netbsd_list() -> list:
+    """pkgin's third-party repositories."""
+    content = await asyncio.to_thread(repository_files.read_text, PKGIN_REPOSITORIES)
+    return parse_pkgin(content)
+
+
+async def netbsd_change(name: str, action: str, url: str = "") -> Dict[str, Any]:
+    """Add (``url``), delete, enable or disable a pkgin repository."""
+    content = await asyncio.to_thread(repository_files.read_text, PKGIN_REPOSITORIES)
+    if action == "add":
+        url = url or name
+        if not _URL_OK.match(url or ""):
+            return _failed(_("Repository URL is required for NetBSD pkgin"))
+        new_content = apk_add(content, url)
+        if new_content is None:
+            return _failed(_("Repository already exists: %s") % url)
+    else:
+        new_content = apk_edit(content, name, action)
+        if new_content is None:
+            return _failed(_("Repository not found: %s") % name)
+    error = await asyncio.to_thread(
+        repository_files.write_root_file, PKGIN_REPOSITORIES, new_content, "NetBSD"
+    )
+    if error:
+        return _failed(error)
+    messages = {
+        "add": _("Repository added successfully"),
+        "delete": _("Repository removed successfully"),
+        "enable": _("Repository enabled successfully"),
+        "disable": _("Repository disabled successfully"),
+    }
+    return _done(messages[action])
+
+
+# ------------------------------------------------------------------ macOS ---
+
+
+async def homebrew_untap(agent_instance, tap: str) -> Dict[str, Any]:
+    """``brew untap <tap>`` as the Homebrew owner."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.operations.bsd_macos_repository_operations import (
+        brew_command,
+    )
+
+    if "/" not in (tap or "") or not re.match(r"^[A-Za-z0-9._/-]+$", tap):
+        return _failed(_("Invalid tap format. Use 'user/repo' format"))
+    brew = brew_command()
+    if brew is None:
+        return _failed(_("Homebrew is not installed"))
+    result = await agent_instance.system_ops.execute_shell_command(
+        {"command": f"{brew} untap {shlex.quote(tap)}"}
+    )
+    if result.get("success"):
+        return _done(_("Tap removed successfully"))
+    return _failed(
+        (result.get("result") or {}).get("stderr") or result.get("error", "")
+    )
+
+
+def pkgin_update_command() -> str:
+    """Refresh pkgin's catalog after a repository change."""
+    return elevate_shell("pkgin -y update")

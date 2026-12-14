@@ -1,0 +1,485 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper-repos -- whole restate repositories on a storage
+host (backups of hosts that are gone), for the agent's root helper
+(installer/common/agent-helper), which reads this file through a root-owned
+path and runs it in a namespace of its own: ``Refused`` and ``HELPER`` (the
+helper's own globals) come from it.  Not executable, never imported from the
+agent's tree.
+
+Before this, the agent ran ``restate --json repos *`` and ``restate --json
+[--dry-run] [--even-protected] destroy *`` through sudo.  sudo's trailing
+``*`` matches spaces and restate's getopt permutes its arguments, so the
+agent's account could add ``--even-protected`` anywhere, or ``--result FILE``
+(restate writes FILE as root) even through the "read-only" repos rule.  Here
+every argv is built from checked fields, and no caller string is ever an
+option: paths are absolute (they start with ``/``), the identity is 32 hex
+digits, and each option is a constant.
+
+    {"op": "repo_list", "path": "/storage/root", "envelope", "announcement"}
+    {"op": "repo_destroy", "repository": "/storage/root/name",
+                           "repo_id": "<32 hex>", "staged": false,
+                           "dry_run": false, "envelope", "announcement"}
+    {"op": "repo_btrfs_cleanup", "repository", "repo_id", "envelope",
+                                 "announcement"}
+    {"op": "repo_grants_remove", "repository", "repo_id", "envelope",
+                                 "announcement"}
+    {"op": "proxy_reload"}
+
+THE SERVER'S WORD
+-----------------
+``envelope`` is the server's signed ``backup_run`` command message, checked
+as the playbook op checks one (Ed25519 AND ML-DSA-87, validity window, the
+command keys under the helper's pinned server identity).
+
+* Removal (``repo_destroy``, ``repo_btrfs_cleanup``, ``repo_grants_remove``)
+  always needs a signed ``destroy_repository``.  The request must name the
+  repository and identity that command names; the storage root is its
+  ``target_path``; ``--even-protected`` is passed only when that command says
+  ``even_protected`` -- never on the agent's word.  Each destructive step runs
+  at most once per signed command (its nonce); a dry run is not counted.
+* A listing needs a signed ``list_repositories`` (its ``path``) or
+  ``destroy_repository`` (its ``target_path``) naming that path, or a path
+  under one of the rules' ``roots``.
+
+THE PATHS
+---------
+The repository must be directly under the storage root, with a plain name
+(``^[A-Za-z0-9][A-Za-z0-9._-]*$``) and no symlink at it; the root must resolve
+(realpath) inside one of the rules' ``roots`` when the rules list any.  A
+removal cut off part way is finished at restate's own staging name beside it
+(``.restate-destroying-<identity>``), built here, never taken from the agent.
+A repository that is its own ZFS dataset (it must be ``<the dataset mounted at
+the root>/<its name>``) is checked by restate under its lock (``--dry-run``)
+and then destroyed whole with ``zfs destroy -r`` of exactly that dataset.  A
+btrfs subvolume restate emptied but could not remove is deleted only when it
+is that staging name, a subvolume, and empty.
+
+RULES (``repositories`` in the helper's rules file; absent or false: refused)
+-----
+    enabled      the ops at all
+    roots        storage roots every path must resolve inside (optional)
+    grants_dir   restate-proxy's grants (default /etc/restate/proxy.d)
+    max_timeout  seconds a restate repos / destroy may run (default 14400)
+
+REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
+mismatch, bad_path, bad_name, bad_id, not_under_root, not_signed_path,
+symlink, dataset_mismatch, not_found, not_subvolume, not_empty, no_restate,
+no_zfs, no_btrfs, no_tool, replayed, timeout, too_large.
+"""
+
+import os
+import re
+import signal
+import stat
+import subprocess  # nosec B404 - fixed argv built here
+import sys
+import time
+
+try:
+    Refused  # noqa: B018  # pylint: disable=used-before-assignment
+except NameError:  # loaded on its own (never in use)
+
+    class Refused(Exception):  # pylint: disable=function-redefined
+        """A request that must not be obeyed."""
+
+        def __init__(self, code, detail=""):
+            super().__init__(detail or code)
+            self.code = code
+            self.detail = detail or code
+
+
+HELPER = globals().get("HELPER") or {}
+
+LIST, DESTROY = "list_repositories", "destroy_repository"
+STAGING = ".restate-destroying-"
+GRANTS_DIR = "/etc/restate/proxy.d"
+UNIT, FREEBSD_SERVICE = "restate-proxy.service", "restate_proxy"
+BTRFS_SUBVOLUME_ROOT_INODE = 256
+DEFAULT_TIMEOUT = 4 * 3600
+MAX_PATH = 1024
+MAX_OUTPUT = 16 * 1024 * 1024
+STDERR_TAIL = 4000
+MAX_GRANT = 64 * 1024
+ZFS, BTRFS, PLAIN = "zfs", "btrfs", "plain"
+
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
+_DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,1023}$")
+_GRANT = re.compile(r"^\w[\w.-]{0,63}\.conf$", re.ASCII)
+
+
+def _log(op, verdict, code="", **details):
+    if HELPER.get("log"):
+        HELPER["log"](op, verdict, code, **details)
+
+
+# ------------------------------------------------------------------ rules
+
+
+# What a missing section should hold, as the refusal tells the admin.
+SECTION = {"enabled": True, "roots": [], "grants_dir": GRANTS_DIR,
+           "max_timeout": DEFAULT_TIMEOUT}  # fmt: skip
+
+
+def settings(rules):
+    require = HELPER.get("require_section")
+    if require is not None and "repositories" not in rules:
+        return require(rules, "repositories", SECTION)
+    conf = HELPER["section"](rules, "repositories")
+    if not conf.get("enabled"):
+        raise Refused("op_disabled", "whole-repository operations are off in the rules")
+    return conf
+
+
+def timeout(conf):
+    try:
+        return max(60, int(conf.get("max_timeout") or DEFAULT_TIMEOUT))
+    except (TypeError, ValueError):
+        return DEFAULT_TIMEOUT
+
+
+# ------------------------------------------------------------------ paths
+
+
+def check_path(value, what="path"):
+    """An absolute, normalized path below ``/`` (so never an option)."""
+    if (
+        not isinstance(value, str)
+        or not value.startswith("/")
+        or value.startswith("//")
+        or len(value) > MAX_PATH
+        or "\0" in value
+        or value == "/"
+        or os.path.normpath(value) != value
+    ):
+        raise Refused("bad_path", f"the {what} must be an absolute, normalized path")
+    return value
+
+
+def root_of(value):
+    """A storage root as the server sent it (a trailing slash dropped)."""
+    if isinstance(value, str) and len(value) > 1 and value.endswith("/"):
+        value = value.rstrip("/") or "/"
+    return check_path(value, "storage path")
+
+
+def _within(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def configured_roots(conf):
+    return [r for r in conf.get("roots") or [] if isinstance(r, str) and r.startswith("/")]
+
+
+def check_root(conf, root):
+    """The root as it resolves; inside a configured root when there are any."""
+    real = os.path.realpath(root)
+    roots = configured_roots(conf)
+    if roots and not any(_within(real, os.path.realpath(r)) for r in roots):
+        raise Refused("not_under_root", f"{root} is not under a storage root of the rules")
+    return real
+
+
+def check_repository(conf, root, repository):
+    """The repository directly under the root, by a plain name."""
+    parent, name = os.path.split(check_path(repository, "repository"))
+    if not _NAME.match(name):
+        raise Refused("bad_name", f"{name!r} is not a repository name")
+    real_root = check_root(conf, root)
+    if parent != root or os.path.realpath(parent) != real_root:
+        raise Refused("not_under_root", f"{repository} is not directly under {root}")
+    return name
+
+
+def no_symlink(path):
+    try:
+        if stat.S_ISLNK(os.lstat(path).st_mode):
+            raise Refused("symlink", f"{path} is a symbolic link")
+    except FileNotFoundError:
+        pass  # restate says so itself
+
+
+def staged(cmd):
+    """Where restate moved the repository while removing it."""
+    return os.path.join(cmd["root"], STAGING + cmd["repo_id"])
+
+
+# ------------------------------------------------------- the server's word
+
+
+def backup_command(envelope):
+    """The parameters of a signed backup_run (one generic_command deep)."""
+    if envelope.get("message_type") != "command" or not isinstance(envelope.get("data"), dict):
+        raise Refused("wrong_command", "not a command message")
+    data = envelope["data"]
+    if data.get("command_type") == "generic_command":
+        data = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    if data.get("command_type") != "backup_run":
+        raise Refused("wrong_command", f"{data.get('command_type')} is not a backup_run")
+    params = data.get("parameters")
+    if not isinstance(params, dict) or params.get("action") not in (LIST, DESTROY):
+        raise Refused("wrong_command", "not a repository listing or removal")
+    return params
+
+
+def signed(rules, state, request, now):
+    """``(signature fields, parameters)`` of the server's signed command."""
+    envelope = request.get("envelope")
+    if not isinstance(envelope, dict):
+        raise Refused("unsigned", "no signed command was passed")
+    keys = HELPER["trusted_keys"](rules, state, request.get("announcement"))
+    meta = HELPER["load_crypto"]()["verify_envelope"](envelope, keys, now)
+    return meta, backup_command(envelope)
+
+
+def signed_destroy(conf, rules, state, request, now):
+    """``(signature fields, the removal)``: what the signed command names,
+    which the request must name too."""
+    meta, params = signed(rules, state, request, now)
+    if params.get("action") != DESTROY:
+        raise Refused("wrong_command", "the signed command removes no repository")
+    root = root_of(params.get("target_path"))
+    repository = check_path(params.get("repository"), "repository")
+    repo_id = params.get("repo_id")
+    if not isinstance(repo_id, str) or not _ID.match(repo_id):
+        raise Refused("bad_id", "the repository's identity must be 32 hex digits")
+    if request.get("repository") != repository or request.get("repo_id") != repo_id:
+        raise Refused("mismatch", "the request names another repository than the server")
+    check_repository(conf, root, repository)
+    return meta, {"root": root, "repository": repository, "repo_id": repo_id,
+                  "even_protected": params.get("even_protected") is True}  # fmt: skip
+
+
+def once(state, meta, step, now):
+    """Each destructive step of a signed command runs once."""
+    with state.lock():
+        key = f"{meta['nonce']}:{step}"
+        nonces = {k: v for k, v in state.read("nonces.json", {}).items() if v >= now - 600}
+        if key in nonces:
+            raise Refused("replayed", f"this command's {step} was already run once")
+        nonces[key] = meta["expires_at"]
+        state.write("nonces.json", nonces)
+
+
+# --------------------------------------------------------------- running
+
+
+def tool(names, code):
+    found = HELPER["find_tool"](names)
+    if found is None:
+        raise Refused(code, f"no root-owned {names[0]} on the fixed PATH")
+    return found
+
+
+def run(argv, seconds):
+    """``{"exit_code", "stdout", "stderr"}`` of a fixed argv."""
+    env = {"PATH": HELPER["SAFE_PATH"], "LC_ALL": "C", "LANG": "C"}
+    with subprocess.Popen(  # nosec B603 - argv built here from checked fields
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd="/", env=env, start_new_session=True,
+    ) as proc:  # fmt: skip
+        try:
+            out, err = proc.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired as error:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            name = os.path.basename(argv[0])
+            raise Refused("timeout", f"{name} ran longer than {seconds} seconds") from error
+    if len(out) > MAX_OUTPUT:
+        raise Refused("too_large", f"{os.path.basename(argv[0])} answered too much")
+    return {
+        "exit_code": proc.returncode,
+        "stdout": out.decode("utf-8", "replace"),
+        "stderr": err[-STDERR_TAIL:].decode("utf-8", "replace"),
+    }
+
+
+def destroy_argv(restate, path, cmd, dry_run):
+    """Options in one fixed order, each a constant."""
+    options = ["--json"]
+    if dry_run:
+        options.append("--dry-run")
+    if cmd["even_protected"]:
+        options.append("--even-protected")
+    return [restate, *options, "destroy", path, "--confirm", cmd["repo_id"]]
+
+
+def _mounts(listing):
+    found = {}
+    for line in listing.splitlines():
+        name, _tab, mount = line.partition("\t")
+        if name and mount.startswith("/"):
+            found.setdefault(mount, name)
+    return found
+
+
+def zfs_dataset(cmd):
+    """The repository's own ZFS dataset, or None when it is no dataset's
+    mount point; Refused when the dataset there is not the root's dataset's
+    child of the repository's name."""
+    zfs = HELPER["find_tool"](("zfs",))
+    if zfs is None:
+        return None
+    listing = run([zfs, "list", "-H", "-t", "filesystem", "-o", "name,mountpoint"], 120)
+    if listing["exit_code"] != 0:
+        return None
+    mounts = _mounts(listing["stdout"])
+    repository, root = cmd["repository"], cmd["root"]
+    dataset = mounts.get(repository) or mounts.get(os.path.realpath(repository))
+    if dataset is None:
+        return None
+    parent = mounts.get(root) or mounts.get(os.path.realpath(root))
+    name = os.path.basename(repository)
+    if parent is None or dataset != f"{parent}/{name}" or not _DATASET.match(dataset):
+        raise Refused("dataset_mismatch",
+                      f"{dataset} is not the repository's own dataset under {parent}")  # fmt: skip
+    return dataset
+
+
+def is_subvolume(path):
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(info.st_mode) and info.st_ino == BTRFS_SUBVOLUME_ROOT_INODE
+
+
+# ------------------------------------------------------------------- ops
+
+
+def op_list(rules, state, request, now):
+    conf = settings(rules)
+    path = check_path(request.get("path"))
+    if request.get("envelope") is not None:
+        _meta, params = signed(rules, state, request, now)
+        root = root_of(params.get("path") if params.get("action") == LIST
+                       else params.get("target_path"))  # fmt: skip
+        if path != root:
+            raise Refused("not_signed_path", f"{path} is not the path the server named")
+        check_root(conf, root)
+    elif not configured_roots(conf):
+        raise Refused("unsigned", "a listing needs the server's signed command")
+    else:
+        check_root(conf, path)
+    no_symlink(path)
+    argv = [tool(("restate",), "no_restate"), "--json", "repos", path]
+    _log("repo_list", "allowed", path=path)
+    return {"ok": True, **run(argv, timeout(conf))}
+
+
+def op_destroy(rules, state, request, now):
+    conf = settings(rules)
+    meta, cmd = signed_destroy(conf, rules, state, request, now)
+    dry_run = request.get("dry_run") is True
+    resuming = request.get("staged") is True
+    restate = tool(("restate",), "no_restate")
+    path = staged(cmd) if resuming else cmd["repository"]
+    no_symlink(path)
+    dataset = None if resuming else zfs_dataset(cmd)
+    kind = ZFS if dataset else (BTRFS if is_subvolume(path) else PLAIN)
+    if not dry_run:
+        once(state, meta, "destroy", now)
+    _log("repo_destroy", "allowed", repository=path, id=cmd["repo_id"], kind=kind,
+         dataset=dataset, dry_run=dry_run, even_protected=cmd["even_protected"])  # fmt: skip
+    seconds = timeout(conf)
+    checked = run(destroy_argv(restate, path, cmd, dry_run or dataset is not None), seconds)
+    result = {"ok": True, "kind": kind, "dataset": dataset, **checked}
+    if dataset is None or dry_run or checked["exit_code"] != 0:
+        return result
+    done = run([tool(("zfs",), "no_zfs"), "destroy", "-r", dataset], seconds)
+    result.update(zfs_exit=done["exit_code"], zfs_stderr=done["stderr"])
+    return result
+
+
+def op_btrfs_cleanup(rules, state, request, now):
+    conf = settings(rules)
+    meta, cmd = signed_destroy(conf, rules, state, request, now)
+    path = staged(cmd)
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError as error:
+        raise Refused("not_found", path) from error
+    if stat.S_ISLNK(info.st_mode):
+        raise Refused("symlink", f"{path} is a symbolic link")
+    if not is_subvolume(path):
+        raise Refused("not_subvolume", f"{path} is not a btrfs subvolume")
+    if os.listdir(path):
+        raise Refused("not_empty", f"{path} still holds files")
+    btrfs = tool(("btrfs",), "no_btrfs")
+    once(state, meta, "btrfs", now)
+    _log("repo_btrfs_cleanup", "allowed", path=path, id=cmd["repo_id"])
+    done = run([btrfs, "subvolume", "delete", path], timeout(conf))
+    ok = done["exit_code"] == 0
+    return {"ok": ok, "code": "" if ok else "delete_failed", **done}
+
+
+def _grant_names(dfd, wanted):
+    found = []
+    for name in sorted(os.listdir(dfd)):
+        if not _GRANT.match(name):
+            continue
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+        except OSError:
+            continue
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                continue
+            text = os.read(fd, MAX_GRANT).decode("utf-8", "replace")
+        finally:
+            os.close(fd)
+        if any(line.strip() == wanted for line in text.splitlines()):
+            found.append(name)
+    return found
+
+
+def op_grants_remove(rules, state, request, now):
+    conf = settings(rules)
+    meta, cmd = signed_destroy(conf, rules, state, request, now)
+    directory = conf.get("grants_dir") or GRANTS_DIR
+    try:
+        dfd = os.open(check_path(directory, "grants directory"),
+                      os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))  # fmt: skip
+    except FileNotFoundError:
+        return {"ok": True, "removed": []}
+    try:
+        names = _grant_names(dfd, f"repository = {cmd['repository']}")
+        if names:
+            once(state, meta, "grants", now)
+        for name in names:
+            os.unlink(name, dir_fd=dfd)
+    finally:
+        os.close(dfd)
+    removed = [os.path.join(directory, name) for name in names]
+    _log("repo_grants_remove", "allowed", repository=cmd["repository"], removed=len(removed))
+    return {"ok": True, "removed": removed}
+
+
+def op_proxy_reload(rules, _state, _request, _now):
+    settings(rules)
+    if sys.platform.startswith("linux") and os.path.isdir("/run/systemd/system"):
+        argv = [tool(("systemctl",), "no_tool"), "reload", UNIT]
+    elif sys.platform.startswith("freebsd"):
+        argv = [tool(("service",), "no_tool"), FREEBSD_SERVICE, "reload"]
+    else:
+        return {"ok": True, "reloaded": False}
+    done = run(argv, 120)
+    return {"ok": True, "reloaded": done["exit_code"] == 0, **done}
+
+
+OPS = {
+    "repo_list": op_list,
+    "repo_destroy": op_destroy,
+    "repo_btrfs_cleanup": op_btrfs_cleanup,
+    "repo_grants_remove": op_grants_remove,
+    "proxy_reload": op_proxy_reload,
+}
+
+
+def handle(rules, state, request):
+    """The answer to one repository request (a dict); raises Refused."""
+    return OPS[request.get("op")](rules, state, request, int(time.time()))

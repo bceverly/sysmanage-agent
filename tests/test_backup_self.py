@@ -109,12 +109,11 @@ def _self_params(**over):
 def test_validation_admits_both_sides_on_a_local_target():
     policy = v.check_policy(
         _self_params(),
-        mountinfo=lambda: "",
         realpath=lambda p: p,
         isdir=lambda p: True,
         zfs_mounts=lambda: (),
     )
-    assert policy["role"] == "self" and policy["nfs"] is None
+    assert policy["role"] == "self" and "nfs" not in policy
     assert policy["repository"] == f"{STORAGE}/nas-1"
     assert policy["jobs"]["capture"]["append_only"] is True
     assert set(policy["jobs"]) == {"capture", "snapshots", "prune", "protect", "seal"}
@@ -123,7 +122,7 @@ def test_validation_admits_both_sides_on_a_local_target():
 def test_validation_refuses_what_neither_side_runs():
     with pytest.raises(v.PolicyError, match="may not run"):
         v.check_policy(
-            _self_params(jobs={"install": {}}), mountinfo=lambda: "",
+            _self_params(jobs={"install": {}}),
             realpath=lambda p: p, isdir=lambda p: True, zfs_mounts=lambda: (),
         )  # fmt: skip
 
@@ -148,7 +147,7 @@ def test_the_self_rules_come_last_so_no_keep_brings_the_backups_back():
     assert rules[0] == job_builder.network_rules_path(PID)
 
 
-def test_prepare_makes_the_dataset_with_no_export_and_no_address(monkeypatch):
+def test_prepare_makes_the_dataset_with_no_init_and_no_address(monkeypatch):
     monkeypatch.setattr(
         storage_prepare.pwd, "getpwnam", lambda n: SimpleNamespace(pw_uid=1)
     )
@@ -168,7 +167,7 @@ def test_prepare_makes_the_dataset_with_no_export_and_no_address(monkeypatch):
             is_subvolume=lambda _p: False, listdir=missing,
         )  # fmt: skip
         assert steps["commands"] == [["zfs", "create", "tank/backups/restate/nas-1"]]
-        assert steps["export_file"] is None and steps["reload"] is False
+        assert "export_file" not in steps and steps["init"] is None
 
 
 @pytest.mark.asyncio

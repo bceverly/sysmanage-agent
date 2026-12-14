@@ -56,12 +56,12 @@ def _put(store, pki, **validity):
 # -- the CSR ------------------------------------------------------------------
 
 
-def test_csr_is_well_formed_p256():
+def test_csr_is_well_formed_p384():
     key = generate_key()
     csr = x509.load_pem_x509_csr(build_csr(key).encode("ascii"))
     assert csr.is_signature_valid
     assert isinstance(csr.public_key(), ec.EllipticCurvePublicKey)
-    assert isinstance(csr.public_key().curve, ec.SECP256R1)
+    assert isinstance(csr.public_key().curve, ec.SECP384R1)
     assert csr.public_key().public_numbers() == key.public_key().public_numbers()
     assert isinstance(csr.signature_hash_algorithm, hashes.SHA256)
 
@@ -174,7 +174,7 @@ def test_no_renewal_outside_thirty_days(store, pki):
 
 def test_certificate_without_its_key_needs_renewal(store, pki):
     _put(store, pki)
-    other = ec.generate_private_key(ec.SECP256R1())
+    other = ec.generate_private_key(ec.SECP384R1())
     store.client_key_path.write_bytes(key_pem(other))
     assert store.certificate_state()[0] == "none"
     assert store.needs_renewal() is True

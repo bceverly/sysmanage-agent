@@ -165,6 +165,24 @@ def _arguments(argv):
     raise ValueError("usage")
 
 
+# The processors FreeBSD packages are built for, by their pkg ABI names
+# (28.25).  The CI leg says which in FREEBSD_ABI_ARCH; amd64 by default.
+ABI_ARCHS = ("amd64", "aarch64", "riscv64", "powerpc64le")
+
+
+def abi_arch(environ=None) -> str:
+    """The package's processor (FREEBSD_ABI_ARCH); ValueError for one
+    FreeBSD packages are not built for."""
+    arch = (os.environ if environ is None else environ).get(
+        "FREEBSD_ABI_ARCH"
+    ) or "amd64"
+    if arch not in ABI_ARCHS:
+        raise ValueError(
+            f"FREEBSD_ABI_ARCH={arch!r} is not one of {', '.join(ABI_ARCHS)}"
+        )
+    return arch
+
+
 def main() -> int:
     try:
         staging, version, system_major = _arguments(sys.argv[1:])
@@ -191,10 +209,14 @@ def main() -> int:
         return 1
     flatsize = sum((staging / path.lstrip("/")).stat().st_size for path in files)
     deps = SYSTEM_DEPS if system_major else DEPS
+    try:
+        arch = abi_arch()
+    except ValueError as exc:
+        print(f"ERROR: {exc}")
+        return 2
     compact = {**COMMON, "version": version, "flatsize": flatsize}
-    if system_major:
-        # Only that major's repository has a python312 that links OpenSSL 3.5.
-        compact["arch"] = f"FreeBSD:{system_major}:amd64"
+    # Only that major's repository has a python312 that links OpenSSL 3.5.
+    compact["arch"] = f"FreeBSD:{system_major or '*'}:{arch}"
     full = {
         **compact,
         "desc": "SysManage Agent: inventory, updates, monitoring, security policy, "

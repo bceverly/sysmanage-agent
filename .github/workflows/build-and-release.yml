@@ -58,8 +58,10 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+# Read-only by default; the jobs that write to the GitHub release ask for
+# contents: write themselves.
 permissions:
-  contents: write  # Needed for creating releases and pushing to repos
+  contents: read
 
 jobs:
   # Hard release gate: every locale must be 100% translated.  Offline -- no
@@ -72,6 +74,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
@@ -81,27 +85,33 @@ jobs:
       - name: Verify all locales are 100% translated (offline)
         run: python scripts/translate_i18n.py --check
 
-  # Wait for CI tests to pass before building
-  wait-for-tests:
-    name: Wait for CI Tests
-    runs-on: ubuntu-latest
-    needs: i18n-gate
-    timeout-minutes: 60
-    steps:
-      - name: Wait for CI workflow
-        uses: lewagon/wait-on-check-action@74049309dfeff245fe8009a0137eacf28136cb3c # v1.5.0
-        with:
-          ref: ${{ github.sha }}
-          check-name: 'Backend Tests (Python 3.11)'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 30
+  # The release gate: the whole CI pipeline (ci.yml) runs as part of this
+  # workflow, and every build job needs it.  ROADMAP 28.31: this used to be a
+  # wait-for-tests job holding a runner while it polled for
+  # "Backend Tests (Python 3.11)" alone, so failing bandit, safety, pylint or
+  # the 3.12-3.14 legs did not stop a release.  Now any failing ci.yml job does.
+  ci:
+    name: CI/CD Pipeline
+    uses: ./.github/workflows/ci.yml
+    # The badge-update steps (tag runs only) push a branch and open a PR; a
+    # called workflow can never hold more than its caller grants.
+    permissions:
+      contents: write
+      pull-requests: write
+    # Only the secrets ci.yml reads (its workflow_call.secrets), not all.
+    secrets:
+      AUTO_MERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      # Read only by ci.yml's SonarCloud job, which skips tag runs.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
 
   # Ubuntu/Debian .deb Package Build
   build-ubuntu:
     name: Build .deb Package (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
     strategy:
       fail-fast: false
       matrix:
@@ -116,6 +126,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -136,7 +148,7 @@ jobs:
             # Extract version from tag (remove 'v' prefix)
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: $VERSION"
 
       # Configure apt before anything installs: GitHub's Azure mirror
@@ -163,6 +175,7 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
 
@@ -215,55 +228,20 @@ jobs:
             --python-version 3.12 \
             --no-binary :all: 2>/dev/null || true
 
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Downloaded $(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels"
           ls -lh vendor/
 
       - name: Create source tarball
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          # Create directory structure for Debian package
-          mkdir -p ../sysmanage-agent-$VERSION
-
-          # Copy source files
-          cp -r src ../sysmanage-agent-$VERSION/
-          cp main.py ../sysmanage-agent-$VERSION/
-          cp alembic.ini ../sysmanage-agent-$VERSION/
-          cp requirements.txt ../sysmanage-agent-$VERSION/
-          cp requirements-prod.txt ../sysmanage-agent-$VERSION/
-          cp README.md ../sysmanage-agent-$VERSION/ || touch ../sysmanage-agent-$VERSION/README.md
-          cp -r installer/ubuntu/debian ../sysmanage-agent-$VERSION/
-
-          # Copy installer files to the package
-          mkdir -p ../sysmanage-agent-$VERSION/installer/ubuntu
-          cp installer/ubuntu/*.service ../sysmanage-agent-$VERSION/installer/ubuntu/
-          mkdir -p "../sysmanage-agent-$VERSION/installer/common"
-          cp installer/common/ensure-venv.sh "../sysmanage-agent-$VERSION/installer/common/"
-          mkdir -p "../sysmanage-agent-$VERSION/installer/python"
-          cp installer/python/pinned_python.py "../sysmanage-agent-$VERSION/installer/python/"
-          cp installer/common/malware-scan "../sysmanage-agent-$VERSION/installer/common/"
-          cp installer/common/drill-firewall "../sysmanage-agent-$VERSION/installer/common/"
-          cp installer/ubuntu/*.sudoers ../sysmanage-agent-$VERSION/installer/ubuntu/
-          cp installer/ubuntu/*.example ../sysmanage-agent-$VERSION/installer/ubuntu/
-
-          # Copy SBOM to the package
-          cp -r sbom ../sysmanage-agent-$VERSION/
-
-          # Copy vendor directory for offline pip install
-          cp -r vendor ../sysmanage-agent-$VERSION/
-
-          # Create orig tarball
-          cd ..
-          tar czf sysmanage-agent_$VERSION.orig.tar.gz sysmanage-agent-$VERSION/
-
-          # Return to package directory
-          cd sysmanage-agent-$VERSION
+        run: sh scripts/stage-deb-source.sh "$VERSION"
 
       - name: Build Debian package
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cd ../sysmanage-agent-$VERSION
+          cd ../sysmanage-agent-"$VERSION"
 
           # One .deb for every Debian and Ubuntu release (the APT suite is
           # "stable"), so it always carries the pinned Python with OpenSSL
@@ -284,7 +262,7 @@ jobs:
         id: package_info
         run: |
           DEB_FILE=$(ls sysmanage-agent_*.deb)
-          echo "deb_file=$DEB_FILE" >> $GITHUB_OUTPUT
+          echo "deb_file=$DEB_FILE" >> "$GITHUB_OUTPUT"
 
           # Get package info
           dpkg-deb --info "$DEB_FILE"
@@ -314,24 +292,159 @@ jobs:
           path: |
             sbom/*.json
 
+  # The .deb for IBM Power (ppc64el) and IBM Z (s390x), 2026-12-13 (ROADMAP
+  # 28.22), and riscv64 for Debian 13 (28.25: Launchpad's riscv64 builds
+  # serve Ubuntu only).  GitHub has no runner for any, so the package is built in an
+  # emulated Ubuntu 22.04 container, with the wheels riscv64-wheels.yml
+  # compiled for jammy's pinned Python (the .deb always bundles that Python,
+  # whose glibc floor every Debian and Ubuntu release we support meets).
+  # continue-on-error: a processor that fails to build never holds back the
+  # release; it is only missing from it, and its warning says so.
+  build-ubuntu-emulated:
+    name: Build .deb Package (${{ matrix.arch }}, emulated)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    needs: [build-riscv64-wheels]
+    if: startsWith(github.ref, 'refs/tags/')
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: ppc64el
+            wheelarch: ppc64le
+          - arch: s390x
+            wheelarch: s390x
+          # Debian 13 riscv64 (ROADMAP 28.25): the repository's riscv64
+          # index (scripts/build-apt-repo.sh) had only the Launchpad build.
+          - arch: riscv64
+            wheelarch: riscv64
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Determine version
+        id: version
+        env:
+          REF: ${{ github.ref }}
+        run: echo "version=${REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+
+      - name: The wheels built for this processor
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ matrix.wheelarch }}-wheels-jammy
+          path: vendor
+
+      - name: SBOM, changelog, requirements and the pip wheel
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 -m pip install cyclonedx-bom
+          make sbom
+          sed -i "s/(0\.1\.0)/(${VERSION})/g" installer/ubuntu/debian/changelog
+          sed -i "s/Mon, 14 Oct 2025 00:00:00 -0400/$(date -R)/g" installer/ubuntu/debian/changelog
+          python3 scripts/update-requirements-prod.py
+          # debian/rules upgrades pip from vendor/ before anything else.
+          pip3 download pip -d vendor --only-binary=:all:
+          # shellcheck disable=SC2012  # counts for the log only
+          echo "Vendored $(ls -1 vendor/*.whl | wc -l) wheels"
+
+      - name: Create source tarball
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: sh scripts/stage-deb-source.sh "$VERSION"
+
+      - name: Enable ${{ matrix.wheelarch }} emulation
+        env:
+          WHEELARCH: ${{ matrix.wheelarch }}
+        run: docker run --rm --privileged tonistiigi/binfmt --install "$WHEELARCH"
+
+      - name: Build Debian package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          WHEELARCH: ${{ matrix.wheelarch }}
+        run: |
+          docker run --rm --platform "linux/$WHEELARCH" -e VERSION \
+            -v "$GITHUB_WORKSPACE/..:/build" -w "/build/sysmanage-agent-$VERSION" ubuntu:22.04 bash -euxc '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -q
+              apt-get install -y -q --no-install-recommends debhelper dh-python \
+                python3-all python3-setuptools python3-pip python3-venv build-essential \
+                devscripts ca-certificates
+              # The same package as the native job: always the pinned Python
+              # (post-quantum key exchange, ROADMAP 28.18).
+              SYSMANAGE_AGENT_PYTHON=bundle dpkg-buildpackage -us -uc -b
+              chown -R "$(stat -c %u:%g /build)" /build
+            '
+          mv ../sysmanage-agent_*.deb "$GITHUB_WORKSPACE/"
+
+      - name: Generate package information
+        run: |
+          DEB_FILE=$(ls sysmanage-agent_*.deb)
+          dpkg-deb --info "$DEB_FILE"
+          sha256sum "$DEB_FILE" > "$DEB_FILE.sha256"
+
+      - name: Upload .deb as artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sysmanage-agent-deb-${{ matrix.arch }}
+          path: |
+            sysmanage-agent_*.deb
+            sysmanage-agent_*.deb.sha256
+
   # CentOS/RHEL/Fedora .rpm Package Build
   build-centos:
-    name: Build .rpm Package (${{ matrix.arch }})
+    name: Build .rpm Package (${{ matrix.el == 'azl3' && 'azl3' || format('el{0}', matrix.el) }} ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
+    # el9 (published under rpm/el9) and el8 (rpm/el8, approved 2026-12-14):
+    # both carry the pinned Python, so both use the same cp312 wheels.  The
+    # el9 files keep their artifact names (sysmanage-agent-rpm-<arch>); the
+    # el8 ones are sysmanage-agent-rpm-el8-<arch> and their RPMs say .el8.
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: x86_64
             runner: ubuntu-latest
+            el: '9'
+            artifact: sysmanage-agent-rpm-x86_64
           - arch: aarch64
             runner: ubuntu-24.04-arm
+            el: '9'
+            artifact: sysmanage-agent-rpm-aarch64
+          - arch: x86_64
+            runner: ubuntu-latest
+            el: '8'
+            artifact: sysmanage-agent-rpm-el8-x86_64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            el: '8'
+            artifact: sysmanage-agent-rpm-el8-aarch64
+          # Azure Linux 3.0 (ROADMAP 28.25, rpm/azl3): the spec's generic
+          # branch (python3), the pinned Python carried as on el8/el9.
+          - arch: x86_64
+            runner: ubuntu-latest
+            el: azl3
+            artifact: sysmanage-agent-rpm-azl3-x86_64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            el: azl3
+            artifact: sysmanage-agent-rpm-azl3-aarch64
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       # Configure apt before anything installs: GitHub's Azure mirror
       # regularly goes dark and apt then walks every repo through a long
@@ -357,6 +470,7 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
 
@@ -374,7 +488,7 @@ jobs:
             # Extract version from tag (remove 'v' prefix)
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: $VERSION"
 
       - name: Generate requirements-prod.txt
@@ -412,6 +526,7 @@ jobs:
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
           cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
           cp "installer/common/drill-firewall" "$TAR_DIR/installer/common/"
+          cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$TAR_DIR/installer/common/"
           cp installer/centos/*.sudoers "$TAR_DIR/installer/centos/"
           cp installer/centos/*.example "$TAR_DIR/installer/centos/"
           cp installer/centos/sysmanage-agent.spec "$TAR_DIR/installer/centos/"
@@ -430,11 +545,11 @@ jobs:
             --platform manylinux2014_${{ matrix.arch }} \
             --platform manylinux_2_17_${{ matrix.arch }} \
             --only-binary=:all:
-          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-$VERSION.tar.gz -C "/tmp/vendor-$VERSION" vendor
+          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz -C "/tmp/vendor-$VERSION" vendor
 
           # Create tarball
           cd /tmp
-          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-$VERSION.tar.gz "$TAR_NAME/"
+          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-"$VERSION".tar.gz "$TAR_NAME/"
 
           echo "Source tarball created"
 
@@ -443,9 +558,9 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           # Extract spec file from source tarball
-          tar -xzf ~/rpmbuild/SOURCES/sysmanage-agent-$VERSION.tar.gz -C /tmp \
-            sysmanage-agent-$VERSION/installer/centos/sysmanage-agent.spec
-          cp /tmp/sysmanage-agent-$VERSION/installer/centos/sysmanage-agent.spec ~/rpmbuild/SPECS/
+          tar -xzf ~/rpmbuild/SOURCES/sysmanage-agent-"$VERSION".tar.gz -C /tmp \
+            sysmanage-agent-"$VERSION"/installer/centos/sysmanage-agent.spec
+          cp /tmp/sysmanage-agent-"$VERSION"/installer/centos/sysmanage-agent.spec ~/rpmbuild/SPECS/
 
           DATE=$(date "+%a %b %d %Y")
 
@@ -458,24 +573,37 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
-          python-version: '3.12'
+          # 3.11 too: the el8 spec branch names python3.11, which only runs
+          # pinned_python.py here (the venv is the pinned Python's).
+          python-version: |
+            3.11
+            3.12
 
       - name: Build RPM package
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          EL: ${{ matrix.el }}
         run: |
           # Use --nodeps to skip dependency checking since we're building on Ubuntu.
-          # This RPM is published under rpm/el9, but Ubuntu's rpmbuild does not
+          # This RPM is published under rpm/el<N>, but Ubuntu's rpmbuild does not
           # define %{el9}; without it the spec fell into its generic branch and
           # built the agent from EL9's python3 (3.9).  Define it so the RPM uses
-          # python3.12, which the vendored cp312 wheels match.
+          # python3.12 (EL8: python3.11), with the vendored cp312 wheels.
           #
-          # Built on Ubuntu for every EL9 minor release, so it always carries
-          # the pinned Python (ROADMAP 28.18): older minors' python3.12 links
-          # OpenSSL 3.2.  On every EL9 the system crypto policy still decides
-          # the groups offered (even the pinned Python reads
-          # /etc/ssl/openssl.cnf), and its DEFAULT offers no ML-KEM.
-          SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "el9 1" ~/rpmbuild/SPECS/sysmanage-agent.spec
+          # Built on Ubuntu for every minor release, so it always carries
+          # the pinned Python (ROADMAP 28.18): older EL9 minors' python3.12
+          # links OpenSSL 3.2, EL8's python3.11 OpenSSL 1.1.1.  The system
+          # crypto policy still decides the groups offered (even the pinned
+          # Python reads /etc/ssl/openssl.cnf), and its DEFAULT offers no
+          # ML-KEM.  The el8 RPM says so in its name (.el8); the el9 one
+          # keeps the name it always had.
+          if [ "$EL" = 8 ]; then
+            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "el8 1" --define "dist .el8" ~/rpmbuild/SPECS/sysmanage-agent.spec
+          elif [ "$EL" = azl3 ]; then
+            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "azl 3" --define "dist .azl3" ~/rpmbuild/SPECS/sysmanage-agent.spec
+          else
+            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "el9 1" ~/rpmbuild/SPECS/sysmanage-agent.spec
+          fi
 
           # Find the built RPM
           RPM_FILE=$(find ~/rpmbuild/RPMS -name "sysmanage-agent-$VERSION-*.rpm" | head -1)
@@ -488,13 +616,13 @@ jobs:
           # Copy to workspace
           cp "$RPM_FILE" "$GITHUB_WORKSPACE/"
 
-          echo "RPM package built: $(basename $RPM_FILE)"
+          echo "RPM package built: $(basename "$RPM_FILE")"
 
       - name: Generate package information
         id: package_info
         run: |
           RPM_FILE=$(ls sysmanage-agent_*.rpm 2>/dev/null || ls sysmanage-agent-*.rpm)
-          echo "rpm_file=$RPM_FILE" >> $GITHUB_OUTPUT
+          echo "rpm_file=$RPM_FILE" >> "$GITHUB_OUTPUT"
 
           # Get package info
           rpm -qip "$RPM_FILE"
@@ -509,7 +637,7 @@ jobs:
       - name: Upload .rpm as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sysmanage-agent-rpm-${{ matrix.arch }}
+          name: ${{ matrix.artifact }}
           path: |
             sysmanage-agent*.rpm
             sysmanage-agent*.rpm.sha256
@@ -519,7 +647,7 @@ jobs:
     name: Build .rpm Package for ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
     strategy:
       matrix:
         target:
@@ -530,6 +658,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       # Configure apt before anything installs: GitHub's Azure mirror
       # regularly goes dark and apt then walks every repo through a long
@@ -555,6 +685,7 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
 
@@ -572,7 +703,7 @@ jobs:
             # Extract version from tag (remove 'v' prefix)
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: $VERSION"
 
       - name: Generate requirements-prod.txt
@@ -610,6 +741,7 @@ jobs:
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
           cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
           cp "installer/common/drill-firewall" "$TAR_DIR/installer/common/"
+          cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$TAR_DIR/installer/common/"
           cp installer/opensuse/*.sudoers "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/*.example "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/sysmanage-agent.spec "$TAR_DIR/installer/opensuse/"
@@ -618,7 +750,7 @@ jobs:
 
           # Create tarball
           cd /tmp
-          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-$VERSION.tar.gz "$TAR_NAME/"
+          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-"$VERSION".tar.gz "$TAR_NAME/"
 
           echo "Source tarball created"
 
@@ -640,19 +772,20 @@ jobs:
 
           # Create vendor tarball
           cd /tmp
-          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-$VERSION.tar.gz vendor/
+          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
 
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Vendor tarball created with $(ls -1 /tmp/vendor/*.whl | wc -l) wheels"
-          ls -lh ~/rpmbuild/SOURCES/sysmanage-agent-vendor-$VERSION.tar.gz
+          ls -lh ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz
 
       - name: Update spec file with version
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           # Extract spec file from source tarball
-          tar -xzf ~/rpmbuild/SOURCES/sysmanage-agent-$VERSION.tar.gz -C /tmp \
-            sysmanage-agent-$VERSION/installer/opensuse/sysmanage-agent.spec
-          cp /tmp/sysmanage-agent-$VERSION/installer/opensuse/sysmanage-agent.spec ~/rpmbuild/SPECS/
+          tar -xzf ~/rpmbuild/SOURCES/sysmanage-agent-"$VERSION".tar.gz -C /tmp \
+            sysmanage-agent-"$VERSION"/installer/opensuse/sysmanage-agent.spec
+          cp /tmp/sysmanage-agent-"$VERSION"/installer/opensuse/sysmanage-agent.spec ~/rpmbuild/SPECS/
 
           DATE=$(date "+%a %b %d %Y")
 
@@ -687,7 +820,7 @@ jobs:
           # Copy to workspace
           cp "$RPM_FILE" "$GITHUB_WORKSPACE/"
 
-          echo "RPM package built: $(basename $RPM_FILE)"
+          echo "RPM package built: $(basename "$RPM_FILE")"
 
       - name: Generate package information
         id: package_info
@@ -703,11 +836,12 @@ jobs:
           # can grab the openSUSE RPM, whose python311-pip dependency is
           # unsatisfiable there, and the openSUSE builder cannot find an
           # *opensuse-leap*-named RPM at all.
+          # shellcheck disable=SC2012  # one rpm with a plain name
           ORIG=$(ls sysmanage-agent-*.rpm | head -1)
           RPM_FILE="${ORIG%.x86_64.rpm}.${TARGET}.x86_64.rpm"
           if [ "$ORIG" != "$RPM_FILE" ]; then mv "$ORIG" "$RPM_FILE"; fi
-          echo "rpm_file=$RPM_FILE" >> $GITHUB_OUTPUT
-          echo "target=$TARGET" >> $GITHUB_OUTPUT
+          echo "rpm_file=$RPM_FILE" >> "$GITHUB_OUTPUT"
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
 
           # Get package info
           rpm -qip "$RPM_FILE"
@@ -732,17 +866,19 @@ jobs:
   build-macos:
     name: Build macOS .pkg Package
     # macos-latest (2026-11-18, Bryan).  It was pinned to macos-15 on
-    # 2026-11-04 after macos-latest jobs sat 15 minutes and were cancelled
+    # 2026-11-04 after macos-latest jobs sat 15 minutes and were canceled
     # with "not acquired by Runner of type hosted"; on 2026-11-18 macos-15
     # failed the same way, so that error is GitHub's macOS capacity (or an
     # incident), not one image -- re-run it rather than re-pinning.
     runs-on: macos-latest
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -763,7 +899,7 @@ jobs:
             # Extract version from tag (remove 'v' prefix)
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: $VERSION"
 
       - name: Install build dependencies
@@ -818,7 +954,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           PKG_FILE="installer/dist/sysmanage-agent-${VERSION}-macos.pkg"
-          echo "pkg_file=sysmanage-agent-${VERSION}-macos.pkg" >> $GITHUB_OUTPUT
+          echo "pkg_file=sysmanage-agent-${VERSION}-macos.pkg" >> "$GITHUB_OUTPUT"
 
           # Generate SHA256 checksum
           shasum -a 256 "$PKG_FILE" > "$PKG_FILE.sha256"
@@ -840,7 +976,7 @@ jobs:
     name: Build Windows MSI (${{ matrix.arch }})
     runs-on: windows-latest
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
     strategy:
       matrix:
         arch: [x64, arm64]
@@ -848,6 +984,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -915,8 +1053,10 @@ jobs:
 
       - name: Build Windows MSI installer
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $version = "${{ steps.version.outputs.version }}"
+          $version = $env:VERSION
           $arch = "${{ matrix.arch }}"
 
           Write-Host "Building Windows MSI installer for $arch..."
@@ -978,8 +1118,10 @@ jobs:
       # the MSI, and it finishes itself via a deferred scheduled task.
       - name: Build Windows bundle (chained prerequisites)
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $version = "${{ steps.version.outputs.version }}"
+          $version = $env:VERSION
           $arch = "${{ matrix.arch }}"
 
           Write-Host "Building Windows bundle for $arch..."
@@ -1068,27 +1210,37 @@ jobs:
     name: BSD private Python (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
     strategy:
       fail-fast: true
       matrix:
         include:
           - name: freebsd14
             os: freebsd
-            release: '14.4'
+            release: '14.5'
             prefix: /usr/local/lib/sysmanage-agent/python
           - name: freebsd15
             os: freebsd
-            release: '15.0'
+            release: '15.1'
             prefix: /usr/local/lib/sysmanage-agent/python
           - name: netbsd10
             os: netbsd
             release: '10.1'
             prefix: /usr/pkg/lib/sysmanage-agent/python
+          # NetBSD 11 (base OpenSSL 3.5) may well say "system", but there is
+          # no system-Python form of the NetBSD package yet (build-netbsd),
+          # so it always carries ours: correct, only larger.
+          - name: netbsd11
+            os: netbsd
+            release: '11.0'
+            prefix: /usr/pkg/lib/sysmanage-agent/python
+            bundle: 'true'
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       # Generated, not in the repository: the cache key hashes it and the
       # VM installs from it.
@@ -1107,17 +1259,18 @@ jobs:
         env:
           PREFIX: ${{ matrix.prefix }}
           NAME: ${{ matrix.name }}
+          FORCE_BUNDLE: ${{ matrix.bundle }}
         run: |
           # cpa.sh does not pass a step's env: into the VM -- on v3.16.0.0
           # PREFIX arrived empty (CPython configured with prefix "") and
           # VERSION too (sysmanage-nginx-.pkg).  The workspace IS synced
           # into the VM, so the values travel in a file the VM step sources.
-          printf "PREFIX='%s'\nNAME='%s'\n" "$PREFIX" "$NAME" > cpa-env.sh
+          printf "PREFIX='%s'\nNAME='%s'\nFORCE_BUNDLE='%s'\n" "$PREFIX" "$NAME" "$FORCE_BUNDLE" > cpa-env.sh
           cat cpa-env.sh
 
       - name: Start the ${{ matrix.os }} ${{ matrix.release }} VM
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: cross-platform-actions/action@24ef01df165c76df1ed2b9f9e9212e78dc2fc963 # v1.4.0
+        uses: cross-platform-actions/action@30cde56b87a128507bebea9531205087890ee360 # v1.8.0
         # A dead guest image retries ssh forever; a healthy VM boots in ~2-4 min.
         timeout-minutes: 15
         with:
@@ -1143,6 +1296,10 @@ jobs:
             NetBSD) sudo pkgin -y install python312 ;;
           esac
           CHOICE=$(python3.12 installer/bsd-python/decide.py --python python3.12 --min 3.10)
+          if [ "$CHOICE" = system ] && [ "${FORCE_BUNDLE:-}" = true ]; then
+            echo "$NAME: the release's own Python would do; bundling ours (no system-Python package form for it yet)"
+            CHOICE=bundle
+          fi
           echo "$CHOICE" > "bsd-runtime/choice-$NAME"
           if [ "$CHOICE" = bundle ]; then
             sudo sh installer/bsd-python/build-runtime.sh "$PREFIX" \
@@ -1188,30 +1345,176 @@ jobs:
             bsd-runtime/choice-${{ matrix.name }}
             bsd-runtime/sysmanage-python-${{ matrix.name }}-amd64.tar.gz
 
-  # FreeBSD .pkg Package Build
-  build-freebsd:
-    name: Build FreeBSD .pkg Package
+  # The private Python for the other processors (ROADMAP 28.25): FreeBSD
+  # aarch64 / riscv64 / powerpc64le and NetBSD aarch64 / riscv64, each in a
+  # vmactions VM emulating that processor (cross-platform-actions has no
+  # riscv64 FreeBSD 14 and no powerpc64le at all).  Emulation is slow: a
+  # bundled runtime (CPython, OpenSSL, the Rust modules) may not finish in
+  # GitHub's six hours.  A leg that fails never holds back the release
+  # (continue-on-error); the release job's "Check every BSD processor
+  # shipped" warning names what is missing, and installer/bsd-lab/
+  # build-on-lab-host.sh builds that leg on lab hardware instead.
+  # FreeBSD 15's legs only ask decide.py: its python312 links OpenSSL 3.5.
+  bsd-runtime-cross:
+    name: BSD private Python (${{ matrix.name }} ${{ matrix.arch }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    needs: [wait-for-tests, bsd-runtime]
-    # One package per FreeBSD release, each carrying our Python or depending
-    # on the release's own as its bsd-runtime leg decided (ROADMAP 28.18).
-    # The oldest also goes out under the old name (sysmanage-agent-V.pkg):
-    # it runs on every later major, so older install paths keep working.
+    timeout-minutes: 355
+    continue-on-error: true
+    needs: [i18n-gate, ci]
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
-          - name: freebsd14
-            major: '14'
-            legacy: true
-          - name: freebsd15
-            major: '15'
-            legacy: false
+          - {name: freebsd14, os: freebsd, release: '14.5', arch: aarch64}
+          - {name: freebsd14, os: freebsd, release: '14.5', arch: riscv64}
+          - {name: freebsd14, os: freebsd, release: '14.5', arch: powerpc64le}
+          - {name: freebsd15, os: freebsd, release: '15.1', arch: aarch64}
+          - {name: freebsd15, os: freebsd, release: '15.1', arch: riscv64}
+          - {name: freebsd15, os: freebsd, release: '15.1', arch: powerpc64le}
+          - {name: netbsd10, os: netbsd, release: '10.1', arch: aarch64}
+          # NetBSD 11.0 is the first release with a supported riscv64 port;
+          # NetBSD has no 64-bit PowerPC port at all.
+          - {name: netbsd11, os: netbsd, release: '11.0', arch: aarch64}
+          - {name: netbsd11, os: netbsd, release: '11.0', arch: riscv64}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - name: Generate requirements-prod.txt
+        run: python3 scripts/update-requirements-prod.py
+
+      - name: Restore a cached runtime
+        id: cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        with:
+          path: bsd-runtime
+          key: bsd-runtime-cross-r1-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'installer/bsd-lab/runtime-leg.sh', 'requirements-prod.txt') }}
+
+      - name: Write the leg's settings
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          # The same values as the amd64 bsd-runtime legs (and as
+          # installer/bsd-lab/build-on-lab-host.sh writes for a lab host).
+          case "$NAME" in
+            freebsd*) PREFIX=/usr/local/lib/sysmanage-agent/python ;;
+            netbsd*) PREFIX=/usr/pkg/lib/sysmanage-agent/python ;;
+          esac
+          FORCE=""
+          [ "$NAME" = netbsd11 ] && FORCE=true
+          {
+            echo "PREFIX='$PREFIX'"
+            echo "NAME='$NAME'"
+            echo "ARCH='$ARCH'"
+            echo "ARCHIVE='sysmanage-python-$NAME-$ARCH.tar.gz'"
+            echo "MIN_PY='3.10'"
+            echo "PIP_EXTRA='netifaces'"
+            echo "FORCE_BUNDLE='$FORCE'"
+          } > leg-settings.sh
+          cat leg-settings.sh
+
+      - name: Build in a FreeBSD ${{ matrix.release }} ${{ matrix.arch }} VM
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.os == 'freebsd'
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          release: ${{ matrix.release }}
+          arch: ${{ matrix.arch }}
+          mem: 8192
+          cpu: 4
+          usesh: true
+          copyback: true
+          run: sh installer/bsd-lab/runtime-leg.sh leg-settings.sh
+
+      - name: Build in a NetBSD ${{ matrix.release }} ${{ matrix.arch }} VM
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.os == 'netbsd'
+        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
+        with:
+          release: ${{ matrix.release }}
+          arch: ${{ matrix.arch }}
+          mem: 8192
+          cpu: 4
+          usesh: true
+          copyback: true
+          run: sh installer/bsd-lab/runtime-leg.sh leg-settings.sh
+
+      - name: Check the runtime archive
+        env:
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+          OS: ${{ matrix.os }}
+        run: |
+          case "$OS" in
+            freebsd) PREFIX=/usr/local/lib/sysmanage-agent/python ;;
+            *) PREFIX=/usr/pkg/lib/sysmanage-agent/python ;;
+          esac
+          ARCHIVE="bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz"
+          CHOICE=$(cat "bsd-runtime/choice-$NAME-$ARCH" 2>/dev/null || echo missing)
+          echo "$NAME $ARCH: $CHOICE"
+          case "$CHOICE" in
+            system)
+              [ ! -e "$ARCHIVE" ] || { echo "::error::$NAME $ARCH uses the system Python but a runtime was built"; exit 1; }
+              exit 0 ;;
+            bundle) ;;
+            *) echo "::error::bsd-runtime/choice-$NAME-$ARCH is $CHOICE, not system or bundle"; exit 1 ;;
+          esac
+          [ -s "$ARCHIVE" ] || { echo "::error::$ARCHIVE was not produced"; exit 1; }
+          tar -tzf "$ARCHIVE" | grep -qx "${PREFIX#/}/bin/python3.12" || {
+            echo "::error::$ARCHIVE has no ${PREFIX#/}/bin/python3.12"; exit 1; }
+          tar -xzOf "$ARCHIVE" "${PREFIX#/}/SYSMANAGE-RUNTIME" | head -4
+          ls -l "$ARCHIVE"
+
+      - name: Save the runtime to the cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        with:
+          path: bsd-runtime
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Upload the runtime
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
+          path: |
+            bsd-runtime/choice-${{ matrix.name }}-${{ matrix.arch }}
+            bsd-runtime/sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}.tar.gz
+
+  # FreeBSD .pkg Package Build
+  build-freebsd:
+    name: Build FreeBSD .pkg Package (${{ matrix.leg }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: [i18n-gate, ci, bsd-runtime, bsd-runtime-cross]
+    # One package per FreeBSD release and processor, each carrying our
+    # Python or depending on the release's own as its runtime leg decided
+    # (ROADMAP 28.18).  The oldest amd64 one also goes out under the old
+    # name (sysmanage-agent-V.pkg): it runs on every later major, so older
+    # install paths keep working.  The other processors (28.25) are
+    # sysmanage-agent-V-freebsdNN-ARCH.pkg, from bsd-runtime-cross's
+    # emulated runtimes; a leg without one never holds back the release.
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: freebsd14, leg: freebsd14, major: '14', legacy: true, arch: amd64, optional: false}
+          - {name: freebsd15, leg: freebsd15, major: '15', legacy: false, arch: amd64, optional: false}
+          - {name: freebsd14, leg: freebsd14-aarch64, major: '14', legacy: false, arch: aarch64, optional: true}
+          - {name: freebsd14, leg: freebsd14-riscv64, major: '14', legacy: false, arch: riscv64, optional: true}
+          - {name: freebsd14, leg: freebsd14-powerpc64le, major: '14', legacy: false, arch: powerpc64le, optional: true}
+          - {name: freebsd15, leg: freebsd15-aarch64, major: '15', legacy: false, arch: aarch64, optional: true}
+          - {name: freebsd15, leg: freebsd15-riscv64, major: '15', legacy: false, arch: riscv64, optional: true}
+          - {name: freebsd15, leg: freebsd15-powerpc64le, major: '15', legacy: false, arch: powerpc64le, optional: true}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -1232,7 +1535,7 @@ jobs:
             # Extract version from tag (remove 'v' prefix)
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: $VERSION"
 
       # Configure apt before anything installs: GitHub's Azure mirror
@@ -1259,22 +1562,26 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
 
       - name: Download the private Python
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: sysmanage-python-${{ matrix.name }}-amd64
+          name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
           path: bsd-runtime
 
       - name: Set up FreeBSD package structure
         env:
           VERSION: ${{ steps.version.outputs.version }}
           NAME: ${{ matrix.name }}
+          LEG: ${{ matrix.leg }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          CHOICE=$(cat "$GITHUB_WORKSPACE/bsd-runtime/choice-$NAME")
-          echo "FreeBSD ${NAME#freebsd}: $CHOICE Python"
+          # amd64's choice file is choice-NAME; the others' choice-NAME-ARCH.
+          CHOICE=$(cat "$GITHUB_WORKSPACE/bsd-runtime/choice-$LEG")
+          echo "FreeBSD ${NAME#freebsd} $ARCH: $CHOICE Python"
           echo "Setting up FreeBSD package structure for version $VERSION..."
 
           # Create build directory
@@ -1290,31 +1597,42 @@ jobs:
           # The agent's own Python (OpenSSL 3.5, every dependency inside
           # it; the bsd-runtime job), under usr/local/lib/sysmanage-agent/python.
           if [ "$CHOICE" = bundle ]; then
-            tar -xzf "$GITHUB_WORKSPACE/bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz"
+            tar -xzf "$GITHUB_WORKSPACE/bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz"
             AGENT_PYTHON=/usr/local/lib/sysmanage-agent/python/bin/python3.12
           else
             AGENT_PYTHON=/usr/local/bin/python3.12
           fi
 
           # Copy agent files
-          cp -R $GITHUB_WORKSPACE/src usr/local/lib/sysmanage-agent/
-          cp $GITHUB_WORKSPACE/main.py usr/local/lib/sysmanage-agent/
-          cp $GITHUB_WORKSPACE/requirements.txt usr/local/lib/sysmanage-agent/
-          cp $GITHUB_WORKSPACE/alembic.ini usr/local/lib/sysmanage-agent/
+          cp -R "$GITHUB_WORKSPACE"/src usr/local/lib/sysmanage-agent/
+          cp "$GITHUB_WORKSPACE"/main.py usr/local/lib/sysmanage-agent/
+          cp "$GITHUB_WORKSPACE"/requirements.txt usr/local/lib/sysmanage-agent/
+          cp "$GITHUB_WORKSPACE"/alembic.ini usr/local/lib/sysmanage-agent/
 
           # Copy configuration files
-          cp $GITHUB_WORKSPACE/installer/freebsd/config.yaml.example usr/local/etc/sysmanage-agent/
-          cp $GITHUB_WORKSPACE/installer/freebsd/sysmanage-agent.rc usr/local/etc/rc.d/sysmanage_agent
-          cp $GITHUB_WORKSPACE/installer/freebsd/sysmanage-agent-wrapper.sh usr/local/lib/sysmanage-agent/
+          cp "$GITHUB_WORKSPACE"/installer/freebsd/config.yaml.example usr/local/etc/sysmanage-agent/
+          cp "$GITHUB_WORKSPACE"/installer/freebsd/sysmanage-agent.rc usr/local/etc/rc.d/sysmanage_agent
+          cp "$GITHUB_WORKSPACE"/installer/freebsd/sysmanage-agent-wrapper.sh usr/local/lib/sysmanage-agent/
           mkdir -p usr/local/etc/sudoers.d
-          cp $GITHUB_WORKSPACE/installer/freebsd/sysmanage-agent.sudoers usr/local/etc/sudoers.d/sysmanage-agent
+          cp "$GITHUB_WORKSPACE"/installer/freebsd/sysmanage-agent.sudoers usr/local/etc/sudoers.d/sysmanage-agent
           # The read-only malware scan helper, root's alone (malware_scan_helper)
           mkdir -p usr/local/sbin
-          install -m 0755 $GITHUB_WORKSPACE/installer/common/malware-scan usr/local/sbin/sysmanage-malware-scan
+          install -m 0755 "$GITHUB_WORKSPACE"/installer/common/malware-scan usr/local/sbin/sysmanage-malware-scan
           # The restore drill network helper (bhyve), root's alone, run by the
           # agent's Python (the package's own, or the release's).
-          sed "1s|.*|#!$AGENT_PYTHON -IS|" $GITHUB_WORKSPACE/installer/common/drill-firewall-pf > usr/local/sbin/sysmanage-drill-firewall
+          sed "1s|.*|#!$AGENT_PYTHON -IS|" "$GITHUB_WORKSPACE"/installer/common/drill-firewall-pf > usr/local/sbin/sysmanage-drill-firewall
           chmod 0755 usr/local/sbin/sysmanage-drill-firewall
+          # The narrow root helper (same Python) and its rules, copied into
+          # place by post-install when the host has none.
+          sed "1s|.*|#!$AGENT_PYTHON -IS|" "$GITHUB_WORKSPACE"/installer/common/agent-helper > usr/local/sbin/sysmanage-agent-helper
+          chmod 0755 usr/local/sbin/sysmanage-agent-helper
+          install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-crypto usr/local/sbin/sysmanage-agent-helper-crypto
+          install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-repos usr/local/sbin/sysmanage-agent-helper-repos
+          install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-files usr/local/sbin/sysmanage-agent-helper-files
+          install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-plan usr/local/sbin/sysmanage-agent-helper-plan
+          install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-ops usr/local/sbin/sysmanage-agent-helper-ops
+          install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-backup usr/local/sbin/sysmanage-agent-helper-backup
+          cp "$GITHUB_WORKSPACE"/installer/common/agent-helper.json usr/local/etc/sysmanage-agent-helper.json.sample
 
           # Create SBOM placeholder
           echo '{"bomFormat": "CycloneDX", "specVersion": "1.4", "version": 1}' > usr/local/share/doc/sysmanage-agent/sbom/sysmanage-agent-sbom.json
@@ -1328,9 +1646,11 @@ jobs:
       - name: Create FreeBSD package
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          NAME: ${{ matrix.name }}
+          LEG: ${{ matrix.leg }}
           MAJOR: ${{ matrix.major }}
           LEGACY: ${{ matrix.legacy }}
+          # The pkg ABI (FreeBSD:NN:ARCH): build_pkg_manifest.py reads it.
+          FREEBSD_ABI_ARCH: ${{ matrix.arch }}
         run: |
           echo "Creating FreeBSD package version $VERSION..."
           cd build/freebsd
@@ -1340,16 +1660,16 @@ jobs:
           # for the four defects the old inline manifest shipped (no files
           # section, so pkg installed 0 bytes; py311 dependencies FreeBSD no
           # longer builds; missing runtime modules; the wrong account).
-          if [ "$(cat "$GITHUB_WORKSPACE/bsd-runtime/choice-$NAME")" = system ]; then
-            python3 $GITHUB_WORKSPACE/installer/freebsd/build_pkg_manifest.py staging "$VERSION" --system-python "$MAJOR"
+          if [ "$(cat "$GITHUB_WORKSPACE/bsd-runtime/choice-$LEG")" = system ]; then
+            python3 "$GITHUB_WORKSPACE"/installer/freebsd/build_pkg_manifest.py staging "$VERSION" --system-python "$MAJOR"
           else
-            python3 $GITHUB_WORKSPACE/installer/freebsd/build_pkg_manifest.py staging "$VERSION"
+            python3 "$GITHUB_WORKSPACE"/installer/freebsd/build_pkg_manifest.py staging "$VERSION"
           fi
 
           # Create the package using bsdtar (libarchive).  Members MUST have
           # absolute paths: pkg matches each archive entry to the manifest's
           # files by full path, and a relative usr/... entry matches nothing.
-          PKG_FILE="sysmanage-agent-$VERSION-$NAME.pkg"
+          PKG_FILE="sysmanage-agent-$VERSION-$LEG.pkg"
 
           cd staging
 
@@ -1375,8 +1695,8 @@ jobs:
           cd ..
 
           # Move to dist directory
-          mkdir -p $GITHUB_WORKSPACE/installer/dist
-          mv "$PKG_FILE" $GITHUB_WORKSPACE/installer/dist/
+          mkdir -p "$GITHUB_WORKSPACE"/installer/dist
+          mv "$PKG_FILE" "$GITHUB_WORKSPACE"/installer/dist/
           if [ "$LEGACY" = true ]; then
             cp "$GITHUB_WORKSPACE/installer/dist/$PKG_FILE" \
               "$GITHUB_WORKSPACE/installer/dist/sysmanage-agent-$VERSION.pkg"
@@ -1387,19 +1707,19 @@ jobs:
           # Verify package contents
           echo ""
           echo "Package contents:"
-          bsdtar -tf $GITHUB_WORKSPACE/installer/dist/$PKG_FILE | head -40
+          bsdtar -tf "$GITHUB_WORKSPACE"/installer/dist/"$PKG_FILE" | head -40
 
           echo ""
-          echo "Package size: $(du -h $GITHUB_WORKSPACE/installer/dist/$PKG_FILE | cut -f1)"
+          echo "Package size: $(du -h "$GITHUB_WORKSPACE"/installer/dist/"$PKG_FILE" | cut -f1)"
 
       - name: Generate package information
         id: package_info
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          NAME: ${{ matrix.name }}
+          LEG: ${{ matrix.leg }}
         run: |
-          PKG_FILE="sysmanage-agent-$VERSION-$NAME.pkg"
-          echo "pkg_file=$PKG_FILE" >> $GITHUB_OUTPUT
+          PKG_FILE="sysmanage-agent-$VERSION-$LEG.pkg"
+          echo "pkg_file=$PKG_FILE" >> "$GITHUB_OUTPUT"
 
           # Generate SHA256 checksums (the legacy name's too, where built)
           cd installer/dist
@@ -1417,21 +1737,40 @@ jobs:
       - name: Upload .pkg as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sysmanage-agent-${{ matrix.name }}-pkg
+          name: sysmanage-agent-${{ matrix.leg }}-pkg
           path: |
             installer/dist/sysmanage-agent-*.pkg
             installer/dist/sysmanage-agent-*.pkg.sha256
 
   # NetBSD .tgz Package Build
   build-netbsd:
-    name: Build NetBSD .tgz Package
+    name: Build NetBSD .tgz Package (${{ matrix.name }} ${{ matrix.arch }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [wait-for-tests, bsd-runtime]
+    needs: [i18n-gate, ci, bsd-runtime, bsd-runtime-cross]
+    # One package per NetBSD major and processor, each with the private
+    # Python built on that release.  NetBSD 10's amd64 one keeps the plain
+    # sysmanage-agent-V.tgz name (self-upgrade and older install notes use
+    # it); NetBSD 11's is sysmanage-agent-V-netbsd11.tgz and records
+    # OS_VERSION 11.0.  The other processors (28.25) are
+    # sysmanage-agent-V-netbsdNN-ARCH.tgz with their MACHINE_ARCH, from
+    # bsd-runtime-cross's emulated runtimes; they never hold back the release.
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: netbsd10, leg: netbsd10, arch: amd64, machine_arch: '', suffix: '', os_version: '', optional: false}
+          - {name: netbsd11, leg: netbsd11, arch: amd64, machine_arch: '', suffix: '-netbsd11', os_version: '11.0', optional: false}
+          - {name: netbsd10, leg: netbsd10-aarch64, arch: aarch64, machine_arch: aarch64, suffix: '-netbsd10-aarch64', os_version: '', optional: true}
+          - {name: netbsd11, leg: netbsd11-aarch64, arch: aarch64, machine_arch: aarch64, suffix: '-netbsd11-aarch64', os_version: '11.0', optional: true}
+          - {name: netbsd11, leg: netbsd11-riscv64, arch: riscv64, machine_arch: riscv64, suffix: '-netbsd11-riscv64', os_version: '11.0', optional: true}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -1452,56 +1791,69 @@ jobs:
             # Extract version from tag (remove 'v' prefix)
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: $VERSION"
 
       - name: Download the private Python
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: sysmanage-python-netbsd10-amd64
+          name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
           path: bsd-runtime
 
       - name: Check the release still needs our Python
-        # bsd-runtime asked NetBSD 10's own python3.12 (ROADMAP 28.18): its
-        # OpenSSL 3.0 cannot do post-quantum key exchange, so it says
-        # "bundle".  A release that says "system" needs a package form that
-        # depends on pkgsrc's Python, as FreeBSD 15's does; it is not built
-        # yet, so stop rather than ship a runtime the release does not need.
+        # bsd-runtime asked the release's own python3.12 (ROADMAP 28.18):
+        # NetBSD 10's OpenSSL 3.0 cannot do post-quantum key exchange, so it
+        # says "bundle"; NetBSD 11's leg always bundles (bsd-runtime).  A
+        # release that says "system" needs a package form that depends on
+        # pkgsrc's Python, as FreeBSD 15's does; it is not built yet, so stop
+        # rather than ship a package with no Python.
+        env:
+          NAME: ${{ matrix.name }}
+          LEG: ${{ matrix.leg }}
         run: |
-          CHOICE=$(cat bsd-runtime/choice-netbsd10)
-          echo "NetBSD 10: $CHOICE Python"
+          CHOICE=$(cat "bsd-runtime/choice-$LEG")
+          echo "$LEG: $CHOICE Python"
           [ "$CHOICE" = bundle ] || {
-            echo "::error::NetBSD 10's own Python can now do post-quantum key exchange: add a system-Python form to installer/netbsd/make_package.py (as installer/freebsd/build_pkg_manifest.py --system-python) and use it here"
+            echo "::error::$NAME's own Python can now do post-quantum key exchange: add a system-Python form to installer/netbsd/make_package.py (as installer/freebsd/build_pkg_manifest.py --system-python) and use it here"
             exit 1
           }
 
       - name: Build NetBSD package
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          NAME: ${{ matrix.name }}
+          SUFFIX: ${{ matrix.suffix }}
+          OS_VERSION: ${{ matrix.os_version }}
+          ARCH: ${{ matrix.arch }}
+          MACHINE_ARCH: ${{ matrix.machine_arch }}
         # One builder for CI and `make installer-netbsd`
         # (installer/netbsd/make_package.py): +CONTENTS first, @cwd, every
         # dependency, the sudoers file.  The hand-rolled archive this replaced
         # was refused by pkg_add as "misordered package" (2026-11-30).
-        run: >-
-          python3 installer/netbsd/make_package.py --version "$VERSION" --out build/netbsd
-          --runtime bsd-runtime/sysmanage-python-netbsd10-amd64.tar.gz
+        run: |
+          python3 installer/netbsd/make_package.py --version "$VERSION" --out build/netbsd \
+            --runtime "bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz" \
+            --suffix "$SUFFIX" ${OS_VERSION:+--os-version "$OS_VERSION"} \
+            ${MACHINE_ARCH:+--machine-arch "$MACHINE_ARCH"}
 
       - name: Move package to dist directory
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          SUFFIX: ${{ matrix.suffix }}
         run: |
           echo "Moving package to dist directory..."
           mkdir -p installer/dist
-          mv "build/netbsd/sysmanage-agent-$VERSION.tgz" "installer/dist/"
+          mv "build/netbsd/sysmanage-agent-$VERSION$SUFFIX.tgz" "installer/dist/"
           echo "✓ Package moved to installer/dist/"
 
       - name: Generate package information
         id: package_info
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          SUFFIX: ${{ matrix.suffix }}
         run: |
-          PKG_FILE="sysmanage-agent-$VERSION.tgz"
-          echo "pkg_file=$PKG_FILE" >> $GITHUB_OUTPUT
+          PKG_FILE="sysmanage-agent-$VERSION$SUFFIX.tgz"
+          echo "pkg_file=$PKG_FILE" >> "$GITHUB_OUTPUT"
 
           # Generate SHA256 checksum
           cd installer/dist
@@ -1519,7 +1871,8 @@ jobs:
       - name: Upload .tgz as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sysmanage-agent-netbsd-tgz
+          # netbsd10 keeps the artifact name the release job reads.
+          name: ${{ matrix.leg == 'netbsd10' && 'sysmanage-agent-netbsd-tgz' || format('sysmanage-agent-{0}-tgz', matrix.leg) }}
           path: |
             installer/dist/sysmanage-agent-*.tgz
             installer/dist/sysmanage-agent-*.tgz.sha256
@@ -1529,11 +1882,13 @@ jobs:
     name: Build OpenBSD Port Tarball
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -1549,7 +1904,7 @@ jobs:
             # Extract version from tag (remove 'v' prefix)
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building OpenBSD port for version: $VERSION"
 
       - name: Generate OpenBSD PLIST
@@ -1593,7 +1948,7 @@ jobs:
 
           ```bash
           # Extract the port files to the OpenBSD ports tree
-          doas tar xzf sysmanage-agent-${{ steps.version.outputs.version }}-openbsd-port.tar.gz \
+          doas tar xzf sysmanage-agent-@VERSION@-openbsd-port.tar.gz \
               -C /usr/ports/sysutils/
 
           # Rename to expected directory name
@@ -1603,7 +1958,7 @@ jobs:
           # Or if you prefer, extract directly:
           cd /usr/ports/sysutils/
           doas rm -rf sysmanage-agent
-          doas tar xzf ~/sysmanage-agent-${{ steps.version.outputs.version }}-openbsd-port.tar.gz
+          doas tar xzf ~/sysmanage-agent-@VERSION@-openbsd-port.tar.gz
           doas mv openbsd-port sysmanage-agent
           ```
 
@@ -1740,10 +2095,12 @@ jobs:
 
           ---
 
-          **Version:** ${{ steps.version.outputs.version }}
+          **Version:** @VERSION@
           **Platform:** OpenBSD 7.5+
           **Architecture:** amd64 (primary), others may work
           EOF
+          # The version goes in after the quoted heredoc, from the environment.
+          sed -i "s/@VERSION@/${VERSION}/g" openbsd-port/INSTALL.md
 
       - name: Create tarball
         env:
@@ -1789,11 +2146,13 @@ jobs:
     name: Build Flatpak Package
     runs-on: ubuntu-22.04
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -1812,7 +2171,7 @@ jobs:
           else
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building Flatpak for version: $VERSION"
 
       # Configure apt before anything installs: GitHub's Azure mirror
@@ -1843,6 +2202,7 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
@@ -1872,7 +2232,7 @@ jobs:
             main.py src/ alembic.ini requirements.txt README.md VERSION
 
           # Filter runtime requirements
-          grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager" requirements.txt > installer/flatpak/requirements-runtime.txt
+          grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit" requirements.txt > installer/flatpak/requirements-runtime.txt
 
           # Download Python dependencies
           mkdir -p installer/flatpak/pypi-dependencies
@@ -1900,13 +2260,13 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           cd installer/flatpak
-          flatpak build-bundle repo sysmanage-agent-$VERSION.flatpak org.sysmanage.Agent
+          flatpak build-bundle repo sysmanage-agent-"$VERSION".flatpak org.sysmanage.Agent
 
           # Generate SHA256 checksum
-          sha256sum sysmanage-agent-$VERSION.flatpak > sysmanage-agent-$VERSION.flatpak.sha256
+          sha256sum sysmanage-agent-"$VERSION".flatpak > sysmanage-agent-"$VERSION".flatpak.sha256
 
           echo "✓ Flatpak bundle created:"
-          ls -lh sysmanage-agent-$VERSION.flatpak
+          ls -lh sysmanage-agent-"$VERSION".flatpak
 
       - name: Upload Flatpak as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -1920,19 +2280,35 @@ jobs:
   # Build OpenBSD Packages (.tgz) for the supported releases (7.9, 8.0).
   # OpenBSD supports only the latest two releases; 7.8 is EOL since 8.0 (2026-10).
   build-openbsd-packages:
-    name: Build OpenBSD ${{ matrix.openbsd-version }} Package
+    name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    needs: wait-for-tests
+    # arm64 / riscv64 (28.25) run under QEMU emulation: far slower.
+    timeout-minutes: ${{ matrix.optional && 355 || 60 }}
+    needs: [i18n-gate, ci]
+    # The emulated processors never hold back the release; its "Check every
+    # BSD processor shipped" step names what is missing.  powerpc64 has no
+    # CI image: built on lab hardware with installer/bsd-lab/openbsd-package.sh.
+    continue-on-error: ${{ matrix.optional }}
 
     strategy:
       fail-fast: false
       matrix:
         openbsd-version: ['7.9', '8.0']
+        # arch: OpenBSD's name (the package file's suffix); vmarch: vmactions'.
+        arch: [amd64]
+        vmarch: ['']
+        optional: [false]
+        include:
+          - {openbsd-version: '7.9', arch: arm64, vmarch: aarch64, optional: true}
+          - {openbsd-version: '8.0', arch: arm64, vmarch: aarch64, optional: true}
+          - {openbsd-version: '7.9', arch: riscv64, vmarch: riscv64, optional: true}
+          - {openbsd-version: '8.0', arch: riscv64, vmarch: riscv64, optional: true}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -1940,7 +2316,7 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           VERSION="${REF#refs/tags/v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building OpenBSD package for version: $VERSION"
 
       - name: Generate OpenBSD PLIST
@@ -1949,119 +2325,43 @@ jobs:
         # no backup/ at all, 2026-11-30).  Always build from a fresh one.
         run: python3 installer/openbsd/generate-plist.py
 
-      - name: Build on OpenBSD ${{ matrix.openbsd-version }}
+      - name: Build on OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }}
         uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          OPENBSD_VERSION: ${{ matrix.openbsd-version }}
         with:
           release: ${{ matrix.openbsd-version }}
+          arch: ${{ matrix.vmarch }}
           usesh: true
           sync: rsync
+          envs: 'VERSION OPENBSD_VERSION'
+          # The same recipe builds powerpc64 on lab hardware.  It builds
+          # with REVISION = 0 (the package declares <v>p0) and names the file
+          # sysmanage-agent-V-openbsdNN.tgz on amd64, -openbsdNN-ARCH.tgz on
+          # every other processor (uname -m).
           run: |
-            set -x
-
-            OPENBSD_VERSION="${{ matrix.openbsd-version }}"
-            OPENBSD_VERSION_NODOT=$(echo "$OPENBSD_VERSION" | tr -d '.')
-            VERSION="${{ steps.version.outputs.version }}"
-
-            echo "=== Building sysmanage-agent ${VERSION} on OpenBSD ${OPENBSD_VERSION} ==="
-
-            # Step 1: Fetch ports tree
-            echo "=== Step 1: Fetching ports tree ==="
-            cd /usr
-
-            # -4 is LOAD-BEARING.  ftp.openbsd.org publishes both A
-            # (199.185.178.81) and AAAA (2620:3d:c000:178::81).  QEMU's
-            # user-mode network does not route IPv6, so ftp(1) resolving the
-            # AAAA first gets EHOSTUNREACH and prints exactly:
-            #     ftp: connect: No route to host
-            # which reads like the mirror is down rather than like the VM has no
-            # v6 route.  Forcing IPv4 skips the address that can never work.
-            # Broke the 7.8 and 7.9 release jobs on 2026-08-25.
-            # Mirrors in order: cdn.openbsd.org (the project's Fastly mirror)
-            # first, ftp.openbsd.org as the fallback.  ftp.openbsd.org refused
-            # every connection on 2026-12-03 and failed both OpenBSD release jobs
-            # ("ftp: connect: Connection refused"); cdn.openbsd.org served both.
-            rm -f /tmp/ports.tar.gz
-            for PORTS_HOST in cdn.openbsd.org ftp.openbsd.org; do
-              PORTS_URL="https://$PORTS_HOST/pub/OpenBSD/${OPENBSD_VERSION}/ports.tar.gz"
-              echo "Downloading ports from: $PORTS_URL"
-              ftp -4 -o /tmp/ports.tar.gz "$PORTS_URL" && break
-              rm -f /tmp/ports.tar.gz
-            done
-            if [ ! -s /tmp/ports.tar.gz ]; then
-              echo "ERROR: Failed to download ports.tar.gz from every mirror"
-              exit 1
-            fi
-
-            echo "Extracting full ports tree..."
-            if ! tar xzf /tmp/ports.tar.gz -C /usr; then
-              echo "ERROR: Failed to extract ports tarball"
-              exit 1
-            fi
-            rm /tmp/ports.tar.gz
-
-            # Step 2: Setup port directory
-            echo "=== Step 2: Setting up port directory ==="
-            mkdir -p /usr/ports/mystuff/sysutils/sysmanage-agent/files
-            mkdir -p /usr/ports/mystuff/sysutils/sysmanage-agent/pkg
-
-            # Copy port files
-            cp $GITHUB_WORKSPACE/installer/openbsd/Makefile /usr/ports/mystuff/sysutils/sysmanage-agent/
-            cp $GITHUB_WORKSPACE/installer/openbsd/distinfo /usr/ports/mystuff/sysutils/sysmanage-agent/
-            cp -r $GITHUB_WORKSPACE/installer/openbsd/files/* /usr/ports/mystuff/sysutils/sysmanage-agent/files/ 2>/dev/null || true
-            cp -r $GITHUB_WORKSPACE/installer/openbsd/pkg/* /usr/ports/mystuff/sysutils/sysmanage-agent/pkg/ 2>/dev/null || true
-
-            # Update version in Makefile
-            cd /usr/ports/mystuff/sysutils/sysmanage-agent
-            sed -i "s/^GH_TAGNAME.*=.*/GH_TAGNAME = v${VERSION}/" Makefile
-            sed -i "s/^REVISION.*=.*/REVISION = 0/" Makefile
-
-
-            echo "=== Makefile contents ==="
-            cat Makefile
-            echo "========================="
-
-            # Step 3: Generate checksums
-            echo "=== Step 3: Generating checksums ==="
-            make makesum 2>&1 || echo "makesum had warnings"
-
-            # Step 4: Build the package
-            echo "=== Step 4: Building package ==="
-            if ! make package 2>&1; then
-              echo "ERROR: Package build failed"
-              exit 1
-            fi
-
-            # Step 5: Find and copy the package
-            echo "=== Step 5: Finding built package ==="
-            # Ask the ports framework where it wrote the package: an
-            # /etc/mk.conf PACKAGE_REPOSITORY (the ports FAQ layout puts it in
-            # /usr/packages) moves it out of /usr/ports/packages.
-            PKG_FILE=$(make show=PKGFILE)
-            if [ -f "$PKG_FILE" ]; then
-              cp "$PKG_FILE" "$GITHUB_WORKSPACE/sysmanage-agent-${VERSION}-openbsd${OPENBSD_VERSION_NODOT}.tgz"
-              echo "SUCCESS: Package copied to workspace"
-              ls -la $GITHUB_WORKSPACE/*.tgz
-            else
-              echo "ERROR: Package file not found!"
-              exit 1
-            fi
+            set -ex
+            cd "$GITHUB_WORKSPACE"
+            sh installer/bsd-lab/openbsd-package.sh "$VERSION" "$OPENBSD_VERSION" .
 
       - name: Generate SHA256 checksum
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
         run: |
           OPENBSD_VERSION_NODOT=$(echo "${{ matrix.openbsd-version }}" | tr -d '.')
-          PKG_FILE="sysmanage-agent-${VERSION}-openbsd${OPENBSD_VERSION_NODOT}.tgz"
+          SUFFIX=""
+          [ "$ARCH" = amd64 ] || SUFFIX="-$ARCH"
+          PKG_FILE="sysmanage-agent-${VERSION}-openbsd${OPENBSD_VERSION_NODOT}${SUFFIX}.tgz"
           sha256sum "$PKG_FILE" > "${PKG_FILE}.sha256"
           echo "Checksum:"
           cat "${PKG_FILE}.sha256"
 
-      - name: Upload OpenBSD ${{ matrix.openbsd-version }} package
+      - name: Upload OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sysmanage-agent-openbsd-${{ matrix.openbsd-version }}-pkg
+          name: sysmanage-agent-openbsd-${{ matrix.openbsd-version }}${{ matrix.arch != 'amd64' && format('-{0}', matrix.arch) || '' }}-pkg
           path: |
             sysmanage-agent-${{ steps.version.outputs.version }}-openbsd*.tgz
             sysmanage-agent-${{ steps.version.outputs.version }}-openbsd*.tgz.sha256
@@ -2071,28 +2371,35 @@ jobs:
     name: Build .apk Package for Alpine ${{ matrix.alpine-version }} (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    needs: wait-for-tests
+    needs: [i18n-gate, ci]
+    # ppc64le / s390x / riscv64 (ROADMAP 28.25) are built in an emulated
+    # container and never hold back the release (as build-ubuntu-emulated).
+    continue-on-error: ${{ matrix.optional }}
     strategy:
       fail-fast: false
       matrix:
         # Each processor builds its own package: where Alpine's python3 links
-        # OpenSSL older than 3.5 (3.20, 3.21) the package carries the pinned
-        # Python, which is per processor; 3.22's noarch package is built on
-        # both too, so every release and processor has a file of its own name
-        # (x86_64: ...-alpine322.apk, aarch64: ...-alpine322-aarch64.apk).
-        alpine-version: ['3.20', '3.21', '3.22']
-        arch: [x86_64, aarch64]
+        # OpenSSL older than 3.5 the package carries the pinned Python, which
+        # is per processor; 3.22 and later (OpenSSL 3.5) build a noarch
+        # package on both too, so every release and processor has a file of
+        # its own name (x86_64: ...-alpine322.apk, aarch64:
+        # ...-alpine322-aarch64.apk).  3.20 and 3.21 left support in 2026.
+        # ppc64le, s390x and riscv64 (28.25): the same package, decided and
+        # built by that processor's own Alpine under QEMU.
+        alpine-version: ['3.22', '3.23', '3.24', '3.25']
+        arch: [x86_64, aarch64, ppc64le, s390x, riscv64]
         include:
-          - arch: x86_64
-            runner: ubuntu-latest
-            suffix: ""
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-            suffix: "-aarch64"
+          - {arch: x86_64, runner: ubuntu-latest, suffix: "", platform: "", optional: false}
+          - {arch: aarch64, runner: ubuntu-24.04-arm, suffix: "-aarch64", platform: "", optional: false}
+          - {arch: ppc64le, runner: ubuntu-latest, suffix: "-ppc64le", platform: linux/ppc64le, optional: true}
+          - {arch: s390x, runner: ubuntu-latest, suffix: "-s390x", platform: linux/s390x, optional: true}
+          - {arch: riscv64, runner: ubuntu-latest, suffix: "-riscv64", platform: linux/riscv64, optional: true}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -2100,17 +2407,29 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           VERSION="${REF#refs/tags/v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: $VERSION"
 
       - name: Set up Alpine container
+        env:
+          ALPINE_VERSION: ${{ matrix.alpine-version }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
-          docker pull alpine:${{ matrix.alpine-version }}
+          if [ -n "$PLATFORM" ]; then
+            # The emulator from the image Pro+ uses (qemu-user-static is a
+            # virtual package on Ubuntu 26.04 runners).
+            docker run --rm --privileged tonistiigi/binfmt --install "${PLATFORM#linux/}"
+            docker pull --platform "$PLATFORM" "alpine:$ALPINE_VERSION"
+            docker run --rm --platform "$PLATFORM" "alpine:$ALPINE_VERSION" uname -m
+          else
+            docker pull "alpine:$ALPINE_VERSION"
+          fi
 
       - name: Build package in Alpine container
         env:
           ALPINE_VERSION: ${{ matrix.alpine-version }}
           VERSION: ${{ steps.version.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           cat > build-apk.sh << 'BUILDSCRIPT'
           #!/bin/sh
@@ -2182,6 +2501,7 @@ jobs:
           chmod +x build-apk.sh
 
           docker run --rm \
+            ${PLATFORM:+--platform "$PLATFORM"} \
             -v "${{ github.workspace }}:/workspace" \
             -e VERSION="${VERSION}" \
             alpine:${{ matrix.alpine-version }} \
@@ -2203,7 +2523,7 @@ jobs:
             fi
           done
 
-          ls -la *.apk 2>/dev/null || echo "No packages found"
+          ls -la -- *.apk 2>/dev/null || echo "No packages found"
 
       - name: Generate SHA256 checksum
         env:
@@ -2227,21 +2547,31 @@ jobs:
 
   # Consolidated Release - Push to sysmanage-docs and create GitHub release
   release:
+    permissions:
+      contents: write      # creates the GitHub release
+      id-token: write      # Sigstore signing of the provenance attestation
+      attestations: write  # stores the attestation with GitHub
     name: Create Release and Push to Docs
     runs-on: ubuntu-latest
     # 360, GitHub's most for a hosted runner: at 60 and then 120 the R2
     # publish still ran past the limit (agent 3.13.0.12 at an hour, 2026-11-12;
-    # 3.13.0.14 cancelled at 2 h, 2026-11-13) -- it pulls the whole flatpak
+    # 3.13.0.14 canceled at 2 h, 2026-11-13) -- it pulls the whole flatpak
     # OSTree store, thousands of small objects, before it uploads -- and a
     # timeout here skips every package channel after it (Launchpad, OBS, Copr,
     # snap, winget, Homebrew, AUR, the BSD ports).  Each sync says how long it
     # took, so a slow day shows which part.
     timeout-minutes: 360
-    needs: [build-ubuntu, build-centos, build-opensuse, build-macos, build-windows, build-freebsd, build-netbsd, build-openbsd, build-flatpak, build-openbsd-packages, build-alpine, pq-native-arch]
+    needs: [build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-windows, build-freebsd, build-netbsd, build-openbsd, build-flatpak, build-openbsd-packages, build-alpine, pq-native-arch]
+    # build-ubuntu-emulated runs on tags only and never fails the run
+    # (continue-on-error): skipped or not, the release goes ahead; any other
+    # job's failure still stops it, as before.
+    if: ${{ !cancelled() && !failure() }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Free up disk space
         run: |
@@ -2260,7 +2590,7 @@ jobs:
         run: |
           # Extract version from tag (remove 'v' prefix)
           VERSION="${GITHUB_REF#refs/tags/v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building consolidated release for version: $VERSION"
 
       - name: Download all artifacts
@@ -2285,7 +2615,10 @@ jobs:
           # release asset.
           find artifacts/ -name "sysmanage-agent-*-windows-*.exe" -exec cp {} release-files/ \;
           find artifacts/ -name "*.tgz" -exec cp {} release-files/ \;
-          find artifacts/ -name "*.tar.gz" -exec cp {} release-files/ \;
+          # Not the distribution channels' source tarballs (published-source-*,
+          # kept for source-tarball-check): they are not release files, and
+          # whether they exist yet depends on which deploy job finished first.
+          find artifacts/ -name "*.tar.gz" -not -path "artifacts/published-source-*" -exec cp {} release-files/ \;
           find artifacts/ -name "*.flatpak" -exec cp {} release-files/ \;
           find artifacts/ -name "*.apk" -exec cp {} release-files/ \;
           find artifacts/ -name "*.sha256" -exec cp {} release-files/ \;
@@ -2293,6 +2626,40 @@ jobs:
 
           echo "Release files:"
           ls -la release-files/
+
+      - name: Check every BSD processor shipped
+        # The FreeBSD / NetBSD / OpenBSD processors other than amd64 are
+        # built under emulation (ROADMAP 28.25) and may run out of time; such
+        # a leg does not hold back the release (continue-on-error), so say
+        # here which packages this release lacks: an agent on that processor
+        # finds no upgrade until one is published.  installer/bsd-lab/
+        # build-on-lab-host.sh (FreeBSD, NetBSD) and installer/bsd-lab/
+        # openbsd-package.sh (OpenBSD) build them on lab hardware.  OpenBSD
+        # powerpc64 has no CI image at all: always built on lab hardware.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          missing=""
+          for want in \
+            freebsd14-aarch64.pkg freebsd14-riscv64.pkg freebsd14-powerpc64le.pkg \
+            freebsd15-aarch64.pkg freebsd15-riscv64.pkg freebsd15-powerpc64le.pkg \
+            netbsd10-aarch64.tgz netbsd11-aarch64.tgz netbsd11-riscv64.tgz; do
+            [ -f "release-files/sysmanage-agent-$VERSION-$want" ] || missing="$missing sysmanage-agent-$VERSION-$want"
+          done
+          for f in "release-files/sysmanage-agent-$VERSION-openbsd"*.tgz; do
+            [ -f "$f" ] || continue
+            case "$f" in *-openbsd[0-9]*-*) continue ;; esac
+            rel=${f##*-openbsd}; rel=${rel%%.*}
+            for arch in arm64 riscv64; do
+              [ -f "release-files/sysmanage-agent-$VERSION-openbsd$rel-$arch.tgz" ] || missing="$missing sysmanage-agent-$VERSION-openbsd$rel-$arch.tgz"
+            done
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::This release has no package for these processors (emulated build failed or ran out of time; build them on lab hardware with installer/bsd-lab/):$missing"
+          else
+            echo "Every emulated BSD processor shipped."
+          fi
+          echo "OpenBSD powerpc64 is always built on lab hardware: installer/bsd-lab/openbsd-package.sh"
 
       # Configure apt before anything installs: GitHub's Azure mirror
       # regularly goes dark and apt then walks every repo through a long
@@ -2379,10 +2746,14 @@ jobs:
 
           # Create version directories for each platform
           mkdir -p "repo/agent/deb/pool/main/$VERSION-1"
+          mkdir -p "repo/agent/rpm/el8/x86_64"
+          mkdir -p "repo/agent/rpm/el8/aarch64"
           mkdir -p "repo/agent/rpm/el9/x86_64"
           mkdir -p "repo/agent/rpm/el9/aarch64"
+          mkdir -p "repo/agent/rpm/azl3/x86_64"
+          mkdir -p "repo/agent/rpm/azl3/aarch64"
           mkdir -p "repo/agent/rpm/opensuse-tumbleweed/x86_64"
-          mkdir -p "repo/agent/rpm/opensuse-leap/15/x86_64"
+          mkdir -p "repo/agent/rpm/opensuse-leap/16/x86_64"
           mkdir -p "repo/agent/rpm/sles/15/x86_64"
           mkdir -p "repo/agent/mac/packages/$VERSION"
           mkdir -p "repo/agent/windows/packages/$VERSION"
@@ -2394,8 +2765,8 @@ jobs:
 
           # Copy package files to appropriate locations
           # DEB packages
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent_*.deb "repo/agent/deb/pool/main/$VERSION-1/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent_*.deb.sha256 "repo/agent/deb/pool/main/$VERSION-1/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent_*.deb "repo/agent/deb/pool/main/$VERSION-1/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent_*.deb.sha256 "repo/agent/deb/pool/main/$VERSION-1/" 2>/dev/null || true
 
           # RPM packages - CentOS/RHEL (from build-centos matrix job).  Artifacts
           # are sysmanage-agent-rpm-<arch> (x86_64 / aarch64), each holding
@@ -2407,52 +2778,104 @@ jobs:
             find "$SRC" -name "sysmanage-agent-*.rpm" -exec cp {} "repo/agent/rpm/el9/$RPMARCH/" \; 2>/dev/null || true
             find "$SRC" -name "sysmanage-agent-*.rpm.sha256" -exec cp {} "repo/agent/rpm/el9/$RPMARCH/" \; 2>/dev/null || true
           done
+          # ...and the EL8 build (sysmanage-agent-rpm-el8-<arch>, .el8 RPMs).
+          # Not fail-open: an el8 tree with no package would publish an
+          # empty repository that dnf on EL8 reads as "nothing to install".
+          for RPMARCH in x86_64 aarch64; do
+            SRC="$GITHUB_WORKSPACE/artifacts/sysmanage-agent-rpm-el8-$RPMARCH"
+            mkdir -p "repo/agent/rpm/el8/$RPMARCH"
+            cp "$SRC"/sysmanage-agent-*.el8.*.rpm "$SRC"/sysmanage-agent-*.el8.*.rpm.sha256 "repo/agent/rpm/el8/$RPMARCH/"
+          done
+          # ...and Azure Linux 3.0 (sysmanage-agent-rpm-azl3-<arch>, .azl3
+          # RPMs; 28.25).  Not fail-open, as el8.
+          for RPMARCH in x86_64 aarch64; do
+            SRC="$GITHUB_WORKSPACE/artifacts/sysmanage-agent-rpm-azl3-$RPMARCH"
+            mkdir -p "repo/agent/rpm/azl3/$RPMARCH"
+            cp "$SRC"/sysmanage-agent-*.azl3.*.rpm "$SRC"/sysmanage-agent-*.azl3.*.rpm.sha256 "repo/agent/rpm/azl3/$RPMARCH/"
+          done
 
           # RPM packages - OpenSUSE Tumbleweed
-          cp $GITHUB_WORKSPACE/release-files/*opensuse-tumbleweed*.rpm "repo/agent/rpm/opensuse-tumbleweed/x86_64/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*opensuse-tumbleweed*.rpm.sha256 "repo/agent/rpm/opensuse-tumbleweed/x86_64/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*opensuse-tumbleweed*.rpm "repo/agent/rpm/opensuse-tumbleweed/x86_64/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*opensuse-tumbleweed*.rpm.sha256 "repo/agent/rpm/opensuse-tumbleweed/x86_64/" 2>/dev/null || true
 
-          # RPM packages - OpenSUSE Leap
-          cp $GITHUB_WORKSPACE/release-files/*opensuse-leap*.rpm "repo/agent/rpm/opensuse-leap/15/x86_64/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*opensuse-leap*.rpm.sha256 "repo/agent/rpm/opensuse-leap/15/x86_64/" 2>/dev/null || true
+          # RPM packages - openSUSE Leap 16 (16.0 and 16.1; Leap 15.6 left
+          # support 2026-04-30 and its tree is no longer published to)
+          cp "$GITHUB_WORKSPACE"/release-files/*opensuse-leap*.rpm "repo/agent/rpm/opensuse-leap/16/x86_64/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*opensuse-leap*.rpm.sha256 "repo/agent/rpm/opensuse-leap/16/x86_64/" 2>/dev/null || true
 
           # RPM packages - SLES
-          cp $GITHUB_WORKSPACE/release-files/*sles*.rpm "repo/agent/rpm/sles/15/x86_64/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*sles*.rpm.sha256 "repo/agent/rpm/sles/15/x86_64/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*sles*.rpm "repo/agent/rpm/sles/15/x86_64/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*sles*.rpm.sha256 "repo/agent/rpm/sles/15/x86_64/" 2>/dev/null || true
 
           # macOS packages
-          cp $GITHUB_WORKSPACE/release-files/*macos*.pkg "repo/agent/mac/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*macos*.pkg.sha256 "repo/agent/mac/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*macos*.pkg "repo/agent/mac/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*macos*.pkg.sha256 "repo/agent/mac/packages/$VERSION/" 2>/dev/null || true
 
           # Windows packages
-          cp $GITHUB_WORKSPACE/release-files/*windows*.msi "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*windows*.msi.sha256 "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*windows*.msi "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*windows*.msi.sha256 "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
           # The bundle (chained VC++ + Python + agent).  Published alongside the
           # MSI rather than instead of it: winget and `msiexec /i` consume the
           # MSI, while the bundle is what the docs point a human at.
-          cp $GITHUB_WORKSPACE/release-files/*windows*.exe "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*windows*.exe.sha256 "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*windows*.exe "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*windows*.exe.sha256 "repo/agent/windows/packages/$VERSION/" 2>/dev/null || true
 
           # FreeBSD packages
           # One per release (-freebsd14, -freebsd15, ...) plus the old name.
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION.pkg "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION.pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION-freebsd*.pkg "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION-freebsd*.pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION".pkg "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION".pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION"-freebsd*.pkg "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION"-freebsd*.pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
 
           # NetBSD packages
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION.tgz "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-$VERSION.tgz.sha256 "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION".tgz "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION".tgz.sha256 "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true
+          # NetBSD 11's own build (build-netbsd, netbsd11 leg) and the other
+          # processors' (-netbsd10-aarch64, -netbsd11-riscv64, ...; 28.25).
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION"-netbsd*.tgz "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION"-netbsd*.tgz.sha256 "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true
 
           # OpenBSD port tarball
-          cp $GITHUB_WORKSPACE/release-files/*openbsd-port.tar.gz "repo/agent/openbsd/ports/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*openbsd-port.tar.gz.sha256 "repo/agent/openbsd/ports/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*openbsd-port.tar.gz "repo/agent/openbsd/ports/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*openbsd-port.tar.gz.sha256 "repo/agent/openbsd/ports/$VERSION/" 2>/dev/null || true
 
           # OpenBSD packages (.tgz) -- wildcard so every built release (7.9, 8.0,
           # and future versions) is picked up.  The old enumerated 7.5/7.6/7.7
           # list silently dropped newer releases and kept dead globs.
-          cp $GITHUB_WORKSPACE/release-files/*-openbsd*.tgz "repo/agent/openbsd/packages/$VERSION/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/*-openbsd*.tgz.sha256 "repo/agent/openbsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*-openbsd*.tgz "repo/agent/openbsd/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*-openbsd*.tgz.sha256 "repo/agent/openbsd/packages/$VERSION/" 2>/dev/null || true
+          # ...and again per release under the name the package declares
+          # (packages/<v>/8.0/sysmanage-agent-<v>p0.tgz).  pkg_add refuses a
+          # file whose name is not its +CONTENTS @name ("Package name is not
+          # consistent", ROADMAP 28.16), so the flat -openbsd80.tgz copy above
+          # had to be renamed before it installed.  The flat copy stays for
+          # agents and install commands from before the directories.
+          # Processors other than amd64 (28.25: -openbsd80-arm64.tgz) go one
+          # level deeper, packages/<v>/8.0/arm64/, where the agent's
+          # self-upgrade looks for them (agent_self_upgrade.channel).
+          for PKG in "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION"-openbsd*.tgz; do
+            [ -f "$PKG" ] || continue
+            NODOT=${PKG##*-openbsd}; NODOT=${NODOT%.tgz}
+            ARCH=""
+            case "$NODOT" in
+              *-*) ARCH="/${NODOT#*-}"; NODOT=${NODOT%%-*} ;;
+            esac
+            REL="${NODOT%?}.${NODOT#"${NODOT%?}"}"
+            NAME=$(python3 -I -c 'import sys, tarfile
+          with tarfile.open(sys.argv[1], "r:gz") as tar:
+              first = tar.next()
+              text = tar.extractfile(first).read().decode() if first.name == "+CONTENTS" else ""
+          print(next((line[6:].strip() for line in text.splitlines() if line.startswith("@name ")), ""))' "$PKG")
+            if [ "$NAME" != "sysmanage-agent-${VERSION}p0" ]; then
+              echo "::error::$PKG declares '$NAME', not sysmanage-agent-${VERSION}p0: the agent's self-upgrade and the docs expect p0 (REVISION = 0)"
+              exit 1
+            fi
+            DIR="repo/agent/openbsd/packages/$VERSION/$REL$ARCH"
+            mkdir -p "$DIR"
+            cp "$PKG" "$DIR/$NAME.tgz"
+            (cd "$DIR" && sha256sum "$NAME.tgz" > "$NAME.tgz.sha256")
+            echo "  OpenBSD $REL: $DIR/$NAME.tgz"
+          done
 
           # Alpine packages (.apk) -- glob over whatever the build matrix
           # produced rather than naming releases here.  The hardcoded list had
@@ -2462,11 +2885,11 @@ jobs:
           # to the GitHub release but never published to R2 at all.  A glob
           # cannot drift.  Fail loudly if it matches nothing: a silent no-op is
           # what let 3.22 go unpublished across multiple releases.
-          if ! cp $GITHUB_WORKSPACE/release-files/*-alpine*.apk "repo/agent/alpine/packages/$VERSION/" 2>/dev/null; then
+          if ! cp "$GITHUB_WORKSPACE"/release-files/*-alpine*.apk "repo/agent/alpine/packages/$VERSION/" 2>/dev/null; then
             echo "::error::no *-alpine*.apk found in release-files -- the Alpine build matrix produced nothing to publish"
             exit 1
           fi
-          cp $GITHUB_WORKSPACE/release-files/*-alpine*.apk.sha256 "repo/agent/alpine/packages/$VERSION/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/*-alpine*.apk.sha256 "repo/agent/alpine/packages/$VERSION/" 2>/dev/null || true
           echo "Alpine packages staged for publication:"
           ls -1 "repo/agent/alpine/packages/$VERSION/"
 
@@ -2488,8 +2911,8 @@ jobs:
 
           # Flatpak package and repository
           echo "Copying Flatpak files..."
-          cp $GITHUB_WORKSPACE/artifacts/sysmanage-agent-flatpak/installer/flatpak/sysmanage-agent-*.flatpak "repo/flatpak/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/artifacts/sysmanage-agent-flatpak/installer/flatpak/sysmanage-agent-*.flatpak.sha256 "repo/flatpak/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/artifacts/sysmanage-agent-flatpak/installer/flatpak/sysmanage-agent-*.flatpak "repo/flatpak/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/artifacts/sysmanage-agent-flatpak/installer/flatpak/sysmanage-agent-*.flatpak.sha256 "repo/flatpak/" 2>/dev/null || true
 
           # Copy Flatpak repository data
           echo "Syncing Flatpak repository..."
@@ -2524,8 +2947,8 @@ jobs:
           # The bundle, from the release-files copy the GitHub release itself
           # uses: the artifact-path copy above can match nothing, and the R2
           # bundle was missing for 3.11.0.4 while GitHub had it (2026-10-17).
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-*.flatpak "repo/flatpak/" 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/release-files/sysmanage-agent-*.flatpak.sha256 "repo/flatpak/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-*.flatpak "repo/flatpak/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-*.flatpak.sha256 "repo/flatpak/" 2>/dev/null || true
           ls repo/flatpak/sysmanage-agent-*.flatpak >/dev/null 2>&1 \
             || echo "::warning::no Flatpak bundle staged for R2"
 
@@ -2601,12 +3024,12 @@ jobs:
           # this -- only the local `make` targets ran rpmsign -- so everything
           # actually published was unsigned, which is why the documented dnf
           # config still said gpgcheck=0.  Signing here means the published
-          # artefacts carry a signature regardless of who built them.
+          # artifacts carry a signature regardless of who built them.
           if [ -n "${APT_SIGNING_KEY:-}" ]; then
             sudo apt-get install -y -qq rpm >/dev/null 2>&1 || true
             RPMS=$(find repo/agent/rpm -name '*.rpm' 2>/dev/null || true)
             if [ -n "$RPMS" ]; then
-              export GNUPGHOME_RPM="$(mktemp -d)"; chmod 700 "$GNUPGHOME_RPM"
+              GNUPGHOME_RPM="$(mktemp -d)"; export GNUPGHOME_RPM; chmod 700 "$GNUPGHOME_RPM"
               GNUPGHOME="$GNUPGHOME_RPM" gpg --batch --import <<<"$APT_SIGNING_KEY"
               echo "allow-loopback-pinentry" > "$GNUPGHOME_RPM/gpg-agent.conf"
               printf '%s' "${APT_SIGNING_PASSPHRASE:-}" > "$GNUPGHOME_RPM/pp"
@@ -2625,7 +3048,7 @@ jobs:
                   "$r" >/dev/null || { echo "::error::rpmsign failed for $r"; exit 1; }
               done
               echo "Signed $(echo "$RPMS" | grep -c . ) RPM(s)"
-              # Publish the armoured key dnf/zypper need for gpgcheck=1.
+              # Publish the armored key dnf/zypper need for gpgcheck=1.
               GNUPGHOME="$GNUPGHOME_RPM" gpg --batch --armor --export "$KEY_NOBANG" \
                 > repo/agent/rpm/RPM-GPG-KEY-sysmanage
             fi
@@ -2633,12 +3056,12 @@ jobs:
 
           # Import the archive signing subkey.  Only a SIGNING SUBKEY of the
           # SysManage Package Signing key lives in CI: the primary (which also
-          # certifies, and authorises Launchpad uploads) stays offline, so a
+          # certifies, and authorizes Launchpad uploads) stays offline, so a
           # compromised runner costs one revocable subkey rather than the
           # published identity.
           if [ -n "${APT_SIGNING_KEY:-}" ]; then
             echo "Importing archive signing subkey..."
-            export GNUPGHOME="$(mktemp -d)"
+            GNUPGHOME="$(mktemp -d)"; export GNUPGHOME
             chmod 700 "$GNUPGHOME"
             printf '%s' "$APT_SIGNING_KEY" | gpg --batch --import
             # Non-interactive signing: the agent must take the passphrase from
@@ -2664,7 +3087,7 @@ jobs:
 
           # Publish the public keyring next to the repo so the documented
           # install line can point at a real file.  Dearmored: apt wants a
-          # binary keyring under /usr/share/keyrings, not ASCII armour.
+          # binary keyring under /usr/share/keyrings, not ASCII armor.
           if [ -n "${APT_SIGNING_KEY_ID:-}" ]; then
             gpg --batch --export "${APT_SIGNING_KEY_ID%!}" > repo/agent/sysmanage-archive-keyring.gpg
             echo "Published keyring: $(stat -c%s repo/agent/sysmanage-archive-keyring.gpg) bytes"
@@ -2678,7 +3101,7 @@ jobs:
           echo "Checking for RPM repositories..."
 
           # Regenerate metadata for each RPM repository
-          for rpm_repo in repo/agent/rpm/el9/x86_64 repo/agent/rpm/el9/aarch64 repo/agent/rpm/opensuse-tumbleweed/x86_64 repo/agent/rpm/opensuse-leap/15/x86_64 repo/agent/rpm/sles/15/x86_64; do
+          for rpm_repo in repo/agent/rpm/el8/x86_64 repo/agent/rpm/el8/aarch64 repo/agent/rpm/el9/x86_64 repo/agent/rpm/el9/aarch64 repo/agent/rpm/azl3/x86_64 repo/agent/rpm/azl3/aarch64 repo/agent/rpm/opensuse-tumbleweed/x86_64 repo/agent/rpm/opensuse-leap/16/x86_64 repo/agent/rpm/sles/15/x86_64; do
             echo "Checking $rpm_repo..."
             if [ -d "$rpm_repo" ]; then
               echo "  Directory exists"
@@ -2904,10 +3327,14 @@ jobs:
             "$BASE/agent/deb/dists/stable/main/binary-amd64/Packages.gz" \
             "$BASE/agent/deb/dists/stable/main/binary-arm64/Packages" \
             "$BASE/agent/deb/dists/stable/main/binary-arm64/Packages.gz" \
+            "$BASE/agent/rpm/el8/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/el8/aarch64/repodata/repomd.xml" \
             "$BASE/agent/rpm/el9/x86_64/repodata/repomd.xml" \
             "$BASE/agent/rpm/el9/aarch64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/azl3/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/azl3/aarch64/repodata/repomd.xml" \
             "$BASE/agent/rpm/opensuse-tumbleweed/x86_64/repodata/repomd.xml" \
-            "$BASE/agent/rpm/opensuse-leap/15/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/opensuse-leap/16/x86_64/repodata/repomd.xml" \
             "$BASE/agent/rpm/sles/15/x86_64/repodata/repomd.xml" \
             | sed 's/,$//')
           # Distinguish "the credential is wrong" from "the purge failed".
@@ -3086,7 +3513,7 @@ jobs:
           flatpak install --user sysmanage-agent-${VERSION}.flatpak
           \`\`\`
 
-          ### CentOS/RHEL 9
+          ### CentOS/RHEL 9 (RHEL 8 family: the .el8 RPM, or repo.sysmanage.org/agent/rpm/el8)
           \`\`\`bash
           # Download and install
           wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-1.el9.x86_64.rpm
@@ -3108,11 +3535,11 @@ jobs:
           sudo systemctl enable --now sysmanage-agent
           \`\`\`
 
-          ### OpenSUSE Leap 15
+          ### openSUSE Leap 16
           \`\`\`bash
           # Download and install
-          wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-1.opensuse.leap.15.x86_64.rpm
-          sudo zypper install ./sysmanage-agent-${VERSION}-1.opensuse.leap.15.x86_64.rpm
+          wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-0.opensuse-leap.x86_64.rpm
+          sudo zypper install ./sysmanage-agent-${VERSION}-0.opensuse-leap.x86_64.rpm
 
           # Configure and start
           sudo vim /etc/sysmanage-agent.yaml
@@ -3122,8 +3549,8 @@ jobs:
           ### SUSE Linux Enterprise Server (SLES) 15
           \`\`\`bash
           # Download and install
-          wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-1.sles.x86_64.rpm
-          sudo zypper install ./sysmanage-agent-${VERSION}-1.sles.x86_64.rpm
+          wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-0.sles.x86_64.rpm
+          sudo zypper install ./sysmanage-agent-${VERSION}-0.sles.x86_64.rpm
 
           # Configure and start
           sudo vim /etc/sysmanage-agent.yaml
@@ -3219,18 +3646,11 @@ jobs:
 
           ### Alpine Linux
           \`\`\`bash
-          # Download the pre-built package for your Alpine version (3.20, 3.21, or 3.22)
-          # For Alpine 3.22:
-          wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-alpine322.apk
-          doas apk add --allow-untrusted sysmanage-agent-${VERSION}-alpine322.apk
-
-          # For Alpine 3.21:
-          # wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-alpine321.apk
-          # doas apk add --allow-untrusted sysmanage-agent-${VERSION}-alpine321.apk
-
-          # For Alpine 3.20:
-          # wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-alpine320.apk
-          # doas apk add --allow-untrusted sysmanage-agent-${VERSION}-alpine320.apk
+          # Download the pre-built package for your Alpine version (3.22, 3.23, 3.24 or 3.25;
+          # on aarch64 add -aarch64, e.g. sysmanage-agent-${VERSION}-alpine325-aarch64.apk)
+          # For Alpine 3.25:
+          wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-alpine325.apk
+          doas apk add --allow-untrusted sysmanage-agent-${VERSION}-alpine325.apk
 
           # Configure and start
           doas cp /etc/sysmanage-agent/sysmanage-agent.yaml.example /etc/sysmanage-agent/sysmanage-agent.yaml
@@ -3241,14 +3661,14 @@ jobs:
 
           ### OpenBSD (Pre-built Package - Recommended)
           \`\`\`bash
-          # Download the pre-built package for your OpenBSD version (8.0 or 7.9)
-          # For OpenBSD 8.0:
-          ftp https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-openbsd80.tgz
-          doas pkg_add sysmanage-agent-${VERSION}-openbsd80.tgz
-
-          # For OpenBSD 7.9:
-          # ftp https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-openbsd79.tgz
-          # doas pkg_add sysmanage-agent-${VERSION}-openbsd79.tgz
+          # The package for this host's OpenBSD release (8.0 or 7.9), under the
+          # name pkg_add expects.  (The -openbsd80 / -openbsd79 files attached
+          # to this release are the same packages; pkg_add refuses them until
+          # they are renamed to sysmanage-agent-${VERSION}p0.tgz.)
+          BASE=https://repo.sysmanage.org/agent/openbsd/packages/${VERSION}/\$(uname -r)
+          ftp "\$BASE/sysmanage-agent-${VERSION}p0.tgz" "\$BASE/sysmanage-agent-${VERSION}p0.tgz.sha256"
+          sha256 -c sysmanage-agent-${VERSION}p0.tgz.sha256
+          doas pkg_add -D unsigned ./sysmanage-agent-${VERSION}p0.tgz
 
           # Configure and start
           doas cp /usr/local/share/examples/sysmanage-agent/sysmanage-agent.yaml /etc/sysmanage-agent.yaml
@@ -3316,16 +3736,16 @@ jobs:
 
           ## Supported Platforms
 
-          - **Ubuntu**: 22.04 LTS (Jammy), 24.04 LTS (Noble)
-          - **Debian**: 11 (Bullseye), 12 (Bookworm), 13 (Trixie)
-          - **CentOS/RHEL**: 9.x
-          - **OpenSUSE**: Tumbleweed, Leap 15.x
-          - **SUSE Linux Enterprise Server (SLES)**: 15.x
-          - **Alpine Linux**: 3.20, 3.21, 3.22 (pre-built packages available)
+          - **Ubuntu**: 22.04 LTS (Jammy), 24.04 LTS (Noble), 26.04 LTS (Resolute)
+          - **Debian**: 12 (Bookworm), 13 (Trixie)
+          - **CentOS/RHEL**: 8.x, 9.x (10.x through Copr)
+          - **openSUSE**: Tumbleweed, Leap 16.x
+          - **SUSE Linux Enterprise Server (SLES)**: 15 SP7, 16.x
+          - **Alpine Linux**: 3.22, 3.23, 3.24, 3.25 (pre-built packages available)
           - **macOS**: 12+ (Monterey and later)
           - **Windows**: 10 (1809+), 11, Server 2019+ (x64 and ARM64)
-          - **FreeBSD**: 13.x, 14.x
-          - **NetBSD**: 10.x (tested on 10.1)
+          - **FreeBSD**: 14.x, 15.x
+          - **NetBSD**: 10.x, 11.x
           - **OpenBSD**: 7.9, 8.0 (pre-built packages available)
 
           ## Software Bill of Materials (SBOM)
@@ -3362,12 +3782,13 @@ jobs:
           # Append OpenBSD package checksums to release notes
           echo "" >> release_notes.md
           echo "\`\`\`" >> release_notes.md
-          for obsd_ver in 74 75 76 77; do
-            OBSD_PKG="release-files/sysmanage-agent-${VERSION}-openbsd${obsd_ver}.tgz"
-            if [ -f "$OBSD_PKG.sha256" ]; then
-              cat "$OBSD_PKG.sha256" >> release_notes.md
+          # Every OpenBSD release built (the old 74-77 list matched none).
+          for sum in release-files/sysmanage-agent-"${VERSION}"-openbsd*.tgz.sha256; do
+            if [ -f "$sum" ]; then
+              cat "$sum" >> release_notes.md
             fi
           done
+          # shellcheck disable=SC2129  # one line per append, kept readable
           echo "\`\`\`" >> release_notes.md
           echo "" >> release_notes.md
 
@@ -3375,7 +3796,7 @@ jobs:
           echo "## Alpine Linux Package Checksums (SHA256)" >> release_notes.md
           echo "" >> release_notes.md
           echo "\`\`\`" >> release_notes.md
-          for sum in release-files/sysmanage-agent-${VERSION}-alpine*.apk.sha256; do
+          for sum in release-files/sysmanage-agent-"${VERSION}"-alpine*.apk.sha256; do
             if [ -f "$sum" ]; then
               cat "$sum" >> release_notes.md
             fi
@@ -3383,14 +3804,149 @@ jobs:
           echo "\`\`\`" >> release_notes.md
           echo "" >> release_notes.md
 
+      # ROADMAP 28.28, "Signed provenance": one SLSA build-provenance
+      # attestation over every release file, signed keylessly by this
+      # workflow's identity (Sigstore) and stored by GitHub.  The bundle also
+      # rides in the release, so a download can be checked offline:
+      #   gh attestation verify <file> --repo <owner>/<repo>
+      #   (offline: add --bundle <the .sigstore.json from the release>)
+      - name: Attest build provenance for the release files
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-files/*
+
+      - name: Attach the provenance bundle and say how to verify
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cp "$BUNDLE" "release-files/sysmanage-agent-$VERSION-provenance.sigstore.json"
+          {
+            echo ""
+            echo "### Verify a download"
+            echo ""
+            echo "Every file above carries a signed SLSA build-provenance attestation from this workflow:"
+            echo ""
+            echo '```'
+            echo "gh attestation verify <file> --repo $REPO"
+            echo "# offline, with the bundle from this release:"
+            echo "gh attestation verify <file> --repo $REPO --bundle sysmanage-agent-$VERSION-provenance.sigstore.json"
+            echo '```'
+          } >> release_notes.md
+
       - name: Create consolidated GitHub Release
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: release-files/*
           body_path: release_notes.md
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ROADMAP 28.28, "Behavior diff per release": Chainguard malcontent
+  # compares this release's packages with the previous release's and lists
+  # every file whose capabilities got riskier (new network, exec, crypto,
+  # persistence, ... behavior).  ADVISORY for now: it never fails the
+  # release; it writes the report to the run summary and an artifact, and a
+  # new risky capability needs an explanation in the release notes.  The
+  # tool runs from its image pinned by digest; nothing is installed.
+  behavior-diff:
+    name: Behavior diff against the previous release (malcontent, advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    needs: [release]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.release.result == 'success' }}
+    continue-on-error: true
+    permissions:
+      contents: read  # download this and the previous release's assets
+    env:
+      # malcontent v1.28.5 (index digest, 2026-12-14).
+      MALCONTENT_IMAGE: cgr.dev/chainguard/malcontent@sha256:46b45242a3d89440b98e32527383f61edabe538c711aab360a57d8dfdcbc7bba
+    steps:
+      - name: Download this and the previous release's packages
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          prev=$(gh release list --repo "$REPO" --exclude-drafts --exclude-pre-releases --limit 50 \
+                   --json tagName --jq '.[].tagName' | grep -vxF "$TAG" | head -1 || true)
+          if [ -z "$prev" ]; then
+            echo "::notice::No earlier release to compare with; nothing to diff."
+            echo "prev=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+          echo "Comparing $TAG with $prev"
+          base="$RUNNER_TEMP/mal"
+          for pair in "old:$prev" "new:$TAG"; do
+            side=${pair%%:*}
+            tag=${pair#*:}
+            mkdir -p "$base/$side"
+            gh release download "$tag" --repo "$REPO" --dir "$base/$side" \
+              --pattern '*.deb' \
+              --pattern '*.rpm' \
+              --pattern '*.apk' \
+              --pattern '*.msi' \
+              --pattern '*.pkg' \
+              --pattern '*.tgz' \
+              --pattern '*.flatpak' || true
+            # Same name on both sides (the version taken out of it), so
+            # malcontent pairs each package with its predecessor.
+            ver=${tag#v}
+            for f in "$base/$side"/*; do
+              [ -e "$f" ] || continue
+              name=$(basename "$f")
+              mv "$f" "$base/$side/${name//$ver/VERSION}"
+            done
+            echo "$side ($tag): $(find "$base/$side" -type f | wc -l) package(s)"
+          done
+
+      - name: Diff with malcontent
+        if: steps.fetch.outputs.prev != ''
+        env:
+          PREV: ${{ steps.fetch.outputs.prev }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -uo pipefail
+          base="$RUNNER_TEMP/mal"
+          status=0
+          docker run --rm -v "$base:/mal:ro" "$MALCONTENT_IMAGE" \
+            --format markdown --min-risk medium \
+            diff --file-risk-increase /mal/old /mal/new > "$base/behavior-diff.md" 2> "$base/malcontent.log" || status=$?
+          tail -20 "$base/malcontent.log" || true
+          lines=$(grep -c '^|' "$base/behavior-diff.md" || true)
+          {
+            echo "### Behavior diff: $PREV -> $TAG (malcontent, advisory)"
+            echo ""
+            if [ "$status" -ne 0 ]; then
+              echo "malcontent exited with $status; see the job log."
+            elif [ "${lines:-0}" -eq 0 ]; then
+              echo "No file's risk went up at medium or above."
+            else
+              echo "Files whose capabilities got riskier (explain each new one in the release notes):"
+              echo ""
+              head -c 900000 "$base/behavior-diff.md"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${lines:-0}" -gt 0 ]; then
+            echo "::warning title=Behavior diff::Some packages gained riskier capabilities since $PREV; see the run summary and the behavior-diff artifact."
+          fi
+          exit "$status"
+
+      - name: Keep the report
+        if: always() && steps.fetch.outputs.prev != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: behavior-diff
+          path: ${{ runner.temp }}/mal/behavior-diff.md
+          if-no-files-found: warn
+          retention-days: 90
 
   # riscv64 wheels for the Launchpad upload: see riscv64-wheels.yml.  A
   # failure there costs only the riscv64 build, never the amd64/arm64 upload.
@@ -3412,6 +3968,122 @@ jobs:
   pq-native-arch:
     if: startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/pq-native-arch.yml
+    # Its path-decision job may read a pull request's file list; a called
+    # workflow can hold no more than its caller grants.  On a tag it runs
+    # every leg without asking.
+    permissions:
+      contents: read
+      pull-requests: read
+
+  # ROADMAP 28.25, "s390x tests under emulation on every version tag": s390x
+  # is big-endian, and the agent already ships for it (Launchpad, Copr, OBS,
+  # Alpine), but no test suite had ever run on a big-endian machine.
+  # This runs the byte-order-sensitive part of the suite in an s390x Ubuntu
+  # 24.04 container under QEMU, with the s390x wheels build-riscv64-wheels
+  # made for this release (so nothing is compiled under emulation but the
+  # post-quantum C module): the agent's post-quantum key and channel, the
+  # sealed poll / REST / registration paths and server pinning, signed
+  # commands and the signed root helper, the host and hardware identity,
+  # registration nonces, TLS policy, the message queue, and the backup
+  # formats (signing, post-quantum keys, key files, seals, verify, off-site).
+  # (pqnative_arch_check.py's known-answer digests on s390x run in
+  # pq-native-arch.yml.)  Slow and new, so it never holds the release:
+  # continue-on-error, a red job and a run-summary line when it fails.
+  s390x-tests:
+    name: Byte-order tests on s390x (emulated)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    needs: [build-riscv64-wheels]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+      # ubuntu:noble (index digest, 2026-12-14): the release whose s390x
+      # wheels build-riscv64-wheels builds (for the Python the package runs
+      # on there: pinned_python.py decides, as below).
+      TEST_IMAGE: ubuntu:noble@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+      TESTS: >-
+        tests/test_agent_pq_key.py tests/test_pq_channel.py tests/test_pq_link.py
+        tests/test_pq_native.py tests/test_pq_poll.py
+        tests/test_http_polling_sealed.py tests/test_sealed_rest.py
+        tests/test_sealed_auth_registration.py tests/test_server_pinning_pq.py
+        tests/test_signed_command.py tests/test_agent_helper_signed.py
+        tests/test_host_identity.py tests/test_hardware_identity.py
+        tests/test_registration_nonce.py tests/test_config_enrollment_token.py
+        tests/test_crypto_policy.py tests/test_client_tls.py
+        tests/test_queue_manager.py tests/test_queue_supersede.py
+        tests/test_backup_signing.py tests/test_backup_post_quantum_keys.py
+        tests/test_backup_key_files.py tests/test_backup_seal_retention.py
+        tests/test_backup_verify.py tests/test_backup_offsite.py
+        tests/test_restate_proxy_post_quantum.py
+        tests/test_verify_source_tarball.py
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - name: Download this release's s390x wheels
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: s390x-wheels-noble
+          path: s390x-wheels
+
+      - name: Generate requirements-prod.txt
+        run: python3 scripts/update-requirements-prod.py
+
+      - name: Register QEMU for s390x containers
+        run: docker run --rm --privileged "$BINFMT_IMAGE" --install s390x
+
+      - name: Run the byte-order tests on s390x
+        id: run
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          # The test tools at the versions requirements.txt asks for (pure
+          # Python, from PyPI); everything else only from the wheel folder.
+          grep -E '^(pytest|pytest-asyncio|pytest-xdist)([<>=~;[:space:]]|$)' requirements.txt > "$RUNNER_TEMP/test-tools.txt"
+          cp "$RUNNER_TEMP/test-tools.txt" s390x-test-tools.txt
+          docker run --rm --platform linux/s390x -e TESTS -v "$PWD:/w" -w /w "$TEST_IMAGE" bash -euc '
+            echo "machine: $(uname -m)"
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            # Runtime libraries the source-built wheels link against, the
+            # same list the wheel build installs, and gcc for pqnative.
+            apt-get install -y -qq --no-install-recommends python3-venv gcc libc6-dev \
+              libffi-dev libssl-dev libyaml-dev ca-certificates >/dev/null
+            # The Python the wheels were built for: the pinned one where this
+            # series cannot do post-quantum key exchange (debian/rules too).
+            PY=python3
+            if [ "$(python3 installer/python/pinned_python.py decide --python /usr/bin/python3)" = bundle ]; then
+              PY=$(python3 installer/python/pinned_python.py fetch --dest /tmp/pinned)
+            fi
+            "$PY" -c "import sys; assert sys.byteorder == \"big\", sys.byteorder; print(\"byte order:\", sys.byteorder, sys.version)"
+            "$PY" -m venv /tmp/v
+            /tmp/v/bin/pip install -q --no-index --find-links s390x-wheels -r requirements-prod.txt
+            /tmp/v/bin/pip install -q -r s390x-test-tools.txt
+            /tmp/v/bin/python -m pytest $TESTS -q -p no:cacheprovider -n 4
+          ' 2>&1 | tee "$RUNNER_TEMP/s390x.log"
+
+      - name: Report
+        if: always()
+        env:
+          OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          summary=$(grep -E '^(=+ .* (passed|failed|error).* =+|FAILED |ERROR )' "$RUNNER_TEMP/s390x.log" 2>/dev/null | tail -20 || true)
+          {
+            echo "### s390x (big-endian, emulated) byte-order tests: $OUTCOME"
+            echo ""
+            echo '```'
+            echo "${summary:-no pytest summary: see the job log}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OUTCOME" != "success" ]; then
+            echo "::warning title=s390x tests::The s390x byte-order tests did not pass ($OUTCOME); the release went ahead. See this job's log."
+            exit 1
+          fi
 
   deploy-launchpad:
     name: Deploy to Launchpad PPA (${{ matrix.release_name }})
@@ -3437,13 +4109,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Determine version
         id: version
         run: |
           VERSION="${GITHUB_REF#refs/tags/v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Deploying version $VERSION to Launchpad PPA"
 
       # Configure apt before anything installs: GitHub's Azure mirror
@@ -3502,7 +4175,7 @@ jobs:
 
           # Get the key ID for later use
           GPG_KEY_ID=$(gpg --list-secret-keys --keyid-format LONG | grep sec | awk '{print $2}' | cut -d'/' -f2 | head -1)
-          echo "GPG_KEY_ID=$GPG_KEY_ID" >> $GITHUB_ENV
+          echo "GPG_KEY_ID=$GPG_KEY_ID" >> "$GITHUB_ENV"
           echo "Using GPG key: $GPG_KEY_ID"
 
       - name: Configure dput for Launchpad
@@ -3585,7 +4258,8 @@ jobs:
           echo "$CHOICE" > vendor/python/choice
           if [ "$CHOICE" = bundle ]; then
             PYTHON_VERSION=$(python3 installer/python/pinned_python.py version)
-            for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu riscv64-unknown-linux-gnu; do
+            for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu riscv64-unknown-linux-gnu \
+                ppc64le-unknown-linux-gnu s390x-unknown-linux-gnu; do
               python3 installer/python/pinned_python.py download --dest vendor/python --triple "$triple"
             done
           fi
@@ -3602,41 +4276,47 @@ jobs:
           # is Architecture: any) can install the matching wheels from the single
           # uploaded source -- pip --find-links picks the right wheel per builder.
           pip3 download -r requirements-prod.txt -d vendor \
-            --python-version $PYTHON_VERSION \
+            --python-version "$PYTHON_VERSION" \
             --platform manylinux2014_x86_64 \
             --platform manylinux_2_17_x86_64 \
             --only-binary=:all:
           pip3 download -r requirements-prod.txt -d vendor \
-            --python-version $PYTHON_VERSION \
+            --python-version "$PYTHON_VERSION" \
             --platform manylinux2014_aarch64 \
             --platform manylinux_2_17_aarch64 \
             --only-binary=:all:
 
           # Also download source distributions for pure Python packages
           pip3 download -r requirements-prod.txt -d vendor \
-            --python-version $PYTHON_VERSION \
+            --python-version "$PYTHON_VERSION" \
             --no-binary :all: 2>/dev/null || true
 
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Downloaded $(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels and $(ls -1 vendor/*.tar.gz 2>/dev/null | wc -l) source packages"
           ls -lh vendor/
 
       # pip --find-links picks the wheel matching each builder's arch, so the
-      # riscv64 wheels sit beside the others.  Missing (that build failed):
-      # riscv64 fails on Launchpad, amd64/arm64 still build.
-      - name: Add riscv64 wheels
-        id: riscv64
+      # riscv64, ppc64el and s390x wheels (built under emulation,
+      # riscv64-wheels.yml) sit beside the others.  A processor whose wheel
+      # build failed fails only its own Launchpad build.
+      - name: Add riscv64, ppc64le and s390x wheels
+        id: foreign
         continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: riscv64-wheels-${{ matrix.release }}
+          pattern: "*-wheels-${{ matrix.release }}"
+          merge-multiple: true
           path: vendor
 
-      - name: Report riscv64 wheels
+      - name: Report riscv64, ppc64le and s390x wheels
         run: |
-          if [ "${{ steps.riscv64.outcome }}" != success ]; then
-            echo "::warning::No riscv64 wheels for ${{ matrix.release }}; its Launchpad riscv64 build will fail"
-          fi
-          find vendor -name "*riscv64*.whl" | wc -l
+          for arch in riscv64 ppc64le s390x; do
+            count=$(find vendor -name "*${arch}*.whl" | wc -l)
+            echo "$arch: $count wheels"
+            if [ "$count" -eq 0 ]; then
+              echo "::warning::No $arch wheels for ${{ matrix.release }}; its Launchpad $arch build will fail"
+            fi
+          done
 
       - name: Install SBOM generation tools
         run: |
@@ -3685,7 +4365,9 @@ jobs:
 
           # Verify vendor directory was copied
           echo "Vendor directory contents:"
+          # shellcheck disable=SC2012  # listing for the log only
           ls -lh vendor/ | head -10
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Total: $(ls -1 vendor/ | wc -l) files"
 
           # Update changelog
@@ -3697,8 +4379,17 @@ jobs:
           # Move to /tmp where files are
           cd ..
 
+          # ROADMAP 28.28, "Release tarball equals git": the source package's
+          # tarball, file by file, against the tagged commit, before it is
+          # signed and uploaded.
+          git -C "$GITHUB_WORKSPACE" ls-tree -r -z --full-tree HEAD > "$RUNNER_TEMP/source-tree.bin"
+          python3 "$GITHUB_WORKSPACE/installer/release-checks/verify_source_tarball.py" \
+            --tree "$RUNNER_TEMP/source-tree.bin" \
+            --rules "$GITHUB_WORKSPACE/installer/release-checks/source-tarball-rules.txt" \
+            --channel launchpad sysmanage-agent_"${VERSION}"+ppa1~"${RELEASE}"1.tar.* || exit 1
+
           # Create a temporary passphrase file for GPG
-          echo "${{ secrets.LAUNCHPAD_GPG_PASSPHRASE }}" > /tmp/gpg-passphrase-${RELEASE}
+          echo "${{ secrets.LAUNCHPAD_GPG_PASSPHRASE }}" > /tmp/gpg-passphrase-"${RELEASE}"
 
           # Sign with passphrase from file
           # Trailing '!' pins the PRIMARY key.  Without it gpg signs with the
@@ -3708,10 +4399,10 @@ jobs:
           # "works" only because LAUNCHPAD_GPG_KEY holds a pre-subkey export;
           # pinning means refreshing that secret can no longer break uploads.
           debsign --re-sign -p"gpg --batch --yes --passphrase-file /tmp/gpg-passphrase-${RELEASE}" \
-            -k"$GPG_KEY_ID!" sysmanage-agent_${VERSION}+ppa1~${RELEASE}1_source.changes
+            -k"$GPG_KEY_ID!" sysmanage-agent_"${VERSION}"+ppa1~"${RELEASE}"1_source.changes
 
           # Clean up passphrase file
-          rm -f /tmp/gpg-passphrase-${RELEASE}
+          rm -f /tmp/gpg-passphrase-"${RELEASE}"
 
           # Upload to Launchpad PPA.  Launchpad's FTP endpoint
           # occasionally drops mid-transfer with "cannot read from
@@ -3785,6 +4476,16 @@ jobs:
           echo "::error::Launchpad did not accept $lp_version for $RELEASE after 3 uploads. Its rejection email to the uploader names the cause."
           exit 1
 
+      # The tarball the check above read, for the source-tarball-check job.
+      - name: Keep the published source tarball
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: published-source-launchpad-${{ matrix.release }}
+          path: /tmp/sysmanage-agent_*+ppa1~${{ matrix.release }}1.tar.*
+          if-no-files-found: warn
+          retention-days: 30
+
   # Deploy to openSUSE Build Service
   deploy-obs:
     name: Deploy to OBS
@@ -3797,13 +4498,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
+          persist-credentials: false
           ref: ${{ github.ref }}
 
       - name: Determine version
         id: version
         run: |
           VERSION="${GITHUB_REF#refs/tags/v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Deploying version $VERSION to OBS"
 
       # Configure apt before anything installs: GitHub's Azure mirror
@@ -3830,6 +4532,7 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
 
@@ -3864,14 +4567,14 @@ jobs:
           echo "Checking out OBS package home:${OBS_USERNAME}/sysmanage-agent"
           n=0; ok=0
           until [ "$n" -ge 5 ]; do
-            if osc checkout home:${OBS_USERNAME}/sysmanage-agent; then ok=1; break; fi
+            if osc checkout home:"${OBS_USERNAME}"/sysmanage-agent; then ok=1; break; fi
             n=$((n+1)); echo "::warning::osc checkout attempt $n/5 failed; retrying in $((n*20))s"
             # Clean any stale/partial cache before the next attempt
             rm -rf "home:${OBS_USERNAME}"
             sleep $((n*20))
           done
           [ "$ok" = 1 ] || { echo "::error::osc checkout failed after 5 attempts"; exit 1; }
-          cd home:${OBS_USERNAME}/sysmanage-agent
+          cd home:"${OBS_USERNAME}"/sysmanage-agent
           # Remove old tarballs so only the new release is uploaded
           rm -f sysmanage-agent-*.tar.gz
           echo "Current OBS package contents:"
@@ -3883,12 +4586,12 @@ jobs:
           OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
           WORKSPACE: ${{ github.workspace }}
         run: |
-          cd home:${OBS_USERNAME}/sysmanage-agent
+          cd home:"${OBS_USERNAME}"/sysmanage-agent
 
           # Copy spec file and rpmlintrc
           echo "Copying spec file and rpmlintrc from installer/opensuse/"
-          cp $WORKSPACE/installer/opensuse/sysmanage-agent.spec .
-          cp $WORKSPACE/installer/opensuse/sysmanage-agent-rpmlintrc .
+          cp "$WORKSPACE"/installer/opensuse/sysmanage-agent.spec .
+          cp "$WORKSPACE"/installer/opensuse/sysmanage-agent-rpmlintrc .
 
           # Update version in spec file
           echo "Updating version to $VERSION in spec file"
@@ -3896,38 +4599,39 @@ jobs:
 
           # Generate requirements-prod.txt from requirements.txt
           echo "Generating requirements-prod.txt..."
-          python3 $WORKSPACE/scripts/update-requirements-prod.py
+          python3 "$WORKSPACE"/scripts/update-requirements-prod.py
 
           # Create source tarball (OBS needs the source)
           echo "Creating source tarball..."
           TAR_NAME="sysmanage-agent-$VERSION"
-          mkdir -p /tmp/$TAR_NAME
+          mkdir -p /tmp/"$TAR_NAME"
 
           # Copy source files from workspace
-          cp -r $WORKSPACE/src /tmp/$TAR_NAME/
-          cp $WORKSPACE/main.py /tmp/$TAR_NAME/
-          cp $WORKSPACE/alembic.ini /tmp/$TAR_NAME/
-          cp $WORKSPACE/requirements.txt /tmp/$TAR_NAME/
-          cp $WORKSPACE/requirements-prod.txt /tmp/$TAR_NAME/
-          cp $WORKSPACE/README.md /tmp/$TAR_NAME/ || touch /tmp/$TAR_NAME/README.md
-          cp $WORKSPACE/LICENSE /tmp/$TAR_NAME/ || touch /tmp/$TAR_NAME/LICENSE
+          cp -r "$WORKSPACE"/src /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/main.py /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/alembic.ini /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/requirements.txt /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/requirements-prod.txt /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/README.md /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/README.md
+          cp "$WORKSPACE"/LICENSE /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/LICENSE
 
           # Copy installer files
-          mkdir -p /tmp/$TAR_NAME/installer/opensuse
-          cp $WORKSPACE/installer/opensuse/*.service /tmp/$TAR_NAME/installer/opensuse/ || true
+          mkdir -p /tmp/"$TAR_NAME"/installer/opensuse
+          cp "$WORKSPACE"/installer/opensuse/*.service /tmp/"$TAR_NAME"/installer/opensuse/ || true
           mkdir -p "/tmp/$TAR_NAME/installer/common"
-          cp $WORKSPACE/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
-          cp $WORKSPACE/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
-          cp $WORKSPACE/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
-          cp $WORKSPACE/installer/opensuse/*.sudoers /tmp/$TAR_NAME/installer/opensuse/ || true
-          cp $WORKSPACE/installer/opensuse/*.example /tmp/$TAR_NAME/installer/opensuse/ || true
+          cp "$WORKSPACE"/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/agent-helper "$WORKSPACE"/installer/common/agent-helper-crypto "$WORKSPACE"/installer/common/agent-helper-repos "$WORKSPACE"/installer/common/agent-helper-files "$WORKSPACE"/installer/common/agent-helper-plan "$WORKSPACE"/installer/common/agent-helper-ops "$WORKSPACE"/installer/common/agent-helper-backup "$WORKSPACE"/installer/common/agent-helper.json "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/opensuse/*.sudoers /tmp/"$TAR_NAME"/installer/opensuse/ || true
+          cp "$WORKSPACE"/installer/opensuse/*.example /tmp/"$TAR_NAME"/installer/opensuse/ || true
           mkdir -p "/tmp/$TAR_NAME/installer/python"
-          cp $WORKSPACE/installer/python/pinned_python.py $WORKSPACE/installer/python/venv-python.sh "/tmp/$TAR_NAME/installer/python/"
+          cp "$WORKSPACE"/installer/python/pinned_python.py "$WORKSPACE"/installer/python/venv-python.sh "/tmp/$TAR_NAME/installer/python/"
 
           # Create tarball
           cd /tmp
-          tar czf sysmanage-agent-$VERSION.tar.gz $TAR_NAME/
-          echo "Created tarball: sysmanage-agent-$VERSION.tar.gz ($(du -h sysmanage-agent-$VERSION.tar.gz | cut -f1))"
+          tar czf sysmanage-agent-"$VERSION".tar.gz "$TAR_NAME"/
+          echo "Created tarball: sysmanage-agent-$VERSION.tar.gz ($(du -h sysmanage-agent-"$VERSION".tar.gz | cut -f1))"
 
           # Create vendor tarball for offline installation
           echo "Creating vendor tarball with pip dependencies..."
@@ -3937,54 +4641,84 @@ jobs:
           pip3 download pip -d /tmp/vendor --only-binary=:all:
           # Download all dependencies (including transitive ones) for Python 3.11
           # IMPORTANT: x86_64 and aarch64 must be separate calls - pip only downloads one arch per call
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # Also download source distributions for pure Python packages that may not have wheels
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 311 --no-binary :all: 2>/dev/null || true
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 311 --no-binary :all: 2>/dev/null || true
           # Post-quantum (ROADMAP 28.18): each OBS target decides for itself
-          # (installer/python/venv-python.sh).  SLE and Leap 15's python311
+          # (installer/python/venv-python.sh).  SLE 15's python311
           # links an OpenSSL older than 3.5, so they bundle the pinned Python:
           # its archives and its (3.12) wheels travel here, OBS having no
           # network.  A target whose python311 can do it keeps python311.
-          PY=$(python3 $WORKSPACE/installer/python/pinned_python.py version)
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          PY=$(python3 "$WORKSPACE"/installer/python/pinned_python.py version)
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
-            python3 $WORKSPACE/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
+            python3 "$WORKSPACE"/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
           done
+          # Leap 16 / SLES 16 ship python313 (OpenSSL 3.5), which can keep
+          # its own Python; its wheels travel too.
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
 
           cd /tmp
-          tar czf sysmanage-agent-vendor-$VERSION.tar.gz vendor/
-          echo "Created vendor tarball: sysmanage-agent-vendor-$VERSION.tar.gz ($(du -h sysmanage-agent-vendor-$VERSION.tar.gz | cut -f1))"
+          tar czf sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
+          echo "Created vendor tarball: sysmanage-agent-vendor-$VERSION.tar.gz ($(du -h sysmanage-agent-vendor-"$VERSION".tar.gz | cut -f1))"
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Vendor tarball contains $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l) wheels"
 
           # Copy both tarballs to OBS directory
-          cp sysmanage-agent-$VERSION.tar.gz $GITHUB_WORKSPACE/home:${OBS_USERNAME}/sysmanage-agent/
-          cp sysmanage-agent-vendor-$VERSION.tar.gz $GITHUB_WORKSPACE/home:${OBS_USERNAME}/sysmanage-agent/
+          cp sysmanage-agent-"$VERSION".tar.gz "$GITHUB_WORKSPACE"/home:"${OBS_USERNAME}"/sysmanage-agent/
+          cp sysmanage-agent-vendor-"$VERSION".tar.gz "$GITHUB_WORKSPACE"/home:"${OBS_USERNAME}"/sysmanage-agent/
 
-          cd $GITHUB_WORKSPACE/home:${OBS_USERNAME}/sysmanage-agent
+          cd "$GITHUB_WORKSPACE"/home:"${OBS_USERNAME}"/sysmanage-agent
 
           echo "OBS package directory contents:"
           ls -la
 
           # Remove old files
+          # shellcheck disable=SC2035  # osc takes the bare file names
           osc remove *.tar.gz 2>/dev/null || true
 
           # Add new files
-          osc add sysmanage-agent-$VERSION.tar.gz
-          osc add sysmanage-agent-vendor-$VERSION.tar.gz
+          osc add sysmanage-agent-"$VERSION".tar.gz
+          osc add sysmanage-agent-vendor-"$VERSION".tar.gz
           osc add sysmanage-agent.spec
           osc add sysmanage-agent-rpmlintrc
 
           echo "Files staged for OBS:"
           osc status
 
+      # ROADMAP 28.28, "Release tarball equals git": what goes to OBS is
+      # kept as an artifact (the source-tarball-check job checks it again on
+      # a clean runner) and checked here, file by file, against the tagged
+      # commit before anything is published.
+      - name: Keep the published source tarball
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: published-source-obs
+          path: /tmp/sysmanage-agent-${{ steps.version.outputs.version }}.tar.gz
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Check the source tarball equals the tagged source
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git ls-tree -r -z --full-tree HEAD > "$RUNNER_TEMP/source-tree.bin"
+          python3 installer/release-checks/verify_source_tarball.py \
+            --tree "$RUNNER_TEMP/source-tree.bin" \
+            --rules installer/release-checks/source-tarball-rules.txt \
+            --channel obs "/tmp/sysmanage-agent-$VERSION.tar.gz"
+
       - name: Commit and push to OBS
         env:
           VERSION: ${{ steps.version.outputs.version }}
           OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
         run: |
-          cd home:${OBS_USERNAME}/sysmanage-agent
+          cd home:"${OBS_USERNAME}"/sysmanage-agent
 
           echo "Committing to OBS..."
           n=0; ok=0
@@ -3999,12 +4733,13 @@ jobs:
           echo "View build status at:"
           echo "https://build.opensuse.org/package/show/home:${OBS_USERNAME}/sysmanage-agent"
           echo ""
-          echo "OBS will now build for all configured targets:"
+          # The repository list is set in OBS's web UI; build-targets.yaml
+          # in sysmanage (channel agent-obs) is its declared copy.
+          echo "OBS will now build for every repository enabled on the project (build-targets.yaml, agent-obs):"
+          echo "  - SLE 15 SP7 (python311)"
+          echo "  - openSUSE Leap 16.0 / SLES 16.0 and Leap 16.1 / SLES 16.1 (python313)"
           echo "  - openSUSE Tumbleweed"
-          echo "  - openSUSE Leap 15.6"
-          echo "  - openSUSE Leap 15.5"
-          echo "  - SLE 15 SP6"
-          echo "  - SLE 15 SP5"
+          echo "  - openEuler 24.03 LTS (python3; repository openEuler_24.03, x86_64 + aarch64)"
 
       # A commit is not a release: the agent sat at 0.9.9.6 on every OBS
       # repository (and the server at 3.9.0.26 on Tumbleweed) for months
@@ -4035,12 +4770,31 @@ jobs:
           printf '%s\n' "$results"
           bad=$(printf '%s\n' "$results" | awk '$3 ~ /^(failed|unresolvable|broken)/ {print $1" "$2" "$3}')
           if [ -n "$bad" ]; then
+            # osc results shows only the state.  The reason ("nothing
+            # provides systemd-rpm-macros" for unresolvable, the cause for
+            # broken) is in the <details> of OBS's _result XML, which
+            # scripts/obs_build_status.py turns into one error per
+            # repository naming what is missing.  openEuler_24.03 sat
+            # "unresolvable" with no explanation in the log (2026-12-14).
+            osc api "/build/home:${OBS_USERNAME}/_result?package=sysmanage-agent" > "$RUNNER_TEMP/obs-result.xml" 2>"$RUNNER_TEMP/obs-result.err" || cat "$RUNNER_TEMP/obs-result.err"
+            # Helper exit: 0 nothing failed any more, 1 failures explained,
+            # 2 the XML could not be read (then osc's own detail below).
+            rc=2
+            if python3 -m pip install --quiet "defusedxml>=0.7.1"; then
+              rc=0
+              python3 "$GITHUB_WORKSPACE/scripts/obs_build_status.py" --package sysmanage-agent --xml "$RUNNER_TEMP/obs-result.xml" --github || rc=$?
+            fi
+            explained=0
+            [ "$rc" -le 1 ] && explained=1
             printf '%s\n' "$bad" | while read -r repo arch state; do
-              echo "::error::OBS sysmanage-agent $repo/$arch: $state"
-              if [ "$state" = unresolvable ]; then
-                osc results -v -r "$repo" -a "$arch" 2>&1 | tail -5
-              else
+              if [ "$state" = failed ]; then
+                echo "::group::OBS sysmanage-agent $repo/$arch build log (last 60 lines)"
                 osc remotebuildlog "home:${OBS_USERNAME}" sysmanage-agent "$repo" "$arch" 2>&1 | tail -60
+                echo "::endgroup::"
+              elif [ "$explained" = 0 ]; then
+                # The helper could not run: fall back to osc's own detail.
+                echo "::error::OBS sysmanage-agent $repo/$arch: $state"
+                osc results --verbose -r "$repo" -a "$arch" 2>&1 | tail -20
               fi
             done
             exit 1
@@ -4058,13 +4812,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
+          persist-credentials: false
           ref: ${{ github.ref }}
 
       - name: Determine version
         id: version
         run: |
           VERSION="${GITHUB_REF#refs/tags/v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Deploying version $VERSION to Copr"
 
       # Configure apt before anything installs: GitHub's Azure mirror
@@ -4091,6 +4846,7 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
 
@@ -4106,7 +4862,7 @@ jobs:
           [ "$ok" = 1 ] || { echo "::error::pip3 install copr-cli rich failed after 3 attempts"; exit 1; }
 
           # Add pip binaries to PATH
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Debug Copr credential lengths (no values printed)
         env:
@@ -4119,10 +4875,13 @@ jobs:
           # cause of "Login invalid/expired" when the token itself is correct).
           # If `printf %s` and `echo` give counts that differ by more than 1,
           # the secret has trailing whitespace and needs to be re-set without it.
+          # shellcheck disable=SC2000  # echo is the point: it counts the newline too
           printf '%-22s len=%s  echo+nl=%s\n' \
             "COPR_LOGIN"     "$(printf '%s' "$COPR_LOGIN"     | wc -c)" "$(echo "$COPR_LOGIN"     | wc -c)"
+          # shellcheck disable=SC2000  # echo is the point: it counts the newline too
           printf '%-22s len=%s  echo+nl=%s\n' \
             "COPR_API_TOKEN" "$(printf '%s' "$COPR_API_TOKEN" | wc -c)" "$(echo "$COPR_API_TOKEN" | wc -c)"
+          # shellcheck disable=SC2000  # echo is the point: it counts the newline too
           printf '%-22s len=%s  echo+nl=%s\n' \
             "COPR_USERNAME"  "$(printf '%s' "$COPR_USERNAME"  | wc -c)" "$(echo "$COPR_USERNAME"  | wc -c)"
           # Compare these `len=` values to what's shown on
@@ -4166,7 +4925,7 @@ jobs:
           copr-cli whoami
           echo ""
           echo "Listing user projects..."
-          copr-cli list $COPR_USERNAME || echo "No projects yet or connection issue"
+          copr-cli list "$COPR_USERNAME" || echo "No projects yet or connection issue"
 
       - name: Prepare source files
         env:
@@ -4177,41 +4936,42 @@ jobs:
 
           # Generate requirements-prod.txt from requirements.txt
           echo "Generating requirements-prod.txt..."
-          python3 $WORKSPACE/scripts/update-requirements-prod.py
+          python3 "$WORKSPACE"/scripts/update-requirements-prod.py
 
           # Create source tarball
           echo "Creating source tarball..."
           TAR_NAME="sysmanage-agent-$VERSION"
-          mkdir -p /tmp/$TAR_NAME
+          mkdir -p /tmp/"$TAR_NAME"
 
           # Copy source files
-          cp -r $WORKSPACE/src /tmp/$TAR_NAME/
-          cp $WORKSPACE/main.py /tmp/$TAR_NAME/
-          cp $WORKSPACE/alembic.ini /tmp/$TAR_NAME/
-          cp $WORKSPACE/requirements.txt /tmp/$TAR_NAME/
-          cp $WORKSPACE/requirements-prod.txt /tmp/$TAR_NAME/
-          cp $WORKSPACE/README.md /tmp/$TAR_NAME/ || touch /tmp/$TAR_NAME/README.md
-          cp $WORKSPACE/LICENSE /tmp/$TAR_NAME/ || touch /tmp/$TAR_NAME/LICENSE
+          cp -r "$WORKSPACE"/src /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/main.py /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/alembic.ini /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/requirements.txt /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/requirements-prod.txt /tmp/"$TAR_NAME"/
+          cp "$WORKSPACE"/README.md /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/README.md
+          cp "$WORKSPACE"/LICENSE /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/LICENSE
 
           # Copr builds Fedora, EPEL and Amazon Linux: the CentOS spec and its
           # files.  It used the openSUSE spec, whose non-SUSE branch built
           # EPEL 9 and Amazon Linux 2023 with their python3 (3.9), for which
           # no wheels are vendored (2026-12-06).
-          mkdir -p /tmp/$TAR_NAME/installer/centos
-          cp $WORKSPACE/installer/centos/*.service /tmp/$TAR_NAME/installer/centos/
+          mkdir -p /tmp/"$TAR_NAME"/installer/centos
+          cp "$WORKSPACE"/installer/centos/*.service /tmp/"$TAR_NAME"/installer/centos/
           mkdir -p "/tmp/$TAR_NAME/installer/common"
-          cp $WORKSPACE/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
-          cp $WORKSPACE/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
-          cp $WORKSPACE/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
-          cp $WORKSPACE/installer/centos/*.sudoers /tmp/$TAR_NAME/installer/centos/
-          cp $WORKSPACE/installer/centos/*.example /tmp/$TAR_NAME/installer/centos/
+          cp "$WORKSPACE"/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/agent-helper "$WORKSPACE"/installer/common/agent-helper-crypto "$WORKSPACE"/installer/common/agent-helper-repos "$WORKSPACE"/installer/common/agent-helper-files "$WORKSPACE"/installer/common/agent-helper-plan "$WORKSPACE"/installer/common/agent-helper-ops "$WORKSPACE"/installer/common/agent-helper-backup "$WORKSPACE"/installer/common/agent-helper.json "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/centos/*.sudoers /tmp/"$TAR_NAME"/installer/centos/
+          cp "$WORKSPACE"/installer/centos/*.example /tmp/"$TAR_NAME"/installer/centos/
           mkdir -p "/tmp/$TAR_NAME/installer/python"
-          cp $WORKSPACE/installer/python/pinned_python.py $WORKSPACE/installer/python/venv-python.sh "/tmp/$TAR_NAME/installer/python/"
+          cp "$WORKSPACE"/installer/python/pinned_python.py "$WORKSPACE"/installer/python/venv-python.sh "/tmp/$TAR_NAME/installer/python/"
 
           # Create tarball
           cd /tmp
-          tar czf sysmanage-agent-$VERSION.tar.gz $TAR_NAME/
-          echo "Created tarball: sysmanage-agent-$VERSION.tar.gz ($(du -h sysmanage-agent-$VERSION.tar.gz | cut -f1))"
+          tar czf sysmanage-agent-"$VERSION".tar.gz "$TAR_NAME"/
+          echo "Created tarball: sysmanage-agent-$VERSION.tar.gz ($(du -h sysmanage-agent-"$VERSION".tar.gz | cut -f1))"
 
           # Create vendor tarball with wheels for multiple Python versions
           echo "Creating vendor tarball with pip dependencies for multiple Python versions..."
@@ -4226,7 +4986,7 @@ jobs:
           pip3 --version
           echo ""
           echo "Contents of requirements-prod.txt:"
-          cat $WORKSPACE/requirements-prod.txt
+          cat "$WORKSPACE"/requirements-prod.txt
           echo ""
 
           mkdir -p /tmp/vendor
@@ -4243,33 +5003,37 @@ jobs:
           # Download wheels for Python 3.11 (EPEL 8)
           echo ""
           echo "Downloading wheels for Python 3.11 x86_64 (EPEL 8)..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.11 aarch64..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.11: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
           # Download wheels for Python 3.12 (EPEL 9 and 10, CentOS Stream 9 and 10, Amazon Linux 2023)
           echo ""
           echo "Downloading wheels for Python 3.12 x86_64 (EPEL 9/10, Amazon Linux 2023)..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.12 aarch64..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.12: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
           # Download wheels for Python 3.13 (Fedora 41, 42)
           echo ""
           echo "Downloading wheels for Python 3.13 x86_64 (Fedora 41, 42)..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.13 aarch64..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.13: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
           # Download wheels for Python 3.14 (Fedora 43)
           echo ""
           echo "Downloading wheels for Python 3.14 x86_64 (Fedora 43)..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.14 aarch64..."
-          pip3 download -r $WORKSPACE/requirements-prod.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.14: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
           # The pinned Python (OpenSSL 3.5), for the chroots whose own Python
@@ -4278,12 +5042,13 @@ jobs:
           # no network, so the archives travel in the vendor tarball.  Its
           # wheels are the 3.12 ones above (ROADMAP 28.18).
           for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
-            python3 $WORKSPACE/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
+            python3 "$WORKSPACE"/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
           done
 
           # Verify all required packages are present
           echo ""
           echo "Verifying all required packages in vendor directory..."
+          # shellcheck disable=SC2012  # plain file names, count only
           WHEEL_COUNT=$(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)
           if [ "$WHEEL_COUNT" -eq 0 ]; then
             echo "ERROR: No wheels downloaded to vendor directory!"
@@ -4294,7 +5059,7 @@ jobs:
           # Verify each top-level package from requirements-prod.txt is present
           for pkg in websockets PyYAML aiohttp cryptography SQLAlchemy alembic; do
             pkg_lower=$(echo "$pkg" | tr '[:upper:]' '[:lower:]' | tr '-' '_')
-            if ls /tmp/vendor/${pkg_lower}* 1> /dev/null 2>&1 || ls /tmp/vendor/${pkg}* 1> /dev/null 2>&1; then
+            if ls /tmp/vendor/"${pkg_lower}"* 1> /dev/null 2>&1 || ls /tmp/vendor/${pkg}* 1> /dev/null 2>&1; then
               echo "  ✓ $pkg"
             else
               echo "  ✗ $pkg MISSING!"
@@ -4306,17 +5071,43 @@ jobs:
           # Show what we downloaded
           echo ""
           echo "Vendor directory contents (first 30 files):"
+          # shellcheck disable=SC2012  # listing for the log only
           ls -lh /tmp/vendor/ | head -30
 
           cd /tmp
-          tar czf sysmanage-agent-vendor-$VERSION.tar.gz vendor/
-          echo "Created vendor tarball: sysmanage-agent-vendor-$VERSION.tar.gz ($(du -h sysmanage-agent-vendor-$VERSION.tar.gz | cut -f1))"
+          tar czf sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
+          echo "Created vendor tarball: sysmanage-agent-vendor-$VERSION.tar.gz ($(du -h sysmanage-agent-vendor-"$VERSION".tar.gz | cut -f1))"
+          # shellcheck disable=SC2012  # counts for the log only
           echo "Vendor tarball contains $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l) wheels and $(ls -1 /tmp/vendor/*.tar.gz 2>/dev/null | wc -l) source packages"
 
           # Copy to rpmbuild directory
           mkdir -p ~/rpmbuild/SOURCES
-          cp sysmanage-agent-$VERSION.tar.gz ~/rpmbuild/SOURCES/
-          cp sysmanage-agent-vendor-$VERSION.tar.gz ~/rpmbuild/SOURCES/
+          cp sysmanage-agent-"$VERSION".tar.gz ~/rpmbuild/SOURCES/
+          cp sysmanage-agent-vendor-"$VERSION".tar.gz ~/rpmbuild/SOURCES/
+
+      # ROADMAP 28.28, "Release tarball equals git": what goes to Copr is
+      # kept as an artifact (the source-tarball-check job checks it again on
+      # a clean runner) and checked here, file by file, against the tagged
+      # commit before anything is published.
+      - name: Keep the published source tarball
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: published-source-copr
+          path: /tmp/sysmanage-agent-${{ steps.version.outputs.version }}.tar.gz
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Check the source tarball equals the tagged source
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git ls-tree -r -z --full-tree HEAD > "$RUNNER_TEMP/source-tree.bin"
+          python3 installer/release-checks/verify_source_tarball.py \
+            --tree "$RUNNER_TEMP/source-tree.bin" \
+            --rules installer/release-checks/source-tarball-rules.txt \
+            --channel copr "/tmp/sysmanage-agent-$VERSION.tar.gz"
 
       - name: Create SRPM
         env:
@@ -4326,7 +5117,7 @@ jobs:
           echo "Creating SRPM for version $VERSION"
 
           # Copy and update spec file
-          cp $WORKSPACE/installer/centos/sysmanage-agent.spec ~/rpmbuild/SOURCES/
+          cp "$WORKSPACE"/installer/centos/sysmanage-agent.spec ~/rpmbuild/SOURCES/
           cd ~/rpmbuild/SOURCES
 
           # Update version in spec file
@@ -4338,10 +5129,10 @@ jobs:
           # Find the SRPM
           SRPM=$(find ~/rpmbuild/SRPMS -name "sysmanage-agent-*.src.rpm" | head -1)
           echo "Created SRPM: $SRPM"
-          ls -lh $SRPM
+          ls -lh "$SRPM"
 
           # Save SRPM path for next step
-          echo "SRPM_PATH=$SRPM" >> $GITHUB_ENV
+          echo "SRPM_PATH=$SRPM" >> "$GITHUB_ENV"
 
       - name: Upload to Copr
         env:
@@ -4361,7 +5152,7 @@ jobs:
           # healthy.  Same fix as the sysmanage repo -- see the comment there.
           n=0; ok=0
           until [ "$n" -ge 5 ]; do
-            if copr-cli build --nowait $COPR_USERNAME/sysmanage-agent $SRPM_PATH | tee /tmp/copr-build.log; then ok=1; break; fi
+            if copr-cli build --nowait "$COPR_USERNAME"/sysmanage-agent "$SRPM_PATH" | tee /tmp/copr-build.log; then ok=1; break; fi
             n=$((n+1)); echo "::warning::copr-cli build attempt $n/5 failed; retrying in $((n*20))s"; sleep $((n*20))
           done
           [ "$ok" = 1 ] || { echo "::error::copr-cli build failed after 5 attempts"; exit 1; }
@@ -4390,19 +5181,84 @@ jobs:
           echo "View build status at:"
           echo "https://copr.fedorainfracloud.org/coprs/$COPR_USERNAME/sysmanage-agent/builds/"
           echo ""
-          echo "Copr will now build for all configured chroots:"
-          echo "  - Fedora 41 x86_64 and aarch64 (Python 3.13)"
-          echo "  - Fedora 42 x86_64 and aarch64 (Python 3.13)"
-          echo "  - Fedora 43 x86_64 and aarch64 (Python 3.14)"
-          echo "  - EPEL 9 x86_64 and aarch64 (RHEL 9, Rocky 9, AlmaLinux 9, Oracle Linux 9, CentOS Stream 9 - python3.12)"
-          echo "  - EPEL 10 x86_64 and aarch64 (RHEL 10, CentOS Stream 10 - Python 3.12)"
+          # The chroot list lives in Copr's web UI; build-targets.yaml in
+          # sysmanage (channel agent-copr) is its declared copy.
+          echo "Copr will now build for every chroot enabled on the project (build-targets.yaml, agent-copr):"
+          echo "  - Fedora 44 and 45 (Python 3.14)"
+          echo "  - EPEL 8 (RHEL 8 family - python3.11, with the pinned Python for post-quantum TLS)"
+          echo "  - EPEL 9 and CentOS Stream 9 (RHEL 9 family - python3.12)"
+          echo "  - EPEL 10 and CentOS Stream 10 (RHEL 10 family - Python 3.12)"
           echo "  - Amazon Linux 2023 (python3.12)"
-          echo ""
-          echo "Note: EPEL 8 (Python 3.6) is not supported - dependencies require Python >=3.10"
+          echo "  Vendored wheels cover x86_64 and aarch64; the ppc64le, s390x and riscv64"
+          echo "  chroots have no offline wheels on PyPI for every dependency."
           echo ""
           echo "Installation instructions:"
           echo "  sudo dnf copr enable $COPR_USERNAME/sysmanage-agent"
           echo "  sudo dnf install sysmanage-agent"
+
+  # ROADMAP 28.28, "Release tarball equals git" (the xz lesson): every source
+  # tarball handed to a distribution channel (Launchpad, OBS, Copr) is kept as
+  # an artifact by the job that published it, and checked here again, on a
+  # clean runner with a fresh checkout of the tag, file by file against the
+  # tagged commit (installer/release-checks/verify_source_tarball.py; the
+  # allowed build products are listed in source-tarball-rules.txt).  The
+  # publishing jobs run the same check before they upload, so a difference
+  # stops the upload there; this job makes the verdict independent of them.
+  source-tarball-check:
+    name: Published source tarballs equal the tagged source
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [deploy-launchpad, deploy-obs, deploy-copr]
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - name: Download the published source tarballs
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: published-source-*
+          path: published-source
+
+      - name: Compare each tarball with the tagged commit
+        run: |
+          set -euo pipefail
+          git ls-tree -r -z --full-tree HEAD > "$RUNNER_TEMP/source-tree.bin"
+          status=0
+          found=0
+          for dir in published-source/*/; do
+            [ -d "$dir" ] || continue
+            # published-source-<channel>[-<release>]
+            channel=$(basename "$dir")
+            channel=${channel#published-source-}
+            channel=${channel%%-*}
+            for tarball in "$dir"*; do
+              [ -f "$tarball" ] || continue
+              found=$((found + 1))
+              python3 installer/release-checks/verify_source_tarball.py \
+                --tree "$RUNNER_TEMP/source-tree.bin" \
+                --rules installer/release-checks/source-tarball-rules.txt \
+                --channel "$channel" "$tarball" || status=1
+            done
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::error::No published source tarball reached this job (every deploy job failed before building one?)"
+            exit 1
+          fi
+          {
+            echo "### Source tarballs vs the tagged source"
+            echo ""
+            if [ "$status" -eq 0 ]; then
+              echo "All $found published source tarball(s) equal the tagged commit (listed build products aside)."
+            else
+              echo "**At least one published source tarball differs from the tagged commit.** See the job log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   deploy-snap-strict:
     name: Build and Publish Snap (Strict)
@@ -4413,18 +5269,22 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
         run: |
           # Extract version from tag (remove 'v' prefix)
           VERSION="${GITHUB_REF#refs/tags/v}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building snap version: $VERSION"
 
       - name: Create VERSION file
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          echo "${{ steps.version.outputs.version }}" > VERSION
+          echo "$VERSION" > VERSION
           echo "VERSION file contents:"
           cat VERSION
 
@@ -4493,8 +5353,9 @@ jobs:
       - name: Get snap filename
         id: snap_file
         run: |
+          # shellcheck disable=SC2012  # one .snap with a plain name
           SNAP_FILE=$(ls installer/ubuntu-snap-strict/sysmanage-agent-strict_*.snap | head -1)
-          echo "snap_file=$SNAP_FILE" >> $GITHUB_OUTPUT
+          echo "snap_file=$SNAP_FILE" >> "$GITHUB_OUTPUT"
           echo "Built snap: $SNAP_FILE"
 
       - name: Upload snap to edge channel
@@ -4537,12 +5398,14 @@ jobs:
           snapcraft status sysmanage-agent-strict
 
       - name: Print completion message
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           echo "========================================="
           echo "Snap Published Successfully!"
           echo "========================================="
           echo ""
-          echo "Version: ${{ steps.version.outputs.version }}"
+          echo "Version: $VERSION"
           echo "Channel: edge"
           echo ""
           echo "View at: https://snapcraft.io/sysmanage-agent-strict"
@@ -4597,7 +5460,7 @@ jobs:
     #
     # The two worries behind the original setting do not apply:
     #   * "cancels sibling publish jobs" -- it does not.  Nothing `needs:`
-    #     this job, and independent jobs are not cancelled by a failure.
+    #     this job, and independent jobs are not canceled by a failure.
     #   * "fails the release for expected conditions" -- those already
     #     `exit 0` inside the step: dry-run mode, an unset token, and the
     #     first-submission gate.  Only a genuine failure reaches here.
@@ -4607,6 +5470,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -4620,7 +5485,7 @@ jobs:
           else
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Render winget manifest
         id: render
@@ -4671,8 +5536,8 @@ jobs:
           echo "=========================================="
           cat /tmp/winget-out/sysmanage.sysmanage-agent.yaml
 
-          echo "msi_url=$MSI_URL" >> $GITHUB_OUTPUT
-          echo "msi_url_arm64=$MSI_URL_ARM64" >> $GITHUB_OUTPUT
+          echo "msi_url=$MSI_URL" >> "$GITHUB_OUTPUT"
+          echo "msi_url_arm64=$MSI_URL_ARM64" >> "$GITHUB_OUTPUT"
 
       - name: Publish via komac
         env:
@@ -4998,6 +5863,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -5011,7 +5878,7 @@ jobs:
           else
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Render Homebrew formula
         env:
@@ -5115,6 +5982,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -5128,7 +5997,7 @@ jobs:
           else
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Render PKGBUILD + .SRCINFO and publish
         env:
@@ -5321,6 +6190,8 @@ jobs:
   # to the GitHub release.  User downloads, files the submission manually.
   # ============================================================================
   freebsd-ports:
+    permissions:  # attaches the port tarball to the release
+      contents: write
     name: FreeBSD ports submission tarball (Phase 11.9)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -5337,6 +6208,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -5350,7 +6223,7 @@ jobs:
           else
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Render FreeBSD port tree
         id: render
@@ -5361,7 +6234,7 @@ jobs:
           set -euo pipefail
           if [ "$ENABLED" != "yes" ]; then
             echo "bsd_ports_artifacts=no -- skipping FreeBSD port render."
-            echo "skipped=true" >> $GITHUB_OUTPUT
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           TARBALL_URL="https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${VERSION}.tar.gz"
@@ -5399,8 +6272,8 @@ jobs:
           sha256sum "$OUT" > "${OUT}.sha256"
 
           ls -lh "$OUT" "${OUT}.sha256"
-          echo "tarball=$OUT" >> $GITHUB_OUTPUT
-          echo "skipped=false" >> $GITHUB_OUTPUT
+          echo "tarball=$OUT" >> "$GITHUB_OUTPUT"
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
@@ -5413,7 +6286,7 @@ jobs:
 
       - name: Attach to GitHub release
         if: steps.render.outputs.skipped != 'true' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: |
             sysmanage-agent-v${{ steps.version.outputs.version }}-freebsd-port.tar.gz
@@ -5422,6 +6295,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   openbsd-ports:
+    permissions:  # attaches the port tarball to the release
+      contents: write
     name: OpenBSD ports submission tarball (Phase 11.9)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -5438,6 +6313,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -5451,7 +6328,7 @@ jobs:
           else
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Render OpenBSD port tree
         id: render
@@ -5462,11 +6339,12 @@ jobs:
           set -euo pipefail
           if [ "$ENABLED" != "yes" ]; then
             echo "bsd_ports_artifacts=no -- skipping OpenBSD port render."
-            echo "skipped=true" >> $GITHUB_OUTPUT
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           TARBALL_URL="https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${VERSION}.tar.gz"
           curl -fsSL -o /tmp/upstream.tar.gz "$TARBALL_URL"
+          # shellcheck disable=SC2034  # computed but never used by this OpenBSD render
           SHA=$(sha256sum /tmp/upstream.tar.gz | awk '{print $1}')
           SIZE=$(stat -c%s /tmp/upstream.tar.gz)
 
@@ -5492,8 +6370,8 @@ jobs:
           sha256sum "$OUT" > "${OUT}.sha256"
 
           ls -lh "$OUT" "${OUT}.sha256"
-          echo "tarball=$OUT" >> $GITHUB_OUTPUT
-          echo "skipped=false" >> $GITHUB_OUTPUT
+          echo "tarball=$OUT" >> "$GITHUB_OUTPUT"
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
@@ -5506,7 +6384,7 @@ jobs:
 
       - name: Attach to GitHub release
         if: steps.render.outputs.skipped != 'true' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: |
             sysmanage-agent-v${{ steps.version.outputs.version }}-openbsd-port-submission.tar.gz
@@ -5515,6 +6393,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   netbsd-pkgsrc:
+    permissions:  # attaches the pkgsrc tarball to the release
+      contents: write
     name: NetBSD pkgsrc submission tarball (Phase 11.9)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -5531,6 +6411,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Determine version
         id: version
@@ -5544,7 +6426,7 @@ jobs:
           else
             VERSION="${REF#refs/tags/v}"
           fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       # Configure apt before anything installs: GitHub's Azure mirror
       # regularly goes dark and apt then walks every repo through a long
@@ -5573,6 +6455,7 @@ jobs:
           else
             echo "apt: installing:$MISSING"
             sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
             sudo apt-get install -y --no-install-recommends $MISSING
           fi
 
@@ -5585,7 +6468,7 @@ jobs:
           set -euo pipefail
           if [ "$ENABLED" != "yes" ]; then
             echo "bsd_ports_artifacts=no -- skipping NetBSD pkgsrc render."
-            echo "skipped=true" >> $GITHUB_OUTPUT
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           TARBALL_URL="https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${VERSION}.tar.gz"
@@ -5606,6 +6489,7 @@ jobs:
 
           # pkgsrc distinfo (modern post-2024 format): BLAKE2s + SHA512 + Size.
           {
+            # shellcheck disable=SC2016  # the literal pkgsrc RCS tag
             printf '$NetBSD$\n'
             printf '\n'
             printf 'BLAKE2s (sysmanage-agent-%s.tar.gz) = %s\n' "$VERSION" "$BLAKE2S"
@@ -5618,8 +6502,8 @@ jobs:
           sha256sum "$OUT" > "${OUT}.sha256"
 
           ls -lh "$OUT" "${OUT}.sha256"
-          echo "tarball=$OUT" >> $GITHUB_OUTPUT
-          echo "skipped=false" >> $GITHUB_OUTPUT
+          echo "tarball=$OUT" >> "$GITHUB_OUTPUT"
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
@@ -5632,7 +6516,7 @@ jobs:
 
       - name: Attach to GitHub release
         if: steps.render.outputs.skipped != 'true' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: |
             sysmanage-agent-v${{ steps.version.outputs.version }}-netbsd-pkgsrc.tar.gz

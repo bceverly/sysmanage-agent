@@ -33,6 +33,7 @@ import stat
 import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate, is_root
 from src.sysmanage_agent.collection import compliance_evidence_parsers as parse
 
 logger = logging.getLogger(__name__)
@@ -114,13 +115,13 @@ def _run(argv: List[str]) -> Tuple[int, str]:
 
 def _privileged(argv: List[str]) -> Tuple[Optional[str], str]:
     """A root-only read: directly as root, else ``sudo -n`` or ``doas -n``."""
-    if os.geteuid() == 0:
+    if is_root():
         code, out = _run(argv)
     else:
-        escalate = next((t for t in ("sudo", "doas") if shutil.which(t)), None)
-        if escalate is None:
+        elevated = elevate(argv)
+        if elevated == list(argv):  # no sudo / doas, or no rule for it here
             return None, NOT_PRIVILEGED
-        code, out = _run([escalate, "-n", *argv])
+        code, out = _run(elevated)
         lowered = out.lower()
         if (
             code != 0

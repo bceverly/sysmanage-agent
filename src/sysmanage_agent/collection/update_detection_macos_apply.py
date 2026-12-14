@@ -19,12 +19,12 @@ AttributeError.  This adds it, and the managers it routes to:
 """
 
 import logging
-import os
 import platform
 import re
 import subprocess  # nosec B404
 from typing import Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.i18n import _
 
 from .update_apply_batch import run_batch
@@ -105,7 +105,7 @@ def parse_mas_outdated(output: str) -> List[Dict]:
 
 
 def _as_root(argv: List[str]) -> List[str]:
-    return list(argv) if os.geteuid() == 0 else ["sudo", "-n"] + list(argv)
+    return elevate(argv)
 
 
 class MacOSApplyMixin:

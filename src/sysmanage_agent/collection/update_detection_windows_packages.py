@@ -297,33 +297,3 @@ class WindowsPackageDetectorMixin:
 
         except Exception as error:
             logger.exception(_("Failed to detect Chocolatey updates: %s"), str(error))
-
-    def _detect_scoop_updates(self):
-        """Detect updates from Scoop."""
-        try:
-            logger.debug("Detecting Scoop updates")
-
-            result = run_bounded(  # nosec B603, B607
-                ["scoop", "status"],
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-
-            if result.returncode == 0 and result.stdout.strip():
-                for line in result.stdout.strip().split("\n"):
-                    if ":" in line and "Update" in line:
-                        parts = line.split()
-                        if len(parts) >= 3:
-                            update = {
-                                "package_name": parts[0],
-                                "available_version": parts[-1],
-                                "package_manager": "scoop",
-                                "is_security_update": False,
-                                "is_system_update": False,
-                            }
-                            self.available_updates.append(update)
-
-        except Exception as error:
-            logger.exception(_("Failed to detect Scoop updates: %s"), str(error))

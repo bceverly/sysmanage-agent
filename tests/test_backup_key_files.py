@@ -23,6 +23,7 @@ from src.sysmanage_agent.operations.backup_operations import BackupOperations
 from tests.backup_ops_support import (  # noqa: F401  # pylint: disable=unused-import
     FEATURES,
     PID,
+    PROXY_FEATURES,
     RID,
     _host_policy,
     agent,
@@ -32,7 +33,8 @@ from tests.backup_ops_support import (  # noqa: F401  # pylint: disable=unused-i
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux-only feature")
 # A stand-in armored key, built from the marker check_keys() looks for.
 SECRET = f"-----{key_files._ARMORED}-----\nsecret material\n"  # pylint: disable=protected-access
-KEYED = dict(FEATURES, job_keys=FEATURES["job_keys"] + ["decrypt_with"],
+# A restate that decrypts, and reads through restate-proxy (the only way).
+KEYED = dict(PROXY_FEATURES, job_keys=PROXY_FEATURES["job_keys"] + ["decrypt_with"],
              job_commands=["capture", "list", "status", "restore"])  # fmt: skip
 
 

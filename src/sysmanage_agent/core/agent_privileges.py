@@ -3,7 +3,8 @@
 # See the LICENSE file in the project root for the full terms.
 
 """
-Privilege / sudoers detection helpers for the SysManage agent.
+Privilege / sudoers detection helpers for the SysManage agent, and the one
+privileged-command runner (``elevate`` and friends, ROADMAP 28.16).
 
 Extracted from ``agent_utils`` to keep that module small.  The names here
 are re-exported from ``agent_utils`` for backwards compatibility, so
@@ -12,9 +13,15 @@ existing imports (and test patch targets such as
 """
 
 import os
+import platform
+import re
+import shlex
+import shutil
 import subprocess  # nosec B404 # Required for sync shell execution
 import sys
-from typing import Optional
+from typing import Any, Dict, List, Optional, Sequence
+
+from src.sysmanage_agent.core.sudo_allowlist import tool_name, tools_for
 
 # Cache the privilege check.  ``is_running_privileged`` is called from
 # every heartbeat / basic-info / data-collection cycle (see
@@ -35,36 +42,66 @@ _PRIVILEGED_CACHE: Optional[bool] = None
 
 def _reset_priv_cache_for_tests() -> None:
     """Test-only hook to clear ``is_running_privileged``'s cached result."""
-    global _PRIVILEGED_CACHE  # pylint: disable=global-statement
+    global _PRIVILEGED_CACHE, _MODE_CACHE  # pylint: disable=global-statement
     _PRIVILEGED_CACHE = None
+    _MODE_CACHE = None
+
+
+# How the agent reaches root.  ``root``: it runs as root (or as LocalSystem /
+# an administrator on Windows) and calls tools directly.  ``sudo``: it runs
+# unprivileged and its sudoers allowlist grants service control and a
+# package manager (``doas`` on OpenBSD counts as the same path).  ``none``:
+# unprivileged with no working path -- no sudo installed (a NetBSD host
+# without pkgsrc sudo), no grant, or a sandbox (Flatpak, Homebrew user).
+PRIV_ROOT = "root"
+PRIV_SUDO = "sudo"
+PRIV_NONE = "none"
+_MODE_CACHE: Optional[str] = None
+
+
+def privilege_mode() -> str:
+    """``root``, ``sudo`` or ``none`` -- see the constants above.  Cached for
+    the process lifetime, like ``is_running_privileged``."""
+    global _MODE_CACHE  # pylint: disable=global-statement
+    if _MODE_CACHE is None:
+        _MODE_CACHE = _compute_privilege_mode()
+    return _MODE_CACHE
+
+
+def privilege_report() -> Dict[str, Any]:
+    """The privilege section of the capability report.
+
+    Additive: the server keeps reading the ``is_privileged`` boolean (which is
+    ``mode != "none"``) and drops capability keys it does not know.  ``mode``
+    says HOW, so an operator can tell a root agent from one that elevates
+    through its sudoers allowlist from one that cannot elevate at all."""
+    mode = privilege_mode()
+    return {
+        "mode": mode,
+        "root": mode == PRIV_ROOT,
+        "escalation": _escalator()[0] if mode == PRIV_SUDO else None,
+    }
 
 
 def is_running_privileged() -> bool:
     """
     Detect if the agent has the privileges needed for system management.
 
-    For Unix systems, checks:
-    1. If running as root (UID 0) - always privileged
-    2. If sudoers file grants necessary permissions - privileged
-    3. Otherwise - not privileged
+    True when the agent runs as root (``privilege_mode() == "root"``) or runs
+    unprivileged with a working sudoers allowlist (``"sudo"``); False when it
+    has no path to root (``"none"``) -- for example NetBSD without sudo
+    installed, where the old check said True from the file alone.
 
-    NOTE: ``True`` does NOT mean the process is running as root.  It can
-    also mean the process is running as ``sysmanage-agent`` (uid != 0)
-    with a sudoers fragment that permits passwordless ``apt``/``systemctl``/
-    etc.  Code that shells out to root-only commands MUST still prefix
-    those commands with ``sudo`` (or use a helper such as
-    ``linux_update_applicators._sudo_prefix()``) -- do NOT use this flag
+    NOTE: ``True`` does NOT mean the process is running as root.  Code that
+    shells out to root-only commands goes through ``elevate()`` (below),
+    which adds ``sudo -n`` exactly when it is needed -- do NOT use this flag
     as a "skip sudo when True" signal.  The flag exists for the server's
-    benefit (the heartbeat reports it so the server knows whether the
-    agent can fulfill privileged operations); it is not a euid check.
+    benefit (the heartbeat reports it so the server knows whether the agent
+    can fulfill privileged operations); it is not a euid check.
 
     Result is cached for the lifetime of the process -- privileges
     cannot change without a restart and the sudoers-file probe is too
     expensive to repeat on every heartbeat.
-
-    Returns:
-        bool: True if the agent can execute privileged ops via root
-              OR sudoers, False otherwise.
     """
     global _PRIVILEGED_CACHE  # pylint: disable=global-statement
     if _PRIVILEGED_CACHE is not None:
@@ -74,21 +111,29 @@ def is_running_privileged() -> bool:
 
 
 def _compute_running_privileged() -> bool:
-    """Uncached worker for ``is_running_privileged``.
+    """Uncached worker for ``is_running_privileged``."""
+    return privilege_mode() != PRIV_NONE
 
-    Split out so the cache wrapper above stays a 3-line lookup; this
-    function is exactly the previous body of ``is_running_privileged``.
-    """
+
+def _compute_privilege_mode() -> str:
+    """Uncached worker for ``privilege_mode``."""
     try:
         if sys.platform == "win32":
             # Windows - check if running as administrator
             import ctypes  # pylint: disable=import-outside-toplevel
 
-            return ctypes.windll.shell32.IsUserAnAdmin() != 0
+            return (
+                PRIV_ROOT if ctypes.windll.shell32.IsUserAnAdmin() != 0 else PRIV_NONE
+            )
 
         # Unix-like systems - check if running as root (UID 0)
         if os.geteuid() == 0:
-            return True
+            return PRIV_ROOT
+
+        # No sudo (doas on OpenBSD) installed: nothing could elevate, whatever
+        # a sudoers file on disk says.
+        if shutil.which(_escalator()[0]) is None:
+            return PRIV_NONE
 
         # Check if running as sysmanage-agent user with sudoers privileges
         try:
@@ -97,20 +142,22 @@ def _compute_running_privileged() -> bool:
             current_user = pwd.getpwuid(os.geteuid()).pw_name
 
             # If running as sysmanage-agent, check sudoers file
-            if current_user == "sysmanage-agent":
-                return _check_sudoers_privileges(current_user)
+            if current_user == "sysmanage-agent" and _check_sudoers_privileges(
+                current_user
+            ):
+                return PRIV_SUDO
 
         except (
             Exception
-        ):  # nosec B110 # Intentionally ignore - fall through to return False
+        ):  # nosec B110 # Intentionally ignore - fall through to return none
             pass
 
         # Not root and no sudoers privileges
-        return False
+        return PRIV_NONE
 
     except Exception:
         # If we can't determine privilege level, assume non-privileged for security
-        return False
+        return PRIV_NONE
 
 
 def _check_sudoers_privileges(username: str) -> bool:
@@ -323,17 +370,115 @@ def _test_sudo_access() -> bool:
         return False
 
 
+# ---------------------------------------------------------------------------
+# The one privileged-command runner (ROADMAP 28.16).
+#
+# Every root-only call goes through ``elevate``: as root (Alpine, OpenBSD,
+# macOS .pkg) or on Windows (LocalSystem) the argv runs as it is -- those
+# builds have no sudo, and a ``sudo`` prefix there failed with "sudo: not
+# found" although the agent could do the work itself.  Unprivileged, it gets
+# ``sudo -n`` (``doas -n`` on OpenBSD) only when its program is on the one
+# allowlist (core/sudo_allowlist.py), which every package's sudoers file is
+# tested against.  ``-n`` so a missing rule fails at once instead of waiting
+# for a password nobody will type.
+# ---------------------------------------------------------------------------
+_SUDO = ("sudo", "-n")
+_DOAS = ("doas", "-n")
+_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def is_root() -> bool:
+    """Root, or a platform with no euid at all (Windows: LocalSystem)."""
+    geteuid = getattr(os, "geteuid", None)
+    return geteuid is None or geteuid() == 0
+
+
+def _escalator(system: Optional[str] = None) -> tuple:
+    """``doas -n`` on OpenBSD (it has no sudo), ``sudo -n`` elsewhere."""
+    return _DOAS if (system or platform.system()) == "OpenBSD" else _SUDO
+
+
+def command_tool(argv: Sequence[str]) -> str:
+    """The program an argv runs, by the name the allowlist uses (leading
+    ``VAR=value`` words skipped, directories dropped)."""
+    for word in argv:
+        if not _ENV_ASSIGNMENT.match(str(word)):
+            return tool_name(str(word))
+    return ""
+
+
+def needs_elevation(argv: Sequence[str], system: Optional[str] = None) -> bool:
+    """Would ``elevate`` add a prefix to this argv?"""
+    if not argv or is_root():
+        return False
+    return command_tool(argv) in tools_for(system or platform.system())
+
+
+def elevate(argv: Sequence[str], system: Optional[str] = None) -> List[str]:
+    """``argv`` as it must be run to have root.
+
+    Unchanged as root, on Windows, for a program not on this OS's allowlist,
+    or when sudo (doas) is not installed -- the call then fails the way it
+    always would, with the tool's own error rather than "sudo: not found".
+    ``system`` overrides ``platform.system()`` (callers that take one for
+    their tests pass it through).
+    """
+    argv = [str(word) for word in argv]
+    if not needs_elevation(argv, system):
+        return argv
+    prefix = _escalator(system)
+    # doas is in OpenBSD's base system; sudo is a package that may be absent.
+    if prefix == _SUDO and not _sudo_installed():
+        return argv
+    return [*prefix, *argv]
+
+
+def _sudo_installed() -> bool:
+    return shutil.which("sudo") is not None
+
+
+def elevate_shell(command: str) -> str:
+    """``elevate`` for a shell command string: the prefix goes in front of
+    the FIRST command only, so a pipeline or ``&&`` chain elevates each part
+    with its own call."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    elevated = elevate(words)
+    if len(elevated) == len(words):
+        return command
+    return " ".join(elevated[: len(elevated) - len(words)]) + " " + command
+
+
+def run_privileged(
+    argv: Sequence[str], system: Optional[str] = None, **kwargs
+) -> subprocess.CompletedProcess:
+    """``subprocess.run`` of ``elevate(argv, system)``; other keyword
+    arguments pass through."""
+    check = kwargs.pop("check", False)
+    return subprocess.run(  # nosec B603 # fixed argv
+        elevate(argv, system), check=check, **kwargs
+    )
+
+
+async def run_privileged_async(
+    argv: Sequence[str], system: Optional[str] = None, **kwargs
+):
+    """``run_command_async`` of ``elevate(argv, system)`` (never a shell)."""
+    # pylint: disable=import-outside-toplevel
+    from src.sysmanage_agent.core.async_utils import run_command_async
+
+    return await run_command_async(elevate(argv, system), **kwargs)
+
+
 def escalate_service_cmd(cmd: list) -> list:
-    """Prefix ``sudo -n`` to a service-manager argv when not root.
+    """A service-manager argv as it must be run (``elevate``).
 
     A packaged agent runs unprivileged; ``systemctl enable/start`` then asked
     polkit for interactive authentication and every antivirus plan's service
-    step failed (beast, 2026-10-16).  The sudoers allowlists grant
-    ``/usr/bin/systemctl {start,stop,restart,enable,disable} *``.  As root
-    (Alpine's OpenRC unit) and on Windows (sc.exe) nothing is added.
+    step failed (beast, 2026-10-16).  Kept as a name for its callers; the
+    rules live in ``elevate`` -- as root (Alpine's OpenRC unit) and on Windows
+    (sc.exe) nothing is added.
     """
-    if not cmd or not hasattr(os, "geteuid") or os.geteuid() == 0:
-        return list(cmd)
-    if cmd[0].replace("\\", "/").rsplit("/", 1)[-1].lower() in ("sc", "sc.exe"):
-        return list(cmd)
-    return ["sudo", "-n"] + list(cmd)
+    return elevate(cmd)

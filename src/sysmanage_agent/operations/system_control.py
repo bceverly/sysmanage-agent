@@ -9,6 +9,7 @@ Handles system control commands like shell execution, reboot, shutdown, and syst
 
 import asyncio
 import functools
+import inspect
 import logging
 import os
 import platform
@@ -18,17 +19,26 @@ from typing import Any, Dict, List, Optional, Union
 
 from src.sysmanage_agent.collection.antivirus_collection import AntivirusCollector
 from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import (
+    elevate_shell,
+    escalate_service_cmd,
+)
 from src.sysmanage_agent.collection.commercial_antivirus_collection import (
     CommercialAntivirusCollector,
     status_message as commercial_status_message,
 )
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
+from src.sysmanage_agent.operations import agent_update_source
+from src.sysmanage_agent.operations import fips_switch
+from src.sysmanage_agent.operations import package_applicability
 
 # Flatpak: exit after answering; systemd restarts the unit (Restart=on-failure)
 # and its ExecStartPre updates the app first (2026-12-01).
 FLATPAK_APP = "org.sysmanage.Agent"
 FLATPAK_EXIT_CODE = 75  # EX_TEMPFAIL
 FLATPAK_EXIT_DELAY = 5.0
+# A release upgrade downloads and installs a whole distribution.
+RELEASE_UPGRADE_TIMEOUT = 6 * 60 * 60
 
 
 def _shutdown_command(flag: str) -> str:
@@ -40,11 +50,7 @@ def _shutdown_command(flag: str) -> str:
     doas / sudoers rules grant /sbin/shutdown by that path."""
     system = platform.system()
     binary = "shutdown" if system == "Linux" else "/sbin/shutdown"
-    command = f"{binary} {flag} +1"
-    geteuid = getattr(os, "geteuid", None)
-    if geteuid is not None and geteuid() == 0:
-        return command
-    return ("doas -n " if system == "OpenBSD" else "sudo ") + command
+    return elevate_shell(f"{binary} {flag} +1")
 
 
 class SystemControl:
@@ -121,23 +127,9 @@ class SystemControl:
         params = parameters or {}
         method = params.get("method") or params.get("vendor")
         action = "enable" if enable else "disable"
-
-        if method in ("ubuntu-pro", "ubuntu_pro"):
-            command = f"sudo pro {action} fips --assume-yes"
-        elif method in ("rhel", "rhel-fips", "fips-mode-setup"):
-            command = f"sudo fips-mode-setup --{action}"
-        elif method == "windows":
-            value = "1" if enable else "0"
-            command = (
-                r'reg add "HKLM\System\CurrentControlSet\Control\Lsa'
-                r'\FipsAlgorithmPolicy" /v Enabled /t REG_DWORD /d '
-                f"{value} /f"
-            )
-        else:
-            return {
-                "success": False,
-                "error": _("Unsupported FIPS method: %s") % method,
-            }
+        command, refusal = fips_switch.command_for(method, enable)
+        if refusal:
+            return {"success": False, "error": refusal}
 
         self.logger.info("Applying FIPS %s via: %s", action, command)
         result = await self.execute_shell_command({"command": command, "timeout": 600})
@@ -220,12 +212,14 @@ class SystemControl:
     async def update_system(
         self,
     ) -> Dict[str, Any]:  # NOSONAR - async required by interface
-        """Update the system using the default package manager."""
-        await asyncio.sleep(0)  # Yield to event loop for interface consistency
+        """Apply every routine update this host's scan finds (system_update)."""
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.operations import system_update
+
         try:
-            update_detector = UpdateDetector()
-            result = update_detector.update_system()
-            return {"success": True, "result": result}
+            return await system_update.update_system(
+                self.agent_instance, UpdateDetector().get_available_updates
+            )
         except Exception as error:
             self.logger.error(_("Failed to update system: %s"), error)
             return {"success": False, "error": str(error)}
@@ -238,10 +232,18 @@ class SystemControl:
             return {"success": False, "error": _("No service name specified")}
 
         try:
-            # Try systemctl first (most common)
-            command = f"sudo systemctl restart {service_name}"
-            result = await self.execute_shell_command({"command": command})
-            return result
+            # The same service control the service_control command uses:
+            # systemd, OpenRC, the BSDs, launchd and sc.exe, through the
+            # privileged runner -- this used to be ``sudo systemctl restart``
+            # on every OS (ROADMAP 28.16, G-13).
+            handler = getattr(self.agent_instance, "message_processor", None)
+            control = getattr(handler, "_process_service_control_action", None)
+            if inspect.iscoroutinefunction(control):
+                return await control("restart", service_name)
+            command = shlex.join(
+                escalate_service_cmd(["systemctl", "restart", service_name])
+            )
+            return await self.execute_shell_command({"command": command})
         except Exception as error:
             self.logger.error(
                 _("Failed to restart service %s: %s"), service_name, error
@@ -328,52 +330,33 @@ class SystemControl:
         off and reports the launch result -- job status is finalized on the next
         check-in.
         """
-        method = parameters.get("method")
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.operations import (
+            release_upgrade,
+            release_upgrade_resume,
+        )
+
+        requested = parameters.get("method")
         to_version = parameters.get("to_version")
         job_id = parameters.get("job_id")
 
-        # Static (version-independent) upgrade commands.
-        command = {
-            "do-release-upgrade": (
-                # The variable goes BEFORE sudo and crosses it by the sudoers
-                # env_keep line; ``sudo VAR=value`` is refused without SETENV.
-                "DEBIAN_FRONTEND=noninteractive sudo "
-                "do-release-upgrade -f DistUpgradeViewNonInteractive"
-            ),
-            "zypper-dup": "sudo zypper --non-interactive --gpg-auto-import-keys dup",
-        }.get(method)
-
-        # Version-dependent methods.
-        if command is None and method == "dnf-system-upgrade":
-            if not to_version:
-                return {
-                    "success": False,
-                    "error": _("dnf-system-upgrade requires a target version"),
-                }
-            rel = shlex.quote(str(to_version))
-            command = (
-                "sudo dnf -y install dnf-plugin-system-upgrade && "
-                f"sudo dnf -y system-upgrade download --releasever={rel} "
-                "--allowerasing && "
-                "sudo dnf -y system-upgrade reboot"
-            )
-        elif command is None and method == "freebsd-update":
-            if not to_version:
-                return {
-                    "success": False,
-                    "error": _("freebsd-update requires a target version"),
-                }
-            rel = shlex.quote(str(to_version))
-            command = (
-                f"sudo PAGER=cat freebsd-update -r {rel} upgrade && "
-                "sudo PAGER=cat freebsd-update install"
-            )
-
+        # The host's own method (operations/release_upgrade): the server
+        # infers one from the OS name, which sent Debian, RHEL and SLES
+        # commands they do not have (GAP-A9).
+        method, command, error = release_upgrade.command_for(
+            requested, to_version, release_upgrade.host_identity()
+        )
         if command is None:
             return {
                 "success": False,
-                "error": _("Unknown release-upgrade method: %s") % method,
+                "error": error,
+                "job_id": job_id,
+                "method": method,
+                "to_version": to_version,
             }
+        if method != requested:
+            self.logger.info("Release upgrade: %s requested, %s fits this host",
+                             requested, method)  # fmt: skip
 
         self.logger.info(
             "Starting release-upgrade (job %s): %s -> %s",
@@ -381,7 +364,21 @@ class SystemControl:
             method,
             to_version,
         )
-        return await self.execute_shell_command({"command": command})
+        if method == release_upgrade.FREEBSD:
+            # The userland goes in after the reboot (release_upgrade_resume).
+            release_upgrade_resume.write_marker(
+                release_upgrade.freebsd_release(to_version), job_id
+            )
+        # Hours, not the 5-minute default: a timeout kills the upgrade
+        # part-way, which is how a host is left unbootable.
+        result = await self.execute_shell_command(
+            {"command": command, "timeout": RELEASE_UPGRADE_TIMEOUT}
+        )
+        if method == release_upgrade.FREEBSD and not result.get("success"):
+            release_upgrade_resume.clear_marker()
+        # Echoed so the server closes the job this answers (G24).
+        result.update({"job_id": job_id, "method": method, "to_version": to_version})
+        return result
 
     async def update_agent(self, parameters=None) -> Dict[str, Any]:
         """Update the sysmanage-agent package to the latest version."""
@@ -428,28 +425,64 @@ class SystemControl:
         except FileNotFoundError:
             return None, None
 
-    async def _update_agent_linux(self) -> Dict[str, Any]:
-        """Update agent on Linux using the appropriate package manager."""
+    async def _update_agent_packaged(self) -> Optional[Dict[str, Any]]:
+        """Flatpak and snap builds, which their stores update; None for a
+        native package."""
         if os.environ.get("FLATPAK_ID") == FLATPAK_APP:
-            # The sandbox cannot update itself; its user unit runs
-            # ``flatpak update`` before every start (installer/flatpak), so
-            # the agent answers, then exits for systemd to restart it.
-            asyncio.get_running_loop().call_later(
-                FLATPAK_EXIT_DELAY, os._exit, FLATPAK_EXIT_CODE
-            )
+            return self._update_agent_flatpak()
+        snap = os.environ.get("SNAP_NAME", "")
+        if snap == agent_update_source.STRICT_SNAP:
+            # Strict confinement has no snapd-control plug and no snap
+            # binary: snapd's own refresh is the only path (E-13).
             return {
                 "success": True,
-                "result": _(
-                    "The agent restarts now; Flatpak updates it before it starts again"
-                ),
+                "result": _("The snap store updates this agent automatically"),
             }
-        snap = os.environ.get("SNAP_NAME", "")
         if snap.startswith("sysmanage-agent"):
             # snapd does the refresh (and the restart); --no-wait returns
             # before it stops this agent.
             return await self._agent_update_command(
                 f"snap refresh --no-wait {shlex.quote(snap)}"
             )
+        return None
+
+    @staticmethod
+    def _update_agent_flatpak() -> Dict[str, Any]:
+        """The sandbox cannot update itself (ROADMAP 28.16).  Its user unit
+        (installer/flatpak) runs ``flatpak update`` before every start, so
+        under that unit the agent answers, then exits for systemd to restart
+        it; started any other way, it says what to run on the host."""
+        if not package_applicability.flatpak_updater():
+            return {
+                "success": False,
+                "error": _(
+                    "The Flatpak sandbox cannot update the agent itself. On the "
+                    "host, run %(command)s, or install the agent's service with "
+                    "%(script)s, which updates the agent every time it starts."
+                )
+                % {
+                    "command": "flatpak update org.sysmanage.Agent",
+                    "script": "sysmanage-service-install.sh",
+                },
+            }
+        asyncio.get_running_loop().call_later(
+            FLATPAK_EXIT_DELAY, os._exit, FLATPAK_EXIT_CODE
+        )
+        return {
+            "success": True,
+            "result": _(
+                "The Flatpak sandbox cannot update the agent itself: the agent "
+                "stops now, and its service runs %(command)s before starting it "
+                "again."
+            )
+            % {"command": "flatpak update"},
+        }
+
+    async def _update_agent_linux(self) -> Dict[str, Any]:
+        """Update agent on Linux using the appropriate package manager."""
+        packaged = await self._update_agent_packaged()
+        if packaged is not None:
+            return packaged
         distro_id, distro_id_like = self._detect_linux_distro()
         if distro_id is None:
             return {
@@ -460,14 +493,18 @@ class SystemControl:
         combined = f"{distro_id} {distro_id_like}"
 
         if "debian" in combined or "ubuntu" in combined:
+            family = "debian"
             command = (
-                "sudo apt-get update "
-                "&& sudo apt-get install --only-upgrade -y sysmanage-agent"
+                elevate_shell("apt-get update")
+                + " && "
+                + elevate_shell("apt-get install --only-upgrade -y sysmanage-agent")
             )
         elif "fedora" in combined or "rhel" in combined:
-            command = "sudo dnf upgrade -y sysmanage-agent"
+            family = "rhel"
+            command = elevate_shell("dnf upgrade -y sysmanage-agent")
         elif "suse" in combined:
-            command = "sudo zypper --non-interactive update sysmanage-agent"
+            family = "suse"
+            command = elevate_shell("zypper --non-interactive update sysmanage-agent")
         elif distro_id == "alpine":
             # No apk repository carries the agent: the published .apk, from
             # the agent repository like the BSDs (2026-12-09).
@@ -481,7 +518,36 @@ class SystemControl:
                 "error": _("Unsupported Linux distribution: %s") % distro_id,
             }
 
+        refusal = await self._no_newer_agent(family)
+        if refusal is not None:
+            return refusal
         return await self._agent_update_command(command)
+
+    async def _no_newer_agent(self, family: str) -> Optional[Dict[str, Any]]:
+        """The answer when no repository offers a newer agent; None to go
+        ahead.  The package managers exit 0 with nothing to upgrade, which
+        was reported as an upgrade (GAP-A30)."""
+        state = await asyncio.get_running_loop().run_in_executor(
+            None, agent_update_source.repository_state, family
+        )
+        if state == agent_update_source.CURRENT:
+            return {
+                "success": True,
+                "result": _(
+                    "The agent is already at the latest version its repository offers"
+                ),
+            }
+        if state == agent_update_source.NO_REPOSITORY:
+            return {
+                "success": False,
+                "error": _(
+                    "No package repository on this host offers sysmanage-agent "
+                    "(it was installed from a downloaded package), so it cannot "
+                    "update itself. Add the SysManage package repository, or "
+                    "install the new package by hand."
+                ),
+            }
+        return None
 
     async def _agent_update_command(self, command: str) -> Dict[str, Any]:
         result = await self.execute_shell_command({"command": command})
@@ -551,7 +617,9 @@ class SystemControl:
         ):
             return await self._update_agent_from_repository(None, system="freebsd")
         return await self._agent_update_command(
-            "sudo pkg update && sudo pkg upgrade -y sysmanage-agent"
+            elevate_shell("pkg update")
+            + " && "
+            + elevate_shell("pkg upgrade -y sysmanage-agent")
         )
 
     async def _send_antivirus_status_update(self, antivirus_status: Dict[str, Any]):

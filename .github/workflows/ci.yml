@@ -1,28 +1,42 @@
 name: CI/CD Pipeline
 
 on:
-  # Tag-push only.  Day-to-day branch pushes and pull requests are
-  # covered by ``multi-os-ci.yml`` (Python 3.12 on
-  # ubuntu/macos/windows).  This workflow runs the *exhaustive*
-  # Python-version matrix (3.11 through 3.14) plus the full lint
-  # suite + coverage badge updates only when an installer is being
-  # cut -- that's the moment a regression in any of those dimensions
-  # actually gates a release.  The same trigger satisfies
-  # ``build-and-release.yml``'s wait-on-check step, which polls for
-  # these check names against the tag's commit SHA.
+  # Every push and pull request runs the whole pipeline: the exhaustive
+  # Python matrix (3.11 through 3.14), the lint suite (black, pylint,
+  # bandit, safety), Lucky 13 and the build check.  ROADMAP 28.31: these
+  # gates used to run only on tags, so a lint failure was first seen at
+  # release time, and a PR status check can only be required when the
+  # workflow reports on PRs.
   push:
-    tags: [ 'v*.*.*', 'v*.*.*.*' ]
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  # The release gate: build-and-release.yml calls this workflow and every
+  # build job needs it, so every job here blocks a release (it used to poll
+  # for "Backend Tests (Python 3.11)" alone, so failing bandit, safety,
+  # pylint or the 3.12-3.14 legs did not stop a release).  The tag push
+  # itself no longer starts this workflow -- that would run it twice per
+  # release.  The coverage-badge steps still key on the tag: a called
+  # workflow sees the caller's event (push) and ref (refs/tags/v...).
+  workflow_call:
+    secrets:
+      AUTO_MERGE_TOKEN:
+        required: false
+      CODECOV_TOKEN:
+        required: false
+      SONAR_TOKEN:
+        required: false
+      SAFETY_API_KEY:
+        required: false
 
-# Supersede older runs of this workflow so the newest push/tag is the one
-# holding runners.  (This is hygiene, not the fix for the 2026-08 slow builds
-# -- those were apt stalls hitting each job's own timeout, addressed by the
-# dpkg guards on the apt steps and .github/actions/harden-apt.)
+# Supersede older runs of this workflow so the newest push is the one holding
+# runners.  The group name is spelled out rather than ${{ github.workflow }}:
+# under workflow_call that expression is the CALLER's name, and a group shared
+# with the caller could cancel the release's own call.  Tag runs (only ever
+# through build-and-release.yml) share one group so a newer release supersedes
+# the older one's CI.
 concurrency:
-  # Tag pushes share one group so a newer release supersedes the older run's
-  # CI; branch pushes stay isolated per-ref.  Keyed on github.ref alone, every
-  # tag would be its own group and back-to-back releases would never supersede
-  # each other.
-  group: ${{ github.workflow }}-${{ startsWith(github.ref, 'refs/tags/') && 'tags' || github.ref }}
+  group: ci-pipeline-${{ startsWith(github.ref, 'refs/tags/') && 'tags' || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -48,6 +62,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -55,8 +71,11 @@ jobs:
         python-version: ${{ matrix.python-version }}
         allow-prereleases: true  # Allow testing on pre-release Python versions
 
+    # A pip download cache for the test matrix.  This workflow tests a tag;
+    # it builds and publishes nothing (build-and-release.yml does, and does
+    # not restore this cache), so a poisoned cache could only fail a test.
     - name: Cache pip packages
-      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5 # zizmor: ignore[cache-poisoning]
       with:
         path: ~/.cache/pip
         key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('**/requirements.txt') }}
@@ -80,7 +99,7 @@ jobs:
 
     - name: Run backend tests
       run: |
-        python -m pytest tests/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-report=xml --cov-report=term-missing
+        python -m pytest tests/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-report=xml --cov-report=term-missing --cov-fail-under=75
 
     - name: Extract coverage percentage
       id: coverage
@@ -92,30 +111,33 @@ jobs:
         coverage = float(root.attrib['line-rate']) * 100
         print(f'{coverage:.0f}')
         ")
-        echo "percentage=$COVERAGE" >> $GITHUB_OUTPUT
+        echo "percentage=$COVERAGE" >> "$GITHUB_OUTPUT"
         echo "Coverage: $COVERAGE%"
 
         # Determine color based on coverage
-        if [ $COVERAGE -ge 90 ]; then
+        if [ "$COVERAGE" -ge 90 ]; then
           COLOR="brightgreen"
-        elif [ $COVERAGE -ge 80 ]; then
+        elif [ "$COVERAGE" -ge 80 ]; then
           COLOR="green"
-        elif [ $COVERAGE -ge 70 ]; then
+        elif [ "$COVERAGE" -ge 70 ]; then
           COLOR="yellowgreen"
-        elif [ $COVERAGE -ge 60 ]; then
+        elif [ "$COVERAGE" -ge 60 ]; then
           COLOR="yellow"
-        elif [ $COVERAGE -ge 40 ]; then
+        elif [ "$COVERAGE" -ge 40 ]; then
           COLOR="orange"
         else
           COLOR="red"
         fi
-        echo "color=$COLOR" >> $GITHUB_OUTPUT
+        echo "color=$COLOR" >> "$GITHUB_OUTPUT"
         echo "Badge color: $COLOR"
 
     - name: Update README badge
       if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && matrix.python-version == '3.12'
       run: |
-        sed -i "s/test%20coverage-[0-9]*%25-[a-z]*/test%20coverage-${{ steps.coverage.outputs.percentage }}%25-${{ steps.coverage.outputs.color }}/g" README.md
+        sed -i "s/test%20coverage-[0-9]*%25-[a-z]*/test%20coverage-${STEPS_COVERAGE_OUTPUTS_PERCENTAGE}%25-${STEPS_COVERAGE_OUTPUTS_COLOR}/g" README.md
+      env:
+        STEPS_COVERAGE_OUTPUTS_PERCENTAGE: ${{ steps.coverage.outputs.percentage }}
+        STEPS_COVERAGE_OUTPUTS_COLOR: ${{ steps.coverage.outputs.color }}
 
     - name: Create Pull Request for coverage badge update
       if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && matrix.python-version == '3.12'
@@ -147,9 +169,10 @@ jobs:
     - name: Enable auto-merge for coverage badge PR
       if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && matrix.python-version == '3.12' && steps.coverage-pr.outputs.pull-request-number
       run: |
-        gh pr merge ${{ steps.coverage-pr.outputs.pull-request-number }} --auto --squash
+        gh pr merge "${STEPS_COVERAGE_PR_OUTPUTS_PULL_REQUEST_NUMBER}" --auto --squash
       env:
         GITHUB_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+        STEPS_COVERAGE_PR_OUTPUTS_PULL_REQUEST_NUMBER: ${{ steps.coverage-pr.outputs.pull-request-number }}
 
     - name: Upload backend coverage to Codecov
       if: matrix.python-version == '3.12'
@@ -160,6 +183,19 @@ jobs:
         flags: backend
         name: backend-coverage
 
+    # The SonarCloud job below scans THIS run's coverage (one matrix cell).
+    # It lived in multi-os-ci.yml until that workflow's ubuntu leg was
+    # dropped as a duplicate of this job (ROADMAP 28.31 fix wave 2).
+    - name: Keep the coverage for SonarCloud
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.12'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      with:
+        name: sonar-coverage
+        path: coverage.xml
+        retention-days: 1
+        # Fail here, not in the SonarCloud job's download, when it is missing.
+        if-no-files-found: error
+
   lint-backend:
     name: Backend Linting
     runs-on: ubuntu-latest
@@ -169,11 +205,18 @@ jobs:
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
     - name: Set up Python 3.12
-      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6 # zizmor: ignore[cache-poisoning]
       with:
         python-version: '3.12'
+        cache: pip
+        cache-dependency-path: |
+          requirements.txt
+          requirements-dev.txt
+          constraints-test.txt
 
     - name: Install Python dependencies
       run: |
@@ -190,13 +233,13 @@ jobs:
 
     - name: Run Bandit security scan
       run: |
-        # Gate on Medium+High only.
-        # B101: assert (used in tests), B404: import subprocess, B608: false positive on shell scripts.
-        # B603/B607 (subprocess) are intentionally skipped: this agent's core job is spawning
-        # subprocesses, so those checks flood with noise.
-        python -m bandit -r src/ -f screen --severity-level medium --skip B101,B404,B603,B607,B608
+        # Gate on Medium+High only.  The scope and the skip list are the
+        # same as `make security` (ROADMAP 28.31: three call sites scanned
+        # three scopes, and .bandit was never read); the skips and their
+        # reasons live in .bandit.
+        python -m bandit --ini .bandit -r main.py src/ scripts/ -f screen --severity-level medium
         # Also generate JSON report for artifacts
-        python -m bandit -r src/ -f json -o bandit-report.json --severity-level medium --skip B101,B404,B603,B607,B608 || true
+        python -m bandit --ini .bandit -r main.py src/ scripts/ -f json -o bandit-report.json --severity-level medium || true
 
     - name: Upload Bandit results
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -208,6 +251,14 @@ jobs:
       run: |
         pip install -c constraints-test.txt -r requirements.txt
 
+    # safety in its OWN venv, from the same pin file `make security` uses
+    # (requirements-safety.txt, synced across the repositories).
+    - name: Install Safety
+      run: |
+        python -m venv /tmp/safety-venv
+        /tmp/safety-venv/bin/python -m pip install --upgrade pip
+        /tmp/safety-venv/bin/python -m pip install -r requirements-safety.txt
+
     - name: Run Safety scan
       env:
         # Authenticates the scan against the Safety Platform (free account key,
@@ -215,14 +266,6 @@ jobs:
         # interactive login and crashes on EOF in CI.
         SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
       run: |
-        # Run safety from a DEDICATED venv. The typer<0.26 pin is the crux:
-        # typer 0.26+ vendors its own `_click`, but safety dispatches its CLI
-        # through the REAL click, so typer's callback wrapper reads a vendored
-        # click context that was never pushed -> "no active click context".
-        # Floating typer resolves 0.27.0 (crashes); typer<0.26 -> 0.25.1 (works).
-        python -m venv /tmp/safety-venv
-        /tmp/safety-venv/bin/pip install --upgrade pip
-        /tmp/safety-venv/bin/pip install 'safety>=3.6.1,<4.0.0' 'safety-schemas' 'typer<0.26'
         # Generate the JSON artifact first (|| true so a nonzero exit still uploads the report),
         # then gate on the screen scan.
         /tmp/safety-venv/bin/safety scan --output json --output-file safety-report.json || true
@@ -245,6 +288,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
     - name: Set up Python 3.12
       uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -259,3 +304,48 @@ jobs:
     - name: Verify imports and basic functionality
       run: |
         python -c "import main; print('Imports successful')"
+
+  # SonarCloud analysis of main (sonarcloud.yml until 2026-12-10, then
+  # multi-os-ci.yml until ROADMAP 28.31 fix wave 2 moved it next to the
+  # coverage it reads).  Only on a push to main, with sonar.branch.name=main
+  # forced: an analysis from a tag checkout used to be filed under a
+  # throwaway refs/tags/... branch.  A release calls this workflow from a
+  # tag, so it is skipped there.
+  sonarcloud:
+    name: SonarCloud Code Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [test-backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
+        fetch-depth: 0  # full history for accurate SCM blame / new-code detection
+
+    - name: Fetch the coverage
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      with:
+        name: sonar-coverage
+        path: .
+
+    - name: Cache SonarCloud packages
+      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5 # zizmor: ignore[cache-poisoning]
+      with:
+        path: ~/.sonar/cache
+        key: ${{ runner.os }}-sonar
+        restore-keys: ${{ runner.os }}-sonar
+
+    - name: SonarCloud Scan
+      # SHA-pinned to a verified release; semgrep misreads the 40-char SHA as a
+      # SonarQube API key.  Real auth is SONAR_TOKEN from GitHub Secrets.
+      # nosemgrep: generic.secrets.security.detected-sonarqube-docs-api-key.detected-sonarqube-docs-api-key
+      uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      with:
+        args: >
+          -Dsonar.branch.name=main
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

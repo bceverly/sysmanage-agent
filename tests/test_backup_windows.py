@@ -247,9 +247,9 @@ def test_windows_backs_up_through_the_proxy(monkeypatch):
     monkeypatch.setattr(probe.contract, "features_usable", lambda f: True)
     assert _reason(monkeypatch, "C:\\x\\restate.exe", remote) is None
     monkeypatch.setattr(probe.contract, "captures_remote", lambda f: False)
+    # A restate that cannot capture through the proxy is too old (28.10).
     assert (
-        _reason(monkeypatch, "C:\\x\\restate.exe", remote)
-        == probe.REASON_NO_NFSV4_CLIENT
+        _reason(monkeypatch, "C:\\x\\restate.exe", remote) == probe.REASON_TOOL_OUTDATED
     )
 
 

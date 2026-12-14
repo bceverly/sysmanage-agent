@@ -1,0 +1,30 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Dependencies for the ``safety`` scanner ONLY -- installed into an isolated
+# venv (.venv-safety) by the ``.safety-venv`` Makefile target and by CI, never
+# into the application venv.
+#
+# WHY ISOLATED: a scanner must not dictate the application's dependencies.
+# safety 3.8.x requires ``filelock<4.0``, which held the application venv on a
+# filelock with about 40 advisories (fixed in 4.0.9-4.3.0), so the pip-audit
+# gate over .venv failed on the scanner's own dependency.  In its own venv
+# safety keeps its pins and .venv audits clean.  Same reason semgrep has
+# .venv-semgrep.
+#
+# ONE set of pins wherever safety runs (sysmanage, sysmanage-agent and
+# sysmanage-professional-plus, locally and in CI): this file is synced from
+# sysmanage by scripts/sync_supply_chain_tooling.py (ROADMAP 28.31; CI used
+# to pin safety three different ways).
+safety==3.8.1
+safety-schemas==0.0.16
+# typer 0.26+ vendors its own ``_click`` while safety dispatches its CLI
+# through the real click, so typer's callback wrapper reads a click context
+# that was never pushed ("There is no active click context").  safety 3.8.1
+# caps typer itself; the explicit pin keeps that true if a release drops it.
+typer<0.26
+# nltk arrives through safety (never imported by our code); 3.10.4 fixes
+# CVE-2026-81726 (model-artifact APIs bypass the path sandbox) and carries
+# the CVE-2025-14009 downloader Zip Slip fix (3.9.3).
+nltk>=3.10.4

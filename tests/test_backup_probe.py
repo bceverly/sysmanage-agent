@@ -12,6 +12,10 @@ from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_probe as probe
 
 GOOD = {"version": "2.0.0.0", "job_keys": ["command", "repository"]}
+# A restate that reads and captures through restate-proxy (3.2.0.0): the only
+# way a backed-up host reaches its repository (28.10).
+REMOTE = {"version": "3.2.0.0", "remote_repository": True, "remote_capture": True,
+          "job_keys": GOOD["job_keys"] + ["repository_token_file"]}  # fmt: skip
 
 
 @pytest.fixture(autouse=True)
@@ -22,14 +26,13 @@ def _fresh():
 
 
 def _reason(found="/usr/sbin/restate", unit=True, system="Linux", fallback=None,
-            nfs=True, systemd=True):  # fmt: skip
+            systemd=True):  # fmt: skip
     return probe.unavailable_reason(
         lambda name: found if name == "restate" else None,
         system,
         ask=lambda executable: GOOD,
         unit_exists=lambda path: unit,
         exists=lambda path: path == fallback,
-        nfs_exists=lambda path: nfs and path == "/sbin/mount.nfs4",
         systemd=systemd,
     )
 
@@ -40,21 +43,32 @@ def test_backup_is_not_applicable_where_no_runner_drives_it(monkeypatch):
         assert _reason(system=system) == probe.REASON_WRONG_PLATFORM
 
 
-def test_openbsd_and_netbsd_are_told_they_have_no_nfsv4_client(monkeypatch):
-    """25.8: their NFS clients speak v2 and v3; the repository is NFSv4."""
+@pytest.mark.parametrize("system", ["Darwin", "OpenBSD", "NetBSD"])
+def test_a_host_only_platform_needs_a_restate_that_captures_through_the_proxy(
+    monkeypatch, system
+):
+    """Only ever backed-up hosts, which reach their repository through
+    restate-proxy alone (28.10): an older restate is outdated there."""
     monkeypatch.setattr(probe, "features", lambda e, ask=None: GOOD)
-    for system in ("OpenBSD", "NetBSD"):
-        assert _reason(system=system) == probe.REASON_NO_NFSV4_CLIENT
+    assert _reason(system=system, unit=False) == probe.REASON_TOOL_OUTDATED
+    assert _reason(found=None, system=system) == probe.REASON_MISSING_TOOL
+    monkeypatch.setattr(probe, "features", lambda e, ask=None: REMOTE)
+    assert _reason(system=system, unit=False) is None
+
+
+def test_a_storage_capable_platform_takes_an_older_restate(monkeypatch):
+    # Linux and FreeBSD may be storage hosts, which capture nothing remotely.
+    monkeypatch.setattr(probe, "features", lambda e, ask=None: GOOD)
+    assert _reason(system="FreeBSD") is None and _reason() is None
+    assert not hasattr(probe, "REASON_MISSING_NFS_CLIENT")
+    assert not hasattr(probe, "REASON_NO_NFSV4_CLIENT")
 
 
 def test_macos_and_alpine_need_no_systemd_unit(monkeypatch):
     """25.8: detach.py runs restate there."""
-    monkeypatch.setattr(probe, "features", lambda e, ask=None: GOOD)
+    monkeypatch.setattr(probe, "features", lambda e, ask=None: REMOTE)
     assert _reason(system="Darwin", unit=False) is None
     assert _reason(system="Linux", unit=False, systemd=False) is None
-    # Linux without systemd still needs its NFS client.
-    assert (_reason(system="Linux", unit=False, systemd=False, nfs=False)
-            == probe.REASON_MISSING_NFS_CLIENT)  # fmt: skip
 
 
 def test_freebsd_needs_no_systemd_unit(monkeypatch):
@@ -96,38 +110,23 @@ def test_a_current_restate_with_its_unit_is_usable(monkeypatch):
     assert _reason() is None
 
 
-def test_linux_without_an_nfs_client_cannot_back_up(monkeypatch):
-    """It could never mount its storage (nextcloud, 2026-10-29); Equip
-    installs the client.  Missing restate is said first: Equip fixes both."""
-    monkeypatch.setattr(probe, "features", lambda e, ask=None: GOOD)
-    assert _reason(nfs=False) == probe.REASON_MISSING_NFS_CLIENT
-    assert _reason(found=None, nfs=False) == probe.REASON_MISSING_TOOL
-    assert _reason(system="FreeBSD", nfs=False) is None  # in the base system
+def test_a_host_whose_restate_captures_through_the_proxy_says_so(monkeypatch):
+    """``backup_proxy_only``: since 28.10 every host backs up through
+    restate-proxy, and an older server then keeps it off a target on NFS."""
+    monkeypatch.setattr(probe, "features", lambda e, ask=None: REMOTE)
+    assert contract.captures_remote(REMOTE)
 
-
-def test_linux_without_an_nfs_client_backs_up_through_the_proxy_alone(monkeypatch):
-    """Alpine, a minimal install: with a restate that captures through
-    restate-proxy it can back up, and says it can only that way, so the
-    server keeps it off a target on NFS -- as OpenBSD and NetBSD."""
-    remote = {"version": "3.2.0.0", "remote_repository": True, "remote_capture": True,
-              "job_keys": GOOD["job_keys"] + ["repository_token_file"]}  # fmt: skip
-    monkeypatch.setattr(probe, "features", lambda e, ask=None: remote)
-    assert contract.captures_remote(remote)
-    assert _reason(nfs=False, unit=False, systemd=False) is None
-
-    def only(nfs, system="Linux", found="/usr/local/sbin/restate"):
+    def only(system="Linux", found="/usr/local/sbin/restate"):
         return probe.proxy_only(
             system, lambda name: found if name == "restate" else None,
             exists=lambda path: False,
-            nfs_exists=lambda path: nfs and path == "/sbin/mount.nfs4",
         )  # fmt: skip
 
-    assert only(nfs=False) is True
-    assert only(nfs=True) is False  # it has a client: NFS targets too
-    assert only(nfs=False, system="FreeBSD") is False
-    assert only(nfs=False, found=None) is False
+    assert only() is True
+    assert only(system="FreeBSD") is True
+    assert only(found=None) is False
     monkeypatch.setattr(probe, "features", lambda e, ask=None: GOOD)
-    assert only(nfs=False) is False  # a restate that cannot: Equip installs NFS
+    assert only() is False  # a restate that cannot capture through one
 
 
 def test_restate_is_asked_once_per_installed_binary(tmp_path):

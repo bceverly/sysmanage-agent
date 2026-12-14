@@ -36,7 +36,7 @@ Design notes
 * Cross-platform: when the requested interpreter is not available (e.g.
   ``sh``/``bash`` on a bare Windows host) the run yields an error sample with
   a clear ``error_detail`` instead of crashing.  ``python3`` works
-  everywhere.
+  everywhere: on Windows it is the agent's own Python.
 * The script's stdout is NEVER logged beyond the single parsed number or the
   error detail.
 """
@@ -45,7 +45,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import platform
 import shutil
+import sys
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -64,6 +66,21 @@ _RUN_TIMEOUT_SECONDS = 30
 # Server may send anything; clamp to a sane floor so a misconfigured metric
 # can't hammer the host.
 _CADENCE_FLOOR_SECONDS = 60
+
+
+def resolve_interpreter(interpreter: str) -> Optional[str]:
+    """The program a metric's interpreter runs as, or None.
+
+    ``python3`` on Windows is the agent's own Python: a stock Windows host
+    has none on PATH, or only the Microsoft Store alias that opens the Store
+    instead of running anything, so every Windows metric failed (ROADMAP
+    28.16 G-22).  Elsewhere the host's python3 wins (a script may import
+    the host's modules), the agent's own when there is none."""
+    if interpreter == "python3":
+        if platform.system() == "Windows":
+            return sys.executable or None
+        return shutil.which("python3") or sys.executable or None
+    return shutil.which(interpreter)
 
 
 class CustomMetricsOperations:
@@ -256,7 +273,7 @@ class CustomMetricsOperations:
         script = metric["script"]
         collected_at = datetime.now(timezone.utc).isoformat()
 
-        interp_path = shutil.which(interpreter)
+        interp_path = resolve_interpreter(interpreter)
         if not interp_path:
             # e.g. sh/bash absent on a bare Windows host.
             return self._error_sample(
@@ -378,7 +395,7 @@ class CustomMetricsOperations:
                 await self._tick()
                 await asyncio.sleep(1)
             except asyncio.CancelledError:
-                self.logger.debug("Custom-metrics scheduler cancelled")
+                self.logger.debug("Custom-metrics scheduler canceled")
                 raise
             except Exception as error:  # pylint: disable=broad-exception-caught
                 self.logger.error(_("Custom-metrics scheduler error: %s"), error)

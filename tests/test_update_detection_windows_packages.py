@@ -242,31 +242,6 @@ class TestDetectChocolateyUpdates:
 
 
 # ---------------------------------------------------------------------------
-# _detect_scoop_updates
-# ---------------------------------------------------------------------------
-
-
-class TestDetectScoopUpdates:
-    def test_parses_update_line(self, detector):
-        # The scoop parser fires on lines containing both ":" and "Update".
-        output = "git: Update available -> 2.42\nnpm: Status OK\n"
-        with patch(
-            "src.sysmanage_agent.collection.update_detection_windows_packages.run_bounded",
-            return_value=_completed(0, stdout=output),
-        ):
-            detector._detect_scoop_updates()
-        # One match -- git:Update.
-        assert any(u["package_name"] == "git:" for u in detector.available_updates)
-
-    def test_subprocess_exception_logged(self, detector):
-        with patch(
-            "src.sysmanage_agent.collection.update_detection_windows_packages.run_bounded",
-            side_effect=RuntimeError("scoop died"),
-        ):
-            detector._detect_scoop_updates()
-
-
-# ---------------------------------------------------------------------------
 # _detect_microsoft_store_updates -- placeholder
 # ---------------------------------------------------------------------------
 

@@ -21,6 +21,7 @@ from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.operations.backup_operations import BackupOperations
 from tests.backup_ops_support import (  # noqa: F401  pylint: disable=unused-import
     FEATURES,
+    PROXY_FEATURES,
     PID,
     RID,
     _host_policy,
@@ -54,11 +55,13 @@ MOUNTINFO = "\n".join(
 
 
 def test_network_and_automount_points_are_found_and_nothing_else():
-    found = nm.scan(MOUNTINFO, repository_mount="/mnt/sysmanage-backup")
+    found = nm.scan(MOUNTINFO)
     assert found.excluded == [
         "/home/me/dev/RAMBOUILLET-backup",
         "/home/me/dev/productions",
         "/home/me/rambo_forensic_copy",
+        # An old NFS mount of the storage is another server's data (28.10).
+        "/mnt/sysmanage-backup/nas-1",
         "/srv/with space",
     ]
     assert found.kept == [] and found.native is False
@@ -109,7 +112,8 @@ def written(ops, monkeypatch):
     """``{dest: content}`` of every root file the agent installs."""
     files = {}
 
-    async def install(content, dest):
+    async def install(content, dest, mode="644"):
+        del mode
         files[dest] = content
 
     monkeypatch.setattr(ops, "_install_root_file", install)
@@ -130,7 +134,8 @@ async def test_configure_writes_the_rules_and_reports_what_it_left_out(ops, writ
     ]
     rules = written[job_builder.network_rules_path(PID)]
     assert "ephemeral /home/me/dev/RAMBOUILLET-backup\n" in rules
-    assert "/mnt/sysmanage-backup" not in rules  # the backup's own mount
+    # No host mounts its repository (28.10): an old mount of it is left out.
+    assert "ephemeral /mnt/sysmanage-backup/nas-1\n" in rules
     capture = written[contract.job_path(PID, "capture")]
     assert job_builder.network_rules_path(PID) in capture
 
@@ -139,12 +144,14 @@ async def test_configure_writes_the_rules_and_reports_what_it_left_out(ops, writ
 async def test_native_or_rule_less_restate_gets_no_rules_file(
     ops, written, monkeypatch
 ):
-    native = dict(FEATURES, skips_network_mounts=True)
+    native = dict(PROXY_FEATURES, skips_network_mounts=True)
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: native))
     answer = await ops.backup_configure(_host_policy())
     assert answer["network_mounts"] == {"excluded": [], "kept": [], "native": True}
     assert job_builder.network_rules_path(PID) not in written
-    old = dict(FEATURES, job_keys=[k for k in FEATURES["job_keys"] if k != "rules"])
+    old = dict(
+        PROXY_FEATURES, job_keys=[k for k in PROXY_FEATURES["job_keys"] if k != "rules"]
+    )
     monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: old))
     answer = await ops.backup_configure(_host_policy())
     assert answer["network_mounts"] is None

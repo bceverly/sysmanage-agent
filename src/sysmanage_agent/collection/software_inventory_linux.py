@@ -11,6 +11,7 @@ package managers: apt/dpkg, snap, flatpak, yum, dnf, pacman, zypper, portage, ap
 """
 
 import logging
+import os
 import subprocess  # nosec B404
 from typing import List
 
@@ -55,6 +56,68 @@ def rpm_sources() -> dict:
         if name and source:
             found[name] = source
     return found
+
+
+# name, [epoch:]version-release, arch, source rpm, summary -- tab separated.
+RPM_INVENTORY_FORMAT = (
+    "%{NAME}\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\t%{ARCH}"
+    "\t%{SOURCERPM}\t%{SUMMARY}\n"
+)
+PACMAN_LOCAL_DB = "/var/lib/pacman/local"
+
+
+def parse_rpm_inventory_line(line: str):
+    """One ``RPM_INVENTORY_FORMAT`` line as a yum package dict, or None."""
+    parts = line.split("\t")
+    if len(parts) < 3 or not parts[0] or parts[0] == "gpg-pubkey":
+        return None
+    package = {
+        "package_name": parts[0],
+        "version": parts[1],
+        "architecture": parts[2],
+        "package_manager": "yum",
+        "source": "rpm_database",
+        "is_user_installed": True,
+    }
+    source = rpm_source_name(parts[3]) if len(parts) > 3 else None
+    if source:
+        package["source_package"] = source
+    if len(parts) > 4 and parts[4]:
+        package["description"] = parts[4]
+    return package
+
+
+def pacman_bases(root: str = PACMAN_LOCAL_DB) -> dict:
+    """{package: pkgbase} from pacman's local database (``%BASE%`` in each
+    package's ``desc``): Arch advisories name the pkgbase, and a split
+    package such as python-pip's siblings shares one."""
+    found = {}
+    try:
+        entries = os.listdir(root)
+    except OSError:
+        return found
+    for entry in entries:
+        fields = _pacman_desc(os.path.join(root, entry, "desc"))
+        name, base = fields.get("%NAME%"), fields.get("%BASE%")
+        if name and base:
+            found[name] = base
+    return found
+
+
+def _pacman_desc(path: str) -> dict:
+    """The first value under each ``%KEY%`` header of a pacman desc file."""
+    fields, key = {}, None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                line = line.strip()
+                if line.startswith("%") and line.endswith("%"):
+                    key = line
+                elif line and key and key not in fields:
+                    fields[key] = line
+    except OSError:
+        pass
+    return fields
 
 
 def apk_origins(path: str = APK_INSTALLED_DB) -> dict:
@@ -417,9 +480,28 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
             logger.exception(_("Failed to collect flatpak packages: %s"), str(error))
 
     def _collect_yum_packages(self):
-        """Collect packages from YUM (Red Hat/CentOS)."""
-        # Implementation would use 'yum list installed' or 'rpm -qa'
-        logger.debug("YUM package collection not implemented")
+        """Collect packages on a yum-only host (Amazon Linux 2, EL7) from rpm's
+        database.  A host with dnf is inventoried by dnf; its ``yum`` is a
+        wrapper and would list every package twice."""
+        if "dnf" in (self._package_managers or []):
+            return
+        try:
+            result = subprocess.run(  # nosec B603, B607
+                ["rpm", "-qa", "--queryformat", RPM_INVENTORY_FORMAT],
+                capture_output=True, text=True, timeout=60, check=False,
+            )  # fmt: skip
+        except (OSError, subprocess.SubprocessError) as error:
+            logger.exception(_("Failed to collect YUM packages: %s"), str(error))
+            return
+        if result.returncode != 0:
+            return
+        for line in result.stdout.splitlines():
+            package = parse_rpm_inventory_line(line)
+            if package:
+                package["is_system_package"] = self._is_system_package_linux(
+                    package["package_name"]
+                )
+                self.collected_packages.append(package)
 
     def _parse_dnf_package_line(self, parts):
         """Parse a single DNF installed package line into a package dict.
@@ -492,7 +574,7 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
         except Exception as error:
             logger.exception(_("Failed to collect DNF packages: %s"), str(error))
 
-    def _parse_pacman_package_line(self, parts):
+    def _parse_pacman_package_line(self, parts, bases=None):
         """Parse a single pacman -Q output line into a package dict.
 
         Args:
@@ -504,7 +586,7 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
         if len(parts) < 2:
             return None
 
-        return {
+        package = {
             "package_name": parts[0],
             "version": parts[1],
             "package_manager": "pacman",
@@ -512,6 +594,10 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
             "is_system_package": self._is_system_package_linux(parts[0]),
             "is_user_installed": True,
         }
+        base = (bases or {}).get(parts[0])
+        if base:
+            package["source_package"] = base
+        return package
 
     def _collect_pacman_packages(self):
         """Collect packages from Pacman (Arch Linux)."""
@@ -527,10 +613,11 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
             )
 
             if result.returncode == 0:
+                bases = pacman_bases()
                 for line in result.stdout.strip().split("\n"):
                     if line:
                         parts = line.split()
-                        package = self._parse_pacman_package_line(parts)
+                        package = self._parse_pacman_package_line(parts, bases)
                         if package:
                             self.collected_packages.append(package)
 

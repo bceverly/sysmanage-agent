@@ -24,11 +24,9 @@ Off systemd the command line is still never built from server data: it is
 the job file's fixed path (``<policy uuid>.<action>.conf``, both validated),
 and the sudoers rule for it is a regular expression that admits nothing else.
 
-OpenBSD and NetBSD (25.5): their NFS clients speak NFSv2 and v3 only, and a
-host's repository is an NFSv4 export, so they back up only through
-restate-proxy, over HTTPS -- once their restate captures through it.  Then
-``detach.py`` drives them as it does macOS, as backed-up hosts only (they
-are never storage hosts: no NFSv4 server for the repositories either).
+OpenBSD and NetBSD (25.5): backed-up hosts only, through restate-proxy over
+HTTPS like every host (28.10) -- once their restate captures through it.
+``detach.py`` drives them as it does macOS.
 
 Windows: the agent runs as LocalSystem and starts ``restate.exe run <job
 file>`` itself, detached and outside its own job object, and watches the
@@ -56,14 +54,12 @@ RUNNERS = {"FreeBSD": DAEMON, "Darwin": DETACH, "OpenBSD": DETACH, "NetBSD": DET
 
 # The roles each runner may drive.  ``self`` (24.13): a storage host backing
 # up its own OS.  Every runner drives all three; a platform may take fewer
-# (PLATFORM_ROLES): macOS is never a storage host (no ZFS or btrfs to
-# prepare, no NFS server set up for it).
+# (PLATFORM_ROLES): macOS, the BSDs other than FreeBSD and Windows are never
+# storage hosts (no ZFS or btrfs to prepare).
 ALL_ROLES = ("host", "storage", "self")
 ROLES = {SYSTEMD: ALL_ROLES, DAEMON: ALL_ROLES, DETACH: ALL_ROLES, WINDOWS: ALL_ROLES}
 PLATFORM_ROLES = {"Darwin": ("host",), "OpenBSD": ("host",), "NetBSD": ("host",),
                   "Windows": ("host",)}  # fmt: skip
-# No NFSv4 client: these back up through restate-proxy alone.
-NO_NFSV4 = ("OpenBSD", "NetBSD", "Windows")
 
 LOG_TAIL_BYTES = 2000
 

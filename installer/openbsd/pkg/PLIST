@@ -14,7 +14,14 @@ libexec/sysmanage-agent/
 libexec/sysmanage-agent/main.py
 @mode 0755
 sbin/sysmanage-drill-firewall
+sbin/sysmanage-agent-helper
 @mode
+sbin/sysmanage-agent-helper-crypto
+sbin/sysmanage-agent-helper-repos
+sbin/sysmanage-agent-helper-files
+sbin/sysmanage-agent-helper-plan
+sbin/sysmanage-agent-helper-ops
+sbin/sysmanage-agent-helper-backup
 libexec/sysmanage-agent/alembic.ini
 libexec/sysmanage-agent/src/
 libexec/sysmanage-agent/src/__init__.py
@@ -200,6 +207,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/detach.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/drill_probe.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/equip.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/equip_release.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/gone_repos.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/gone_repos_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/host_mount.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/job_builder.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/job_lifecycle_mixin.py
@@ -207,10 +216,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/job_runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/job_validation.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/key_files.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/keys_mixin.py
-libexec/sysmanage-agent/src/sysmanage_agent/backup/mount_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/network_mounts.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/network_rules_mixin.py
-libexec/sysmanage-agent/src/sysmanage_agent/backup/nfs_peers.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/offsite.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_access.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_mixin.py
@@ -261,6 +268,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/agent_release_updates.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/antivirus_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_safety.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_unlock.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/bsd_disks.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/certificate_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_antivirus_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_av_parsers.py
@@ -271,7 +279,9 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence_bsd.p
 libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence_macos.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence_parsers.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/compliance_evidence_windows.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/distro_family.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/dpkg_status.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/fact_bsd_sockets.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/fact_file_state.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/fact_native.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/fact_native_columns.py
@@ -286,6 +296,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_collector_linux.
 libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_collector_macos.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_collector_windows.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_events.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_events_logs.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_health.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_health_bsd.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/hardware_health_bsd_raid.py
@@ -329,9 +340,9 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/package_manager_health.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/package_sources.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/pro_status_cache.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/process_collection.py
-libexec/sysmanage-agent/src/sysmanage_agent/collection/public_ip_fetcher.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/query_pack_runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/reboot_state.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/release_targets.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/restate_release_updates.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/role_detection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/role_detection_package_managers.py
@@ -349,6 +360,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/update_apply_batch.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_base.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_bsd.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_freebsd_base.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_linux.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_macos.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_macos_apply.py
@@ -356,6 +368,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_openbsd_
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_pkgin.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_apply.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_extra.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_install.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_packages.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_windows_system.py
@@ -365,6 +378,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/windows_cim.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/
 libexec/sysmanage-agent/src/sysmanage_agent/communication/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/child_host_collector.py
+libexec/sysmanage-agent/src/sysmanage_agent/communication/child_host_desktop.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/child_host_reporter.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/clock_probe.py
 libexec/sysmanage-agent/src/sysmanage_agent/communication/command_guard.py
@@ -403,14 +417,21 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/fact_schema.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/fact_store.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/inflight_reconcile.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/logging_digest.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/macos_console.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/process_env.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/root_backup.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/root_files.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/root_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/schedule_jitter.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/server_endpoint.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/service_manager.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/sudo_allowlist.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/unconfigured.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/version.py
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/diagnostic_collector.py
+libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/diagnostic_commands.py
 libexec/sysmanage-agent/src/sysmanage_agent/offsite_cloud/
 libexec/sysmanage-agent/src/sysmanage_agent/offsite_cloud/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/offsite_cloud/bandwidth.py
@@ -426,9 +447,13 @@ libexec/sysmanage-agent/src/sysmanage_agent/offsite_cloud/upload.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/
 libexec/sysmanage-agent/src/sysmanage_agent/operations/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_self_upgrade.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_update_source.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_upgrade_runner.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/apk_pacman_repository_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/backup_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/bsd_macos_repository_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/bsd_repository_changes.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/busybox_accounts.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/child_host_ops_stub.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/clock_resync.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/config_mgmt_engines.py
@@ -438,6 +463,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/config_mgmt_readers.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/config_mgmt_results.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/config_mgmt_spec.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/custom_metrics_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/fips_switch.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/firewall_bsd_parsers.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/firewall_collector.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/firewall_linux_parsers.py
@@ -446,12 +472,14 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/generic_deployment.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/generic_deployment_helpers.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/generic_deployment_plan.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/gpg_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/homebrew_install.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/hostname_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/inflight_journal.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/linux_repository_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/lxd_firewall_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/malware_scan_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/network_discovery_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/package_applicability.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_backends.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_cleanup_caches.py
@@ -462,13 +490,23 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/package_installation_help
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_manager_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_name_guard.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/package_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/package_uninstall.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/plan_removal.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/plan_steps.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/query_pack_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/release_upgrade.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/release_upgrade_platforms.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/release_upgrade_probe.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/release_upgrade_resume.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/repository_files.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/repository_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/script_approval.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/script_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/swap_cow.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/swap_file.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/system_control.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/system_operations.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/system_update.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/ubuntu_pro_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/update_disk_preflight.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/update_manager.py
@@ -489,6 +527,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/utils/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/utils/log_rotation.py
 libexec/sysmanage-agent/src/sysmanage_agent/utils/logging_formatter.py
 libexec/sysmanage-agent/src/sysmanage_agent/utils/native_logging.py
+libexec/sysmanage-agent/src/sysmanage_agent/utils/tool_lookup.py
 libexec/sysmanage-agent/src/sysmanage_agent/utils/verbosity_logger.py
 libexec/sysmanage-agent/src/sysmanage_agent/wsl/
 libexec/sysmanage-agent/src/sysmanage_agent/wsl/__init__.py
@@ -498,6 +537,14 @@ libexec/sysmanage-agent/src/security/pqnative/_pqnative.so
 share/examples/sysmanage-agent/
 share/examples/sysmanage-agent/sysmanage-agent-system.yaml
 @sample ${SYSCONFDIR}/sysmanage-agent-system.yaml
+@mode 0644
+@owner root
+@group wheel
+share/examples/sysmanage-agent/agent-helper.json
+@sample ${SYSCONFDIR}/sysmanage-agent-helper.json
+@mode
+@owner
+@group
 share/doc/sysmanage-agent/
 share/doc/sysmanage-agent/README.md
 share/doc/sysmanage-agent/LICENSE

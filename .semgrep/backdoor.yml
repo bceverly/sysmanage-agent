@@ -1,0 +1,458 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Backdoor-pattern rules (ROADMAP 28.28).  The registry packs look for bugs;
+# these look for code written to hide what it does: a payload decoded and
+# then run, a build or packaging script that reaches the network or runs
+# commands, a hard-coded login or a switch that turns authentication off, a
+# signature or permission check that reports success when it fails, and a
+# workflow that runs a pull request's code with the base repository's
+# secrets.
+#
+# The file is identical in all four repositories except for this header; the
+# master copy is sysmanage/.semgrep/backdoor.yml and
+# sysmanage/scripts/sync_supply_chain_tooling.py copies it out.  Run with
+# `make lint-backdoor`, which hands semgrep the file list itself (git-free and
+# not filtered by .semgrepignore, so nothing is exempt by accident).
+#
+# A finding here is either a real problem or a false positive that needs a
+# written reason: `# nosemgrep: <rule-id>` on the line directly above the
+# finding (no blank or comment line between them; the reason goes above it).
+
+rules:
+  # -------------------------------------------------------------------------
+  # 1. Decode-then-execute
+  # -------------------------------------------------------------------------
+  - id: backdoor-python-decode-then-exec
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Decoded or decompressed data reaches code execution.  Encoding a payload
+      and running it is how backdoors hide from review (the xz payload was a
+      decompressed "test" file).  Ship the code as readable source instead.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    pattern-sources:
+      - pattern-either:
+          - patterns:
+              - pattern: base64.$DEC(...)
+              - metavariable-regex:
+                  metavariable: $DEC
+                  regex: ^(b64decode|urlsafe_b64decode|standard_b64decode|b32decode|b32hexdecode|b16decode|a85decode|b85decode|decodebytes|decodestring)$
+          - pattern: binascii.a2b_base64(...)
+          - pattern: binascii.unhexlify(...)
+          - pattern: binascii.a2b_hex(...)
+          - pattern: zlib.decompress(...)
+          - pattern: gzip.decompress(...)
+          - pattern: bz2.decompress(...)
+          - pattern: lzma.decompress(...)
+          - pattern: marshal.loads(...)
+          - pattern: codecs.decode(...)
+          - pattern: bytes.fromhex(...)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: exec(...)
+          - pattern: eval(...)
+          - pattern: compile(...)
+          - pattern: subprocess.$RUN(...)
+          - pattern: os.system(...)
+          - pattern: os.popen(...)
+          - pattern: os.$EXEC(...)
+          - pattern: pickle.loads(...)
+          - pattern: marshal.loads(...)
+          - pattern: types.FunctionType(...)
+          - pattern: types.CodeType(...)
+          - pattern: __import__(...)
+          - pattern: importlib.import_module(...)
+          - pattern: ctypes.$LIB(...)
+
+  - id: backdoor-js-decode-then-exec
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Decoded data reaches eval, the Function constructor or a child process.
+      Encoding a payload and running it is how backdoors hide from review.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    pattern-sources:
+      - pattern-either:
+          - pattern: atob(...)
+          - pattern: Buffer.from($X, "base64")
+          - pattern: Buffer.from($X, "hex")
+          - pattern: Buffer.from($X, "base64url")
+          - pattern: $ZLIB.inflateSync(...)
+          - pattern: $ZLIB.gunzipSync(...)
+          - pattern: $ZLIB.brotliDecompressSync(...)
+          - pattern: String.fromCharCode(...)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+          - pattern: Function(...)
+          - pattern: setTimeout($CODE, ...)
+          - pattern: setInterval($CODE, ...)
+          - pattern: $CP.exec(...)
+          - pattern: $CP.execSync(...)
+          - pattern: $CP.spawn(...)
+          - pattern: $CP.spawnSync(...)
+          - pattern: require(...)
+          - pattern: import(...)
+
+  - id: backdoor-shell-fetch-or-decode-into-interpreter
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Downloaded or decoded text is piped straight into a shell or an
+      interpreter, so what runs is never on disk for review or checksum.
+      Download to a file, verify its checksum or signature, then run it.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    paths:
+      # Prose and data are not run; tests assert that generated scripts
+      # contain (or do not contain) these strings.
+      exclude:
+        - "*.md"
+        - "*.html"
+        - "*.json"
+        - "*.po"
+        - "*.pot"
+        - "*.txt"
+        - "tests/**"
+        - "**/tests/**"
+        - "**/test_*.py"
+        - "**/__tests__/**"
+        # Placeholder seed rows (example.com is IANA-reserved and serves no
+        # script), replaced by the real commands in f6g7h8i9j0k1; historical
+        # migrations are never edited.
+        - "alembic/versions/c3e4f5g6h7i8_seed_wsl_distributions.py"
+        - "alembic/versions/f6g7h8i9j0k1_update_wsl_agent_install_commands.py"
+        # PENDING (28.28 part 1): true positives in files owned by the
+        # release-packaging work; remove each line once its pipe is replaced.
+        - "installer/snap/snapcraft.yaml"
+        - ".github/workflows/build-modules.yml"
+    # Each pattern starts at a line that is not a comment, so a comment that
+    # explains why a pipe is NOT used does not trip the rule.
+    pattern-either:
+      - pattern-regex: (?im)^(?![ \t]*(#|//|rem\b))[^\n]*?\b(curl|wget|fetch|base64\s+(-d|--decode|-D)|xxd\s+-r|openssl\s+(base64|enc)\b[^|\n]*\s-d)\b[^|\n]*\|\s*(sudo\s+(-\S+\s+)*)?(ba|da|z|k|c|tc|fi)?sh\b
+      - pattern-regex: (?im)^(?![ \t]*(#|//|rem\b))[^\n]*?\b(curl|wget|base64\s+(-d|--decode))\b[^|\n]*\|\s*(sudo\s+(-\S+\s+)*)?(python[0-9.]*|perl|ruby|node|php)\b(?!\s+-m\s+json\.tool)
+      - pattern-regex: (?im)^(?![ \t]*(#|//|rem\b))[^\n]*?\b(ba|z|da)?sh\s+-c\s+["']?\$\((curl|wget)\b
+      - pattern-regex: (?im)^(?![ \t]*(#|//|rem\b))[^\n]*?\beval\s+["']?\$\((curl|wget|[^)]*\|\s*base64\s+(-d|--decode))
+      - pattern-regex: (?im)^(?![ \t]*(#|//|rem\b))[^\n]*?\b(iex|invoke-expression)\b[^\n]*(downloadstring|frombase64string|invoke-webrequest|iwr\b|invoke-restmethod|irm\b)
+      - pattern-regex: (?im)^(?![ \t]*(#|//|rem\b))[^\n]*?\b(downloadstring|frombase64string)\b[^\n]*\|\s*(iex|invoke-expression)\b
+
+  # -------------------------------------------------------------------------
+  # 2. Network or exec in build, setup and packaging scripts
+  # -------------------------------------------------------------------------
+  - id: backdoor-setup-py-network-or-exec
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A setup.py runs with the installing user's rights on every build and
+      install.  Network access or running commands there is the classic place
+      to hide a supply-chain payload.  Fetch inputs before the build, pinned
+      and checksummed, and keep setup.py declarative.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    paths:
+      include:
+        - "**/setup.py"
+    pattern-either:
+      - pattern: urllib.request.$F(...)
+      - pattern: requests.$F(...)
+      - pattern: httpx.$F(...)
+      - pattern: http.client.$F(...)
+      - pattern: socket.socket(...)
+      - pattern: socket.create_connection(...)
+      - pattern: ftplib.FTP(...)
+      - pattern: subprocess.$F(...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - pattern: exec(...)
+      - pattern: eval(...)
+
+  - id: backdoor-packaging-python-network
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A packaging or installer script reaches the network.  Anything it
+      fetches is outside review and outside the release's checksums; vendor or
+      pin the input with a checksum, or move the download into a reviewed,
+      checksum-verifying step.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    paths:
+      include:
+        - "packaging/**"
+        - "installer/**"
+        - "**/packaging/**"
+        - "**/installer/**"
+      exclude:
+        # sysmanage-agent: downloads one pinned python-build-standalone
+        # archive from a fixed https URL and refuses it unless its sha256
+        # matches the table in the same file (_verified_archive).
+        - "installer/python/pinned_python.py"
+    pattern-either:
+      - pattern: urllib.request.urlopen(...)
+      - pattern: urllib.request.urlretrieve(...)
+      - pattern: requests.$F(...)
+      - pattern: httpx.$F(...)
+      - pattern: http.client.HTTPConnection(...)
+      - pattern: http.client.HTTPSConnection(...)
+      - pattern: socket.create_connection(...)
+
+  - id: backdoor-maintainer-script-network
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      A package maintainer script (run as root on install, upgrade or
+      removal) reaches the network.  What it fetches is outside the signed
+      package; ship it inside the package instead.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    paths:
+      include:
+        - "**/preinst"
+        - "**/postinst"
+        - "**/prerm"
+        - "**/postrm"
+        - "**/*.preinst"
+        - "**/*.postinst"
+        - "**/*.prerm"
+        - "**/*.postrm"
+        - "**/+INSTALL"
+        - "**/+DEINSTALL"
+        - "**/pkg-install"
+        - "**/pkg-deinstall"
+        - "**/*.install"
+    pattern-regex: (?i)(^|[\s;&|(`])(curl|wget|fetch|ftp|nc|ncat|socat|scp|rsync)\s+[^\n]*(https?|ftp)://
+
+  # -------------------------------------------------------------------------
+  # 3. Hard-coded credentials, hidden accounts, magic switches
+  # -------------------------------------------------------------------------
+  - id: backdoor-python-hardcoded-credential-check
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A user name, password, token or key is compared with a literal.  A
+      hard-coded value that grants access is a hidden account: anyone who
+      reads the source (or the shipped bytecode) can use it.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    paths:
+      exclude:
+        - "tests/**"
+        - "**/tests/**"
+        - "**/test_*.py"
+        - "**/*_test.py"
+        - "**/conftest.py"
+    patterns:
+      - pattern-either:
+          - pattern: $X == "$LIT"
+          - pattern: '"$LIT" == $X'
+          - pattern: hmac.compare_digest($X, "$LIT")
+          - pattern: hmac.compare_digest("$LIT", $X)
+          - pattern: secrets.compare_digest($X, "$LIT")
+          - pattern: secrets.compare_digest("$LIT", $X)
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i)^[\w.\[\]'"]*(user_?name|userid|user_id|login|passw(or)?d|passwd|pwd|passphrase|token|api_?key|secret|totp|otp_?code|mfa_?code|license_?key|auth_?code)\b[\]'"]*$
+      - metavariable-regex:
+          metavariable: $LIT
+          regex: ^.{4,}$
+      # Looking a row up by a known name (a seed script, a migration) is
+      # not an access decision.
+      - pattern-not-inside: $Q.filter(...)
+      - pattern-not-inside: $Q.filter_by(...)
+      - pattern-not-inside: $Q.where(...)
+
+  - id: backdoor-js-hardcoded-credential-check
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A user name, password, token or key is compared with a literal.  A
+      hard-coded value that grants access is a hidden account.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    paths:
+      exclude:
+        - "**/__tests__/**"
+        - "**/*.test.*"
+        - "**/*.spec.*"
+        - "**/tests/**"
+        - "**/e2e/**"
+    patterns:
+      - pattern-either:
+          - pattern: $X === "$LIT"
+          - pattern: $X == "$LIT"
+          - pattern: '"$LIT" === $X'
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i)^[\w.\[\]'"]*(user_?name|userid|login|passw(or)?d|passwd|pwd|passphrase|token|api_?key|secret|totp|otp_?code|mfa_?code|license_?key)\b[\]'"]*$
+      - metavariable-regex:
+          metavariable: $LIT
+          regex: ^.{4,}$
+
+  - id: backdoor-auth-bypass-switch
+    languages: [python]
+    severity: ERROR
+    message: >-
+      An environment variable whose name says it turns off authentication,
+      licensing, signature or certificate checks.  A hidden switch like this
+      is a backdoor waiting for its environment.  Make the behavior a visible,
+      logged configuration setting, or remove it.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    patterns:
+      - pattern-either:
+          - pattern: os.environ.get("$K", ...)
+          - pattern: os.getenv("$K", ...)
+          - pattern: os.environ["$K"]
+          - pattern: os.environ.get("$K")
+          - pattern: os.getenv("$K")
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(bypass|skip|disable|no|insecure|unsafe|ignore)[_-]?(auth\w*|login|licen[cs]e\w*|signature\w*|sig|verif\w*|mfa|2fa|otp|cert\w*|permission\w*|rbac|acl)$
+
+  - id: backdoor-js-auth-bypass-switch
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      An environment variable whose name says it turns off authentication,
+      licensing, signature or certificate checks: a hidden switch.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    patterns:
+      - pattern-either:
+          - pattern: process.env.$K
+          - pattern: import.meta.env.$K
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(bypass|skip|disable|no|insecure|unsafe|ignore)[_-]?(auth\w*|login|licen[cs]e\w*|signature\w*|sig|verif\w*|mfa|2fa|otp|cert\w*|permission\w*|rbac|acl)$
+
+  # -------------------------------------------------------------------------
+  # 4. Checks that succeed when they fail
+  # -------------------------------------------------------------------------
+  - id: backdoor-python-check-succeeds-on-exception
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A verification, authentication or permission function returns True from
+      an exception handler.  Anything that makes the check raise (a malformed
+      signature, a missing key, a timeout) then grants access.  Fail closed:
+      return False or re-raise.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    patterns:
+      - pattern-inside: |
+          def $FN(...):
+            ...
+      - metavariable-regex:
+          metavariable: $FN
+          regex: (?i)^_*(verify|validate|is_valid|check_(sig|signature|auth|license|token|password|permission|access)|authenticate|authorize|is_authori[sz]ed|is_authenticated|has_perm\w*|has_permission\w*|has_role|is_admin|can_access|is_allowed|signature_ok|verify_\w+|validate_(sig|signature|token|license|cert)\w*|check_password\w*)\w*$
+      - pattern-either:
+          - pattern: |
+              try:
+                ...
+              except $E:
+                ...
+                return True
+          - pattern: |
+              try:
+                ...
+              except $E as $V:
+                ...
+                return True
+          - pattern: |
+              try:
+                ...
+              except:
+                ...
+                return True
+
+  - id: backdoor-python-verify-exception-swallowed
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A signature or certificate verification raises on failure, and here the
+      failure is caught and ignored, so execution continues as if it passed.
+      Let the exception propagate, or return a failure.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    pattern-either:
+      - pattern: |
+          try:
+            $K.verify(...)
+          except $E:
+            pass
+      - pattern: |
+          try:
+            $K.verify(...)
+          except:
+            pass
+      - pattern: |
+          try:
+            $K.verify(...)
+          except $E:
+            ...
+            return True
+
+  - id: backdoor-js-check-succeeds-on-exception
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A verification, authentication or permission function returns true from
+      a catch block, so anything that makes the check throw grants access.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              function $FN(...) { ... }
+          - pattern-inside: |
+              async function $FN(...) { ... }
+          - pattern-inside: |
+              const $FN = (...) => { ... }
+          - pattern-inside: |
+              const $FN = async (...) => { ... }
+      - metavariable-regex:
+          metavariable: $FN
+          regex: (?i)^(verify|validate|isValid|checkSig|checkSignature|checkAuth|authenticate|authorize|isAuthori[sz]ed|isAuthenticated|hasPerm|hasPermission|hasRole|isAdmin|canAccess|isAllowed)\w*$
+      - pattern: |
+          try { ... } catch ($E) { ... return true; }
+
+  # -------------------------------------------------------------------------
+  # 5. pull_request_target running the pull request's code
+  # -------------------------------------------------------------------------
+  - id: backdoor-pull-request-target-checkout
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      A pull_request_target workflow checks out the pull request's own code.
+      pull_request_target runs with the base repository's secrets and a write
+      token, so any build step then runs an outsider's code with them (the
+      tj-actions and Ultralytics compromises).  Use pull_request, or never
+      check out the head ref in this trigger.
+    metadata:
+      category: security
+      subcategory: [backdoor]
+    paths:
+      include:
+        - ".github/workflows/*.yml"
+        - ".github/workflows/*.yaml"
+    pattern-regex: (?s)pull_request_target.*\$\{\{\s*github\.(event\.pull_request\.head\.(sha|ref|repo)|head_ref|event\.pull_request\.merge_commit_sha)

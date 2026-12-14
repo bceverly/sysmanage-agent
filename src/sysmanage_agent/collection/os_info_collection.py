@@ -16,8 +16,13 @@ import subprocess  # nosec B404
 import time
 from typing import Any, Dict, Optional
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.i18n import _
-from src.sysmanage_agent.collection import kernel_state, pro_status_cache
+from src.sysmanage_agent.collection import (
+    distro_family,
+    kernel_state,
+    pro_status_cache,
+)
 
 # Constant for zoneinfo path used in timezone extraction
 ZONEINFO_PATH_SEGMENT = "/zoneinfo/"
@@ -79,9 +84,12 @@ class OSInfoCollector:
     def _get_linux_distribution_info(self) -> tuple:
         """Get Linux distribution name and version."""
         try:
-            # Try to get Linux distribution info if available
-            if hasattr(platform, "freedesktop_os_release"):
+            # The host's own release inside the Flatpak (C29), not the
+            # runtime's; else what Python reads.
+            os_release = distro_family.flatpak_host_os_release()
+            if not os_release and hasattr(platform, "freedesktop_os_release"):
                 os_release = platform.freedesktop_os_release()
+            if os_release:
                 distro_name = os_release.get("NAME", "")
                 distro_version = os_release.get("VERSION_ID", "")
 
@@ -109,9 +117,10 @@ class OSInfoCollector:
         if sudo refuses (older allowlist, no sudo), the plain call still
         answers what it can.
         """
-        if hasattr(os, "geteuid") and os.geteuid() != 0 and shutil.which("sudo"):
+        elevated = elevate(argv)
+        if elevated != list(argv):
             result = subprocess.run(  # nosec B603, B607
-                ["sudo", "-n"] + argv,
+                elevated,
                 capture_output=True,
                 text=True,
                 timeout=STATUS_TIMEOUT_SECONDS,
@@ -190,6 +199,12 @@ class OSInfoCollector:
         self._detect_fips_kernel_flag(info)
         self._detect_fips_rhel(info)
         self._detect_fips_ubuntu_pro(info)
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.operations.fips_switch import switchable_vendor
+
+        vendor = None if info["available"] else switchable_vendor()
+        if vendor:  # Fedora 42+ and SLES 15 switch without fips-mode-setup
+            info.update(available=True, vendor=info["vendor"] or vendor)
         if info["enabled"]:
             info["status"] = "enabled"
         elif info["available"]:
@@ -416,7 +431,7 @@ class OSInfoCollector:
         return self._parse_livepatch_output(result.stdout)
 
     def _parse_livepatch_output(self, stdout: str) -> Optional[Dict[str, Any]]:
-        """Normalise ``canonical-livepatch status --format json`` output.
+        """Normalize ``canonical-livepatch status --format json`` output.
 
         The client's JSON shape varies across versions; pull the fields
         defensively.  The running kernel's livepatch block is preferred (the
@@ -519,9 +534,7 @@ class OSInfoCollector:
     def _get_timezone_darwin(self) -> Optional[str]:
         """Get timezone on macOS."""
         # Try systemsetup
-        result = self._run_timezone_command(
-            ["sudo", "-n", "systemsetup", "-gettimezone"]
-        )
+        result = self._run_timezone_command(elevate(["systemsetup", "-gettimezone"]))
         if result:
             output = result.stdout.strip()
             if ":" in output:
@@ -687,9 +700,11 @@ class OSInfoCollector:
         os_info = {}
         os_release: Dict[str, str] = {}
         try:
-            if hasattr(platform, "freedesktop_os_release"):
+            # The host's own release inside the Flatpak (ROADMAP 28.16 C29).
+            os_release = distro_family.flatpak_host_os_release()
+            if not os_release and hasattr(platform, "freedesktop_os_release"):
                 os_release = platform.freedesktop_os_release()
-            else:
+            elif not os_release:
                 os_release = self._parse_os_release_file()
         except (AttributeError, OSError):
             os_release = {}
@@ -706,6 +721,14 @@ class OSInfoCollector:
             os_info["distribution"] = os_release.get("NAME", "")
             os_info["distribution_version"] = os_release.get("VERSION_ID", "")
             os_info["distribution_codename"] = os_release.get("VERSION_CODENAME", "")
+            # os-release ID / ID_LIKE as the file has them (ROADMAP 28.16): the
+            # server resolves the OS family from these first, so Oracle Linux
+            # (``ol``), Amazon Linux (``amzn``) and SLES (``sles``) are known
+            # by their identity rather than guessed from the display name.
+            os_info["distribution_id"] = os_release.get("ID", "").strip().lower()
+            os_info["distribution_id_like"] = (
+                os_release.get("ID_LIKE", "").strip().lower()
+            )
             # Ubuntu derivatives (Mint, Pop!_OS, elementary...) carry their OWN
             # codename above and the Ubuntu base they track here. The Ubuntu CVE
             # feed is per Ubuntu release, so this is what a derivative matches on.

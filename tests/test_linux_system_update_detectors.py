@@ -325,36 +325,6 @@ class TestUbuntuReleaseUpgrades:
 
 
 # =============================================================================
-# Fedora Version Upgrade Detection Tests
-# =============================================================================
-
-
-class TestFedoraVersionUpgrades:
-    """Tests for Fedora version upgrade detection."""
-
-    def test_detect_fedora_version_upgrade_available(self):
-        """Test Fedora version upgrade detection when available."""
-        mock_result = Mock(returncode=0, stdout="Fedora 40 is available for upgrade.")
-
-        with patch("subprocess.run", return_value=mock_result):
-            updates = LinuxSystemUpdateDetector.detect_fedora_version_upgrades()
-
-        assert len(updates) == 1
-        assert updates[0]["package_name"] == "Fedora Release Upgrade"
-        assert "40" in updates[0]["available_version"]
-        assert updates[0]["is_release_upgrade"] is True
-
-    def test_detect_fedora_version_upgrade_none_available(self):
-        """Test Fedora version upgrade detection when none available."""
-        mock_result = Mock(returncode=0, stdout="System is up to date.")
-
-        with patch("subprocess.run", return_value=mock_result):
-            updates = LinuxSystemUpdateDetector.detect_fedora_version_upgrades()
-
-        assert not updates
-
-
-# =============================================================================
 # openSUSE Version Upgrade Detection Tests
 # =============================================================================
 

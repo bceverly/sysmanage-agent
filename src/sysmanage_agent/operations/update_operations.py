@@ -361,10 +361,11 @@ class UpdateOperations:
             # leaves the package manager half-configured.  Refused whole, the
             # agent's own upgrade too, before anything is touched.
             # A few statvfs calls of local paths: quick enough inline.
-            short = disk_preflight.shortage(valid_packages)
+            short = disk_preflight.shortfall(valid_packages)
             if short:
-                self.logger.error(short)
-                refused.extend(disk_preflight.refused(valid_packages, short))
+                why = disk_preflight.describe(short)
+                self.logger.error(why)
+                refused.extend(disk_preflight.refused(valid_packages, why, short))
                 valid_packages = []
             valid_packages, own = self._split_own_package(valid_packages)
             if valid_packages:

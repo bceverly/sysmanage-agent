@@ -481,22 +481,13 @@ class MiscDelegator:
         return result
 
     async def check_backup_storage(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
-        """Can this host reach its backup storage's NFS port?  The server
-        sends only the storage host's address; backup/storage_reach.py."""
+        """Can this host reach its backup storage's restate-proxy?  The
+        server sends only the storage host's address and the proxy's port;
+        backup/storage_reach.py."""
         # pylint: disable=import-outside-toplevel
         from src.sysmanage_agent.backup import storage_reach  # noqa: PLC0415
 
         return await storage_reach.check(parameters)
-
-    async def list_nfs_peers(self, _parameters: Dict[str, Any]) -> Dict[str, Any]:
-        """Who this storage host sees on its NFS port (25.8): the server finds
-        a host's held reach-check connection there; backup/nfs_peers.py."""
-        # pylint: disable=import-outside-toplevel
-        from src.sysmanage_agent.backup import nfs_peers  # noqa: PLC0415
-
-        # FreeBSD's answer runs netstat: off the event loop, which is busy
-        # holding that host's connection open.
-        return await asyncio.to_thread(nfs_peers.peers)
 
     def _cloud_backup(self):
         """The iCloud Photos commands (24.12), made on first use."""

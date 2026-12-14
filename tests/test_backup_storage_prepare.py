@@ -3,8 +3,8 @@
 # See the LICENSE file in the project root for the full terms.
 
 """ "Prepare storage for this host" (24.1 / 24.5): what the storage host runs
-to give one host its own filesystem and export -- planned from fake readings,
-nothing touches the host."""
+to give one host its own filesystem and repository -- planned from fake
+readings, nothing touches the host.  Nothing is exported over NFS (28.10)."""
 
 # pylint: disable=redefined-outer-name
 
@@ -21,15 +21,14 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Unix-only featu
 PID = "3f2a0000-0000-4000-8000-0000000000c1"
 MOUNT = "/srv/backups"
 REPO = "/srv/backups/t14-1"
-POLICY = {"policy_id": PID, "repository": REPO, "mount_point": MOUNT,
-          "client_address": "192.168.4.196", "service_account": "restate"}  # fmt: skip
+POLICY = {"policy_id": PID, "role": "storage", "repository": REPO,
+          "mount_point": MOUNT, "service_account": "restate",
+          "proxy": {"enabled": True}}  # fmt: skip
 SUDOERS = os.path.join(
     os.path.dirname(__file__), "..", "installer", "freebsd", "sysmanage-agent.sudoers"
 )
-# Linux: 0770 and the append-only flag, never the sticky bit (a Linux NFS
-# client with fs.protected_regular=2 refuses files it made in a sticky,
-# group-writable directory); chattr -a first, as a flagged directory
-# refuses chown/chmod on a second prepare.
+# Linux: 0770 and the append-only flag, never the sticky bit; chattr -a
+# first, as a flagged directory refuses chown/chmod on a second prepare.
 PROTECT = [
     ["chattr", "-a", REPO],
     ["chown", "root:restate", REPO],
@@ -68,14 +67,13 @@ def test_zfs_listing_maps_mountpoints_to_datasets():
     assert p.zfs_datasets(text) == {"/tank": "tank", MOUNT: "tank/backups"}
 
 
-def test_freebsd_zfs_creates_a_child_dataset_shared_to_the_host_only():
+def test_freebsd_zfs_creates_a_child_dataset_exported_to_no_one():
     steps = _plan("FreeBSD", "zfs", {MOUNT: "tank/backups"})
-    assert steps["commands"] == [
-        ["zfs", "create", "-o", "sharenfs=-mapall=restate:restate 192.168.4.196",
-         "tank/backups/t14-1"],
-    ]  # fmt: skip
+    assert steps["commands"] == [["zfs", "create", "tank/backups/t14-1"]]
     assert steps["protect"] == PROTECT_FREEBSD
-    assert steps["export_file"] is None and steps["reload"] is False
+    assert steps["init"] == {"repository": REPO, "owner": "restate:restate",
+                             "encrypt_to": None}  # fmt: skip
+    assert "export_file" not in steps and "reload" not in steps
 
 
 def test_freebsd_sudoers_regex_accepts_exactly_the_planned_command():
@@ -87,19 +85,15 @@ def test_freebsd_sudoers_regex_accepts_exactly_the_planned_command():
         for rx in patterns
         if rx.startswith(("^create", "^set"))
         and "cloud-photos" not in rx
+        and "sysmanage-swap" not in rx
         and not rx.startswith("^create -p ")
-    ]  # 24.12's own rule: test_cloud_backup; the cloud restore's parents below
-    assert len(patterns) == 3
-    for steps in (_plan("FreeBSD", "zfs", {MOUNT: "tank/backups"}),
-                  _plan("FreeBSD", "zfs", {REPO: "tank/backups/t14-1"})):  # fmt: skip
-        line = " ".join(steps["commands"][0][1:])
-        assert any(re.fullmatch(rx, line) for rx in patterns), line
-    # A repository reached through restate-proxy: created with no export
-    # (lab, 2026-12-05: refused by sudo for a packaged agent).
+    ]  # 24.12's own rule: test_cloud_backup; the cloud restore's parents below;
+    # the swap zvol's rule: test_parity_wave7_swap
+    assert len(patterns) == 1  # no sharenfs rules any more (28.10)
+    # lab, 2026-12-05: refused by sudo for a packaged agent.
     proxied = p.plan(
         dict(POLICY, repository="/srv/backups/proxylab/lab3-53fd8725-enc",
-             mount_point="/srv/backups/proxylab",
-             proxy={"enabled": True, "export": False}),
+             mount_point="/srv/backups/proxylab"),
         system="FreeBSD", fstype="zfs",
         datasets={"/srv/backups/proxylab": "tank/proxylab"},
         is_subvolume=lambda _p: False, listdir=_missing,
@@ -111,34 +105,37 @@ def test_freebsd_sudoers_regex_accepts_exactly_the_planned_command():
         "set mountpoint=/ tank/x",
         "create tank/usr/local",
         "create -o mountpoint=/ tank/x-53fd8725",
+        "create -o sharenfs=-mapall=restate:restate 10.0.0.9 tank/x-53fd8725",
     ):
         assert not any(re.fullmatch(rx, bad) for rx in patterns), bad
 
 
-def test_an_existing_dataset_is_only_re_exported():
-    steps = _plan(
-        "FreeBSD", "zfs", {REPO: "tank/backups/t14-1"}, client_address="10.0.0.9"
-    )
-    assert steps["commands"][0] == [
-        "zfs", "set", "sharenfs=-mapall=restate:restate 10.0.0.9", "tank/backups/t14-1"
-    ]  # fmt: skip
+def test_an_existing_dataset_is_only_re_protected():
+    steps = _plan("FreeBSD", "zfs", {REPO: "tank/backups/t14-1"})
+    assert steps["commands"] == [] and steps["protect"] == PROTECT_FREEBSD
 
 
-def test_linux_zfs_exports_through_its_own_exports_d_file():
+def test_linux_zfs_creates_its_dataset_and_no_exports_file():
     steps = _plan("Linux", "zfs", {MOUNT: "tank/backups"})
     assert steps["commands"] == [["zfs", "create", "tank/backups/t14-1"]]
     assert steps["protect"] == PROTECT
-    path, text = steps["export_file"]
-    assert path == f"/etc/exports.d/sysmanage-{PID}.exports"
-    assert text == (f"{REPO} 192.168.4.196(rw,sync,no_subtree_check,all_squash,"
-                    "anonuid=1002,anongid=1003)\n")  # fmt: skip
-    assert steps["reload"] is True
+    assert "export_file" not in steps and "zfs_dataset" not in steps
 
 
-def test_linux_zfs_names_its_dataset_for_the_mount_check():
-    steps = _plan("Linux", "zfs", {MOUNT: "tank/backups"})
-    assert (steps["zfs_dataset"], steps["repository"]) == ("tank/backups/t14-1", REPO)
-    assert "zfs_dataset" not in _plan("Linux", "btrfs")
+@pytest.mark.parametrize(
+    "proxy", [None, {"enabled": False}, {"enabled": True, "export": True}]
+)
+def test_a_storage_policy_saved_while_on_nfs_is_refused(proxy):
+    with pytest.raises(p.PrepareRefused) as refused:
+        _plan("Linux", "zfs", {MOUNT: "tank/backups"}, proxy=proxy)
+    assert refused.value.code == "nfs_removed"
+    assert "restate-proxy" in str(refused.value)
+
+
+def test_the_storage_hosts_own_backup_needs_no_proxy_and_no_init():
+    steps = _plan("Linux", "zfs", {MOUNT: "tank/backups"}, role="self", proxy=None)
+    assert steps["commands"] == [["zfs", "create", "tank/backups/t14-1"]]
+    assert steps["init"] is None
 
 
 def test_zfs_runs_in_the_hosts_mount_namespace_under_systemd_on_linux():
@@ -149,24 +146,17 @@ def test_zfs_runs_in_the_hosts_mount_namespace_under_systemd_on_linux():
     assert p.in_host_namespace(argv, "FreeBSD", True) == argv
 
 
-def test_zfs_mounted_reads_the_mount_table():
-    line = ("228 2517 0:55 / {} rw,noatime shared:1 - zfs tank/backups/t14-1 rw\n"
-            "229 2517 0:56 / /srv/other rw - nfs4 nas:/x rw\n")  # fmt: skip
-    assert p.zfs_mounted(REPO, line.format(REPO))
-    assert not p.zfs_mounted(REPO, line.format("/srv/backups/elsewhere"))
-    assert not p.zfs_mounted("/srv/other", line.format(REPO))
-    assert not p.zfs_mounted(REPO, None)
-
-
-def test_linux_sudoers_allow_the_host_namespace_zfs_commands():
-    for system in ("ubuntu", "centos", "opensuse"):
+def test_linux_sudoers_allow_the_host_namespace_zfs_create_only():
+    for system in ("ubuntu", "centos", "opensuse", "arch"):
         with open(
             f"installer/{system}/sysmanage-agent.sudoers", encoding="utf-8"
         ) as handle:
             rules = handle.read()
-        for verb in ("create", "mount"):
-            assert ("NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- "
-                    f"/usr/sbin/zfs {verb} *") in rules, (system, verb)  # fmt: skip
+        prefix = "NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs"
+        assert f"{prefix} create *" in rules, system
+        assert f"{prefix} mount *" not in rules, system
+        for gone in ("exportfs", "systemd-mount", "systemd-umount"):
+            assert gone not in rules, (system, gone)
 
 
 def test_btrfs_creates_a_subvolume_and_plain_creates_a_directory():
@@ -179,7 +169,7 @@ def test_btrfs_creates_a_subvolume_and_plain_creates_a_directory():
     plain = _plan("Linux", "ext4")
     assert plain["kind"] == p.PLAIN and plain["commands"][0][0] == "mkdir"
     again = _plan("Linux", "btrfs", listdir=lambda _p: ["packs"], subvolume=True)
-    assert again["commands"] == [] and again["protect"] == PROTECT  # export + perms
+    assert again["commands"] == [] and again["protect"] == PROTECT  # perms only
 
 
 def test_an_existing_subvolume_the_agent_cannot_list_is_prepared_again():
@@ -204,7 +194,6 @@ def test_an_existing_subvolume_the_agent_cannot_list_is_prepared_again():
           "listdir": lambda _p: ["packs"]}, "not_empty"),
         ({"system": "Linux", "fstype": "btrfs", "listdir": lambda _p: ["x"]}, "not_empty"),
         ({"system": "Linux", "fstype": "btrfs", "listdir": lambda _p: []}, "not_subvolume"),
-        ({"system": "Linux", "fstype": "ext4", "client_address": None}, "no_address"),
     ],
 )  # fmt: skip
 def test_what_cannot_be_prepared_is_refused_with_a_reason(kwargs, code):
@@ -225,15 +214,15 @@ def test_an_unreadable_repository_is_never_assumed_empty():
 def test_a_plain_repository_it_cannot_read_is_re_prepared_not_refused():
     """The server-loss drill (2026-11-06): the rebuilt server came back at a
     new address, and the storage agent -- which made the repository
-    root:restate 0770 -- refused to move its export because it could not list
-    it.  A plain repository only has to exist; the export is rewritten."""
+    root:restate 0770 -- refused it because it could not list it.  A plain
+    repository only has to exist; it is re-protected."""
 
     def denied(path):
         raise PermissionError(path)
 
     again = _plan("Linux", "ext4", listdir=denied)
     assert again["kind"] == p.PLAIN and again["commands"] == []
-    assert again["export_file"][1].startswith(REPO + " ")
+    assert again["protect"] == PROTECT
 
 
 def test_a_missing_account_is_refused(monkeypatch):

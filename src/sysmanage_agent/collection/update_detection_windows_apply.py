@@ -10,7 +10,8 @@ This module handles applying updates on Windows systems:
 - winget updates
 - Chocolatey updates
 - Windows system updates
-- Windows version upgrades
+- Scoop updates and Windows version upgrades live in
+  update_detection_windows_extra
 """
 
 from __future__ import annotations
@@ -472,74 +473,6 @@ class WindowsUpdateApplierMixin:
                     }
                 )
 
-    def _apply_windows_upgrade_updates(self, packages: List[Dict], results: Dict):
-        """Apply Windows version upgrades using PowerShell."""
-        for package in packages:
-            package_name = package.get("package_name")
-            available_version = package.get("available_version")
-            logger.info("Applying Windows upgrade: %s", available_version)
-
-            try:
-                # PowerShell command to install Windows feature updates
-                powershell_cmd = f"""
-                Install-WindowsUpdate -Title "{available_version}" -AcceptAll -AutoReboot
-                """
-
-                upgrade_cmd = ["powershell", "-Command", powershell_cmd]
-                logger.info("Running Windows upgrade command")
-
-                result = subprocess.run(  # nosec B603, B607
-                    upgrade_cmd,
-                    capture_output=True,
-                    text=True,
-                    timeout=7200,  # 2 hours timeout for Windows upgrades
-                    check=False,
-                )
-
-                if result.returncode == 0:
-                    logger.info(
-                        "Successfully applied Windows upgrade: %s", available_version
-                    )
-                    results["updated_packages"].append(
-                        {
-                            "package_name": package_name,
-                            "old_version": package.get("current_version"),
-                            "new_version": available_version,
-                            "package_manager": "windows-upgrade",
-                        }
-                    )
-                    results["requires_reboot"] = True
-                else:
-                    error_msg = (
-                        result.stderr.strip()
-                        if result.stderr
-                        else _("Windows upgrade failed")
-                    )
-                    results["failed_packages"].append(
-                        {
-                            "package_name": package_name,
-                            "package_manager": "windows-upgrade",
-                            "error": error_msg,
-                        }
-                    )
-
-            except subprocess.TimeoutExpired:
-                results["failed_packages"].append(
-                    {
-                        "package_name": package_name,
-                        "package_manager": "windows-upgrade",
-                        "error": _("Windows upgrade timed out after 2 hours"),
-                    }
-                )
-            except Exception as error:
-                results["failed_packages"].append(
-                    {
-                        "package_name": package_name,
-                        "package_manager": "windows-upgrade",
-                        "error": str(error),
-                    }
-                )
-
     def _collect_windows_packages_to_update(
         self,
         package_names: List[str] = None,
@@ -672,6 +605,8 @@ class WindowsUpdateApplierMixin:
             self._apply_windows_system_updates(pkg_list, results)
         elif pkg_manager == "windows-upgrade":
             self._apply_windows_upgrade_updates(pkg_list, results)
+        elif pkg_manager == "scoop":
+            self._apply_scoop_updates(pkg_list, results)
         else:
             logger.warning(_("Unsupported package manager: %s"), pkg_manager)
             for package in pkg_list:

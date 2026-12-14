@@ -75,7 +75,12 @@ def test_live_query_matches_what_registration_would_advertise():
 
     live = _run(utils._handle_get_capabilities())
     assert live["success"] is True
-    assert live["result"] == build_capability_report(handlers)
+    expected = build_capability_report(handlers)
+    # 28.16: the live answer also says how the agent reaches root.
+    assert live["result"].pop("privilege")["mode"] in ("root", "sudo", "none")
+    # 28.16: and which release upgrade this host runs.
+    assert "method" in live["result"].pop("release_upgrade")
+    assert live["result"] == expected
 
 
 def test_reports_a_reduced_build_honestly():

@@ -36,7 +36,8 @@ async def test_an_unwritable_backup_goes_through_sudo_install(tmp_path):
     assert error is None
     assert backup == str(original) + ".sysmanage.bak"
     argv = sudo.await_args.args[0]
-    assert argv[:4] == ["sudo", "-n", "install", "-p"]
+    # The bare argv: _run_sudo adds sudo -n itself, and only when not root.
+    assert argv[:2] == ["install", "-p"]
     # The original's mode, kept.  Read back rather than assumed: Windows'
     # chmod only toggles read-only, so the file there is 666, not 640.
     expected_mode = f"{os.stat(original).st_mode & 0o7777:o}"

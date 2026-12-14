@@ -7,11 +7,19 @@
 # is set in /etc/rc.conf -- see installer/netbsd/sysmanage_agent.rc.
 #
 # That account is deliberately NOT the bare "sysmanage" account: these grants
-# are root-equivalent in practice (install(1), chmod(1), chown(8), sed(1) with
+# are root-equivalent in practice (package managers and others with
 # unrestricted arguments), and "sysmanage" is what a SysManage SERVER install
 # uses for its network-facing web application.  Sharing one account would let a
 # web compromise inherit every grant below.
 # When the operator runs the agent as root no sudo is needed.
+
+# A release upgrade (os_release_upgrade, ROADMAP 28.16) runs with PAGER=cat
+# so no step waits on a pager with nobody at the terminal; sudo keeps only
+# this one (not SETENV, which would let the caller set any variable).  Never
+# EDITOR or VISUAL (server ROADMAP 28.24): a granted tool that opens the
+# editor as root (a merge, a conflict to resolve) would run whatever program
+# this account named.
+Defaults:sysmanage-agent env_keep += "PAGER"
 
 # Package Management (pkgin / pkg_add).
 #
@@ -25,12 +33,17 @@
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/pkgin *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg_add *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg_delete *
+# Release upgrade (os_release_upgrade): pkgsrc sysupgrade auto <sets URL>.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sysupgrade *
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
-# rsync is the snapshot + restore workhorse -- without it, ``snapshot``
-# plans fail at the live-tree -> .snapshots/<id>/ copy with the
-# "user not allowed to run" error.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/rsync
+# NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
+# any arguments each was a way to become root (systemd-run runs anything,
+# rsync -e / --rsync-path run a program, curl -o and mv overwrite any file).
+# The server's plans that run them as root (mirror syncs and snapshots,
+# content views, air-gap ingest and collection, downloads) hand each such
+# step to the root helper, which runs it only as the server's signed plan
+# holds it (installer/common/agent-helper-plan, op plan_step).
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
@@ -42,26 +55,37 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/xorriso
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sha256sum
 # Optical-disc burn (build_iso_plan with a burn_device): ``sudo
 # growisofs`` writes the ISO, ``sudo eject`` (pkgsrc sysutils/eject)
-# ejects it.  CVE/compliance snapshot fetch uses ``sudo curl``.
+# ejects it. 
 # Repository ingestion loop-mounts media read-only.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/growisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/eject
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/curl
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/umount
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/createrepo_c
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/trickle
+# No trickle (2026-12-14): it runs whatever command it is handed, so
+# ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
+# trickle as the agent, around the command it caps.
 
-# Helper utilities the mirroring/snapshot/import plans run via sudo.
+# mkdir creates the per-mirror tree before apt-mirror lays it out.
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/find
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/chmod
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/chown
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sed
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/rm
-
-# Generic file deployment via ``sudo install``.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/install
+# NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
+# snap install rule (server ROADMAP 28.24): with any arguments each was a way
+# to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
+# of a program root runs, useradd -o -u 0, snap install --dangerous).  The
+# server's plans run them as steps of their own, which the root helper runs
+# only as the signed plan holds them (agent-helper-plan, plan_step), and
+# writes a plan's files from the signed content (plan_file).  The agent's own
+# uses are narrow helper ops that build their argv from checked fields:
+# agent-helper-ops (a store snap or acknowledged .snap file, an account from
+# the server's signed create_host_user, repository files the signed command
+# names, the APT codename, NetBSD rc.d, fips=1, ufw / LXD forwarding, its swap
+# line) and agent-helper-backup (restate's files, backup keys, the proxy key
+# and drop-in, a storage repository's peek, sweep, owner and protection).
+# NO rm rule (server ROADMAP 28.24): a bare ``rm`` let this account delete
+# any file as root.  What the agent removes as root -- the files it installs
+# (by directory and name pattern), a repository list file or a plan's rm that
+# the server's signed command names, its swap -- goes through the root
+# helper (sysmanage-agent-helper request, installer/common/agent-helper-files).
 
 # Service Management (rc.d).
 sysmanage-agent ALL=(ALL) NOPASSWD: /etc/rc.d/* start
@@ -88,8 +112,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/poweroff
 # the flow end-to-end against a live agent on 2026-08-25.
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
-#            cannot write, execute or modify anything.  ``find`` is already
-#            granted and discloses strictly more.
+#            cannot write, execute or modify anything.
 #   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
 #            atomic flip that repoints an environment at a version.
 #   nginx -- validating the generated serving config before reload.
@@ -97,7 +120,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/poweroff
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
 # enforce; the apt index generation was rewritten to run unprivileged and be
-# placed with ``install`` instead.
+# placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/ln
@@ -140,7 +163,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-malware-scan clamd, 
 # restate itself, detached through backup/detach.py (which runs as the agent;
 # only restate is elevated): exactly
 # ``restate run /etc/restate/jobs.d/<policy uuid>.<action>.conf``.  NetBSD is
-# a backed-up host only (its NFS client has no v4), so only the host jobs.  A
+# a backed-up host only (through restate-proxy), so only the host jobs.  A
 # regular expression, not a wildcard: ``*`` would also match extra options
 # such as ``--result PATH`` -- a root-owned write anywhere.  restate refuses a
 # job file that is not root's and in a directory only root can change.  Needs
@@ -155,3 +178,45 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/restate ^run /etc/restate/jobs
 # An encrypted repository's key is read from a root-owned RAM file system the
 # agent makes for it (backup/key_files.py): exactly this tmpfs, nowhere else.
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount_tmpfs -m 0755 -s 8M tmpfs /var/run/sysmanage-agent/backup-keys
+# Encrypted restores and verifies: each key is piped into that tmpfs with tee
+# (stdin, never argv) -- only there, only <run uuid>-<n>.key.  Without it every
+# encrypted read on NetBSD failed (ROADMAP 28.16).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee ^/var/run/sysmanage-agent/backup-keys/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[0-9]{1,2}\.key$
+
+# ROADMAP 28.16: the handlers that had no rule.  core/sudo_allowlist.py lists
+# every path this file grants and tests/test_sudoers_allowlist.py holds the two
+# together, so a new privileged call needs a line there and a rule here.
+# change_hostname: the runtime name and /etc/myname.
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/myname
+# Host user and group accounts.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/userdel *, /usr/sbin/groupadd *, /usr/sbin/groupdel *
+# kill_process for a process that is not the agent's own.
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill -s TERM *, /bin/kill -s KILL *
+# resync_clock (ntpd itself restarts through /etc/rc.d/ntpd, granted above).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *, /usr/sbin/sntp -sS *
+# Storage inventory: one disk's partitions, read only -- exactly
+# ``disklabel <disk>`` (no flag, so it cannot write a label).
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/disklabel ^[a-z]{1,8}[0-9]{1,3}$
+# Hardware health (C16): RAID volumes (bioctl <controller> show) and
+# RAIDframe sets (raidctl -s raidN), read-only
+# (collection/hardware_health_bsd_raid.py).
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/bioctl ^[a-z]+[0-9]{1,3} show$
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/raidctl ^-s raid[0-9]{1,3}$
+# Machine identity (C4): the DMI UUID and serials are root-only on NetBSD;
+# exactly these three reads (collection/hardware_identity.py).
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/sysctl -n machdep.dmi.system-uuid, /sbin/sysctl -n machdep.dmi.system-serial, /sbin/sysctl -n machdep.dmi.board-serial
+# listening_ports facts (C21): every inet listener with its process,
+# unprivileged psutil sees only the agent's own (collection/fact_bsd_sockets.py).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sockstat -l
+# Package manager health (C20): pkg_admin check verifies every installed
+# file against the package database; a read, exactly this argv.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg_admin check, /usr/pkg/sbin/pkg_admin check
+# Child hosts (G-26): the Xen guests of a dom0, read only.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/xl list
+
+# The narrow root helper (installer/common/agent-helper): configuration
+# profiles, a named user's OpenPGP keyring, quarantine of another user's file.
+# One fixed word; the request comes on standard input and the helper checks
+# it against its own root-owned rules file before acting.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-agent-helper request

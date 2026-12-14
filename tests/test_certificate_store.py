@@ -28,7 +28,7 @@ from tests.mtls_support import Pki, key_pem, pem
 
 
 def _self_signed(not_before, not_after):
-    key = ec.generate_private_key(ec.SECP256R1())
+    key = ec.generate_private_key(ec.SECP384R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test-cert")])
     cert = (
         x509.CertificateBuilder()

@@ -4,8 +4,8 @@
 
 """Re-send a storage host's audit outside any job (ROADMAP 24.1 / 24.5).
 
-The server's picture of a storage host's set-up -- NFSv4, the exports, the
-append-only layout -- only refreshed when it sent the backup configuration or
+The server's picture of a storage host's set-up -- the repository, the
+append-only layout, restate-proxy -- only refreshed when it sent the backup configuration or
 a storage-side job ended.  A check fixed since (a new agent, or a repair made
 by hand on the NAS) kept showing the old finding for as long as neither
 happened: production, 2026-10-27, an "NFSv4 is not served" error two days

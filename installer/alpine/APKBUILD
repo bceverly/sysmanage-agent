@@ -70,6 +70,15 @@ package() {
 	# The read-only malware scan helper: root's alone, outside the agent's tree
 	install -D -m 755 installer/common/malware-scan "$pkgdir"/usr/sbin/sysmanage-malware-scan
 	install -D -m 755 installer/common/drill-firewall "$pkgdir"/usr/sbin/sysmanage-drill-firewall
+	# The narrow root helper and its root-owned rules
+	install -D -m 755 installer/common/agent-helper "$pkgdir"/usr/sbin/sysmanage-agent-helper
+	install -D -m 644 installer/common/agent-helper-crypto "$pkgdir"/usr/sbin/sysmanage-agent-helper-crypto
+	install -D -m 644 installer/common/agent-helper-repos "$pkgdir"/usr/sbin/sysmanage-agent-helper-repos
+	install -D -m 644 installer/common/agent-helper-files "$pkgdir"/usr/sbin/sysmanage-agent-helper-files
+	install -D -m 644 installer/common/agent-helper-plan "$pkgdir"/usr/sbin/sysmanage-agent-helper-plan
+	install -D -m 644 installer/common/agent-helper-ops "$pkgdir"/usr/sbin/sysmanage-agent-helper-ops
+	install -D -m 644 installer/common/agent-helper-backup "$pkgdir"/usr/sbin/sysmanage-agent-helper-backup
+	install -D -m 644 installer/common/agent-helper.json "$pkgdir"/etc/sysmanage-agent-helper.json
 
 	# Install source directories
 	cp -R src "$pkgdir"/usr/libexec/sysmanage-agent/

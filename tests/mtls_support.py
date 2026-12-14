@@ -51,7 +51,7 @@ class Pki:
     """A CA plus helpers to issue certificates from it."""
 
     def __init__(self, name: str = "Test SysManage CA"):
-        self.key = ec.generate_private_key(ec.SECP256R1())
+        self.key = ec.generate_private_key(ec.SECP384R1())
         subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
         self.cert = (
             x509.CertificateBuilder()
@@ -96,7 +96,7 @@ class Pki:
         not_after: Optional[datetime] = None,
     ):
         """``(cert, key)`` issued by this CA."""
-        key = key or ec.generate_private_key(ec.SECP256R1())
+        key = key or ec.generate_private_key(ec.SECP384R1())
         builder = (
             x509.CertificateBuilder()
             .subject_name(
@@ -156,7 +156,7 @@ def identity_document(
 ) -> Dict[str, str]:
     """A server-identity response as the server would send it."""
     if identity_cert is None:
-        identity_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        identity_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
         identity_cert, identity_key = ca.issue("sysmanage-server", key=identity_key)
     issued = NOW - timedelta(minutes=1)
     statement = json.dumps(

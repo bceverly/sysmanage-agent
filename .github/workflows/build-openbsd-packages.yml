@@ -16,24 +16,37 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+# Builds and uploads workflow artifacts only; it publishes nothing to the
+# repository, so it needs no write access (was contents: write).
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-openbsd:
-    name: Build OpenBSD ${{ matrix.openbsd-version }} Package
+    name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # arm64 / riscv64 (ROADMAP 28.25) run under QEMU emulation: far slower.
+    timeout-minutes: ${{ matrix.arch == 'amd64' && 60 || 355 }}
 
     strategy:
       fail-fast: false
       matrix:
         # OpenBSD supports only the latest two releases; 7.8 is EOL since 8.0 (2026-10).
         openbsd-version: ['7.9', '8.0']
+        # arch: OpenBSD's name (the package file's suffix); vmarch: vmactions'.
+        # powerpc64 has no VM image: run installer/bsd-lab/openbsd-package.sh
+        # on lab hardware.
+        arch: [amd64, arm64, riscv64]
+        include:
+          - {arch: amd64, vmarch: ''}
+          - {arch: arm64, vmarch: aarch64}
+          - {arch: riscv64, vmarch: riscv64}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - name: Generate OpenBSD PLIST
         # The port's PLIST is the package's file list: a stale one silently
@@ -41,130 +54,37 @@ jobs:
         # no backup/ at all, 2026-11-30).  Always build from a fresh one.
         run: python3 installer/openbsd/generate-plist.py
 
-      - name: Build on OpenBSD ${{ matrix.openbsd-version }}
+      - name: Build on OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }}
         uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         env:
           # The user-controllable workflow input goes through an env var and is
           # forwarded into the VM via `envs:` below -- NEVER interpolated into the
           # run: script (that is a shell-injection sink; semgrep
-          # run-shell-injection).  matrix.openbsd-version is a fixed allow-list
-          # value (7.9/8.0) and is safe to interpolate directly.
+          # run-shell-injection).
           RELEASE_VERSION: ${{ github.event.inputs.version }}
+          OPENBSD_VERSION: ${{ matrix.openbsd-version }}
         with:
           release: ${{ matrix.openbsd-version }}
+          arch: ${{ matrix.vmarch }}
           usesh: true
           sync: rsync
-          envs: 'RELEASE_VERSION'
+          envs: 'RELEASE_VERSION OPENBSD_VERSION'
+          # The release job's recipe (REVISION = 0; -openbsdNN.tgz on amd64,
+          # -openbsdNN-ARCH.tgz elsewhere).
           run: |
-            set -x
-
-            OPENBSD_VERSION="${{ matrix.openbsd-version }}"
-            OPENBSD_VERSION_NODOT=$(echo "$OPENBSD_VERSION" | tr -d '.')
-            VERSION="${RELEASE_VERSION#v}"  # bare version; the git tag is v${VERSION}
-
-            echo "=== Building sysmanage-agent ${VERSION} on OpenBSD ${OPENBSD_VERSION} ==="
-
-            # Step 1: Fetch ports tree
-            echo "=== Step 1: Fetching ports tree ==="
-            cd /usr
-
-            # -4 is LOAD-BEARING.  ftp.openbsd.org publishes both A
-            # (199.185.178.81) and AAAA (2620:3d:c000:178::81).  QEMU's
-            # user-mode network does not route IPv6, so ftp(1) resolving the
-            # AAAA first gets EHOSTUNREACH and prints exactly:
-            #     ftp: connect: No route to host
-            # which reads like the mirror is down rather than like the VM has no
-            # v6 route.  Forcing IPv4 skips the address that can never work.
-            # Broke the 7.8 and 7.9 release jobs on 2026-08-25.
-            # Mirrors in order: cdn.openbsd.org (the project's Fastly mirror)
-            # first, ftp.openbsd.org as the fallback.  ftp.openbsd.org refused
-            # every connection on 2026-12-03 and failed both OpenBSD release jobs
-            # ("ftp: connect: Connection refused"); cdn.openbsd.org served both.
-            rm -f /tmp/ports.tar.gz
-            for PORTS_HOST in cdn.openbsd.org ftp.openbsd.org; do
-              PORTS_URL="https://$PORTS_HOST/pub/OpenBSD/${OPENBSD_VERSION}/ports.tar.gz"
-              echo "Downloading ports from: $PORTS_URL"
-              ftp -4 -o /tmp/ports.tar.gz "$PORTS_URL" && break
-              rm -f /tmp/ports.tar.gz
-            done
-            if [ ! -s /tmp/ports.tar.gz ]; then
-              echo "ERROR: Failed to download ports.tar.gz from every mirror"
-              exit 1
-            fi
-
-            echo "Ports tarball downloaded:"
-            ls -la /tmp/ports.tar.gz
-
-            echo "Extracting full ports tree..."
-            if ! tar xzf /tmp/ports.tar.gz -C /usr; then
-              echo "ERROR: Failed to extract ports tarball"
-              exit 1
-            fi
-            rm /tmp/ports.tar.gz
-
-            echo "Ports extracted:"
-            ls /usr/ports/
-
-            # Step 2: Setup port directory
-            echo "=== Step 2: Setting up port directory ==="
-            mkdir -p /usr/ports/mystuff/sysutils/sysmanage-agent/files
-            mkdir -p /usr/ports/mystuff/sysutils/sysmanage-agent/pkg
-
-            # Copy port files
-            cp $GITHUB_WORKSPACE/installer/openbsd/Makefile /usr/ports/mystuff/sysutils/sysmanage-agent/
-            cp $GITHUB_WORKSPACE/installer/openbsd/distinfo /usr/ports/mystuff/sysutils/sysmanage-agent/
-            cp -r $GITHUB_WORKSPACE/installer/openbsd/files/* /usr/ports/mystuff/sysutils/sysmanage-agent/files/ 2>/dev/null || true
-            cp -r $GITHUB_WORKSPACE/installer/openbsd/pkg/* /usr/ports/mystuff/sysutils/sysmanage-agent/pkg/ 2>/dev/null || true
-
-            # Update version in Makefile
-            cd /usr/ports/mystuff/sysutils/sysmanage-agent
-            sed -i "s/^GH_TAGNAME.*=.*/GH_TAGNAME = v${VERSION}/" Makefile
-            sed -i "s/^REVISION.*=.*/REVISION = 0/" Makefile
-
-
-            echo "=== Makefile contents ==="
-            cat Makefile
-            echo "========================="
-
-            # Step 3: Generate checksums
-            echo "=== Step 3: Generating checksums ==="
-            make makesum 2>&1 || echo "makesum had warnings"
-            echo "distinfo contents:"
-            cat distinfo
-
-            # Step 4: Build the package
-            echo "=== Step 4: Building package ==="
-            if ! make package 2>&1; then
-              echo "ERROR: Package build failed"
-              exit 1
-            fi
-
-            # Step 5: Find and copy the package
-            echo "=== Step 5: Finding built package ==="
-            # Ask the ports framework where it wrote the package: an
-            # /etc/mk.conf PACKAGE_REPOSITORY (the ports FAQ layout puts it in
-            # /usr/packages) moves it out of /usr/ports/packages.
-            PKG_FILE=$(make show=PKGFILE)
-            echo "Package: $PKG_FILE"
-            if [ -f "$PKG_FILE" ]; then
-              cp "$PKG_FILE" "$GITHUB_WORKSPACE/sysmanage-agent-${VERSION}-openbsd${OPENBSD_VERSION_NODOT}.tgz"
-              echo "SUCCESS: Package copied to workspace"
-              ls -la $GITHUB_WORKSPACE/*.tgz
-            else
-              echo "ERROR: Package file not found!"
-              find /usr/ports/packages /usr/packages -type f 2>/dev/null || echo "No packages under /usr/ports/packages or /usr/packages"
-              exit 1
-            fi
+            set -ex
+            cd "$GITHUB_WORKSPACE"
+            sh installer/bsd-lab/openbsd-package.sh "$RELEASE_VERSION" "$OPENBSD_VERSION" .
 
       - name: List built package
         run: |
           echo "=== Built packages in workspace ==="
-          ls -la *.tgz 2>/dev/null || echo "No packages found"
+          ls -la ./*.tgz 2>/dev/null || echo "No packages found"
 
-      - name: Upload OpenBSD ${{ matrix.openbsd-version }} package
+      - name: Upload OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} package
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sysmanage-agent-openbsd-${{ matrix.openbsd-version }}
+          name: sysmanage-agent-openbsd-${{ matrix.openbsd-version }}-${{ matrix.arch }}
           path: "*.tgz"
           if-no-files-found: error
 

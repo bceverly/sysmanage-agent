@@ -21,11 +21,11 @@ wrong in the direction that makes a fleet look neglected.
 """
 
 import logging
-import os
 import re
 import subprocess
 
 from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import elevate
 
 logger = logging.getLogger(__name__)
 
@@ -61,31 +61,14 @@ class PkginUpdateMixin:
         return updates
 
     def _pkgin_privileged(self, args):
-        """``pkgin`` plus ``args``, escalated when this process is not root.
-
-        Derived from ``_collect_pkgin_update_command`` so the escalation
-        decision (root / doas / sudo) lives in ONE place; that method returns
-        ``[...prefix, "pkgin", "update"]``, so dropping the final two elements
-        leaves exactly the prefix.
-        """
-        prefix = self._collect_pkgin_update_command()[:-2]
-        return prefix + ["pkgin"] + list(args)
+        """``pkgin`` plus ``args`` as it must be run to have root: the
+        privileged runner adds ``sudo -n`` (``doas -n`` on OpenBSD) only when
+        this process is not root."""
+        return elevate(["pkgin", *args], "NetBSD")
 
     def _collect_pkgin_update_command(self):
-        """Determine the correct pkgin update command based on privilege level.
-
-        Returns:
-            list: The command to run for pkgin update.
-        """
-        is_root = os.geteuid() == 0
-
-        if is_root:
-            return ["pkgin", "update"]
-        if self._command_exists("doas"):
-            return ["doas", "pkgin", "update"]
-        if self._command_exists("sudo"):
-            return ["sudo", "-n", "pkgin", "update"]
-        return ["pkgin", "update"]
+        """The pkgin catalog refresh, escalated as needed."""
+        return self._pkgin_privileged(["update"])
 
     def _process_pkgin_update_repo(self):
         """Run pkgin update to refresh the package repository.

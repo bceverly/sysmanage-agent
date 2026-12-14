@@ -4,32 +4,22 @@
 
 """Can this host reach its backup storage? (ROADMAP Phase 24)
 
-A backed-up host mounts its repository from the storage host over NFSv4,
-which is one TCP port: 2049.  The server sends the address it would have
-this host mount from -- the storage host's, nothing else -- and the agent
-tries to open a TCP connection to that port, briefly, and closes it.  No
-NFS is spoken and nothing is mounted.  A host with no network path there
-(production, 2026-10-30: the server's own cloud droplet and the home NAS)
-is then not offered backups, rather than failing every night.
+A backed-up host reaches its repository through restate-proxy on the
+storage host (25.5; the only way since 28.10), over HTTPS.  The server sends
+the storage host's address, the proxy's port and how its certificate is
+trusted (``proxy``: ``port``, and optionally ``ca`` and ``pin_sha256``) --
+nothing else -- and the agent opens a TCP connection to that port, briefly,
+and closes it.  A second one completes a TLS handshake as restate's curl
+will: the certificate checked against the site CA if one was sent, else the
+system's, for the proxy's name, and its key against the pin.  ``tls`` says
+how that went, so a host that reaches the port but would refuse the
+certificate is told before its first backup fails, and a host with no
+network path there (production, 2026-10-30: the server's own cloud droplet
+and the home NAS) is not offered backups rather than failing every night.
+NAT does not matter: the proxy knows a host by its token, not its address.
 
-Behind NAT (25.8): a host on a private network behind another reaches port
-2049 fine, but the storage host sees its traffic come from the gateway and
-refuses the mount (its export names the host's own address).  So the answer
-also carries this end of the connection (``local_address``/``local_port``),
-and when the server asks (``hold_seconds``) the connection is kept open that
-long, while the storage host's agent lists who it sees on port 2049
-(backup/nfs_peers.py): the server finds this connection there by its source
-port and compares the address the storage host sees.
-
-Through restate-proxy (25.5) the server sends the proxy's port and how its
-certificate is trusted instead (``proxy``: ``port``, and optionally ``ca``
-and ``pin_sha256``).  The connection is then to that port, and a second one
-completes a TLS handshake as restate's curl will: the certificate checked
-against the site CA if one was sent, else the system's, for the proxy's
-name, and its key against the pin.  ``tls`` says how that went, so a host
-that reaches the port but would refuse the certificate is told before its
-first backup fails.  NAT does not matter there: the proxy knows a host by its
-token, not its address.
+A request without the proxy part (an older server's, for a target on NFS)
+is answered ``no_proxy``: there is no other port to try.
 """
 
 import asyncio
@@ -42,13 +32,7 @@ from typing import Any, Callable, Dict, Optional
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
-NFS_PORT = 2049
 CONNECT_SECONDS = 5.0
-# How long the connection may be held open for the storage side to look.
-MAX_HOLD_SECONDS = 120
-# Held connections, kept referenced until they close (a bare task can be
-# collected mid-run).
-_HELD: set = set()
 # A host name as DNS allows it: letters, digits and hyphens per label.
 _HOST_NAME = re.compile(
     r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
@@ -75,7 +59,7 @@ def unavailable_reason(
     del system  # every platform can
 
 
-async def _open(connect: Callable, address: str, port: int = NFS_PORT, **tls):
+async def _open(connect: Callable, address: str, port: int, **tls):
     """``connect`` to the port, given CONNECT_SECONDS at most -- inside a
     timeout context where Python has one (3.11+), ``wait_for`` on 3.9/3.10."""
     if hasattr(asyncio, "timeout"):
@@ -85,7 +69,7 @@ async def _open(connect: Callable, address: str, port: int = NFS_PORT, **tls):
 
 
 def _proxy(parameters: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """The proxy part of the request, checked, or None (an NFS target)."""
+    """The proxy part of the request, checked, or None (none, or not valid)."""
     proxy = (parameters or {}).get("proxy")
     if not isinstance(proxy, dict):
         return None
@@ -150,7 +134,7 @@ async def _tls(
         found = spki_sha256(der) if der else None
     except (AttributeError, ValueError):
         found = None
-    await _close(writer, 0)
+    await _close(writer)
     if proxy["pin_sha256"] and found != proxy["pin_sha256"]:
         return {"ok": False, "error": "pin_mismatch", "spki_sha256": found}
     return {"ok": True, "error": None, "spki_sha256": found}
@@ -160,15 +144,17 @@ async def check(
     parameters: Dict[str, Any],
     connect: Callable = asyncio.open_connection,
 ) -> Dict[str, Any]:
-    """``{"success", "reachable", "address", "port", "error"}`` for the
-    address the server sent: port 2049, or the proxy's port and then
-    ``tls`` as well."""
+    """``{"success", "reachable", "address", "port", "error", "tls"}`` for
+    the address and proxy port the server sent."""
     address = (parameters or {}).get("address")
     proxy = _proxy(parameters)
-    port = proxy["port"] if proxy else NFS_PORT
+    port = proxy["port"] if proxy else None
     if not valid_address(address):
         return {"success": False, "reachable": None, "address": None,
                 "port": port, "error": "invalid_address"}  # fmt: skip
+    if proxy is None:
+        return {"success": False, "reachable": None, "address": address,
+                "port": None, "error": "no_proxy"}  # fmt: skip
     try:
         _reader, writer = await _open(connect, address, port)
     except asyncio.TimeoutError:
@@ -176,44 +162,12 @@ async def check(
     except OSError as error:
         return _answer(address, False, (error.strerror or str(error))[:200], port)
     answer = _answer(address, True, None, port)
-    if proxy:
-        await _close(writer, 0)
-        answer["tls"] = await _tls(connect, address, proxy)
-        return answer
-    local = _local_end(writer)
-    if local is not None:
-        answer["local_address"], answer["local_port"] = local
-    hold = _hold_seconds(parameters)
-    if hold:
-        task = asyncio.ensure_future(_close(writer, hold))
-        _HELD.add(task)
-        task.add_done_callback(_HELD.discard)
-    else:
-        await _close(writer, 0)
+    await _close(writer)
+    answer["tls"] = await _tls(connect, address, proxy)
     return answer
 
 
-def _hold_seconds(parameters: Dict[str, Any]) -> int:
-    value = (parameters or {}).get("hold_seconds")
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        return 0
-    return min(value, MAX_HOLD_SECONDS)
-
-
-def _local_end(writer) -> Optional[tuple]:
-    """``(address, port)`` of this end of the connection, or None."""
-    try:
-        name = writer.get_extra_info("sockname")
-    except AttributeError:
-        return None
-    if isinstance(name, tuple) and len(name) >= 2 and isinstance(name[1], int):
-        return str(name[0]), name[1]
-    return None
-
-
-async def _close(writer, after: float) -> None:
-    if after:
-        await asyncio.sleep(after)
+async def _close(writer) -> None:
     writer.close()
     try:
         await writer.wait_closed()
@@ -222,7 +176,7 @@ async def _close(writer, after: float) -> None:
 
 
 def _answer(
-    address: str, reachable: bool, error: Optional[str], port: int = NFS_PORT
+    address: str, reachable: bool, error: Optional[str], port: int
 ) -> Dict[str, Any]:
     return {"success": True, "reachable": reachable, "address": address,
             "port": port, "error": error}  # fmt: skip

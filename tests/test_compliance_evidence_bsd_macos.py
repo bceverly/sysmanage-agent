@@ -65,6 +65,7 @@ def test_sshd_t_goes_through_doas_where_there_is_no_sudo():
 
     with patch.object(bsd.os, "geteuid", return_value=1000, create=True), \
             patch.object(bsd.shutil, "which", side_effect=which), \
+            patch("platform.system", return_value="OpenBSD"), \
             patch.object(bsd, "_tool", return_value="/usr/sbin/sshd"), \
             patch.object(bsd.subprocess, "run", side_effect=fake_run):  # fmt: skip
         found, status = bsd.ssh_config()

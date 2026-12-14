@@ -79,6 +79,7 @@ from src.sysmanage_agent.operations.query_pack_operations import (
 from src.sysmanage_agent.operations.script_operations import ScriptOperations
 from src.sysmanage_agent.operations.system_operations import SystemOperations
 from src.sysmanage_agent.operations.update_manager import UpdateManager
+from src.sysmanage_agent.operations import release_upgrade_resume
 from src.sysmanage_agent.registration.discovery import discovery_client
 from src.sysmanage_agent.registration.registration import ClientRegistration
 from src.sysmanage_agent.registration.registration_manager import RegistrationManager
@@ -245,9 +246,8 @@ class SysManageAgent(
         )
 
         # Apply UTC timestamp formatter to all handlers
-        utc_formatter = UTCTimestampFormatter(
-            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-        )
+        # The formatter prefixes the UTC time itself (no local %(asctime)s).
+        utc_formatter = UTCTimestampFormatter("%(name)s - %(levelname)s - %(message)s")
         for handler in logging.getLogger().handlers:
             handler.setFormatter(utc_formatter)
 
@@ -309,9 +309,7 @@ class SysManageAgent(
         # double-log or leak the open file handle (a ResourceWarning otherwise).
         root_logger = logging.getLogger()
         self._reset_root_handlers(root_logger)
-        formatter = UTCTimestampFormatter(
-            "[%(asctime)s UTC] %(levelname)s: %(message)s"
-        )
+        formatter = UTCTimestampFormatter("%(levelname)s: %(message)s")
 
         # File logging: rotate daily, gzip old logs, keep 14 days.  Fall back to
         # console-only if the path isn't writable (e.g. left root-owned).
@@ -895,6 +893,7 @@ class SysManageAgent(
         system_info = self.registration.get_system_info()
         self._log_startup_banner(system_info)
         await self._start_background_services()
+        await release_upgrade_resume.resume_async(self.logger)
 
         self.logger.info("Registering with SysManage server...")
         if not await self.registration.register_with_retry(forever=True):

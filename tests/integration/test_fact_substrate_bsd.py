@@ -157,6 +157,7 @@ def test_substrate_imports_without_third_party_packages():
         "src.sysmanage_agent.collection.fact_providers",
         "src.sysmanage_agent.collection.fact_file_state",
     ):
+        # nosemgrep: non-literal-import -- imports from a fixed tuple of this package's own module names
         module = importlib.import_module(name)
         source = inspect.getsource(module)
         for line in source.splitlines():

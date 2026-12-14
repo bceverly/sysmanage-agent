@@ -29,6 +29,9 @@ import pytest
 from src.sysmanage_agent.collection.update_detection_linux import LinuxUpdateDetector
 from src.sysmanage_agent.collection.update_detection_bsd import BSDUpdateDetector
 
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
+
 
 @pytest.fixture
 def linux_detector():
@@ -541,8 +544,10 @@ class TestOpenBsdUpgradeApplication:
 class TestFreeBsdUpgradeApplication:
     """Tests for FreeBSD version upgrade application."""
 
-    def test_apply_freebsd_upgrade_success(self, bsd_detector):
-        """Test successful FreeBSD upgrade application."""
+    def test_apply_freebsd_upgrade_success(self, bsd_detector, tmp_path, monkeypatch):
+        """Test successful FreeBSD upgrade application (one shell command,
+        the release-upgrade marker written to the state directory)."""
+        monkeypatch.setenv("SYSMANAGE_BACKUP_STATE_DIR", str(tmp_path))
         packages = [
             {
                 "package_name": "freebsd-release",
@@ -715,7 +720,7 @@ class TestPackageInstallation:
             result = linux_detector._install_with_snap("code")
 
         assert result["success"] is True
-        assert calls[1] == ["sudo", "snap", "install", "--classic", "code"]
+        assert calls[1] == ["sudo", "-n", "snap", "install", "--classic", "code"]
 
     def test_install_with_snap_classic_fallback_fails(self, linux_detector):
         """Both attempts fail -> failure surfaced."""

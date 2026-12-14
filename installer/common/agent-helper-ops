@@ -1,0 +1,858 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper-ops -- narrow host changes the agent makes as root,
+for the agent's root helper (installer/common/agent-helper), which reads this
+file through a root-owned path and runs it in a namespace of its own:
+``Refused`` and ``HELPER`` (the helper's own globals) come from it.  Not
+executable, never imported from the agent's tree.
+
+Before this (server ROADMAP 28.24), every package's sudoers file let the
+agent's account run ``sed``, ``install``, ``chmod``, ``useradd`` (FreeBSD
+``pw useradd *``) and ``snap install *`` as root: each of them alone is
+root (``sed -i`` / ``install`` over /etc/sudoers, ``useradd -o -u 0``, a
+dangerous local snap).  Each user of those commands is one op here, which
+builds its own argv or edits the file itself from checked fields:
+
+    {"op": "snap_install", "name": "hello", "channel": "latest/stable",
+                           "classic": false}
+    {"op": "snap_install", "path": "/abs/file.snap", "classic": false}
+    {"op": "user_add", <signed create_host_user>}
+    {"op": "sources_codename", "from": "bookworm", "to": "trixie"}
+    {"op": "rc_script_install", "service": "clamd"}
+    {"op": "rc_conf_set", "service": "clamd", "enabled": true}
+    {"op": "grub_fips", "enable": true}
+    {"op": "ufw_forward_accept", "step": "forward_policy" | "sysctl_persist"}
+    {"op": "ufw_forward_accept", "step": "nat_masquerade", "subnet": "10.1.2.0/24"}
+    {"op": "repo_file_write", "path": "/etc/pacman.conf", "content": "...",
+                              <signed repository command>}
+    {"op": "swap_fstab", "action": "add" | "remove", "kind": "file" | "btrfs",
+                         "mount": "/var"}
+    {"op": "swap_fstab", "action": "add" | "remove", "kind": "zvol", "pool": "rpool"}
+    {"op": "swap_file_mode", "mount": "/var"}
+
+``<signed>`` is ``envelope`` (the server's signed command message, checked as
+the playbook op checks one) and ``announcement`` (its command keys).
+
+WHAT EACH MAY DO
+----------------
+* snap_install: ``snap install [--classic] [--channel=C] -- NAME|PATH``; a
+  store name or a regular ``.snap`` file (never a symlink).  Never
+  --dangerous, --devmode or --jailmode: a local file installs only when its
+  assertions were acknowledged.  Runs in the agent's mount namespace (the
+  file is the agent's download).
+* user_add (signed create_host_user, once per command): useradd (FreeBSD:
+  ``pw useradd``) built from the SIGNED parameters only -- never uid 0, never
+  a primary group with gid 0, never -o, a shell listed in /etc/shells (or a
+  nologin shell), a home directory under one of ``home_roots``.
+* sources_codename: ``\\bOLD\\b`` -> NEW in /etc/apt/sources.list and
+  /etc/apt/sources.list.d/*.list|*.sources only; OLD must be the running
+  release's codename (/etc/os-release).
+* rc_script_install (NetBSD): /usr/pkg/share/examples/rc.d/<svc> (root-owned,
+  through a root-owned chain) copied to /etc/rc.d/<svc>, mode 0700.
+* rc_conf_set (NetBSD): ``<svc>=YES|NO`` in /etc/rc.conf, any earlier
+  assignment of it dropped.
+* grub_fips: ``fips=1`` (and ``boot=UUID=<separate /boot>``, found here with
+  findmnt) added to or removed from GRUB_CMDLINE_LINUX_DEFAULT in
+  /etc/default/grub.
+* ufw_forward_accept: DEFAULT_FORWARD_POLICY="ACCEPT" in /etc/default/ufw;
+  ``net.ipv4.ip_forward=1`` in /etc/sysctl.d/99-sysmanage-lxd.conf; the LXD
+  NAT block for one IPv4 subnet in front of /etc/ufw/before.rules.
+* repo_file_write (signed add / delete / enable / disable of third-party
+  repositories, once per repository named): a repository file named by the
+  command directly in a repository directory (by extension), or pacman.conf,
+  apk's repositories, pkgin's repositories.conf.  The agent renders the text;
+  every line it adds must be a comment toggle of a line already there, an
+  ``enabled`` switch, or one of the repository line forms over the signed
+  names and URLs -- nothing else (no XferCommand, no trusted=yes).
+* swap_fstab: exactly SysManage's swap line (``<mount>/sysmanage.swap``,
+  ``<mount>/sysmanage-swap/sysmanage.swap``, ``/dev/zvol/<pool>/sysmanage-swap``;
+  FreeBSD's ``md99`` form) and its comment, added or removed in /etc/fstab.
+* swap_file_mode: chmod 0600 of ``<mount>/sysmanage.swap`` (mount /, /var,
+  /home or /usr), a root-owned regular file with one link.
+
+Every file is edited through directory descriptors (no symlink the agent
+could plant is followed), replaced atomically, and keeps its mode and owner.
+
+RULES: ``host_changes`` (absent: rules_section_missing, false: op_disabled);
+home_roots.
+
+REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
+not_signed, replayed, bad_name, bad_path, bad_field, bad_uid, bad_group,
+bad_shell, bad_home, bad_content, wrong_family, wrong_release, symlink,
+not_a_file, not_found, untrusted_path, too_large, no_tool, timeout.
+"""
+
+import errno
+import ipaddress
+import os
+import re
+import signal
+import stat
+import subprocess  # nosec B404 - fixed argv built here
+import sys
+import time
+
+try:
+    Refused  # noqa: B018  # pylint: disable=used-before-assignment
+except NameError:  # loaded on its own (never in use)
+
+    class Refused(Exception):  # pylint: disable=function-redefined
+        """A request that must not be obeyed."""
+
+        def __init__(self, code, detail="", **extra):
+            super().__init__(detail or code)
+            self.code = code
+            self.detail = detail or code
+            self.extra = extra
+
+
+HELPER = globals().get("HELPER") or {}
+
+HOME_ROOTS = ["/home", "/usr/home", "/var/home", "/export/home"]
+SECTIONS = {"host_changes": {"enabled": True, "home_roots": HOME_ROOTS}}
+
+# Fixed paths (module globals so a test moves them).
+FSTAB = "/etc/fstab"
+GRUB = "/etc/default/grub"
+UFW_DEFAULT = "/etc/default/ufw"
+UFW_BEFORE = "/etc/ufw/before.rules"
+SYSCTL_DROP_IN = "/etc/sysctl.d/99-sysmanage-lxd.conf"
+APT_DIR = "/etc/apt"
+OS_RELEASE = "/etc/os-release"
+SHELLS = "/etc/shells"
+RC_D = "/etc/rc.d"
+RC_EXAMPLES = "/usr/pkg/share/examples/rc.d"
+RC_CONF = "/etc/rc.conf"
+REPO_DIRS = ["/etc/apt/sources.list.d", "/etc/yum.repos.d", "/etc/zypp/repos.d",
+             "/usr/local/etc/pkg/repos"]  # fmt: skip
+REPO_FILES = ["/etc/pacman.conf", "/etc/apk/repositories",
+              "/usr/pkg/etc/pkgin/repositories.conf"]  # fmt: skip
+FREEBSD_REPOS = "/usr/local/etc/pkg/repos"
+# Owner of a file this part creates (a test, not root, owns its own).
+OWNER = (0, 0)
+
+SNAP_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$")
+CHANNEL = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}(?:/[a-z0-9][a-z0-9._-]{0,63}){0,2}$")
+USER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}$")
+GROUP = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_.-]{0,31}|[0-9]{1,10})$")
+CODENAME = re.compile(r"^[a-z]{2,20}$")
+SERVICE = re.compile(r"^\w[\w.-]{0,63}$", re.ASCII)
+RC_VAR = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+REPO_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources|repo|conf)$")
+APT_SOURCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources)$")
+NOLOGIN = ("/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false")
+MAX_UID = 4294967294
+MAX_FILE = 4 * 1024 * 1024
+MAX_PATH = 1024
+STDERR_TAIL = 4000
+SNAP_TIMEOUT = 1800
+SWAP_MOUNTS = ("/", "/var", "/home", "/usr")
+SWAP_FILE, SWAP_SUBVOLUME, SWAP_ZVOL, FREEBSD_MD = (
+    "sysmanage.swap", "sysmanage-swap", "sysmanage-swap", "md99")  # fmt: skip
+SWAP_COMMENT = "# Added by SysManage for the antivirus memory floor"
+POOL = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,254}$")
+UUID_WORD = re.compile(r"^[0-9A-Fa-f-]{1,64}$")
+CMDLINE = re.compile(r'^(GRUB_CMDLINE_LINUX_DEFAULT=)(["\']?)(.*?)\2\s*$')
+NAT_MARK = "# LXD NAT rules"
+REPO_COMMANDS = ("add_third_party_repository", "delete_third_party_repositories",
+                 "enable_third_party_repositories", "disable_third_party_repositories")
+ENABLED_LINE = re.compile(r'^enabled\s*:\s*"?(yes|no|true|false|on|off)"?\s*,?$', re.I)
+
+
+def _log(op, verdict, code="", **details):
+    if HELPER.get("log"):
+        HELPER["log"](op, verdict, code, **details)
+
+
+def settings(rules):
+    """The host_changes section, refused when absent (saying what to add)
+    or off."""
+    require = HELPER.get("require_section")
+    if require is not None:
+        return require(rules, "host_changes", SECTIONS["host_changes"])
+    conf = rules.get("host_changes")
+    if not isinstance(conf, dict) or not conf.get("enabled"):
+        raise Refused("op_disabled", "host_changes is off in the rules")
+    return conf
+
+
+# ------------------------------------------------------------------ paths
+
+
+def check_path(value, what="path"):
+    """An absolute, normalized path below ``/`` (so never an option)."""
+    if (not isinstance(value, str) or not value.startswith("/") or value.startswith("//")
+            or len(value) > MAX_PATH or "\0" in value or value == "/"
+            or os.path.normpath(value) != value):  # fmt: skip
+        raise Refused("bad_path", f"the {what} must be an absolute, normalized path")
+    return value
+
+
+def _within(path, root):
+    return path != root and path.startswith(root.rstrip("/") + "/")
+
+
+def open_parent(path):
+    """``(parent fd, name, canonical)`` through the helper's own walk (no
+    symlink the agent could plant is followed)."""
+    try:
+        return HELPER["open_parent"](check_path(path))
+    except Refused as refused:
+        if refused.code == "parent_missing":
+            raise Refused("not_found", f"{path}: its directory is missing") from refused
+        raise
+
+
+def read_at(fd, name, limit=MAX_FILE):
+    """``(text, stat)`` of a regular file in ``fd``; ``(None, None)`` when
+    it is not there.  A symlink is refused, never followed."""
+    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    try:
+        handle = os.open(name, flags, dir_fd=fd)
+    except FileNotFoundError:
+        return None, None
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.EMLINK):
+            raise Refused("symlink", f"{name} is a symbolic link") from error
+        raise
+    try:
+        info = os.fstat(handle)
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused("not_a_file", f"{name} is not a regular file")
+        chunks, size = [], 0
+        while size <= limit:
+            chunk = os.read(handle, 1 << 16)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+    finally:
+        os.close(handle)
+    if size > limit:
+        raise Refused("too_large", f"{name} is too large")
+    return b"".join(chunks).decode("utf-8"), info
+
+
+def write_at(fd, name, text, info, mode=0o644):
+    """Replace ``name`` in ``fd`` with ``text`` in one rename, keeping the
+    old file's mode and owner (a new one: ``mode``, OWNER)."""
+    if info is not None:
+        mode, owner = stat.S_IMODE(info.st_mode), (info.st_uid, info.st_gid)
+    else:
+        owner = OWNER
+    temporary = f".{name}.sysmanage-{os.getpid()}"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    handle = os.open(temporary, flags, 0o600, dir_fd=fd)
+    try:
+        try:
+            data = text.encode("utf-8")
+            while data:
+                data = data[os.write(handle, data):]
+            current = os.fstat(handle)
+            if (current.st_uid, current.st_gid) != owner:
+                os.fchown(handle, *owner)
+            os.fchmod(handle, mode)
+            os.fsync(handle)
+        finally:
+            os.close(handle)
+        os.replace(temporary, name, src_dir_fd=fd, dst_dir_fd=fd)
+    except BaseException:
+        try:
+            os.unlink(temporary, dir_fd=fd)
+        except OSError:
+            pass
+        raise
+
+
+def edit_file(path, change, create_mode=None):
+    """``change(text or None)`` -> new text (None: leave it); a missing file
+    is refused unless ``create_mode``.  ``(changed, canonical path)``."""
+    fd, name, canonical = open_parent(path)
+    try:
+        text, info = read_at(fd, name)
+        if text is None and create_mode is None:
+            raise Refused("not_found", f"{canonical} is missing")
+        new = change(text)
+        if new is None or new == text:
+            return False, canonical
+        write_at(fd, name, new, info, create_mode or 0o644)
+        return True, canonical
+    finally:
+        os.close(fd)
+
+
+def read_text(path):
+    """A fixed file's text ("" when missing)."""
+    try:
+        fd, name, _canonical = open_parent(path)
+    except Refused as refused:
+        if refused.code == "not_found":
+            return ""
+        raise
+    try:
+        return read_at(fd, name)[0] or ""
+    finally:
+        os.close(fd)
+
+
+# ------------------------------------------------------- the server's word
+
+
+def command_of(envelope, types):
+    """``parameters`` of a signed command one generic_command deep, refused
+    unless its type is one of ``types``; also its type."""
+    if envelope.get("message_type") != "command" or not isinstance(envelope.get("data"), dict):
+        raise Refused("wrong_command", "not a command message")
+    data = envelope["data"]
+    if data.get("command_type") == "generic_command":
+        data = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    kind = data.get("command_type")
+    if kind not in types:
+        raise Refused("wrong_command", f"{kind} is not {' or '.join(types)}")
+    params = data.get("parameters")
+    return kind, params if isinstance(params, dict) else {}
+
+
+def signed(rules, state, request, now, types):
+    """``(signature fields, command type, parameters)`` of the server's
+    signed command."""
+    envelope = request.get("envelope")
+    if not isinstance(envelope, dict):
+        raise Refused("unsigned", "no signed command was passed")
+    keys = HELPER["trusted_keys"](rules, state, request.get("announcement"))
+    meta = HELPER["load_crypto"]()["verify_envelope"](envelope, keys, now)
+    kind, params = command_of(envelope, types)
+    return meta, kind, params
+
+
+def once(state, meta, step, now, times=1):
+    """A step of a signed command runs at most ``times`` times."""
+    with state.lock():
+        nonces = {k: v for k, v in state.read("nonces.json", {}).items() if v >= now - 600}
+        for turn in range(times):
+            key = f"{meta['nonce']}:{step}:{turn}"
+            if key not in nonces:
+                nonces[key] = meta["expires_at"]
+                state.write("nonces.json", nonces)
+                return
+        raise Refused("replayed", f"this command's {step} was already run")
+
+
+# --------------------------------------------------------------- running
+
+
+def tool(names):
+    found = HELPER["find_tool"](names)
+    if found is None:
+        raise Refused("no_tool", f"no root-owned {names[0]} on the fixed PATH")
+    return found
+
+
+def run(argv, seconds=600):
+    """``{"exit_code", "stdout", "stderr"}`` of a fixed argv."""
+    env = {"PATH": HELPER["SAFE_PATH"], "LC_ALL": "C", "LANG": "C"}
+    with subprocess.Popen(  # nosec B603 - argv built here from checked fields
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd="/", env=env, start_new_session=True,
+    ) as proc:  # fmt: skip
+        try:
+            out, err = proc.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired as error:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            name = os.path.basename(argv[0])
+            raise Refused("timeout", f"{name} ran longer than {seconds} seconds") from error
+    return {"exit_code": proc.returncode,
+            "stdout": out[-STDERR_TAIL:].decode("utf-8", "replace"),
+            "stderr": err[-STDERR_TAIL:].decode("utf-8", "replace")}  # fmt: skip
+
+
+def _flag(request, name, default=False):
+    value = request.get(name, default)
+    if not isinstance(value, bool):
+        raise Refused("bad_field", f"{name} must be true or false")
+    return value
+
+
+# -------------------------------------------------------------- snap_install
+
+
+def _snap_target(request):
+    if "path" in request:
+        path = check_path(request.get("path"))
+        if not path.endswith(".snap"):
+            raise Refused("bad_path", "a local snap is a .snap file")
+        info = os.lstat(path)
+        if stat.S_ISLNK(info.st_mode):
+            raise Refused("symlink", f"{path} is a symbolic link")
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused("not_a_file", f"{path} is not a regular file")
+        return path, None
+    name = request.get("name")
+    if not isinstance(name, str) or not SNAP_NAME.match(name):
+        raise Refused("bad_name", "not a snap name")
+    channel = request.get("channel")
+    if channel is not None and (not isinstance(channel, str) or not CHANNEL.match(channel)):
+        raise Refused("bad_field", "not a snap channel")
+    return name, channel
+
+
+def op_snap_install(rules, _state, request, _now):
+    settings(rules)
+    target, channel = _snap_target(request)
+    argv = [tool(("snap",)), "install"]
+    if _flag(request, "classic"):
+        argv.append("--classic")
+    if channel:
+        argv.append(f"--channel={channel}")
+    done = run(argv + ["--", target], SNAP_TIMEOUT)
+    _log("snap_install", "allowed", target=target, exit=done["exit_code"])
+    return {"ok": done["exit_code"] == 0, **done}
+
+
+# ------------------------------------------------------------------ user_add
+
+
+def _uid(value):
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise Refused("bad_uid", "the uid must be a whole number")
+    text = str(value)
+    if not text.isdigit() or not 0 < int(text) <= MAX_UID:
+        raise Refused("bad_uid", "the uid must be from 1 up (never 0)")
+    return str(int(text))
+
+
+def _group(value):
+    if not isinstance(value, str) or not GROUP.match(value):
+        raise Refused("bad_group", "not a group name")
+    gid = int(value) if value.isdigit() else None
+    if gid is None:
+        try:
+            import grp  # pylint: disable=import-outside-toplevel
+
+            gid = grp.getgrnam(value).gr_gid
+        except (ImportError, KeyError):
+            gid = None  # useradd says it does not exist
+    if gid == 0:
+        raise Refused("bad_group", "never a primary group with gid 0")
+    return value
+
+
+def _shell(value):
+    listed = [line.strip() for line in read_text(SHELLS).splitlines()
+              if line.strip().startswith("/")]  # fmt: skip
+    if not isinstance(value, str) or value not in listed + list(NOLOGIN):
+        raise Refused("bad_shell", f"{value} is not listed in {SHELLS}")
+    return value
+
+
+def _home(conf, value):
+    path = check_path(value, "home directory")
+    roots = [r for r in conf.get("home_roots") or HOME_ROOTS if isinstance(r, str)]
+    real = os.path.realpath(path)
+    if not any(_within(path, r) and _within(real, os.path.realpath(r)) for r in roots):
+        raise Refused("bad_home", f"{path} is not under {', '.join(roots)}")
+    return path
+
+
+def _comment(value):
+    if (not isinstance(value, str) or len(value) > 256 or ":" in value
+            or any(ord(c) < 32 or ord(c) == 127 for c in value)):  # fmt: skip
+        raise Refused("bad_field", "the full name may not hold ':' or control characters")
+    return value
+
+
+def user_options(conf, params):
+    """useradd's options, in the agent's order, from the signed parameters."""
+    options = []
+    if params.get("uid"):
+        options += ["-u", _uid(params["uid"])]
+    if params.get("primary_group"):
+        options += ["-g", _group(params["primary_group"])]
+    if params.get("home_directory"):
+        options += ["-d", _home(conf, params["home_directory"])]
+    if params.get("shell"):
+        options += ["-s", _shell(params["shell"])]
+    if params.get("full_name"):
+        options += ["-c", _comment(params["full_name"])]
+    if params.get("create_home_dir", True):
+        options.append("-m")
+    return options
+
+
+def op_user_add(rules, state, request, now):
+    conf = settings(rules)
+    meta, _kind, params = signed(rules, state, request, now, ("create_host_user",))
+    name = params.get("username")
+    if not isinstance(name, str) or not USER.match(name):
+        raise Refused("bad_name", "not a user name")
+    options = user_options(conf, params)
+    if sys.platform.startswith("freebsd"):
+        argv = [tool(("pw",)), "useradd", name] + options
+    else:
+        argv = [tool(("useradd",))] + options + [name]
+    once(state, meta, "user_add", now)
+    done = run(argv, 300)
+    _log("user_add", "allowed", user=name, exit=done["exit_code"])
+    return {"ok": done["exit_code"] == 0, **done}
+
+
+# --------------------------------------------------------- sources_codename
+
+
+def _codename(request, name):
+    value = request.get(name)
+    if not isinstance(value, str) or not CODENAME.match(value):
+        raise Refused("bad_name", f"{name} is not a release codename")
+    return value
+
+
+def running_codename():
+    for line in read_text(OS_RELEASE).splitlines():
+        key, _eq, value = line.partition("=")
+        if key.strip() == "VERSION_CODENAME":
+            return value.strip().strip("\"'")
+    return ""
+
+
+def apt_sources():
+    """sources.list and the .list / .sources files in sources.list.d."""
+    found = [os.path.join(APT_DIR, "sources.list")]
+    directory = os.path.join(APT_DIR, "sources.list.d")
+    try:
+        names = sorted(os.listdir(directory))
+    except FileNotFoundError:
+        names = []
+    return found + [os.path.join(directory, n) for n in names if APT_SOURCE.match(n)]
+
+
+def op_sources_codename(rules, _state, request, _now):
+    settings(rules)
+    old, new = _codename(request, "from"), _codename(request, "to")
+    if old == new:
+        raise Refused("bad_name", "the codenames are the same")
+    running = running_codename()
+    if running and running != old:
+        raise Refused("wrong_release", f"this host runs {running}, not {old}")
+    pattern = re.compile(rf"\b{old}\b")
+    changed = []
+    for path in apt_sources():
+        try:
+            done, canonical = edit_file(path, lambda t: pattern.sub(new, t))
+        except Refused as refused:
+            if refused.code == "not_found":
+                continue
+            raise
+        if done:
+            changed.append(canonical)
+    _log("sources_codename", "allowed", old=old, new=new, files=len(changed))
+    return {"ok": True, "changed": changed}
+
+
+# ------------------------------------------------------------- NetBSD rc.d
+
+
+def op_rc_script_install(rules, _state, request, _now):
+    settings(rules)
+    service = request.get("service")
+    if not isinstance(service, str) or not SERVICE.match(service) or ".." in service:
+        raise Refused("bad_name", "not a service name")
+    source = os.path.join(RC_EXAMPLES, service)
+    if not os.path.lexists(source):
+        raise Refused("not_found", f"no rc.d script for {service} in {RC_EXAMPLES}")
+    try:
+        text = HELPER["read_trusted"](source, MAX_FILE).decode("utf-8")
+    except OSError as error:  # a symlink (O_NOFOLLOW)
+        raise Refused("symlink", f"{source}: {error.strerror}") from error
+    done, canonical = edit_file(os.path.join(RC_D, service),
+                                lambda old: text if old is None else None, 0o700)  # fmt: skip
+    _log("rc_script_install", "allowed", path=canonical, installed=done)
+    return {"ok": True, "installed": done, "path": canonical}
+
+
+def op_rc_conf_set(rules, _state, request, _now):
+    settings(rules)
+    service = request.get("service")
+    if not isinstance(service, str) or not RC_VAR.match(service):
+        raise Refused("bad_name", "not an rc.conf variable name")
+    value = "YES" if _flag(request, "enabled") else "NO"
+    pattern = re.compile(rf"^\s*{re.escape(service)}=")
+
+    def change(text):
+        kept = [line for line in (text or "").splitlines() if not pattern.match(line)]
+        return "\n".join(kept + [f"{service}={value}"]) + "\n"
+
+    done, canonical = edit_file(RC_CONF, change, 0o644)
+    _log("rc_conf_set", "allowed", service=service, value=value)
+    return {"ok": True, "changed": done, "path": canonical}
+
+
+# --------------------------------------------------------------- grub_fips
+
+
+def boot_uuid():
+    """The UUID of a separate /boot, or None (findmnt prints nothing)."""
+    findmnt = HELPER["find_tool"](("findmnt",))
+    if findmnt is None:
+        return None
+    done = run([findmnt, "--first-only", "--noheadings", "--output", "UUID",
+                "--mountpoint", "/boot"], 30)  # fmt: skip
+    uuid = done["stdout"].strip()
+    return uuid if done["exit_code"] == 0 and UUID_WORD.match(uuid) else None
+
+
+def grub_with(text, enable, uuid):
+    """/etc/default/grub with fips=1 (and boot=) added to, or removed from,
+    GRUB_CMDLINE_LINUX_DEFAULT; a missing line is added."""
+    options = f"fips=1 boot=UUID={uuid}" if uuid else "fips=1"
+    lines, found = [], False
+    for line in text.splitlines():
+        match = CMDLINE.match(line)
+        if not match:
+            lines.append(line)
+            continue
+        found = True
+        words = [w for w in match.group(3).split()
+                 if w != "fips=1" and not w.startswith("boot=")]  # fmt: skip
+        if enable:
+            words += options.split()
+        lines.append(f'{match.group(1)}"{" ".join(words)}"')
+    if not found and enable:
+        lines.append(f'GRUB_CMDLINE_LINUX_DEFAULT="{options}"')
+    return "\n".join(lines) + "\n"
+
+
+def op_grub_fips(rules, _state, request, _now):
+    settings(rules)
+    enable = _flag(request, "enable")
+    uuid = boot_uuid() if enable else None
+    done, canonical = edit_file(GRUB, lambda text: grub_with(text, enable, uuid))
+    _log("grub_fips", "allowed", enable=enable, changed=done)
+    return {"ok": True, "changed": done, "path": canonical}
+
+
+# ------------------------------------------------------ ufw_forward_accept
+
+
+def nat_block(subnet):
+    return ("# LXD NAT rules - added by sysmanage-agent\n*nat\n"
+            ":POSTROUTING ACCEPT [0:0]\n"
+            f"-A POSTROUTING -s {subnet} ! -d {subnet} -j MASQUERADE\n"
+            "COMMIT\n# End LXD NAT rules\n\n")  # fmt: skip
+
+
+def _subnet(value):
+    try:
+        network = ipaddress.IPv4Network(value, strict=False) if isinstance(value, str) else None
+    except ValueError:
+        network = None
+    if network is None:
+        raise Refused("bad_field", "not an IPv4 subnet")
+    return str(network)
+
+
+def op_ufw_forward_accept(rules, _state, request, _now):
+    settings(rules)
+    step = request.get("step")
+    if step == "forward_policy":
+        def change(text):
+            return text.replace('DEFAULT_FORWARD_POLICY="DROP"',
+                                'DEFAULT_FORWARD_POLICY="ACCEPT"')  # fmt: skip
+
+        done, canonical = edit_file(UFW_DEFAULT, change)
+    elif step == "sysctl_persist":
+        done, canonical = edit_file(SYSCTL_DROP_IN, lambda _t: "net.ipv4.ip_forward=1\n", 0o644)
+    elif step == "nat_masquerade":
+        block = nat_block(_subnet(request.get("subnet")))
+        done, canonical = edit_file(
+            UFW_BEFORE, lambda text: None if NAT_MARK in text else f"{block}\n{text}")
+    else:
+        raise Refused("bad_field", "step is forward_policy, sysctl_persist or nat_masquerade")
+    _log("ufw_forward_accept", "allowed", step=step, changed=done)
+    return {"ok": True, "changed": done, "path": canonical}
+
+
+# ---------------------------------------------------------- repo_file_write
+
+
+def repo_tokens(kind, params):
+    """The names and URLs the signed command names, and how many writes it
+    may need (one per repository)."""
+    entries = [params] if kind == "add_third_party_repository" else [
+        r for r in params.get("repositories") or [] if isinstance(r, dict)]
+    tokens, paths = set(), set()
+    for entry in entries:
+        for key in ("repository", "name", "url"):
+            value = entry.get(key)
+            if isinstance(value, str) and value.strip():
+                tokens.add(value.strip())
+        if isinstance(entry.get("file_path"), str):
+            paths.add(entry["file_path"])
+    for name in list(tokens):
+        if re.match(r"^[A-Za-z0-9._-]+$", name):
+            paths.add(f"{FREEBSD_REPOS}/{name}.conf")
+    return tokens, paths, max(1, len(entries))
+
+
+def _line_forms(tokens):
+    forms = set()
+    for one in tokens:
+        forms.update({f"[{one}]", f"Server = {one}", f"Include = {one}", one,
+                      f"{one}: {{", f'url: "{one}",'})  # fmt: skip
+        forms.update(f"{one} {two}" for two in tokens)
+    return forms
+
+
+def _bare(line):
+    return line.strip().lstrip("#").strip()
+
+
+def check_content(old, new, tokens):
+    """Every line ``new`` adds is a toggle of an existing line, an enabled
+    switch, structure, or a repository line form over the signed values."""
+    have = {line.strip() for line in old.splitlines()}
+    toggles = {_bare(line) for line in old.splitlines()}
+    forms = _line_forms(tokens)
+    for line in new.splitlines():
+        text = line.strip()
+        if (text in have or not text or text in ("{", "}") or _bare(text) in toggles
+                or text in forms or ENABLED_LINE.match(text)):  # fmt: skip
+            continue
+        raise Refused("bad_content", f"the new text adds a line the command does not: {text[:80]}")
+
+
+def _repo_place(path, paths):
+    directory, name = os.path.split(path)
+    if path in REPO_FILES:
+        return
+    if directory not in REPO_DIRS or not REPO_FILE.match(name):
+        raise Refused("wrong_family", f"{path} is not a repository file")
+    if path not in paths:
+        raise Refused("not_signed", f"the server's command does not name {path}")
+
+
+def op_repo_file_write(rules, state, request, now):
+    settings(rules)
+    path = check_path(request.get("path"))
+    content = request.get("content")
+    if not isinstance(content, str) or len(content) > MAX_FILE or "\0" in content:
+        raise Refused("bad_content", "the content must be text")
+    meta, kind, params = signed(rules, state, request, now, REPO_COMMANDS)
+    tokens, paths, times = repo_tokens(kind, params)
+    _repo_place(path, paths)
+    directory = os.path.dirname(path)
+    if directory in REPO_DIRS and not os.path.lexists(directory):
+        os.makedirs(directory, mode=0o755, exist_ok=True)
+
+    def change(old):
+        check_content(old or "", content, tokens)
+        return content
+
+    once(state, meta, "repo_write:" + path, now, times=times)
+    done, canonical = edit_file(path, change, 0o644)
+    _log("repo_file_write", "allowed", path=canonical, changed=done)
+    return {"ok": True, "changed": done, "path": canonical}
+
+
+# ---------------------------------------------------------------- swap
+
+
+def swap_device(request):
+    """SysManage's own swap path for ``kind`` (+ mount / pool)."""
+    kind = request.get("kind")
+    if kind == "zvol":
+        pool = request.get("pool")
+        if not isinstance(pool, str) or not POOL.match(pool):
+            raise Refused("bad_name", "not a ZFS pool name")
+        return f"/dev/zvol/{pool}/{SWAP_ZVOL}", kind
+    mount = request.get("mount")
+    if mount not in SWAP_MOUNTS or kind not in ("file", "btrfs"):
+        raise Refused("bad_field", "swap is a file or btrfs subvolume at /, /var, /home or /usr")
+    if kind == "file":
+        return os.path.join(mount, SWAP_FILE), kind
+    return os.path.join(mount, SWAP_SUBVOLUME, SWAP_FILE), kind
+
+
+def fstab_line(path, kind):
+    if kind == "file" and sys.platform.startswith("freebsd"):
+        return f"{FREEBSD_MD}\tnone\tswap\tsw,file={path},late\t0\t0"
+    return f"{path}\tnone\tswap\tsw\t0\t0"
+
+
+def names_swap(line, path):
+    if line.strip().startswith("#"):
+        return False
+    return path in line.split() or f"file={path}" in line
+
+
+def op_swap_fstab(rules, _state, request, _now):
+    settings(rules)
+    path, kind = swap_device(request)
+    action = request.get("action")
+    if action == "add":
+        def change(text):
+            text = text or ""
+            if any(names_swap(line, path) for line in text.splitlines()):
+                return None
+            text = text if text.endswith("\n") or not text else text + "\n"
+            return f"{text}{SWAP_COMMENT}\n{fstab_line(path, kind)}\n"
+    elif action == "remove":
+        def change(text):
+            kept = [line for line in (text or "").splitlines()
+                    if not names_swap(line, path) and line.strip() != SWAP_COMMENT]  # fmt: skip
+            return "\n".join(kept) + "\n"
+    else:
+        raise Refused("bad_field", "action is add or remove")
+    done, canonical = edit_file(FSTAB, change, 0o644 if action == "add" else None)
+    _log("swap_fstab", "allowed", action=action, swap=path, changed=done)
+    return {"ok": True, "changed": done, "path": canonical}
+
+
+def op_swap_file_mode(rules, _state, request, _now):
+    settings(rules)
+    mount = request.get("mount")
+    if mount not in SWAP_MOUNTS:
+        raise Refused("bad_field", "swap is at /, /var, /home or /usr")
+    fd, name, canonical = open_parent(os.path.join(mount, SWAP_FILE))
+    try:
+        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        try:
+            handle = os.open(name, flags, dir_fd=fd)
+        except OSError as error:
+            code = "symlink" if error.errno in (errno.ELOOP, errno.EMLINK) else "not_found"
+            raise Refused(code, f"{canonical}: {error.strerror}") from error
+        try:
+            info = os.fstat(handle)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != OWNER[0]):  # fmt: skip
+                raise Refused("not_a_file", f"{canonical} is not SysManage's swap file")
+            os.fchmod(handle, 0o600)
+        finally:
+            os.close(handle)
+    finally:
+        os.close(fd)
+    _log("swap_file_mode", "allowed", path=canonical)
+    return {"ok": True, "path": canonical}
+
+
+OPS = {
+    "snap_install": op_snap_install,
+    "user_add": op_user_add,
+    "sources_codename": op_sources_codename,
+    "rc_script_install": op_rc_script_install,
+    "rc_conf_set": op_rc_conf_set,
+    "grub_fips": op_grub_fips,
+    "ufw_forward_accept": op_ufw_forward_accept,
+    "repo_file_write": op_repo_file_write,
+    "swap_fstab": op_swap_fstab,
+    "swap_file_mode": op_swap_file_mode,
+}
+
+
+def handle(rules, state, request):
+    """The answer to one request (a dict); raises Refused."""
+    op = OPS.get(request.get("op"))
+    if op is None:
+        raise Refused("unknown_op", str(request.get("op")))
+    return op(rules, state, request, int(time.time()))

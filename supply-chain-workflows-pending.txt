@@ -1,0 +1,8 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Workflows that make lint-workflows lints and counts but does not fail on
+# YET (ROADMAP 28.28).  Format: <path> <reason>.  This list only shrinks:
+# the gate refuses an entry whose file passes or is gone, so delete the line
+# the moment the file is clean.

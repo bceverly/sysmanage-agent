@@ -11,10 +11,10 @@ across different package managers.
 """
 
 import logging
-import os
 import subprocess  # nosec B404
 from typing import Dict, List
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.i18n import _
 
 from .update_apply_batch import run_batch
@@ -23,29 +23,53 @@ logger = logging.getLogger(__name__)
 
 
 def _sudo_prefix() -> List[str]:
-    """Return the privilege-escalation prefix appropriate for the current process.
+    """The privilege-escalation prefix for a package-manager call.
 
-    The package-manager invocations below need root to take the
-    dpkg/rpm/zypper transaction lock.  Linux deb/rpm installers ship a
-    sudoers fragment (``/etc/sudoers.d/sysmanage-agent``) that grants
-    the ``sysmanage-agent`` system user NOPASSWD entries for the
-    specific package-manager commands; Alpine's OpenRC unit runs the
-    agent as root and ships no sudoers file (so ``sudo`` may not even
-    be installed).
-
-    Returning an empty list when we're already euid 0 keeps the Alpine
-    path working without requiring sudo to be present.  Non-root agents
-    get ``["sudo", "-n"]`` (``-n`` so a misconfigured sudoers fragment
-    fails fast rather than hanging waiting for a TTY password prompt).
+    The package managers below need root to take the dpkg/rpm/zypper
+    transaction lock.  Kept as a prefix for these call sites; the decision is
+    the privileged runner's (``elevate``): nothing as root (Alpine's OpenRC
+    unit, where sudo may not even be installed), ``sudo -n`` for the
+    unprivileged packaged agent.  Every tool here is on the allowlist.
     """
-    try:
-        if os.geteuid() == 0:
-            return []
-    except AttributeError:  # pragma: no cover - non-POSIX path
-        # ``os.geteuid`` doesn't exist on Windows; this module is
-        # Linux-only, so the fallthrough only matters defensively.
-        return []
-    return ["sudo", "-n"]
+    return elevate(["apt-get"])[:-1]
+
+
+# A release upgrade installs a whole distribution; a timeout kills it part-way.
+_RELEASE_TIMEOUT = 6 * 60 * 60
+
+
+def _fedora_target(package: Dict) -> str:
+    """The Fedora release to upgrade to: the scan's ``Fedora <n>``, or the
+    next release after this one when the apply request carries no version
+    (the server sends only the name and manager)."""
+    target = str(package.get("available_version") or "").replace("Fedora ", "").strip()
+    if target:
+        return target
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.collection import distro_family
+
+    current = distro_family.read_os_release().get("VERSION_ID", "")
+    return str(int(current) + 1) if current.isdigit() else ""
+
+
+def _record_release(results: Dict, package: Dict, error) -> None:
+    """A release upgrade in the shape the server reads (updated_packages /
+    failed_packages); the legacy lists above are kept for older readers."""
+    name = package.get("package_name") or package.get("name")
+    manager = package.get("package_manager")
+    if error is None:
+        results.setdefault("updated_packages", []).append(
+            {
+                "package_name": name,
+                "old_version": package.get("current_version"),
+                "new_version": package.get("available_version"),
+                "package_manager": manager,
+            }
+        )
+        return
+    results.setdefault("failed_packages", []).append(
+        {"package_name": name, "package_manager": manager, "error": str(error)[-2000:]}
+    )
 
 
 class LinuxUpdateApplicator:
@@ -332,7 +356,7 @@ class LinuxUpdateApplicator:
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=3600,
+                    timeout=_RELEASE_TIMEOUT,
                     check=False,
                 )
 
@@ -340,6 +364,7 @@ class LinuxUpdateApplicator:
                     results.setdefault("successful_updates", []).append(
                         "Ubuntu Release Upgrade"
                     )
+                    _record_release(results, package, None)
                 else:
                     results.setdefault("failed_updates", []).append(
                         "Ubuntu Release Upgrade"
@@ -347,6 +372,7 @@ class LinuxUpdateApplicator:
                     results.setdefault("errors", []).append(
                         f"Ubuntu release upgrade failed: {result.stderr}"
                     )
+                    _record_release(results, package, result.stderr or result.stdout)
 
         except Exception as error:
             logger.exception(
@@ -361,9 +387,7 @@ class LinuxUpdateApplicator:
         """Apply Fedora release upgrades."""
         try:
             for package in packages:
-                target_version = package.get("available_version", "").replace(
-                    "Fedora ", ""
-                )
+                target_version = _fedora_target(package)
                 logger.info("Applying Fedora release upgrade to: %s", target_version)
 
                 result = subprocess.run(  # nosec B603, B607
@@ -377,7 +401,7 @@ class LinuxUpdateApplicator:
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=1800,
+                    timeout=_RELEASE_TIMEOUT,
                     check=False,
                 )
 
@@ -393,6 +417,7 @@ class LinuxUpdateApplicator:
                     results.setdefault("successful_updates", []).append(
                         "Fedora Release Upgrade"
                     )
+                    _record_release(results, package, None)
                 else:
                     results.setdefault("failed_updates", []).append(
                         "Fedora Release Upgrade"
@@ -400,6 +425,7 @@ class LinuxUpdateApplicator:
                     results.setdefault("errors", []).append(
                         f"Fedora release upgrade failed: {result.stderr}"
                     )
+                    _record_release(results, package, result.stderr or result.stdout)
 
         except Exception as error:
             logger.exception(
@@ -423,7 +449,7 @@ class LinuxUpdateApplicator:
                     [*_sudo_prefix(), "zypper", "dup", "-y", "--no-recommends"],
                     capture_output=True,
                     text=True,
-                    timeout=1800,
+                    timeout=_RELEASE_TIMEOUT,
                     check=False,
                 )
 
@@ -431,6 +457,7 @@ class LinuxUpdateApplicator:
                     results.setdefault("successful_updates", []).append(
                         "openSUSE Release Upgrade"
                     )
+                    _record_release(results, package, None)
                 else:
                     results.setdefault("failed_updates", []).append(
                         "openSUSE Release Upgrade"
@@ -438,6 +465,7 @@ class LinuxUpdateApplicator:
                     results.setdefault("errors", []).append(
                         f"openSUSE release upgrade failed: {result.stderr}"
                     )
+                    _record_release(results, package, result.stderr or result.stdout)
 
         except Exception as error:
             logger.exception(

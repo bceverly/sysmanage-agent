@@ -8,6 +8,15 @@
 # When the operator runs the agent as root no sudo is needed; this
 # file is only consulted under the non-root deployment.
 
+# A release upgrade (os_release_upgrade, ROADMAP 28.16) runs with PAGER=cat
+# so no step waits on a pager with nobody at the terminal; sudo keeps only
+# this one (not SETENV, which would let the caller set any variable).  Never
+# EDITOR or VISUAL (server ROADMAP 28.24): a granted tool that opens the
+# editor as root (a merge, a conflict to resolve) would run whatever program
+# this account named.  The upgrade's own freebsd-update.conf has no
+# MergeChanges, so nothing asks for an editor.
+Defaults:sysmanage-agent env_keep += "PAGER"
+
 # Package Management (pkg).
 #
 # Both paths: /usr/sbin/pkg is only the bootstrap stub; once pkg is set up
@@ -24,6 +33,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg update
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg install *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg delete *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg upgrade *
+# Release upgrade (os_release_upgrade): freebsd-update fetch / install /
+# -r <release> upgrade, always with --not-running-from-cron.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/freebsd-update *
 # Repair package manager (2026-11-13): install what packages depend on but is missing.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg check -d -y
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg check -d -y
@@ -35,10 +47,13 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg clean -ay
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg clean -ay
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
-# rsync is the snapshot + restore workhorse -- without it, ``snapshot``
-# plans fail at the live-tree -> .snapshots/<id>/ copy with the
-# "user not allowed to run" error.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/rsync
+# NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
+# any arguments each was a way to become root (systemd-run runs anything,
+# rsync -e / --rsync-path run a program, curl -o and mv overwrite any file).
+# The server's plans that run them as root (mirror syncs and snapshots,
+# content views, air-gap ingest and collection, downloads) hand each such
+# step to the root helper, which runs it only as the server's signed plan
+# holds it (installer/common/agent-helper-plan, op plan_step).
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
@@ -50,26 +65,42 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/xorriso
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/sha256sum
 # Optical-disc burn (build_iso_plan with a burn_device): ``sudo
 # growisofs`` (dvd+rw-tools pkg) writes the ISO, ``sudo eject``
-# (sysutils/eject pkg) ejects it.  CVE/compliance snapshot fetch uses
-# ``sudo curl``.  Repository ingestion loop-mounts media read-only.
+# (sysutils/eject pkg) ejects it.  Repository ingestion loop-mounts media read-only.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/growisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/eject
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/curl
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/umount
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/createrepo_c
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/trickle
+# No trickle (2026-12-14): it runs whatever command it is handed, so
+# ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
+# trickle as the agent, around the command it caps.
+# A pkg mirror's sync (Pro+ repository_mirroring_engine
+# build_pkg_mirror_sync_plan): fetch every package of the mirror's own
+# repository configuration for one ABI into the mirror, then index it.  The
+# ABI comes through pkg's -o, never ``sudo env`` (env runs anything as root).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg ^-o ABI=FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16} -R (/[A-Za-z0-9_.-]+)+ fetch -Loy -a -o (/[A-Za-z0-9_.-]+)+$, /usr/local/sbin/pkg ^-o ABI=FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16} -R (/[A-Za-z0-9_.-]+)+ fetch -Loy -a -o (/[A-Za-z0-9_.-]+)+$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg ^repo (/[A-Za-z0-9_.-]+)+$, /usr/local/sbin/pkg ^repo (/[A-Za-z0-9_.-]+)+$
 
-# Helper utilities the mirroring/snapshot/import plans run via sudo.
+# mkdir creates the per-mirror tree before apt-mirror lays it out.
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/find
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/chmod
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/chown
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sed
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/rm
-
-# Generic file deployment via ``sudo install``.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/install
+# NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
+# snap install rule (server ROADMAP 28.24): with any arguments each was a way
+# to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
+# of a program root runs, useradd -o -u 0, snap install --dangerous).  The
+# server's plans run them as steps of their own, which the root helper runs
+# only as the signed plan holds them (agent-helper-plan, plan_step), and
+# writes a plan's files from the signed content (plan_file).  The agent's own
+# uses are narrow helper ops that build their argv from checked fields:
+# agent-helper-ops (a store snap or acknowledged .snap file, an account from
+# the server's signed create_host_user, repository files the signed command
+# names, the APT codename, NetBSD rc.d, fips=1, ufw / LXD forwarding, its swap
+# line) and agent-helper-backup (restate's files, backup keys, the proxy key
+# and drop-in, a storage repository's peek, sweep, owner and protection).
+# NO rm rule (server ROADMAP 28.24): a bare ``rm`` let this account delete
+# any file as root.  What the agent removes as root -- the files it installs
+# (by directory and name pattern), a repository list file or a plan's rm that
+# the server's signed command names, its swap -- goes through the root
+# helper (sysmanage-agent-helper request, installer/common/agent-helper-files).
 
 # Service Management (rc.d / service).
 # Bare-binary grant: ``service <name> start`` places a wildcard in the MIDDLE
@@ -101,8 +132,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/certctl rehash
 # the flow end-to-end against a live agent on 2026-08-25.
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
-#            cannot write, execute or modify anything.  ``find`` is already
-#            granted and discloses strictly more.
+#            cannot write, execute or modify anything.
 #   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
 #            atomic flip that repoints an environment at a version.
 #   nginx -- validating the generated serving config before reload.
@@ -110,7 +140,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/certctl rehash
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
 # enforce; the apt index generation was rewritten to run unprivileged and be
-# placed with ``install`` instead.
+# placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/ln
@@ -148,6 +178,14 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jo
 # component starting with a dot (so no ``..``).  restate init only ever makes
 # a new repository in an empty or missing directory; it refuses anything else.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^init (--encrypt-to /etc/restate/keys/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.asc )?/[A-Za-z0-9_-]+(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$
+# Backups of hosts that are gone (server ROADMAP 28.24): listing a storage
+# path's repositories (restate repos), removing one (restate destroy, its ZFS
+# dataset or emptied btrfs subvolume), its restate-proxy grant and the proxy
+# reload all go through the root helper (sysmanage-agent-helper request, ops
+# repo_*), which builds each argv itself from the server's signed command.
+# There is deliberately NO restate repos / destroy rule here: sudo's trailing
+# ``*`` matches spaces and restate's getopt permutes, so such a rule let this
+# account add --even-protected or --result FILE (written as root).
 # "Equip for backup" (backup/equip.py): pkg add a restate (or, on a proxy
 # target's storage host, restate-proxy) release package the
 # agent downloaded into its own state dir and checked against the release's
@@ -156,14 +194,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg ^add -f /var/db/sysmanage-agen
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg ^add -f /var/db/sysmanage-agent/equip/restate(-proxy)?-[0-9]+(\.[0-9]+){3}-freebsd-[0-9]+\.[0-9]+-amd64\.pkg$
 # "Prepare storage for this host" (Phase 24, started by an administrator from
 # the Backups page): the repository becomes its own ZFS dataset, exported to
-# that one host's address only with every client mapped to the backup service
-# account; run again it re-exports (the host's address changed).  Regular
-# expressions, so only a sharenfs of exactly that shape can be set -- never
-# another property.  (Ownership uses the chown/chmod grants above.)
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create -o sharenfs=-mapall=[a-z_][a-z0-9_-]*:[a-z_][a-z0-9_-]* [0-9a-fA-F.:]+ [A-Za-z0-9_.:/-]+$
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^set sharenfs=-mapall=[a-z_][a-z0-9_-]*:[a-z_][a-z0-9_-]* [0-9a-fA-F.:]+ [A-Za-z0-9_.:/-]+$
-# A repository exported to no one -- reached through restate-proxy, or the
-# storage host's own backup -- is created with no option: exactly
+# no one -- reached through restate-proxy, or the storage host's own backup
+# -- and created with no option: exactly
 # ``zfs create <dataset>/<name>-<8 hex>`` (or its ``-enc`` successor), the
 # shape the destroy rule below removes.  Without it a packaged (non-root)
 # agent could not prepare one (lab, 2026-12-05: "sudo: a password is
@@ -173,43 +205,36 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create [A-Za-z0-9_.:/-]+/[A-Za-z0
 # signing on the storage host): FreeBSD has no /run and no tmpfs mounted, so
 # the agent mounts a root-owned tmpfs of its own (mount is allowed above),
 # pipes each key into it with tee (stdin, never argv), makes it 0600 and
-# removes it when the job ends -- only there, only <run uuid>-<n>.key.
+# removes it when the job ends -- only there, only <run uuid>-<n>.key -- through
+# the root helper (op file_remove: key files by name, no rm rule since 28.24).
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir ^-p -m 0755 /var/run/sysmanage-agent/backup-keys$
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee ^/var/run/sysmanage-agent/backup-keys/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[0-9]{1,2}\.key$
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/chmod ^600 /var/run/sysmanage-agent/backup-keys/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[0-9]{1,2}\.key$
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/rm ^-f -- (/var/run/sysmanage-agent/backup-keys/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[0-9]{1,2}\.key ?)+$
-# Prepare's append-only rule on ZFS: FreeBSD's NFS server refuses a file made
-# in a sticky directory (after making it), so the repository directory is
-# 0770 with an NFSv4 ACL instead -- the group may not delete what it does not
+# Prepare's append-only rule on ZFS: the repository directory is 0770 with
+# an NFSv4 ACL (ZFS's ACL type) -- the group may not delete what it does not
 # own, a file's owner may delete its own (restate 2.1.0.2's protect does the
 # same).  Exactly these three entries, inserted at the front, on one path.
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/setfacl ^-a 0 (group@:D::deny|owner@:d:f:allow|owner@:d:d:allow) /[A-Za-z0-9_./-]+$
-# Seal retention: the storage host removes its own seals older than the
-# target's "keep seals for" days, never the newest -- exactly
-# ``zfs destroy -r <dataset>@sysmanage-<run id>`` (recursive: every host's
-# child dataset was sealed too), and nothing else can be destroyed.
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^destroy -r [A-Za-z0-9_.:/-]+@sysmanage-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
-# A moved host's old repository, removed once its keep date passes (server
-# ROADMAP 27.3): exactly ``zfs destroy -r <dataset>/<fqdn>-<8 hex>`` (or its
-# ``-enc`` repository), a host repository's own dataset and never a
-# snapshot name; the agent removes only a repository it served itself.
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^destroy -r [A-Za-z0-9_.:/-]+/[A-Za-z0-9_.-]+-[0-9a-f]{8}(-[a-z]+)?$
+# Seal retention and a moved host's old repository (server ROADMAP 27.3):
+# NO zfs destroy rule since 28.24 -- the root helper removes a seal (op
+# seal_remove, inside the server's signed seal, never the newest) and the
+# repository (op storage_retire, inside the server's signed retire naming
+# it), so the agent's account destroys nothing through sudo.
 # iCloud Photos to local (server ROADMAP 24.12), started by an administrator
 # from the Backups page ("Enable iCloud backup", then each account's first
 # download): the cloud root and each account's place become ZFS child
 # datasets of the storage path's dataset, so the target's recursive seal
 # covers them.  Exactly ``zfs create <dataset>/cloud-photos`` and
 # ``zfs create <dataset>/cloud-photos/icloud-<8 hex>`` -- no option, no other
-# name.  (Ownership uses the chown/chmod grants above; icloudpd itself runs
+# name.  (The root helper's cloud_account_file gives it to the agent; icloudpd itself runs
 # as the agent's account, never through sudo.)
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create [A-Za-z0-9_.:/-]+/cloud-photos(/icloud-[0-9a-f]{8})?$
 # The off-site cloud copy (server ROADMAP 27.3): the storage host sends each
 # dataset under its storage path to S3 itself.  Exactly ``zfs send`` of one
-# of the copy's own snapshots (``-i`` from another for an incremental), the
-# destroy of one such snapshot -- never any other name -- and the Community
-# restore's ``zfs receive -u <dataset>`` (the agent refuses an existing one).
+# of the copy's own snapshots (``-i`` from another for an incremental) and
+# the Community restore's ``zfs receive -u <dataset>`` (the agent refuses an
+# existing one).  Its old snapshots go through the root helper (op
+# offsite_prune, never one of the two newest).
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^send( -i [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z)? [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z$
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^destroy [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z$
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^receive -u [A-Za-z0-9_.:/-]+$
 # A restore onto a pool created again (its parents are gone): exactly
 # ``zfs create -p <dataset>`` -- creates, never destroys or changes one.
@@ -222,6 +247,13 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/dd ^bs=1048576 count=(1024|2048|3072|40
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/swapon ^-aL$
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/swapoff ^/dev/md99$
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mdconfig ^-d -u 99$
+# ... and on a ZFS root (G-21, the Handbook's swap volume): exactly
+# <pool>/sysmanage-swap, 1 to 8 GB, with these properties; the zvol rc
+# script turns it on at boot (org.freebsd:swap=on), so no fstab line.  The
+# root helper removes it (op swap_remove); the swap file too.
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create -V [1-8]G -o org\.freebsd:swap=on -o checksum=off -o compression=off -o dedup=off -o sync=disabled -o primarycache=none [A-Za-z0-9_.:-]+/sysmanage-swap$
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/swapon ^/dev/zvol/[A-Za-z0-9_.:-]+/sysmanage-swap$
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/swapoff ^/dev/zvol/[A-Za-z0-9_.:-]+/sysmanage-swap$
 
 # Compliance evidence (2026-11-23): the SysManage BSD baseline reads the
 # EFFECTIVE sshd settings, and sshd -T needs root (it loads the host keys).
@@ -243,3 +275,35 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-malware-scan clamd
 # (installer/common/drill-firewall-pf), which checks every argument again and
 # builds the pf rules itself -- pfctl is never granted for it, nor a shell.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-drill-firewall ^(apply|add) [0-9a-f]{32}( [1-9][0-9]{0,4}=[0-9a-fA-F.:,]*){1,16}$, /usr/local/sbin/sysmanage-drill-firewall ^remove [0-9a-f]{32}$
+
+# ROADMAP 28.16: the handlers that had no rule.  core/sudo_allowlist.py lists
+# every path this file grants and tests/test_sudoers_allowlist.py holds the two
+# together, so a new privileged call needs a line there and a rule here.
+# change_hostname: the runtime name (sysrc writes rc.conf, granted above).
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname *
+# Host user and group accounts.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pw userdel *, /usr/sbin/pw groupadd *, /usr/sbin/pw groupdel *
+# kill_process for a process that is not the agent's own.
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill -s TERM *, /bin/kill -s KILL *
+# resync_clock (ntpd itself restarts through service, granted above).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *, /usr/bin/sntp -sS *
+# bhyve guests for the child-host list (vm-bhyve).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/vm list
+# The update scan refreshes the catalog quietly (pkg update -q): the bare
+# ``pkg update`` rule above does not match it, so every scan read a stale one.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg update -q, /usr/local/sbin/pkg update -q
+# Hardware health (C15): the NVMe health log page and each disk's SMART
+# health and attributes, read-only, in exactly the forms the collector runs
+# (collection/hardware_health_bsd.py; the USB bridge types after a plain read
+# fails).
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/nvmecontrol ^logpage -p 2 nvme[0-9]{1,3}$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/smartctl ^(-d (sntrealtek|sntjmicron|sntasmedia) )?-j -H -A /dev/(ada|da)[0-9]{1,3}$
+# listening_ports facts (C21): every inet listener with its process,
+# unprivileged psutil sees only the agent's own (collection/fact_bsd_sockets.py).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sockstat -46l
+
+# The narrow root helper (installer/common/agent-helper): configuration
+# profiles, a named user's OpenPGP keyring, quarantine of another user's file.
+# One fixed word; the request comes on standard input and the helper checks
+# it against its own root-owned rules file before acting.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper request

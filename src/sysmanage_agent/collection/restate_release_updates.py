@@ -75,7 +75,9 @@ def _from_release(system: Optional[str]) -> bool:
     from src.sysmanage_agent.backup import equip  # noqa: PLC0415
 
     found = equip.target(system or platform.system())
-    return found is not None and found.kind in release.KINDS
+    return found is not None and (
+        found.kind in release.KINDS or found.kind == equip.AMAZON
+    )
 
 
 def available(

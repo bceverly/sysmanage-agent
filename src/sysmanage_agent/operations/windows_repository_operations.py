@@ -10,8 +10,12 @@ This module contains Windows-specific repository operations for Chocolatey and w
 """
 
 import logging
+import re
 from typing import Any, Dict, Optional
 from src.i18n import _
+
+# A source name as choco / winget list it; nothing a shell would act on.
+_SOURCE_NAME = re.compile(r"^[A-Za-z0-9._-][A-Za-z0-9._ -]{0,127}$")
 
 
 class WindowsRepositoryOperations:
@@ -147,6 +151,15 @@ class WindowsRepositoryOperations:
                     "error": _("Repository type must be 'chocolatey' or 'winget'"),
                 }
 
+            # Both go inside double quotes in a shell command line.
+            if not _SOURCE_NAME.match(repo_name or "") or any(
+                c in url for c in '"%^&|<>\r\n'
+            ):
+                return {
+                    "success": False,
+                    "error": _("Invalid source name or URL"),
+                }
+
             if repo_type.lower() == "chocolatey":
                 # Add Chocolatey source
                 command = f'choco source add --name="{repo_name}" --source="{url}"'
@@ -181,3 +194,45 @@ class WindowsRepositoryOperations:
         except Exception as error:
             self.logger.error(_("Error adding Windows repository: %s"), error)
             return {"success": False, "error": str(error)}
+
+    async def change_windows_repository(
+        self, repo: Dict[str, Any], action: str
+    ) -> Dict[str, Any]:
+        """Delete, enable or disable a Chocolatey or winget source.
+
+        Delete / enable / disable refused Windows outright (ROADMAP 28.16,
+        GAP-A12).  Chocolatey sources can be removed, enabled and disabled;
+        winget sources can only be removed (winget has no disabled state)."""
+        name = (repo.get("name") or "").strip()
+        repo_type = (repo.get("type") or "").lower()
+        if not _SOURCE_NAME.match(name):
+            return {"success": False, "error": _("Invalid source name: %s") % name}
+        if repo_type == "winget":
+            if action != "delete":
+                return {
+                    "success": False,
+                    "error": _(
+                        "winget sources cannot be disabled; remove the source instead"
+                    ),
+                }
+            command = f'winget source remove --name "{name}" --disable-interactivity'
+        else:
+            verb = {"delete": "remove", "enable": "enable", "disable": "disable"}[
+                action
+            ]
+            command = f'choco source {verb} --name="{name}"'
+        result = await self.agent_instance.system_ops.execute_shell_command(
+            {"command": command}
+        )
+        if result.get("success"):
+            done = {
+                "delete": _("Repository removed successfully"),
+                "enable": _("Repository enabled successfully"),
+                "disable": _("Repository disabled successfully"),
+            }[action]
+            return {"success": True, "result": done}
+        return {
+            "success": False,
+            "error": (result.get("result") or {}).get("stderr")
+            or result.get("error", ""),
+        }

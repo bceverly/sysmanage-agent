@@ -76,6 +76,8 @@ class PackageManagerDetector:
             packages.update(self._get_rpm_packages())
         elif self._command_exists("pacman"):
             packages.update(self._get_pacman_packages())
+        elif self._command_exists("apk"):  # Alpine (ROADMAP 28.16 C5)
+            packages.update(self._get_apk_packages())
 
         # Also check snap packages (can coexist with other package managers)
         if self._command_exists("snap"):
@@ -95,8 +97,10 @@ class PackageManagerDetector:
         packages = {}
         if self._command_exists("pkgin"):  # NetBSD
             packages.update(self._get_pkgin_packages())
-        elif self._command_exists("pkg"):  # FreeBSD/OpenBSD
+        elif self._command_exists("pkg"):  # FreeBSD
             packages.update(self._get_pkg_packages())
+        elif self._command_exists("pkg_info"):  # OpenBSD, NetBSD without pkgin
+            packages.update(self._get_pkg_info_packages())
         return packages
 
     def _get_dpkg_packages(self) -> Dict[str, str]:
@@ -341,6 +345,57 @@ class PackageManagerDetector:
                 packages[pkg_name] = pkg_version
         except Exception as error:
             self.logger.error(_("Error getting pkg packages: %s"), error)
+        return packages
+
+    def _get_pkg_info_packages(self) -> Dict[str, str]:
+        """``pkg_info`` (OpenBSD, NetBSD's base tools): "name-version comment",
+        the same shape as ``pkg info``.  OpenBSD has no ``pkg`` and NetBSD
+        has pkgin only when installed, so their roles were always empty
+        (ROADMAP 28.16 C6)."""
+        packages: Dict[str, str] = {}
+        path = self._get_command_path("pkg_info")
+        if not path:
+            return packages
+        try:
+            result = subprocess.run(  # nosec B603 B607 # fixed argv
+                [path], capture_output=True, text=True, timeout=30, check=False
+            )
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            self.logger.error(_("Error getting pkg packages: %s"), error)
+            return packages
+        if result.returncode != 0:
+            return packages
+        for line in result.stdout.splitlines():
+            parts = line.split(None, 1)
+            if parts and "-" in parts[0]:
+                name, _sep, version = parts[0].rpartition("-")
+                packages[name] = version
+        return packages
+
+    def _get_apk_packages(self) -> Dict[str, str]:
+        """``apk info -v``: "musl-1.2.5-r0" -- the version is the last two
+        dash-separated fields (Alpine's ``-rN`` release)."""
+        packages: Dict[str, str] = {}
+        path = self._get_command_path("apk")
+        if not path:
+            return packages
+        try:
+            result = subprocess.run(  # nosec B603 B607 # fixed argv
+                [path, "info", "-v"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            self.logger.error(_("Error getting pkg packages: %s"), error)
+            return packages
+        if result.returncode != 0:
+            return packages
+        for line in result.stdout.splitlines():
+            fields = line.strip().split("-")
+            if len(fields) >= 3 and fields[-1].startswith("r"):
+                packages["-".join(fields[:-2])] = "-".join(fields[-2:])
         return packages
 
     def _get_windows_packages(self) -> Dict[str, str]:

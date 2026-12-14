@@ -198,3 +198,33 @@ class TestTickAndSend:
     async def test_tick_no_metrics_sends_nothing(self, metrics_ops):
         await metrics_ops._tick()
         metrics_ops.agent.send_message.assert_not_awaited()
+
+
+class TestResolveInterpreter:
+    """python3 on Windows is the agent's own Python (ROADMAP 28.16 G-22)."""
+
+    def test_windows_python3_is_the_agents_python(self):
+        from src.sysmanage_agent.operations import custom_metrics_operations as cmo
+
+        with patch.object(cmo.platform, "system", return_value="Windows"), patch(
+            "shutil.which", return_value=r"C:\WindowsApps\python3.exe"
+        ):
+            assert cmo.resolve_interpreter("python3") == cmo.sys.executable
+
+    def test_linux_prefers_the_hosts_python3(self):
+        from src.sysmanage_agent.operations import custom_metrics_operations as cmo
+
+        with patch.object(cmo.platform, "system", return_value="Linux"), patch(
+            "shutil.which", return_value="/usr/bin/python3"
+        ):
+            assert cmo.resolve_interpreter("python3") == "/usr/bin/python3"
+        with patch.object(cmo.platform, "system", return_value="Linux"), patch(
+            "shutil.which", return_value=None
+        ):
+            assert cmo.resolve_interpreter("python3") == cmo.sys.executable
+
+    def test_shells_are_looked_up(self):
+        from src.sysmanage_agent.operations import custom_metrics_operations as cmo
+
+        with patch("shutil.which", return_value=None):
+            assert cmo.resolve_interpreter("bash") is None

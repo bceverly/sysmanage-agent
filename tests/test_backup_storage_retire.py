@@ -36,8 +36,14 @@ NEW_REPO = "/srv/offsite/restate/h-1"
 OTHER = "4c000000-0000-4000-8000-0000000000d2"
 
 
+TID = "9a000000-0000-4000-8000-0000000000d1"
+# Storage targets are on restate-proxy (28.10).
+PROXY = {"target_id": TID, "enabled": True, "grants": [], "clients": []}
+
+
 def _storage(target=None):
-    return {"policy_id": PID, "role": "storage", "target": target or STORAGE_TARGET,
+    target = {**(target or STORAGE_TARGET), "proxy": PROXY}
+    return {"policy_id": PID, "role": "storage", "target": target,
             "jobs": {"check": {"read_all": True}, "du": {}}}  # fmt: skip
 
 
@@ -45,7 +51,6 @@ def _present(monkeypatch, *paths):
     """These paths exist; the root probe finds the repository's marker
     when its path is one of them."""
     there = set(paths)
-    monkeypatch.setattr(retire_mixin, "_exists", lambda path: path in there)
     marker = (
         REPO + "/" + retire.MARKER in there or NEW_REPO + "/" + retire.MARKER in there
     )
@@ -162,29 +167,20 @@ def test_the_marker_is_looked_for_as_root():
         retire.probe_state(1, "", "find: Permission denied")
 
 
-def test_the_freebsd_sudoers_rule_takes_exactly_a_repositorys_own_dataset():
-    path = os.path.join(os.path.dirname(__file__), "..", "installer", "freebsd",
-                        "sysmanage-agent.sudoers")  # fmt: skip
-    with open(path, encoding="utf-8") as handle:
-        rules = re.findall(r"/sbin/zfs (\^destroy .*\$)$", handle.read(), re.M)
-
-    def ok(line):
-        return any(re.fullmatch(rx.lstrip("^").rstrip("$"), line) for rx in rules)
-
-    assert ok("destroy -r tank/backups/fed-ctrl.lab-20c7d0f8")
-    assert ok("destroy -r tank/backups/t14-419718a7-enc")
-    assert not ok("destroy -r tank/backups")
-    assert not ok("destroy -r tank/backups/t14-419718a7 tank")
-
-
-def test_linux_sudoers_destroy_in_the_hosts_namespace():
-    for system in ("ubuntu", "centos", "opensuse"):
+def test_no_sudoers_file_lets_the_account_destroy_a_repository():
+    """28.24: the repository goes through the root helper (storage_retire),
+    so no sudoers file has a zfs destroy, btrfs subvolume delete or rm rule
+    -- not FreeBSD's narrow regex, not Linux's wildcards, not via nsenter."""
+    for system in ("ubuntu", "centos", "opensuse", "arch", "alpine", "freebsd"):
         with open(
             f"installer/{system}/sysmanage-agent.sudoers", encoding="utf-8"
         ) as handle:
-            rules = handle.read()
-        assert ("NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- "
-                "/usr/sbin/zfs destroy -r *") in rules, system  # fmt: skip
+            rules = [line for line in handle.read().splitlines()
+                     if line.strip() and not line.lstrip().startswith("#")]  # fmt: skip
+        for line in rules:
+            assert "zfs destroy" not in line and "^destroy" not in line, (system, line)
+            assert "subvolume delete" not in line, (system, line)
+            assert not re.search(r"(^|[ ,:])/(usr/)?bin/rm\b", line), (system, line)
 
 
 # --- the agent runs it -----------------------------------------------------
@@ -203,8 +199,7 @@ async def test_a_moved_hosts_repository_is_removed_and_the_policy_forgotten(
     monkeypatch.setattr(proxy_access, "GRANTS_DIR", str(grants))
     assert (await ops.backup_configure(_storage()))["success"]
     job = str(job_files / f"{PID}.check.conf")
-    export = retire.export_file(PID)
-    _present(monkeypatch, REPO, REPO + "/" + retire.MARKER, job, export)
+    _present(monkeypatch, REPO, REPO + "/" + retire.MARKER, job)
     ops.fake.calls.clear()
     answer = await ops.backup_run({"run_id": RID, "policy_id": PID, "action": "retire",
                                    "repository": REPO, "forget": True})  # fmt: skip
@@ -216,7 +211,8 @@ async def test_a_moved_hosts_repository_is_removed_and_the_policy_forgotten(
     )
     assert ["rm", "-f", "--", str(grants / "h.conf")] in bare
     assert ["rm", "-f", "--", str(grants / "k.conf")] not in bare
-    assert ["rm", "-f", "--", job] in bare and ["exportfs", "-ra"] in bare
+    assert ["rm", "-f", "--", job] in bare
+    assert not any("exportfs" in argv for argv in bare)  # no NFS (28.10)
     report = _sent(agent, "backup_result")[-1]
     assert (report["action"], report["status"]) == ("retire", "ok")
     assert report["result"]["forgot"] is True

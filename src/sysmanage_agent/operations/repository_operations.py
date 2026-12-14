@@ -12,7 +12,9 @@ import os
 import platform
 from typing import Any, Dict, Optional
 
+from src.sysmanage_agent.core.agent_privileges import elevate_shell
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
+from src.sysmanage_agent.collection import distro_family
 from src.i18n import N_, _
 
 # Constants for error messages used in multiple places
@@ -30,11 +32,44 @@ def _is_distro_family(distro: str, family: tuple) -> bool:
     return any(name in distro for name in family)
 
 
+def _family(distro_info: Dict[str, str]) -> Optional[str]:
+    """The distro family (collection/distro_family) of a detection result.
+
+    By os-release ID and ID_LIKE, so Amazon Linux (``amzn``), Oracle Linux
+    (``ol``) and SLES (``sles``) are dnf / zypper hosts; matching ``ID``
+    against short lists left them "Unsupported" (GAP-A11).  A result without
+    a family (tests, older callers) falls back to the ID alone."""
+    found = distro_info.get("family")
+    if found:
+        return found
+    distro = distro_info.get("distro", "").lower()
+    found = distro_family.family_of(distro, distro_info.get("id_like", ""))
+    if found:
+        return found
+    for family, names in (
+        (distro_family.DEBIAN, _DEBIAN_FAMILY),
+        (distro_family.RHEL, _RHEL_FAMILY),
+        (distro_family.SUSE, _SUSE_FAMILY),
+    ):
+        if _is_distro_family(distro, names):
+            return family
+    return None
+
+
+# Repository changes by OS: (handler attribute, takes the whole repo dict).
+# OpenBSD has no third-party package repositories (one mirror in
+# /etc/installurl) and Homebrew taps cannot be disabled -- both are reported
+# not applicable in the capability report (repository_applicability).
+_CHANGEABLE_SYSTEMS = ("Linux", "FreeBSD", "NetBSD", "Darwin", "Windows")
+
+
 # pylint: disable=wrong-import-position
 # These imports are placed after constants to avoid circular imports
 from .linux_repository_operations import LinuxRepositoryOperations
 from .bsd_macos_repository_operations import BSDMacOSRepositoryOperations
 from .windows_repository_operations import WindowsRepositoryOperations
+from .apk_pacman_repository_operations import ApkPacmanRepositoryOperations
+from . import bsd_repository_changes
 
 # pylint: enable=wrong-import-position
 
@@ -51,18 +86,22 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
         self.linux_ops = LinuxRepositoryOperations(agent_instance)
         self.bsd_macos_ops = BSDMacOSRepositoryOperations(agent_instance)
         self.windows_ops = WindowsRepositoryOperations(agent_instance)
+        self.apk_pacman_ops = ApkPacmanRepositoryOperations(agent_instance)
 
     async def _list_linux_repositories(self) -> list:
         """List repositories on Linux based on detected distro."""
-        distro_info = await self._detect_linux_distro()
-        distro = distro_info.get("distro", "").lower()
+        family = _family(await self._detect_linux_distro())
 
-        if _is_distro_family(distro, _DEBIAN_FAMILY):
+        if family == distro_family.DEBIAN:
             return await self.linux_ops.list_apt_repositories()
-        if _is_distro_family(distro, _RHEL_FAMILY):
+        if family == distro_family.RHEL:
             return await self.linux_ops.list_yum_repositories()
-        if _is_distro_family(distro, _SUSE_FAMILY):
+        if family == distro_family.SUSE:
             return await self.linux_ops.list_zypper_repositories()
+        if family == distro_family.ALPINE:
+            return await self.apk_pacman_ops.list_repositories("apk")
+        if family == distro_family.ARCH:
+            return await self.apk_pacman_ops.list_repositories("pacman")
         return []
 
     async def _list_non_linux_repositories(self, system: str) -> list:
@@ -111,10 +150,18 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
                     "/etc/os-release", "r", encoding="utf-8"
                 ) as file_handle:
                     lines = await file_handle.readlines()
-                    for line in lines:
-                        if line.startswith("ID="):
-                            distro = line.split("=")[1].strip().strip('"')
-                            return {"distro": distro}
+                info = {}
+                for line in lines:
+                    key, sep, value = line.partition("=")
+                    if sep:
+                        info[key.strip()] = value.strip().strip("\"'")
+                if info.get("ID"):
+                    distro, id_like = distro_family.ids(info)
+                    return {
+                        "distro": distro,
+                        "id_like": id_like,
+                        "family": distro_family.family_of(distro, id_like) or "",
+                    }
 
             return {"distro": platform.system()}
         except Exception as error:
@@ -128,20 +175,27 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
         self.logger.debug("Detecting Linux distribution for repository add")
         distro_info = await self._detect_linux_distro()
         distro = distro_info.get("distro", "").lower()
-        self.logger.debug("Detected distribution: %s", distro)
+        family = _family(distro_info)
+        self.logger.debug("Detected distribution: %s (%s)", distro, family)
 
-        if _is_distro_family(distro, _DEBIAN_FAMILY):
+        if family == distro_family.DEBIAN:
             self.logger.debug("Calling _add_apt_repository for %s", repo_identifier)
             result = await self.linux_ops.add_apt_repository(repo_identifier)
             self.logger.debug("_add_apt_repository returned: %s", result)
             return result
 
-        if _is_distro_family(distro, _RHEL_FAMILY):
+        if family == distro_family.RHEL:
             return await self.linux_ops.add_yum_repository(repo_identifier)
 
-        if _is_distro_family(distro, _SUSE_FAMILY):
+        if family == distro_family.SUSE:
             return await self.linux_ops.add_zypper_repository(
                 repo_identifier, parameters.get("url", "")
+            )
+
+        if family in (distro_family.ALPINE, distro_family.ARCH):
+            kind = "apk" if family == distro_family.ALPINE else "pacman"
+            return await self.apk_pacman_ops.add(
+                kind, repo_identifier, parameters.get("url", "")
             )
 
         return {"success": False, "error": _(_UNSUPPORTED_DISTRO) % distro}
@@ -210,15 +264,17 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
     async def _delete_linux_repository(self, repo: Dict[str, Any]) -> Dict[str, Any]:
         """Delete a single Linux repository based on distro."""
         distro_info = await self._detect_linux_distro()
-        distro = distro_info.get("distro", "").lower()
+        family = _family(distro_info)
 
-        if _is_distro_family(distro, _DEBIAN_FAMILY):
+        if family == distro_family.DEBIAN:
             return await self.linux_ops.delete_apt_repository(repo)
-        if _is_distro_family(distro, _RHEL_FAMILY):
+        if family == distro_family.RHEL:
             return await self.linux_ops.delete_yum_repository(repo)
-        if _is_distro_family(distro, _SUSE_FAMILY):
+        if family == distro_family.SUSE:
             return await self.linux_ops.delete_zypper_repository(repo)
-        return {"success": False, "error": _(_UNSUPPORTED_DISTRO) % distro}
+        return await self._apk_pacman_change(
+            distro_info, repo.get("name", ""), "delete"
+        )
 
     async def delete_third_party_repositories(
         self, parameters: Dict[str, Any]
@@ -236,13 +292,13 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             self.logger.info("Deleting %d third-party repositories", len(repositories))
 
             system = platform.system()
-            if system != "Linux":
+            if system not in _CHANGEABLE_SYSTEMS:
                 return {"success": False, "error": _(_UNSUPPORTED_OS) % system}
 
             results = []
             for repo in repositories:
                 repo_name = repo.get("name")
-                result = await self._delete_linux_repository(repo)
+                result = await self._change_repository(system, repo, "delete")
                 results.append(
                     {
                         "repository": repo_name,
@@ -272,15 +328,15 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
     ) -> Dict[str, Any]:
         """Enable a single Linux repository based on distro."""
         distro_info = await self._detect_linux_distro()
-        distro = distro_info.get("distro", "").lower()
+        family = _family(distro_info)
 
-        if _is_distro_family(distro, _DEBIAN_FAMILY):
+        if family == distro_family.DEBIAN:
             return await self.linux_ops.enable_apt_repository(file_path)
-        if _is_distro_family(distro, _RHEL_FAMILY):
+        if family == distro_family.RHEL:
             return await self.linux_ops.enable_yum_repository(repo_name)
-        if _is_distro_family(distro, _SUSE_FAMILY):
+        if family == distro_family.SUSE:
             return await self.linux_ops.enable_zypper_repository(repo_name)
-        return {"success": False, "error": _(_UNSUPPORTED_DISTRO) % distro}
+        return await self._apk_pacman_change(distro_info, repo_name, "enable")
 
     async def enable_third_party_repositories(
         self, parameters: Dict[str, Any]
@@ -298,14 +354,13 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             self.logger.info("Enabling %d third-party repositories", len(repositories))
 
             system = platform.system()
-            if system != "Linux":
+            if system not in _CHANGEABLE_SYSTEMS:
                 return {"success": False, "error": _(_UNSUPPORTED_OS) % system}
 
             results = []
             for repo in repositories:
                 repo_name = repo.get("name")
-                file_path = repo.get("file_path")
-                result = await self._enable_linux_repository(repo_name, file_path)
+                result = await self._change_repository(system, repo, "enable")
                 results.append(
                     {
                         "repository": repo_name,
@@ -335,15 +390,15 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
     ) -> Dict[str, Any]:
         """Disable a single Linux repository based on distro."""
         distro_info = await self._detect_linux_distro()
-        distro = distro_info.get("distro", "").lower()
+        family = _family(distro_info)
 
-        if _is_distro_family(distro, _DEBIAN_FAMILY):
+        if family == distro_family.DEBIAN:
             return await self.linux_ops.disable_apt_repository(file_path)
-        if _is_distro_family(distro, _RHEL_FAMILY):
+        if family == distro_family.RHEL:
             return await self.linux_ops.disable_yum_repository(repo_name)
-        if _is_distro_family(distro, _SUSE_FAMILY):
+        if family == distro_family.SUSE:
             return await self.linux_ops.disable_zypper_repository(repo_name)
-        return {"success": False, "error": _(_UNSUPPORTED_DISTRO) % distro}
+        return await self._apk_pacman_change(distro_info, repo_name, "disable")
 
     async def disable_third_party_repositories(
         self, parameters: Dict[str, Any]
@@ -361,14 +416,13 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             self.logger.info("Disabling %d third-party repositories", len(repositories))
 
             system = platform.system()
-            if system != "Linux":
+            if system not in _CHANGEABLE_SYSTEMS:
                 return {"success": False, "error": _(_UNSUPPORTED_OS) % system}
 
             results = []
             for repo in repositories:
                 repo_name = repo.get("name")
-                file_path = repo.get("file_path")
-                result = await self._disable_linux_repository(repo_name, file_path)
+                result = await self._change_repository(system, repo, "disable")
                 results.append(
                     {
                         "repository": repo_name,
@@ -393,27 +447,70 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             self.logger.error(_("Error disabling third-party repositories: %s"), error)
             return {"success": False, "error": str(error)}
 
+    async def _apk_pacman_change(
+        self, distro_info: Dict[str, str], repo_name: str, action: str
+    ) -> Dict[str, Any]:
+        """Alpine and Arch; anything else is an unsupported distribution."""
+        family = _family(distro_info)
+        if family in (distro_family.ALPINE, distro_family.ARCH):
+            kind = "apk" if family == distro_family.ALPINE else "pacman"
+            return await self.apk_pacman_ops.change(kind, repo_name or "", action)
+        distro = distro_info.get("distro", "").lower()
+        return {"success": False, "error": _(_UNSUPPORTED_DISTRO) % distro}
+
+    async def _change_repository(
+        self, system: str, repo: Dict[str, Any], action: str
+    ) -> Dict[str, Any]:
+        """Delete, enable or disable one repository on this OS (GAP-A12)."""
+        name = repo.get("name") or ""
+        if system == "Linux":
+            if action == "delete":
+                return await self._delete_linux_repository(repo)
+            if action == "enable":
+                return await self._enable_linux_repository(name, repo.get("file_path"))
+            return await self._disable_linux_repository(name, repo.get("file_path"))
+        if system == "FreeBSD":
+            return await bsd_repository_changes.freebsd_change(name, action)
+        if system == "NetBSD":
+            return await bsd_repository_changes.netbsd_change(name, action)
+        if system == "Windows":
+            return await self.windows_ops.change_windows_repository(repo, action)
+        if action == "delete":  # Darwin
+            return await bsd_repository_changes.homebrew_untap(
+                self.agent_instance, name
+            )
+        return {
+            "success": False,
+            "error": _("Homebrew taps cannot be enabled or disabled, only removed"),
+        }
+
     def _get_package_update_command(self, distro: str) -> Optional[str]:
-        """Get the package update command for a Linux distro."""
-        if _is_distro_family(distro, _DEBIAN_FAMILY):
-            return "sudo apt-get update"
-        if _is_distro_family(distro, _RHEL_FAMILY):
-            return "sudo dnf check-update"
-        if _is_distro_family(distro, _SUSE_FAMILY):
-            return "sudo zypper refresh"
+        """Get the package update command for a Linux distro (an os-release
+        ID, or a family name)."""
+        family = _family({"distro": distro})
+        if family == distro_family.DEBIAN:
+            return elevate_shell("apt-get update")
+        if family == distro_family.RHEL:
+            return elevate_shell("dnf check-update")
+        if family == distro_family.SUSE:
+            return elevate_shell("zypper refresh")
+        if family == distro_family.ALPINE:
+            return elevate_shell("apk update")
         return None
 
     async def _run_package_update(self) -> None:
         """Run package manager update after repository changes."""
         try:
             system = platform.system()
-            if system != "Linux":
+            if system == "NetBSD":
+                command = bsd_repository_changes.pkgin_update_command()
+            elif system != "Linux":
                 return
-
-            distro_info = await self._detect_linux_distro()
-            distro = distro_info.get("distro", "").lower()
-
-            command = self._get_package_update_command(distro)
+            else:
+                distro_info = await self._detect_linux_distro()
+                command = self._get_package_update_command(
+                    distro_info.get("family") or distro_info.get("distro", "").lower()
+                )
             if command:
                 await self.agent_instance.system_ops.execute_shell_command(
                     {"command": command}

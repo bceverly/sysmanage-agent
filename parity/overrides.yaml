@@ -1,0 +1,536 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Hand-kept input to scripts/build_parity_matrix.py -- only what the code
+# cannot tell by itself.  The generator starts from the agent's real handler
+# map and runs its real capability probes under each platform's simulated
+# facts (scripts/parity_probe.py); this file adds:
+#
+#   reasons        customer-facing text for every reason id a cell uses
+#   probe_reasons  which reason id a probe's code means for given commands
+#   groups         feature-group labels (commands: core/capabilities.py groups)
+#   docs_rows      how groups are shown on the docs platform page
+#   collectors     ids for the periodic reports found in the code
+#   infrastructure background tasks that are plumbing, not features
+#   cells          verdicts the probes cannot reach (each with a comment and,
+#                  for a gap, the audit entry in sysmanage docs/parity-audit-agent.md)
+#   notes          works, with something worth knowing
+#   refusals       every refusal string in src/sysmanage_agent, reviewed
+#
+# Rules the generator enforces: an override never turns a refusal into
+# works; every non-works cell has a reason with text; every gap has an audit
+# id; every refusal string is listed; nothing listed here may be stale.
+# Customer text: American spelling, ASCII only, no internal phase numbers.
+
+platform_sets:
+  unprivileged: &unprivileged [debian_ubuntu, rhel, fedora, amazon_linux, suse, arch, freebsd, netbsd]
+  windows: &windows [windows_x64, windows_arm64]
+  linux_native: &linux_native [debian_ubuntu, rhel, fedora, amazon_linux, suse, alpine, arch]
+
+reasons:
+  # --- from the probes ---------------------------------------------------
+  engine_plan: "Replaced by the server's virtualization plans; this older command is not used."
+  sandboxed: "Does not apply: sandboxed build. The strict snap and the Flatpak only report; install the native package for this operating system (deb, rpm or the distribution's own) to manage the host."
+  ubuntu_pro_only: "Ubuntu Pro is Canonical's subscription for Ubuntu."
+  notes_mac_only: "Exports Notes from a Mac signed in to the Apple ID, so it runs only on macOS."
+  storage_host_only: "Runs on a backup storage host, which must be Linux or FreeBSD."
+  no_repositories_openbsd: "OpenBSD has no third-party package repositories: packages come from the one mirror in /etc/installurl."
+  homebrew_taps_no_toggle: "Homebrew taps can be added and removed, but not disabled."
+  dnf_no_auto_repair: "dnf has no safe automatic repair: which package to keep is the operator's decision."
+  no_package_database: "Homebrew, winget and Chocolatey keep no package database that an interrupted install can leave broken."
+  apk_nothing_to_clean: "Alpine keeps no old kernels or leftover dependencies to remove."
+  rolling_release: "Arch is a rolling release: there is no release to upgrade to."
+  no_in_place_upgrade: "There is no in-place upgrade from this release yet."
+  needs_volume_owner: "On Apple Silicon, macOS upgrades need a volume owner's password, which the agent does not have."
+  windows_server: "Windows Server has no feature updates; an in-place upgrade needs the installation media."
+  # --- by hand -----------------------------------------------------------
+  restate_not_packaged: "restate, the backup tool, has no package for this release yet."
+  repair_not_written: "Automatic repair is not written yet for this package manager."
+  no_pm_health: "Homebrew, winget and Chocolatey keep no package database to check."
+  gpg_target_user: "Importing a key into a named user's keyring does not work here yet."
+  gpg_target_user_remove: "Removing a key from a named user's keyring does not work here yet."
+  needs_volume_owner_updates: "On Apple Silicon, macOS system updates need a volume owner's password, so they cannot be applied unattended."
+  netbsd_base_via_release: "NetBSD publishes no binary patches for its base system: base fixes arrive in a new release, applied as a release upgrade."
+  fips_install_only: "Red Hat Enterprise Linux 10 turns FIPS mode on only at installation; it cannot be switched afterwards."
+  no_fips_mode: "This operating system has no FIPS-validated mode to switch on."
+  macos_fips: "macOS has no FIPS switch: its cryptographic modules are validated as shipped."
+  swap_os_managed: "macOS and Windows manage their own swap."
+  no_commercial_av: "No commercial antivirus product SysManage reads ships for this operating system."
+  # --- notes on cells that work -------------------------------------------
+  note_runs_unprivileged: "Runs as the unprivileged agent user here, not as root, so steps that need root fail."
+  note_root_helper_playbook: "Runs through the agent's root helper, which accepts only playbooks the server signed or ones from a root-owned directory its rules file lists."
+  note_root_helper: "Runs through the agent's narrow root helper, which checks each request against a root-owned rules file."
+  note_downloaded_package: "An agent installed from a downloaded package cannot update itself until the package repository is added."
+  note_holds: "Packages pinned in Homebrew, winget or Chocolatey are not marked as held."
+  note_hyperv: "WSL instances are listed; Hyper-V virtual machines are not yet."
+  note_bhyve_sudo: "Creating bhyve guests needs sudo rules the package does not grant yet."
+  note_passive_capture_bsd: "Passive packet capture needs /dev/bpf, which the agent user cannot open yet; mDNS, SSDP and the neighbor cache still work."
+  note_passive_capture_windows: "Windows has no raw packet capture; mDNS, SSDP and the ARP cache still work."
+  note_shell_metrics_windows: "Metrics written for sh or bash need a POSIX shell; Python metrics work."
+  note_process_packages_windows: "The table naming the package behind each running program is empty on Windows."
+  note_raid_bmc_freebsd: "RAID controller tools and the BMC are not read yet; NVMe and SMART health are."
+  note_restate_amd64: "The backup tool is published for 64-bit Intel and AMD processors only."
+  note_rclone_processors: "iCloud Drive copies run on x86_64 and arm64 storage hosts only."
+  note_offsite_zfs: "Needs ZFS on the storage host; btrfs storage hosts get no off-site copy yet."
+  note_ubuntu_interim: "Ubuntu interim releases (for example 25.10) are not offered the backup tool; LTS releases are."
+  note_flatpak_disk_metrics: "Disk figures cover only the sandbox's own mounts."
+
+probe_reasons:
+  - code: wrong_platform
+    commands: [ubuntu_pro_attach, ubuntu_pro_detach, ubuntu_pro_enable_service, ubuntu_pro_disable_service]
+    reason: ubuntu_pro_only
+  - code: wrong_platform
+    commands: [cloud_notes_export]
+    reason: notes_mac_only
+  - code: wrong_platform
+    commands: [cloud_backup_enable, cloud_backup_remove, cloud_backup_run, cloud_drive_run, cloud_dav_run, cloud_notes_run, offsite_cloud_run]
+    reason: storage_host_only
+  - code: wrong_platform
+    commands: [list_third_party_repositories, add_third_party_repository, delete_third_party_repositories]
+    reason: no_repositories_openbsd
+  - code: wrong_platform
+    commands: [enable_third_party_repositories, disable_third_party_repositories]
+    reason: toggle_by_platform
+  - code: wrong_platform
+    commands: [package_cleanup]
+    reason: apk_nothing_to_clean
+  - code: wrong_platform
+    commands: [repair_package_manager]
+    reason: repair_by_platform
+
+# A probe reason that depends on the platform, not only the command.
+platform_reasons:
+  toggle_by_platform: {openbsd: no_repositories_openbsd, macos: homebrew_taps_no_toggle}
+  repair_by_platform:
+    rhel: dnf_no_auto_repair
+    fedora: dnf_no_auto_repair
+    amazon_linux: dnf_no_auto_repair
+    suse: repair_not_written
+    openbsd: repair_not_written
+    netbsd: repair_not_written
+    macos: no_package_database
+    windows_x64: no_package_database
+    windows_arm64: no_package_database
+
+extra_command_groups:
+  # The dispatcher's wrapper: it unwraps and routes the command inside it.
+  generic_command: agent_core
+
+groups:
+  inventory: System inventory
+  packages: Install and remove packages
+  os_updates: Updates
+  os_upgrade: Release upgrades
+  repositories: Third-party repositories
+  gpg_keys: Repository signing keys
+  services: Services
+  power: Reboot and shutdown
+  processes: Processes
+  scripts: Scripts
+  config_management: Configuration profiles
+  query_packs: Query packs
+  shell: Remote commands
+  diagnostics: Diagnostics
+  certificates: Certificates
+  users_groups: Users and groups
+  hostname: Hostname
+  fips: FIPS mode
+  ubuntu_pro: Ubuntu Pro
+  custom_metrics: Custom metrics
+  network_discovery: Network discovery
+  malware: Malware scanning and quarantine
+  time_sync: Clock resync
+  compliance_evidence: Compliance evidence
+  backup: Backups
+  backup_equip: Install the backup tool
+  package_manager_repair: Package manager repair
+  backup_reach: Backup storage reachability
+  cloud_backup_enable: iCloud copies, setup
+  cloud_backup: iCloud Photos copy
+  cloud_drive: iCloud Drive copy
+  cloud_dav: iCloud Contacts and Calendars copy
+  cloud_notes_icloud: iCloud Notes copy
+  cloud_notes: Notes export from a Mac
+  offsite_cloud: Off-site cloud copy
+  package_cleanup: Package cleanup
+  deployment: File and plan deployment
+  agent_update: Agent self-upgrade
+  virtualization: Virtualization setup (older commands)
+  child_hosts: Child hosts (older commands)
+  agent_core: Agent command channel
+  software_inventory: Installed software
+  user_access: User accounts report
+  hardware: Hardware
+  certificates_report: Certificates report
+  roles: Server roles
+  os_version: Operating system and version
+  reboot_status: Reboot needed
+  third_party_repositories: Repositories report
+  antivirus_status: Antivirus status
+  commercial_antivirus_status: Commercial antivirus status
+  firewall_status: Firewall status
+  graylog_status: Log forwarding status
+  processes_report: Running processes
+  host_metrics: Host metrics
+  time_status: Clock and time sync
+  hardware_health: Hardware health
+  package_manager_health: Package manager health
+  compliance_report: Compliance evidence report
+  child_host_reports: Virtual machines and containers
+  update_scan: Update scan
+  package_catalog: Available packages
+  custom_metrics_samples: Custom metric samples
+  network_discovery_reports: Network discovery reports
+  hardware_events: Hardware events
+
+# The docs platform page: one row per entry, in this order; a row is
+# "works" when any of its commands works on the platform.  Groups left out
+# are listed in docs_hidden with the reason.
+docs_rows:
+  actions: [inventory, packages, os_updates, os_upgrade, repositories, gpg_keys,
+            package_cleanup, package_manager_repair, agent_update, services, power,
+            processes, shell, scripts, deployment, config_management, query_packs,
+            users_groups, hostname, time_sync, fips, ubuntu_pro, certificates,
+            compliance_evidence, malware, network_discovery, custom_metrics,
+            diagnostics, backup, backup_equip, backup_reach, cloud_backup_enable,
+            cloud_backup, cloud_drive, cloud_dav, cloud_notes_icloud, cloud_notes,
+            offsite_cloud]
+  reports: [software_inventory, user_access, hardware, certificates_report, roles,
+            os_version, reboot_status, third_party_repositories, antivirus_status,
+            commercial_antivirus_status, firewall_status, graylog_status,
+            processes_report, host_metrics, time_status, hardware_health,
+            package_manager_health, compliance_report, child_host_reports,
+            update_scan, package_catalog, custom_metrics_samples,
+            network_discovery_reports, hardware_events]
+docs_hidden:
+  virtualization: Older commands replaced by the server's virtualization plans; the plans' reach is the child_host_reports row.
+  child_hosts: Older commands replaced by the server's virtualization plans.
+  agent_core: Plumbing (the wrapper that carries other commands), not a feature.
+
+collectors:
+  _send_software_inventory_update: {id: software_inventory}
+  _send_user_access_update: {id: user_access}
+  _send_hardware_update: {id: hardware}
+  _send_certificate_update: {id: certificates_report}
+  _send_role_update: {id: roles}
+  _send_os_version_update: {id: os_version}
+  _send_reboot_status_update: {id: reboot_status}
+  _send_third_party_repository_update: {id: third_party_repositories}
+  _send_antivirus_status_update: {id: antivirus_status}
+  _send_commercial_antivirus_status_update: {id: commercial_antivirus_status}
+  _send_firewall_status_update: {id: firewall_status}
+  _send_graylog_status_update: {id: graylog_status}
+  _send_process_update: {id: processes_report}
+  _send_host_metrics_update: {id: host_metrics}
+  _send_time_status_update: {id: time_status}
+  _send_hardware_health_update: {id: hardware_health}
+  _send_package_manager_health: {id: package_manager_health}
+  _send_compliance_evidence_update: {id: compliance_report}
+  send_child_hosts_update: {id: child_host_reports}
+  update_checker: {id: update_scan}
+  package_collector: {id: package_catalog}
+  child_host_heartbeat: {id: child_host_heartbeat, group: child_host_reports}
+  run_metrics_loop: {id: custom_metrics_samples}
+  run_report_loop: {id: network_discovery_reports}
+  run: {id: hardware_events}
+
+infrastructure:
+  message_sender: Sends the queued messages to the server.
+  message_receiver: Receives commands from the server.
+  data_collector: Runs the periodic reports listed above as collectors.
+  _queue_cleanup_loop: Purges delivered messages from the local queue once a day.
+
+cells:
+  # --- packages, updates, repositories --------------------------------------
+  - rows: [equip_backup]
+    platforms: [arch]
+    state: gap
+    reason: restate_not_packaged
+    audit: D5
+    comment: The probe calls this wrong_platform, but it is a missing restate package, not an OS limit.
+  - rows: [equip_backup]
+    platforms: [suse]
+    variants: [leap, sles]
+    state: gap
+    reason: restate_not_packaged
+    audit: D6
+    comment: Only Leap 16 and Tumbleweed have restate packages; Leap 15 and SLES 15 do not.
+  - rows: [install_gpg_key]
+    platforms: [windows_x64, windows_arm64]
+    state: gap
+    reason: gpg_target_user
+    audit: A18
+    comment: Windows imports into SYSTEM's keyring with a note.  Unix runs gpg as the named user (root agent) or through the root helper (sudo agent).
+  - rows: [remove_gpg_key]
+    platforms: [windows_x64, windows_arm64]
+    state: gap
+    reason: gpg_target_user_remove
+    audit: A18
+    comment: The same target-user limit as importing, for deleting a key.
+  - rows: [apply_updates]
+    platforms: [macos]
+    variants: [macos_arm64]
+    state: not_applicable
+    reason: needs_volume_owner_updates
+    comment: Apple requires a volume owner's password for system updates on Apple Silicon.
+  - rows: [check_updates, update_scan]
+    platforms: [netbsd]
+    state: not_applicable
+    reason: netbsd_base_via_release
+    comment: FreeBSD's freebsd-update patches are detected (A23); NetBSD has no binary base patches, its base moves with sysupgrade.
+  # --- system control -------------------------------------------------------
+  - rows: [fips_enable, fips_disable]
+    platforms: [rhel]
+    variants: [rhel10]
+    state: not_applicable
+    reason: fips_install_only
+    comment: RHEL 10 removed fips-mode-setup and supports FIPS only from installation; operations/fips_switch refuses with that reason.
+  - rows: [fips_enable, fips_disable]
+    platforms: [suse]
+    variants: [leap, tumbleweed]
+    state: not_applicable
+    reason: no_fips_mode
+    comment: openSUSE ships no certified FIPS modules; FIPS is a SUSE Linux Enterprise feature.
+  - rows: [fips_enable, fips_disable]
+    platforms: [debian_ubuntu]
+    variants: [debian]
+    state: not_applicable
+    reason: no_fips_mode
+    comment: Debian has no FIPS-validated mode; Ubuntu offers it through Ubuntu Pro.
+  - rows: [fips_enable, fips_disable]
+    platforms: [alpine, arch, freebsd, openbsd, netbsd]
+    state: not_applicable
+    reason: no_fips_mode
+    comment: No FIPS-validated mode exists for these systems; the server sends no method for them.
+  - rows: [fips_enable, fips_disable]
+    platforms: [macos]
+    state: not_applicable
+    reason: macos_fips
+    comment: Apple's modules are validated as shipped; there is nothing to switch.
+  - rows: [ensure_swap, remove_swap]
+    platforms: [macos, windows_x64, windows_arm64]
+    state: not_applicable
+    reason: swap_os_managed
+    comment: swap_file refuses outside Linux and the BSDs, by design.
+  # --- reports --------------------------------------------------------------
+  - rows: [package_manager_health]
+    platforms: [macos, windows_x64, windows_arm64]
+    state: not_applicable
+    reason: no_pm_health
+    comment: Nothing to check; the audit marks these not applicable.
+  - rows: [commercial_antivirus_status]
+    platforms: [freebsd, openbsd, netbsd]
+    state: not_applicable
+    reason: no_commercial_av
+    comment: The commercial vendors the collector reads publish no BSD agents.
+  # --- reporting-only builds: reports that would see the sandbox ----------
+  # (C28 for the strict snap; A29, G-28, C29 for the Flatpak.)  The commands
+  # among them the capability probes already suppress as sandboxed.
+  - rows: [software_inventory, certificates_report, roles, os_version, reboot_status,
+           third_party_repositories, antivirus_status, commercial_antivirus_status,
+           firewall_status, graylog_status, time_status, hardware_health,
+           package_manager_health, compliance_report, update_scan, package_catalog,
+           network_discovery_reports, hardware_events, child_host_reports,
+           child_host_heartbeat]
+    platforms: [snap]
+    state: not_applicable
+    reason: sandboxed
+    comment: Strict confinement plugs only network and the observe interfaces; these read the base snap or nothing.
+  - rows: [custom_metrics_samples]
+    platforms: [snap, flatpak]
+    state: not_applicable
+    reason: sandboxed
+    comment: sync_custom_metrics is suppressed as sandboxed, so the loop has nothing to run.
+  - rows: [software_inventory, user_access, certificates_report, roles, reboot_status,
+           third_party_repositories, antivirus_status, commercial_antivirus_status,
+           firewall_status, graylog_status, processes_report, time_status, hardware_health,
+           package_manager_health, compliance_report, update_scan, package_catalog,
+           network_discovery_reports, hardware_events, child_host_reports,
+           child_host_heartbeat]
+    platforms: [flatpak]
+    state: not_applicable
+    reason: sandboxed
+    comment: No host /usr, /etc or /var/lib and its own process namespace; only the OS name comes from the host.
+
+notes:
+  - rows: [execute_shell, execute_script, execute_command_sequence, apply_deployment_plan]
+    platforms: *unprivileged
+    reason: note_runs_unprivileged
+  - rows: [apply_config_profile]
+    platforms: *unprivileged
+    reason: note_root_helper_playbook
+  - rows: [install_gpg_key, remove_gpg_key, quarantine_file, restore_file]
+    platforms: *unprivileged
+    reason: note_root_helper
+  - rows: [update_agent]
+    platforms: [debian_ubuntu, rhel, fedora, amazon_linux, suse]
+    reason: note_downloaded_package
+  - rows: [check_updates, update_scan]
+    platforms: [macos, windows_x64, windows_arm64]
+    reason: note_holds
+  - rows: [child_host_reports, child_host_heartbeat]
+    platforms: *windows
+    reason: note_hyperv
+  - rows: [apply_deployment_plan]
+    platforms: [freebsd]
+    reason: note_bhyve_sudo
+  - rows: [configure_network_discovery, network_discovery_reports]
+    platforms: [freebsd, netbsd]
+    reason: note_passive_capture_bsd
+  - rows: [configure_network_discovery, network_discovery_reports]
+    platforms: *windows
+    reason: note_passive_capture_windows
+  - rows: [sync_custom_metrics, custom_metrics_samples]
+    platforms: *windows
+    reason: note_shell_metrics_windows
+  - rows: [run_query_pack]
+    platforms: *windows
+    reason: note_process_packages_windows
+  - rows: [hardware_health]
+    platforms: [freebsd]
+    reason: note_raid_bmc_freebsd
+  - rows: [equip_backup]
+    platforms: [freebsd, openbsd, netbsd]
+    reason: note_restate_amd64
+  - rows: [cloud_drive_run]
+    platforms: *linux_native
+    reason: note_rclone_processors
+  - rows: [offsite_cloud_run]
+    platforms: *linux_native
+    reason: note_offsite_zfs
+  - rows: [equip_backup]
+    platforms: [debian_ubuntu]
+    reason: note_ubuntu_interim
+  - rows: [host_metrics]
+    platforms: [flatpak]
+    reason: note_flatpak_disk_metrics
+
+# Every string in src/sysmanage_agent that reads like a platform refusal.
+# Either the rows and platforms it refuses (the matrix must not call those
+# cells works), or `guard:` -- why it is not a platform refusal of a feature.
+refusals:
+  "backup/equip.py::unsupported":
+    rows: [equip_backup]
+    platforms: [arch]
+  "backup/storage_prepare.py::Preparing storage is not supported on %(system)s.":
+    guard: The storage role only; the server offers it only on Linux and FreeBSD hosts.
+  "backup/storage_prepare.py::unsupported":
+    guard: The code of the refusal above.
+  "cloud_backup/runner.py::This Apple ID uses Apple's older two-step verification, which is not supported. Turn on two-factor authentication for it, then press Connect.":
+    guard: An Apple ID setting, not a platform.
+  "collection/certificate_collection.py::Unsupported platform for certificate collection: %s":
+    guard: Every OS the agent ships for has a branch; reached only elsewhere.
+  "collection/graylog_collector.py::Graylog detection not supported on platform: %s":
+    guard: Every OS the agent ships for has a branch; reached only elsewhere.
+  "collection/hardware_collection.py::Unsupported platform: %s":
+    guard: Every OS the agent ships for has a collector; reached only elsewhere.
+  "collection/linux_update_applicators.py::Arch upgrades the whole system together (partial upgrades are unsupported)":
+    guard: Arch upgrades every package together; a request naming some packages is refused by design.
+  "collection/network_discovery_collection.py::unavailable:unsupported_platform":
+    guard: Passive capture only (Windows); discovery itself works, see the note.
+  "collection/os_info_collection.py::Ubuntu Pro not available on this system":
+    rows: [ubuntu_pro_attach, ubuntu_pro_detach, ubuntu_pro_enable_service, ubuntu_pro_disable_service]
+    platforms: [rhel, fedora, amazon_linux, suse, alpine, arch, freebsd, openbsd, netbsd, macos, windows_x64, windows_arm64]
+  "collection/package_collection.py::Unsupported operating system: %s":
+    guard: Every OS the agent ships for has a collector; reached only elsewhere.
+  "collection/query_pack_runner.py::unsupported":
+    guard: A fact table this host does not serve, reported per table.
+  "collection/role_detection.py::No packages detected or unsupported package manager":
+    guard: Log text for an empty package list.
+  "collection/software_inventory_bsd.py::No packages detected or unsupported package manager":
+    guard: Log text for an empty package list.
+  "collection/software_inventory_collection.py::Unsupported platform":
+    guard: Every OS the agent ships for has a collector; reached only elsewhere.
+  "collection/software_inventory_collection.py::Unsupported platform for software inventory: %s":
+    guard: Every OS the agent ships for has a collector; reached only elsewhere.
+  "collection/software_inventory_linux.py::Portage package collection not implemented":
+    guard: Gentoo is not a platform the agent ships for.
+  "collection/software_inventory_macos.py::MacPorts package collection not implemented":
+    guard: On macOS the agent reads Homebrew, the App Store and applications; MacPorts is not a supported source.
+  "collection/update_detection.py::Unsupported package manager: ":
+    guard: A package manager name this host does not have; the server sends the host's own.
+  "collection/update_detection.py::Unsupported platform":
+    guard: Every OS the agent ships for has a detector; reached only elsewhere.
+  "collection/update_detection.py::Unsupported platform for package installation":
+    guard: Every OS the agent ships for has a detector; reached only elsewhere.
+  "collection/update_detection.py::Unsupported platform for update detection: %s":
+    guard: Every OS the agent ships for has a detector; reached only elsewhere.
+  "collection/update_detection_bsd.py::Unsupported package manager: ":
+    guard: A package manager name this host does not have.
+  "collection/update_detection_bsd.py::Unsupported package manager: %s":
+    guard: A package manager name this host does not have.
+  "collection/update_detection_bsd.py::syspatch not available on this system":
+    guard: Debug log when syspatch is absent (only off OpenBSD).
+  "collection/update_detection_linux.py::Unsupported package manager for apply: %s":
+    guard: A package manager name this host does not have.
+  "collection/update_detection_linux.py::Unsupported package manager: ":
+    guard: A package manager name this host does not have.
+  "collection/update_detection_macos_apply.py::Unsupported package manager: ":
+    guard: A package manager name this host does not have.
+  "collection/update_detection_windows_apply.py::Unsupported package manager: ":
+    guard: A package manager name this host does not have; scoop and feature updates have appliers (A20, A21).
+  "collection/update_detection_windows_apply.py::Unsupported package manager: %s":
+    guard: A package manager name this host does not have; scoop and feature updates have appliers (A20, A21).
+  "collection/user_access_collection.py::Unsupported platform for group collection: %s":
+    guard: Every OS the agent ships for has a branch; reached only elsewhere.
+  "collection/user_access_collection.py::Unsupported platform for user collection: %s":
+    guard: Every OS the agent ships for has a branch; reached only elsewhere.
+  "collection/user_access_collection.py::grp module not available on this platform":
+    guard: The POSIX path on Windows, which has its own branch.
+  "collection/user_access_collection.py::pwd module not available on this platform":
+    guard: The POSIX path on Windows, which has its own branch.
+  "communication/pq_link.py::offered_unsupported":
+    guard: Channel protocol negotiation, not a feature.
+  "core/fact_schema.py::unsupported":
+    guard: Fact coverage reporting, per table.
+  "operations/custom_metrics_operations.py::interpreter '%s' not available on this host":
+    guard: A metric that names an interpreter the host lacks; see the Windows note.
+  "operations/firewall_collector.py::Unsupported system for firewall detection: %s":
+    guard: Every OS the agent ships for has a branch; reached only elsewhere.
+  "operations/gpg_operations.py::Running gpg as a specific Windows user is not supported by the agent; imported into the current keyring instead.":
+    rows: [install_gpg_key, remove_gpg_key]
+    platforms: [windows_x64, windows_arm64]
+  "operations/hostname_operations.py::Unsupported operating system: %s":
+    guard: Every OS the agent ships for has a branch; reached only elsewhere.
+  "operations/package_cleanup.py::unsupported":
+    rows: [package_cleanup]
+    platforms: [alpine]
+  "operations/package_cleanup_caches.py::unsupported":
+    guard: A cache kind with no measurement, reported per cache.
+  "operations/package_compliance_operations.py::unsupported version operator: ":
+    guard: Input validation of a version rule.
+  "operations/package_manager_operations.py::Chocolatey is only supported on Windows systems":
+    guard: Enabling a package manager that does not exist on that OS; offered only where it does.
+  "operations/package_manager_operations.py::Flatpak is only supported on Linux systems":
+    guard: Enabling a package manager that does not exist on that OS; offered only where it does.
+  "operations/package_manager_operations.py::Scoop is only supported on Windows systems":
+    guard: Enabling a package manager that does not exist on that OS; offered only where it does.
+  "operations/package_manager_operations.py::Snap is only supported on Linux systems":
+    guard: Enabling a package manager that does not exist on that OS; offered only where it does.
+  "operations/release_upgrade_probe.py::unsupported_os":
+    guard: A Linux distribution the agent does not ship for.
+  "operations/repository_operations.py::Unsupported distribution: %s":
+    guard: A Linux distribution the agent does not ship for.
+  "operations/repository_operations.py::Unsupported operating system: %s":
+    rows: [list_third_party_repositories, add_third_party_repository, delete_third_party_repositories]
+    platforms: [openbsd]
+  "operations/swap_cow.py::unsupported_filesystem":
+    guard: btrfs-progs older than 6.1, or a Linux root pool not named rpool or zroot; refused with the reason, the installers' defaults are covered.
+  "operations/swap_file.py::Swap files are added only on Linux and the BSDs.":
+    rows: [ensure_swap, remove_swap]
+    platforms: [macos, windows_x64, windows_arm64]
+  "operations/swap_file.py::Swap files are not supported here (%s); add swap by hand.":
+    guard: No candidate mount is ext4, XFS, UFS, FFS or btrfs and / is not ZFS (for example f2fs); the installers' defaults are covered.
+  "operations/swap_file.py::unsupported_filesystem":
+    guard: The refusal code of the message above, and of swap_cow's btrfs-progs and pool-name refusals.
+  "operations/swap_file.py::unsupported_os":
+    rows: [ensure_swap, remove_swap]
+    platforms: [macos, windows_x64, windows_arm64]
+  "operations/fips_switch.py::Unsupported FIPS method: %s":
+    rows: [fips_enable, fips_disable]
+    platforms: [alpine, arch, freebsd, openbsd, netbsd, macos]
+  "operations/system_control.py::Unsupported Linux distribution: %s":
+    guard: A Linux distribution the agent does not ship for.
+  "operations/user_account_operations.py::Unsupported platform: %s":
+    guard: Every OS the agent ships for has a branch; reached only elsewhere.

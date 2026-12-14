@@ -23,6 +23,7 @@ import yaml
 from src.i18n import _
 
 RSYSLOG_CONF_DIR = "/etc/rsyslog.d"
+BUSYBOX_SYSLOG_CONF = "/etc/conf.d/syslog"
 
 
 class GraylogCollector:
@@ -53,7 +54,9 @@ class GraylogCollector:
         try:
             if self.system == "Linux":
                 return self._detect_linux_syslog()
-            if self.system in ("FreeBSD", "OpenBSD", "NetBSD"):
+            # macOS syslogd reads the same /etc/syslog.conf "@host" lines
+            # (ROADMAP 28.16 C12).
+            if self.system in ("FreeBSD", "OpenBSD", "NetBSD", "Darwin"):
                 return self._detect_bsd_syslog()
             if self.system == "Windows":
                 return self._detect_windows_sidecar()
@@ -100,6 +103,28 @@ class GraylogCollector:
             if result["is_attached"]:
                 return result
 
+        return self._busybox_syslogd()
+
+    def _busybox_syslogd(self) -> Dict:
+        """Busybox syslogd (Alpine's default) forwards with ``-R host[:port]``
+        in /etc/conf.d/syslog's SYSLOGD_OPTS, over UDP (ROADMAP 28.16 C13)."""
+        try:
+            with open(BUSYBOX_SYSLOG_CONF, "r", encoding="utf-8") as file:
+                content = file.read()
+        except OSError:
+            return self._no_attachment()
+        for line in content.splitlines():
+            if line.strip().startswith("SYSLOGD_OPTS"):
+                match = re.search(r"-R\s*([^\s:\"']+)(?::(\d+))?", line)
+                if match:
+                    hostname, ip_address = self._resolve_target(match.group(1))
+                    return {
+                        "is_attached": True,
+                        "target_hostname": hostname,
+                        "target_ip": ip_address,
+                        "mechanism": "syslog_udp",
+                        "port": int(match.group(2) or 514),
+                    }
         return self._no_attachment()
 
     def _detect_bsd_syslog(self) -> Dict:
@@ -363,7 +388,7 @@ class GraylogCollector:
 
     def _is_service_running(self, service_name: str) -> bool:
         """
-        Check if a systemd service is running.
+        Check if a service is running (systemd, else OpenRC).
 
         Args:
             service_name: Name of the service to check
@@ -379,6 +404,18 @@ class GraylogCollector:
                 check=False,
             )
             return result.stdout.strip() == "active"
+        except FileNotFoundError:
+            pass  # no systemd: OpenRC (Alpine) -- ROADMAP 28.16 C13
+        except Exception:
+            return False
+        try:
+            result = subprocess.run(  # nosec B603, B607 # fixed argv
+                ["rc-service", service_name, "status"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            return result.returncode == 0 and "started" in result.stdout
         except Exception:
             return False
 

@@ -5,8 +5,8 @@ pkgbase = sysmanage-agent
 	url = https://github.com/bceverly/sysmanage-agent
 	arch = any
 	license = AGPL-3.0-or-later
-	makedepends = python-setuptools
-	depends = python>=3.9
+	makedepends = gettext
+	depends = python>=3.11
 	depends = python-aiohttp
 	depends = python-yaml
 	depends = python-bcrypt
@@ -17,6 +17,13 @@ pkgbase = sysmanage-agent
 	depends = python-aiofiles
 	depends = python-alembic
 	depends = python-defusedxml
+	depends = python-packaging
+	depends = python-idna
+	depends = python-mako
+	depends = sudo
+	depends = fakeroot
+	options = !strip
+	options = !debug
 	backup = etc/sysmanage-agent.yaml
 	source = sysmanage-agent-0.0.0.tar.gz::https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v0.0.0.tar.gz
 	sha256sums = SKIP

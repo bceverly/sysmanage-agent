@@ -28,12 +28,28 @@ and reformats it into a deploy plan for the existing
 """
 
 import logging
+import re
 import os
+import shutil
 import tempfile
 from typing import Any, Dict
 from uuid import uuid4
 from src.i18n import _
 from src.sysmanage_agent.operations import script_approval
+
+_SHELL_NAME = re.compile(r"^[a-z][a-z0-9]{0,15}$")
+
+
+def posix_shell(shell: str) -> str:
+    """The interpreter's path: ``/bin/<shell>`` where it is there (sh, and
+    bash/zsh on Linux), else wherever PATH has it -- bash and zsh are
+    /usr/local/bin on FreeBSD and OpenBSD and /usr/pkg/bin on NetBSD, so the
+    default ``bash`` script failed there with "/bin/bash: not found"
+    (ROADMAP 28.16 G-17)."""
+    default = f"/bin/{shell}"
+    if os.name == "nt" or os.path.exists(default) or not _SHELL_NAME.match(shell):
+        return default
+    return shutil.which(shell) or default
 
 
 class ScriptOperations:
@@ -139,7 +155,7 @@ class ScriptOperations:
                 tempfile.gettempdir(),
                 f"sysmanage_script_{uuid4().hex}.sh",
             )
-            argv = [f"/bin/{shell}", script_path]
+            argv = [posix_shell(shell), script_path]
             cleanup = ["rm", "-f", script_path]
         return {
             "files": [{"path": script_path, "content": content, "mode": 0o700}],

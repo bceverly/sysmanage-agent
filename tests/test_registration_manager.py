@@ -363,6 +363,7 @@ class TestDatabaseCleanupActuallyRuns:
         from sqlalchemy import text  # noqa: PLC0415
 
         return session.execute(
+            # nosemgrep: avoid-sqlalchemy-text -- table names come from a fixed list in this test, no outside input
             text(f"SELECT COUNT(*) FROM {table}")  # nosec B608  # fixed table names
         ).fetchone()[0]
 

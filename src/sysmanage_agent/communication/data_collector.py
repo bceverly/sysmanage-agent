@@ -27,7 +27,7 @@ from src.sysmanage_agent.collection.process_collection import ProcessCollector
 from src.sysmanage_agent.collection.host_metrics_collection import (
     HostMetricsCollector,
 )
-from src.sysmanage_agent.communication.child_host_collector import ChildHostCollector
+from src.sysmanage_agent.communication.child_host_reporter import ChildHostReporter
 from src.sysmanage_agent.communication.data_collector_catalog import (
     DataCollectorCatalogMixin,
 )
@@ -58,7 +58,11 @@ class DataCollector(DataCollectorCatalogMixin, DataCollectorSendersMixin):
         self.graylog_collector = GraylogCollector(self.logger)
         self.process_collector = ProcessCollector(self.logger)
         self.host_metrics_collector = HostMetricsCollector(self.logger)
-        self.child_host_collector = ChildHostCollector(agent_instance)
+        # The reporter runs the hypervisor listing itself.  The legacy
+        # ChildHostCollector asked the child-host stubs, which always answer
+        # an empty list, so every host reported no child hosts (found by the
+        # platform-parity matrix, 2026-12-13).
+        self.child_host_collector = ChildHostReporter(agent_instance)
         # Resend guard for the available-packages catalog.  See
         # _catalog_resend_is_pointless() for why this exists; kept in memory on
         # purpose, because the storm it defends against happens WITHIN one agent
@@ -459,7 +463,7 @@ class DataCollector(DataCollectorCatalogMixin, DataCollectorSendersMixin):
                 self.logger.debug("AGENT_DEBUG: Periodic data collection completed")
             except asyncio.CancelledError:
                 # Graceful shutdown - re-raise to propagate cancellation
-                self.logger.debug("Data collector cancelled")
+                self.logger.debug("Data collector canceled")
                 raise
             except Exception as error:
                 self.logger.error(_("Data collector error: %s"), error)

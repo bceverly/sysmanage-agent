@@ -8,6 +8,10 @@ Wants=network-online.target
 Type=simple
 User=sysmanage-agent
 Group=sysmanage-agent
+# Read the system journal (hardware events, 28.16 C17): the kernel's messages
+# through journalctl instead of /dev/kmsg, which kernel.dmesg_restrict keeps
+# from an unprivileged user, and the smartd / zed / mdadm entries.  Read-only.
+SupplementaryGroups=systemd-journal
 # Raw sockets ONLY, so passive ARP listening and IPv6 neighbor discovery
 # (network discovery, 21.6) work without running the agent as root.
 # Deliberately NO CapabilityBoundingSet: it would also cap every sudo

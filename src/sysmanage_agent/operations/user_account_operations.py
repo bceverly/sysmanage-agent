@@ -11,7 +11,11 @@ import asyncio
 import logging
 import platform
 from typing import Any, Dict
+
 from src.i18n import _
+from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.core.agent_privileges import elevate
+from src.sysmanage_agent.operations.busybox_accounts import busybox_argv
 
 # Module-level constants for repeated error messages
 _UNSUPPORTED_PLATFORM = _("Unsupported platform: %s")
@@ -216,6 +220,8 @@ class UserAccountOperations:
     async def _create_linux_user(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Create a user on Linux using useradd."""
         username = parameters["username"]
+        if root_helper.available():
+            return await self._add_user_through_helper(username)
         cmd = ["useradd"]
 
         # Add optional parameters
@@ -269,18 +275,18 @@ class UserAccountOperations:
             user_path = f"/Users/{username}"
 
             # Create user
-            await self._run_dscl_command(["create", user_path])
+            await self._dscl_or_raise(["create", user_path])
 
             # Set UserShell
             shell = parameters.get("shell", "/bin/zsh")
-            await self._run_dscl_command(["create", user_path, "UserShell", shell])
+            await self._dscl_or_raise(["create", user_path, "UserShell", shell])
 
             # Set RealName (full name)
             full_name = parameters.get("full_name", username)
-            await self._run_dscl_command(["create", user_path, "RealName", full_name])
+            await self._dscl_or_raise(["create", user_path, "RealName", full_name])
 
             # Set UniqueID
-            await self._run_dscl_command(["create", user_path, "UniqueID", str(uid)])
+            await self._dscl_or_raise(["create", user_path, "UniqueID", str(uid)])
 
             # Set PrimaryGroupID (default to staff group = 20)
             primary_group = parameters.get("primary_group")
@@ -301,22 +307,22 @@ class UserAccountOperations:
                         gid = int(gid_result["output"].split()[-1])
                 except (ValueError, IndexError):
                     pass
-            await self._run_dscl_command(
-                ["create", user_path, "PrimaryGroupID", str(gid)]
-            )
+            await self._dscl_or_raise(["create", user_path, "PrimaryGroupID", str(gid)])
 
             # Set NFSHomeDirectory
             home_dir = parameters.get("home_directory", f"/Users/{username}")
-            await self._run_dscl_command(
+            await self._dscl_or_raise(
                 ["create", user_path, "NFSHomeDirectory", home_dir]
             )
 
             # Create home directory if requested
             if parameters.get("create_home_dir", True):
-                await self._run_command(
+                home = await self._run_command(
                     ["createhomedir", "-c", "-u", username],
                     f"create home directory for {username}",
                 )
+                if not home.get("success"):
+                    raise RuntimeError(home.get("error") or "createhomedir")
 
             return {
                 "success": True,
@@ -340,10 +346,10 @@ class UserAccountOperations:
             group_path = f"/Groups/{group_name}"
 
             # Create the group
-            await self._run_dscl_command(["create", group_path])
+            await self._dscl_or_raise(["create", group_path])
 
             # Set PrimaryGroupID
-            await self._run_dscl_command(
+            await self._dscl_or_raise(
                 ["create", group_path, "PrimaryGroupID", str(gid)]
             )
 
@@ -398,6 +404,15 @@ class UserAccountOperations:
                 next_gid += 1
             return next_gid
         return 1000
+
+    async def _dscl_or_raise(self, args: list) -> Dict[str, Any]:
+        """``_run_dscl_command``, raising when dscl fails: a failed step of a
+        create must fail the create, never end in "created successfully"
+        (GAP G-3)."""
+        result = await self._run_dscl_command(args)
+        if not result.get("success"):
+            raise RuntimeError(result.get("error") or "dscl " + " ".join(args))
+        return result
 
     async def _run_dscl_command(self, args: list) -> Dict[str, Any]:
         """Run a dscl command on macOS."""
@@ -478,6 +493,8 @@ class UserAccountOperations:
     async def _create_freebsd_user(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Create a user on FreeBSD using pw useradd."""
         username = parameters["username"]
+        if root_helper.available():
+            return await self._add_user_through_helper(username)
         cmd = ["pw", "useradd", username]
 
         if parameters.get("uid"):
@@ -517,6 +534,8 @@ class UserAccountOperations:
     ) -> Dict[str, Any]:
         """Create a user on OpenBSD/NetBSD using useradd."""
         username = parameters["username"]
+        if root_helper.available():
+            return await self._add_user_through_helper(username)
         cmd = ["useradd"]
 
         if parameters.get("uid"):
@@ -772,8 +791,31 @@ class UserAccountOperations:
 
     # ========== Helper Methods ==========
 
+    async def _add_user_through_helper(self, username: str) -> Dict[str, Any]:
+        """An agent that elevates through sudo has no ``useradd`` grant
+        (28.24): its root helper builds the useradd (``pw useradd``) argv
+        from the server's signed create_host_user command itself."""
+        answer = await root_helper.request(
+            {"op": "user_add", **root_helper.signed_fields()}
+        )
+        description = f"create user {username}"
+        if answer.get("ok"):
+            return {
+                "success": True,
+                "message": _("Successfully executed: %s") % description,
+            }
+        error_msg = str(
+            answer.get("stderr") or answer.get("stdout") or ""
+        ).strip() or root_helper.reason(answer)
+        self.logger.error(_("Command failed (%s): %s"), description, error_msg)
+        return {"success": False, "error": error_msg}
+
     async def _run_command(self, cmd: list, description: str) -> Dict[str, Any]:
-        """Run a shell command and return the result."""
+        """Run an account command (as root: through ``elevate``) and return
+        the result."""
+        if self.system_platform == "Linux":
+            cmd = busybox_argv(cmd)  # Alpine: adduser/addgroup (busybox)
+        cmd = elevate(cmd)
         try:
             # Never the argv: `net user` carries the password.
             self.logger.debug("Running command: %s (%s)", cmd[0], description)

@@ -262,42 +262,6 @@ class LinuxSystemUpdateDetector:
         return updates
 
     @staticmethod
-    def detect_fedora_version_upgrades():
-        """Detect available Fedora version upgrades."""
-        updates = []
-        try:
-            logger.debug("Detecting Fedora version upgrades")
-
-            result = subprocess.run(  # nosec B603, B607
-                ["dnf", "system-upgrade", "list"],
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-
-            if "available" in result.stdout.lower():
-                version_match = re.search(r"Fedora (\d+)", result.stdout)
-                if version_match:
-                    new_version = version_match.group(1)
-                    update = {
-                        "package_name": "Fedora Release Upgrade",
-                        "current_version": "Current",
-                        "available_version": f"Fedora {new_version}",
-                        "package_manager": "fedora-release",
-                        "is_system_update": True,
-                        "is_release_upgrade": True,
-                    }
-                    updates.append(update)
-
-        except Exception as error:
-            logger.exception(
-                _("Failed to detect Fedora version upgrades: %s"), str(error)
-            )
-
-        return updates
-
-    @staticmethod
     def detect_opensuse_version_upgrades():
         """Detect available openSUSE version upgrades."""
         updates = []

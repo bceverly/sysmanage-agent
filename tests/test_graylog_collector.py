@@ -430,3 +430,52 @@ class TestResolveTarget:
 
         assert hostname == "unknown.example.com"
         assert ip_addr is None
+
+
+class TestAlpineAndMacos:
+    """Alpine (OpenRC, busybox syslogd) and macOS (ROADMAP 28.16 C12/C13)."""
+
+    def test_macos_reads_syslog_conf(self, collector):
+        collector.system = "Darwin"
+        with patch.object(
+            collector, "_detect_bsd_syslog", return_value={"is_attached": True}
+        ):
+            assert collector.collect_graylog_status() == {"is_attached": True}
+
+    def test_openrc_service_state_without_systemctl(self, collector):
+        def run(argv, **_kwargs):
+            if argv[0] == "systemctl":
+                raise FileNotFoundError("systemctl")
+            return Mock(returncode=0, stdout=" * status: started\n")
+
+        with patch("subprocess.run", side_effect=run):
+            assert collector._is_service_running("rsyslog") is True
+
+    def test_openrc_stopped_service(self, collector):
+        def run(argv, **_kwargs):
+            if argv[0] == "systemctl":
+                raise FileNotFoundError("systemctl")
+            return Mock(returncode=3, stdout=" * status: stopped\n")
+
+        with patch("subprocess.run", side_effect=run):
+            assert collector._is_service_running("rsyslog") is False
+
+    def test_busybox_syslogd_remote(self, collector):
+        conf = 'SYSLOGD_OPTS="-t -R graylog.example.com:1514"\n'
+        with patch.object(collector, "_is_service_running", return_value=False), patch(
+            "builtins.open", mock_open(read_data=conf)
+        ), patch.object(
+            collector,
+            "_resolve_target",
+            return_value=("graylog.example.com", "10.0.0.5"),
+        ):
+            result = collector._detect_linux_syslog()
+        assert result["is_attached"] is True
+        assert (result["mechanism"], result["port"]) == ("syslog_udp", 1514)
+        assert result["target_ip"] == "10.0.0.5"
+
+    def test_busybox_syslogd_local_only(self, collector):
+        with patch.object(collector, "_is_service_running", return_value=False), patch(
+            "builtins.open", mock_open(read_data='SYSLOGD_OPTS="-t"\n')
+        ):
+            assert collector._detect_linux_syslog()["is_attached"] is False

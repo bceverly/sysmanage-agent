@@ -166,6 +166,50 @@ def test_build_info_names_a_pkg_install_every_supported_release_has():
     assert not [line for line in info.splitlines() if line and "=" not in line]
 
 
+def test_build_info_carries_what_pkg_create_records():
+    # ROADMAP 28.16: pkg_add compares the platform and the pkg_install
+    # version with the host's; a hand-made package lacked them.
+    info = mp.build_info(mp.datetime(2026, 12, 13, 1, 2, 3, tzinfo=mp.timezone.utc))
+    values = dict(line.split("=", 1) for line in info.decode().splitlines())
+    assert values["OPSYS"] == "NetBSD"
+    assert values["MACHINE_ARCH"] == "x86_64"
+    assert values["OS_VERSION"].startswith("10.")
+    assert values["PKGTOOLS_VERSION"] == values["_PKGTOOLS_VER"]
+    assert values["LOCALBASE"] == mp.PREFIX
+    assert values["PKG_SYSCONFDIR"] == mp.PREFIX + "/etc"
+    assert values["PKGPATH"] == "sysutils/sysmanage-agent"
+    assert values["BUILD_DATE"] == "2026-12-13 01:02:03 +0000"
+    assert all(key in values for key in mp.BUILD_INFO_REQUIRED)
+
+
+def test_the_package_carries_the_built_build_info(tmp_path):
+    target = mp.build("9.9.9.9", tmp_path, _runtime(tmp_path))
+    with tarfile.open(target) as tar:
+        info = tar.extractfile("+BUILD_INFO").read().decode()
+    assert "BUILD_DATE=" in info and "PKGTOOLS_VERSION=" in info
+
+
+def test_a_later_release_build_has_its_own_name_and_os_version(tmp_path):
+    # NetBSD 11 gets its own file (-netbsd11) recording 11.0; NetBSD 10's
+    # keeps the plain name that self-upgrade and older notes use.
+    target = mp.build(
+        "9.9.9.9", tmp_path, _runtime(tmp_path), os_version="11.0", suffix="-netbsd11"
+    )
+    assert target.name == "sysmanage-agent-9.9.9.9-netbsd11.tgz"
+    with tarfile.open(target) as tar:
+        info = tar.extractfile("+BUILD_INFO").read().decode()
+        plist = tar.extractfile("+CONTENTS").read().decode().splitlines()
+    assert "OS_VERSION=11.0" in info.splitlines()
+    assert "@name sysmanage-agent-9.9.9.9" in plist
+
+
+def test_a_build_info_missing_a_platform_field_is_refused(tmp_path, monkeypatch):
+    (tmp_path / "+BUILD_INFO").write_text("OPSYS=NetBSD\n", encoding="utf-8")
+    monkeypatch.setattr(mp, "HERE", tmp_path)
+    with pytest.raises(ValueError, match="MACHINE_ARCH"):
+        mp.build_info()
+
+
 def test_the_config_holding_the_token_is_not_world_readable():
     # The copy from the example was root:wheel 644 (lab, NetBSD 10.0,
     # 2026-12-11): an enrollment token added to it was world-readable.
@@ -176,3 +220,26 @@ def test_the_config_holding_the_token_is_not_world_readable():
     assert "chown root:sysmanage-agent $CONFIG" in block
     assert "chmod 640 $CONFIG" in block
     assert "Copy the rc.d script" not in script
+
+
+def test_another_processor_records_its_machine_arch(tmp_path):
+    """28.25: aarch64 and riscv64 builds say so in +BUILD_INFO."""
+    target = mp.build(
+        "9.9.9.9",
+        tmp_path,
+        _runtime(tmp_path),
+        os_version="11.0",
+        suffix="-netbsd11-riscv64",
+        machine_arch="riscv64",
+    )
+    assert target.name == "sysmanage-agent-9.9.9.9-netbsd11-riscv64.tgz"
+    with tarfile.open(target) as tar:
+        info = tar.extractfile("+BUILD_INFO").read().decode()
+    values = dict(line.split("=", 1) for line in info.splitlines())
+    assert values["MACHINE_ARCH"] == "riscv64"
+    assert values["OS_VERSION"] == "11.0"
+
+
+def test_an_unknown_machine_arch_is_refused():
+    with pytest.raises(ValueError):
+        mp.build_info(machine_arch="evbarm")

@@ -55,7 +55,10 @@ WHEEL = (
     "3ff27038ebc17105a5c75a4202e938d4485d80880f8e88b1b4f299e9edc000b8",
 )
 BINARY, VENV = "binary", "venv"
-SUPPORTED_SYSTEMS = ("Linux", "FreeBSD", "OpenBSD", "NetBSD")
+# Where a storage host can be (backup/job_runner.PLATFORM_ROLES): OpenBSD and
+# NetBSD are backed-up hosts only, so their cloud runs were advertised and
+# then always refused at layout (ROADMAP 28.16 D-cap 3).
+SUPPORTED_SYSTEMS = ("Linux", "FreeBSD")
 # icloudpd 1.33.0's own Requires-Python (>=3.11, <3.16).
 PYTHONS = ("python3.15", "python3.14", "python3.13", "python3.12", "python3.11")
 PYTHON_RANGE = ((3, 11), (3, 15))

@@ -95,6 +95,13 @@ POST-INSTALL)
 		echo "  install -m 0440 $RULES $SUDOERS_D/sysmanage-agent"
 	fi
 
+	# The root helper's rules: root's alone, kept when already edited.
+	HELPER_RULES=${PKG_PREFIX}/etc/sysmanage-agent-helper.json
+	if [ ! -f "$HELPER_RULES" ]; then
+		install -m 0644 -o root -g wheel \
+			${PKG_PREFIX}/share/examples/sysmanage-agent-helper.json "$HELPER_RULES"
+	fi
+
 	echo ""
 	echo "SysManage Agent installed successfully!"
 	echo ""

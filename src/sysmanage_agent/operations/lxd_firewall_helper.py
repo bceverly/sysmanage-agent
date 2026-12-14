@@ -22,21 +22,58 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 import subprocess  # nosec B404
+import tempfile
 from typing import Dict, List
 
 from src.i18n import _
+from src.sysmanage_agent.utils.tool_lookup import which_result
+from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.core.agent_privileges import elevate
+
+# Persisted IP forwarding: a drop-in of our own instead of editing
+# /etc/sysctl.conf through ``sh -c`` (a root shell no sudoers may grant).
+_SYSCTL_DROP_IN = "/etc/sysctl.d/99-sysmanage-lxd.conf"
+
+
+def _install_file(text: str, dest: str, mode: str) -> subprocess.CompletedProcess:
+    """Write ``text`` to a file the agent owns, then ``install`` it to
+    ``dest`` as root (the privileged runner; install is granted)."""
+    fd, staged = tempfile.mkstemp(prefix="sysmanage-lxd.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return subprocess.run(  # nosec B603 B607
+            elevate(["install", "-m", mode, "-o", "root", "-g", "root", staged, dest]),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    finally:
+        os.unlink(staged)
+
+
+def _through_helper(step: str, **fields: str):
+    """``None`` for a root agent (it edits through ``install`` / ``sed``);
+    else the root helper's ``ufw_forward_accept`` step, which writes the
+    fixed content itself (sudoers grants no sed or install since 28.24), as
+    a CompletedProcess the callers read."""
+    if not root_helper.available():
+        return None
+    answer = root_helper.request_sync(
+        {"op": "ufw_forward_accept", "step": step, **fields}
+    )
+    return subprocess.CompletedProcess(
+        args=[], returncode=0 if answer.get("ok") else 1, stdout="",
+        stderr="" if answer.get("ok") else root_helper.reason(answer),
+    )  # fmt: skip
 
 
 def _ufw_available() -> bool:
     try:
-        result = subprocess.run(  # nosec B603 B607
-            ["which", "ufw"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
+        result = which_result("ufw")
         return result.returncode == 0
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return False
@@ -53,7 +90,7 @@ def _enable_ip_forwarding(logger: logging.Logger, errors: List[str]) -> None:
         return
 
     result = subprocess.run(  # nosec B603 B607
-        ["sudo", "sysctl", "-w", "net.ipv4.ip_forward=1"],
+        elevate(["sysctl", "-w", "net.ipv4.ip_forward=1"]),
         capture_output=True,
         text=True,
         timeout=10,
@@ -65,19 +102,8 @@ def _enable_ip_forwarding(logger: logging.Logger, errors: List[str]) -> None:
 
     # Persist for next boot.
     sysctl_line = "net.ipv4.ip_forward=1"
-    persist = subprocess.run(  # nosec B603 B607
-        [
-            "sudo",
-            "sh",
-            "-c",
-            f"grep -q '^net.ipv4.ip_forward' /etc/sysctl.conf && "
-            f"sudo sed -i 's/^net.ipv4.ip_forward.*/{sysctl_line}/' "
-            f"/etc/sysctl.conf || echo '{sysctl_line}' >> /etc/sysctl.conf",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
+    persist = _through_helper("sysctl_persist") or _install_file(
+        f"{sysctl_line}\n", _SYSCTL_DROP_IN, "0644"
     )
     if persist.returncode != 0:
         logger.warning(_("Could not persist IP forwarding setting: %s"), persist.stderr)
@@ -85,14 +111,15 @@ def _enable_ip_forwarding(logger: logging.Logger, errors: List[str]) -> None:
 
 def _set_ufw_forward_policy(errors: List[str]) -> None:
     """Switch UFW DEFAULT_FORWARD_POLICY from DROP to ACCEPT."""
-    result = subprocess.run(  # nosec B603 B607
-        [
-            "sudo",
-            "sed",
-            "-i",
-            's/DEFAULT_FORWARD_POLICY="DROP"/DEFAULT_FORWARD_POLICY="ACCEPT"/',
-            "/etc/default/ufw",
-        ],
+    result = _through_helper("forward_policy") or subprocess.run(  # nosec B603 B607
+        elevate(
+            [
+                "sed",
+                "-i",
+                's/DEFAULT_FORWARD_POLICY="DROP"/DEFAULT_FORWARD_POLICY="ACCEPT"/',
+                "/etc/default/ufw",
+            ]
+        ),
         capture_output=True,
         text=True,
         timeout=10,
@@ -105,10 +132,9 @@ def _set_ufw_forward_policy(errors: List[str]) -> None:
 def _add_ufw_bridge_route_rules(logger: logging.Logger, bridge_name: str) -> None:
     """ufw route allow in/out on <bridge>, plus DHCP and DNS allows."""
     rules = [
-        ["sudo", "ufw", "route", "allow", "in", "on", bridge_name],
-        ["sudo", "ufw", "route", "allow", "out", "on", bridge_name],
+        ["ufw", "route", "allow", "in", "on", bridge_name],
+        ["ufw", "route", "allow", "out", "on", bridge_name],
         [
-            "sudo",
             "ufw",
             "allow",
             "in",
@@ -121,11 +147,11 @@ def _add_ufw_bridge_route_rules(logger: logging.Logger, bridge_name: str) -> Non
             "proto",
             "udp",
         ],
-        ["sudo", "ufw", "allow", "in", "on", bridge_name, "to", "any", "port", "53"],
+        ["ufw", "allow", "in", "on", bridge_name, "to", "any", "port", "53"],
     ]
     for rule in rules:
         result = subprocess.run(  # nosec B603 B607
-            rule,
+            elevate(rule),
             capture_output=True,
             text=True,
             timeout=10,
@@ -175,6 +201,13 @@ def _configure_nat_masquerade(
         "COMMIT\n"
         "# End LXD NAT rules\n\n"
     )
+    # Unprivileged: before.rules is root's (0640); the helper reads it, adds
+    # this same block once, and keeps its mode.
+    helped = _through_helper("nat_masquerade", subnet=subnet)
+    if helped is not None:
+        if helped.returncode != 0:
+            errors.append(f"Failed to add NAT rules: {helped.stderr}")
+        return
 
     try:
         with open("/etc/ufw/before.rules", "r", encoding="utf-8") as fobj:
@@ -186,20 +219,9 @@ def _configure_nat_masquerade(
         errors.append(f"Could not read /etc/ufw/before.rules: {exc}")
         return
 
-    result = subprocess.run(  # nosec B603 B607
-        [
-            "sudo",
-            "sh",
-            "-c",
-            "cat /etc/ufw/before.rules > /tmp/ufw_before.rules.bak && "
-            f"echo '{nat_rules}' | cat - /tmp/ufw_before.rules.bak | "
-            "sudo tee /etc/ufw/before.rules > /dev/null",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    # The NAT block goes in front of the existing rules (ufw reads the *nat
+    # table first); staged and installed, never through a root shell.
+    result = _install_file(f"{nat_rules}\n{existing}", "/etc/ufw/before.rules", "0640")
     if result.returncode != 0:
         errors.append(f"Failed to add NAT rules: {result.stderr}")
 
@@ -229,7 +251,7 @@ def configure_lxd_firewall(logger: logging.Logger, bridge_name: str = "lxdbr0") 
     _configure_nat_masquerade(logger, bridge_name, errors)
 
     reload_result = subprocess.run(  # nosec B603 B607
-        ["sudo", "ufw", "reload"],
+        elevate(["ufw", "reload"]),
         capture_output=True,
         text=True,
         timeout=30,

@@ -14,11 +14,15 @@ import asyncio
 import hashlib
 import logging
 import os
+import platform
 import shutil
 import tempfile
 from typing import Any, Dict, Optional
 
+from src.sysmanage_agent.core.agent_privileges import command_tool, elevate
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
+from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.operations import plan_steps
 from src.i18n import _
 
 # ``asyncio`` is imported (used by the command-sequence handlers below) and
@@ -245,6 +249,10 @@ class GenericDeployment(GenericDeploymentPlanMixin):
             try:
                 shutil.copy2(path, backup_path)
             except PermissionError:
+                if plan_steps.uses_helper():
+                    # The root helper keeps the backup itself as it writes
+                    # the signed file (the signed spec asks for it).
+                    return backup_path, None
                 await self._sudo_copy(path, backup_path)
             self.logger.debug("Backed up existing file %s -> %s", path, backup_path)
             return backup_path, None
@@ -261,8 +269,6 @@ class GenericDeployment(GenericDeploymentPlanMixin):
         info = os.stat(source)
         await self._run_sudo(
             [
-                "sudo",
-                "-n",
                 "install",
                 "-p",
                 "-m",
@@ -276,6 +282,16 @@ class GenericDeployment(GenericDeploymentPlanMixin):
                 dest,
             ]
         )
+
+    async def _restore_as_root(self, backup_path: str, path: str) -> None:
+        """Put the backup back as root: the helper (which made it), or
+        ``install -p`` on an agent that still has it."""
+        if plan_steps.uses_helper():
+            answer = await plan_steps.restore_file(path)
+            if not answer.get("ok"):
+                raise PermissionError(root_helper.reason(answer))
+            return
+        await self._sudo_copy(backup_path, path)
 
     async def _write_atomic(
         self,
@@ -379,7 +395,9 @@ class GenericDeployment(GenericDeploymentPlanMixin):
             raise
 
     async def _run_sudo(self, argv) -> None:
-        """Run a ``sudo -n ...`` argv; PermissionError on a non-zero exit."""
+        """Run ``argv`` as root (the privileged runner adds ``sudo -n`` when
+        the agent is not root); PermissionError on a non-zero exit."""
+        argv = elevate(argv)
         # Same safe-cwd / safe-HOME shim as ``_exec_plan_command``;
         # see the docstring there for why ``/nonexistent`` HOME on
         # service-user accounts breaks sudo's PAM session module.
@@ -410,7 +428,8 @@ class GenericDeployment(GenericDeploymentPlanMixin):
         if proc.returncode != 0:
             stderr_text = (stderr_bytes or b"").decode("utf-8", "replace").strip()
             raise PermissionError(
-                f"sudo {argv[2]} failed (rc={proc.returncode}): {stderr_text}"
+                f"sudo {command_tool(argv)} failed (rc={proc.returncode}): "
+                f"{stderr_text}"
             )
 
     async def _write_via_sudo(
@@ -427,7 +446,16 @@ class GenericDeployment(GenericDeploymentPlanMixin):
         ``install(1)`` performs an atomic copy + chmod + chown in one shot, so
         the destination is never visible with intermediate permissions.  The
         staged tempfile is removed once install succeeds (or on any failure).
+
+        An agent that elevates through sudo has no ``install`` grant any more
+        (28.24): its root helper writes the server's signed file from the
+        signed content, mode and owner (``plan_file``).
         """
+        if plan_steps.uses_helper():
+            answer = await plan_steps.write_file(dest_path)
+            if not answer.get("ok"):
+                raise PermissionError(root_helper.reason(answer))
+            return
         file_descriptor, staged_path = tempfile.mkstemp(prefix=".sysmanage_deploy_")
         try:
             # ``newline=""`` disables Python's universal-newlines
@@ -454,16 +482,23 @@ class GenericDeployment(GenericDeploymentPlanMixin):
             # /tmp users a read window even though the destination
             # mode may end up world-readable.
             os.chmod(staged_path, 0o600)
+            # GNU ``-D`` creates any missing parent directories under
+            # dest_path as root (the destination tree, e.g.
+            # /var/mirror/<name>/, may not exist yet and the agent's
+            # unprivileged user can't make it).  BSD install(1) reads
+            # ``-D`` as "-D destdir" and swallowed ``-m`` (G-14), so there
+            # a missing parent is made first with ``install -d`` (an existing
+            # one is left alone: ``install -d`` would reset its mode).
+            if platform.system() in ("FreeBSD", "NetBSD", "OpenBSD", "Darwin"):
+                parent = os.path.dirname(dest_path) or "/"
+                if not os.path.isdir(parent):
+                    await self._run_sudo(["install", "-d", "-m", "755", "--", parent])
+                create_parents: list = []
+            else:
+                create_parents = ["-D"]
             argv = [
-                "sudo",
-                "-n",
                 "install",
-                # ``-D`` creates any missing parent directories under
-                # dest_path as root, with mode 0755 by default.
-                # Required when the destination tree (e.g.
-                # /var/mirror/<name>/) doesn't exist yet and the
-                # agent's unprivileged user can't make it itself.
-                "-D",
+                *create_parents,
                 "-m",
                 f"{mode:o}",
                 "-o",
@@ -535,7 +570,7 @@ class GenericDeployment(GenericDeploymentPlanMixin):
                 os.replace(backup_path, path)
             except PermissionError:
                 # Root-owned directory: restore as root, as the backup was made.
-                await self._sudo_copy(backup_path, path)
+                await self._restore_as_root(backup_path, path)
             self.logger.warning(
                 _("Rolled back %s from backup %s after failed deployment"),
                 path,

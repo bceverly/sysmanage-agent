@@ -93,18 +93,18 @@ def host(monkeypatch, tmp_path):
                            folder=tmp_path / "equip")  # fmt: skip
 
 
-def test_fedora_enables_the_copr_then_installs_restate_and_nfs_utils(host):
+def test_fedora_enables_the_copr_then_installs_restate(host):
     result = host.go("Linux", {"ID": "fedora", "VERSION_ID": "44"})
     assert result == {"success": True, "installed": "copr"}
     assert [_bare(a) for a in host.ran] == equip.fedora_steps()
-    assert host.ran[-1][-2:] == ["restate", "nfs-utils"] and not host.fetched
+    assert host.ran[-1][-2:] == ["-y", "restate"] and not host.fetched
 
 
-def test_el_installs_the_release_rpm_with_nfs_utils(host):
+def test_el_installs_the_release_rpm(host):
     result = host.go("Linux", {"ID": "almalinux", "VERSION_ID": "10.0"})
     assert result == {"success": True, "installed": V}
     path = str(host.folder / f"restate-{V}-1.el10.x86_64.rpm")
-    assert _bare(host.ran[-1]) == ["dnf", "install", "-y", path, "nfs-utils"]
+    assert _bare(host.ran[-1]) == ["dnf", "install", "-y", path]
     assert host.seen[path] == _body(f"restate-{V}-1.el10.x86_64.rpm")
     assert not list(host.folder.iterdir())  # removed afterwards
 
@@ -116,21 +116,21 @@ def test_el_without_a_package_for_its_processor_says_which_exist(host):
     assert host.ran == []
 
 
-def test_leap_installs_the_rpm_with_the_nfs_client(host):
+def test_leap_installs_the_rpm(host):
     host.go("Linux", {"ID": "opensuse-leap", "VERSION_ID": "16.0"})
     path = str(host.folder / f"restate-{V}-1.opensuseleap16.0.x86_64.rpm")
     assert _bare(host.ran[-1]) == ["zypper", "--non-interactive", "install",
-                                   "--allow-unsigned-rpm", path, "nfs-client"]  # fmt: skip
+                                   "--allow-unsigned-rpm", path]  # fmt: skip
 
 
 def test_tumbleweed_takes_the_newest_snapshots_rpm(host):
     host.go("Linux", {"ID": "opensuse-tumbleweed", "VERSION_ID": "20261029"})
-    assert host.ran[-1][-2].endswith(
+    assert host.ran[-1][-1].endswith(
         f"restate-{V}-1.opensusetumbleweed20261026.x86_64.rpm"
     )
 
 
-def test_alpine_adds_nfs_utils_then_both_checked_packages(host):
+def test_alpine_adds_both_checked_packages(host):
     result = host.go(
         "Linux", {"ID": "alpine", "VERSION_ID": "3.24.1"}, machine="aarch64"
     )
@@ -138,18 +138,17 @@ def test_alpine_adds_nfs_utils_then_both_checked_packages(host):
     names = [f"restate-{V}-r0-alpine3.24-aarch64.apk",
              f"restate-doc-{V}-r0-alpine3.24-aarch64.apk"]  # fmt: skip
     assert [_bare(a) for a in host.ran] == [
-        ["apk", "add", "nfs-utils"],
         ["apk", "add", "--allow-untrusted", *[str(host.folder / n) for n in names]],
     ]
 
 
-def test_debian_installs_the_release_deb_with_the_nfs_client(host):
+def test_debian_installs_the_release_deb(host):
     result = host.go("Linux", {"ID": "debian", "VERSION_ID": "12"})
     assert result == {"success": True, "installed": V}
     path = str(host.folder / f"restate-{V}-debian12-amd64.deb")
     assert [_bare(a) for a in host.ran] == [
         ["apt-get", "update"],
-        ["apt-get", "install", "-y", path, "nfs-common"],
+        ["apt-get", "install", "-y", path],
     ]
     assert host.seen[path] == _body(f"restate-{V}-debian12-amd64.deb")
     assert not list(host.folder.iterdir())  # removed afterwards
@@ -162,7 +161,7 @@ def test_a_debian_storage_host_gets_restate_proxy_by_dpkgs_processor_name(host):
     assert result["success"] is True
     names = [f"restate-{V}-debian13-arm64.deb", f"restate-proxy-{V}-debian13-arm64.deb"]
     assert _bare(host.ran[-1]) == [
-        "apt-get", "install", "-y", *[str(host.folder / n) for n in names], "nfs-common"
+        "apt-get", "install", "-y", *[str(host.folder / n) for n in names]
     ]  # fmt: skip
 
 
@@ -315,17 +314,14 @@ def test_openbsds_doas_admits_pkg_add_by_its_absolute_path():
     [
         ("Linux", {"ID": "ubuntu", "VERSION_ID": "24.04"}, None, "x86_64",
          [["apt-get", "update"],
-          ["apt-get", "install", "-y", "restate", "restate-proxy"],
-          ["apt-get", "install", "-y", "nfs-common"]]),
+          ["apt-get", "install", "-y", "restate", "restate-proxy"]]),
         ("Linux", {"ID": "fedora", "VERSION_ID": "44"}, None, "x86_64",
-         [["dnf", "install", "-y", "restate", "restate-proxy"],
-          ["dnf", "install", "-y", "nfs-utils"]]),
+         [["dnf", "install", "-y", "restate", "restate-proxy"]]),
         ("Linux", {"ID": "debian", "VERSION_ID": "13"}, None, "x86_64",
          [["apt-get", "update"],
-          ["apt-get", "install", "-y", "restate", "restate-proxy"],
-          ["apt-get", "install", "-y", "nfs-common"]]),
+          ["apt-get", "install", "-y", "restate", "restate-proxy"]]),
         ("Linux", {"ID": "alpine", "VERSION_ID": "3.23.4"}, None, "x86_64",
-         [["apk", "update"], ["apk", "add", "restate"], ["apk", "add", "nfs-utils"]]),
+         [["apk", "update"], ["apk", "add", "restate", "restate-proxy"]]),
         ("FreeBSD", None, "15.0-RELEASE", "amd64",
          [["pkg", "install", "-y", "restate", "restate-proxy"]]),
         ("OpenBSD", None, "8.0", "amd64", [["/usr/sbin/pkg_add", "restate"]]),
@@ -344,18 +340,13 @@ def test_an_air_gapped_site_installs_from_its_own_repositories(
     assert not host.fetched  # no PPA, COPR or GitHub: nothing from the internet
 
 
-def test_an_air_gapped_host_without_an_nfs_client_package_is_still_equipped(
-    host, monkeypatch
-):
-    # The site's tools repository carries restate and restate-proxy only; a
-    # host that came up air-gapped had no nfs-common and could not be equipped
-    # at all, though a restate-proxy target never mounts NFS (2026-11-25).
+def test_an_air_gapped_host_installs_restate_and_no_nfs_client(host, monkeypatch):
+    # The site's tools repository carries restate and restate-proxy only, and
+    # no host mounts NFS any more (28.10): nothing else is installed.
     ran = []
 
     async def run(argv):
         ran.append(_bare(argv))
-        if argv[-1] == "nfs-common":
-            return 100, "E: Package 'nfs-common' has no installation candidate"
         return 0, "ok"
 
     monkeypatch.setattr(
@@ -365,10 +356,9 @@ def test_an_air_gapped_host_without_an_nfs_client_package_is_still_equipped(
     result = asyncio.run(
         equip.equip("/nonexistent", run=run, system="Linux", local=True)
     )
-    assert result["success"] is True and result["installed"] == "local"
-    assert result["nfs_client"] == "unavailable"
-    assert "no installation candidate" in result["detail"]
-    assert ran[-2] == ["apt-get", "install", "-y", "restate"]
+    assert result == {"success": True, "installed": "local"}
+    assert ran == [["apt-get", "update"], ["apt-get", "install", "-y", "restate"]]
+    assert not any("nfs" in word for argv in ran for word in argv)
 
 
 def test_an_air_gapped_restate_that_will_not_install_still_fails(host, monkeypatch):
@@ -435,4 +425,43 @@ def test_the_bsd_release_packages_update_an_installed_restate():
     # The others install a newer package over the old by themselves.
     assert release.install_steps(release.FREEBSD, ["/p"], upgrade=True) == (
         release.install_steps(release.FREEBSD, ["/p"])
+    )
+
+
+def test_amazon_linux_swaps_in_the_full_gnupg_then_installs_the_el9_rpm(host):
+    result = host.go("Linux", {"ID": "amzn", "VERSION_ID": "2023"}, machine="aarch64")
+    assert result == {"success": True, "installed": V}
+    bare = [_bare(a) for a in host.ran]
+    assert bare[0] == ["rpm", "-q", "gnupg2-minimal"]
+    assert bare[1] == equip.GNUPG_SWAP and host.ran[1][:2] == ["sudo", "-n"]
+    path = str(host.folder / f"restate-{V}-1.el9.aarch64.rpm")
+    assert bare[-1] == ["dnf", "install", "-y", path]
+
+
+def test_amazon_linux_with_the_full_gnupg_swaps_nothing():
+    ran = []
+
+    async def run(argv):
+        ran.append(argv)
+        return (
+            (1, "package gnupg2-minimal is not installed") if "rpm" in argv else (0, "")
+        )
+
+    assert asyncio.run(equip.full_gnupg(run)) is None
+    assert ran == [["rpm", "-q", "gnupg2-minimal"]]
+
+
+def test_a_failed_gnupg_swap_stops_the_install():
+    async def run(argv):
+        return (0, "gnupg2-minimal-2.3") if "rpm" in argv else (1, "conflict")
+
+    result = asyncio.run(equip.full_gnupg(run))
+    assert result["success"] is False and result["reason"] == "install_failed"
+
+
+def test_only_amazon_linux_2023_is_a_target():
+    assert equip.target("Linux", {"ID": "amzn", "VERSION_ID": "2"}) is None
+    assert (
+        equip.target("Linux", {"ID": "amzn", "VERSION_ID": "2023"}, "x86_64").kind
+        == equip.AMAZON
     )

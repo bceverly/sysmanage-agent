@@ -53,6 +53,7 @@ import shutil
 import subprocess  # nosec B404  # fixed argv lists, no shell
 from typing import Callable, Dict, List, Optional, Set
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.collection import commercial_av_parsers as parse
 
 logger = logging.getLogger(__name__)
@@ -175,7 +176,7 @@ class Probe:
         ``sudo -n`` and the agent's exact-argument sudoers rules."""
         if self.euid == 0:
             return self.run(argv)
-        out = self.run(["sudo", "-n", *argv])
+        out = self.run(elevate(argv, self.system))
         return "" if out.lstrip().lower().startswith("sudo:") else out
 
     def process(self, *names: str) -> bool:

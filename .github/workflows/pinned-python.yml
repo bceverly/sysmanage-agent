@@ -177,10 +177,19 @@ jobs:
         with:
           client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          # Only what this job does with it: push a branch and a release tag,
+          # open or edit its pull request, keep its one issue current.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
 
       # The whole history and every tag: the last release and its pins.
+      # Credentials stay in this checkout ON PURPOSE: the steps below push a
+      # branch and a release tag as the App.  No artifact is uploaded from
+      # this job, so the persisted token cannot leave the runner that way.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
+          persist-credentials: true
           ref: main
           fetch-depth: 0
           token: ${{ steps.app.outputs.token }}
@@ -275,6 +284,7 @@ jobs:
           SEVERITY: ${{ steps.plan.outputs.severity }}
           LAST_TAG: ${{ steps.plan.outputs.last_tag }}
           TAG: ${{ steps.plan.outputs.tag }}
+          STEPS_BUILDS_OUTPUTS_PROCEED: ${{ steps.builds.outputs.proceed }}
         run: |
           set -euo pipefail
           DAYS=$(( ($(date +%s) - $(git log -1 --format=%ct "$LAST_TAG")) / 86400 ))
@@ -298,7 +308,7 @@ jobs:
             tee -a "$GITHUB_STEP_SUMMARY"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
           echo "done=$DONE" >> "$GITHUB_OUTPUT"
-          if [ "$GO" = yes ] && [ "${{ steps.builds.outputs.proceed }}" != yes ]; then
+          if [ "$GO" = yes ] && [ "${STEPS_BUILDS_OUTPUTS_PROCEED}" != yes ]; then
             echo "Builds are running: the release waits for the next quiet slot." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 

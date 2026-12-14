@@ -13,7 +13,10 @@ updates and never overrides them.
 
 dnf's versionlock needs nothing here: a locked version never appears in
 ``dnf check-update`` at all.  zypper's locks (``zypper addlock``) can be
-patterns (``kernel*``), so they match as globs.
+patterns (``kernel*``), so they match as globs.  Alpine's pins (a version
+constraint in ``/etc/apk/world``) and Arch's ``IgnorePkg`` / ``IgnoreGroup``
+in ``/etc/pacman.conf`` are holds too (ROADMAP 28.16 A26): ``pacman -Su``
+skips them, so offered for update they came back "failed".
 
 Read-only and unprivileged; any failure is "no holds known", never a failed
 scan.
@@ -73,6 +76,48 @@ def zypper_locked() -> set:
         row = dict(zip(header, cells))
         if row.get("Name") and row.get("Type", "package") in ("package", ""):
             names.add(row["Name"])
+    return names
+
+
+_APK_PIN = ("=", "<", ">", "~")
+
+
+def apk_pinned(world: str = "/etc/apk/world") -> set:
+    """``/etc/apk/world`` entries with a version constraint
+    (``nginx=1.26.2-r0``, ``curl<8.12``): apk keeps them where they are."""
+    names = set()
+    try:
+        with open(world, encoding="utf-8") as handle:
+            entries = handle.read().split()
+    except OSError:
+        return names
+    for entry in entries:
+        cut = min((entry.index(c) for c in _APK_PIN if c in entry), default=-1)
+        if cut > 0:
+            names.add(entry[:cut].split("@", 1)[0])
+    return names
+
+
+def _pacman_conf_values(path: str, key: str) -> list:
+    values = []
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                name, sep, rest = line.split("#", 1)[0].partition("=")
+                if sep and name.strip() == key:
+                    values.extend(rest.split())
+    except OSError:
+        pass
+    return values
+
+
+def pacman_ignored(conf: str = "/etc/pacman.conf") -> set:
+    """``IgnorePkg`` names (globs allowed) and every member of each
+    ``IgnoreGroup`` (``pacman -Sgq <group>``)."""
+    names = set(_pacman_conf_values(conf, "IgnorePkg"))
+    for group in _pacman_conf_values(conf, "IgnoreGroup"):
+        names.update(line.strip() for line in _run(["pacman", "-Sgq", group]).splitlines()
+                     if line.strip())  # fmt: skip
     return names
 
 

@@ -229,3 +229,33 @@ def test_an_empty_staging_directory_is_refused(tmp_path, monkeypatch):
     (tmp_path / "staging" / "usr").mkdir(parents=True)
     monkeypatch.setattr(sys, "argv", ["x", str(tmp_path / "staging"), "3.12.1.99"])
     assert _load().main() == 1
+
+
+@pytest.mark.parametrize("arch", ["aarch64", "riscv64", "powerpc64le"])
+def test_other_processors_name_their_abi(tmp_path, monkeypatch, arch):
+    """28.25: the ABI names the processor the runtime was built on."""
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", arch)
+    staging = _stage(tmp_path / "staging")
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
+    assert _load().main() == 0
+    assert (
+        json.loads((staging / "+MANIFEST").read_text())["arch"] == f"FreeBSD:*:{arch}"
+    )
+    compact = json.loads((staging / "+COMPACT_MANIFEST").read_text())
+    assert compact["arch"] == f"FreeBSD:*:{arch}"
+
+
+def test_the_system_python_form_names_major_and_processor(tmp_path, monkeypatch):
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", "riscv64")
+    staging, result = _system(tmp_path, monkeypatch)
+    assert result == 0
+    assert (
+        json.loads((staging / "+MANIFEST").read_text())["arch"] == "FreeBSD:15:riscv64"
+    )
+
+
+def test_an_unknown_processor_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", "powerpc64")
+    staging = _stage(tmp_path / "staging")
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
+    assert _load().main() == 2

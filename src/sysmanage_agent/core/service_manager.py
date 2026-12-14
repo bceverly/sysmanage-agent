@@ -1,0 +1,248 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""Service control and service status for every service manager.
+
+Until ROADMAP 28.16 the status check knew only ``systemctl is-active``, so on
+Alpine, the BSDs, macOS and Windows every service read "systemctl not found"
+(G-12), and a Windows ``restart`` ran ``sc stop`` alone and reported success
+-- the service was left stopped (G-11).
+
+* systemd: ``systemctl <action> <svc>`` / ``systemctl is-active <svc>``.
+* OpenRC (Alpine): ``rc-service <svc> <action>``, ``rc-update add|del`` for
+  enable/disable, ``rc-service <svc> status``.
+* launchd (macOS): ``launchctl kickstart|enable|disable system/<svc>``,
+  ``launchctl print system/<svc>``.
+* Windows SCM: ``sc start|stop|config``; a restart is a stop, a wait for
+  STOPPED, then a start, and reports what the start said; ``sc query``.
+* FreeBSD / OpenBSD / NetBSD: control in ``bsd_service_control``; status
+  here: ``service <svc> onestatus``, ``rcctl check <svc>``,
+  ``/etc/rc.d/<svc> onestatus`` (``one`` so a service that is not enabled
+  in rc.conf still answers).
+
+Status reads need no root, so they are never elevated; control commands go
+through the privileged runner in the caller.  ``runner`` is
+``async_utils.run_command_async`` (or a test double) everywhere here.
+"""
+
+import asyncio
+import posixpath
+import re
+import shutil
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+
+from src.i18n import _
+from src.sysmanage_agent.core import bsd_service_control
+
+Runner = Callable[..., Awaitable[Any]]
+
+# sc.exe exits with the Win32 error code.
+_SC_NOT_ACTIVE = 1062  # ERROR_SERVICE_NOT_ACTIVE: a stop of a stopped service
+_SC_ALREADY_RUNNING = 1056  # ERROR_SERVICE_ALREADY_RUNNING
+# How long a Windows restart waits for the service to reach STOPPED.
+WINDOWS_STOP_WAIT_SECONDS = 30
+_SC_STATE = re.compile(r"STATE\s*:\s*\d+\s+(\w+)")
+_OPENRC_STATE = re.compile(r"status:\s*(\w+)")
+_LAUNCHD_STATE = re.compile(r"^\s*state\s*=\s*(.+?)\s*$", re.MULTILINE)
+
+# Each manager's words, in systemd's (what the server already shows).
+_OPENRC_WORDS = {"started": "active", "stopped": "inactive", "crashed": "failed"}
+_SC_WORDS = {
+    "RUNNING": "active",
+    "STOPPED": "inactive",
+    "START_PENDING": "activating",
+    "STOP_PENDING": "deactivating",
+    "PAUSED": "inactive",
+}
+
+
+def detect_manager() -> Optional[Tuple[str, Any]]:
+    """``(kind, tool)`` of the first service manager on PATH, or None.
+
+    Order: systemctl, OpenRC (rc-service AND rc-update), launchctl, sc.exe.
+    The BSDs never reach here: ``bsd_service_control`` handles them."""
+    systemctl = shutil.which("systemctl")
+    if systemctl:
+        return "systemd", systemctl
+    rc_service = shutil.which("rc-service")
+    rc_update = shutil.which("rc-update")
+    if rc_service and rc_update:
+        return "openrc", (rc_service, rc_update)
+    launchctl = shutil.which("launchctl")
+    if launchctl:
+        return "launchd", launchctl
+    sc_path = shutil.which("sc.exe") or shutil.which("sc")
+    if sc_path:
+        return "sc", sc_path
+    return None
+
+
+def build_control_cmd(action: str, service: str) -> Optional[List[str]]:
+    """argv for one action on one service, or None when no manager exists.
+
+    A Windows ``restart`` is not one command (see ``windows_restart``): the
+    argv given for it is the start, which the caller runs only after the
+    stop has finished."""
+    manager = detect_manager()
+    if manager is None:
+        return None
+    kind, tool = manager
+    if kind == "systemd":
+        return [tool, action, service]
+    if kind == "openrc":
+        rc_service, rc_update = tool
+        if action in ("enable", "disable"):
+            return [rc_update, "add" if action == "enable" else "del", service,
+                    "default"]  # fmt: skip
+        return [rc_service, service, action]
+    if kind == "launchd":
+        # Service names on macOS are reverse-DNS (com.sysmanage.agent);
+        # this form covers the system daemons in /Library/LaunchDaemons.
+        mapping = {
+            "start": ["start", service],
+            "stop": ["stop", service],
+            "restart": ["kickstart", "-k", f"system/{service}"],
+            "enable": ["enable", f"system/{service}"],
+            "disable": ["disable", f"system/{service}"],
+        }
+        return [tool] + mapping[action]
+    mapping = {
+        "start": ["start", service],
+        "stop": ["stop", service],
+        "restart": ["start", service],
+        "enable": ["config", service, "start=", "auto"],
+        "disable": ["config", service, "start=", "disabled"],
+    }
+    return [tool] + mapping[action]
+
+
+def is_windows_restart(action: str) -> bool:
+    """Whether ``action`` on this host is the multi-step Windows restart."""
+    manager = detect_manager()
+    return action == "restart" and manager is not None and manager[0] == "sc"
+
+
+def _output(result: Any) -> str:
+    return (
+        (result.stderr or "").strip()
+        or (result.stdout or "").strip()
+        or _("Unknown error")
+    )
+
+
+def windows_state(text: str) -> str:
+    """``RUNNING`` / ``STOPPED`` / ... from ``sc query``; "" when absent."""
+    match = _SC_STATE.search(text or "")
+    return match.group(1).upper() if match else ""
+
+
+async def windows_restart(
+    sc_path: str,
+    service: str,
+    runner: Runner,
+    wait_seconds: int = WINDOWS_STOP_WAIT_SECONDS,
+    sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
+) -> Tuple[bool, str]:
+    """Stop, wait for STOPPED, start: ``(ok, error)`` of the real outcome.
+
+    A service that was not running is simply started (a restart of a stopped
+    service starts it, as systemd's does)."""
+    stop = await runner([sc_path, "stop", service], timeout=30.0)
+    if stop.returncode not in (0, _SC_NOT_ACTIVE):
+        return False, _output(stop)
+    for _attempt in range(max(1, wait_seconds)):
+        query = await runner([sc_path, "query", service], timeout=10.0)
+        if windows_state(query.stdout) == "STOPPED":
+            break
+        await sleep(1.0)
+    else:
+        return False, _(
+            "Service %(service)s did not stop within %(seconds)d seconds"
+        ) % {"service": service, "seconds": wait_seconds}
+    start = await runner([sc_path, "start", service], timeout=30.0)
+    if start.returncode in (0, _SC_ALREADY_RUNNING):
+        return True, ""
+    return False, _output(start)
+
+
+# ----------------------------------------------------------------------
+# status
+# ----------------------------------------------------------------------
+
+
+def _status(word: str, active: bool) -> Dict[str, Any]:
+    return {"success": True, "status": word, "active": active}
+
+
+def _status_error(error: str) -> Dict[str, Any]:
+    return {"success": False, "status": "unknown", "error": error}
+
+
+def status_argv(service: str) -> Optional[Tuple[str, List[str]]]:
+    """``(kind, argv)`` that reads ``service``'s state here, or None when
+    this host has no service manager the agent knows."""
+    bsd = bsd_service_control.bsd_system()
+    if bsd == "OpenBSD":
+        return "rcctl", [bsd_service_control.tool("rcctl"), "check", service]
+    if bsd == "FreeBSD":
+        return "rc", [bsd_service_control.tool("service"), service, "onestatus"]
+    if bsd == "NetBSD":
+        script = posixpath.join(bsd_service_control.NETBSD_RC_D, service)
+        return "rc", [script, "onestatus"]
+    manager = detect_manager()
+    if manager is None:
+        return None
+    kind, tool = manager
+    if kind == "systemd":
+        return kind, [tool, "is-active", service]
+    if kind == "openrc":
+        return kind, [tool[0], service, "status"]
+    if kind == "launchd":
+        return kind, [tool, "print", f"system/{service}"]
+    return kind, [tool, "query", service]
+
+
+def parse_status(kind: str, result: Any) -> Dict[str, Any]:
+    """One status read's answer, in systemd's words."""
+    out = f"{result.stdout or ''}\n{result.stderr or ''}"
+    if kind == "systemd":
+        word = (result.stdout or "").strip() or "unknown"
+        return _status(word, word == "active")
+    if kind == "openrc":
+        match = _OPENRC_STATE.search(out)
+        if not match:
+            return _status_error(_output(result))
+        word = _OPENRC_WORDS.get(match.group(1).lower(), match.group(1).lower())
+        return _status(word, word == "active")
+    if kind == "launchd":
+        if result.returncode != 0:
+            return _status_error(_output(result))
+        match = _LAUNCHD_STATE.search(result.stdout or "")
+        running = bool(match) and match.group(1).lower() == "running"
+        return _status("active" if running else "inactive", running)
+    if kind == "sc":
+        state = windows_state(result.stdout)
+        if not state:
+            return _status_error(_output(result))
+        word = _SC_WORDS.get(state, state.lower())
+        return _status(word, word == "active")
+    # rc.d (FreeBSD / NetBSD onestatus) and rcctl check: 0 means running.
+    if result.returncode == 0:
+        return _status("active", True)
+    if "not running" in out or "(failed)" in out:
+        return _status("inactive", False)
+    return _status_error(_output(result))
+
+
+async def service_status(service: str, runner: Runner) -> Dict[str, Any]:
+    """``{"success", "status", "active"}`` (or ``error``) for one service."""
+    bsd = bsd_service_control.bsd_system()
+    if bsd and not bsd_service_control.valid_service(service):
+        return _status_error(_("Invalid service name: %s") % service)
+    found = status_argv(service)
+    if found is None:
+        return _status_error(_("systemctl not found"))
+    kind, argv = found
+    result = await runner(argv, timeout=10.0)
+    return parse_status(kind, result)

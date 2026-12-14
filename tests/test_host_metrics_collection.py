@@ -58,7 +58,7 @@ def test_collects_the_five_series():
         hm.MEMORY_USED_PERCENT: 60.0,
         hm.SWAP_USED_PERCENT: 3.0,
         hm.LOAD_1M: 1.5,
-        hm.DISK_USED_PERCENT_MAX: 91.46,
+        hm.DISK_USED_PERCENT_MAX: 91.0,
     }
     assert payload["collected_at"]
 
@@ -69,7 +69,7 @@ def test_fullest_disk_ignores_images_memory_and_read_only_mounts():
     with patch(PSUTIL) as mock:
         _psutil(mock)
         payload = hm.HostMetricsCollector().collect()
-    assert payload["metrics"][hm.DISK_USED_PERCENT_MAX] == 91.46
+    assert payload["metrics"][hm.DISK_USED_PERCENT_MAX] == 91.0
 
 
 def test_no_swap_is_absent_not_zero():
@@ -157,3 +157,16 @@ def test_sender_does_nothing_before_approval():
     asyncio.run(dc._send_host_metrics_update())  # pylint: disable=protected-access
     agent.send_message.assert_not_awaited()
     dc.host_metrics_collector.collect.assert_not_called()
+
+
+def test_root_reserve_counts_as_used_like_the_disk_list():
+    # An FFS root: 100 blocks, 75 used, 25 free of which 5 are root's
+    # reserve.  psutil says 75 / 95 = 78.9%; the server's disk list says
+    # (100 - 20) / 100 = 80%.  The metric must agree with the disk list or
+    # the server clears the host's fullest mount (ROADMAP 28.16).
+    with patch(PSUTIL) as mock:
+        _psutil(mock)
+        mock.disk_partitions.return_value = [Part("/dev/wd0a", "/", "ffs", "rw,local")]
+        mock.disk_usage.side_effect = lambda path: Usage(100, 75, 20, 78.9)
+        payload = hm.HostMetricsCollector().collect()
+    assert payload["metrics"][hm.DISK_USED_PERCENT_MAX] == 80.0

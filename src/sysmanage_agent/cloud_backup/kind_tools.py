@@ -105,7 +105,8 @@ PYICLOUD_PINS = (
     "tinyhtml==1.3.0", "typing-inspection==0.4.5", "typing_extensions==4.16.0",
     "tzlocal==5.4.5", "urllib3==2.8.0",
 )  # fmt: skip
-STORAGE_SYSTEMS = ("Linux", "FreeBSD", "OpenBSD", "NetBSD")
+# Storage hosts only (see tool.SUPPORTED_SYSTEMS).
+STORAGE_SYSTEMS = tool.SUPPORTED_SYSTEMS
 
 RCLONE, VDIRSYNCER, NOTES = "rclone", "vdirsyncer", "notes"
 PYICLOUD = "pyicloud"
@@ -158,6 +159,8 @@ def drive_unavailable_reason(
     system: Optional[str] = None,
 ) -> Optional[str]:
     """For the capability report: Drive runs once Enable installed rclone."""
+    if (system or platform.system()) not in STORAGE_SYSTEMS:
+        return tool.REASON_WRONG_PLATFORM
     if rclone_zip(system) is None:
         return tool.REASON_WRONG_PLATFORM
     found = installed(state_dir, RCLONE, read_text)

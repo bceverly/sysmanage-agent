@@ -209,7 +209,7 @@ class TestPackageCollectionScheduler:
                     await self.scheduler.run_package_collection_loop()
 
                 self.mock_logger.debug.assert_called_with(
-                    "Package collection scheduler cancelled"
+                    "Package collection scheduler canceled"
                 )
 
     @pytest.mark.asyncio

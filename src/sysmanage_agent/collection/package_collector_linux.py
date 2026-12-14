@@ -33,6 +33,7 @@ class LinuxPackageCollector(BasePackageCollector):
             ("dnf", self._collect_dnf_packages),
             ("zypper", self._collect_zypper_packages),
             ("pacman", self._collect_pacman_packages),
+            ("apk", self._collect_apk_packages),
             ("snap", self._collect_snap_packages),
             ("flatpak", self._collect_flatpak_packages),
         ]
@@ -195,6 +196,43 @@ class LinuxPackageCollector(BasePackageCollector):
         except Exception as error:
             logger.exception(_("Error collecting Pacman packages: %s"), error)
             return 0
+
+    def _collect_apk_packages(self) -> int:
+        """Collect packages from apk (Alpine): the catalog was empty there,
+        so the Install dialog offered nothing (GAP-A25)."""
+        try:
+            result = subprocess.run(  # nosec B603, B607
+                ["apk", "search", "-v"],
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=False,
+            )
+            if result.returncode != 0:
+                logger.error(_("Failed to get apk package list"))
+                return 0
+            return self._store_packages("apk", self._parse_apk_output(result.stdout))
+        except Exception as error:
+            logger.exception(_("Error collecting apk packages: %s"), error)
+            return 0
+
+    @staticmethod
+    def _parse_apk_output(output: str) -> List[Dict[str, str]]:
+        """``apk search -v``: ``name-<version>-r<n> - description`` lines."""
+        packages = []
+        for line in output.splitlines():
+            head, _sep, description = line.partition(" - ")
+            parts = head.strip().rsplit("-", 2)
+            if len(parts) != 3 or not parts[2].startswith("r"):
+                continue
+            packages.append(
+                {
+                    "name": parts[0],
+                    "version": f"{parts[1]}-{parts[2]}",
+                    "description": description.strip(),
+                }
+            )
+        return packages
 
     def _collect_snap_packages(self) -> int:
         """Collect packages from Snap."""

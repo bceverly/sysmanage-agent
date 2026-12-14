@@ -33,6 +33,8 @@ import subprocess  # nosec B404  # fixed zfs argv, no shell
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core import root_files
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.offsite_cloud import bandwidth
 from src.sysmanage_agent.offsite_cloud import crypto
 from src.sysmanage_agent.offsite_cloud import datasets as ds
@@ -56,7 +58,7 @@ class Zfs:
 
     def _argv(self, argv: List[str]) -> List[str]:
         argv = [self.path] + list(argv[1:])
-        return (["sudo", "-n"] + argv) if self.sudo else argv
+        return elevate(argv) if self.sudo else argv
 
     def run(self, argv: List[str], privileged: bool = True) -> str:
         full = self._argv(argv) if privileged else [self.path] + list(argv[1:])
@@ -68,6 +70,17 @@ class Zfs:
                 f"{' '.join(argv[:2])}: {(done.stderr or '').strip() or done.returncode}"
             )
         return done.stdout or ""
+
+    def destroy(self, dataset: str, snapshot: str) -> None:
+        """One of the copy's own older snapshots: through the root helper
+        where the account elevates (no ``zfs destroy`` through sudo since
+        28.24); it never removes one of a dataset's two newest."""
+        if self.sudo and root_files.use_helper():
+            error = root_files.offsite_prune(dataset, snapshot)
+            if error:
+                raise ZfsError(f"zfs destroy {dataset}@{snapshot}: {error}")
+            return
+        self.run(ds.destroy(dataset, snapshot))
 
     def stream(self, argv: List[str]) -> subprocess.Popen:
         return subprocess.Popen(  # nosec B603  # argv from datasets.py
@@ -316,7 +329,7 @@ class Upload:  # pylint: disable=too-many-instance-attributes
                 self.zfs.run(ds.list_snapshots(name), privileged=False), name
             )
             for old in ds.to_remove(have, (self.state["snapshot"], base)):
-                self.zfs.run(ds.destroy(name, old))
+                self.zfs.destroy(name, old)
         except ZfsError as error:  # the copy is good; the next run tries again
             self.errors.append(f"{name}: {error}")
 

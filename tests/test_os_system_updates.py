@@ -391,13 +391,13 @@ systemd/focal-updates 245.4-4ubuntu3.15 amd64 [upgradable from: 245.4-4ubuntu3.1
         mock_run.assert_called()
 
     @patch("src.sysmanage_agent.collection.update_detection.platform.system")
-    @patch("builtins.open", create=True)
-    def test_detect_linux_system_updates_debian(self, mock_open, mock_platform):
+    @patch("src.sysmanage_agent.collection.distro_family.read_os_release")
+    def test_detect_linux_system_updates_debian(self, mock_release, mock_platform):
         """Test Linux system update detection on Debian."""
         mock_platform.return_value = "Linux"
 
-        # Mock /etc/os-release with Debian ID
-        mock_open.return_value.__enter__.return_value = ["ID=debian\n"]
+        # /etc/os-release says Debian ID
+        mock_release.return_value = {"ID": "debian"}
 
         with patch.object(
             self.linux_detector, "_detect_debian_system_updates"
@@ -406,14 +406,14 @@ systemd/focal-updates 245.4-4ubuntu3.15 amd64 [upgradable from: 245.4-4ubuntu3.1
             mock_debian.assert_called_once()
 
     @patch("src.sysmanage_agent.collection.update_detection.platform.system")
-    @patch("builtins.open", create=True)
-    def test_detect_linux_system_updates_redhat(self, mock_open, mock_platform):
+    @patch("src.sysmanage_agent.collection.distro_family.read_os_release")
+    def test_detect_linux_system_updates_redhat(self, mock_release, mock_platform):
         """Test Linux system update detection on Red Hat."""
         mock_platform.return_value = "Linux"
         self.detector = UpdateDetector()
 
-        # Mock /etc/os-release with Red Hat ID
-        mock_open.return_value.__enter__.return_value = ["ID=rhel\n"]
+        # /etc/os-release says Red Hat ID
+        mock_release.return_value = {"ID": "rhel"}
 
         with patch.object(
             self.detector.detector, "_detect_redhat_system_updates"
@@ -422,14 +422,14 @@ systemd/focal-updates 245.4-4ubuntu3.15 amd64 [upgradable from: 245.4-4ubuntu3.1
             mock_redhat.assert_called_once()
 
     @patch("src.sysmanage_agent.collection.update_detection.platform.system")
-    @patch("builtins.open", create=True)
-    def test_detect_linux_system_updates_arch(self, mock_open, mock_platform):
+    @patch("src.sysmanage_agent.collection.distro_family.read_os_release")
+    def test_detect_linux_system_updates_arch(self, mock_release, mock_platform):
         """Test Linux system update detection on Arch."""
         mock_platform.return_value = "Linux"
         self.detector = UpdateDetector()
 
-        # Mock /etc/os-release with Arch ID
-        mock_open.return_value.__enter__.return_value = ["ID=arch\n"]
+        # /etc/os-release says Arch ID
+        mock_release.return_value = {"ID": "arch"}
 
         with patch.object(
             self.detector.detector, "_detect_arch_system_updates"
@@ -438,14 +438,14 @@ systemd/focal-updates 245.4-4ubuntu3.15 amd64 [upgradable from: 245.4-4ubuntu3.1
             mock_arch.assert_called_once()
 
     @patch("src.sysmanage_agent.collection.update_detection.platform.system")
-    @patch("builtins.open", create=True)
-    def test_detect_linux_system_updates_suse(self, mock_open, mock_platform):
+    @patch("src.sysmanage_agent.collection.distro_family.read_os_release")
+    def test_detect_linux_system_updates_suse(self, mock_release, mock_platform):
         """Test Linux system update detection on SUSE."""
         mock_platform.return_value = "Linux"
         self.detector = UpdateDetector()
 
-        # Mock /etc/os-release with openSUSE ID
-        mock_open.return_value.__enter__.return_value = ["ID=opensuse\n"]
+        # /etc/os-release says openSUSE ID
+        mock_release.return_value = {"ID": "opensuse"}
 
         with patch.object(
             self.detector.detector, "_detect_suse_system_updates"

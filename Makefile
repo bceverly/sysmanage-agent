@@ -24,6 +24,9 @@ help:
 	@echo "  make check-test-models - Check model synchronization and database compatibility"
 	@echo "  make security      - Run comprehensive security analysis (all tools)"
 	@echo "  make security-full - Run comprehensive security analysis (all tools)"
+	@echo "  make lint-supply-chain - Hidden characters, opaque content, workflows, backdoor rules"
+	@echo "  make lint-workflows    - zizmor + actionlint over .github/ (pinned, verified tools)"
+	@echo "  make analyze-supply-chain - OSV-Scanner, deptry, vulture, mypy (advisory counts)"
 	@echo "  make security-python - Run Python security scanning (Bandit + Safety)"
 	@echo "  make security-secrets - Run secrets detection"
 	@echo "  make security-upgrades - Check for security package upgrades"
@@ -141,6 +144,12 @@ help:
 
 # Virtual environment activation
 VENV = .venv
+# The scanners live in their OWN venvs (see the .safety-venv / .semgrep-venv
+# targets): safety pins filelock<4.0 and semgrep pins mcp==1.29.0 and
+# wcmatch~=8.3, all with open advisories, so co-installed they failed the
+# pip-audit gate over .venv on the tools' dependencies rather than ours.
+SAFETY_VENV = .venv-safety
+SEMGREP_VENV = .venv-semgrep
 
 # Platform detection and variable setup
 ifeq ($(OS),Windows_NT)
@@ -153,6 +162,7 @@ ifeq ($(OS),Windows_NT)
     PYTHON = "$(VENV)/Scripts/python.exe"
     PIP = "$(VENV)/Scripts/pip.exe"
     SEMGREP = semgrep
+    SAFETY_PY = "$(SAFETY_VENV)/Scripts/python.exe"
     RM = rmdir /s /q
     PYTHON_CMD = python
     VENV_ACTIVATE = $(VENV)/Scripts/activate
@@ -164,7 +174,8 @@ else
     # Unix/BSD/Linux defaults (works on FreeBSD)
     PYTHON = $(VENV)/bin/python
     PIP = $(VENV)/bin/pip
-    SEMGREP = $(VENV)/bin/semgrep
+    SEMGREP = $(SEMGREP_VENV)/bin/semgrep
+    SAFETY_PY = $(SAFETY_VENV)/bin/python
     RM = rm -rf
     # Prefer a plain ``python3``; on systems that only ship a versioned binary
     # (e.g. NetBSD, where the interpreter is ``python3.13`` with no ``python3``
@@ -189,10 +200,10 @@ stale_venv = $(shell d=$(1); [ -f "$$d/pyvenv.cfg" ] || exit 0; \
 	cfg=$$(sed -n 's/^version[_a-z]* *= *\([0-9]*\.[0-9]*\).*/\1/p' "$$d/pyvenv.cfg" | head -1); \
 	run=$$("$$d/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null); \
 	if [ -z "$$run" ] || [ "$$cfg" != "$$run" ]; then echo "$$d"; fi)
-STALE_VENVS := $(strip $(call stale_venv,$(VENV)))
+STALE_VENVS := $(strip $(call stale_venv,$(VENV)) $(call stale_venv,$(SAFETY_VENV)) $(call stale_venv,$(SEMGREP_VENV)))
 ifneq ($(STALE_VENVS),)
 $(info [INFO] Rebuilding virtual environment(s) made by a Python this system no longer has: $(STALE_VENVS))
-$(shell rm -rf $(STALE_VENVS))
+$(shell rm -rf $(STALE_VENVS) $(if $(filter $(SAFETY_VENV),$(STALE_VENVS)),.safety-venv) $(if $(filter $(SEMGREP_VENV),$(STALE_VENVS)),.semgrep-venv))
 endif
 endif
 
@@ -709,6 +720,18 @@ lint-license-headers:
 lint-license-headers-fix:
 	@$(PYTHON) scripts/check_license_headers.py --fix
 
+# Platform-parity matrix (parity/matrix.yaml): every command and periodic
+# report x every platform, generated from the handler map, the capability
+# probes run under each platform's facts, and parity/overrides.yaml.
+# tests/test_parity_matrix.py fails while the committed file is stale.
+# DOCS=../sysmanage-docs/data/parity.yaml also writes the docs site's copy.
+parity-matrix:
+	@$(PYTHON) scripts/build_parity_matrix.py --totals $(if $(DOCS),--docs "$(DOCS)")
+
+parity-matrix-check:
+	@$(PYTHON) scripts/build_parity_matrix.py --check
+.PHONY: parity-matrix parity-matrix-check
+
 lint-file-length:
 	@echo "Checking file lengths (max 1000 lines; scripts/ + generated i18n exempt)..."
 ifeq ($(OS),Windows_NT)
@@ -739,7 +762,7 @@ endif
 lint-freebsd-port:
 	@$(PYTHON) scripts/check_freebsd_port.py
 
-lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port
+lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-security-matrix
 	@echo "=== Python Linting ==="
 	@echo "Running pylint..."
 ifeq ($(OS),Windows_NT)
@@ -1016,43 +1039,78 @@ test-lucky13: setup-venv
 	@echo "=== MITRE Lucky 13 (Unforgivable Vulnerabilities) ==="
 	@$(PYTHON) -m pytest tests/lucky13 -m lucky13 -v --tb=short -p no:cacheprovider
 
-# Python security analysis (Bandit + Safety)
-security-python: setup-venv
+# Isolated venv for ``safety`` (requirements-safety.txt): safety 3.8.x requires
+# filelock<4.0, which held .venv on a filelock with ~40 advisories.  The marker
+# file rebuilds it only when requirements-safety.txt changes.
+.safety-venv: requirements-safety.txt
+ifeq ($(OS),Windows_NT)
+	@echo Creating the safety tool venv ($(SAFETY_VENV))...
+	@if not exist $(SAFETY_VENV) $(PYTHON_CMD) -m venv $(SAFETY_VENV)
+	@$(SAFETY_PY) -m pip install --quiet --upgrade pip
+	@$(SAFETY_PY) -m pip install --quiet -r requirements-safety.txt
+	@type nul > .safety-venv
+else
+	@echo "Creating the safety tool venv ($(SAFETY_VENV))..."
+	@test -d $(SAFETY_VENV) || $(PYTHON_CMD) -m venv $(SAFETY_VENV)
+	@$(SAFETY_PY) -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
+	@$(SAFETY_PY) -m pip install --quiet -r requirements-safety.txt
+	@touch .safety-venv
+endif
+
+# Isolated venv for ``semgrep`` (requirements-semgrep.txt): semgrep pins
+# mcp==1.29.0 and wcmatch~=8.3, both with open advisories.  Linux/macOS only
+# (no BSD or Windows wheel); elsewhere the scan says it is skipped.  Rebuilds
+# only when requirements-semgrep.txt changes.
+.semgrep-venv: requirements-semgrep.txt
+ifeq ($(OS),Windows_NT)
+	@echo Semgrep has no Windows wheel - skipping its venv
+	@type nul > .semgrep-venv
+else
+	@echo "Creating the semgrep tool venv ($(SEMGREP_VENV))..."
+	@test -d $(SEMGREP_VENV) || $(PYTHON_CMD) -m venv $(SEMGREP_VENV)
+	@$(SEMGREP_VENV)/bin/python -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
+	@$(SEMGREP_VENV)/bin/python -m pip install --quiet -r requirements-semgrep.txt \
+		|| echo "Note: semgrep not available on this platform (BSD) - skipping"
+	@touch .semgrep-venv
+endif
+
+# Python security analysis (Bandit + Semgrep + Safety + pip-audit)
+security-python: setup-venv .safety-venv .semgrep-venv
 	@echo "=== Python Security Analysis ==="
 	@echo "Running Bandit static security analysis..."
 ifeq ($(OS),Windows_NT)
-	# Gate on Medium+High only. B603/B607 (subprocess) are intentionally skipped:
-	# this agent's core job is spawning subprocesses, so those checks flood with noise.
-	@$(PYTHON) -m bandit -r *.py src/ scripts/ -f screen --severity-level medium --skip B101,B404,B603,B607,B608
+	# Gate on Medium+High only.  The skips (B603/B607 among them: this agent's
+	# core job is spawning subprocesses) and their reasons live in .bandit, read
+	# here and by ci.yml alike; the scope is the same in both (ROADMAP 28.31).
+	@$(PYTHON) -m bandit --ini .bandit -r main.py src/ scripts/ -f screen --severity-level medium
 	@echo.
-	@echo "Running Safety dependency vulnerability scan..."
-	@$(PYTHON) -m safety scan --output screen
+	@echo "Running Safety dependency vulnerability scan (its own venv)..."
+	@$(SAFETY_PY) -m safety scan --output screen
 	@echo.
 	@echo "=== Current dependency versions (for upgrade reference) ==="
 	@$(PYTHON) -m pip list | findstr /r "cryptography aiohttp black bandit websockets PyYAML SQLAlchemy alembic" || echo "Package list completed"
 else
-	# Gate on Medium+High only. B603/B607 (subprocess) are intentionally skipped:
-	# this agent's core job is spawning subprocesses, so those checks flood with noise.
-	@$(PYTHON) -m bandit -r *.py src/ scripts/ -f screen --severity-level medium --skip B101,B404,B603,B607,B608
+	# Gate on Medium+High only.  The skips (B603/B607 among them: this agent's
+	# core job is spawning subprocesses) and their reasons live in .bandit, read
+	# here and by ci.yml alike; the scope is the same in both (ROADMAP 28.31).
+	@$(PYTHON) -m bandit --ini .bandit -r main.py src/ scripts/ -f screen --severity-level medium
 	@echo ""
-	@echo "Running Semgrep static analysis (local venv)..."
-	@echo "Tip: Export SEMGREP_APP_TOKEN to run the same Pro engine as CI"
-	@$(PYTHON) -c "import semgrep" 2>/dev/null || $(PIP) install --quiet semgrep
-ifeq ($(OS),Windows_NT)
-	@if defined SEMGREP_APP_TOKEN ($(SEMGREP) ci) else ($(SEMGREP) scan --metrics=off --config="p/default" --config="p/security-audit" --config="p/trailofbits" --config="p/python" --config="p/django" --config="p/flask" --config="p/owasp-top-ten") || echo "Semgrep scan completed"
-	@echo.
-else
-	@if [ -n "$$SEMGREP_APP_TOKEN" ]; then \
-		echo "Using Semgrep CI (Pro rules + supply chain)..."; \
-		$(SEMGREP) ci || true; \
-	else \
-		echo "Using local registry packs incl. p/trailofbits (set SEMGREP_APP_TOKEN for Pro parity)..."; \
-		$(SEMGREP) scan --metrics=off --error --config="p/default" --config="p/security-audit" --config="p/trailofbits" --config="p/python" --config="p/django" --config="p/flask" --config="p/owasp-top-ten"; \
+	@echo "Running Semgrep static analysis (its own venv)..."
+	@# GATING whether or not SEMGREP_APP_TOKEN is set (ROADMAP 28.31: with a
+	@# token this used to run only the advisory cloud scan, i.e. no gate).  The
+	@# pack list, the file list and the PATH handling (the venv's bin first, so
+	@# a pipx pysemgrep on PATH cannot answer) live in the synced script.
+	@$(PYTHON) scripts/run_semgrep_packs.py --semgrep $(SEMGREP)
+	@if [ -x $(SEMGREP) ] && [ -n "$$SEMGREP_APP_TOKEN" ]; then \
+		echo "Adding Semgrep CI (Pro rules + supply chain) as advisory enrichment..."; \
+		PATH="$(CURDIR)/$(SEMGREP_VENV)/bin:$$PATH" $(SEMGREP) ci || true; \
 	fi
 	@echo ""
-endif
-	@echo "Running Safety dependency vulnerability scan..."
-	@$(PYTHON) -m safety scan --output screen
+	@echo "Running the backdoor Semgrep rules (.semgrep/backdoor.yml)..."
+	@$(MAKE) lint-backdoor
+	@echo ""
+	@echo "Running Safety dependency vulnerability scan (its own venv)..."
+	@$(SAFETY_PY) -m safety scan --output screen
 	@echo ""
 	@echo "=== Current dependency versions (for upgrade reference) ==="
 	@$(PYTHON) -m pip list | grep -E "(cryptography|aiohttp|black|bandit|websockets|PyYAML|SQLAlchemy|alembic)" || echo "Package list completed"
@@ -1311,6 +1369,15 @@ installer-pkg:
 	mkdir -p "$$PAYLOAD_DIR/opt/sysmanage-agent"; \
 	mkdir -p "$$PAYLOAD_DIR/Library/LaunchDaemons"; \
 	cp -r "$$BUILD_DIR"/* "$$PAYLOAD_DIR/opt/sysmanage-agent/"; \
+	mkdir -p "$$PAYLOAD_DIR/usr/local/sbin" "$$PAYLOAD_DIR/private/etc"; \
+	install -m 0755 installer/common/agent-helper "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper"; \
+	install -m 0644 installer/common/agent-helper-crypto "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-crypto"; \
+	install -m 0644 installer/common/agent-helper-repos "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-repos"; \
+	install -m 0644 installer/common/agent-helper-files "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-files"; \
+	install -m 0644 installer/common/agent-helper-plan "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-plan"; \
+	install -m 0644 installer/common/agent-helper-ops "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-ops"; \
+	install -m 0644 installer/common/agent-helper-backup "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-backup"; \
+	install -m 0644 installer/common/agent-helper.json "$$PAYLOAD_DIR/private/etc/sysmanage-agent-helper.json"; \
 	echo "✓ Payload structure created"; \
 	echo ""; \
 	echo "Creating LaunchDaemon plist..."; \
@@ -1387,6 +1454,8 @@ installer-pkg:
 		'	AGENT_PY=$$(/bin/sh ./install-python-macos.sh)' \
 		'fi' \
 		'echo "Building the agent with: $$AGENT_PY"' \
+		'# The root helper runs on the same root-owned Python (-I: isolated).' \
+		'sed -i.bak "1s|.*|#!$$AGENT_PY -IS|" /usr/local/sbin/sysmanage-agent-helper && rm -f /usr/local/sbin/sysmanage-agent-helper.bak' \
 		'if [ "$$ACTUAL_ARCH" = "arm64" ]; then' \
 		'	echo "Apple Silicon detected - forcing ARM64 architecture"' \
 		'	echo "Creating ARM64 virtual environment with system Python..."' \
@@ -1442,13 +1511,6 @@ installer-pkg:
 		'' \
 		'  # Number of backup log files to keep' \
 		'  backup_count: 5' \
-		'' \
-		'# Collection intervals (in seconds)' \
-		'collection:' \
-		'  system_info_interval: 300  # 5 minutes' \
-		'  package_info_interval: 3600  # 1 hour' \
-		'  update_check_interval: 3600  # 1 hour' \
-		'  hardware_info_interval: 3600  # 1 hour' \
 		'' \
 		'# Security settings' \
 		'security:' \
@@ -1747,6 +1809,7 @@ installer-deb:
 	mkdir -p "$$BUILD_DIR/installer/common"; \
 	cp "installer/common/ensure-venv.sh" "$$BUILD_DIR/installer/common/"; \
 	cp "installer/common/drill-firewall" "$$BUILD_DIR/installer/common/"; \
+	cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$$BUILD_DIR/installer/common/"; \
 	cp "installer/common/malware-scan" "$$BUILD_DIR/installer/common/"; \
 	cp installer/ubuntu/*.sudoers "$$BUILD_DIR/installer/ubuntu/"; \
 	cp installer/ubuntu/*.example "$$BUILD_DIR/installer/ubuntu/"; \
@@ -2194,6 +2257,16 @@ installer-freebsd:
 	sed '1s|.*|#!/usr/local/lib/sysmanage-agent/python/bin/python3.12 -IS|' installer/common/drill-firewall-pf \
 		> "$$STAGE/usr/local/sbin/sysmanage-drill-firewall"; \
 	chmod 0755 "$$STAGE/usr/local/sbin/sysmanage-drill-firewall"; \
+	sed '1s|.*|#!/usr/local/lib/sysmanage-agent/python/bin/python3.12 -IS|' installer/common/agent-helper \
+		> "$$STAGE/usr/local/sbin/sysmanage-agent-helper"; \
+	chmod 0755 "$$STAGE/usr/local/sbin/sysmanage-agent-helper"; \
+	install -m 0644 installer/common/agent-helper-crypto "$$STAGE/usr/local/sbin/sysmanage-agent-helper-crypto"; \
+	install -m 0644 installer/common/agent-helper-repos "$$STAGE/usr/local/sbin/sysmanage-agent-helper-repos"; \
+	install -m 0644 installer/common/agent-helper-files "$$STAGE/usr/local/sbin/sysmanage-agent-helper-files"; \
+	install -m 0644 installer/common/agent-helper-plan "$$STAGE/usr/local/sbin/sysmanage-agent-helper-plan"; \
+	install -m 0644 installer/common/agent-helper-ops "$$STAGE/usr/local/sbin/sysmanage-agent-helper-ops"; \
+	install -m 0644 installer/common/agent-helper-backup "$$STAGE/usr/local/sbin/sysmanage-agent-helper-backup"; \
+	cp installer/common/agent-helper.json "$$STAGE/usr/local/etc/sysmanage-agent-helper.json.sample"; \
 	if [ -f sbom/sysmanage-agent-sbom.json ]; then \
 		cp sbom/sysmanage-agent-sbom.json "$$STAGE/usr/local/share/doc/sysmanage-agent/sbom/"; \
 	fi; \
@@ -2205,7 +2278,7 @@ installer-freebsd:
 	echo "Install with: sudo pkg add installer/dist/sysmanage-agent-$$VERSION.pkg"
 
 # Build Alpine .apk packages using Docker (replicates CI/CD Alpine build)
-# Supports ALPINE_VERSIONS env var (default: "3.19 3.20 3.21")
+# Supports ALPINE_VERSIONS env var (default: "3.22 3.23 3.24 3.25")
 installer-alpine:
 	@echo "=== Building Alpine .apk Packages via Docker ==="
 	@echo ""
@@ -2231,7 +2304,7 @@ installer-alpine:
 			echo "Building version: $$VERSION"; \
 		fi; \
 	fi; \
-	ALPINE_VERSIONS="$${ALPINE_VERSIONS:-3.19 3.20 3.21}"; \
+	ALPINE_VERSIONS="$${ALPINE_VERSIONS:-3.22 3.23 3.24 3.25}"; \
 	echo "Alpine versions: $$ALPINE_VERSIONS"; \
 	echo ""; \
 	mkdir -p installer/dist; \
@@ -2812,7 +2885,7 @@ flatpak:
 	@echo ""
 	@# Create runtime-only requirements (exclude dev/test dependencies)
 	@echo "Creating runtime requirements..."
-	@grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager" requirements.txt > installer/flatpak/requirements-runtime.txt
+	@grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit" requirements.txt > installer/flatpak/requirements-runtime.txt
 	@echo "✓ Runtime requirements created"
 	@echo ""
 	@# Download Python dependencies as wheels
@@ -3788,7 +3861,7 @@ deploy-copr:
 	cp "$$WORKSPACE/LICENSE" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/LICENSE"; \
 	mkdir -p "/tmp/$$TAR_NAME/installer/centos" "/tmp/$$TAR_NAME/installer/common" "/tmp/$$TAR_NAME/installer/python"; \
 	cp "$$WORKSPACE/installer/centos/"*.service "$$WORKSPACE/installer/centos/"*.sudoers "$$WORKSPACE/installer/centos/"*.example "/tmp/$$TAR_NAME/installer/centos/"; \
-	cp "$$WORKSPACE/installer/common/ensure-venv.sh" "$$WORKSPACE/installer/common/malware-scan" "$$WORKSPACE/installer/common/drill-firewall" "/tmp/$$TAR_NAME/installer/common/"; \
+	cp "$$WORKSPACE/installer/common/ensure-venv.sh" "$$WORKSPACE/installer/common/malware-scan" "$$WORKSPACE/installer/common/drill-firewall" "$$WORKSPACE/installer/common/agent-helper" "$$WORKSPACE/installer/common/agent-helper-crypto" "$$WORKSPACE/installer/common/agent-helper-repos" "$$WORKSPACE/installer/common/agent-helper-files" "$$WORKSPACE/installer/common/agent-helper-plan" "$$WORKSPACE/installer/common/agent-helper-ops" "$$WORKSPACE/installer/common/agent-helper-backup" "$$WORKSPACE/installer/common/agent-helper.json" "/tmp/$$TAR_NAME/installer/common/"; \
 	cp "$$WORKSPACE/installer/python/pinned_python.py" "$$WORKSPACE/installer/python/venv-python.sh" "/tmp/$$TAR_NAME/installer/python/"; \
 	cd /tmp; \
 	tar czf "sysmanage-agent-$$VERSION.tar.gz" "$$TAR_NAME/"; \
@@ -4462,3 +4535,24 @@ i18n-markup-fix: setup-venv
 	@$(PYTHON) scripts/i18n_check_markup.py --prune
 	@$(MAKE) --no-print-directory i18n-markup
 	@echo "[OK] i18n markup gate green"
+
+# ---------------------------------------------------------------------------
+# Supply-chain and backdoor defenses (ROADMAP 28.28).  The targets live in
+# supply-chain.mk, which is identical in all four repositories (synced from
+# sysmanage); these are the per-repository settings it reads.
+# ---------------------------------------------------------------------------
+SUPPLY_PY := $(PYTHON)
+SUPPLY_SEMGREP := $(SEMGREP)
+ifeq ($(OS),Windows_NT)
+SUPPLY_SEMGREP_DEP :=
+else
+SUPPLY_SEMGREP_DEP := .semgrep-venv
+endif
+SUPPLY_DEPTRY_ARGS := . --known-first-party src,main \
+	--extend-exclude "installer|packaging|scripts|parity|docs|sbom|htmlcov|logs" \
+	--requirements-files requirements-prod.txt
+SUPPLY_VULTURE_ARGS := src main.py --min-confidence 80 \
+	--exclude src/security/pqnative/vendor
+SUPPLY_MYPY_ARGS := src main.py --python-executable $(PYTHON) --ignore-missing-imports
+SUPPLY_GATING :=
+include supply-chain.mk

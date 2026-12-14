@@ -1,0 +1,797 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper-files -- removing what the agent manages as root,
+for the agent's root helper (installer/common/agent-helper), which reads this
+file through a root-owned path and runs it in a namespace of its own:
+``Refused`` and ``HELPER`` (the helper's own globals) come from it.  Not
+executable, never imported from the agent's tree.
+
+Before this (server ROADMAP 28.24), every package's sudoers file let the
+agent's account run bare ``rm``, ``zfs destroy -r *``, ``zfs destroy *`` and
+``btrfs subvolume delete *`` as root: any file, dataset or subvolume.  Each
+user of those commands is one op here, which builds its own argv (or removes
+through directory file descriptors) from checked fields:
+
+    {"op": "file_remove", "path": "/etc/restate/jobs.d/<uuid>.<action>.conf"}
+    {"op": "run_dir_remove", "kind": "clone" | "transfer", "run_id": "<uuid>"}
+    {"op": "repo_file_remove", "path": "/etc/yum.repos.d/x.repo", <signed>}
+    {"op": "plan_remove", "argv": ["sudo", "rm", "-f", "/abs"], <signed>}
+    {"op": "swap_remove", "kind": "file" | "btrfs", "mount": "/var"}
+    {"op": "swap_remove", "kind": "zvol", "pool": "rpool"}
+    {"op": "seal_remove", "mode": "zfs_snapshot", "dataset": "tank/b",
+                          "run_id": "<uuid>", <signed>}
+    {"op": "seal_remove", "mode": "btrfs_snapshot", "snapshot_dir": "/abs",
+                          "run_id": "<uuid>", <signed>}
+    {"op": "offsite_prune", "dataset": "tank/b/h", "snapshot":
+                            "sysmanage-offsite-20261214T101500Z"}
+    {"op": "storage_retire", "repository": "/abs/root/name", <signed>}
+
+``<signed>`` is ``envelope`` (the server's signed command message, checked as
+the playbook op checks one) and ``announcement`` (its command keys).
+
+WHAT EACH MAY TOUCH
+-------------------
+* file_remove: one file (never a directory) in a family the agent installs:
+  restate's job, key, rules, token, proxy CA and restate-proxy grant files
+  (directly in their directory under /etc/restate, by name pattern), a clone
+  or transfer run's files (/etc/restate/<kind>/<uuid>/<fixed name>), a
+  run's backup key file, and pacman's stale lock.  Every directory above it
+  is walked without following a symlink the agent could have planted.
+* run_dir_remove: exactly /etc/restate/<clone|transfer>/<uuid>, recursively
+  through directory descriptors, never into another filesystem.
+* repo_file_remove: a repository list file directly in one of the rules'
+  ``directories``, by extension, named by the server's signed
+  ``delete_third_party_repositories`` (its ``file_path``, or on FreeBSD its
+  ``name`` + ``.conf``).
+* plan_remove: an ``rm`` the server's signed ``apply_deployment_plan`` runs
+  as root (``sudo: true`` or a leading ``sudo``), exactly as signed: the
+  options -f / -r / -R only, absolute paths only, never ``/``, a top-level
+  directory, a path under the built-in deny list (/proc, /sys, /dev, /boot,
+  sudoers, the helper's own rules and state) or the rules' ``deny_prefixes``.
+  Each such command runs once per signed plan.
+* swap_remove: SysManage's swap file ``<mount>/sysmanage.swap``, its btrfs
+  subvolume ``<mount>/sysmanage-swap`` (mount one of /, /var, /home, /usr)
+  or its ZFS volume ``<pool>/sysmanage-swap`` -- never one still in use.
+* seal_remove (signed backup_run ``seal``): one ``<dataset>@sysmanage-<uuid>``
+  snapshot (recursive), or one btrfs seal ``<snapshot_dir>/sysmanage-<uuid>``
+  (its read-only subvolumes, then the empty directory) -- never the newest
+  seal, never one younger than ``seal_min_age_days``.
+* offsite_prune: one ``<dataset>@sysmanage-offsite-<UTC time>`` snapshot,
+  never one of that dataset's two newest.
+* storage_retire (signed backup_run ``retire`` naming the repository): a
+  directory holding restate's ``restate-repository`` marker -- its own ZFS
+  dataset (``zfs destroy -r`` of exactly that dataset), its own btrfs
+  subvolume, or a plain directory (flags cleared with ``chattr -a -i -R`` on
+  Linux first).  Each signed removal runs once.
+
+RULES (sections of the helper's rules file; absent: rules_section_missing,
+false: op_disabled)
+-----
+    agent_files       file_remove, run_dir_remove
+    repository_files  repo_file_remove; directories
+    plan_removals     plan_remove; deny_prefixes
+    swap              swap_remove
+    backup_storage    seal_remove, offsite_prune, storage_retire; roots,
+                      seal_min_age_days, max_timeout
+
+REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
+mismatch, not_signed, bad_path, bad_name, bad_kind, bad_option, wrong_family,
+denied_path, not_a_file, not_a_directory, symlink, other_filesystem,
+not_under_root, not_found, newest, too_young, in_use, not_subvolume,
+not_a_repository, not_empty, replayed, no_tool, timeout.
+"""
+
+import hashlib
+import json
+import os
+import re
+import signal
+import stat
+import subprocess  # nosec B404 - fixed argv built here
+import sys
+import time
+
+try:
+    Refused  # noqa: B018  # pylint: disable=used-before-assignment
+except NameError:  # loaded on its own (never in use)
+
+    class Refused(Exception):  # pylint: disable=function-redefined
+        """A request that must not be obeyed."""
+
+        def __init__(self, code, detail="", **extra):
+            super().__init__(detail or code)
+            self.code = code
+            self.detail = detail or code
+            self.extra = extra
+
+
+HELPER = globals().get("HELPER") or {}
+
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+RESTATE = "/etc/restate"
+KEY_NAME = re.compile(rf"^{UUID}-\d{{1,2}}\.key$")
+FAMILIES = (
+    (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf$")),
+    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc$")),
+    (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules$")),
+    (RESTATE + "/tokens",
+     re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token$")),
+    (RESTATE + "/proxy-ca", re.compile(rf"^{UUID}(\.(replica|offsite)\.{UUID})?\.pem$")),
+    (RESTATE + "/proxy.d", re.compile(r"^\w[\w.-]{0,63}\.conf$", re.ASCII)),
+    ("/run/sysmanage-agent/backup-keys", KEY_NAME),
+    ("/var/run/sysmanage-agent/backup-keys", KEY_NAME),
+    ("/var/lib/pacman", re.compile(r"^db\.lck$")),
+)  # fmt: skip
+RUN_DIR = re.compile(rf"^{RESTATE}/(clone|transfer)/({UUID})$")
+RUN_FILES = {
+    "clone": re.compile(r"^(token|proxy-ca\.pem|clones\.csv|first-boot\.sh)$"),
+    "transfer": re.compile(r"^(token|proxy-ca\.pem|signer\.asc)$"),
+}
+REPO_DIRS = ["/etc/apt/sources.list.d", "/etc/yum.repos.d", "/etc/zypp/repos.d",
+             "/usr/local/etc/pkg/repos"]  # fmt: skip
+FREEBSD_REPOS = "/usr/local/etc/pkg/repos"
+REPO_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources|repo|conf)$")
+# Never removed by a plan whatever the rules add (deny_prefixes adds more).
+DENY = ["/proc", "/sys", "/dev", "/boot", "/etc/sudoers", "/etc/sudoers.d",
+        "/etc/doas.conf", "/etc/sysmanage-agent-helper.json",
+        "/usr/local/etc/sysmanage-agent-helper.json",
+        "/usr/pkg/etc/sysmanage-agent-helper.json", "/var/lib/sysmanage-agent-helper",
+        "/var/db/sysmanage-agent-helper"]  # fmt: skip
+RM_NAMES = ("rm", "/bin/rm", "/usr/bin/rm")
+RM_OPTION = re.compile(r"^-[frR]+$")
+SWAP_MOUNTS = ("/", "/var", "/home", "/usr")
+SWAP_FILE, SWAP_SUBVOLUME, SWAP_ZVOL = "sysmanage.swap", "sysmanage-swap", "sysmanage-swap"
+# Each name starts with a letter or digit: never an option.
+POOL = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,254}$")
+DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]*(/[A-Za-z0-9][A-Za-z0-9_.:-]*)*$")
+SEAL = re.compile(rf"^sysmanage-{UUID}$")
+OFFSITE = re.compile(r"^sysmanage-offsite-\d{8}T\d{6}Z$")
+MARKER = "restate-repository"
+BTRFS_SUBVOLUME_ROOT_INODE = 256
+DAY = 86400
+DEFAULT_TIMEOUT = 4 * 3600
+STDERR_TAIL = 4000
+MAX_PATH = 1024
+_OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+
+# What a missing section should hold, as the refusal tells the admin.
+SECTIONS = {
+    "agent_files": {"enabled": True},
+    "repository_files": {"enabled": True, "directories": REPO_DIRS},
+    "plan_removals": {"enabled": True, "deny_prefixes": []},
+    "swap": {"enabled": True},
+    "backup_storage": {"enabled": True, "roots": [], "seal_min_age_days": 1,
+                       "max_timeout": DEFAULT_TIMEOUT},
+}  # fmt: skip
+
+
+def _log(op, verdict, code="", **details):
+    if HELPER.get("log"):
+        HELPER["log"](op, verdict, code, **details)
+
+
+def settings(rules, name):
+    """The section, refused when absent (saying what to add) or off."""
+    require = HELPER.get("require_section")
+    if require is not None:
+        return require(rules, name, SECTIONS[name])
+    conf = rules.get(name)
+    if not isinstance(conf, dict) or not conf.get("enabled"):
+        raise Refused("op_disabled", f"{name} is off in the rules")
+    return conf
+
+
+# ------------------------------------------------------------------ paths
+
+
+def check_path(value, what="path"):
+    """An absolute, normalized path below ``/`` (so never an option)."""
+    if (
+        not isinstance(value, str)
+        or not value.startswith("/")
+        or value.startswith("//")
+        or len(value) > MAX_PATH
+        or "\0" in value
+        or value == "/"
+        or os.path.normpath(value) != value
+    ):
+        raise Refused("bad_path", f"the {what} must be an absolute, normalized path")
+    return value
+
+
+def _within(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def check_uuid(value, what="run_id"):
+    if not isinstance(value, str) or not re.fullmatch(UUID, value):
+        raise Refused("bad_name", f"the {what} must be a lowercase uuid")
+    return value
+
+
+def parent_of(path):
+    """``(parent fd, name, canonical path)`` -- no symlink the agent could
+    plant is followed (the helper's own walk); None when the parent is gone."""
+    try:
+        return HELPER["open_parent"](path)
+    except Refused as refused:
+        if refused.code == "parent_missing":
+            return None
+        raise
+
+
+def lstat_at(fd, name):
+    try:
+        return os.stat(name, dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+
+
+def remove_tree(parent_fd, name, device=None):
+    """``name`` in ``parent_fd`` and everything in it, through directory
+    descriptors: a symlink is removed, never followed, and another
+    filesystem mounted inside is refused."""
+    fd = os.open(name, _OPEN_DIR, dir_fd=parent_fd)
+    try:
+        here = os.fstat(fd).st_dev
+        if device is not None and here != device:
+            raise Refused("other_filesystem", f"{name} is another filesystem")
+        for entry in os.scandir(fd):
+            if entry.is_dir(follow_symlinks=False):
+                remove_tree(fd, entry.name, here)
+            else:
+                os.unlink(entry.name, dir_fd=fd)
+    finally:
+        os.close(fd)
+    os.rmdir(name, dir_fd=parent_fd)
+
+
+def in_family(canonical):
+    directory, name = os.path.split(canonical)
+    for where, pattern in FAMILIES:
+        if directory in (where, os.path.realpath(where)) and pattern.match(name):
+            return True
+    found = RUN_DIR.match(directory)
+    return bool(found and RUN_FILES[found.group(1)].match(name))
+
+
+def unlink_file(path, check=None):
+    """Remove one non-directory; ``check(canonical, info)`` may refuse it.
+    ``{"ok", "removed"}`` (a missing file is not an error, as rm -f)."""
+    opened = parent_of(check_path(path))
+    if opened is None:
+        return {"ok": True, "removed": False}
+    fd, name, canonical = opened
+    try:
+        info = lstat_at(fd, name)
+        if check is not None:
+            check(canonical, info)
+        if info is None:
+            return {"ok": True, "removed": False}
+        if stat.S_ISDIR(info.st_mode):
+            raise Refused("not_a_file", f"{canonical} is a directory")
+        os.unlink(name, dir_fd=fd)
+    finally:
+        os.close(fd)
+    return {"ok": True, "removed": True, "path": canonical}
+
+
+# ------------------------------------------------------- the server's word
+
+
+def command_of(envelope, types):
+    """``(command type, parameters)`` of a signed command, one
+    generic_command deep, refused unless it is one of ``types``."""
+    if envelope.get("message_type") != "command" or not isinstance(envelope.get("data"), dict):
+        raise Refused("wrong_command", "not a command message")
+    data = envelope["data"]
+    if data.get("command_type") == "generic_command":
+        data = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    kind = data.get("command_type")
+    if kind not in types:
+        raise Refused("wrong_command", f"{kind} is not {' or '.join(types)}")
+    params = data.get("parameters")
+    return kind, params if isinstance(params, dict) else {}
+
+
+def signed(rules, state, request, now, types):
+    """``(signature fields, parameters)`` of the server's signed command."""
+    envelope = request.get("envelope")
+    if not isinstance(envelope, dict):
+        raise Refused("unsigned", "no signed command was passed")
+    keys = HELPER["trusted_keys"](rules, state, request.get("announcement"))
+    meta = HELPER["load_crypto"]()["verify_envelope"](envelope, keys, now)
+    return meta, command_of(envelope, types)[1]
+
+
+def signed_run(rules, state, request, now, action):
+    meta, params = signed(rules, state, request, now, ("backup_run",))
+    if params.get("action") != action:
+        raise Refused("wrong_command", f"the signed backup_run is not {action}")
+    return meta, params
+
+
+def once(state, meta, step, now, times=1):
+    """A step of a signed command runs at most ``times`` times."""
+    with state.lock():
+        nonces = {k: v for k, v in state.read("nonces.json", {}).items() if v >= now - 600}
+        for turn in range(times):
+            key = f"{meta['nonce']}:{step}:{turn}"
+            if key not in nonces:
+                nonces[key] = meta["expires_at"]
+                state.write("nonces.json", nonces)
+                return
+        raise Refused("replayed", f"this command's {step} was already run")
+
+
+# --------------------------------------------------------------- running
+
+
+def tool(names):
+    found = HELPER["find_tool"](names)
+    if found is None:
+        raise Refused("no_tool", f"no root-owned {names[0]} on the fixed PATH")
+    return found
+
+
+def run(argv, seconds=600):
+    """``{"exit_code", "stdout", "stderr"}`` of a fixed argv."""
+    env = {"PATH": HELPER["SAFE_PATH"], "LC_ALL": "C", "LANG": "C"}
+    with subprocess.Popen(  # nosec B603 - argv built here from checked fields
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd="/", env=env, start_new_session=True,
+    ) as proc:  # fmt: skip
+        try:
+            out, err = proc.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired as error:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            name = os.path.basename(argv[0])
+            raise Refused("timeout", f"{name} ran longer than {seconds} seconds") from error
+    return {"exit_code": proc.returncode,
+            "stdout": out[-STDERR_TAIL:].decode("utf-8", "replace"),
+            "stderr": err[-STDERR_TAIL:].decode("utf-8", "replace")}  # fmt: skip
+
+
+def checked(argv, seconds=600):
+    done = run(argv, seconds)
+    if done["exit_code"] != 0:
+        name = " ".join(os.path.basename(a) if i == 0 else a for i, a in enumerate(argv[:3]))
+        raise OSError(f"{name}: {done['stderr'].strip() or done['exit_code']}")
+    return done
+
+
+def is_subvolume(path):
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(info.st_mode) and info.st_ino == BTRFS_SUBVOLUME_ROOT_INODE
+
+
+def mounted_datasets():
+    """``{mount point: dataset}`` from zfs (empty without zfs)."""
+    zfs = HELPER["find_tool"](("zfs",))
+    if zfs is None:
+        return {}
+    listing = run([zfs, "list", "-H", "-t", "filesystem", "-o", "name,mountpoint"], 120)
+    found = {}
+    for line in listing["stdout"].splitlines() if listing["exit_code"] == 0 else []:
+        name, _tab, mount = line.partition("\t")
+        if name and mount.startswith("/"):
+            found.setdefault(mount, name)
+    return found
+
+
+def active_swaps():
+    try:
+        with open("/proc/swaps", "r", encoding="utf-8") as handle:
+            return {line.split()[0] for line in handle.read().splitlines()[1:] if line.split()}
+    except OSError:
+        return set()
+
+
+def timeout_of(conf):
+    try:
+        return max(60, int(conf.get("max_timeout") or DEFAULT_TIMEOUT))
+    except (TypeError, ValueError):
+        return DEFAULT_TIMEOUT
+
+
+# --------------------------------------------------------- agent's files
+
+
+def op_file_remove(rules, _state, request, _now):
+    settings(rules, "agent_files")
+
+    def family(canonical, _info):
+        if not in_family(canonical):
+            raise Refused("wrong_family", f"{canonical} is not a file the agent manages")
+
+    answer = unlink_file(request.get("path"), family)
+    _log("file_remove", "allowed", path=answer.get("path") or request.get("path"))
+    return answer
+
+
+def op_run_dir_remove(rules, _state, request, _now):
+    settings(rules, "agent_files")
+    kind = request.get("kind")
+    if kind not in RUN_FILES:
+        raise Refused("bad_kind", "a run directory is clone or transfer")
+    path = f"{RESTATE}/{kind}/{check_uuid(request.get('run_id'))}"
+    opened = parent_of(path)
+    if opened is None:
+        return {"ok": True, "removed": False}
+    fd, name, canonical = opened
+    try:
+        if not RUN_DIR.match(canonical):
+            raise Refused("wrong_family", f"{canonical} is not a run directory")
+        info = lstat_at(fd, name)
+        if info is None:
+            return {"ok": True, "removed": False}
+        if not stat.S_ISDIR(info.st_mode):
+            raise Refused("not_a_directory", f"{canonical} is not a directory")
+        remove_tree(fd, name, os.fstat(fd).st_dev)
+    finally:
+        os.close(fd)
+    _log("run_dir_remove", "allowed", path=canonical)
+    return {"ok": True, "removed": True, "path": canonical}
+
+
+def _names_repo_file(params, path):
+    for repo in params.get("repositories") or []:
+        if not isinstance(repo, dict):
+            continue
+        if repo.get("file_path") == path:
+            return True
+        name = repo.get("name")
+        if isinstance(name, str) and path == f"{FREEBSD_REPOS}/{name}.conf":
+            return True
+    return False
+
+
+def op_repo_file_remove(rules, state, request, now):
+    conf = settings(rules, "repository_files")
+    path = check_path(request.get("path"))
+    meta, params = signed(rules, state, request, now, ("delete_third_party_repositories",))
+    if not _names_repo_file(params, path):
+        raise Refused("not_signed", f"the server's command does not remove {path}")
+    directories = [d for d in conf.get("directories") or REPO_DIRS if isinstance(d, str)]
+
+    def repository_file(canonical, info):
+        directory, name = os.path.split(canonical)
+        if directory not in directories or not REPO_FILE.match(name):
+            raise Refused("wrong_family", f"{canonical} is not a repository list file")
+        if info is not None and not stat.S_ISREG(info.st_mode):
+            raise Refused("not_a_file", f"{canonical} is not a regular file")
+
+    once(state, meta, "repo_file:" + path, now)
+    answer = unlink_file(path, repository_file)
+    _log("repo_file_remove", "allowed", path=path)
+    return answer
+
+
+# ------------------------------------------------------- signed plan rm
+
+
+def _rm_parts(argv):
+    """``(force, recursive, paths)`` of a plain rm argv, else Refused."""
+    words = list(argv)
+    if words[:1] == ["sudo"]:
+        words = words[2:] if words[1:2] == ["-n"] else words[1:]
+    if not words or words[0] not in RM_NAMES:
+        raise Refused("bad_option", "not an rm command")
+    options, paths, ended = "", [], False
+    for word in words[1:]:
+        if not isinstance(word, str):
+            raise Refused("bad_option", "not a word")
+        if not ended and word == "--":
+            ended = True
+        elif not ended and word.startswith("-"):
+            if not RM_OPTION.match(word):
+                raise Refused("bad_option", f"rm option {word!r} is not allowed")
+            options += word[1:]
+        else:
+            paths.append(check_path(word))
+    if not paths:
+        raise Refused("bad_path", "rm names nothing")
+    return "f" in options, "r" in options or "R" in options, paths
+
+
+def _plan_commands(params):
+    plan = params.get("plan") if isinstance(params.get("plan"), dict) else params
+    return [c for c in plan.get("commands") or [] if isinstance(c, dict)]
+
+
+def _remove_one(path, force, recursive, deny):
+    if path.count("/") < 2 or any(_within(path, d) for d in deny):
+        raise Refused("denied_path", f"{path} may not be removed")
+    opened = parent_of(path)
+    if opened is None:
+        return None if force else f"{path}: no such file or directory"
+    fd, name, canonical = opened
+    try:
+        if canonical.count("/") < 2 or any(_within(canonical, d) for d in deny):
+            raise Refused("denied_path", f"{canonical} may not be removed")
+        info = lstat_at(fd, name)
+        if info is None:
+            return None if force else f"{canonical}: no such file or directory"
+        if stat.S_ISDIR(info.st_mode):
+            if not recursive:
+                return f"{canonical}: is a directory"
+            remove_tree(fd, name, os.fstat(fd).st_dev)
+        else:
+            os.unlink(name, dir_fd=fd)
+    finally:
+        os.close(fd)
+    return None
+
+
+def op_plan_remove(rules, state, request, now):
+    conf = settings(rules, "plan_removals")
+    argv = request.get("argv")
+    if not isinstance(argv, list) or not argv:
+        raise Refused("bad_option", "no rm argv")
+    force, recursive, paths = _rm_parts(argv)
+    meta, params = signed(rules, state, request, now, ("apply_deployment_plan",))
+    as_root = argv[0] == "sudo"
+    matches = [c for c in _plan_commands(params)
+               if c.get("argv") == argv and (as_root or c.get("sudo") is True)]  # fmt: skip
+    if not matches:
+        raise Refused("not_signed", "the server's plan runs no such rm as root")
+    deny = DENY + [d for d in conf.get("deny_prefixes") or [] if isinstance(d, str)]
+    for path in paths:
+        if path.count("/") < 2 or any(_within(path, d) for d in deny):
+            raise Refused("denied_path", f"{path} may not be removed")
+    digest = hashlib.sha256(json.dumps(argv).encode("utf-8")).hexdigest()[:32]
+    once(state, meta, "plan_rm:" + digest, now, times=len(matches))
+    errors = [e for e in (_remove_one(p, force, recursive, deny) for p in paths) if e]
+    _log("plan_remove", "allowed", paths=",".join(paths), errors=len(errors))
+    return {"ok": not errors, "code": "rm_failed" if errors else "",
+            "exit_code": 1 if errors else 0, "stdout": "", "stderr": "\n".join(errors)}  # fmt: skip
+
+
+# ------------------------------------------------------------------ swap
+
+
+def op_swap_remove(rules, _state, request, _now):
+    settings(rules, "swap")
+    kind = request.get("kind")
+    if kind == "zvol":
+        pool = request.get("pool")
+        if not isinstance(pool, str) or not POOL.match(pool):
+            raise Refused("bad_name", "not a ZFS pool name")
+        if f"/dev/zvol/{pool}/{SWAP_ZVOL}" in active_swaps():
+            raise Refused("in_use", "the swap volume is still in use")
+        dataset = f"{pool}/{SWAP_ZVOL}"
+        done = run([tool(("zfs",)), "destroy", dataset])
+        _log("swap_remove", "allowed", dataset=dataset)
+        return {"ok": done["exit_code"] == 0, **done}
+    mount = request.get("mount")
+    if mount not in SWAP_MOUNTS or kind not in ("file", "btrfs"):
+        raise Refused("bad_kind", "swap is a file or btrfs subvolume at /, /var, /home or /usr")
+    if kind == "file":
+        path = os.path.join(mount, SWAP_FILE)
+        if path in active_swaps():
+            raise Refused("in_use", f"{path} is still in use")
+
+        def regular(canonical, info):
+            if canonical != path or (info is not None and not stat.S_ISREG(info.st_mode)):
+                raise Refused("not_a_file", f"{canonical} is not SysManage's swap file")
+
+        answer = unlink_file(path, regular)
+        _log("swap_remove", "allowed", path=path)
+        return answer
+    path = os.path.join(mount, SWAP_SUBVOLUME)
+    if os.path.join(path, SWAP_FILE) in active_swaps():
+        raise Refused("in_use", f"{path} is still in use")
+    if os.path.islink(path) or not is_subvolume(path):
+        raise Refused("not_subvolume", f"{path} is not a btrfs subvolume")
+    done = run([tool(("btrfs",)), "subvolume", "delete", path])
+    _log("swap_remove", "allowed", path=path)
+    return {"ok": done["exit_code"] == 0, **done}
+
+
+# --------------------------------------------------------- backup storage
+
+
+def check_dataset(value):
+    if not isinstance(value, str) or len(value) > 255 or not DATASET.match(value):
+        raise Refused("bad_name", "not a ZFS dataset name")
+    return value
+
+
+def check_root(conf, path):
+    roots = [r for r in conf.get("roots") or [] if isinstance(r, str) and r.startswith("/")]
+    real = os.path.realpath(path)
+    if roots and not any(_within(real, os.path.realpath(r)) for r in roots):
+        raise Refused("not_under_root", f"{path} is not under a storage root of the rules")
+    return real
+
+
+def _old_enough(conf, created, now):
+    try:
+        days = max(0, int(conf.get("seal_min_age_days", 1)))
+    except (TypeError, ValueError):
+        days = 1
+    if created > now - days * DAY:
+        raise Refused("too_young", "the seal is younger than the rules allow removing")
+
+
+def _zfs_seal(conf, request, now):
+    dataset = check_dataset(request.get("dataset"))
+    snapshot = f"{dataset}@sysmanage-{check_uuid(request.get('run_id'))}"
+    zfs = tool(("zfs",))
+    listing = checked([zfs, "list", "-Hp", "-t", "snapshot", "-o", "name,creation",
+                       "-d", "1", dataset], 120)  # fmt: skip
+    seals = {}
+    for line in listing["stdout"].splitlines():
+        name, _tab, created = line.partition("\t")
+        owner, _at, snap = name.partition("@")
+        if owner == dataset and SEAL.match(snap) and created.strip().isdigit():
+            seals[name] = int(created)
+    if snapshot not in seals:
+        return None, [zfs, "destroy", "-r", snapshot], snapshot
+    if seals[snapshot] >= max(seals.values()):
+        raise Refused("newest", "the newest seal is always kept")
+    _old_enough(conf, seals[snapshot], now)
+    return seals[snapshot], [zfs, "destroy", "-r", snapshot], snapshot
+
+
+def _btrfs_seal(conf, request, now):
+    directory = check_path(request.get("snapshot_dir"), "snapshot directory")
+    check_root(conf, directory)
+    name = "sysmanage-" + check_uuid(request.get("run_id"))
+    seals = {}
+    for entry in os.scandir(directory):
+        if SEAL.match(entry.name) and not entry.is_symlink():
+            seals[entry.name] = entry.stat(follow_symlinks=False).st_mtime
+    if name not in seals:
+        return None, os.path.join(directory, name)
+    if seals[name] >= max(seals.values()):
+        raise Refused("newest", "the newest seal is always kept")
+    _old_enough(conf, seals[name], now)
+    return seals[name], os.path.join(directory, name)
+
+
+def _delete_btrfs_seal(path, seconds):
+    btrfs = tool(("btrfs",))
+    if is_subvolume(path):
+        checked([btrfs, "subvolume", "delete", path], seconds)
+        return
+    entries = sorted(os.listdir(path))
+    for name in entries:
+        inner = os.path.join(path, name)
+        if os.path.islink(inner) or not is_subvolume(inner):
+            raise Refused("not_subvolume", f"{inner} is not a seal's snapshot")
+    for name in entries:
+        checked([btrfs, "subvolume", "delete", os.path.join(path, name)], seconds)
+    os.rmdir(path)
+
+
+def op_seal_remove(rules, state, request, now):
+    conf = settings(rules, "backup_storage")
+    meta, _params = signed_run(rules, state, request, now, "seal")
+    seconds = timeout_of(conf)
+    if request.get("mode") == "zfs_snapshot":
+        created, argv, name = _zfs_seal(conf, request, now)
+        if created is None:
+            return {"ok": True, "removed": False}
+        once(state, meta, "seal:" + name, now)
+        done = run(argv, seconds)
+        _log("seal_remove", "allowed", snapshot=name)
+        return {"ok": done["exit_code"] == 0, "removed": done["exit_code"] == 0, **done}
+    if request.get("mode") != "btrfs_snapshot":
+        raise Refused("bad_kind", "a seal is zfs_snapshot or btrfs_snapshot")
+    created, path = _btrfs_seal(conf, request, now)
+    if created is None:
+        return {"ok": True, "removed": False}
+    once(state, meta, "seal:" + path, now)
+    _delete_btrfs_seal(path, seconds)
+    _log("seal_remove", "allowed", path=path)
+    return {"ok": True, "removed": True}
+
+
+def op_offsite_prune(rules, _state, request, _now):
+    settings(rules, "backup_storage")
+    dataset = check_dataset(request.get("dataset"))
+    snap = request.get("snapshot")
+    if not isinstance(snap, str) or not OFFSITE.match(snap):
+        raise Refused("bad_name", "not an off-site copy snapshot")
+    zfs = tool(("zfs",))
+    listing = checked([zfs, "list", "-H", "-t", "snapshot", "-o", "name", "-d", "1",
+                       dataset], 120)  # fmt: skip
+    have = sorted(name.partition("@")[2] for name in listing["stdout"].split()
+                  if name.partition("@")[0] == dataset
+                  and OFFSITE.match(name.partition("@")[2]))  # fmt: skip
+    if snap not in have:
+        return {"ok": True, "removed": False}
+    if snap in have[-2:]:
+        raise Refused("newest", "the copy's two newest snapshots are always kept")
+    done = run([zfs, "destroy", f"{dataset}@{snap}"])
+    _log("offsite_prune", "allowed", snapshot=f"{dataset}@{snap}")
+    return {"ok": done["exit_code"] == 0, **done}
+
+
+def _retire_kind(path):
+    """``(kind, dataset)`` of a repository directory."""
+    datasets = mounted_datasets()
+    dataset = datasets.get(path) or datasets.get(os.path.realpath(path))
+    if dataset and "/" in dataset and DATASET.match(dataset):
+        return "zfs", dataset
+    if is_subvolume(path):
+        return "btrfs", None
+    return "plain", None
+
+
+def _check_repository(conf, repository):
+    if repository.count("/") < 2:
+        raise Refused("bad_path", "that path is not a repository")
+    check_root(conf, repository)
+    try:
+        info = os.lstat(repository)
+    except FileNotFoundError:
+        return False
+    if stat.S_ISLNK(info.st_mode):
+        raise Refused("symlink", f"{repository} is a symbolic link")
+    if not stat.S_ISDIR(info.st_mode):
+        raise Refused("not_a_repository", f"{repository} is not a directory")
+    try:
+        marker = os.stat(os.path.join(repository, MARKER), follow_symlinks=False)
+    except FileNotFoundError:
+        marker = None
+    if marker is None or not stat.S_ISREG(marker.st_mode):
+        raise Refused("not_a_repository",
+                      f"{repository} does not hold a restate repository")  # fmt: skip
+    return True
+
+
+def op_storage_retire(rules, state, request, now):
+    conf = settings(rules, "backup_storage")
+    repository = check_path(request.get("repository"), "repository")
+    meta, params = signed_run(rules, state, request, now, "retire")
+    if params.get("repository") != repository:
+        raise Refused("mismatch", "the request names another repository than the server")
+    if not _check_repository(conf, repository):
+        return {"ok": True, "kind": "gone"}
+    kind, dataset = _retire_kind(repository)
+    once(state, meta, "retire", now)
+    seconds = timeout_of(conf)
+    _log("storage_retire", "allowed", repository=repository, kind=kind, dataset=dataset)
+    if kind == "zfs":
+        checked([tool(("zfs",)), "destroy", "-r", dataset], seconds)
+        return {"ok": True, "kind": kind, "dataset": dataset}
+    if sys.platform.startswith("linux"):
+        checked([tool(("chattr",)), "-a", "-i", "-R", repository], seconds)
+    if kind == "btrfs":
+        checked([tool(("btrfs",)), "subvolume", "delete", repository], seconds)
+        return {"ok": True, "kind": kind}
+    opened = parent_of(repository)
+    if opened is None:
+        return {"ok": True, "kind": "gone"}
+    fd, name, _canonical = opened
+    try:
+        remove_tree(fd, name, os.fstat(fd).st_dev)
+    finally:
+        os.close(fd)
+    return {"ok": True, "kind": kind}
+
+
+OPS = {
+    "file_remove": op_file_remove,
+    "run_dir_remove": op_run_dir_remove,
+    "repo_file_remove": op_repo_file_remove,
+    "plan_remove": op_plan_remove,
+    "swap_remove": op_swap_remove,
+    "seal_remove": op_seal_remove,
+    "offsite_prune": op_offsite_prune,
+    "storage_retire": op_storage_retire,
+}
+
+
+def handle(rules, state, request):
+    """The answer to one request (a dict); raises Refused."""
+    return OPS[request.get("op")](rules, state, request, int(time.time()))

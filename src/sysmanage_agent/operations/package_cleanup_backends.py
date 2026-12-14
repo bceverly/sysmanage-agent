@@ -29,6 +29,8 @@ import re
 import shutil
 from typing import Awaitable, Callable, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+
 Runner = Callable[[List[str]], Awaitable[Tuple[int, str]]]
 
 # Never offered for removal (base names, before any version).
@@ -64,11 +66,8 @@ def agent_needs(name: str) -> bool:
 
 
 def elevated(argv: List[str], system: str) -> List[str]:
-    """sudo -n, doas -n on OpenBSD, nothing as root."""
-    geteuid = getattr(os, "geteuid", None)
-    if geteuid is None or geteuid() == 0:
-        return list(argv)
-    return (["doas", "-n"] if system == "OpenBSD" else ["sudo", "-n"]) + list(argv)
+    """sudo -n, doas -n on OpenBSD, nothing as root: the privileged runner."""
+    return elevate(argv, system)
 
 
 class Backend:

@@ -15,6 +15,9 @@ import pytest
 from src.sysmanage_agent.operations import package_cleanup as pc
 from src.sysmanage_agent.operations import package_cleanup_backends as be
 from src.sysmanage_agent.operations import package_cleanup_caches as caches
+
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
 from src.sysmanage_agent.operations import package_cleanup_policy as pol
 
 AUTOREMOVE = """NOTE: This is only a simulation!
@@ -48,7 +51,7 @@ class _Apt(pc.PackageCleanup):
             return 0, DPKG
         if argv[:3] == ["apt-get", "-s", "remove"]:
             return 0, "".join(f"Purg {n} [1]\n" for n in argv[4:])
-        if argv == ["sudo", "apt-get", "clean"]:
+        if argv == ["sudo", "-n", "apt-get", "clean"]:
             return self.clean_answer
         return 0, ""
 
@@ -126,7 +129,7 @@ def test_apply_re_plans_with_never_remove(apt_cache):
     result = _execute(cleanup, {"mode": "apply", "approve_plan": True,
                                 "never_remove": ["libfoo*"]}, apt_cache)  # fmt: skip
     assert result["status"] == "done"
-    removal = [a for a in cleanup.ran if a[:2] == ["sudo", "apt-get"]][0]
+    removal = [a for a in cleanup.ran if a[:3] == ["sudo", "-n", "apt-get"]][0]
     assert "libfoo1" not in removal and "tcl8.6" in removal
 
 
@@ -148,7 +151,7 @@ def test_plan_with_clean_caches_is_planned_and_changes_nothing(apt_cache):
     cleanup = _Apt()
     result = _execute(cleanup, {"mode": "plan", "clean_caches": True}, apt_cache)
     assert result["cache_status"] == "planned"
-    assert ["sudo", "apt-get", "clean"] not in cleanup.ran
+    assert ["sudo", "-n", "apt-get", "clean"] not in cleanup.ran
 
 
 def test_cache_kept_when_the_apply_removed_a_kernel(apt_cache):
@@ -157,7 +160,7 @@ def test_cache_kept_when_the_apply_removed_a_kernel(apt_cache):
                                 "clean_caches": True}, apt_cache)  # fmt: skip
     assert result["status"] == "done"
     assert result["cache_status"] == "kept_kernel_removed"
-    assert ["sudo", "apt-get", "clean"] not in cleanup.ran
+    assert ["sudo", "-n", "apt-get", "clean"] not in cleanup.ran
 
 
 def test_cache_cleaned_after_a_removal_without_kernels(apt_cache):
@@ -166,7 +169,7 @@ def test_cache_cleaned_after_a_removal_without_kernels(apt_cache):
                                 "clean_caches": True}, apt_cache)  # fmt: skip
     assert result["status"] == "done"
     assert result["cache_status"] == "cleaned" and result["cache_bytes"] == 1024
-    assert cleanup.ran[-1] == ["sudo", "apt-get", "clean"]
+    assert cleanup.ran[-1] == ["sudo", "-n", "apt-get", "clean"]
 
 
 def test_cache_cleaned_when_nothing_was_approved(apt_cache):
@@ -200,7 +203,7 @@ def test_cache_never_cleaned_after_a_refused_apply(apt_cache):
                                 "clean_caches": True}, apt_cache)  # fmt: skip
     assert result["status"] == "refused"
     assert result["cache_status"] == "skipped"
-    assert ["sudo", "apt-get", "clean"] not in cleanup.ran
+    assert ["sudo", "-n", "apt-get", "clean"] not in cleanup.ran
 
 
 def _runner(answers):
@@ -322,11 +325,11 @@ def test_brew_measures_and_cleans_as_the_owner():
     ("zypper", ["zypper", "-n", "clean"]),
     ("pkg", ["pkg", "clean", "-ay"]),
 ])  # fmt: skip
-def test_clean_commands_are_elevated(kind, argv):
-    backend = be.Backend(None, "Linux")
-    with patch.object(be.os, "geteuid", return_value=1000, create=True):
-        assert caches.clean_argv(kind, backend) == ["sudo", "-n"] + argv
-    assert caches.clean_argv("apt", None) == ["sudo", "apt-get", "clean"]
+def test_clean_commands_are_elevated(kind, argv, unprivileged_sudo):
+    # pylint: disable=unused-argument
+    backend = be.Backend(None, "FreeBSD" if kind == "pkg" else "Linux")
+    assert caches.clean_argv(kind, backend) == ["sudo", "-n"] + argv
+    assert caches.clean_argv("apt", None) == ["sudo", "-n", "apt-get", "clean"]
 
 
 @pytest.mark.parametrize("kind", [None, "pacman", "pkgin", "pkg_delete", "dism"])

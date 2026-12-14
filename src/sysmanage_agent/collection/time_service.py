@@ -266,15 +266,35 @@ def _ntp_family(run: Runner) -> Optional[Dict[str, object]]:
     return None
 
 
+def _openrc_busybox_ntpd(run: Runner) -> Optional[Dict[str, object]]:
+    """Busybox ntpd (Alpine's ``setup-ntp`` default) has no query tool:
+    only OpenRC knows whether it runs, never whether it is in sync."""
+    rc, out = run(["rc-service", "ntpd", "status"])
+    if rc == -1 or "does not exist" in (out or ""):
+        return None
+    if "started" in (out or ""):
+        return _status(NTPD, True, None)
+    return _status(NTPD, False, False) if "stopped" in (out or "") else None
+
+
 def _linux(run: Runner) -> Dict[str, object]:
+    """chrony/ntpd, then OpenNTPD and busybox ntpd (Alpine, no systemd:
+    ROADMAP 28.16 C14), then systemd-timesyncd."""
     found = _ntp_family(run)
     if found:
         return found
+    rc, status = run(["ntpctl", "-s", "status"])
+    if rc == 0:
+        _, peers = run(["ntpctl", "-s", "peers"])
+        return parse_ntpctl(status, peers)
+    openntpd_stopped = rc != -1
     rc, show = run(["timedatectl", "show"])
     if rc == 0 and "NTP=" in show:
         _, timesync = run(["timedatectl", "show-timesync", "--all"])
         return parse_timedatectl(show, timesync)
-    return _status(NONE, False, False)
+    if openntpd_stopped:
+        return _status(OPENNTPD, False, False)
+    return _openrc_busybox_ntpd(run) or _status(NONE, False, False)
 
 
 def _bsd(run: Runner) -> Dict[str, object]:

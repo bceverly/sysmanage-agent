@@ -228,7 +228,6 @@ SNAP, BASE = "sysmanage-offsite-20261125T020000Z", "sysmanage-offsite-20261124T0
 COMMANDS = [
     ds.send("tank/backups/web-1a2b3c4d", SNAP),
     ds.send("tank/backups/web-1a2b3c4d", SNAP, BASE),
-    ds.destroy("tank/backups", BASE),
     ds.receive("tank/restored"),
     ds.take_snapshots(["tank/backups", "tank/backups/web-1a2b3c4d"], SNAP),
 ]
@@ -256,12 +255,18 @@ def test_linux_sudoers_admit_the_copys_commands(path):
     for argv in COMMANDS:
         assert any(_admits(r, " ".join(argv[1:])) for r in rules), argv
     assert not any("@sysmanage-offsite-*" in r for r in rules)  # sudo-rs refuses it
+    # An old snapshot goes through the root helper (offsite_prune), never
+    # a zfs destroy through sudo (28.24).
+    assert not any(r.startswith(("destroy", "^destroy")) for r in rules)
 
 
 def test_freebsd_sudoers_admit_exactly_the_copys_commands():
     rules = _rules("installer/freebsd/sysmanage-agent.sudoers", "/sbin/zfs")
     for argv in COMMANDS:
         assert any(_admits(r, " ".join(argv[1:])) for r in rules), argv
+    assert not any(
+        _admits(r, " ".join(ds.destroy("tank/backups", BASE)[1:])) for r in rules
+    )
     for bad in ("send -R tank@" + SNAP, "send tank@autosnap_2026", "destroy tank/backups",
                 "destroy tank@autosnap_2026-11-01", "receive -F tank/x",
                 "send tank@" + SNAP + " -o x"):  # fmt: skip

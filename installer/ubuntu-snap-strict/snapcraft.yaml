@@ -226,12 +226,6 @@ parts:
         max_size: 10485760
         backup_count: 5
 
-      collection:
-        system_info_interval: 300
-        package_info_interval: 3600
-        update_check_interval: 3600
-        hardware_info_interval: 3600
-
       features:
         auto_update: false
         firewall_management: false

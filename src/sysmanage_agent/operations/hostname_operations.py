@@ -13,6 +13,7 @@ import re
 import socket
 from typing import Any, Dict
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.core.async_utils import run_command_async
 from src.i18n import N_, _
 
@@ -108,7 +109,7 @@ class HostnameOperations:
 
         # Try hostnamectl first (systemd systems)
         result = await run_command_async(
-            ["sudo", "hostnamectl", "set-hostname", hostname],
+            elevate(["hostnamectl", "set-hostname", hostname]),
             timeout=30.0,
         )
 
@@ -128,7 +129,7 @@ class HostnameOperations:
         # Write to /etc/hostname
         try:
             write_result = await run_command_async(
-                ["sudo", "tee", "/etc/hostname"],
+                elevate(["tee", "/etc/hostname"]),
                 timeout=10.0,
                 input_data=f"{hostname}\n",
             )
@@ -146,7 +147,7 @@ class HostnameOperations:
 
         # Set runtime hostname
         hostname_result = await run_command_async(
-            ["sudo", "hostname", hostname],
+            elevate(["hostname", hostname]),
             timeout=10.0,
         )
 
@@ -177,7 +178,7 @@ class HostnameOperations:
 
         # Set ComputerName
         result = await run_command_async(
-            ["sudo", "scutil", "--set", "ComputerName", hostname],
+            elevate(["scutil", "--set", "ComputerName", hostname]),
             timeout=10.0,
         )
         if result.returncode != 0:
@@ -188,7 +189,7 @@ class HostnameOperations:
 
         # Set LocalHostName (Bonjour, no dots)
         result = await run_command_async(
-            ["sudo", "scutil", "--set", "LocalHostName", short_hostname],
+            elevate(["scutil", "--set", "LocalHostName", short_hostname]),
             timeout=10.0,
         )
         if result.returncode != 0:
@@ -199,7 +200,7 @@ class HostnameOperations:
 
         # Set HostName
         result = await run_command_async(
-            ["sudo", "scutil", "--set", "HostName", hostname],
+            elevate(["scutil", "--set", "HostName", hostname]),
             timeout=10.0,
         )
         if result.returncode != 0:
@@ -255,7 +256,7 @@ class HostnameOperations:
 
         # Set runtime hostname
         result = await run_command_async(
-            ["sudo", "hostname", hostname],
+            elevate(["hostname", hostname]),
             timeout=10.0,
         )
         if result.returncode != 0:
@@ -264,32 +265,18 @@ class HostnameOperations:
                 "error": _(_MSG_FAILED_SET_RUNTIME_HOSTNAME) % result.stderr,
             }
 
-        # Update /etc/rc.conf for persistence
-        # Use sysrc if available, otherwise sed
+        # Update /etc/rc.conf for persistence with sysrc (FreeBSD base since
+        # 9.2).  There is no sed fallback any more: sudoers grants no sed
+        # (sed -i as root edits any file; server ROADMAP 28.24).
         sysrc_result = await run_command_async(
-            ["sudo", "sysrc", f"hostname={hostname}"],
+            elevate(["sysrc", f"hostname={hostname}"]),
             timeout=10.0,
         )
-
         if sysrc_result.returncode != 0:
-            # Fallback to sed
-            self.logger.warning(_("sysrc failed, trying sed: %s"), sysrc_result.stderr)
-            sed_result = await run_command_async(
-                [
-                    "sudo",
-                    "sed",
-                    "-i",
-                    "",
-                    f's/^hostname=.*/hostname="{hostname}"/',
-                    "/etc/rc.conf",
-                ],
-                timeout=10.0,
-            )
-            if sed_result.returncode != 0:
-                return {
-                    "success": False,
-                    "error": _("Failed to update /etc/rc.conf: %s") % sed_result.stderr,
-                }
+            return {
+                "success": False,
+                "error": _("Failed to update /etc/rc.conf: %s") % sysrc_result.stderr,
+            }
 
         return {
             "success": True,
@@ -308,7 +295,7 @@ class HostnameOperations:
 
         # Set runtime hostname
         result = await run_command_async(
-            ["sudo", "hostname", hostname],
+            elevate(["hostname", hostname]),
             timeout=10.0,
         )
         if result.returncode != 0:
@@ -320,7 +307,7 @@ class HostnameOperations:
         # Update /etc/myname for persistence
         try:
             write_result = await run_command_async(
-                ["sudo", "tee", "/etc/myname"],
+                elevate(["tee", "/etc/myname"]),
                 timeout=10.0,
                 input_data=f"{hostname}\n",
             )

@@ -25,6 +25,12 @@ install -d -o sysmanage-agent -g sysmanage-agent -m 0700 /etc/sysmanage-agent
 
 chmod 0440 /usr/local/etc/sudoers.d/sysmanage-agent
 
+# The root helper's rules: root's alone, kept when the operator has edited them.
+HELPER_RULES=/usr/local/etc/sysmanage-agent-helper.json
+if [ ! -f "$HELPER_RULES" ]; then
+    install -o root -g wheel -m 0644 "$HELPER_RULES.sample" "$HELPER_RULES"
+fi
+
 CONF=/usr/local/etc/sysmanage-agent/config.yaml
 if [ -f /etc/sysmanage-agent.yaml ]; then
     ln -sf /etc/sysmanage-agent.yaml "$CONF"

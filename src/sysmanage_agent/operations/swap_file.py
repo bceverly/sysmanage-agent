@@ -14,8 +14,10 @@ What it does, and refuses:
 
 * **Where:** Linux and the BSDs only, never inside a container, on a local
   filesystem that takes a swap file: ext2/3/4 or XFS on Linux, UFS on
-  FreeBSD, FFS on OpenBSD and NetBSD -- never ZFS or btrfs (their swap-file
-  rules are not worth the risk here).  Of the candidate mount points (``/``,
+  FreeBSD, FFS on OpenBSD and NetBSD.  btrfs and ZFS (the defaults on
+  Fedora, openSUSE and FreeBSD) take swap their own way: operations/swap_cow
+  (a NOCOW file in its own btrfs subvolume, or a ZFS swap volume) is used
+  when no candidate here can.  Of the candidate mount points (``/``,
   ``/var``, ``/home``, ``/usr``) the one with the most room is used, and only
   if it keeps a reserve free afterwards (``RESERVE_MB`` or a tenth of the
   filesystem, the larger).
@@ -41,6 +43,9 @@ import re
 import subprocess  # nosec B404  # fixed argvs, no shell
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+from src.sysmanage_agent.core import root_files, root_helper
+from src.sysmanage_agent.operations import swap_cow
 from src.i18n import _
 
 SWAP_NAME = "sysmanage.swap"
@@ -116,11 +121,13 @@ def choose_mount(
     size_mb: int,
     mounts: Dict[str, str],
     space: Callable[[str], Tuple[int, int]],
+    allowed: Optional[set] = None,
 ) -> str:
     """The candidate mount point that takes a ``size_mb`` swap file and keeps
     its reserve, with the most room; else SwapRefused saying why.
-    ``space(mount)`` -> ``(total_mb, free_mb)``."""
-    allowed = SUPPORTED_FS.get(system, set())
+    ``space(mount)`` -> ``(total_mb, free_mb)``; ``allowed`` the filesystem
+    types to consider (default: SUPPORTED_FS for the system)."""
+    allowed = SUPPORTED_FS.get(system, set()) if allowed is None else allowed
     usable = [m for m in CANDIDATES if mounts.get(m) in allowed]
     if not usable:
         kinds = sorted({mounts.get(m) for m in CANDIDATES if m in mounts} - {None})
@@ -195,12 +202,8 @@ def _root() -> bool:
 
 
 def _elevated(argv: List[str]) -> List[str]:
-    """sudo -n, or doas -n on OpenBSD (as backup/equip.py does)."""
-    if _root():
-        return list(argv)
-    if platform.system() == "OpenBSD":
-        return ["doas", "-n"] + list(argv)
-    return ["sudo", "-n"] + list(argv)
+    """sudo -n, or doas -n on OpenBSD: the privileged runner."""
+    return elevate(argv)
 
 
 def _run(argv: List[str], timeout: int = 1800) -> Tuple[int, str]:
@@ -209,6 +212,18 @@ def _run(argv: List[str], timeout: int = 1800) -> Tuple[int, str]:
         full, capture_output=True, text=True, timeout=timeout, check=False
     )
     return result.returncode, (result.stderr or result.stdout or "").strip()
+
+
+def _run_step(argv: List[str]) -> Tuple[int, str]:
+    """One step of ``plan``; its chmod through the root helper where the
+    agent elevates through sudo (``swap_file_mode``: only our swap file;
+    sudoers grants no chmod since 28.24)."""
+    if argv[0] == "chmod" and root_files.use_helper():
+        answer = root_helper.request_sync(
+            {"op": "swap_file_mode", "mount": posixpath.dirname(argv[-1])}
+        )
+        return (0, "") if answer.get("ok") else (1, root_helper.reason(answer))
+    return _run(argv)
 
 
 def _read(path: str) -> str:
@@ -253,7 +268,45 @@ def in_container() -> bool:
         return False
 
 
+def fstab_where(path: str) -> Optional[Dict[str, str]]:
+    """``kind`` and ``mount`` / ``pool`` of one of SysManage's own swap
+    paths, as the root helper takes them; None for any other path."""
+    for mount in CANDIDATES:
+        if path == swap_path(mount):
+            return {"kind": "file", "mount": mount}
+        if path == swap_cow.btrfs_paths(mount)[1]:
+            return {"kind": "btrfs", "mount": mount}
+    parts = path.split("/")
+    if (
+        len(parts) == 5
+        and parts[:3] == ["", "dev", "zvol"]
+        and parts[4] == swap_cow.ZVOL
+    ):
+        return {"kind": "zvol", "pool": parts[3]}
+    return None
+
+
+def _fstab_through_helper(action: str, path: str) -> bool:
+    """/etc/fstab edited by the root helper (``swap_fstab``: exactly our
+    swap line and its comment; sudoers grants no install since 28.24).
+    Whether it changed; SwapRefused when it could not."""
+    where = fstab_where(path)
+    answer = (
+        root_helper.request_sync({"op": "swap_fstab", "action": action, **where})
+        if where
+        else {"ok": False, "code": "bad_path", "detail": path}
+    )
+    if not answer.get("ok"):
+        raise SwapRefused(
+            "command_failed",
+            _("Could not update /etc/fstab: %s") % root_helper.reason(answer),
+        )
+    return bool(answer.get("changed"))
+
+
 def _add_to_fstab(system: str, path: str, install: Callable[[str], None]) -> bool:
+    if root_files.use_helper():
+        return _fstab_through_helper("add", path)
     current = _read(FSTAB)
     if listed(current, path):
         return False
@@ -283,6 +336,18 @@ def _install_fstab(text: str) -> None:
             os.unlink(staged)
 
 
+def _drop_from_fstab(path: str) -> None:
+    """Remove ``path``'s fstab line and our comment above it."""
+    if root_files.use_helper():
+        _fstab_through_helper("remove", path)
+        return
+    current = _read(FSTAB)
+    kept = [line for line in current.splitlines()
+            if path not in line and "Added by SysManage for the antivirus" not in line]  # fmt: skip
+    if kept != current.splitlines():
+        _install_fstab("\n".join(kept) + "\n")
+
+
 def _refuse_unsupported(system: str) -> None:
     """SwapRefused where SysManage does not add a swap file at all."""
     if system not in SUPPORTED_FS:
@@ -307,9 +372,26 @@ def _run_plan(system: str, path: str, size: int, existing: Optional[str]) -> Non
     for argv in plan(system, path, size, exists=existing is not None):
         if argv[0] in ("swapon", "swapctl") and system != "Linux":
             _add_to_fstab(system, path, _install_fstab)  # BSD swapon reads it
-        code, err = _run(argv)
+        code, err = _run_step(argv)
         if code != 0 and not (existing and "busy" in err.lower()):
             raise SwapRefused("command_failed", f"{' '.join(argv)}: {err or code}")
+
+
+def _existing_file() -> Optional[str]:
+    return next(
+        (swap_path(m) for m in CANDIDATES if os.path.exists(swap_path(m))), None
+    )
+
+
+def _new_file_path(system: str, size: int) -> Optional[str]:
+    """Where a new plain swap file goes; None when only btrfs or ZFS can take
+    swap here (swap_cow does that); SwapRefused when nothing can."""
+    try:
+        return swap_path(choose_mount(system, size, _mounts(system), _space))
+    except SwapRefused as refused:
+        if refused.code == "unsupported_filesystem" and swap_cow.can_take(system):
+            return None
+        raise
 
 
 def ensure_swap(parameters: Dict[str, Any]) -> Dict[str, Any]:
@@ -318,12 +400,12 @@ def ensure_swap(parameters: Dict[str, Any]) -> Dict[str, Any]:
     try:
         size = check_size((parameters or {}).get("size_mb"))
         _refuse_unsupported(system)
-        existing = next(
-            (swap_path(m) for m in CANDIDATES if os.path.exists(swap_path(m))), None
-        )
-        path = existing or swap_path(
-            choose_mount(system, size, _mounts(system), _space)
-        )
+        existing = _existing_file()
+        if existing is None and swap_cow.present(system):
+            return swap_cow.ensure(system, size)
+        path = existing or _new_file_path(system, size)
+        if path is None:
+            return swap_cow.ensure(system, size)
         _run_plan(system, path, size, existing)
         added = _add_to_fstab(system, path, _install_fstab)
         return {"success": True, "path": path, "size_mb": size,
@@ -337,25 +419,25 @@ def ensure_swap(parameters: Dict[str, Any]) -> Dict[str, Any]:
 def remove_swap(_parameters: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Turn off and remove SysManage's swap file and its fstab line."""
     system = platform.system()
-    path = next(
-        (swap_path(m) for m in CANDIDATES if os.path.exists(swap_path(m))), None
-    )
+    path = _existing_file()
     if path is None:
-        return {"success": True, "removed": False}
+        removed = swap_cow.remove(system)
+        return removed or {"success": True, "removed": False}
     off = (
         ["swapoff", path] if system in ("Linux", "FreeBSD") else ["swapctl", "-d", path]
     )
     if system == "FreeBSD":
         off = ["swapoff", f"/dev/{FREEBSD_MD}"]
     _run(off)
-    current = _read(FSTAB)
-    kept = [line for line in current.splitlines()
-            if path not in line and "Added by SysManage for the antivirus" not in line]  # fmt: skip
-    if kept != current.splitlines():
-        _install_fstab("\n".join(kept) + "\n")
+    _drop_from_fstab(path)
     if system == "FreeBSD":
         _run(["mdconfig", "-d", "-u", FREEBSD_MD[2:]])
-    code, err = _run(["rm", "-f", "--", path])
+    if root_files.use_helper():
+        # No rm through sudo (28.24): the helper removes only this file.
+        error = root_files.swap_remove("file", mount=os.path.dirname(path))
+        code, err = (1, error) if error else (0, "")
+    else:
+        code, err = _run(["rm", "-f", "--", path])
     if code != 0:
         return {"success": False, "reason": "command_failed", "error": err}
     return {"success": True, "removed": True, "path": path}

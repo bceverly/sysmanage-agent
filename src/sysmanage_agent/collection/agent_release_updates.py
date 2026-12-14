@@ -115,7 +115,7 @@ def _lookup(kind: str) -> str:
     if kind == "arch":
         return upgrade.aur_latest().split("-", 1)[0]
     release = upgrade.alpine_release() if kind == "alpine" else platform.release()
-    chan, _template = upgrade.channel(kind, platform.machine(), release)
+    chan, _template = upgrade.channel(kind, upgrade.host_machine(kind), release)
     base = upgrade.repository({"repository_url": _mirror()})
     return upgrade.latest_version(base, chan)
 

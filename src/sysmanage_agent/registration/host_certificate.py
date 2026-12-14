@@ -4,7 +4,7 @@
 
 """This host's TLS client certificate: enrollment, renewal, refusals (25.10).
 
-The agent generates its own EC P-256 key, sends only a CSR to
+The agent generates its own EC P-384 key, sends only a CSR to
 ``POST /api/agent/certificate`` (connection token + host token, like every
 other host-authenticated call), and stores what comes back.  The key never
 leaves the host.
@@ -52,8 +52,8 @@ _SPKI = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKey
 
 
 def generate_key() -> ec.EllipticCurvePrivateKey:
-    """A fresh EC P-256 key; it never leaves this host."""
-    return ec.generate_private_key(ec.SECP256R1())
+    """A fresh EC P-384 key; it never leaves this host."""
+    return ec.generate_private_key(ec.SECP384R1())
 
 
 # X.509 (RFC 5280 ub-common-name): the most a common name may hold.

@@ -141,7 +141,7 @@ class BackupCloneMixin:
             await self._remove_root_file(path)
         # The token, the CA, the copies file and the first boot (run_id is
         # a checked uuid, so this is one directory of this run's).
-        await self._run(self._privileged(["rm", "-rf", "--", clone.work_dir(run_id)]))
+        await self._remove_run_dir("clone", run_id, clone.work_dir(run_id))
         for action in (clone.SHEET_ACTION, clone.ACTION):
             output = clone.output_path(self.state_dir, policy_id, action)
             if os.path.exists(output):

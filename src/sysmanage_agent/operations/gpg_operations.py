@@ -17,7 +17,11 @@ Design notes
   ``success: False`` result, never an exception.
 * To operate on a *target user's* keyring we run gpg AS that user with their
   ``GNUPGHOME`` pointing at ``<home>/.gnupg`` (created 0700, owned by the user,
-  if missing).  On Unix that's ``su -s /bin/sh <user> -c ...``.  On Windows,
+  if missing).  A root agent drops to the user's uid, gid and groups in the
+  child before gpg runs (``su -s`` is not in macOS's su, and no shell is
+  needed).  An agent that elevates through sudo hands the request to its root
+  helper (``core/root_helper.py``), which accepts only a public key and runs
+  gpg as the named user -- or as root for the host keyring.  On Windows,
   running gpg as an arbitrary user is not feasible from the agent, so we import
   into the current keyring and record the limitation in the result.
 * The armored private material is NEVER logged.  We log fingerprints, key_ids,
@@ -35,6 +39,7 @@ import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
+from src.sysmanage_agent.core import root_helper
 
 # gpg import/list/delete rarely take long, but a wedged gpg-agent could hang
 # forever.  Bound every gpg invocation.
@@ -102,17 +107,11 @@ class GpgOperations:
             import subprocess  # nosec B404  # pylint: disable=import-outside-toplevel
 
             subprocess.run(  # nosec B603 B607  # fixed argv, no shell
-                [
-                    "su",
-                    "-s",
-                    "/bin/sh",
-                    target_username,
-                    "-c",
-                    f"install -d -m 700 {gnupghome}",
-                ],
+                ["install", "-d", "-m", "700", gnupghome],
                 check=True,
                 capture_output=True,
                 timeout=_GPG_TIMEOUT_SECONDS,
+                **_as_user(target_username),
             )
             return gnupghome
         except Exception as exc:  # pylint: disable=broad-exception-caught
@@ -138,9 +137,9 @@ class GpgOperations:
     ) -> Tuple[int, str, str]:
         """Run ``gpg_path`` with ``gpg_args``.
 
-        If ``target_username`` is set (Unix), the invocation is wrapped in
-        ``su -s /bin/sh <user> -c`` with ``GNUPGHOME`` exported so gpg touches
-        the target user's keyring.  Otherwise gpg runs directly as the current
+        If ``target_username`` is set (Unix), gpg runs as that user (see
+        ``_as_user``) with ``GNUPGHOME`` set so it touches the target user's
+        keyring.  Otherwise gpg runs directly as the current
         (root/host) user.
 
         Returns ``(returncode, stdout, stderr)``.  Never raises for the
@@ -150,20 +149,18 @@ class GpgOperations:
         """
         run_as_user = bool(target_username) and platform.system() != "Windows"
 
+        argv = [gpg_path, *gpg_args]
+        env = os.environ.copy()
+        drop: Dict[str, Any] = {}
         if run_as_user:
-            # Build a shell command line for su.  Every argument is quoted so a
-            # fingerprint or path with odd characters can't break out.  The key
-            # material is never here -- only paths/fingerprints/flags.
-            inner = " ".join(_shell_quote(a) for a in [gpg_path, *gpg_args])
-            if gnupghome:
-                inner = f"GNUPGHOME={_shell_quote(gnupghome)} {inner}"
-            argv = ["su", "-s", "/bin/sh", target_username, "-c", inner]
-            env = None
-        else:
-            argv = [gpg_path, *gpg_args]
-            env = os.environ.copy()
-            if gnupghome:
-                env["GNUPGHOME"] = gnupghome
+            # Dropped to the user's uid, gid and groups in the child before
+            # gpg runs; no shell, no su (macOS's has no -s).
+            drop = _as_user(target_username)
+            home = self._resolve_user_home(target_username)
+            if home:
+                env["HOME"] = home
+        if gnupghome:
+            env["GNUPGHOME"] = gnupghome
 
         try:
             proc = await asyncio.create_subprocess_exec(
@@ -171,6 +168,7 @@ class GpgOperations:
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 env=env,
+                **drop,
             )
             try:
                 stdout_b, stderr_b = await asyncio.wait_for(
@@ -180,8 +178,8 @@ class GpgOperations:
                 proc.kill()
                 await proc.wait()
                 return 124, "", "gpg timed out"
-        except FileNotFoundError as exc:
-            # su or gpg not found at exec time.
+        except (FileNotFoundError, PermissionError) as exc:
+            # gpg not found at exec time, or the drop to the user refused.
             return 127, "", str(exc)
 
         stdout = (stdout_b or b"").decode("utf-8", "replace")
@@ -231,6 +229,13 @@ class GpgOperations:
                 "success": False,
                 "error": _("gpg binary not found on this host"),
             }
+
+        if root_helper.available() and platform.system() != "Windows":
+            return await self._through_helper(
+                "gpg_import",
+                base_result,
+                {"armored_key": armored_key, "fingerprint": fingerprint},
+            )
 
         gnupghome, note, resolve_err = self._prepare_target(target_username)
         if resolve_err:
@@ -360,6 +365,13 @@ class GpgOperations:
                 "error": _("gpg binary not found on this host"),
             }
 
+        if root_helper.available() and platform.system() != "Windows":
+            return await self._through_helper(
+                "gpg_remove",
+                base_result,
+                {"fingerprint": fingerprint, "has_private": has_private},
+            )
+
         gnupghome, note, resolve_err = self._prepare_target(
             target_username, create_missing=False
         )
@@ -412,6 +424,38 @@ class GpgOperations:
         if note:
             result["note"] = note
         return result
+
+    # ================================================================
+    # the root helper (an agent that elevates through sudo)
+    # ================================================================
+
+    async def _through_helper(
+        self, op: str, base_result: Dict[str, Any], fields: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Import or remove through the root helper: into the named user's
+        keyring as that user, or root's for a host key (no target user)."""
+        self.logger.info(
+            "GPG %s for target=%s through the root helper",
+            op,
+            base_result.get("target_username") or "<host>",
+        )
+        answer = await root_helper.request(
+            {"op": op, "user": base_result.get("target_username") or None, **fields}
+        )
+        if answer.get("ok"):
+            detail = (
+                _("Key imported and verified present")
+                if op == "gpg_import"
+                else _("Key removed")
+            )
+            return {**base_result, "success": True, "detail": detail}
+        return {
+            **base_result,
+            "success": False,
+            "error": _("The root helper refused the key request: %s")
+            % (answer.get("detail") or answer.get("code")),
+            "helper_code": answer.get("code"),
+        }
 
     # ================================================================
     # shared helpers
@@ -489,6 +533,20 @@ class GpgOperations:
         return returncode == 0
 
 
-def _shell_quote(value: str) -> str:
-    """POSIX single-quote a string for safe inclusion in a ``su -c`` command."""
-    return "'" + str(value).replace("'", "'\\''") + "'"
+def _as_user(username: Optional[str]) -> Dict[str, Any]:
+    """``subprocess`` keywords that run a child as ``username`` (its uid, gid
+    and supplementary groups, dropped before exec) when this agent is root;
+    nothing otherwise -- an unprivileged agent cannot change user."""
+    geteuid = getattr(os, "geteuid", None)
+    if not username or geteuid is None or geteuid() != 0:
+        return {}
+    import pwd  # pylint: disable=import-outside-toplevel
+
+    entry = pwd.getpwnam(username)
+    if entry.pw_uid == 0:
+        return {}
+    return {
+        "user": entry.pw_uid,
+        "group": entry.pw_gid,
+        "extra_groups": os.getgrouplist(entry.pw_name, entry.pw_gid),
+    }

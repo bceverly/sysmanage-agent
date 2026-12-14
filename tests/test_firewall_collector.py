@@ -372,7 +372,8 @@ class TestCollectFirewallStatus:
         ):
             result = self.collector.collect_firewall_status()
 
-            assert result["firewall_name"] is None
+            # Read failed: "unknown, with why" -- never "no firewall" (28.16).
+            assert result["firewall_name"].startswith("unknown (could not read:")
             assert result["enabled"] is False
 
 

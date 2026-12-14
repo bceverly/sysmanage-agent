@@ -17,12 +17,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
 from src.sysmanage_agent.backup import host_mount
-from src.sysmanage_agent.backup import proxy_access
 from src.sysmanage_agent.backup import seal_retention
 from src.sysmanage_agent.backup import storage_audit
 from src.sysmanage_agent.backup import storage_fs
 from src.sysmanage_agent.backup import storage_prepare
 from src.sysmanage_agent.backup import storage_reaudit
+from src.sysmanage_agent.core import root_backup, root_files, root_helper
 
 
 def _ops():
@@ -139,8 +139,17 @@ class BackupStorageActionsMixin:
         seals = seal_retention.btrfs_seals(ledger, seal["snapshot_dir"])
         return seals, _ops()._first(_ops().BTRFS_PATHS), None
 
-    async def _remove_seal(self, mode: str, tool: str, name: str):
-        """``(code, error)`` of removing one sealed snapshot."""
+    async def _remove_seal(self, mode: str, tool: str, name: str, seal=None):
+        """``(code, error)`` of removing one sealed snapshot.  Through the
+        root helper where there is one (no zfs destroy / btrfs subvolume
+        delete through sudo since 28.24): it removes only a seal of this
+        name, never the newest, and only inside the server's signed seal."""
+        if root_files.use_helper() and seal is not None:
+            run_id = name.rsplit(seal_retention.SEAL_PREFIX, 1)[-1]
+            error = await root_files.seal_remove(
+                seal, run_id, root_helper.signed_fields(getattr(self, "agent", None))
+            )
+            return (1, error) if error else (0, "")
         if mode == "btrfs_snapshot":
             return await self._remove_btrfs_seal(tool, name)
         code, _out, err = await self._run(
@@ -156,7 +165,7 @@ class BackupStorageActionsMixin:
             return {"errors": [error]}
         removed, errors = [], []
         for name in seal_retention.expired(seals, seal["keep_days"], time.time()):
-            code, err = await self._remove_seal(seal["mode"], tool, name)
+            code, err = await self._remove_seal(seal["mode"], tool, name, seal)
             if code == 0:
                 removed.append(name)
             else:
@@ -171,7 +180,7 @@ class BackupStorageActionsMixin:
                 "errors": errors}  # fmt: skip
 
     # ------------------------------------------------------------------
-    # prepare: the storage host gives one host its own export
+    # prepare: the storage host makes one host's repository
     # ------------------------------------------------------------------
 
     async def _zfs_datasets(self) -> Dict[str, str]:
@@ -190,11 +199,26 @@ class BackupStorageActionsMixin:
         except OSError:
             return False
 
-    async def _prepare_steps(self, policy_id: str, steps: Dict[str, Any]) -> None:
+    def _prepare_signature(
+        self, policy: Optional[Dict[str, Any]]
+    ) -> Optional[Dict[str, Any]]:
+        """The server's signed prepare, for the root helper's owner change
+        and protection (no chown / chmod through sudo since 28.24); None
+        when the agent runs them itself (root)."""
+        if policy is None or not root_backup.use_helper():
+            return None
+        return root_helper.signed_fields(getattr(self, "agent", None))
+
+    async def _prepare_steps(
+        self,
+        policy_id: str,
+        steps: Dict[str, Any],
+        policy: Optional[Dict[str, Any]] = None,
+    ) -> None:
         tools = {storage_prepare.ZFS: _ops()._first(_ops().ZFS_PATHS),
                  storage_prepare.BTRFS: _ops()._first(_ops().BTRFS_PATHS)}  # fmt: skip
-        # The dataset / subvolume / directory first, then its export, then
-        # its ownership (chown needs the new mount, not the directory under it).
+        # The dataset / subvolume / directory first, then its ownership
+        # (chown needs the new mount, not the directory under it).
         systemd = host_mount.systemd_running()
         for argv in steps["commands"]:
             argv = [tools.get(argv[0], argv[0])] + argv[1:]
@@ -203,49 +227,38 @@ class BackupStorageActionsMixin:
                     argv, platform.system(), systemd
                 )
             await self._checked(argv)
-        if steps.get("zfs_dataset"):
-            await self._mount_host_wide(steps["zfs_dataset"], tools[storage_prepare.ZFS],
-                                        steps["repository"], systemd)  # fmt: skip
-        if steps["export_file"]:
-            path, text = steps["export_file"]
-            await self._install_root_file(text, path)
-            await self._checked(["exportfs", "-ra"])
         # restate-proxy (25.5): the repository itself, before the ownership
         # and append-only rule -- restate init leaves the directory 0700
         # root's, which the proxy's account could not enter.
+        signed = self._prepare_signature(policy)
         if steps.get("init"):
-            await self._init_repository(**steps["init"])
-        for argv in steps["protect"]:
-            await self._checked(argv)
+            await self._init_repository(**steps["init"], signed=signed)
+        if signed is not None:
+            await self._protect_by_helper(policy, signed)
+        else:
+            for argv in steps["protect"]:
+                await self._checked(argv)
         self.logger.info(
             "Prepared backup storage for policy %s (%s)", policy_id, steps["kind"]
         )
 
-    async def _mount_host_wide(
-        self, dataset: str, zfs: str, repository: str, systemd: bool
+    async def _protect_by_helper(
+        self, policy: Dict[str, Any], signed: Dict[str, Any]
     ) -> None:
-        """The dataset must be mounted where NFS exports it -- the host's
-        mount table -- before anything is set on it: mount it there if it is
-        not (one an older agent made in its own namespace), and stop if it
-        still is not, rather than prepare the directory beneath it."""
-
-        def mounted() -> bool:
-            text = _ops()._read_text(host_mount.HOST_MOUNTINFO) or _ops()._read_text(
-                host_mount.SELF_MOUNTINFO
-            )
-            return storage_prepare.zfs_mounted(repository, text)
-
-        if not mounted():
-            await self._checked(storage_prepare.in_host_namespace(
-                [zfs, "mount", dataset], platform.system(), systemd))  # fmt: skip
-        if not mounted():
-            raise PermissionError(
-                _("%(dataset)s is not mounted at %(path)s on this host") % {
-                    "dataset": dataset, "path": repository}  # fmt: skip
-            )
+        """The repository ``root:<account>`` 0770 and append-only, by the
+        root helper inside the server's signed prepare."""
+        repository = posixpath.normpath(policy["repository"])
+        account = policy.get("service_account") or "restate"
+        error = await root_backup.storage_protect(repository, account, signed)
+        if error:
+            raise PermissionError(f"protect {repository}: {error}")
 
     async def _init_repository(
-        self, repository: str, owner: str, encrypt_to: Optional[str] = None
+        self,
+        repository: str,
+        owner: str,
+        encrypt_to: Optional[str] = None,
+        signed: Optional[Dict[str, Any]] = None,
     ) -> None:
         """restate-proxy (25.5): make the repository a host captures into
         through the proxy, which restate cannot do from the host.  One that
@@ -263,6 +276,12 @@ class BackupStorageActionsMixin:
             if storage_prepare.ALREADY_A_REPOSITORY in err:
                 return
             raise PermissionError(f"restate init {repository}: {err or code}")
+        if signed is not None:
+            account = owner.partition(":")[0]
+            error = await root_backup.storage_init_owner(repository, account, signed)
+            if error:
+                raise PermissionError(f"chown {repository}: {error}")
+            return
         await self._checked(storage_prepare.init_owner_argv(repository, owner))
 
     async def _repository_lister(self, repository: str):
@@ -271,9 +290,14 @@ class BackupStorageActionsMixin:
         try:
             os.listdir(repository)
         except PermissionError:
-            answer = await self._run(
-                self._privileged(storage_prepare.peek_argv(repository))
-            )
+            if root_backup.use_helper():
+                # No find through sudo (28.24): the helper says only whether
+                # it exists and is empty.
+                answer = await root_backup.storage_peek(repository)
+            else:
+                answer = await self._run(
+                    self._privileged(storage_prepare.peek_argv(repository))
+                )
             return storage_prepare.peeked_listdir(repository, answer)
         except OSError:
             pass
@@ -303,12 +327,14 @@ class BackupStorageActionsMixin:
                 is_subvolume=self._is_subvolume,
                 listdir=await self._repository_lister(policy["repository"]),
             )
-            await self._prepare_steps(policy_id, steps)
+            await self._prepare_steps(policy_id, steps, policy)
             status, code = "ok", 0
             result = {"kind": steps["kind"]}
         except storage_prepare.PrepareRefused as refused:
             status, code = "failed", 1
             result = {"reason": refused.code, "errors": [str(refused)]}
+            if refused.code == "nfs_removed":
+                self._log_nfs_refusal(policy_id)
         except OSError as error:
             status, code = "failed", 1
             result = {"reason": "command_failed", "errors": [str(error)]}
@@ -330,6 +356,13 @@ class BackupStorageActionsMixin:
         create a repository in a directory that holds them (production,
         ubiquiti, 2026-10-29).  Only zero-byte files of that exact name, one
         level deep; anything else is left alone."""
+        if root_backup.use_helper():
+            # No find through sudo (28.24): the helper removes exactly those.
+            error = await root_backup.storage_sweep(repository)
+            if error:
+                self.logger.warning("Could not sweep stale pre-flight files in %s: %s",
+                                    repository, error)  # fmt: skip
+            return
         code, _out, err = await self._run(self._privileged(
             ["find", repository, "-maxdepth", "1", "-type", "f",
              "-name", ".sysmanage-preflight-*", "-size", "0", "-delete"]
@@ -353,10 +386,8 @@ class BackupStorageActionsMixin:
         try:
             return storage_audit.audit(
                 policy["repository"],
-                client=policy.get("client_address"),
                 account=policy.get("service_account") or "restate",
                 read_text=_ops()._read_text,
-                export=proxy_access.needs_export(policy),
             )
         except Exception as error:  # pylint: disable=broad-except
             self.logger.warning(_("The storage audit could not run: %s"), error)

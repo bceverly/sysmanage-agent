@@ -88,7 +88,8 @@ State                                 OFF
         ):
             result = self.collector._collect_windows_firewall()
 
-            assert result["firewall_name"] is None
+            # Read failed: "unknown, with why" -- never "no firewall" (28.16).
+            assert result["firewall_name"].startswith("unknown (could not read:")
             assert result["enabled"] is False
 
     def test_collect_windows_firewall_not_found(self):
@@ -99,7 +100,8 @@ State                                 OFF
         ):
             result = self.collector._collect_windows_firewall()
 
-            assert result["firewall_name"] is None
+            # Read failed: "unknown, with why" -- never "no firewall" (28.16).
+            assert result["firewall_name"].startswith("unknown (could not read:")
             assert result["enabled"] is False
 
     def test_collect_windows_firewall_timeout(self):
@@ -110,7 +112,8 @@ State                                 OFF
         ):
             result = self.collector._collect_windows_firewall()
 
-            assert result["firewall_name"] is None
+            # Read failed: "unknown, with why" -- never "no firewall" (28.16).
+            assert result["firewall_name"].startswith("unknown (could not read:")
             assert result["enabled"] is False
 
     def test_collect_windows_firewall_with_ports(self):
@@ -199,7 +202,8 @@ class TestCollectMacosFirewall:
         ):
             result = self.collector._collect_macos_firewall()
 
-            assert result["firewall_name"] is None
+            # Read failed: "unknown, with why" -- never "no firewall" (28.16).
+            assert result["firewall_name"].startswith("unknown (could not read:")
             assert result["enabled"] is False
 
     def test_collect_macos_firewall_not_found(self):
@@ -221,7 +225,8 @@ class TestCollectMacosFirewall:
         ):
             result = self.collector._collect_macos_firewall()
 
-            assert result["firewall_name"] is None
+            # Read failed: "unknown, with why" -- never "no firewall" (28.16).
+            assert result["firewall_name"].startswith("unknown (could not read:")
             assert result["enabled"] is False
 
     def test_collect_macos_firewall_permission_error(self):
@@ -232,7 +237,8 @@ class TestCollectMacosFirewall:
         ):
             result = self.collector._collect_macos_firewall()
 
-            assert result["firewall_name"] is None
+            # Read failed: "unknown, with why" -- never "no firewall" (28.16).
+            assert result["firewall_name"].startswith("unknown (could not read:")
             assert result["enabled"] is False
 
     def test_collect_macos_firewall_with_ipv6_ports(self):

@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any
 
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
+from src.sysmanage_agent.diagnostics import diagnostic_commands
 
 from src.i18n import _
 
@@ -291,37 +292,19 @@ class DiagnosticCollector:
 
         return result_data
 
+    async def _run_commands(self, commands) -> Dict[str, str]:
+        """``{key: stdout}`` of each (command, key) that succeeded."""
+        collected = {}
+        for command, key in commands:
+            result = await self.system_ops.execute_shell_command({"command": command})
+            if result.get("success"):
+                collected[key] = result.get("result", {}).get("stdout", "")
+        return collected
+
     async def _collect_unix_system_logs(self) -> Dict[str, str]:
-        """Collect system logs on Linux/Unix systems.
-
-        Returns:
-            Dict with collected log entries
-        """
-        system_logs = {}
-
-        result = await self.system_ops.execute_shell_command(
-            {"command": "journalctl --since '1 hour ago' --no-pager -n 100"}
-        )
-        if result.get("success"):
-            system_logs["journalctl_recent"] = result.get("result", {}).get(
-                "stdout", ""
-            )
-
-        result = await self.system_ops.execute_shell_command(
-            {"command": "dmesg | tail -n 50"}
-        )
-        if result.get("success"):
-            system_logs["dmesg_recent"] = result.get("result", {}).get("stdout", "")
-
-        result = await self.system_ops.execute_shell_command(
-            {
-                "command": "tail -n 50 /var/log/auth.log 2>/dev/null || tail -n 50 /var/log/secure 2>/dev/null || echo 'Auth logs not accessible'"
-            }
-        )
-        if result.get("success"):
-            system_logs["auth_log"] = result.get("result", {}).get("stdout", "")
-
-        return system_logs
+        """Recent system logs with this OS's own tools (diagnostic_commands:
+        the journal, the syslog files, macOS's unified log)."""
+        return await self._run_commands(diagnostic_commands.system_logs())
 
     async def _collect_system_logs(self) -> Dict[str, Any]:
         """Collect system log information."""
@@ -400,9 +383,7 @@ class DiagnosticCollector:
                 # Linux/Unix systems
                 # Get network configuration
                 result = await self.system_ops.execute_shell_command(
-                    {
-                        "command": "cat /etc/network/interfaces 2>/dev/null || cat /etc/sysconfig/network-scripts/ifcfg-* 2>/dev/null || echo 'Network config not found'"
-                    }
+                    {"command": diagnostic_commands.network_config()}
                 )
                 if result.get("success"):
                     config_files["network_config"] = result.get("result", {}).get(
@@ -515,29 +496,8 @@ class DiagnosticCollector:
         return network_info
 
     async def _collect_unix_network_info(self) -> Dict[str, str]:
-        """Collect network information on Linux/Unix systems.
-
-        Returns:
-            Dict with collected network information
-        """
-        network_info = {}
-
-        commands = [
-            ("ip addr show", "interfaces"),
-            ("ip route show", "routes"),
-            ("ss -tulpn", "connections"),
-            (
-                "cat /etc/resolv.conf 2>/dev/null || echo 'DNS config not accessible'",
-                "dns_config",
-            ),
-        ]
-
-        for command, key in commands:
-            result = await self.system_ops.execute_shell_command({"command": command})
-            if result.get("success"):
-                network_info[key] = result.get("result", {}).get("stdout", "")
-
-        return network_info
+        """Interfaces, routes, sockets and DNS with this OS's own tools."""
+        return await self._run_commands(diagnostic_commands.network_info())
 
     async def _collect_network_info(self) -> Dict[str, Any]:
         """Collect network information."""
@@ -556,40 +516,10 @@ class DiagnosticCollector:
             return {"error": str(error)}
 
     async def _collect_process_info(self) -> Dict[str, Any]:
-        """Collect process information."""
+        """The busiest processes, load and memory (GNU ps, busybox top or
+        BSD ps, per diagnostic_commands)."""
         try:
-            process_info = {}
-
-            # Get process list
-            result = await self.system_ops.execute_shell_command(
-                {"command": "ps aux --sort=-%cpu | head -n 20"}
-            )
-            if result.get("success"):
-                process_info["top_processes_cpu"] = result.get("result", {}).get(
-                    "stdout", ""
-                )
-
-            # Get memory usage
-            result = await self.system_ops.execute_shell_command(
-                {"command": "ps aux --sort=-%mem | head -n 20"}
-            )
-            if result.get("success"):
-                process_info["top_processes_memory"] = result.get("result", {}).get(
-                    "stdout", ""
-                )
-
-            # Get system load
-            result = await self.system_ops.execute_shell_command({"command": "uptime"})
-            if result.get("success"):
-                process_info["system_load"] = result.get("result", {}).get("stdout", "")
-
-            # Get memory info
-            result = await self.system_ops.execute_shell_command({"command": "free -h"})
-            if result.get("success"):
-                process_info["memory_info"] = result.get("result", {}).get("stdout", "")
-
-            return process_info
-
+            return await self._run_commands(diagnostic_commands.process_info())
         except Exception as error:
             self.logger.error(_("Error collecting process info: %s"), error)
             return {"error": str(error)}
@@ -764,20 +694,12 @@ class DiagnosticCollector:
         """Collect error logs from various sources."""
         try:
             error_logs = {}
-
-            # Get system error logs
-            result = await self.system_ops.execute_shell_command(
-                {"command": "journalctl -p err --since '1 hour ago' --no-pager -n 50"}
-            )
-            if result.get("success"):
-                error_logs["system_errors"] = result.get("result", {}).get("stdout", "")
-
-            # Get kernel errors
-            result = await self.system_ops.execute_shell_command(
-                {"command": "dmesg | grep -i error | tail -n 20"}
-            )
-            if result.get("success"):
-                error_logs["kernel_errors"] = result.get("result", {}).get("stdout", "")
+            if platform.system() != "Windows":
+                # The journal, the syslog files or macOS's unified log; on
+                # Windows the System log section already carries errors.
+                error_logs.update(
+                    await self._run_commands(diagnostic_commands.error_logs())
+                )
 
             # Get agent error logs
             try:

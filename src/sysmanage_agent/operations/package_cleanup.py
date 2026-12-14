@@ -38,6 +38,7 @@ import re
 import shutil
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.i18n import _
 from src.sysmanage_agent.collection import kernel_state
 from src.sysmanage_agent.operations import package_cleanup_backends as backends
@@ -287,7 +288,7 @@ class PackageCleanup:
             return {"status": "refused", "error": check["error"],
                     "packages": [planned[n] for n in names], "kept": fresh["kept"]}  # fmt: skip
         code, out = await self._run(
-            ["sudo", "apt-get", "remove", "--purge", "-y"] + names
+            elevate(["apt-get", "remove", "--purge", "-y"] + names)
         )
         result = {"packages": [planned[n] for n in names], "kept": fresh["kept"]}
         if code != 0:

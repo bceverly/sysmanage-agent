@@ -100,6 +100,7 @@ def test_legacy_hostname_port_still_builds_the_same_urls():
 def test_legacy_without_https_is_plain_http():
     ep = endpoint({"hostname": "h", "port": 8080, "use_https": False})
     assert ep.base_url() == "http://h:8080"
+    # nosemgrep: detect-insecure-websocket -- asserts the plain-http configuration yields ws://; that is the behavior under test
     assert ep.websocket_url().startswith("ws://")
 
 
@@ -132,8 +133,8 @@ def test_url_takes_precedence_over_legacy_fields():
 def test_wss_url_is_tls_not_silently_downgraded():
     """Six of seven shipped templates say ``url: "wss://host:8443"``.
 
-    Treating ``wss`` as an unrecognised scheme and falling back to ``use_https``
-    (absent, so false) produced PLAINTEXT ``ws://`` for every one of those
+    Treating ``wss`` as an unrecognized scheme and falling back to ``use_https``
+    (absent, so false) produced a PLAINTEXT ``ws`` URL for every one of those
     installs -- a silent downgrade of exactly the traffic this work is meant to
     secure. Measured against installer/ubuntu/sysmanage-agent.yaml.example.
     """
@@ -246,7 +247,7 @@ def _make_test_ca() -> bytes:
     from cryptography.hazmat.primitives.asymmetric import ec  # noqa: PLC0415
     from cryptography.x509.oid import NameOID  # noqa: PLC0415
 
-    key = ec.generate_private_key(ec.SECP256R1())
+    key = ec.generate_private_key(ec.SECP384R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "sysmanage-test-ca")])
     now = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
     cert = (
@@ -295,8 +296,7 @@ def test_every_server_bound_session_uses_the_shared_kwargs():
     """A new session that hand-rolls its own connector loses proxy + ca_bundle.
 
     Pinned by inspection because the alternative is mocking aiohttp at six call
-    sites, which would test the mock. public_ip_fetcher is excluded on purpose:
-    it talks to a third-party IP service, not to the SysManage server.
+    sites, which would test the mock.
     """
     import re  # noqa: PLC0415
     from pathlib import Path  # noqa: PLC0415
@@ -304,8 +304,6 @@ def test_every_server_bound_session_uses_the_shared_kwargs():
     repo = Path(__file__).resolve().parent.parent
     offenders = []
     for path in list(repo.glob("src/**/*.py")) + [repo / "main.py"]:
-        if path.name == "public_ip_fetcher.py":
-            continue
         text = path.read_text(encoding="utf-8")
         for match in re.finditer(r"aiohttp\.ClientSession\((.{0,120})", text, re.S):
             if "session_kwargs" not in match.group(1):

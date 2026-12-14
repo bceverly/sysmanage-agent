@@ -12,6 +12,7 @@ repository carries the agent (2026-12-09)::
 
     <base>/<channel>/latest.txt                     -> 3.15.0.28
     <base>/<channel>/packages/<v>/<asset>(.sha256)
+    <base>/openbsd/packages/<v>/<release>/sysmanage-agent-<v>p0.tgz(.sha256)
 
 So here: read ``latest.txt``, download the package and its checksum, refuse
 it unless they match, and hand the install to something that outlives the
@@ -48,6 +49,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+
 from src.sysmanage_agent.operations.agent_upgrade_runner import WORKDIR_PREFIX
 
 DEFAULT_REPOSITORY = "https://repo.sysmanage.org/agent"
@@ -59,6 +62,27 @@ _LEADING_VERSION = re.compile(r"\d+(?:\.\d+)*")
 # A mirror URL ends up in argv and a task command line: no quoting games.
 _URL = re.compile(r"https?://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~\-/]*)?")
 _HEX64 = re.compile(r"[0-9a-fA-F]{64}")
+# The OpenBSD package's own name: the release job builds with REVISION = 0.
+OPENBSD_NAME = "sysmanage-agent-{v}p0.tgz"
+# Each BSD's own name for a processor, as its packages carry it (FreeBSD's
+# pkg ABI, OpenBSD's package directories, pkgsrc's MACHINE_ARCH), from
+# either uname -m or uname -p.  amd64 keeps the plain names (28.25).
+_AMD64 = ("amd64", "x86_64")
+_BSD_ARCHS = {
+    "freebsd": {
+        "aarch64": "aarch64",
+        "arm64": "aarch64",
+        "riscv64": "riscv64",
+        "powerpc64le": "powerpc64le",
+    },
+    "openbsd": {
+        "aarch64": "arm64",
+        "arm64": "arm64",
+        "riscv64": "riscv64",
+        "powerpc64": "powerpc64",
+    },
+    "netbsd": {"aarch64": "aarch64", "riscv64": "riscv64"},
+}
 
 
 class UpgradeError(Exception):
@@ -75,35 +99,106 @@ def repository(params: Optional[Dict[str, Any]]) -> str:
     return url.rstrip("/")
 
 
+def bsd_arch(system: str, machine: str) -> str:
+    """``""`` on amd64, else the processor as this BSD's packages name it.
+
+    A processor no package is published for is refused: installing the amd64
+    package on an arm64 host would leave an agent that cannot start."""
+    name = machine.lower()
+    if name in _AMD64:
+        return ""
+    arch = _BSD_ARCHS.get(system, {}).get(name)
+    if arch is None:
+        raise UpgradeError(f"no {system} agent package is published for {machine}")
+    return arch
+
+
+def host_machine(system: str) -> str:
+    """What ``channel`` should be given as ``machine`` on this host: on the
+    BSDs the processor (``uname -p``), since NetBSD's ``uname -m`` is the
+    board (evbarm) and FreeBSD's ``riscv`` / ``powerpc`` name no processor."""
+    if system.lower() in _BSD_ARCHS:
+        return platform.processor() or platform.machine()
+    return platform.machine()
+
+
+def _openbsd_asset(machine: str, release: str) -> str:
+    """One build per OpenBSD release, each in its own directory under the
+    name its +CONTENTS declares (pkg_add refuses any other name).  The flat
+    ``-openbsd80.tgz`` copy is the legacy fallback.  Other processors are in
+    a directory of their own (8.0/arm64/...)."""
+    digits = "".join(release.split(".")[:2])
+    if not digits.isdigit():
+        raise UpgradeError(f"unrecognized OpenBSD release {release!r}")
+    arch = bsd_arch("openbsd", machine)
+    folder = ".".join(release.split(".")[:2]) + (f"/{arch}" if arch else "")
+    return folder + "/" + OPENBSD_NAME
+
+
+def _major(name: str, release: str) -> str:
+    major = release.split(".")[0]
+    if not major.isdigit():
+        raise UpgradeError(f"unrecognized {name} release {release!r}")
+    return major
+
+
+def _netbsd_asset(machine: str, release: str) -> str:
+    """NetBSD 10 keeps the plain name; NetBSD 11 has its own build
+    (``-netbsd11``, bundled Python), which a 10 package cannot replace.
+    Other processors name release and processor (-netbsd10-aarch64)."""
+    major = _major("NetBSD", release)
+    arch = bsd_arch("netbsd", machine)
+    if arch:
+        suffix = f"-netbsd{major}-{arch}"
+    else:
+        suffix = "" if int(major) <= 10 else f"-netbsd{major}"
+    return "sysmanage-agent-{v}" + suffix + ".tgz"
+
+
+def _freebsd_asset(machine: str, release: str) -> str:
+    """Installed from a file where no pkg repository carries the agent
+    (agent_release_updates.freebsd_from_repository).  One build per major
+    release: the plain ``-<v>.pkg`` is only the legacy copy of the FreeBSD
+    14 build, which put 15 hosts on 14's package (E-21).  Other processors
+    add their own name (-freebsd14-aarch64)."""
+    major = _major("FreeBSD", release)
+    arch = bsd_arch("freebsd", machine)
+    suffix = f"-{arch}" if arch else ""
+    return "sysmanage-agent-{v}-freebsd" + major + suffix + ".pkg"
+
+
+def _alpine_asset(machine: str, release: str) -> str:
+    """One file per Alpine release and processor: x86_64 keeps the plain
+    name, every other processor adds its own (...-alpine320-aarch64)."""
+    digits = "".join(release.split(".")[:2])
+    if not digits.isdigit():
+        raise UpgradeError(f"unrecognized Alpine release {release!r}")
+    arch = machine.lower()
+    suffix = "" if arch in ("x86_64", "amd64") else "-" + arch
+    return "sysmanage-agent-{v}-alpine" + digits + suffix + ".apk"
+
+
+_ASSETS = {
+    "openbsd": _openbsd_asset,
+    "netbsd": _netbsd_asset,
+    "freebsd": _freebsd_asset,
+    "alpine": _alpine_asset,
+}
+
+
 def channel(system: str, machine: str, release: str) -> Tuple[str, str]:
     """``(channel, asset-name template)`` for this platform; ``{v}`` is the
-    version.  The names are the ones the release job publishes."""
+    version.  The names are the ones the release job publishes.  On the BSDs
+    ``machine`` is best the processor (``uname -p``): NetBSD's ``uname -m``
+    is the board (evbarm)."""
     system = system.lower()
     if system == "windows":
         arch = "arm64" if machine.lower() in ("arm64", "aarch64") else "x64"
         return "windows", "sysmanage-agent-{v}-windows-" + arch + ".msi"
     if system == "darwin":
         return "mac", "sysmanage-agent-{v}-macos.pkg"
-    if system == "openbsd":
-        digits = "".join(release.split(".")[:2])
-        if not digits.isdigit():
-            raise UpgradeError(f"unrecognized OpenBSD release {release!r}")
-        return "openbsd", "sysmanage-agent-{v}-openbsd" + digits + ".tgz"
-    if system == "netbsd":
-        return "netbsd", "sysmanage-agent-{v}.tgz"
-    if system == "freebsd":
-        # Installed from a file where no pkg repository carries the agent
-        # (agent_release_updates.freebsd_from_repository).
-        return "freebsd", "sysmanage-agent-{v}.pkg"
-    if system == "alpine":
-        # One file per Alpine release and processor: x86_64 keeps the plain
-        # name, every other processor adds its own (...-alpine320-aarch64).
-        digits = "".join(release.split(".")[:2])
-        if not digits.isdigit():
-            raise UpgradeError(f"unrecognized Alpine release {release!r}")
-        arch = machine.lower()
-        suffix = "" if arch in ("x86_64", "amd64") else "-" + arch
-        return "alpine", "sysmanage-agent-{v}-alpine" + digits + suffix + ".apk"
+    if system in _ASSETS:
+        return system, _ASSETS[system](machine, release)
     raise UpgradeError(f"no agent package is published for {system}")
 
 
@@ -161,19 +256,55 @@ def download(base: str, chan: str, asset: str, version: str, into: str,
     data = fetch(url, MAX_PACKAGE_BYTES)
     if hashlib.sha256(data).hexdigest() != expected[0].lower():
         raise UpgradeError(f"{asset} does not match its published checksum")
-    path = os.path.join(into, asset)
+    path = os.path.join(into, os.path.basename(asset))
     with open(path, "wb") as handle:
         handle.write(data)
     return path
+
+
+# The one per-major asset that also exists under the plain legacy name.
+_FREEBSD_LEGACY = ("-freebsd14.pkg", ".pkg")
+_OPENBSD_DIR = re.compile(r"(\d+)\.(\d+)/(?:([a-z0-9]+)/)?sysmanage-agent-(.+)p0\.tgz")
+
+
+def legacy_asset(asset: str) -> Optional[str]:
+    """The name an asset was published under before its current one, or
+    None.  FreeBSD 14's build also went by the plain ``-<v>.pkg`` (and only
+    14's: that copy IS the 14 build, so it must never land on 15); an
+    OpenBSD build went by the flat ``-<v>-openbsd80.tgz`` before the
+    per-release directories (ROADMAP 28.16), which ``as_declared`` renames."""
+    if asset.endswith(_FREEBSD_LEGACY[0]):
+        return asset[: -len(_FREEBSD_LEGACY[0])] + _FREEBSD_LEGACY[1]
+    found = _OPENBSD_DIR.fullmatch(asset)
+    if found:
+        major, minor, arch, version = found.groups()
+        suffix = f"-{arch}" if arch else ""
+        return f"sysmanage-agent-{version}-openbsd{major}{minor}{suffix}.tgz"
+    return None
+
+
+def _download_with_legacy(base: str, chan: str, asset: str, version: str,
+                          into: str, fetch=_fetch) -> str:  # fmt: skip
+    """``download``, then the asset's legacy name (``legacy_asset``) for a
+    repository that does not carry the current one."""
+    try:
+        return download(base, chan, asset, version, into, fetch)
+    except UpgradeError:
+        legacy = legacy_asset(asset)
+        if legacy is None:
+            raise
+        return download(base, chan, legacy, version, into, fetch)
 
 
 def as_declared(package: str) -> str:
     """Rename a BSD package file to the ``@name`` its ``+CONTENTS`` declares.
 
     OpenBSD's pkg_add refuses a file whose name is not the package's own
-    ("Package name is not consistent"), and the release publishes
-    ``sysmanage-agent-<v>-openbsd80.tgz`` for ``sysmanage-agent-<v>p0`` --
-    renamed, t480's dry run went 3.15.0.23p0->3.15.0.28p0 (2026-12-01)."""
+    ("Package name is not consistent"), and releases before the per-release
+    directories published only ``sysmanage-agent-<v>-openbsd80.tgz`` for
+    ``sysmanage-agent-<v>p0`` -- renamed, t480's dry run went
+    3.15.0.23p0->3.15.0.28p0 (2026-12-01).  A file already under its own
+    name is left as it is."""
     with tarfile.open(package, "r:gz") as tar:
         first = tar.next()
         handle = tar.extractfile(first) if first and first.name == "+CONTENTS" else None
@@ -193,11 +324,12 @@ def as_declared(package: str) -> str:
     return target
 
 
+_SYSTEM_NAMES = {"openbsd": "OpenBSD", "freebsd": "FreeBSD", "netbsd": "NetBSD"}
+
+
 def _elevated(argv: List[str], system: str) -> List[str]:
-    geteuid = getattr(os, "geteuid", None)
-    if geteuid is None or geteuid() == 0:
-        return argv
-    return (["doas", "-n"] if system == "openbsd" else ["sudo", "-n"]) + argv
+    """The privileged runner, for this module's lowercase system names."""
+    return elevate(argv, _SYSTEM_NAMES.get(system, "Linux"))
 
 
 def install_steps(system: str, package: str) -> List[List[str]]:
@@ -260,18 +392,71 @@ def start_runner(workdir: str, steps: List[List[str]], popen=subprocess.Popen,
         )  # fmt: skip  # nosec B603  # our own interpreter and module
 
 
+# x13s, 2026-12-13 and 2026-12-14: with the agent still running, the MSI's
+# Restart Manager spent 30 s failing to close the agent's python.exe, the
+# Windows Installer service died (1601), and the script's one ``sc start``
+# ran while nssm was still killing the old service, so the host stayed down
+# ("Lost during agent upgrade").  Now the script stops the agent itself and
+# waits for STOPPED, installs with Restart Manager off, retries a failed
+# install after (re)starting the installer service, and keeps starting the
+# agent -- the new one, or the old one if every install failed -- until it
+# runs.  ``ping`` waits because ``timeout`` needs a console a task lacks.
+WINDOWS_SERVICE = "SysManageAgent"
+MSI_ATTEMPTS = 3
+
+
+def windows_script(package: str, log: str, result: str) -> str:
+    """The upgrade.cmd the SYSTEM task runs (CRLF, ASCII)."""
+    svc = WINDOWS_SERVICE
+    lines = [
+        "@echo off",
+        "setlocal",
+        "rem Let the agent send its reply before it is stopped.",
+        "ping -n 11 127.0.0.1 >nul",
+        f"sc stop {svc} >nul 2>&1",
+        "set /a n=0",
+        ":waitstop",
+        f'sc query {svc} | find "STOPPED" >nul && goto install',
+        "set /a n+=1",
+        "if %n% geq 60 goto install",
+        "ping -n 3 127.0.0.1 >nul",
+        "goto waitstop",
+        ":install",
+        "set /a try=0",
+        ":again",
+        "set /a try+=1",
+        f'start "" /wait msiexec /i "{package}" /qn /norestart '
+        f'MSIRESTARTMANAGERCONTROL=Disable /l*v+ "{log}"',
+        "set rc=%errorlevel%",
+        f'echo attempt %try% exit %rc%>>"{result}"',
+        "if %rc%==0 goto start",
+        "if %rc%==3010 goto start",
+        f"if %try% geq {MSI_ATTEMPTS} goto start",
+        "net start msiserver >nul 2>&1",
+        "ping -n 31 127.0.0.1 >nul",
+        "goto again",
+        ":start",
+        "set /a n=0",
+        ":startloop",
+        f"sc start {svc} >nul 2>&1",
+        "ping -n 6 127.0.0.1 >nul",
+        f'sc query {svc} | find "RUNNING" >nul && goto done',
+        "set /a n+=1",
+        "if %n% lss 60 goto startloop",
+        ":done",
+        f"schtasks /Delete /TN {TASK_NAME} /F >nul 2>&1",
+    ]
+    return "\r\n".join(lines) + "\r\n"
+
+
 def windows_task(workdir: str, package: str, run=subprocess.run) -> None:
     """msiexec from a SYSTEM task: outside the service's process tree, which
-    nssm kills when the MSI stops the service."""
+    nssm kills when the service stops."""
     script = os.path.join(workdir, "upgrade.cmd")
     log = os.path.join(workdir, "msiexec.log")
-    with open(script, "w", encoding="ascii") as handle:
-        handle.write(
-            "@echo off\r\n"
-            f'msiexec /i "{package}" /qn /norestart /l*v "{log}"\r\n'
-            "sc start SysManageAgent >nul 2>&1\r\n"
-            f"schtasks /Delete /TN {TASK_NAME} /F >nul 2>&1\r\n"
-        )
+    result = os.path.join(workdir, "result.txt")
+    with open(script, "w", encoding="ascii", newline="") as handle:
+        handle.write(windows_script(package, log, result))
     for argv in (
         ["schtasks", "/Create", "/TN", TASK_NAME, "/SC", "ONCE", "/ST", "00:00",
          "/RU", "SYSTEM", "/RL", "HIGHEST", "/F", "/TR", f'"{script}"'],
@@ -406,13 +591,14 @@ def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
     Raises ``UpgradeError`` with the reason it cannot."""
     system = (system or platform.system()).lower()
     release = alpine_release() if system == "alpine" else platform.release()
-    chan, template = channel(system, platform.machine(), release)
+    chan, template = channel(system, host_machine(system), release)
     base = repository(params)
     version = latest_version(base, chan, fetch)
     if not is_newer(version, current):
         return {"started": False, "version": version}
     workdir = _workdir(system)
-    package = download(base, chan, template.format(v=version), version, workdir, fetch)
+    package = _download_with_legacy(base, chan, template.format(v=version),
+                                    version, workdir, fetch)  # fmt: skip
     if system == "windows":
         windows_task(workdir, package, run)
     else:

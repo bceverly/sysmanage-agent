@@ -87,20 +87,6 @@ logging:
   # Number of backup log files to keep
   backup_count: 5
 
-# Collection intervals (in seconds)
-collection:
-  # How often to collect system information
-  system_info_interval: 300  # 5 minutes
-
-  # How often to collect package information
-  package_info_interval: 3600  # 1 hour
-
-  # How often to check for updates
-  update_check_interval: 3600  # 1 hour
-
-  # How often to collect hardware information
-  hardware_info_interval: 3600  # 1 hour
-
 # Security settings
 security:
   # Verify SSL certificates

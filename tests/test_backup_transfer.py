@@ -31,17 +31,31 @@ from src.sysmanage_agent.operations.backup_operations import BackupOperations
 from tests.backup_ops_support import (  # noqa: F401  # pylint: disable=unused-import
     PID,
     RID,
+    STORAGE_TARGET,
     _sent,
     agent,
     ops,
 )
 from tests.test_backup_clone import (  # noqa: F401  # pylint: disable=unused-import
     CLONING,
-    _configure,
     _request,
     _result,
     cloning,
 )
+
+TID = "9a000000-0000-4000-8000-0000000000d1"
+
+
+async def _configure(ops):
+    """A storage policy on a restate-proxy target (the only kind, 28.10)."""
+    proxy = {"target_id": TID, "enabled": True, "grants": [], "clients": []}
+    answer = await ops.backup_configure({
+        "policy_id": PID, "role": "storage",
+        "target": {**STORAGE_TARGET, "proxy": proxy},
+        "jobs": {"prune": {"keep_last": 3}},
+    })  # fmt: skip
+    assert answer.get("success"), answer
+
 
 GRANT_RUN = "5d2e0000-0000-4000-8000-0000000000bb"
 XFER_URL = f"https://nas.lab:8443/v1/xfer-{GRANT_RUN}"
@@ -71,6 +85,7 @@ def test_the_restoring_request_is_checked():
     assert request["as"] == "web02" and request["packages"] is True
     for bad in ({"proxy": {"url": "https://nas.lab:8443/v1/someone-else"}},
                 {"token": "short"}, {"as": "Web 02"}, {"packages": "yes"},
+                # nosemgrep: detected-pgp-private-key-block -- an armor header alone as test input (no key material), proving it is refused
                 {"trusted_key": "-----BEGIN PGP PRIVATE KEY BLOCK-----"},
                 {"snapshot": "../x"}):  # fmt: skip
         with pytest.raises(v.PolicyError):
@@ -283,7 +298,11 @@ def test_probes_are_checked():
 
 
 @pytest.mark.asyncio
-async def test_probes_look_and_report(tmp_path):
+async def test_probes_look_and_report(tmp_path, monkeypatch):
+    # A systemd copy, whatever OS runs the test.
+    monkeypatch.setattr(
+        drill_probe.service_manager, "status_argv", lambda unit: ("systemd", [])
+    )
     target = tmp_path / "hostname"
     target.write_bytes(b"web01\n")  # bytes: Windows text mode writes \r\n
     ran = []
@@ -301,6 +320,44 @@ async def test_probes_look_and_report(tmp_path):
     assert found[1]["ok"] is False
     assert found[2]["sha256"] == hashlib.sha256(b"web01\n").hexdigest()
     assert found[3]["sha256"] is None and found[3]["error"]
+
+
+@pytest.mark.asyncio
+async def test_a_service_probe_on_an_openrc_copy(monkeypatch):
+    """Not systemd: the copy's own service manager answers (28.16 D14)."""
+    monkeypatch.setattr(drill_probe.bsd_service_control, "bsd_system", lambda: None)
+    monkeypatch.setattr(
+        drill_probe.service_manager,
+        "status_argv",
+        lambda unit: ("openrc", ["rc-service", unit, "status"]),
+    )
+    ran = []
+
+    async def run(argv):
+        ran.append(argv)
+        return 0, " * status: started\n", ""
+
+    found = await drill_probe.run_probes(
+        [{"kind": "service", "unit": "sshd"}], run, lambda argv: argv
+    )
+    assert ran == [["rc-service", "sshd", "status"]]
+    assert found[0]["ok"] is True and found[0]["state"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_a_service_probe_refuses_an_option_for_a_name(monkeypatch):
+    monkeypatch.setattr(drill_probe.bsd_service_control, "bsd_system", lambda: None)
+    monkeypatch.setattr(
+        drill_probe.service_manager, "status_argv", lambda unit: ("sc", ["sc", unit])
+    )
+
+    async def run(_argv):
+        raise AssertionError("not run")
+
+    found = await drill_probe.run_probes(
+        [{"kind": "service", "unit": "-h"}], run, lambda argv: argv
+    )
+    assert found[0]["ok"] is False
 
 
 @pytest.mark.asyncio

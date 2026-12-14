@@ -44,7 +44,9 @@ def _resync(service, system="Linux", has=lambda _t: False, answers=None, params=
     run = Fake(answers)
     with patch.object(
         ts, "collect_time_status", return_value=_status(service)
-    ), patch.object(cr, "_privileged", return_value=True):
+    ), patch.object(cr, "_privileged", return_value=True), patch.object(
+        cr.os, "geteuid", return_value=0, create=True
+    ):
         result = cr.resync(params or {"server": "time.lab"}, system, run, has)
     return result, run.calls
 
@@ -110,10 +112,12 @@ def test_no_tool_says_so():
 
 
 def test_an_unprivileged_agent_does_nothing():
+    """No path to root at all (no sudo, no grant): it says so (28.16: an
+    agent whose sudo works now runs the steps through it)."""
     run = Fake()
     with patch.object(
         ts, "collect_time_status", return_value=_status(ts.CHRONY)
-    ), patch.object(cr.os, "geteuid", return_value=1000, create=True):
+    ), patch.object(cr, "privilege_mode", return_value="none"):
         result = cr.resync({}, "Linux", run)
     assert result["error"] == "not_privileged"
     assert run.calls == []
@@ -154,7 +158,24 @@ def test_a_stopped_chronyd_is_run_once_instead():
     stopped["running"] = False
     with patch.object(ts, "collect_time_status", return_value=stopped), patch.object(
         cr, "_privileged", return_value=True
-    ):
+    ), patch.object(cr.os, "geteuid", return_value=0, create=True):
         result = cr.resync({"server": "time.lab"}, "Linux", run, lambda _t: False)
     assert result["success"] is True
     assert run.calls == [["chronyd", "-q", "server time.lab iburst"]]
+
+
+def test_an_unprivileged_agent_steps_through_sudo():
+    """ROADMAP 28.16: the packaged (unprivileged) agent runs each step with
+    ``sudo -n`` instead of refusing."""
+    run = Fake()
+    with patch.object(
+        ts, "collect_time_status", return_value=_status(ts.CHRONY)
+    ), patch.object(cr, "privilege_mode", return_value="sudo"), patch.object(
+        cr.os, "geteuid", return_value=1001, create=True
+    ), patch(
+        "src.sysmanage_agent.core.agent_privileges.shutil.which",
+        return_value="/usr/bin/sudo",
+    ):
+        result = cr.resync({"server": "time.lab"}, "Linux", run)
+    assert result["success"] is True
+    assert ["sudo", "-n", "chronyc", "makestep"] in run.calls

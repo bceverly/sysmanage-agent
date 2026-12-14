@@ -112,7 +112,7 @@ async def measure(kind: str, run, backend) -> Optional[int]:
 def clean_argv(kind: str, backend) -> List[str]:
     """The command that empties the package cache (packages only)."""
     if kind == "apt":
-        return ["sudo", "apt-get", "clean"]  # as the apt removal runs
+        return backends.elevated(["apt-get", "clean"], getattr(backend, "system", None))
     if kind == "brew":
         return backend._as_owner(["cleanup", "-s"])  # pylint: disable=protected-access
     argv = {"dnf": ["dnf", "clean", "packages"], "zypper": ["zypper", "-n", "clean"],

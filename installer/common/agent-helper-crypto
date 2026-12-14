@@ -1,0 +1,342 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper-crypto -- the signature checks of the agent's root
+helper (installer/common/agent-helper), which reads this file through a
+root-owned path and runs it in a namespace of its own (``Refused`` comes from
+the helper).  Not executable, never imported from the agent's tree.
+
+Ed25519 (RFC 8032) and ML-DSA-87 (FIPS 204, pure, empty context) verification
+with the standard library only, and the server's signed-message and
+command-keys formats, byte for byte as src/security/signed_command.py builds
+them -- tests sign with that module and verify here.
+"""
+
+import base64
+import hashlib
+import json
+
+try:
+    Refused  # noqa: B018  # pylint: disable=used-before-assignment
+except NameError:  # loaded on its own (tests)
+
+    class Refused(Exception):  # pylint: disable=function-redefined
+        """A message that must not be obeyed."""
+
+        def __init__(self, code, detail=""):
+            super().__init__(detail or code)
+            self.code = code
+            self.detail = detail or code
+
+
+# --------------------------------------------- Ed25519 verify (RFC 8032)
+
+_P = 2**255 - 19
+_D = -121665 * pow(121666, _P - 2, _P) % _P
+_L = 2**252 + 27742317777372353535851937790883648493
+_SQRT_M1 = pow(2, (_P - 1) // 4, _P)
+
+
+def _ed_add(a, b):
+    p1 = (a[1] - a[0]) * (b[1] - b[0]) % _P
+    p2 = (a[1] + a[0]) * (b[1] + b[0]) % _P
+    p3 = 2 * a[3] * b[3] * _D % _P
+    p4 = 2 * a[2] * b[2] % _P
+    e, f, g, h = p2 - p1, p4 - p3, p4 + p3, p2 + p1
+    return (e * f % _P, g * h % _P, f * g % _P, e * h % _P)
+
+
+def _ed_mul(scalar, point):
+    result = (0, 1, 1, 0)
+    while scalar > 0:
+        if scalar & 1:
+            result = _ed_add(result, point)
+        point = _ed_add(point, point)
+        scalar >>= 1
+    return result
+
+
+def _ed_x(y, sign):
+    if y >= _P:
+        return None
+    x2 = (y * y - 1) * pow(_D * y * y + 1, _P - 2, _P) % _P
+    if x2 == 0:
+        return None if sign else 0
+    x = pow(x2, (_P + 3) // 8, _P)
+    if (x * x - x2) % _P:
+        x = x * _SQRT_M1 % _P
+    if (x * x - x2) % _P:
+        return None
+    return _P - x if (x & 1) != sign else x
+
+
+def _ed_point(data):
+    if len(data) != 32:
+        return None
+    y = int.from_bytes(data, "little")
+    sign, y = y >> 255, y & ((1 << 255) - 1)
+    x = _ed_x(y, sign)
+    return None if x is None else (x, y, 1, x * y % _P)
+
+
+_GY = 4 * pow(5, _P - 2, _P) % _P
+_G = (_ed_x(_GY, 0), _GY, 1, _ed_x(_GY, 0) * _GY % _P)
+
+
+def ed25519_verify(public, message, signature):
+    if len(signature) != 64:
+        return False
+    point_a, point_r = _ed_point(public), _ed_point(signature[:32])
+    s = int.from_bytes(signature[32:], "little")
+    if point_a is None or point_r is None or s >= _L:
+        return False
+    k = int.from_bytes(hashlib.sha512(signature[:32] + public + message).digest(), "little")
+    left = _ed_mul(s, _G)
+    right = _ed_add(point_r, _ed_mul(k % _L, point_a))
+    return (left[0] * right[2] - right[0] * left[2]) % _P == 0 and (
+        left[1] * right[2] - right[1] * left[2]
+    ) % _P == 0
+
+
+# ------------------------------------------ ML-DSA-87 verify (FIPS 204)
+
+_Q, _K, _LL, _TAU, _OMEGA = 8380417, 8, 7, 60, 75
+_GAMMA1, _GAMMA2, _BETA = 1 << 19, (8380417 - 1) // 32, 120
+MLDSA_PK, MLDSA_SIG = 2592, 4627
+_ZETAS = [pow(1753, int(f"{k:08b}"[::-1], 2), _Q) for k in range(256)]
+
+
+def _ntt(poly):
+    w, m, length = list(poly), 0, 128
+    while length >= 1:
+        for start in range(0, 256, 2 * length):
+            m += 1
+            zeta = _ZETAS[m]
+            for j in range(start, start + length):
+                t = zeta * w[j + length] % _Q
+                w[j + length] = (w[j] - t) % _Q
+                w[j] = (w[j] + t) % _Q
+        length //= 2
+    return w
+
+
+def _intt(poly):
+    w, m, length = list(poly), 256, 1
+    while length < 256:
+        for start in range(0, 256, 2 * length):
+            m -= 1
+            zeta = _Q - _ZETAS[m]
+            for j in range(start, start + length):
+                t = w[j]
+                w[j] = (t + w[j + length]) % _Q
+                w[j + length] = zeta * (t - w[j + length]) % _Q
+        length *= 2
+    return [8347681 * x % _Q for x in w]
+
+
+def _unpack(data, bits):
+    number, mask = int.from_bytes(data, "little"), (1 << bits) - 1
+    return [(number >> (bits * i)) & mask for i in range(256)]
+
+
+def _pack(coeffs, bits):
+    number = 0
+    for i, coeff in enumerate(coeffs):
+        number |= coeff << (bits * i)
+    return number.to_bytes(bits * 32, "little")
+
+
+def _rej_ntt(seed):
+    size = 1024
+    while True:
+        stream, out = hashlib.shake_128(seed).digest(size), []
+        for pos in range(0, size - 2, 3):
+            value = stream[pos] | stream[pos + 1] << 8 | (stream[pos + 2] & 0x7F) << 16
+            if value < _Q:
+                out.append(value)
+                if len(out) == 256:
+                    return out
+        size *= 2
+
+
+def _sample_in_ball(seed):
+    size = 512
+    while True:
+        stream = hashlib.shake_256(seed).digest(size)
+        signs, pos, c = int.from_bytes(stream[:8], "little"), 8, [0] * 256
+        try:
+            for i in range(256 - _TAU, 256):
+                while stream[pos] > i:
+                    pos += 1
+                j = stream[pos]
+                pos += 1
+                c[i] = c[j]
+                c[j] = _Q - 1 if (signs >> (i + _TAU - 256)) & 1 else 1
+            return c
+        except IndexError:
+            size *= 2
+
+
+def _hints(data):
+    hints, index = [[0] * 256 for _ in range(_K)], 0
+    for i in range(_K):
+        end = data[_OMEGA + i]
+        if end < index or end > _OMEGA:
+            return None
+        first = index
+        while index < end:
+            if index > first and data[index - 1] >= data[index]:
+                return None
+            hints[i][data[index]] = 1
+            index += 1
+    if any(data[i] for i in range(index, _OMEGA)):
+        return None
+    return hints
+
+
+def _use_hint(hint, value):
+    plus = value % _Q
+    low = plus % (2 * _GAMMA2)
+    if low > _GAMMA2:
+        low -= 2 * _GAMMA2
+    if plus - low == _Q - 1:
+        high, low = 0, low - 1
+    else:
+        high = (plus - low) // (2 * _GAMMA2)
+    if not hint:
+        return high
+    return (high + 1) % 16 if low > 0 else (high - 1) % 16
+
+
+def mldsa87_verify(public, message, signature):
+    """FIPS 204 ML-DSA.Verify, pure variant with an empty context."""
+    if len(public) != MLDSA_PK or len(signature) != MLDSA_SIG:
+        return False
+    rho = public[:32]
+    t1 = [_unpack(public[32 + 320 * i : 352 + 320 * i], 10) for i in range(_K)]
+    c_tilde, offset, z = signature[:64], 64, []
+    for _ in range(_LL):
+        z.append([_GAMMA1 - c for c in _unpack(signature[offset : offset + 640], 20)])
+        offset += 640
+    hints = _hints(signature[offset:])
+    if hints is None or max(abs(c) for poly in z for c in poly) >= _GAMMA1 - _BETA:
+        return False
+    tr = hashlib.shake_256(public).digest(64)
+    mu = hashlib.shake_256(tr + b"\x00\x00" + message).digest(64)
+    c_hat = _ntt(_sample_in_ball(c_tilde))
+    z_hat = [_ntt([c % _Q for c in poly]) for poly in z]
+    w1 = b""
+    for row in range(_K):
+        t_hat = _ntt([c << 13 for c in t1[row]])
+        acc = [(-c_hat[n] * t_hat[n]) % _Q for n in range(256)]
+        for col in range(_LL):
+            a_hat = _rej_ntt(rho + bytes([col, row]))
+            acc = [(acc[n] + a_hat[n] * z_hat[col][n]) % _Q for n in range(256)]
+        approx = _intt(acc)
+        w1 += _pack([_use_hint(hints[row][n], approx[n]) for n in range(256)], 4)
+    return hashlib.shake_256(mu + w1).digest(64) == c_tilde
+
+
+# -------------------------------------------- the server's signed message
+
+_CONTEXT = b"SysManage signed message v1\n"
+_ANNOUNCE_CONTEXT = b"SysManage command keys v1\n"
+MAX_VALIDITY, MAX_SKEW = 8 * 24 * 3600, 600
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode(
+        "ascii"
+    )
+
+
+def _b64(value, length, what):
+    try:
+        data = base64.b64decode(str(value).encode("ascii"), validate=True)
+    except (ValueError, UnicodeEncodeError) as error:
+        raise Refused("malformed", f"the {what} is not base64") from error
+    if len(data) != length:
+        raise Refused("malformed", f"the {what} has the wrong length")
+    return data
+
+
+def announced_keys(document, pin):
+    """``(identity sha256, {kid: (ed25519, mldsa)})`` of a genuine document;
+    ``pin`` None accepts the document's own identity (pin on first use)."""
+    if isinstance(document, str):
+        try:
+            document = json.loads(document)
+        except ValueError as error:
+            raise Refused("malformed", "the command keys are not JSON") from error
+    if not isinstance(document, dict) or document.get("smcmd") != "command_keys":
+        raise Refused("malformed", "no command-keys document")
+    body_text = document.get("body")
+    if not isinstance(body_text, str):
+        raise Refused("malformed", "the command-keys document has no body")
+    try:
+        body = json.loads(body_text)
+    except ValueError as error:
+        raise Refused("malformed", "the command-keys body is not JSON") from error
+    if not isinstance(body, dict) or body.get("v") != 1:
+        raise Refused("malformed", "unsupported command-keys version")
+    identity = _b64(body.get("identity"), MLDSA_PK, "identity key")
+    identity_sha = hashlib.sha256(identity).hexdigest()
+    if pin is not None and identity_sha != str(pin).strip().lower():
+        raise Refused("bad_signature", "the command keys are signed by another identity")
+    signature = _b64(document.get("sig"), MLDSA_SIG, "command-keys signature")
+    if not mldsa87_verify(identity, _ANNOUNCE_CONTEXT + body_text.encode("utf-8"), signature):
+        raise Refused("bad_signature", "the command-keys signature does not verify")
+    keys = {}
+    for entry in body.get("keys") or []:
+        if not isinstance(entry, dict):
+            raise Refused("malformed", "a command key entry is not valid")
+        ed_key = _b64(entry.get("ed25519"), 32, "Ed25519 command key")
+        ml_key = _b64(entry.get("mldsa87"), MLDSA_PK, "ML-DSA command key")
+        kid = hashlib.sha256(ed_key + ml_key).hexdigest()[:32]
+        if entry.get("kid") != kid:
+            raise Refused("malformed", "a command key's id does not match the key")
+        keys[kid] = (ed_key, ml_key)
+    if not keys:
+        raise Refused("malformed", "the command-keys document lists no keys")
+    return identity_sha, keys
+
+
+def verify_envelope(envelope, keys, now):
+    """The signature fields of a genuine message (window checked)."""
+    meta = envelope.get("signature") if isinstance(envelope, dict) else None
+    if meta is None:
+        raise Refused("unsigned", "the command is not signed")
+    if not isinstance(meta, dict) or meta.get("v") != 1:
+        raise Refused("malformed", "the signature is not valid")
+    for name in ("issued_at", "expires_at"):
+        if not isinstance(meta.get(name), int) or isinstance(meta.get(name), bool):
+            raise Refused("malformed", "the signature has no validity window")
+    for name in ("kid", "host_id", "nonce"):
+        if not isinstance(meta.get(name), str) or not meta[name]:
+            raise Refused("malformed", "the signature is incomplete")
+    key = keys.get(meta["kid"])
+    if key is None:
+        raise Refused("unknown_key", "signed by a key the server has not announced")
+    if meta["expires_at"] - meta["issued_at"] > MAX_VALIDITY:
+        raise Refused("malformed", "too long a validity")
+    if meta["issued_at"] > now + MAX_SKEW:
+        raise Refused("not_yet_valid", "dated in the future")
+    if meta["expires_at"] < now - MAX_SKEW:
+        raise Refused("expired", "the command has expired")
+    signed = _CONTEXT + canonical(
+        {
+            "message_id": envelope.get("message_id"),
+            "message_type": envelope.get("message_type"),
+            "data": envelope.get("data"),
+            "host_id": meta["host_id"],
+            "issued_at": meta["issued_at"],
+            "expires_at": meta["expires_at"],
+            "nonce": meta["nonce"],
+            "kid": meta["kid"],
+        }
+    )
+    ed_sig = _b64(meta.get("ed25519"), 64, "Ed25519 signature")
+    ml_sig = _b64(meta.get("mldsa87"), MLDSA_SIG, "ML-DSA signature")
+    if not ed25519_verify(key[0], signed, ed_sig) or not mldsa87_verify(key[1], signed, ml_sig):
+        raise Refused("bad_signature", "the command signature does not verify")
+    return meta

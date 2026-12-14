@@ -18,6 +18,7 @@ from src.i18n import _
 from src.sysmanage_agent.backup import clone
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_runner
+from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_probe
@@ -39,13 +40,22 @@ def _ops():
     return backup_operations
 
 
+def proxy_outdated_message() -> str:
+    """Why a backed-up host's job cannot run: its restate cannot reach the
+    repository through restate-proxy, the only way there is (28.10)."""
+    return _(
+        "This host's restate cannot back up through restate-proxy. "
+        "Upgrade restate on this host, and the backup policy is sent again."
+    )
+
+
 def _record_flags(previous, remote, offsite, keys) -> Dict[str, Any]:
     """What a job's in-flight record says about how it runs."""
     flags: Dict[str, Any] = {}
     if previous:
         flags["previous"] = True  # the repository before an encrypted one
     if remote:
-        flags["remote"] = True  # through restate-proxy: no mount
+        flags["remote"] = True  # through restate-proxy
     if offsite:
         flags["offsite"] = offsite  # an off-site copy's URL, not the path
     if keys:
@@ -93,7 +103,38 @@ def _no_result(record: Dict[str, Any], code: Optional[int]) -> Dict[str, Any]:
 
 class BackupJobLifecycleMixin:
     """Launch, watch, finish and report runs; needs BackupOperations' state
-    files, privileged helpers and mount handling."""
+    files and privileged helpers."""
+
+    def _log_nfs_refusal(self, key: str) -> None:
+        """Log an NFS refusal (28.10) once per policy, not on every resend
+        or every scheduled run: the reason goes back to the server each time."""
+        logged = self.__dict__.setdefault("_nfs_logged", set())
+        if key in logged:
+            return
+        logged.add(key)
+        self.logger.warning(
+            _("Backup policy %s refused: %s"),
+            key,
+            validation.nfs_removed_message(),
+        )
+
+    def _not_through_proxy(
+        self, run_id: str, policy_id: str, action: str, remote: bool
+    ) -> Optional[Dict[str, Any]]:
+        """The refusal for a backed-up host's job that would not go through
+        restate-proxy, or None.  A host mounts nothing (28.10): a policy
+        saved from its NFS days is refused with the plain reason, and one on
+        the proxy whose restate cannot use it here is told to upgrade."""
+        policy = self._policy(policy_id) or {}
+        if remote or action == "estimate" or policy.get("role") != "host":
+            return None
+        if policy.get("nfs") or not policy.get("proxy"):
+            self._log_nfs_refusal(policy_id)
+            return {"success": False, "run_id": run_id, "reason": "invalid_policy",
+                    "error": validation.nfs_removed_message()}  # fmt: skip
+        return {"success": False, "run_id": run_id,
+                "reason": restate_probe.REASON_TOOL_OUTDATED,
+                "error": proxy_outdated_message()}  # fmt: skip
 
     async def _unit_state(self, unit: str) -> Dict[str, str]:
         code, out, _err = await self._run(
@@ -202,7 +243,7 @@ class BackupJobLifecycleMixin:
         offsite: Optional[str] = None,
     ) -> Dict[str, Any]:  # fmt: skip
         """Start the job; a job that does not start leaves no key behind.
-        ``remote``: it reads through restate-proxy, so nothing is mounted;
+        ``remote``: it goes through restate-proxy (a host job must);
         ``offsite``: the off-site copy it reads (27.3), kept in its record."""
         answer = await self._launch_job(
             run_id, policy_id, action, previous, keys, remote, offsite
@@ -225,19 +266,11 @@ class BackupJobLifecycleMixin:
             return {"success": False, "run_id": run_id, "reason": "busy",
                     "error": _("That backup job is already running.")}  # fmt: skip
         self._clear_last_outputs(policy_id, action, record)
-        error = await self._ensure_mount(run_id, policy_id, record)
-        if error:
-            return {"success": False, "run_id": run_id, "reason": "mount_failed",
-                    "error": error}  # fmt: skip
-        if action == "capture" and not remote:  # a proxy has no mount to check
-            error = await self._preflight(policy_id)
-            if error:
-                await self._release_mount(run_id, policy_id, record)
-                return {"success": False, "run_id": run_id,
-                        "reason": "preflight_failed", "error": error}  # fmt: skip
+        refused = self._not_through_proxy(run_id, policy_id, action, remote)
+        if refused:
+            return refused
         code, err = await self._launch(record)
         if code != 0:
-            await self._release_mount(run_id, policy_id, record)
             return {"success": False, "run_id": run_id, "reason": "start_failed",
                     "error": err or _("The backup job could not be started.")}  # fmt: skip
         inflight = self._load(_ops().INFLIGHT_FILE)
@@ -312,6 +345,7 @@ class BackupJobLifecycleMixin:
         # under a newly installed restate showed the old version (x13s,
         # 2026-12-03).  Read once: the run keeps the binary it started with.
         version = (self._features() or {}).get("version")
+        record.setdefault("restate_version", version)
         while True:
             await asyncio.sleep(_ops().POLL_SECONDS)
             active, unit_exit = await self._job_state(record)
@@ -359,14 +393,14 @@ class BackupJobLifecycleMixin:
             {"run_id": run_id, "policy_id": record["policy_id"], "action": action,
              "status": status, "exit": code, "result": result,
              "started_at": record.get("started_at"), "finished_at": _ops()._now(),
-             "restate_version": features.get("version"),
+             # The binary the run started with, not one installed meanwhile.
+             "restate_version": record.get("restate_version") or features.get("version"),
              **({"job": record["job"]} if record.get("job") else {})},  # fmt: skip
             then=lambda: self._forget(run_id),
         )
         await key_files.remove(
             record.get("key_files") or [], self._run, self._privileged
         )
-        await self._release_mount(run_id, record["policy_id"], record)
         await self._action_cleanup(run_id, record, action, result)
 
     async def _action_cleanup(

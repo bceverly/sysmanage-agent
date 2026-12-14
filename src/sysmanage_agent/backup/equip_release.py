@@ -18,10 +18,7 @@ aarch64) -- and a ``SHA256SUMS`` listing them all.  The agent:
 4. downloads each (bounded) and installs nothing unless every checksum
    matches;
 5. writes them into its own state directory's ``equip/`` folder, installs
-   them with the system's own tool together with the NFS client where it is
-   a package (Alpine's ``nfs-utils``, openSUSE's ``nfs-client``, EL's
-   ``nfs-utils``, Debian's ``nfs-common``; the BSDs have it in the base
-   system), and removes them.
+   them with the system's own tool, and removes them.
 
 OpenBSD's ``pkg_add`` refuses a file whose name is not the package's own, so
 the OpenBSD package is saved as ``restate-VERSION.tgz``.  These packages are
@@ -70,8 +67,9 @@ PKG_RECEIPT = "/var/db/receipts/com.github.bceverly.restate.plist"
 MSI_SUCCESS = (0, 3010, 1641)
 # Debian's packages are named for dpkg's architectures.
 DEB_ARCHES = {"x86_64": "amd64", "aarch64": "arm64"}
-# The release-package systems a storage host can be, so restate-proxy too.
-PROXY_KINDS = (FREEBSD, DEBIAN)
+# The release-package systems a storage host can be, so restate-proxy too:
+# restate's release publishes restate-proxy for each (D11).
+PROXY_KINDS = (FREEBSD, DEBIAN, EL, LEAP, TUMBLEWEED, ALPINE)
 
 _VERSION = r"\d+(?:\.\d+){3}"
 _TAG = re.compile(r"/releases/tag/v(" + _VERSION + r")$")
@@ -143,6 +141,8 @@ def asset_names(  # pylint: disable=too-many-arguments,too-many-positional-argum
         )
         found = sorted(name for name in listed if pattern.fullmatch(name))
         names = found[-1:]
+        if names and proxy:
+            names = names + [names[0].replace("restate-", "restate-proxy-", 1)]
     if not names or any(name not in listed for name in names):
         return None
     return names
@@ -167,7 +167,7 @@ def local_name(kind: str, version: str, name: str) -> str:
 def install_steps(
     kind: str, paths: List[str], upgrade: bool = False
 ) -> List[List[str]]:
-    """The commands that install the saved package(s) and the NFS client.
+    """The commands that install the saved package(s).
     ``upgrade``: NetBSD's pkg_add refuses a package whose older version is
     installed unless told to update (``-U``).  OpenBSD's must NOT be told:
     ``pkg_add -u FILE`` looks the file up as a package name, prints "Problem
@@ -187,16 +187,14 @@ def install_steps(
     if kind == MACOS_PKG:
         return [["/usr/sbin/installer", "-pkg", paths[0], "-target", "/"]]
     if kind == ALPINE:
-        return [["apk", "add", "nfs-utils"],
-                ["apk", "add", "--allow-untrusted", *paths]]  # fmt: skip
+        return [["apk", "add", "--allow-untrusted", *paths]]
     if kind == EL:
-        return [["dnf", "install", "-y", *paths, "nfs-utils"]]
+        return [["dnf", "install", "-y", *paths]]
     if kind == DEBIAN:
         # The package lists first: the .deb's dependencies come from them.
-        return [["apt-get", "update"],
-                ["apt-get", "install", "-y", *paths, "nfs-common"]]  # fmt: skip
+        return [["apt-get", "update"], ["apt-get", "install", "-y", *paths]]
     return [["zypper", "--non-interactive", "install", "--allow-unsigned-rpm",
-             *paths, "nfs-client"]]  # fmt: skip
+             *paths]]  # fmt: skip
 
 
 def fetch(url: str, limit: int) -> Tuple[str, bytes]:

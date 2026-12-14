@@ -27,6 +27,7 @@ security status, and update size.
 
 import logging
 import platform
+import shutil
 import subprocess  # nosec B404
 from datetime import datetime, timezone
 from typing import Any, Dict
@@ -46,7 +47,7 @@ from src.sysmanage_agent.collection.update_detection_windows import (
 logger = logging.getLogger(__name__)
 
 
-_MANAGER_ALIASES = {"chocolatey": "choco", "pkg_add": "pkg", "homebrew": "brew"}
+_MANAGER_ALIASES = {"chocolatey": "choco", "homebrew": "brew"}
 
 
 def _package_manager_health():
@@ -222,13 +223,18 @@ class UpdateDetector:
         """Detect the best package manager for the current system."""
         # Platform-specific package manager preferences
         platform_managers = {
-            "linux": ["apt", "dnf", "yum", "pacman", "zypper"],
+            # apk last but present: Alpine fell through to "apt" (GAP-A3).
+            "linux": ["apt", "dnf", "yum", "pacman", "zypper", "apk"],
             "darwin": ["brew"],
             "windows": ["winget", "choco"],
         }
 
-        # Handle BSD platforms
-        if self.platform in ["freebsd", "openbsd", "netbsd"]:
+        # NetBSD installs binary packages with pkgin (pkg_add without it);
+        # "pkg" sent it to FreeBSD's pkg, which NetBSD does not have (GAP-A4).
+        if self.platform == "netbsd":
+            return "pkgin" if self._command_exists("pkgin") else "pkg_add"
+        # FreeBSD's pkg; on OpenBSD "pkg" is the pkg_add path.
+        if self.platform in ["freebsd", "openbsd"]:
             return "pkg"
 
         # Get manager list for platform
@@ -255,9 +261,9 @@ class UpdateDetector:
                 check_cmd, capture_output=True, check=True, timeout=5
             )
             return True
-        except (
-            subprocess.CalledProcessError,
-            subprocess.TimeoutExpired,
-            FileNotFoundError,
-        ):
+        except FileNotFoundError:
+            # No ``which`` (Arch's base, minimal Fedora/RHEL images): the
+            # install fell back to apt there (ROADMAP 28.16 C8).
+            return shutil.which(command) is not None
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             return False

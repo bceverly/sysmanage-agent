@@ -187,22 +187,66 @@ class TestGetDetailedSystemInfo:
 
 
 class TestUpdateSystem:
-    """Tests for update_system method."""
+    """Tests for update_system method (operations/system_update, GAP-A2)."""
 
     @pytest.mark.asyncio
     async def test_update_system_success(self, system_control):
-        """Test successful system update."""
+        """Every routine update goes to apply_updates; held, release and
+        firmware entries do not."""
+        system_control.agent_instance.apply_updates = AsyncMock(
+            return_value={"success": True}
+        )
+        updates = [
+            {"package_name": "curl", "package_manager": "apt"},
+            {"package_name": "nginx", "package_manager": "apt", "held": True},
+            {"package_name": "Ubuntu Release Upgrade",
+             "package_manager": "ubuntu-release", "is_release_upgrade": True},
+            {"package_name": "BIOS", "package_manager": "fwupd", "device_id": "x"},
+            {"package_name": "Microsoft.Edge", "package_manager": "winget",
+             "bundle_id": "Microsoft.Edge"},
+        ]  # fmt: skip
         with patch(
             "src.sysmanage_agent.operations.system_control.UpdateDetector"
         ) as mock_detector:
-            mock_instance = Mock()
-            mock_instance.update_system = Mock(return_value="Update successful")
-            mock_detector.return_value = mock_instance
-
+            mock_detector.return_value.get_available_updates = Mock(
+                return_value={"available_updates": updates}
+            )
             result = await system_control.update_system()
 
         assert result["success"] is True
-        assert result["result"] == "Update successful"
+        sent = system_control.agent_instance.apply_updates.await_args[0][0]
+        assert sent == {
+            "packages": [
+                {"package_name": "curl", "package_manager": "apt"},
+                {"package_name": "Microsoft.Edge", "package_manager": "winget",
+                 "bundle_id": "Microsoft.Edge"},
+            ]
+        }  # fmt: skip
+
+    @pytest.mark.asyncio
+    async def test_update_system_nothing_to_do(self, system_control):
+        system_control.agent_instance.apply_updates = AsyncMock()
+        with patch(
+            "src.sysmanage_agent.operations.system_control.UpdateDetector"
+        ) as mock_detector:
+            mock_detector.return_value.get_available_updates = Mock(
+                return_value={"available_updates": []}
+            )
+            result = await system_control.update_system()
+        assert result["success"] is True
+        system_control.agent_instance.apply_updates.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_update_system_scan_error(self, system_control):
+        with patch(
+            "src.sysmanage_agent.operations.system_control.UpdateDetector"
+        ) as mock_detector:
+            mock_detector.return_value.get_available_updates = Mock(
+                return_value={"available_updates": [], "error": "Unsupported platform"}
+            )
+            result = await system_control.update_system()
+        assert result["success"] is False
+        assert "Unsupported platform" in result["error"]
 
     @pytest.mark.asyncio
     async def test_update_system_failure(self, system_control):
@@ -210,10 +254,9 @@ class TestUpdateSystem:
         with patch(
             "src.sysmanage_agent.operations.system_control.UpdateDetector"
         ) as mock_detector:
-            mock_instance = Mock()
-            mock_instance.update_system = Mock(side_effect=Exception("update failed"))
-            mock_detector.return_value = mock_instance
-
+            mock_detector.return_value.get_available_updates = Mock(
+                side_effect=Exception("update failed")
+            )
             result = await system_control.update_system()
 
         assert result["success"] is False
@@ -529,12 +572,15 @@ class TestExecuteShellCommandTimeout:
         proc.wait = AsyncMock()
         proc.communicate = AsyncMock(side_effect=__import__("asyncio").TimeoutError())
 
-        with patch(
-            "src.sysmanage_agent.operations.system_control.asyncio.create_subprocess_shell",
-            return_value=proc,
-        ), patch(
-            "src.sysmanage_agent.operations.system_control.asyncio.wait_for",
-            side_effect=__import__("asyncio").TimeoutError(),
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.asyncio.create_subprocess_shell",
+                return_value=proc,
+            ),
+            patch(
+                "src.sysmanage_agent.operations.system_control.asyncio.wait_for",
+                side_effect=__import__("asyncio").TimeoutError(),
+            ),
         ):
             result = await system_control.execute_shell_command(
                 {"command": "sleep 9999", "timeout": 1}
@@ -551,12 +597,15 @@ class TestExecuteShellCommandTimeout:
         proc.kill = Mock(side_effect=ProcessLookupError())
         proc.wait = AsyncMock()
 
-        with patch(
-            "src.sysmanage_agent.operations.system_control.asyncio.create_subprocess_shell",
-            return_value=proc,
-        ), patch(
-            "src.sysmanage_agent.operations.system_control.asyncio.wait_for",
-            side_effect=__import__("asyncio").TimeoutError(),
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.asyncio.create_subprocess_shell",
+                return_value=proc,
+            ),
+            patch(
+                "src.sysmanage_agent.operations.system_control.asyncio.wait_for",
+                side_effect=__import__("asyncio").TimeoutError(),
+            ),
         ):
             result = await system_control.execute_shell_command(
                 {"command": "sleep 9999", "timeout": 1}
@@ -570,12 +619,15 @@ class TestGetDetailedSystemInfoExceptionArms:
     async def test_antivirus_collection_failure_logged_not_raised(
         self, system_control, mock_agent
     ):
-        with patch(
-            "src.sysmanage_agent.operations.system_control.AntivirusCollector",
-            side_effect=RuntimeError("av broken"),
-        ), patch(
-            "src.sysmanage_agent.operations.system_control.CommercialAntivirusCollector"
-        ) as commercial:
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.AntivirusCollector",
+                side_effect=RuntimeError("av broken"),
+            ),
+            patch(
+                "src.sysmanage_agent.operations.system_control.CommercialAntivirusCollector"
+            ) as commercial,
+        ):
             commercial.return_value.collect_commercial_antivirus_status.return_value = (
                 None
             )
@@ -585,11 +637,14 @@ class TestGetDetailedSystemInfoExceptionArms:
 
     @pytest.mark.asyncio
     async def test_commercial_antivirus_failure_logged_not_raised(self, system_control):
-        with patch(
-            "src.sysmanage_agent.operations.system_control.AntivirusCollector"
-        ) as av_cls, patch(
-            "src.sysmanage_agent.operations.system_control.CommercialAntivirusCollector",
-            side_effect=RuntimeError("commercial broken"),
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.AntivirusCollector"
+            ) as av_cls,
+            patch(
+                "src.sysmanage_agent.operations.system_control.CommercialAntivirusCollector",
+                side_effect=RuntimeError("commercial broken"),
+            ),
         ):
             av_cls.return_value.collect_antivirus_status.return_value = {}
             result = await system_control.get_detailed_system_info()
@@ -602,11 +657,14 @@ class TestGetDetailedSystemInfoExceptionArms:
         mock_agent.data_collector._send_graylog_status_update = AsyncMock(
             side_effect=RuntimeError("graylog down")
         )
-        with patch(
-            "src.sysmanage_agent.operations.system_control.AntivirusCollector"
-        ) as av_cls, patch(
-            "src.sysmanage_agent.operations.system_control.CommercialAntivirusCollector"
-        ) as commercial:
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.AntivirusCollector"
+            ) as av_cls,
+            patch(
+                "src.sysmanage_agent.operations.system_control.CommercialAntivirusCollector"
+            ) as commercial,
+        ):
             av_cls.return_value.collect_antivirus_status.return_value = {}
             commercial.return_value.collect_commercial_antivirus_status.return_value = (
                 None
@@ -618,28 +676,34 @@ class TestGetDetailedSystemInfoExceptionArms:
 class TestUpdateAgentDispatcher:
     @pytest.mark.asyncio
     async def test_linux_dispatches_to_linux_helper(self, system_control):
-        with patch(
-            "src.sysmanage_agent.operations.system_control.platform.system",
-            return_value="Linux",
-        ), patch.object(
-            system_control,
-            "_update_agent_linux",
-            new=AsyncMock(return_value={"success": True, "result": "ok"}),
-        ) as helper:
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.platform.system",
+                return_value="Linux",
+            ),
+            patch.object(
+                system_control,
+                "_update_agent_linux",
+                new=AsyncMock(return_value={"success": True, "result": "ok"}),
+            ) as helper,
+        ):
             result = await system_control.update_agent()
         assert result == {"success": True, "result": "ok"}
         helper.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_freebsd_dispatches_to_freebsd_helper(self, system_control):
-        with patch(
-            "src.sysmanage_agent.operations.system_control.platform.system",
-            return_value="FreeBSD",
-        ), patch.object(
-            system_control,
-            "_update_agent_freebsd",
-            new=AsyncMock(return_value={"success": True, "result": "ok"}),
-        ) as helper:
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.platform.system",
+                return_value="FreeBSD",
+            ),
+            patch.object(
+                system_control,
+                "_update_agent_freebsd",
+                new=AsyncMock(return_value={"success": True, "result": "ok"}),
+            ) as helper,
+        ):
             result = await system_control.update_agent()
         assert result["success"] is True
         helper.assert_awaited_once()
@@ -650,27 +714,33 @@ class TestUpdateAgentDispatcher:
         self, system_control, system
     ):
         # They refused outright until 2026-12-01 (agent_self_upgrade).
-        with patch(
-            "src.sysmanage_agent.operations.system_control.platform.system",
-            return_value=system,
-        ), patch.object(
-            system_control,
-            "_update_agent_from_repository",
-            new_callable=AsyncMock,
-            return_value={"success": True},
-        ) as helper:
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.platform.system",
+                return_value=system,
+            ),
+            patch.object(
+                system_control,
+                "_update_agent_from_repository",
+                new_callable=AsyncMock,
+                return_value={"success": True},
+            ) as helper,
+        ):
             result = await system_control.update_agent({"x": 1})
         assert result["success"] is True
         helper.assert_awaited_once_with({"x": 1})
 
     @pytest.mark.asyncio
     async def test_unknown_platform_returns_unsupported(self, system_control):
-        with patch(
-            "src.sysmanage_agent.operations.system_control.platform.system",
-            return_value="Plan9",
-        ), patch(
-            "src.sysmanage_agent.core.version.get_agent_version",
-            return_value="3.15.0.23",
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.platform.system",
+                return_value="Plan9",
+            ),
+            patch(
+                "src.sysmanage_agent.core.version.get_agent_version",
+                return_value="3.15.0.23",
+            ),
         ):
             result = await system_control.update_agent()
         assert result["success"] is False
@@ -706,24 +776,30 @@ class TestDetectLinuxDistro:
     def test_falls_back_to_os_release_file(self):
         # freedesktop helper raises OSError → falls through to file parse.
         os_release_content = 'ID="rocky"\nID_LIKE="rhel fedora"\n'
-        with patch(
-            "src.sysmanage_agent.operations.system_control.platform.freedesktop_os_release",
-            side_effect=OSError("no module"),
-            create=True,
-        ), patch(
-            "builtins.open",
-            __import__("unittest").mock.mock_open(read_data=os_release_content),
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.platform.freedesktop_os_release",
+                side_effect=OSError("no module"),
+                create=True,
+            ),
+            patch(
+                "builtins.open",
+                __import__("unittest").mock.mock_open(read_data=os_release_content),
+            ),
         ):
             distro_id, distro_id_like = SystemControl._detect_linux_distro()
         assert distro_id == "rocky"
         assert distro_id_like == "rhel fedora"
 
     def test_returns_none_tuple_when_no_os_release_file(self):
-        with patch(
-            "src.sysmanage_agent.operations.system_control.platform.freedesktop_os_release",
-            side_effect=OSError("no module"),
-            create=True,
-        ), patch("builtins.open", side_effect=FileNotFoundError):
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.platform.freedesktop_os_release",
+                side_effect=OSError("no module"),
+                create=True,
+            ),
+            patch("builtins.open", side_effect=FileNotFoundError),
+        ):
             distro_id, distro_id_like = SystemControl._detect_linux_distro()
         assert distro_id is None
         assert distro_id_like is None
@@ -741,13 +817,16 @@ class TestUpdateAgentLinux:
 
     @pytest.mark.asyncio
     async def test_debian_path_uses_apt_get(self, system_control):
-        with patch.object(
-            SystemControl, "_detect_linux_distro", return_value=("ubuntu", "debian")
-        ), patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": True}),
-        ) as exec_cmd:
+        with (
+            patch.object(
+                SystemControl, "_detect_linux_distro", return_value=("ubuntu", "debian")
+            ),
+            patch.object(
+                system_control,
+                "execute_shell_command",
+                new=AsyncMock(return_value={"success": True}),
+            ) as exec_cmd,
+        ):
             result = await system_control._update_agent_linux()
         assert result["success"] is True
         cmd = exec_cmd.call_args.args[0]["command"]
@@ -756,26 +835,32 @@ class TestUpdateAgentLinux:
 
     @pytest.mark.asyncio
     async def test_fedora_path_uses_dnf(self, system_control):
-        with patch.object(
-            SystemControl, "_detect_linux_distro", return_value=("fedora", "")
-        ), patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": True}),
-        ) as exec_cmd:
+        with (
+            patch.object(
+                SystemControl, "_detect_linux_distro", return_value=("fedora", "")
+            ),
+            patch.object(
+                system_control,
+                "execute_shell_command",
+                new=AsyncMock(return_value={"success": True}),
+            ) as exec_cmd,
+        ):
             result = await system_control._update_agent_linux()
         assert result["success"] is True
         assert "dnf" in exec_cmd.call_args.args[0]["command"]
 
     @pytest.mark.asyncio
     async def test_suse_path_uses_zypper(self, system_control):
-        with patch.object(
-            SystemControl, "_detect_linux_distro", return_value=("opensuse", "suse")
-        ), patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": True}),
-        ) as exec_cmd:
+        with (
+            patch.object(
+                SystemControl, "_detect_linux_distro", return_value=("opensuse", "suse")
+            ),
+            patch.object(
+                system_control,
+                "execute_shell_command",
+                new=AsyncMock(return_value={"success": True}),
+            ) as exec_cmd,
+        ):
             await system_control._update_agent_linux()
         assert "zypper" in exec_cmd.call_args.args[0]["command"]
 
@@ -783,15 +868,19 @@ class TestUpdateAgentLinux:
     async def test_alpine_upgrades_from_the_agent_repository(self, system_control):
         # No apk repository carries the agent: ``apk upgrade sysmanage-agent``
         # could never find it (2026-12-09).
-        with patch.object(
-            SystemControl, "_detect_linux_distro", return_value=("alpine", "")
-        ), patch.object(
-            system_control,
-            "_update_agent_from_repository",
-            new=AsyncMock(return_value={"success": True}),
-        ) as from_repo, patch.object(
-            system_control, "execute_shell_command", new=AsyncMock()
-        ) as exec_cmd:
+        with (
+            patch.object(
+                SystemControl, "_detect_linux_distro", return_value=("alpine", "")
+            ),
+            patch.object(
+                system_control,
+                "_update_agent_from_repository",
+                new=AsyncMock(return_value={"success": True}),
+            ) as from_repo,
+            patch.object(
+                system_control, "execute_shell_command", new=AsyncMock()
+            ) as exec_cmd,
+        ):
             await system_control._update_agent_linux()
         from_repo.assert_awaited_once_with(None, system="alpine")
         exec_cmd.assert_not_awaited()
@@ -807,12 +896,15 @@ class TestUpdateAgentLinux:
 
     @pytest.mark.asyncio
     async def test_command_failure_propagates(self, system_control):
-        with patch.object(
-            SystemControl, "_detect_linux_distro", return_value=("ubuntu", "debian")
-        ), patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": False, "error": "apt locked"}),
+        with (
+            patch.object(
+                SystemControl, "_detect_linux_distro", return_value=("ubuntu", "debian")
+            ),
+            patch.object(
+                system_control,
+                "execute_shell_command",
+                new=AsyncMock(return_value={"success": False, "error": "apt locked"}),
+            ),
         ):
             result = await system_control._update_agent_linux()
         assert result["success"] is False
@@ -853,73 +945,3 @@ class TestUpdateAgentFreebsd:
         ):
             result = await system_control._update_agent_freebsd()
         assert result["success"] is False
-
-
-class TestReleaseUpgrade:
-    """Tests for release_upgrade (Phase 14.3 distro release-upgrade)."""
-
-    @pytest.mark.asyncio
-    async def test_ubuntu_do_release_upgrade(self, system_control):
-        with patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": True}),
-        ) as mock_exec:
-            result = await system_control.release_upgrade(
-                {"method": "do-release-upgrade", "to_version": "24.04", "job_id": "j1"}
-            )
-        assert result["success"] is True
-        cmd = mock_exec.call_args[0][0]["command"]
-        assert "do-release-upgrade" in cmd
-        assert "DistUpgradeViewNonInteractive" in cmd
-
-    @pytest.mark.asyncio
-    async def test_dnf_system_upgrade_uses_releasever(self, system_control):
-        with patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": True}),
-        ) as mock_exec:
-            await system_control.release_upgrade(
-                {"method": "dnf-system-upgrade", "to_version": "9", "job_id": "j2"}
-            )
-        cmd = mock_exec.call_args[0][0]["command"]
-        assert "system-upgrade download --releasever=9" in cmd
-        assert "system-upgrade reboot" in cmd
-
-    @pytest.mark.asyncio
-    async def test_dnf_requires_version(self, system_control):
-        result = await system_control.release_upgrade(
-            {"method": "dnf-system-upgrade", "to_version": None}
-        )
-        assert result["success"] is False
-
-    @pytest.mark.asyncio
-    async def test_zypper_dup(self, system_control):
-        with patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": True}),
-        ) as mock_exec:
-            await system_control.release_upgrade({"method": "zypper-dup"})
-        assert "zypper" in mock_exec.call_args[0][0]["command"]
-        assert "dup" in mock_exec.call_args[0][0]["command"]
-
-    @pytest.mark.asyncio
-    async def test_freebsd_update_quotes_version(self, system_control):
-        with patch.object(
-            system_control,
-            "execute_shell_command",
-            new=AsyncMock(return_value={"success": True}),
-        ) as mock_exec:
-            await system_control.release_upgrade(
-                {"method": "freebsd-update", "to_version": "14.1-RELEASE"}
-            )
-        cmd = mock_exec.call_args[0][0]["command"]
-        assert "freebsd-update -r 14.1-RELEASE upgrade" in cmd
-
-    @pytest.mark.asyncio
-    async def test_unknown_method(self, system_control):
-        result = await system_control.release_upgrade({"method": "bogus"})
-        assert result["success"] is False
-        assert "bogus" in result["error"]

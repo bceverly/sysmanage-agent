@@ -104,9 +104,12 @@ class TestUTCTimestampFormatter:
             assert "[" in result
             assert "UTC]" in result
 
-    def test_timestamp_is_recent(self, formatter, log_record):
-        """Test that timestamp is recent (within a few seconds)."""
+    def test_timestamp_is_recent(self, formatter):
+        """Test that timestamp is the record's own time, in UTC."""
         before = datetime.now(timezone.utc)
+        log_record = logging.LogRecord(
+            "test_logger", logging.INFO, "test.py", 1, "Test message", (), None
+        )
         result = formatter.format(log_record)
         after = datetime.now(timezone.utc)
 
@@ -164,3 +167,36 @@ class TestUTCTimestampFormatter:
     def test_inherits_from_formatter(self, formatter):
         """Test that UTCTimestampFormatter inherits from logging.Formatter."""
         assert isinstance(formatter, logging.Formatter)
+
+
+class TestEveryTimeIsUtc:
+    """A host not on UTC logged its local time inside a "UTC" label
+    (t480, ROADMAP 28.16 C1)."""
+
+    def test_asctime_is_utc_and_matches_the_prefix(self, monkeypatch):
+        """``%(asctime)s`` in a configured format is UTC, the prefix's time."""
+        import time  # pylint: disable=import-outside-toplevel
+
+        monkeypatch.setenv("TZ", "America/Denver")
+        if hasattr(time, "tzset"):
+            time.tzset()
+        try:
+            formatter = UTCTimestampFormatter("%(asctime)s %(message)s")
+            record = logging.LogRecord("t", logging.INFO, "t.py", 1, "m", (), None)
+            record.created = 1767225600.0  # 2026-01-01 00:00:00 UTC
+            record.msecs = 0.0
+            line = formatter.format(record)
+        finally:
+            monkeypatch.delenv("TZ")
+            if hasattr(time, "tzset"):
+                time.tzset()
+        assert line.startswith("[2026-01-01 00:00:00.000 UTC] 2026-01-01 00:00:00")
+
+    def test_the_agent_format_has_no_second_timestamp(self):
+        """main.py's format: one UTC time, then the level."""
+        formatter = UTCTimestampFormatter("%(levelname)s: %(message)s")
+        record = logging.LogRecord("t", logging.WARNING, "t.py", 1, "m", (), None)
+        line = formatter.format(record)
+        assert re.fullmatch(
+            r"\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} UTC\] WARNING: m", line
+        )

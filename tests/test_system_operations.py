@@ -16,6 +16,9 @@ import pytest
 
 from src.sysmanage_agent.operations.system_operations import SystemOperations
 
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
+
 
 class TestSystemOperations:  # pylint: disable=too-many-public-methods
     """Test cases for SystemOperations class."""
@@ -226,9 +229,14 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
 
     @pytest.mark.asyncio
     async def test_update_system_success(self):
-        """Test successful system update."""
+        """update_system applies the scan's routine updates (GAP-A2)."""
         mock_update_detector = Mock()
-        mock_update_detector.update_system.return_value = "System updated successfully"
+        mock_update_detector.get_available_updates.return_value = {
+            "available_updates": [
+                {"package_name": "vim", "package_manager": "apt"},
+            ]
+        }
+        self.mock_agent.apply_updates = AsyncMock(return_value={"success": True})
 
         with patch(
             "src.sysmanage_agent.operations.system_control.UpdateDetector"
@@ -238,14 +246,18 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
             result = await self.system_ops.update_system()
 
             assert result["success"] is True
-            assert result["result"] == "System updated successfully"
-            mock_update_detector.update_system.assert_called_once()
+            assert result["packages"] == ["vim"]
+            self.mock_agent.apply_updates.assert_awaited_once_with(
+                {"packages": [{"package_name": "vim", "package_manager": "apt"}]}
+            )
 
     @pytest.mark.asyncio
     async def test_update_system_exception(self):
         """Test system update with exception."""
         mock_update_detector = Mock()
-        mock_update_detector.update_system.side_effect = Exception("Update failed")
+        mock_update_detector.get_available_updates.side_effect = Exception(
+            "Update failed"
+        )
 
         with patch(
             "src.sysmanage_agent.operations.system_control.UpdateDetector"
@@ -272,7 +284,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
 
             assert result["success"] is True
             mock_execute.assert_called_once_with(
-                {"command": "sudo systemctl restart nginx"}
+                {"command": "sudo -n systemctl restart nginx"}
             )
 
     @pytest.mark.asyncio
@@ -421,7 +433,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
 
             assert result["success"] is True
             commands = [c.args[0]["command"] for c in mock_execute.await_args_list]
-            assert commands[0] == "sudo pro attach --no-auto-enable test-token-123"
+            assert commands[0] == "sudo -n pro attach --no-auto-enable test-token-123"
             # A container here (systemd-detect-virt succeeded): no livepatch.
             assert commands[1:] == [
                 "systemd-detect-virt --container --quiet",
@@ -574,7 +586,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
                 )
                 assert result["output"] == "Detached successfully"
                 mock_execute.assert_called_once_with(
-                    {"command": "sudo pro detach --assume-yes"}
+                    {"command": "sudo -n pro detach --assume-yes"}
                 )
                 mock_update.assert_called_once()
 

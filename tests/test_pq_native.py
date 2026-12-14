@@ -221,6 +221,7 @@ def test_the_arch_check_passes_here_with_the_x86_64_digest():
         pytest.skip("no C compiler or Python headers here")
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     done = subprocess.run(  # nosec B603
+        # nosemgrep: dangerous-subprocess-use-tainted-env-args -- CC from the developer's or CI's own environment selects the compiler under test
         [sys.executable, "-I", os.path.join(root, "scripts", "pqnative_arch_check.py"),
          "--cc", os.environ.get("CC") or "cc", os.path.join(root, "src/security/pqnative")],
         capture_output=True, text=True, check=False,

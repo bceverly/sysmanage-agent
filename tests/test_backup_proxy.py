@@ -41,9 +41,12 @@ TID = "9a000000-0000-4000-8000-0000000000d1"
 HOST = "5e000000-0000-4000-8000-0000000000b2"
 URL = f"https://nas.example.lan:8443/v1/{HOST}"
 HASH = "a" * 64
+# Reads and captures through the proxy: since 28.10 the only way a host
+# reaches its repository, so a restate that only reads cannot back up.
 REMOTE = {
     **FEATURES,
     "remote_repository": True,
+    "remote_capture": True,
     "job_keys": sorted(set(FEATURES["job_keys"]) | {
         "repository_token_file", "repository_ca_file", "repository_pin_sha256"
     }),
@@ -51,7 +54,7 @@ REMOTE = {
 
 
 def _cert(days: int) -> bytes:
-    key = ec.generate_private_key(ec.SECP256R1())
+    key = ec.generate_private_key(ec.SECP384R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "proxy")])
     now = datetime.now(timezone.utc)
     cert = (
@@ -203,19 +206,35 @@ async def test_the_previous_repository_gets_a_token_of_its_own(remote):
 
 
 @pytest.mark.asyncio
-async def test_no_token_where_restate_cannot_read_through_a_proxy(ops):
+async def test_no_token_where_restate_cannot_read_through_a_proxy(ops, monkeypatch):
+    monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: FEATURES))
     answer = await ops.backup_configure(_proxy_policy())
     assert "proxy_tokens" not in answer
+    # ...and with no other way to its repository (28.10), it is refused.
+    assert answer["success"] is False and answer["reason"] == "tool_outdated"
     assert not ops.fake.ran("install", "600")
 
 
 @pytest.mark.asyncio
-async def test_back_on_nfs_the_token_goes(remote):
+async def test_a_restate_that_can_no_longer_read_through_a_proxy_drops_the_token(
+    remote, monkeypatch
+):
     await remote.backup_configure(_proxy_policy())
     with open(access.token_path(PID), "w", encoding="ascii") as out:
         out.write("rsp_x")
-    await remote.backup_configure(_host_policy())
+    monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: FEATURES))
+    answer = await remote.backup_configure(_proxy_policy())
+    assert answer["success"] is False
     assert remote.fake.ran("rm", "-f", "--", access.token_path(PID))
+
+
+@pytest.mark.asyncio
+async def test_a_host_target_without_a_proxy_is_refused_as_nfs(remote):
+    params = _host_policy()
+    params["target"] = {k: v for k, v in params["target"].items() if k != "proxy"}
+    answer = await remote.backup_configure(params)
+    assert answer["success"] is False and answer["reason"] == "invalid_policy"
+    assert "restate-proxy" in answer["error"]
 
 
 @pytest.mark.asyncio
@@ -241,13 +260,13 @@ async def test_a_restore_reads_through_the_proxy_with_no_mount(remote, monkeypat
         task.cancel()
 
 
-def test_a_capture_never_goes_through_the_proxy():
-    """Capture through the proxy is restate 3.2.0.0: until then a host's
-    configured jobs, and anything without ``remote``, use its mount."""
-    policy = {"repository": "/mnt/b/h", "nfs": {"server": "10.0.0.2", "path": "/h"},
-              "proxy": {"url": URL}, "proxy_tokens": {"current": HASH}}  # fmt: skip
-    assert repository_choice.for_record(policy, {})[0] == "/mnt/b/h"
-    assert repository_choice.for_record(policy, {"remote": True})[0] == URL
+def test_a_read_goes_through_the_proxy_only_when_this_host_can():
+    """Only ``remote`` names the URL; a host's job that cannot go that way is
+    refused when it starts (28.10), never pointed at a mount."""
+    policy = {"repository": "/mnt/b/h", "proxy": {"url": URL},
+              "proxy_tokens": {"current": HASH}}  # fmt: skip
+    assert repository_choice.choose(policy, {}) == ("/mnt/b/h", False)
+    assert repository_choice.choose(policy, {}, remote=True) == (URL, False)
     assert repository_choice.reads_remote(policy, {}, REMOTE)
     assert not repository_choice.reads_remote(policy, {}, FEATURES)
     assert not repository_choice.reads_remote(

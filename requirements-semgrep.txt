@@ -1,0 +1,20 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Semgrep, installed into its OWN venv (.venv-semgrep) by the Makefile --
+# never into the application venv.  Every semgrep release pins dependencies
+# that held an application venv on vulnerable versions when co-installed
+# (pyjwt~=2.13.0, CVE-2026-102274, 2026-09-29; mcp==1.29.0 and wcmatch~=8.3
+# in the agent), failing the pip-audit gate on the scanner's dependencies
+# rather than ours.  Same reason safety has its own venv.
+#
+# ONE pin in all four repositories (ROADMAP 28.31): this file is synced from
+# sysmanage by scripts/sync_supply_chain_tooling.py, and it must name the
+# same version as the semgrep/semgrep container image the workflows run
+# (scripts/ci_security_matrix.py fails on a mismatch).  Bump both together.
+#
+# Linux/macOS only: semgrep ships a compiled OCaml core with no
+# OpenBSD/NetBSD/FreeBSD/Windows wheel, and pip would otherwise backtrack
+# through every sdist forever.  The BSDs run the rest of `make security`.
+semgrep==1.188.0 ; sys_platform == "linux" or sys_platform == "darwin"

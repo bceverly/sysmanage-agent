@@ -86,6 +86,7 @@ def test_a_post_quantum_key_is_never_a_trusted_signing_key():
 
 
 def test_the_secret_half_is_taken_for_a_run():
+    # nosemgrep: detected-pgp-private-key-block -- a truncated armor header as test input, no key material
     armored = "-----BEGIN PGP PRIVATE KEY BLOCK-----\nx\n"
     assert key_files.check_keys({"keys": [SECRET, armored]}) == [SECRET, armored]
 

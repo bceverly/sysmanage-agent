@@ -10,10 +10,7 @@
 #     reason: "why it does not apply here, or why it cannot be fixed yet"
 #     expires: 2026-12-31
 
-vulnerabilities:
-  # nltk arrives through `safety` (the dependency scanner) and never runs in
-  # the agent; its model-artifact APIs bypass NLTK's path sandbox and no fixed
-  # release exists.  Same exception, same reasoning as Pro+.
-  - id: CVE-2026-81726
-    reason: "nltk path-sandbox bypass, no fix published; dev-tooling only (safety), never runs in the agent"
-    expires: 2026-12-31
+vulnerabilities: []
+# Reviewed 2026-12-14: the entries that used to be here are gone because the
+# fixed release is now required (or the package is no longer installed):
+#   CVE-2026-81726 (nltk model-artifact path sandbox)  fixed in nltk 3.10.4; nltk>=3.10.4

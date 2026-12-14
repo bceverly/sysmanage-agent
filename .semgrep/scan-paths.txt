@@ -1,0 +1,8 @@
+# Paths scripts/run_semgrep_packs.py scans (the Semgrep registry packs).
+# One per line; .gitignore and .semgrepignore still apply inside them.
+main.py
+src
+scripts
+# Gated since ROADMAP 28.31 fix wave 2: every test finding was fixed or
+# carries a one-line `nosemgrep: <rule> -- <reason>` on its line.
+tests

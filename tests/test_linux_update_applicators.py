@@ -20,6 +20,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.sysmanage_agent.collection import linux_update_applicators
+from src.sysmanage_agent.core import agent_privileges
 from src.sysmanage_agent.collection.linux_update_applicators import (
     LinuxUpdateApplicator,
 )
@@ -445,19 +446,26 @@ class TestSudoPrefix:
 
     # pylint: disable=protected-access
 
+    @pytest.fixture(autouse=True)
+    def _sudo_is_installed(self):
+        with patch.object(agent_privileges, "_sudo_installed", return_value=True):
+            yield
+
     def test_returns_empty_when_euid_zero(self):
-        with patch.object(linux_update_applicators.os, "geteuid", return_value=0):
+        with patch.object(agent_privileges.os, "geteuid", return_value=0, create=True):
             assert not linux_update_applicators._sudo_prefix()
 
     def test_returns_sudo_when_non_root(self):
-        with patch.object(linux_update_applicators.os, "geteuid", return_value=1000):
+        with patch.object(
+            agent_privileges.os, "geteuid", return_value=1000, create=True
+        ):
             assert linux_update_applicators._sudo_prefix() == ["sudo", "-n"]
 
     def test_apt_invocation_uses_sudo_when_non_root(self):
         """Regression guard for the test2404 dpkg-lock-permission incident:
         apply_apt_updates' argv must begin with ``sudo -n`` when EUID != 0."""
         with patch.object(
-            linux_update_applicators.os, "geteuid", return_value=1000
+            agent_privileges.os, "geteuid", return_value=1000, create=True
         ), patch(
             "src.sysmanage_agent.collection.linux_update_applicators.subprocess.run",
             return_value=_completed(0),

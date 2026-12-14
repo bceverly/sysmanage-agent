@@ -4,24 +4,18 @@
 
 """Can this host back up with restate?  (The "backup" capability probe.)
 
-The answer has three outcomes, each a reason code the server understands:
+The answer is one of these reason codes, which the server understands:
 
-* OpenBSD or NetBSD, with a restate that cannot capture through
-  restate-proxy                 -> ``no_nfsv4_client`` (their NFS clients
-  speak v2 and v3 only; a host's repository is an NFSv4 export).  With one
-  that can (restate 3.2.0.0), they back up through the proxy, and the
-  server keeps them off a target on NFS
-* any other unknown platform    -> ``wrong_platform`` (Linux runs jobs
+* an unknown platform           -> ``wrong_platform`` (Linux runs jobs
   through a systemd unit, or detach.py without systemd; FreeBSD under
   daemon(8); macOS through detach.py -- see ``job_runner``)
 * no ``restate`` executable     -> ``missing_tool`` (install it)
 * restate present but too old   -> ``tool_outdated`` (upgrade it): on Linux
   the ``restate-job@.service`` unit is missing; or ``restate features
-  --json`` fails, or it reports a major version below 2 or no job keys
-* Linux with no NFS client      -> ``missing_nfs_client`` (Equip installs
-  it): the host could never mount its backup storage -- unless its restate
-  captures through restate-proxy, when it backs up through a proxy target
-  alone, as OpenBSD and NetBSD do, and says so (``proxy_only``)
+  --json`` fails, or it reports a major version below 2 or no job keys; or,
+  on a platform that is only ever a backed-up host (macOS, OpenBSD, NetBSD,
+  Windows), it cannot capture through restate-proxy -- the only way a host
+  reaches its repository (28.10)
 
 ONE DELIBERATE EXCEPTION to the capability probes' "no subprocess" rule: the
 version can only be learned by asking restate.  The answer is cached per
@@ -36,7 +30,6 @@ import subprocess  # nosec B404  # fixed argv, no shell
 import threading
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import windows_backup
@@ -44,10 +37,6 @@ from src.sysmanage_agent.backup import windows_backup
 REASON_MISSING_TOOL = "missing_tool"
 REASON_WRONG_PLATFORM = "wrong_platform"
 REASON_TOOL_OUTDATED = "tool_outdated"
-REASON_MISSING_NFS_CLIENT = "missing_nfs_client"
-# OpenBSD and NetBSD (25.8): NFSv2 and v3 clients only, and a host's
-# repository is an NFSv4 export -- nothing on the host can fix it.
-REASON_NO_NFSV4_CLIENT = "no_nfsv4_client"
 
 PROBE_TIMEOUT_SECONDS = 10
 
@@ -125,7 +114,6 @@ def unavailable_reason(
     ask: Callable = _ask,
     unit_exists: Callable = os.path.exists,
     exists: Callable = os.path.exists,
-    nfs_exists: Callable = os.path.exists,
     systemd: Optional[bool] = None,
 ) -> Optional[str]:
     """Why this host cannot run backups, or None when it can.  ``systemd``:
@@ -137,24 +125,24 @@ def unavailable_reason(
     if system == "Windows" and not executable:
         # Not there yet: Equip for backup installs its MSI.
         return REASON_MISSING_TOOL
-    if system in job_runner.NO_NFSV4 and not (
-        executable and contract.captures_remote(features(executable, ask))
-    ):
-        return REASON_NO_NFSV4_CLIENT
     if not executable:
         return REASON_MISSING_TOOL
     if runner == job_runner.SYSTEMD and not contract.unit_installed(unit_exists):
         return REASON_TOOL_OUTDATED
-    if not contract.features_usable(features(executable, ask)):
+    found = features(executable, ask)
+    if not contract.features_usable(found):
         return REASON_TOOL_OUTDATED
-    if system == "Linux" and host_mount.nfs_client_missing("Linux", nfs_exists):
-        if not contract.captures_remote(features(executable, ask)):
-            return REASON_MISSING_NFS_CLIENT
+    if job_runner.roles_for(system, runner) == ("host",):
+        # Only ever a backed-up host, which reaches its repository through
+        # restate-proxy alone (28.10).
+        if not contract.captures_remote(found):
+            return REASON_TOOL_OUTDATED
     return None
 
 
 # Reported among the capabilities by a host that backs up through
-# restate-proxy alone: the server keeps it off a target on NFS.
+# restate-proxy: since 28.10 every host does, and an older server keeps it
+# off a target on NFS.
 PROXY_ONLY_CAPABILITY = "backup_proxy_only"
 
 
@@ -163,14 +151,10 @@ def proxy_only(
     lookup: Callable = shutil.which,
     ask: Callable = _ask,
     exists: Callable = os.path.exists,
-    nfs_exists: Callable = os.path.exists,
 ) -> bool:
-    """A Linux host with no NFS client whose restate captures through
-    restate-proxy (Alpine, a minimal install): it can back up, through a
-    proxy target and no other."""
-    if system != "Linux" or not host_mount.nfs_client_missing("Linux", nfs_exists):
-        return False
-    executable = locate(lookup, exists)
+    """This host's restate captures through restate-proxy: it backs up
+    through a proxy target and no other."""
+    executable = locate(lookup, exists, system)
     return bool(executable) and contract.captures_remote(features(executable, ask))
 
 

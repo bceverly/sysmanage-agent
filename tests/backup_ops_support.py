@@ -18,9 +18,11 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import network_mounts
+from src.sysmanage_agent.backup import proxy_access
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.operations import backup_operations as ops_module
 from src.sysmanage_agent.operations.backup_operations import BackupOperations
@@ -37,6 +39,21 @@ FEATURES = {
     ),
 }  # fmt: skip
 STORAGE_TARGET = {"mount_point": "/srv/backups/restate", "repo_dir": "h-1"}
+# A storage target on restate-proxy (an enabled proxy block; 28.10).
+STORAGE_PROXY = {"target_id": "9a000000-0000-4000-8000-0000000000d1",
+                 "enabled": True, "grants": [], "clients": []}  # fmt: skip
+# A backed-up host reaches its repository through restate-proxy alone (28.10):
+# the default restate here reads and captures through one.
+PROXY_CLIENT = "5e000000-0000-4000-8000-0000000000b2"
+PROXY_URL = f"https://nas.example.lan:8443/v1/{PROXY_CLIENT}"
+PROXY_FEATURES = {
+    **FEATURES,
+    "remote_repository": True,
+    "remote_capture": True,
+    "job_keys": sorted(set(FEATURES["job_keys"]) | {
+        "repository_token_file", "repository_ca_file", "repository_pin_sha256"
+    }),
+}  # fmt: skip
 
 
 class FakeRun:
@@ -94,7 +111,15 @@ def ops(agent, tmp_path, monkeypatch):
     fake = FakeRun()
     monkeypatch.setattr(backup, "_run", fake)
     monkeypatch.setattr(backup, "_run_daemon_start", fake)
-    monkeypatch.setattr(BackupOperations, "_features", staticmethod(lambda: FEATURES))
+    monkeypatch.setattr(
+        BackupOperations, "_features", staticmethod(lambda: PROXY_FEATURES)
+    )
+    # The host's proxy tokens and CA, and a storage host's grants, somewhere
+    # the test can see.
+    for name in ("TOKEN_DIR", "CA_DIR", "GRANTS_DIR"):
+        path = tmp_path / ("proxy-" + name.lower())
+        path.mkdir()
+        monkeypatch.setattr(proxy_access, name, str(path))
     monkeypatch.setattr(ops_module.restate_probe, "unavailable_reason", lambda *a: None)
     monkeypatch.setattr(ops_module, "_agent_group", lambda: "sysmanage-agent")
     # No agent database of its own here; test_backup_operations covers one.
@@ -102,18 +127,12 @@ def ops(agent, tmp_path, monkeypatch):
     monkeypatch.setattr(ops_module, "POLL_SECONDS", 0)
     monkeypatch.setattr(ops_module, "PROGRESS_EVERY_SECONDS", 0)
     monkeypatch.setattr(ops_module.validation, "check_target", _fake_target)
-    # The storage takes the capture unless a test says otherwise.
-    monkeypatch.setattr(ops_module.host_mount, "preflight", lambda where: None)
-    # Plain mount(8) unless a test says otherwise (the systemd path has its
-    # own tests in test_backup_operations_storage.py).
-    monkeypatch.setattr(ops_module.host_mount, "systemd_running", lambda: False)
+    # No systemd namespace games unless a test says otherwise.
+    monkeypatch.setattr(host_mount, "systemd_running", lambda: False)
     # No network shares mounted on the host unless a test says otherwise
     # (the machine running the tests may well have some).
     monkeypatch.setattr(network_mounts,
                         "read_host_mountinfo", lambda: "")  # fmt: skip
-    # The host's repository is on NFS unless a test says otherwise.
-    monkeypatch.setattr(BackupOperations, "_mounts",
-                        staticmethod(lambda: {"/mnt/sysmanage-backup": "nfs4"}))  # fmt: skip
     backup.fake = fake
     return backup
 
@@ -127,7 +146,11 @@ def _host_policy(**over):
     params = {
         "policy_id": PID,
         "role": "host",
-        "target": {"mount_point": "/mnt/sysmanage-backup", "repo_dir": "nas-1"},
+        "target": {
+            "mount_point": "/mnt/sysmanage-backup",
+            "repo_dir": "nas-1",
+            "proxy": {"url": PROXY_URL},
+        },
         "jobs": {"capture": {"quiesce": True}, "snapshots": {}},
     }
     params.update(over)
@@ -164,5 +187,6 @@ def _touch_jobs(job_files, *actions):
 
 
 def _storage_policy(seal):
-    return {"policy_id": PID, "role": "storage", "target": STORAGE_TARGET,
+    return {"policy_id": PID, "role": "storage",
+            "target": {**STORAGE_TARGET, "proxy": STORAGE_PROXY},
             "jobs": {"check": {"read_all": True}, "seal": seal}}  # fmt: skip

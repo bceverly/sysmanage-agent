@@ -15,7 +15,7 @@
 # from the default branch, and the release workflow runs on tags -- so this
 # workflow also runs on main (when dependencies change, and monthly) to keep a
 # cache every release can restore.  A release that finds it costs ~1 minute.
-name: riscv64 wheels
+name: Foreign-processor wheels (riscv64, ppc64le, s390x)
 
 on:
   workflow_call:
@@ -31,21 +31,35 @@ on:
       - ".github/workflows/riscv64-wheels.yml"
       - "installer/python/pinned_python.py"
 
+# Supersede an older branch-push run (9 emulated jobs; ROADMAP 28.31).  Spelled
+# out rather than ${{ github.workflow }}: under workflow_call that is the
+# CALLER's name.  A release call (a tag ref) or a scheduled run never cancels.
+concurrency:
+  group: riscv64-wheels-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') }}
+
 permissions:
   contents: read
 
 jobs:
   wheels:
-    name: riscv64 wheels (${{ matrix.release }})
+    name: ${{ matrix.arch }} wheels (${{ matrix.release }})
     runs-on: ubuntu-24.04
     timeout-minutes: 120  # a cold build took 37 min (2026-10-18)
     strategy:
       fail-fast: false
       matrix:
         release: [resolute, noble, jammy]
+        # ppc64le and s390x added 2026-12-13 (ROADMAP 28.22): PyPI has no
+        # wheels for these processors for bcrypt, psutil, Pillow, ujson,
+        # zope.interface and others, and none at all for cryptography on
+        # s390x.
+        arch: [riscv64, ppc64le, s390x]
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/harden-apt
 
@@ -59,29 +73,30 @@ jobs:
         id: key
         run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
 
-      - name: Reuse riscv64 wheels
+      - name: Reuse ${{ matrix.arch }} wheels
         id: cache
         uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
         with:
-          path: riscv64-wheels
-          key: riscv64-wheels-${{ matrix.release }}-${{ hashFiles('requirements-prod.txt', 'installer/python/pinned_python.py') }}-${{ steps.key.outputs.month }}
+          path: ${{ matrix.arch }}-wheels
+          key: ${{ matrix.arch }}-wheels-${{ matrix.release }}-${{ hashFiles('requirements-prod.txt', 'installer/python/pinned_python.py') }}-${{ steps.key.outputs.month }}
 
-      - name: Enable riscv64 emulation
+      - name: Enable ${{ matrix.arch }} emulation
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           # Ubuntu 26.04 runners made qemu-user-static a virtual package
           # ("no installation candidate", v3.16.0.0); register the
           # emulator from the image Pro+ uses instead of the runner's packages.
-          docker run --rm --privileged tonistiigi/binfmt --install riscv64
-          docker run --rm --platform linux/riscv64 "ubuntu:${{ matrix.release }}" uname -m
+          docker run --rm --privileged tonistiigi/binfmt --install "${{ matrix.arch }}"
+          docker run --rm --platform "linux/${{ matrix.arch }}" "ubuntu:${{ matrix.release }}" uname -m
 
-      - name: Build riscv64 wheels
+      - name: Build ${{ matrix.arch }} wheels
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           RELEASE: ${{ matrix.release }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          mkdir -p riscv64-wheels
-          docker run --rm --platform linux/riscv64 -v "$PWD:/w" -w /w "ubuntu:$RELEASE" bash -euxc '
+          mkdir -p "$ARCH-wheels"
+          docker run --rm --platform "linux/$ARCH" -e ARCH -v "$PWD:/w" -w /w "ubuntu:$RELEASE" bash -euxc '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -q
             apt-get install -y -q python3-venv python3-dev build-essential \
@@ -106,14 +121,14 @@ jobs:
             /tmp/v/bin/pip install -q --upgrade pip wheel
             # Every requirement, transitive ones included: PyPI riscv64 wheels
             # where they exist, built from source where they do not.
-            /tmp/v/bin/pip wheel --prefer-binary -r requirements-prod.txt -w riscv64-wheels
-            chown -R "$(stat -c %u:%g /w)" riscv64-wheels
+            /tmp/v/bin/pip wheel --prefer-binary -r requirements-prod.txt -w "$ARCH-wheels"
+            chown -R "$(stat -c %u:%g /w)" "$ARCH-wheels"
           '
-          ls -l riscv64-wheels
+          ls -l "$ARCH-wheels"
 
-      - name: Upload riscv64 wheels
+      - name: Upload ${{ matrix.arch }} wheels
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: riscv64-wheels-${{ matrix.release }}
-          path: riscv64-wheels/*.whl
+          name: ${{ matrix.arch }}-wheels-${{ matrix.release }}
+          path: ${{ matrix.arch }}-wheels/*.whl
           retention-days: 7

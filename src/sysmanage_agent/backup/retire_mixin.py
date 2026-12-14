@@ -15,10 +15,7 @@ from typing import Any, Dict
 from src.i18n import _
 from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import storage_retire as retire
-
-
-def _exists(path: str) -> bool:
-    return os.path.lexists(path)
+from src.sysmanage_agent.core import root_files, root_helper
 
 
 def _ops():
@@ -61,17 +58,7 @@ class BackupRetireMixin:
     ) -> None:
         started = _ops()._now()
         try:
-            code, out, err = await self._run(
-                self._privileged(retire.probe_argv(repository))
-            )
-            steps = retire.plan(
-                repository,
-                system=platform.system(),
-                state=retire.probe_state(code, out, err),
-                datasets=await self._zfs_datasets(),
-                is_subvolume=self._is_subvolume,
-            )
-            await self._retire_steps(steps)
+            steps = await self._remove_retired(repository)
             removed = await self._retire_grants(repository)
             sharing = retire.sharers(
                 self._load(_ops().POLICIES_FILE), policy_id, repository
@@ -106,6 +93,34 @@ class BackupRetireMixin:
              "started_at": started, "finished_at": _ops()._now()}  # fmt: skip
         )
 
+    async def _remove_retired(self, repository: str) -> Dict[str, Any]:
+        """Remove the repository; ``{"kind"}``.  An agent that elevates
+        through sudo asks its root helper (no zfs destroy, btrfs subvolume
+        delete or rm through sudo since 28.24), which looks for restate's
+        marker and decides the kind itself, inside the server's signed
+        retire naming this repository."""
+        if root_files.use_helper():
+            answer = await root_files.storage_retire(
+                repository, root_helper.signed_fields(getattr(self, "agent", None))
+            )
+            if not answer.get("ok"):
+                raise retire.RetireRefused(
+                    answer.get("code") or "helper_refused", root_helper.reason(answer)
+                )
+            return {"kind": answer.get("kind")}
+        code, out, err = await self._run(
+            self._privileged(retire.probe_argv(repository))
+        )
+        steps = retire.plan(
+            repository,
+            system=platform.system(),
+            state=retire.probe_state(code, out, err),
+            datasets=await self._zfs_datasets(),
+            is_subvolume=self._is_subvolume,
+        )
+        await self._retire_steps(steps)
+        return steps
+
     async def _retire_steps(self, steps: Dict[str, Any]) -> None:
         tools = {"zfs": _ops()._first(_ops().ZFS_PATHS),
                  "btrfs": _ops()._first(_ops().BTRFS_PATHS)}  # fmt: skip
@@ -125,17 +140,12 @@ class BackupRetireMixin:
     async def _forget_storage_policy(
         self, policy_id: str, entry: Dict[str, Any]
     ) -> int:
-        """Its job files, rules, key and export go; the agent forgets it."""
+        """Its job files, rules and key go; the agent forgets it."""
         removed = 0
         for path in retire.forget_files(policy_id, entry):
             # rm -f either way: the agent's account may not see into the
             # directory (the key directory is root's alone).
             await self._remove_root_file(path)
-            removed += 1
-        export = retire.export_file(policy_id)
-        if _exists(export):
-            await self._remove_root_file(export)
-            await self._checked(["exportfs", "-ra"])
             removed += 1
         policies = self._load(_ops().POLICIES_FILE)
         policies.pop(policy_id, None)

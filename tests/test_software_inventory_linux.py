@@ -845,18 +845,6 @@ class TestParseApkNameVersion:
         assert version is None
 
 
-class TestCollectYumPackages:
-    """Tests for _collect_yum_packages method."""
-
-    def test_collect_yum_packages_not_implemented(self, collector):
-        """Test that yum collection logs but doesn't fail."""
-        # Should not raise any exception
-        collector._collect_yum_packages()
-
-        # Should not add any packages (not implemented)
-        assert len(collector.collected_packages) == 0
-
-
 class TestCollectPortagePackages:
     """Tests for _collect_portage_packages method."""
 

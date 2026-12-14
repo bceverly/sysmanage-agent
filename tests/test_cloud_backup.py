@@ -562,7 +562,6 @@ def test_the_agent_starts_the_upgrade_only_where_icloudpd_is_offered(monkeypatch
     )
 
     monkeypatch.setattr(agent_lifecycle, "reconcile_inflight_journal", nothing)
-    monkeypatch.setattr(agent_lifecycle, "public_ip_refresh_service", nothing)
     for system, expected in (("Linux", [True]), ("Darwin", []), ("Windows", [])):
         started.clear()
         monkeypatch.setattr(tool.platform, "system", lambda value=system: value)
@@ -779,6 +778,7 @@ def test_a_venv_install_uses_the_pinned_wheel(tmp_path, monkeypatch):
             script = os.path.join(argv[-1], "bin", "icloudpd")
             with open(script, "w", encoding="utf-8") as out:
                 out.write("#!/bin/sh\n")
+            # nosemgrep: insecure-file-permissions -- owner-only fake script in a temp dir, executable as the test needs
             os.chmod(script, 0o700)
         return 0, ""
 

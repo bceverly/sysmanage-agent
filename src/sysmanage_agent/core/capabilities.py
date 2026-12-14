@@ -184,13 +184,10 @@ CAPABILITY_GROUPS: Dict[str, tuple] = {
     "backup_equip": ("equip_backup",),
     # Repair a package manager left broken (an interrupted dpkg), 2026-11-13.
     "package_manager_repair": ("repair_package_manager",),
-    # Can this host reach its backup storage (a TCP connection to NFS's port)?
-    # Its own group: asked before restate is installed, and on every agent
-    # that could back up.
+    # Can this host reach its backup storage (a TCP connection and a TLS
+    # handshake with restate-proxy)?  Its own group: asked before restate is
+    # installed, and on every agent that could back up.
     "backup_reach": ("check_backup_storage",),
-    # 25.8: who the storage host sees on its NFS port, so a host behind NAT
-    # is told so (its reach-check connection, found by its source port).
-    "backup_peers": ("list_nfs_peers",),
     # 24.12 iCloud Photos to local, on the backup storage host.  Enabling
     # (and forgetting an account) wherever icloudpd can be installed; runs
     # once Enable has installed it -- a missing tool is the host's to fix.
@@ -243,6 +240,18 @@ CAPABILITY_GROUPS: Dict[str, tuple] = {
 }
 
 
+def release_upgrade_section() -> Optional[Dict[str, Any]]:
+    """``release_upgrade_probe.report()``, or None when the probe fails (a
+    report without the section beats no report)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.operations import release_upgrade_probe
+
+    try:
+        return release_upgrade_probe.report()
+    except Exception:  # pylint: disable=broad-except
+        return None
+
+
 def command_to_group() -> Dict[str, str]:
     """Reverse index: command type -> the group that owns it."""
     index: Dict[str, str] = {}
@@ -292,11 +301,13 @@ def _classify_group(
     return "supported", sorted(c for c in applicable if c not in available)
 
 
-def build_capability_report(
+def build_capability_report(  # pylint: disable=too-many-arguments
     handlers: Mapping[str, Any],
     suppressed: Optional[Mapping[str, str]] = None,
     config: Optional[Any] = None,
     properties: Optional[List[str]] = None,
+    privilege: Optional[Dict[str, Any]] = None,
+    release_upgrade: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Describe what this agent build can actually do.
 
@@ -334,6 +345,16 @@ def build_capability_report(
     Ubuntu Pro.  A group with nothing applicable left goes to
     ``not_applicable`` rather than ``unavailable``, so the server's
     ``limited = unavailable or partial`` rule stops counting it.
+
+    ``privilege`` is ``core.agent_privileges.privilege_report()`` -- how this
+    agent reaches root (``root`` / ``sudo`` / ``none``).  Sent as its own key
+    when given; like ``facts``, additive (a server that does not know it
+    drops it), so no schema bump.
+
+    ``release_upgrade`` is ``operations.release_upgrade_probe.report()`` --
+    the release-upgrade method this host runs, whether it can here (with the
+    reason code when not), its version and the targets it can tell.
+    Additive, like ``privilege``.
     """
     suppressed = dict(suppressed or {})
     routed = {str(name) for name in handlers}
@@ -365,7 +386,7 @@ def build_capability_report(
     # alone, say.  Only beside the group they qualify.
     if "backup" in supported:
         supported.extend(p for p in properties or () if p not in supported)
-    return {
+    report = {
         "schema_version": CAPABILITY_SCHEMA_VERSION,
         "capabilities": sorted(supported),
         "commands": sorted(available),
@@ -387,3 +408,11 @@ def build_capability_report(
         # providers have not shipped yet.
         "facts": _fact_coverage(config),
     }
+    if privilege is not None:
+        # ROADMAP 28.16: root, sudo through the package's allowlist, or none
+        # (the privileged commands are then in ``unavailable`` as
+        # ``not_privileged``).  Additive, like ``facts``.
+        report["privilege"] = dict(privilege)
+    if release_upgrade is not None:
+        report["release_upgrade"] = dict(release_upgrade)
+    return report

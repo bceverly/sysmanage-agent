@@ -20,6 +20,9 @@ from src.sysmanage_agent.operations.package_manager_operations import (
     _run_package_install,
 )
 
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
+
 
 class TestRunPackageInstall:
     """Test cases for _run_package_install helper function."""
@@ -47,6 +50,7 @@ class TestRunPackageInstall:
             assert stderr == ""
             mock_exec.assert_called_once_with(
                 "sudo",
+                "-n",
                 "/usr/bin/apt",
                 "install",
                 "-y",
@@ -471,7 +475,7 @@ class TestAddFlathubRepo:
 
                 mock_exec.assert_called_once()
                 call_args = mock_exec.call_args[0]
-                assert "flatpak" in call_args[1]
+                assert "flatpak" in call_args[2]
                 assert "flathub" in call_args
 
     @pytest.mark.asyncio
@@ -570,7 +574,7 @@ class TestEnableSnapdService:
 
                 mock_exec.assert_called_once()
                 call_args = mock_exec.call_args[0]
-                assert "systemctl" in call_args[1]
+                assert "systemctl" in call_args[2]
                 assert "enable" in call_args
                 assert "snapd.socket" in call_args
 

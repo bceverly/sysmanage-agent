@@ -15,9 +15,15 @@ uses.  Read from the package manager's own files, nothing run:
 * dnf / yum: ``/etc/yum.repos.d/*.repo`` ``baseurl``, ``mirrorlist`` and
   ``metalink``, skipped when ``enabled=0``;
 * zypper: ``/etc/zypp/repos.d/*.repo`` ``baseurl``, skipped when
-  ``enabled=0``.
+  ``enabled=0``;
+* apk (Alpine, 28.16 A27): ``/etc/apk/repositories``, one URL a line (a
+  ``@tag`` prefix dropped);
+* pacman (Arch): every uncommented ``Server =`` in ``/etc/pacman.conf`` and
+  the mirror lists it ``Include``s (``$repo`` / ``$arch`` left as written:
+  the host name is what a drill allows).
 
-Each source is ``{"url": ..., "kind": "apt" | "dnf" | "zypper"}``, once.
+Each source is ``{"url": ..., "kind": "apt" | "dnf" | "zypper" | "apk" |
+"pacman"}``, once.
 """
 
 import configparser
@@ -30,6 +36,8 @@ APT_LIST = "/etc/apt/sources.list"
 APT_DIR = "/etc/apt/sources.list.d"
 YUM_DIR = "/etc/yum.repos.d"
 ZYPP_DIR = "/etc/zypp/repos.d"
+APK_REPOSITORIES = "/etc/apk/repositories"
+PACMAN_CONF = "/etc/pacman.conf"
 MAX_SOURCES = 200
 
 Reader = Callable[[str], Optional[str]]
@@ -94,6 +102,35 @@ def _ini(text: str, keys: Iterable[str]) -> List[str]:
     return urls
 
 
+def _apk(text: str) -> List[str]:
+    urls = []
+    for line in text.splitlines():
+        words = line.split("#", 1)[0].split()
+        if words and words[0].startswith("@"):
+            words = words[1:]
+        if words:
+            urls.append(words[0])
+    return urls
+
+
+def _pacman_values(text: str, key: str) -> List[str]:
+    values = []
+    for line in text.splitlines():
+        name, sep, value = line.split("#", 1)[0].partition("=")
+        if sep and name.strip() == key and value.strip():
+            values.append(value.strip())
+    return values
+
+
+def _pacman(read: Reader) -> List[str]:
+    """Servers of pacman.conf and of each mirror list it includes."""
+    conf = read(PACMAN_CONF) or ""
+    urls = _pacman_values(conf, "Server")
+    for include in dict.fromkeys(_pacman_values(conf, "Include")):
+        urls += _pacman_values(read(include) or "", "Server")
+    return urls
+
+
 def collect(read: Reader = _read, listing: Callable[[str], List[str]] = glob.glob) -> List[
     Dict[str, str]
 ]:  # fmt: skip
@@ -115,4 +152,6 @@ def collect(read: Reader = _read, listing: Callable[[str], List[str]] = glob.glo
         add(_ini(read(path) or "", ("baseurl", "mirrorlist", "metalink")), "dnf")
     for path in sorted(listing(posixpath.join(ZYPP_DIR, "*.repo"))):
         add(_ini(read(path) or "", ("baseurl",)), "zypper")
+    add(_apk(read(APK_REPOSITORIES) or ""), "apk")
+    add(_pacman(read), "pacman")
     return found

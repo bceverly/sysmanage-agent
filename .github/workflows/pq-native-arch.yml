@@ -3,7 +3,7 @@
 # See the LICENSE file in the project root for the full terms.
 
 # The post-quantum C module (pqnative: vendored mlkem-native / mldsa-native)
-# on aarch64 and riscv64 Linux.  OpenBSD, ports FreeBSD and pkgsrc NetBSD run
+# on aarch64, riscv64, ppc64le and s390x Linux.  OpenBSD, ports FreeBSD and pkgsrc NetBSD run
 # the agent channel on it, so nothing ships unless it builds and agrees with
 # x86_64 here: build-and-release.yml calls this workflow and its release and
 # Launchpad jobs wait for it.  x86_64 Linux and macOS arm64 are covered by
@@ -15,9 +15,11 @@
 # fixed-seed ML-KEM-768 / ML-DSA-87 outputs to equal x86_64's; it also
 # refuses tampering and, where cryptography has a wheel (aarch64), checks
 # both directions against OpenSSL.  riscv64 runs under qemu (no hosted
-# riscv64 runner), about 4 minutes.
+# riscv64 runner), about 4 minutes.  ppc64le and s390x (2026-12-13, ROADMAP
+# 28.22) run under qemu too; s390x is big-endian, the one processor where a
+# byte-order assumption in the C code would show.
 
-name: Post-quantum C module (aarch64, riscv64)
+name: Post-quantum C module (aarch64, riscv64, ppc64le, s390x)
 
 on:
   push:
@@ -26,12 +28,76 @@ on:
   workflow_call:
   workflow_dispatch:
 
+# Supersede an older run of the same pull request (ROADMAP 28.31: three of the
+# four legs are emulated, 5-15 minutes each).  Spelled out rather than
+# ${{ github.workflow }}: under workflow_call that is the CALLER's name, and a
+# group shared with build-and-release.yml could cancel the release's own
+# call.  Only pull requests cancel; a push or a release run always finishes.
+concurrency:
+  group: pq-native-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
+  # Path filter that keeps the required check reporting (ROADMAP 28.31).  A
+  # workflow-level `paths:` filter would leave a required check pending
+  # forever on a PR that skips it; instead this job decides, the legs skip,
+  # and "pqnative status" below always reports.  Everything except a pull
+  # request or a branch push that touches none of the paths runs every leg:
+  # the release (workflow_call from a tag), manual runs, a new branch, and a
+  # comparison too large to list (the API stops at 300 files).
+  changes:
+    name: pqnative changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Decide whether the C module changed
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          files=""
+          if [ "$EVENT" = pull_request ]; then
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+            count=$(printf '%s\n' "$files" | grep -c . || true)
+            if [ "$count" -ge 3000 ]; then files="(too many)"; fi
+          elif [ "$EVENT" = push ] && case "$REF" in refs/heads/*) true;; *) false;; esac \
+              && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --jq '.files[].filename')
+            count=$(printf '%s\n' "$files" | grep -c . || true)
+            if [ "$count" -ge 300 ]; then files="(too many)"; fi
+          else
+            files="(not a pull request or branch push)"
+          fi
+          if [ "${files#(}" != "$files" ]; then
+            echo "Running every leg: $files"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s\n' "$files" | grep -qE '^(src/security/pqnative/|scripts/pqnative_arch_check\.py$|\.github/workflows/pq-native-arch\.yml$)'; then
+            echo "The C module or its check changed: running every leg"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing under src/security/pqnative changed: the legs skip"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   pq-native:
     name: pqnative (${{ matrix.arch }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -44,13 +110,23 @@ jobs:
           - arch: riscv64
             platform: linux/riscv64
             runner: ubuntu-24.04
+          - arch: ppc64le
+            platform: linux/ppc64le
+            runner: ubuntu-24.04
+          - arch: s390x
+            platform: linux/s390x
+            runner: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
 
-      - name: Emulate riscv64
-        if: matrix.arch == 'riscv64'
-        run: docker run --rm --privileged tonistiigi/binfmt --install riscv64
+      - name: Emulate ${{ matrix.arch }}
+        if: matrix.arch != 'aarch64'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: docker run --rm --privileged tonistiigi/binfmt --install "$ARCH"
 
       - name: Build and prove with gcc and clang
         env:
@@ -62,8 +138,9 @@ jobs:
               apt-get update -qq
               apt-get install -y -qq gcc clang >/dev/null
               # aarch64 has a cryptography wheel (cross-check against
-              # OpenSSL); riscv64 has none, and building it under qemu would
-              # take an hour -- there the x86_64 digest stands in.
+              # OpenSSL); riscv64 and s390x have none, and building it under
+              # qemu would take an hour -- there the x86_64 digest stands in.
+              # ppc64le has one, but the digest is the proof on every leg.
               if [ "$(uname -m)" = aarch64 ]; then
                 pip install -q --root-user-action=ignore cryptography
               fi
@@ -71,3 +148,26 @@ jobs:
                 python3 -I scripts/pqnative_arch_check.py --cc "$cc" src/security/pqnative
               done
             '
+
+  # The one check to require in branch protection: a skipped matrix job
+  # reports a single check with an unexpanded name, so "pqnative (riscv64)"
+  # itself cannot be required safely.  Fails when the decision or any leg
+  # failed or was canceled; passes when the legs ran green or were skipped.
+  status:
+    name: pqnative status
+    needs: [changes, pq-native]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarize
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          LEGS: ${{ needs.pq-native.result }}
+        run: |
+          echo "changes: $CHANGES  legs: $LEGS"
+          [ "$CHANGES" = success ] || { echo "::error::the path decision failed"; exit 1; }
+          case "$LEGS" in
+            success|skipped) echo "pqnative: OK" ;;
+            *) echo "::error::a pqnative leg ended $LEGS"; exit 1 ;;
+          esac

@@ -16,7 +16,7 @@ job and is exercised in:
 
 # pylint: disable=missing-class-docstring,missing-function-docstring,redefined-outer-name
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -144,3 +144,40 @@ class TestScriptShim:
         out = await script_ops.execute_script({"script_content": "echo"})
         assert out["success"] is False
         assert "apply_deployment_plan" in out["error"]
+
+
+class TestPosixShellPath:
+    """bash/zsh live outside /bin on the BSDs (ROADMAP 28.16 G-17)."""
+
+    def test_bin_shell_kept_where_it_exists(self):
+        from src.sysmanage_agent.operations import script_operations as ops
+
+        with patch.object(ops.os, "name", "posix"), patch.object(
+            ops.os.path, "exists", return_value=True
+        ):
+            assert ops.posix_shell("bash") == "/bin/bash"
+
+    def test_bsd_bash_found_on_path(self):
+        from src.sysmanage_agent.operations import script_operations as ops
+
+        with patch.object(ops.os, "name", "posix"), patch.object(
+            ops.os.path, "exists", return_value=False
+        ), patch.object(ops.shutil, "which", return_value="/usr/local/bin/bash"):
+            assert ops.posix_shell("bash") == "/usr/local/bin/bash"
+
+    def test_odd_names_are_not_looked_up(self):
+        from src.sysmanage_agent.operations import script_operations as ops
+
+        with patch.object(ops.os, "name", "posix"), patch.object(
+            ops.os.path, "exists", return_value=False
+        ), patch.object(ops.shutil, "which") as which:
+            assert ops.posix_shell("../x") == "/bin/../x"
+            which.assert_not_called()
+
+    def test_missing_everywhere_falls_back(self):
+        from src.sysmanage_agent.operations import script_operations as ops
+
+        with patch.object(ops.os, "name", "posix"), patch.object(
+            ops.os.path, "exists", return_value=False
+        ), patch.object(ops.shutil, "which", return_value=None):
+            assert ops.posix_shell("zsh") == "/bin/zsh"

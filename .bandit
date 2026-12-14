@@ -1,7 +1,13 @@
 [bandit]
-# Configuration file for bandit security scanner
-exclude_dirs = .venv,__pycache__,.git,tests,.pytest_cache
+# Configuration for the bandit security scanner.  READ by every bandit run
+# (`make security`, ci.yml) through `--ini .bandit` -- ROADMAP 28.31: the file
+# used to be ignored while three call sites passed three different --skip
+# lists over three different scopes.  One scope everywhere: main.py src/ scripts/.
+exclude = .venv,__pycache__,.git,tests,.pytest_cache
 # B101: assert statements (used in tests)
 # B404: import subprocess (needed for system commands)
+# B603 / B607: subprocess without shell / with a partial path -- this agent's
+#              core job is spawning system tools, so these flood with noise
+#              (every call carries its own reviewed `# nosec` regardless)
 # B608: SQL injection (false positive on shell script f-strings, we use SQLAlchemy)
-skips = B101,B404,B608
+skips = B101,B404,B603,B607,B608

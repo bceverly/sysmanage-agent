@@ -689,8 +689,24 @@ class TestEnableRepositories:
 
     @pytest.mark.asyncio
     async def test_enable_repositories_non_linux(self, repo_ops):
-        """Test enabling repositories on non-Linux OS."""
-        with patch("platform.system", return_value="Darwin"):
+        """Homebrew taps cannot be enabled (not applicable); OpenBSD has no
+        third-party repositories at all."""
+        with (
+            patch("platform.system", return_value="Darwin"),
+            patch.object(repo_ops, "_run_package_update", new_callable=AsyncMock),
+            patch.object(repo_ops, "_trigger_update_detection", new_callable=AsyncMock),
+            patch.object(
+                repo_ops,
+                "_trigger_third_party_repository_rescan",
+                new_callable=AsyncMock,
+            ),
+        ):
+            result = await repo_ops.enable_third_party_repositories(
+                {"repositories": [{"name": "user/tap"}]}
+            )
+            assert result["success"] is False
+            assert "cannot be enabled" in result["results"][0]["message"]
+        with patch("platform.system", return_value="OpenBSD"):
             result = await repo_ops.enable_third_party_repositories(
                 {"repositories": [{"name": "test-repo"}]}
             )
@@ -748,13 +764,27 @@ class TestDisableRepositories:
 
     @pytest.mark.asyncio
     async def test_disable_repositories_non_linux(self, repo_ops):
-        """Test disabling repositories on non-Linux OS."""
-        with patch("platform.system", return_value="FreeBSD"):
+        """FreeBSD disable goes to bsd_repository_changes (GAP-A12)."""
+        with (
+            patch("platform.system", return_value="FreeBSD"),
+            patch(
+                "src.sysmanage_agent.operations.repository_operations."
+                "bsd_repository_changes.freebsd_change",
+                new=AsyncMock(return_value={"success": True, "result": "ok"}),
+            ) as change,
+            patch.object(repo_ops, "_run_package_update", new_callable=AsyncMock),
+            patch.object(repo_ops, "_trigger_update_detection", new_callable=AsyncMock),
+            patch.object(
+                repo_ops,
+                "_trigger_third_party_repository_rescan",
+                new_callable=AsyncMock,
+            ),
+        ):
             result = await repo_ops.disable_third_party_repositories(
                 {"repositories": [{"name": "test-repo"}]}
             )
-            assert result["success"] is False
-            assert "Unsupported operating system" in result["error"]
+            assert result["success"] is True
+            change.assert_awaited_once_with("test-repo", "disable")
 
     @pytest.mark.asyncio
     async def test_disable_repositories_error(self, repo_ops):

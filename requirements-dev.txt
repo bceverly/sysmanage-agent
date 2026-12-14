@@ -12,5 +12,10 @@ pytest-asyncio
 pylint>=4.0.9
 black==26.10.1
 isort
-bandit
-safety>=3.8.1
+bandit==1.9.4
+# safety (+ nltk): see requirements-safety.txt (its own tool venv).
+# semgrep: see requirements-semgrep.txt (its own tool venv).
+
+# The venv's own pip is audited too (make security); 26.1 fixes CVE-2026-3219
+# and 26.1.x has PYSEC-2026-3721.
+pip>=26.2.0

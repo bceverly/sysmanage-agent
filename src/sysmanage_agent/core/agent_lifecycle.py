@@ -16,12 +16,9 @@ reconnect loop in one body.  And main.py sits against a hard 1000-line gate, so
 the extraction has to leave the file rather than just move within it.
 """
 
-import asyncio
-
 from src.i18n import _
 from src.sysmanage_agent.cloud_backup import tool as cloud_tool
 from src.sysmanage_agent.offsite_cloud import operations as offsite_operations
-from src.sysmanage_agent.collection.public_ip_fetcher import public_ip_refresh_service
 from src.sysmanage_agent.core.agent_utils import reconcile_inflight_journal
 
 
@@ -55,11 +52,6 @@ class AgentLifecycleMixin:
         except Exception as error:  # pylint: disable=broad-exception-caught
             self.logger.error(_("In-flight journal reconciliation failed: %s"), error)
 
-        # Phase 12.7: launch the public-IP refresh service.  Fires an immediate
-        # fetch so the first heartbeat carries the value, then re-fetches every
-        # 24h to catch dynamic-IP rotations.  On airgapped agents the fetch
-        # silently returns None and the heartbeat just omits public_ip -- no
-        # penalty.
         # The pinned icloudpd (24.12): a host with iCloud backup enabled moves
         # to this release's pin as the agent starts, before any job runs.
         try:
@@ -75,12 +67,6 @@ class AgentLifecycleMixin:
                 await self._offsite_cloud().resume_watching()
         except Exception as error:  # pylint: disable=broad-exception-caught
             self.logger.warning("Could not look for off-site runs: %s", error)
-
-        try:
-            self._public_ip_task = asyncio.create_task(public_ip_refresh_service())
-            self.logger.info("Public-IP refresh service started")
-        except Exception as error:  # pylint: disable=broad-exception-caught
-            self.logger.warning("Failed to start public-IP refresh service: %s", error)
 
     def _log_certificate_status(self):
         """Say whether this host has a certificate, and start keeping it current.

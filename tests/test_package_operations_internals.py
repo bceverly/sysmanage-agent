@@ -18,6 +18,9 @@ import pytest
 
 from src.sysmanage_agent.operations.package_operations import PackageOperations
 
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
+
 
 def _envelope(message_type, data=None):
     """What agent.create_message builds: the payload under "data"."""
@@ -426,114 +429,51 @@ class TestPackageOperationsInternals:
     # ========================================================================
 
     @pytest.mark.asyncio
-    async def test_run_package_update_ubuntu(self):
-        """Test package update for Ubuntu."""
-        from src.sysmanage_agent.operations.system_operations import SystemOperations
-
-        mock_system_ops = Mock(spec=SystemOperations)
-        mock_system_ops._detect_linux_distro = AsyncMock(
-            return_value={"distro": "Ubuntu 20.04"}
-        )
-        mock_system_ops.execute_shell_command = AsyncMock()
-        self.mock_agent.system_ops = mock_system_ops
-
-        with patch("platform.system", return_value="Linux"):
-            await self.package_ops._run_package_update()
-
+    async def test_run_package_update_by_family(self):
+        """The refresh command follows the os-release family (28.16): Amazon
+        Linux, Oracle Linux, SLES and Alpine included."""
+        cases = {
+            "debian": "sudo -n apt-get update",
+            "rhel": "sudo -n dnf check-update",
+            "suse": "sudo -n zypper refresh",
+            "alpine": "sudo -n apk update",
+        }
+        for family, expected in cases.items():
+            mock_system_ops = Mock()
+            mock_system_ops.execute_shell_command = AsyncMock()
+            self.mock_agent.system_ops = mock_system_ops
+            with (
+                patch("platform.system", return_value="Linux"),
+                patch(
+                    "src.sysmanage_agent.collection.distro_family.family",
+                    return_value=family,
+                ),
+                patch(
+                    "src.sysmanage_agent.operations.package_operations.elevate_shell",
+                    side_effect=lambda cmd: "sudo -n " + cmd,
+                ),
+            ):
+                await self.package_ops._run_package_update()
             mock_system_ops.execute_shell_command.assert_called_once_with(
-                {"command": "sudo apt-get update"}
-            )
-
-    @pytest.mark.asyncio
-    async def test_run_package_update_debian(self):
-        """Test package update for Debian."""
-        from src.sysmanage_agent.operations.system_operations import SystemOperations
-
-        mock_system_ops = Mock(spec=SystemOperations)
-        mock_system_ops._detect_linux_distro = AsyncMock(
-            return_value={"distro": "Debian GNU/Linux 11"}
-        )
-        mock_system_ops.execute_shell_command = AsyncMock()
-        self.mock_agent.system_ops = mock_system_ops
-
-        with patch("platform.system", return_value="Linux"):
-            await self.package_ops._run_package_update()
-
-            mock_system_ops.execute_shell_command.assert_called_once_with(
-                {"command": "sudo apt-get update"}
-            )
-
-    @pytest.mark.asyncio
-    async def test_run_package_update_fedora(self):
-        """Test package update for Fedora."""
-        from src.sysmanage_agent.operations.system_operations import SystemOperations
-
-        mock_system_ops = Mock(spec=SystemOperations)
-        mock_system_ops._detect_linux_distro = AsyncMock(
-            return_value={"distro": "Fedora 35"}
-        )
-        mock_system_ops.execute_shell_command = AsyncMock()
-        self.mock_agent.system_ops = mock_system_ops
-
-        with patch("platform.system", return_value="Linux"):
-            await self.package_ops._run_package_update()
-
-            mock_system_ops.execute_shell_command.assert_called_once_with(
-                {"command": "sudo dnf check-update"}
-            )
-
-    @pytest.mark.asyncio
-    async def test_run_package_update_rhel(self):
-        """Test package update for RHEL."""
-        from src.sysmanage_agent.operations.system_operations import SystemOperations
-
-        mock_system_ops = Mock(spec=SystemOperations)
-        mock_system_ops._detect_linux_distro = AsyncMock(
-            return_value={"distro": "RHEL 8.5"}
-        )
-        mock_system_ops.execute_shell_command = AsyncMock()
-        self.mock_agent.system_ops = mock_system_ops
-
-        with patch("platform.system", return_value="Linux"):
-            await self.package_ops._run_package_update()
-
-            mock_system_ops.execute_shell_command.assert_called_once_with(
-                {"command": "sudo dnf check-update"}
-            )
-
-    @pytest.mark.asyncio
-    async def test_run_package_update_opensuse(self):
-        """Test package update for OpenSUSE."""
-        from src.sysmanage_agent.operations.system_operations import SystemOperations
-
-        mock_system_ops = Mock(spec=SystemOperations)
-        mock_system_ops._detect_linux_distro = AsyncMock(
-            return_value={"distro": "openSUSE Leap 15.3"}
-        )
-        mock_system_ops.execute_shell_command = AsyncMock()
-        self.mock_agent.system_ops = mock_system_ops
-
-        with patch("platform.system", return_value="Linux"):
-            await self.package_ops._run_package_update()
-
-            mock_system_ops.execute_shell_command.assert_called_once_with(
-                {"command": "sudo zypper refresh"}
+                {"command": expected}
             )
 
     @pytest.mark.asyncio
     async def test_run_package_update_unsupported_distro(self):
-        """Test package update for unsupported distro."""
-        mock_system_ops = Mock()
-        mock_system_ops._detect_linux_distro = AsyncMock(
-            return_value={"distro": "Unknown Linux"}
-        )
-        mock_system_ops.execute_shell_command = AsyncMock()
-        self.mock_agent.system_ops = mock_system_ops
-
-        with patch("platform.system", return_value="Linux"):
-            await self.package_ops._run_package_update()
-
-            # Should not call execute_shell_command for unsupported distro
+        """No refresh for Arch (pacman -Sy alone is a partial upgrade) or an
+        unknown distribution."""
+        for family in ("arch", None):
+            mock_system_ops = Mock()
+            mock_system_ops.execute_shell_command = AsyncMock()
+            self.mock_agent.system_ops = mock_system_ops
+            with (
+                patch("platform.system", return_value="Linux"),
+                patch(
+                    "src.sysmanage_agent.collection.distro_family.family",
+                    return_value=family,
+                ),
+            ):
+                await self.package_ops._run_package_update()
             mock_system_ops.execute_shell_command.assert_not_called()
 
     @pytest.mark.asyncio

@@ -79,6 +79,25 @@ do-install:
 	# The restore drill network helper (vmm), root's alone.
 	${INSTALL_SCRIPT} ${WRKSRC}/installer/common/drill-firewall-pf \
 		${PREFIX}/sbin/sysmanage-drill-firewall
+	# The narrow root helper, root's alone, on the ports Python; its rules
+	# are copied to /etc by @sample.
+	sed '1s|.*|#!${LOCALBASE}/bin/python3 -IS|' ${WRKSRC}/installer/common/agent-helper \
+		> ${PREFIX}/sbin/sysmanage-agent-helper
+	chmod 0755 ${PREFIX}/sbin/sysmanage-agent-helper
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-crypto \
+		${PREFIX}/sbin/sysmanage-agent-helper-crypto
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-repos \
+		${PREFIX}/sbin/sysmanage-agent-helper-repos
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-files \
+		${PREFIX}/sbin/sysmanage-agent-helper-files
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-plan \
+		${PREFIX}/sbin/sysmanage-agent-helper-plan
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-ops \
+		${PREFIX}/sbin/sysmanage-agent-helper-ops
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-backup \
+		${PREFIX}/sbin/sysmanage-agent-helper-backup
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper.json \
+		${PREFIX}/share/examples/sysmanage-agent/agent-helper.json
 	${INSTALL_DATA_DIR} ${DESTDIR}/etc/rc.d
 	${INSTALL_SCRIPT} ${FILESDIR}/sysmanage_agent.rc \
 		${DESTDIR}/etc/rc.d/sysmanage_agent

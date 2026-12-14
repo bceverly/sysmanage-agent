@@ -21,9 +21,10 @@ import re
 import shutil
 import sys
 import subprocess  # nosec B404  # runs local build tooling only
-import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Any
 
+import defusedxml.ElementTree as ET
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
@@ -281,7 +282,7 @@ def test_installer_powershell_parses():
 # ---------------------------------------------------------------------------
 
 
-def _custom(action: str) -> ET.Element:
+def _custom(action: str) -> Any:
     root = ET.parse(MSI_WXS).getroot()
     found = [
         c for c in root.iter(f"{{{WIX_NS['w']}}}Custom") if c.get("Action") == action

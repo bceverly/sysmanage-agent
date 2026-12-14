@@ -53,7 +53,7 @@ def test_openbsd_upgrades_by_installed_name_through_doas():
     calls, run = _capture()
     results = {}
     detector = BSDUpdateDetector()
-    with patch.object(obsd.os, "geteuid", return_value=1000, create=True), \
+    with patch("os.geteuid", return_value=1000, create=True), \
             patch.object(update_apply_batch.subprocess, "run", side_effect=run):  # fmt: skip
         detector._apply_pkg_add_updates(  # pylint: disable=protected-access
             [{"package_name": "vim--perl-python3-ruby"},
@@ -67,8 +67,9 @@ def test_netbsd_installs_the_new_versions_with_pkgin():
     calls, run = _capture()
     results = {}
     detector = BSDUpdateDetector()
-    with patch.object(detector, "_collect_pkgin_update_command",
-                      return_value=["sudo", "-n", "pkgin", "update"]), \
+    with patch("os.geteuid", return_value=1000, create=True), \
+            patch("src.sysmanage_agent.core.agent_privileges.shutil.which",
+                  return_value="/usr/pkg/bin/sudo"), \
             patch.object(update_apply_batch.subprocess, "run", side_effect=run):  # fmt: skip
         detector._apply_pkgin_updates(  # pylint: disable=protected-access
             [{"package_name": "curl"}, {"package_name": "git"}], results

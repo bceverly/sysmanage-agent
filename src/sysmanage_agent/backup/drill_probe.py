@@ -9,7 +9,8 @@ has booted and enrolled, its agent is asked (``backup_run`` action
 ``drill_probe``) to run the drill's probes on itself and report what it
 found.  Each probe only looks -- nothing is started, stopped or written:
 
-* ``service``: whether a systemd unit is active (``systemctl is-active``);
+* ``service``: whether a service is running (``systemctl is-active``, or
+  the copy's own service manager: ``core/service_manager``);
 * ``port``: whether something answers on a TCP port on this machine;
 * ``file``: a file's SHA-256 (read by the agent, or by ``sha256sum`` through
   ``sudo -n`` when the agent's account cannot read it).
@@ -20,9 +21,11 @@ The server judges the answers against what was expected.
 import asyncio
 import hashlib
 import re
+from types import SimpleNamespace
 from typing import Any, Awaitable, Callable, Dict, List, Tuple
 
 from src.sysmanage_agent.backup import job_validation as v
+from src.sysmanage_agent.core import bsd_service_control, service_manager
 
 ACTION = "drill_probe"
 MAX_PROBES = 20
@@ -56,9 +59,24 @@ def check(params: Any) -> List[Dict[str, Any]]:
 
 
 async def _service(probe: Dict[str, Any], run: Runner) -> Dict[str, Any]:
-    code, out, _err = await run(["systemctl", "is-active", "--", probe["unit"]])
-    state = (out or "").strip().splitlines()[:1]
-    return dict(probe, ok=code == 0, state=state[0] if state else None)
+    """systemd's ``is-active``, or the copy's own service manager: OpenRC,
+    the BSDs' rc.d / rcctl, launchd, Windows SCM (ROADMAP 28.16 D14 -- every
+    service probe failed on a copy that is not systemd)."""
+    unit = probe["unit"]
+    found = service_manager.status_argv(unit)
+    if found is None or found[0] == "systemd":
+        code, out, _err = await run(["systemctl", "is-active", "--", unit])
+        state = (out or "").strip().splitlines()[:1]
+        return dict(probe, ok=code == 0, state=state[0] if state else None)
+    bsd = bsd_service_control.bsd_system()
+    if unit.startswith("-") or (bsd and not bsd_service_control.valid_service(unit)):
+        return dict(probe, ok=False, state=None, error="invalid service name")
+    kind, argv = found
+    code, out, err = await run(argv)
+    status = service_manager.parse_status(
+        kind, SimpleNamespace(returncode=code, stdout=out, stderr=err)
+    )
+    return dict(probe, ok=bool(status.get("active")), state=status.get("status"))
 
 
 async def _port(probe: Dict[str, Any]) -> Dict[str, Any]:

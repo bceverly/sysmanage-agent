@@ -1,0 +1,728 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper-backup -- the files and storage a backup needs
+made, owned or protected as root, for the agent's root helper
+(installer/common/agent-helper), which reads this file through a root-owned
+path and runs it in a namespace of its own: ``Refused`` and ``HELPER`` (the
+helper's own globals) come from it.  Not executable, never imported from the
+agent's tree.  It runs in the host's (PID 1's) mount namespace.
+
+Before this (server ROADMAP 28.24), every package's sudoers file let the
+agent's account run bare ``install``, ``chown``, ``chmod`` and ``find`` (and
+``tee`` into the BSD key directory) as root: any file, any owner, any mode.
+Each backup user of those commands is one op here, which works through
+directory file descriptors from checked fields:
+
+    {"op": "file_put", "path": "/etc/restate/jobs.d/<uuid>.<action>.conf",
+                       "content": "<text>"}
+    {"op": "proxy_unit_user", "account": "restate"}
+    {"op": "proxy_key_owner", "account": "restate"}
+    {"op": "key_dir_mode"}
+    {"op": "storage_peek" | "storage_sweep", "repository": "/srv/b/web01"}
+    {"op": "storage_init_owner" | "storage_protect", "repository": "/abs",
+                         "account": "restate", <signed>}
+    {"op": "cloud_account_file", "path": "<storage>/cloud-photos[/icloud-<8 hex>]"}
+
+``<signed>`` is ``envelope`` (the server's signed command message: its
+backup_run ``prepare``) and ``announcement`` (its command keys).
+
+WHAT EACH MAY TOUCH
+-------------------
+* file_put: one file of a family the agent installs (the families
+  agent-helper-files removes, without pacman's lock): restate's job, key,
+  rules, token, proxy CA and restate-proxy grant files under /etc/restate,
+  restate-proxy's proxy.conf / proxy.crt / proxy.key, a clone or transfer
+  run's fixed files, a run's backup key file.  The content comes IN the
+  request (never a path, so the helper reads no file for the agent), at most
+  ``MAX_FILE`` bytes, and is written root:root with the family's own mode
+  (0600 for tokens, keys, the proxy key and a seed's first-boot script, 0644
+  else) to a temporary name, then renamed over the file.  A missing
+  directory under /etc/restate (or /run/sysmanage-agent, /var/run/...) is
+  made root's 0755, as ``install -D`` did; the file's directory must then be
+  root's and writable by root alone.
+* proxy_unit_user: restate-proxy's systemd drop-in
+  (/etc/systemd/system/restate-proxy.service.d/sysmanage.conf), its text
+  built here: User= and Group= the account, UMask=0007.
+* proxy_key_owner: /etc/restate/proxy.key (a regular file) given to the
+  account (user and group).
+* key_dir_mode: /var/run/sysmanage-agent/backup-keys (the BSDs' RAM file
+  system for run keys) made if missing, then root's 0755 -- before and after
+  the agent mounts it.
+* storage_peek: whether a storage path's repository exists and is empty
+  (never its names).  storage_sweep: the zero-byte
+  ``.sysmanage-preflight-*`` files directly in it.
+* storage_init_owner (signed prepare): what ``restate init`` made in the
+  repository (restate-repository, lock, readers, packs, snapshots) given to
+  the account, recursively, never across a filesystem, a symlink changed
+  itself and never followed, a hard-linked file refused.
+* storage_protect (signed prepare): the repository directory made
+  ``root:<account>`` 0770 and append-only for the account: Linux with
+  ``chattr -a`` before and ``chattr +a`` after, FreeBSD with an NFSv4 ACL
+  (``setfacl -a 0`` of APPEND_ONLY_ACL).
+* cloud_account_file: a storage path's ``cloud-photos`` directory or one
+  account's ``icloud-<8 hex>`` in it, made if missing, given to the CALLING
+  user (sudo's SUDO_UID / SUDO_GID, doas's DOAS_USER), mode 0750.
+
+The account of the last four must exist (user and group of that name) and
+be neither uid 0 nor gid 0.  A repository (and a cloud directory's storage
+path) is ``<storage path>/<name>``: the storage path's real path inside one
+of the rules' backup_storage ``roots`` -- or, with none, under /srv, /mnt,
+/media or /var/backups, or exactly a ZFS dataset's mount point outside the
+system trees (the agent's own rule for a storage policy).  A directory above
+it the calling user owns, or that others may write, is refused.  The signed
+prepare names no repository; when the server's parameters carry
+``repository`` or ``service_account`` they must match the request.
+
+RULES (sections of the helper's rules file; absent: rules_section_missing,
+false: op_disabled)
+-----
+    backup_files    every op here
+    backup_storage  roots (read only; agent-helper-files owns the section)
+
+REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
+mismatch, bad_path, bad_name, bad_content, too_large, wrong_family,
+not_a_file, not_a_directory, symlink, untrusted_directory, other_filesystem,
+hard_linked, not_found, not_under_root, bad_account, no_such_account, no_caller,
+unsupported, replayed, no_tool.
+"""
+
+import os
+import re
+import secrets
+import signal
+import stat
+import subprocess  # nosec B404 - fixed argv built here
+import sys
+import time
+
+try:
+    import grp
+    import pwd
+except ImportError:  # pragma: no cover - never on a POSIX helper
+    grp = pwd = None
+
+try:
+    Refused  # noqa: B018  # pylint: disable=used-before-assignment
+except NameError:  # loaded on its own (never in use)
+
+    class Refused(Exception):  # pylint: disable=function-redefined
+        """A request that must not be obeyed."""
+
+        def __init__(self, code, detail="", **extra):
+            super().__init__(detail or code)
+            self.code = code
+            self.detail = detail or code
+            self.extra = extra
+
+
+HELPER = globals().get("HELPER") or {}
+
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+RESTATE = "/etc/restate"
+SECRET, PUBLIC = 0o600, 0o644
+KEY_NAME = re.compile(rf"^{UUID}-\d{{1,2}}\.key$")
+KEY_DIR = "/var/run/sysmanage-agent/backup-keys"
+# (directory, name pattern, mode): agent-helper-files' families, by mode.
+FAMILIES = (
+    (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf$"), PUBLIC),
+    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc$"), PUBLIC),
+    (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules$"), PUBLIC),
+    (RESTATE + "/tokens",
+     re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token$"), SECRET),
+    (RESTATE + "/proxy-ca", re.compile(rf"^{UUID}(\.(replica|offsite)\.{UUID})?\.pem$"),
+     PUBLIC),
+    (RESTATE + "/proxy.d", re.compile(r"^\w[\w.-]{0,63}\.conf$", re.ASCII), PUBLIC),
+    (RESTATE, re.compile(r"^proxy\.(conf|crt)$"), PUBLIC),
+    (RESTATE, re.compile(r"^proxy\.key$"), SECRET),
+    ("/run/sysmanage-agent/backup-keys", KEY_NAME, SECRET),
+    (KEY_DIR, KEY_NAME, SECRET),
+)  # fmt: skip
+RUN_DIR = re.compile(rf"^{RESTATE}/(clone|transfer)/({UUID})$")
+RUN_FILES = {
+    "clone": {"token": SECRET, "proxy-ca.pem": PUBLIC, "clones.csv": PUBLIC,
+              "first-boot.sh": SECRET},
+    "transfer": {"token": SECRET, "proxy-ca.pem": PUBLIC, "signer.asc": PUBLIC},
+}  # fmt: skip
+PROXY_KEY = RESTATE + "/proxy.key"
+DROP_IN = "/etc/systemd/system/restate-proxy.service.d/sysmanage.conf"
+# Directories made (root's 0755) when missing: these and below, never above.
+MAKE_BASES = (RESTATE, "/run/sysmanage-agent", "/var/run/sysmanage-agent",
+              os.path.dirname(DROP_IN))  # fmt: skip
+OWNER_UID = OWNER_GID = 0
+MAX_FILE = 4 * 1024 * 1024
+MAX_PATH = 1024
+# The agent's own rule for a storage policy (backup/job_validation.py).
+BACKUP_ROOTS = ("/srv", "/mnt", "/media", "/var/backups")
+SYSTEM_TREES = ("/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/lib64",
+                "/libexec", "/opt", "/proc", "/root", "/run", "/sbin", "/sys",
+                "/tmp",  # nosec B108 - a path refused, never written
+                "/usr", "/var")  # fmt: skip
+REPO_DIR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
+ACCOUNT = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+INIT_ENTRIES = ("restate-repository", "lock", "readers", "packs", "snapshots")
+PREFLIGHT = ".sysmanage-preflight-"
+REPO_MODE = 0o770
+APPEND_ONLY_ACL = ("group@:D::deny", "owner@:d:f:allow", "owner@:d:d:allow")
+CLOUD_ROOT = "cloud-photos"
+CLOUD_ACCOUNT = re.compile(r"^icloud-[0-9a-f]{8}$")
+CLOUD_MODE = 0o750
+STDERR_TAIL = 4000
+_OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+
+# What a missing section should hold, as the refusal tells the admin.
+SECTIONS = {"backup_files": {"enabled": True}}
+
+
+def _log(op, verdict, code="", **details):
+    if HELPER.get("log"):
+        HELPER["log"](op, verdict, code, **details)
+
+
+def settings(rules, name):
+    """The section, refused when absent (saying what to add) or off."""
+    require = HELPER.get("require_section")
+    if require is not None:
+        return require(rules, name, SECTIONS[name])
+    conf = rules.get(name)
+    if not isinstance(conf, dict) or not conf.get("enabled"):
+        raise Refused("op_disabled", f"{name} is off in the rules")
+    return conf
+
+
+# ------------------------------------------------------------------ paths
+
+
+def check_path(value, what="path"):
+    """An absolute, normalized path below ``/`` (so never an option)."""
+    if (
+        not isinstance(value, str)
+        or not value.startswith("/")
+        or value.startswith("//")
+        or len(value) > MAX_PATH
+        or "\0" in value
+        or value == "/"
+        or os.path.normpath(value) != value
+    ):
+        raise Refused("bad_path", f"the {what} must be an absolute, normalized path")
+    return value
+
+
+def _within(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def lstat_at(fd, name):
+    try:
+        return os.stat(name, dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+
+
+def open_parent(path):
+    """``(parent fd, name, canonical path)``: no symlink the agent could
+    plant is followed (the helper's own walk)."""
+    return HELPER["open_parent"](path)
+
+
+def open_dir_at(fd, name, canonical):
+    """``name`` in ``fd`` as a directory fd: never a symlink, never a file."""
+    info = lstat_at(fd, name)
+    if info is not None and stat.S_ISLNK(info.st_mode):
+        raise Refused("symlink", f"{canonical} is a symbolic link")
+    if info is not None and not stat.S_ISDIR(info.st_mode):
+        raise Refused("not_a_directory", f"{canonical} is not a directory")
+    return os.open(name, _OPEN_DIR, dir_fd=fd)
+
+
+def family_mode(canonical):
+    """The mode a file of the agent's families is written with, else None."""
+    directory, name = os.path.split(canonical)
+    for where, pattern, mode in FAMILIES:
+        if directory in (where, os.path.realpath(where)) and pattern.match(name):
+            return mode
+    found = RUN_DIR.match(directory)
+    return RUN_FILES[found.group(1)].get(name) if found else None
+
+
+def make_dir_at(fd, name, mode=0o755, uid=None, gid=None):
+    """``name`` made in ``fd`` (owner, then mode); never over a symlink."""
+    os.mkdir(name, 0o700, dir_fd=fd)
+    made = os.open(name, _OPEN_DIR, dir_fd=fd)
+    try:
+        os.fchown(made, OWNER_UID if uid is None else uid, OWNER_GID if gid is None else gid)
+        os.fchmod(made, mode)
+    finally:
+        os.close(made)
+
+
+def make_parents(path):
+    """Every missing directory above ``path`` inside MAKE_BASES made root's
+    0755, each walked without following a symlink the agent could plant."""
+    parts = [p for p in path.split("/") if p][:-1]
+    for depth in range(1, len(parts) + 1):
+        here = "/" + "/".join(parts[:depth])
+        if not any(_within(here, base) for base in MAKE_BASES):
+            continue
+        fd, name, canonical = open_parent(here)
+        try:
+            info = lstat_at(fd, name)
+            if info is None:
+                make_dir_at(fd, name)
+            elif not (stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+                raise Refused("not_a_directory", f"{canonical} is not a directory")
+        finally:
+            os.close(fd)
+
+
+def root_only_dir(fd, canonical):
+    """A directory a file is written into: root's, writable by root alone."""
+    info = os.fstat(fd)
+    if info.st_uid != OWNER_UID or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise Refused("untrusted_directory", f"{canonical} is not root's alone")
+
+
+def write_at(fd, name, data, mode, uid=None, gid=None):
+    """``name`` in ``fd`` replaced by ``data`` (owner, then mode), atomically."""
+    temp = f".{name[:64]}.sysmanage-{secrets.token_hex(8)}"
+    out = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600,
+                  dir_fd=fd)  # fmt: skip
+    try:
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(out, view):]
+            os.fchown(out, OWNER_UID if uid is None else uid, OWNER_GID if gid is None else gid)
+            os.fchmod(out, mode)
+            os.fsync(out)
+        finally:
+            os.close(out)
+        os.rename(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+    except BaseException:
+        try:
+            os.unlink(temp, dir_fd=fd)
+        except OSError:
+            pass
+        raise
+
+
+def put(path, data, mode_of):
+    """``data`` written to ``path``; ``mode_of(canonical)`` says the mode or
+    None (refused).  The canonical path written."""
+    make_parents(path)
+    fd, name, canonical = open_parent(path)
+    try:
+        mode = mode_of(canonical)
+        if mode is None:
+            raise Refused("wrong_family", f"{canonical} is not a file the agent manages")
+        root_only_dir(fd, os.path.dirname(canonical))
+        info = lstat_at(fd, name)
+        if info is not None and stat.S_ISDIR(info.st_mode):
+            raise Refused("not_a_file", f"{canonical} is a directory")
+        write_at(fd, name, data, mode)
+    finally:
+        os.close(fd)
+    return canonical
+
+
+# --------------------------------------------------------- who and whose
+
+
+def account_ids(account):
+    """``(uid, gid)`` of an existing account (user and group of the name),
+    never root's."""
+    if not isinstance(account, str) or not ACCOUNT.match(account):
+        raise Refused("bad_account", "not an account name")
+    try:
+        uid, gid = pwd.getpwnam(account).pw_uid, grp.getgrnam(account).gr_gid
+    except KeyError as error:
+        raise Refused("no_such_account", f"{account} (user and group) does not exist") from error
+    if uid == 0 or gid == 0:
+        raise Refused("bad_account", f"{account} is root's")
+    return uid, gid
+
+
+def caller_ids(environ=None):
+    """``(uid, gid)`` of the user sudo (doas) ran the helper for."""
+    env = os.environ if environ is None else environ
+    try:
+        if env.get("SUDO_UID"):
+            uid, gid = int(env["SUDO_UID"]), int(env.get("SUDO_GID") or -1)
+        elif env.get("DOAS_USER"):
+            entry = pwd.getpwnam(env["DOAS_USER"])
+            uid, gid = entry.pw_uid, entry.pw_gid
+        else:
+            uid = gid = -1
+    except (KeyError, ValueError) as error:
+        raise Refused("no_caller", "the calling user is unknown") from error
+    if uid <= 0 or gid <= 0:
+        raise Refused("no_caller", "the calling user is unknown or root")
+    return uid, gid
+
+
+# ------------------------------------------------------- storage paths
+
+
+def tool(names):
+    found = HELPER["find_tool"](names)
+    if found is None:
+        raise Refused("no_tool", f"no root-owned {names[0]} on the fixed PATH")
+    return found
+
+
+def run(argv, seconds=600):
+    """``{"exit_code", "stdout", "stderr"}`` of a fixed argv."""
+    env = {"PATH": HELPER["SAFE_PATH"], "LC_ALL": "C", "LANG": "C"}
+    with subprocess.Popen(  # nosec B603 - argv built here from checked fields
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd="/", env=env, start_new_session=True,
+    ) as proc:  # fmt: skip
+        try:
+            out, err = proc.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired as error:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            name = os.path.basename(argv[0])
+            raise Refused("timeout", f"{name} ran longer than {seconds} seconds") from error
+    return {"exit_code": proc.returncode,
+            "stdout": out[-STDERR_TAIL:].decode("utf-8", "replace"),
+            "stderr": err[-STDERR_TAIL:].decode("utf-8", "replace")}  # fmt: skip
+
+
+def checked(argv, seconds=600):
+    done = run(argv, seconds)
+    if done["exit_code"] != 0:
+        name = " ".join(os.path.basename(a) if i == 0 else a for i, a in enumerate(argv[:3]))
+        raise OSError(f"{name}: {done['stderr'].strip() or done['exit_code']}")
+    return done
+
+
+def zfs_mounts():
+    """The mount points of ZFS datasets (empty without zfs)."""
+    zfs = HELPER["find_tool"](("zfs",))
+    if zfs is None:
+        return set()
+    listing = run([zfs, "list", "-H", "-t", "filesystem", "-o", "mountpoint"], 120)
+    if listing["exit_code"] != 0:
+        return set()
+    return {line.strip() for line in listing["stdout"].splitlines() if line.startswith("/")}
+
+
+def storage_root(rules, real):
+    """``real`` (a storage path's real path) is one the rules allow."""
+    conf = rules.get("backup_storage") if isinstance(rules.get("backup_storage"), dict) else {}
+    roots = [r for r in conf.get("roots") or [] if isinstance(r, str) and r.startswith("/")]
+    if roots:
+        allowed = any(_within(real, os.path.realpath(r)) for r in roots)
+    elif any(_within(real, r) for r in BACKUP_ROOTS):
+        allowed = True
+    else:
+        allowed = not any(_within(real, t) for t in SYSTEM_TREES) and real in zfs_mounts()
+    if not allowed or real == "/":
+        raise Refused("not_under_root", f"{real} is not a storage path of this host")
+    return real
+
+
+def storage_child(rules, value, names, what="repository"):
+    """The real path of ``<storage path>/<name>`` (``name`` matching
+    ``names``)."""
+    parent, name = os.path.split(check_path(value, what))
+    if not names.match(name):
+        raise Refused("bad_name", f"the {what}'s name is not allowed")
+    return os.path.join(storage_root(rules, os.path.realpath(parent)), name)
+
+
+def safe_parent(fd, canonical):
+    """The directory above a repository: the calling user does not own it
+    and no one but its owner may write it (no swap under the helper)."""
+    info = os.fstat(fd)
+    try:
+        caller = caller_ids()[0]
+    except Refused:
+        caller = None
+    if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) or info.st_uid == caller:
+        raise Refused("untrusted_directory", f"{canonical} may be changed by others")
+
+
+def open_storage(path, missing_ok=True):
+    """``(dir fd or None, canonical)`` of a storage directory."""
+    try:
+        parent, name, canonical = open_parent(path)
+    except Refused as refused:
+        if refused.code == "parent_missing" and missing_ok:
+            return None, path
+        if refused.code == "parent_missing":
+            raise Refused("not_found", f"{path} does not exist") from refused
+        raise
+    try:
+        safe_parent(parent, os.path.dirname(canonical))
+        if lstat_at(parent, name) is None:
+            if missing_ok:
+                return None, canonical
+            raise Refused("not_found", f"{canonical} does not exist")
+        return open_dir_at(parent, name, canonical), canonical
+    finally:
+        os.close(parent)
+
+
+# --------------------------------------------------------- the server's word
+
+
+def signed_prepare(rules, state, request, now):
+    """The signature fields of the server's signed backup_run ``prepare``;
+    a repository or account it names must be the request's."""
+    envelope = request.get("envelope")
+    if not isinstance(envelope, dict):
+        raise Refused("unsigned", "no signed command was passed")
+    keys = HELPER["trusted_keys"](rules, state, request.get("announcement"))
+    meta = HELPER["load_crypto"]()["verify_envelope"](envelope, keys, now)
+    data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
+    if data.get("command_type") == "generic_command":
+        data = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    params = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    if data.get("command_type") != "backup_run" or params.get("action") != "prepare":
+        raise Refused("wrong_command", "the signed command is not a backup_run prepare")
+    for field, key in (("repository", "repository"), ("account", "service_account")):
+        if key in params and params[key] != request.get(field):
+            raise Refused("mismatch", f"the request names another {key} than the server")
+    return meta
+
+
+def once(state, meta, step, now):
+    """A step of a signed command runs at most once."""
+    with state.lock():
+        nonces = {k: v for k, v in state.read("nonces.json", {}).items() if v >= now - 600}
+        key = f"{meta['nonce']}:{step}:0"
+        if key in nonces:
+            raise Refused("replayed", f"this command's {step} was already run")
+        nonces[key] = meta["expires_at"]
+        state.write("nonces.json", nonces)
+
+
+# ------------------------------------------------------------- the ops
+
+
+def op_file_put(rules, _state, request, _now):
+    settings(rules, "backup_files")
+    path = check_path(request.get("path"))
+    content = request.get("content")
+    if not isinstance(content, str):
+        raise Refused("bad_content", "the content is text")
+    data = content.encode("utf-8")
+    if len(data) > MAX_FILE:
+        raise Refused("too_large", f"a file the agent installs is at most {MAX_FILE} bytes")
+    if family_mode(path) is None:
+        raise Refused("wrong_family", f"{path} is not a file the agent manages")
+    canonical = put(path, data, family_mode)
+    _log("file_put", "allowed", path=canonical, bytes=len(data))
+    return {"ok": True, "path": canonical}
+
+
+def drop_in_text(account):
+    """restate-proxy's drop-in, as the agent's proxy_service.drop_in."""
+    return ("# Written by sysmanage-agent: restate-proxy serves SysManage's\n"
+            f"# repositories, which are root:{account} 0770 with {account}'s files in them.\n"
+            f"[Service]\nUser={account}\nGroup={account}\nUMask=0007\n")  # fmt: skip
+
+
+def op_proxy_unit_user(rules, _state, request, _now):
+    settings(rules, "backup_files")
+    account = request.get("account")
+    account_ids(account)
+    data = drop_in_text(account).encode("utf-8")
+    canonical = put(DROP_IN, data, lambda c: PUBLIC if c == os.path.realpath(DROP_IN)
+                    or c == DROP_IN else None)  # fmt: skip
+    _log("proxy_unit_user", "allowed", account=account)
+    return {"ok": True, "path": canonical}
+
+
+def op_proxy_key_owner(rules, _state, request, _now):
+    settings(rules, "backup_files")
+    account = request.get("account")
+    uid, gid = account_ids(account)
+    fd, name, canonical = open_parent(PROXY_KEY)
+    try:
+        root_only_dir(fd, os.path.dirname(canonical))
+        info = lstat_at(fd, name)
+        if info is None:
+            return {"ok": True, "changed": False}
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused("not_a_file", f"{canonical} is not a regular file")
+        os.chown(name, uid, gid, dir_fd=fd, follow_symlinks=False)
+    finally:
+        os.close(fd)
+    _log("proxy_key_owner", "allowed", account=account)
+    return {"ok": True, "changed": True}
+
+
+def op_key_dir_mode(rules, _state, _request, _now):
+    settings(rules, "backup_files")
+    make_parents(KEY_DIR + "/x")
+    fd, name, canonical = open_parent(KEY_DIR)
+    try:
+        if lstat_at(fd, name) is None:
+            make_dir_at(fd, name)
+        target = open_dir_at(fd, name, canonical)
+        try:
+            os.fchown(target, OWNER_UID, OWNER_GID)
+            os.fchmod(target, 0o755)  # nosec B103 - restate needs it root's, not secret
+        finally:
+            os.close(target)
+    finally:
+        os.close(fd)
+    _log("key_dir_mode", "allowed", path=canonical)
+    return {"ok": True, "path": canonical}
+
+
+def op_storage_peek(rules, _state, request, _now):
+    settings(rules, "backup_files")
+    path = storage_child(rules, request.get("repository"), REPO_DIR)
+    fd, _canonical = open_storage(path)
+    if fd is None:
+        return {"ok": True, "exists": False, "empty": True}
+    try:
+        with os.scandir(fd) as entries:
+            empty = next(entries, None) is None
+    finally:
+        os.close(fd)
+    return {"ok": True, "exists": True, "empty": empty}
+
+
+def op_storage_sweep(rules, _state, request, _now):
+    settings(rules, "backup_files")
+    path = storage_child(rules, request.get("repository"), REPO_DIR)
+    fd, canonical = open_storage(path)
+    removed = 0
+    if fd is None:
+        return {"ok": True, "removed": 0}
+    try:
+        for name in os.listdir(fd):
+            info = lstat_at(fd, name) if name.startswith(PREFLIGHT) else None
+            if info is not None and stat.S_ISREG(info.st_mode) and info.st_size == 0:
+                os.unlink(name, dir_fd=fd)
+                removed += 1
+    finally:
+        os.close(fd)
+    _log("storage_sweep", "allowed", repository=canonical, removed=removed)
+    return {"ok": True, "removed": removed}
+
+
+def chown_tree(parent_fd, name, ids, device):
+    """``name`` in ``parent_fd`` and all in it given to ``ids``: symlinks
+    changed themselves, never followed; another filesystem or a hard-linked
+    file refused."""
+    info = lstat_at(parent_fd, name)
+    if info is None:
+        return
+    if not stat.S_ISDIR(info.st_mode):
+        if stat.S_ISREG(info.st_mode) and info.st_nlink > 1:
+            raise Refused("hard_linked", f"{name} has other names")
+        os.chown(name, *ids, dir_fd=parent_fd, follow_symlinks=False)
+        return
+    fd = os.open(name, _OPEN_DIR, dir_fd=parent_fd)
+    try:
+        if os.fstat(fd).st_dev != device:
+            raise Refused("other_filesystem", f"{name} is another filesystem")
+        os.fchown(fd, *ids)
+        for entry in os.listdir(fd):
+            chown_tree(fd, entry, ids, device)
+    finally:
+        os.close(fd)
+
+
+def _prepared(rules, state, request, now, step):
+    """``(dir fd, canonical, (uid, gid))`` of a signed prepare's repository."""
+    settings(rules, "backup_files")
+    path = storage_child(rules, request.get("repository"), REPO_DIR)
+    ids = account_ids(request.get("account"))
+    meta = signed_prepare(rules, state, request, now)
+    fd, canonical = open_storage(path, missing_ok=False)
+    try:
+        once(state, meta, f"{step}:{canonical}", now)
+    except Refused:
+        os.close(fd)
+        raise
+    return fd, canonical, ids
+
+
+def op_storage_init_owner(rules, state, request, now):
+    fd, canonical, ids = _prepared(rules, state, request, now, "init_owner")
+    try:
+        device = os.fstat(fd).st_dev
+        for name in INIT_ENTRIES:
+            chown_tree(fd, name, ids, device)
+    finally:
+        os.close(fd)
+    _log("storage_init_owner", "allowed", repository=canonical, account=request["account"])
+    return {"ok": True}
+
+
+def op_storage_protect(rules, state, request, now):
+    linux = sys.platform.startswith("linux")
+    if not linux and not sys.platform.startswith("freebsd"):
+        raise Refused("unsupported", "storage is protected on Linux and FreeBSD only")
+    fd, canonical, (_uid, gid) = _prepared(rules, state, request, now, "protect")
+    try:
+        if linux:
+            checked([tool(("chattr",)), "-a", canonical])
+        os.fchown(fd, OWNER_UID, gid)
+        os.fchmod(fd, REPO_MODE)
+        if linux:
+            checked([tool(("chattr",)), "+a", canonical])
+        else:
+            setfacl = tool(("setfacl",))
+            for ace in APPEND_ONLY_ACL:
+                checked([setfacl, "-a", "0", ace, canonical])
+    finally:
+        os.close(fd)
+    _log("storage_protect", "allowed", repository=canonical, account=request["account"])
+    return {"ok": True}
+
+
+def op_cloud_account_file(rules, _state, request, _now):
+    settings(rules, "backup_files")
+    path = check_path(request.get("path"))
+    parent, name = os.path.split(path)
+    if name == CLOUD_ROOT:
+        real = storage_child(rules, path, re.compile(re.escape(CLOUD_ROOT) + "$"), "path")
+    elif CLOUD_ACCOUNT.match(name) and os.path.basename(parent) == CLOUD_ROOT:
+        storage_child(rules, parent, re.compile(re.escape(CLOUD_ROOT) + "$"), "path")
+        real = os.path.join(os.path.realpath(parent), name)
+    else:
+        raise Refused("wrong_family", f"{path} is not a cloud backup directory")
+    uid, gid = caller_ids()
+    fd, name, canonical = open_parent(real)
+    try:
+        if lstat_at(fd, name) is None:
+            make_dir_at(fd, name, CLOUD_MODE, uid, gid)
+        target = open_dir_at(fd, name, canonical)
+        try:
+            os.fchown(target, uid, gid)
+            os.fchmod(target, CLOUD_MODE)
+        finally:
+            os.close(target)
+    finally:
+        os.close(fd)
+    _log("cloud_account_file", "allowed", path=canonical)
+    return {"ok": True, "path": canonical}
+
+
+OPS = {
+    "file_put": op_file_put,
+    "proxy_unit_user": op_proxy_unit_user,
+    "proxy_key_owner": op_proxy_key_owner,
+    "key_dir_mode": op_key_dir_mode,
+    "storage_peek": op_storage_peek,
+    "storage_sweep": op_storage_sweep,
+    "storage_init_owner": op_storage_init_owner,
+    "storage_protect": op_storage_protect,
+    "cloud_account_file": op_cloud_account_file,
+}
+
+
+def handle(rules, state, request):
+    """The answer to one request (a dict); raises Refused."""
+    op = OPS.get(request.get("op"))
+    if op is None:
+        raise Refused("unknown_op", str(request.get("op")))
+    return op(rules, state, request, int(time.time()))

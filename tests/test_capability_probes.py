@@ -36,6 +36,21 @@ from src.sysmanage_agent.core.capability_probes import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _release_upgrade_probe_neutral(monkeypatch):
+    """The release-upgrade probe reads THIS machine's os-release and PATH
+    (tests/test_release_upgrade_probe.py covers it); here it would make
+    every injected platform depend on the machine running the suite."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import capability_probes
+
+    monkeypatch.setitem(
+        capability_probes._REASONED_LOCATORS,  # pylint: disable=protected-access
+        "os_release_upgrade",
+        lambda _lookup, _system: None,
+    )
+
+
 def ALL_TOOLS_PRESENT(name):  # pylint: disable=invalid-name
     """Stand-in for shutil.which where every tool is installed."""
     return f"/usr/bin/{name}"
@@ -274,7 +289,14 @@ def _restate_present_means_usable(monkeypatch):
     monkeypatch.setattr(
         restate_probe,
         "features",
-        lambda executable, ask=None: {"version": "2.0.0.0", "job_keys": []},
+        # A current restate: backed-up hosts (every OpenBSD, NetBSD, macOS
+        # and Windows host) capture through restate-proxy alone (28.10).
+        lambda executable, ask=None: {
+            "version": "3.2.0.0",
+            "job_keys": ["repository_token_file"],
+            "remote_repository": True,
+            "remote_capture": True,
+        },
     )
     monkeypatch.setattr(restate_contract, "unit_installed", lambda exists=None: True)
     # Only the fake ``which`` decides: a restate installed on the machine
@@ -292,14 +314,6 @@ def _restate_present_means_usable(monkeypatch):
         return None if reason == "missing_tool" else reason
 
     monkeypatch.setattr(probes, "_cloud_kind_reason", _kind_tool_present)
-    # Nor may the machine's NFS client decide: CI runners have none, and a
-    # fully equipped host has one (the missing-client case is tested in
-    # test_backup_probe.py).
-    monkeypatch.setattr(
-        restate_probe.host_mount,
-        "nfs_client_missing",
-        lambda system, exists=None: False,
-    )
 
 
 # Phase 20.1 made config management a real capability with a real prerequisite,
@@ -365,7 +379,9 @@ def test_inapplicable_groups_never_make_a_host_limited():
         ("Linux", ["ubuntu"], _LINUX_VIRT_TOOLS | {"pro"} | _POSIX_CFG_TOOLS),
         ("Linux", ["alpine"], _LINUX_VIRT_TOOLS | _POSIX_CFG_TOOLS),
         ("FreeBSD", [], _FREEBSD_TOOLS | _POSIX_CFG_TOOLS),
-        ("OpenBSD", [], _POSIX_CFG_TOOLS),
+        # 28.10: OpenBSD backs up through restate-proxy like every host, so
+        # a fully equipped one has restate (no longer "no NFSv4 client").
+        ("OpenBSD", [], _POSIX_CFG_TOOLS | {"restate"}),
         # 25.8: a Mac backs up too, so a fully equipped one has restate.
         ("Darwin", [], _POSIX_CFG_TOOLS | {"restate"}),
         # 2026-11-30: Windows backs up too (through restate-proxy).

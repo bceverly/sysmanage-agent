@@ -230,7 +230,7 @@ class UpdateDetectorBase:
             The preferred package manager name, or empty string if none found.
         """
         # Prefer native system package managers
-        for preferred in ["apt", "dnf", "yum", "pacman", "zypper"]:
+        for preferred in ["apt", "dnf", "yum", "pacman", "zypper", "apk"]:
             if preferred in managers:
                 return preferred
         # Fallback to universal package managers

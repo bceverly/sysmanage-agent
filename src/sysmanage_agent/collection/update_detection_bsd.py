@@ -13,6 +13,7 @@ OS-Level System Updates:
 - macOS: System updates via Software Update (softwareupdate)
 - Windows: Windows Updates via PowerShell/WU API (all updates from Windows Update)
 - OpenBSD: System patches via syspatch
+- FreeBSD: Base-system patches via freebsd-update
 
 Package Manager Updates:
 - Linux: apt, snap, flatpak, yum/dnf, pacman, zypper
@@ -31,6 +32,7 @@ import logging
 import os
 import platform
 import re
+import shutil
 import subprocess  # nosec B404
 import urllib.request
 from typing import Any, Dict, List
@@ -42,12 +44,17 @@ except ImportError:
     pwd = None  # Windows
 
 from src.i18n import _
+from src.sysmanage_agent.core.agent_privileges import elevate, run_privileged
 
 logger = logging.getLogger(__name__)
 
 from . import package_holds  # pylint: disable=wrong-import-position
+from . import release_targets  # pylint: disable=wrong-import-position
 from .update_detection_base import (  # pylint: disable=wrong-import-position
     UpdateDetectorBase,
+)
+from .update_detection_freebsd_base import (  # pylint: disable=wrong-import-position
+    FreeBSDBaseUpdateMixin,
 )
 from .update_detection_openbsd_pkg import (  # pylint: disable=wrong-import-position
     OpenBSDPackageUpdateMixin,
@@ -59,6 +66,10 @@ from .update_detection_pkgin import (  # pylint: disable=wrong-import-position
 logger = logging.getLogger(__name__)
 
 
+# A release upgrade runs for hours (system_control.RELEASE_UPGRADE_TIMEOUT).
+FREEBSD_UPGRADE_TIMEOUT = 6 * 60 * 60
+
+
 def _release_tuple(version: str) -> tuple:
     """``"8.0"`` -> ``(8, 0)``; anything unparseable sorts lowest."""
     try:
@@ -68,7 +79,10 @@ def _release_tuple(version: str) -> tuple:
 
 
 class BSDUpdateDetector(
-    PkginUpdateMixin, OpenBSDPackageUpdateMixin, UpdateDetectorBase
+    PkginUpdateMixin,
+    OpenBSDPackageUpdateMixin,
+    FreeBSDBaseUpdateMixin,
+    UpdateDetectorBase,
 ):
     """BSD-specific update detection methods."""
 
@@ -77,10 +91,23 @@ class BSDUpdateDetector(
         try:
             logger.debug("Detecting pkg updates")
 
-            # Update the package repository
-            subprocess.run(  # nosec B603, B607
-                ["pkg", "update", "-q"], capture_output=True, timeout=60, check=False
+            # Refresh the catalog as root (sudo -n on the unprivileged
+            # package): unprivileged it could not write /var/db/pkg/repos, the
+            # failure was ignored and every scan compared against a stale
+            # catalog (ROADMAP 28.16, A6).
+            refresh = run_privileged(
+                ["pkg", "update", "-q"],
+                "FreeBSD",
+                capture_output=True,
+                text=True,
+                timeout=60,
             )
+            if refresh.returncode != 0:
+                logger.warning(
+                    _("Command failed (%s): %s"),
+                    "pkg update -q",
+                    (refresh.stderr or "").strip()[-300:],
+                )
 
             # ``-R`` compares against the REMOTE repository catalog that
             # ``pkg update`` just refreshed. Without it, pkg compares against
@@ -136,8 +163,9 @@ class BSDUpdateDetector(
         package_names = [p["package_name"] for p in packages]
 
         try:
-            result = subprocess.run(  # nosec B603, B607
+            result = run_privileged(
                 ["pkg", "upgrade", "-y"] + package_names,
+                "FreeBSD",
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -240,36 +268,43 @@ class BSDUpdateDetector(
                     }
                 )
 
-    def _run_freebsd_upgrade_command(self) -> subprocess.CompletedProcess:
-        """Run the freebsd-update upgrade command.
+    def _run_freebsd_upgrade_command(
+        self, package: Dict
+    ) -> subprocess.CompletedProcess:
+        """Run the release upgrade a ``freebsd-upgrade`` row names, the way
+        ``os_release_upgrade`` runs it (operations/release_upgrade): patch,
+        ``-r <target>-RELEASE upgrade`` answered without a terminal, the
+        kernel installed and a reboot, with the userland finished after it
+        (the marker written here says so).  It used to run ``freebsd-update
+        upgrade -r RELEASE`` -- the literal word -- unprivileged and waiting
+        on a prompt (GAP-A8)."""
+        # pylint: disable=import-outside-toplevel
+        from src.sysmanage_agent.operations import release_upgrade
+        from src.sysmanage_agent.operations import release_upgrade_resume
 
-        Returns:
-            CompletedProcess with the result of the upgrade command.
-        """
-        upgrade_cmd = ["freebsd-update", "upgrade", "-r", "RELEASE"]
-        logger.info("Running FreeBSD upgrade command: %s", " ".join(upgrade_cmd))
-        return subprocess.run(  # nosec B603, B607
-            upgrade_cmd,
+        target = release_targets.target_of(package.get("available_version"))
+        ident = {"system": "FreeBSD", "family": "", "id": "", "id_like": "",
+                 "codename": "", "version": ""}  # fmt: skip
+        _method, command, error = release_upgrade.command_for(
+            release_upgrade.FREEBSD, target, ident
+        )
+        if command is None:
+            return subprocess.CompletedProcess([], 1, "", error or "")
+        logger.info("Running FreeBSD release upgrade to %s", target)
+        release_upgrade_resume.write_marker(
+            release_upgrade.freebsd_release(target), None
+        )
+        done = subprocess.run(  # nosec B602 # built from a validated version
+            command,
+            shell=True,  # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true -- release_upgrade.command_for builds it from a validated version, no user text
             capture_output=True,
             text=True,
-            timeout=1800,  # 30 minutes for upgrade
+            timeout=FREEBSD_UPGRADE_TIMEOUT,
             check=False,
         )
-
-    def _run_freebsd_install_command(self) -> subprocess.CompletedProcess:
-        """Run the freebsd-update install command.
-
-        Returns:
-            CompletedProcess with the result of the install command.
-        """
-        install_cmd = ["freebsd-update", "install"]
-        return subprocess.run(  # nosec B603, B607
-            install_cmd,
-            capture_output=True,
-            text=True,
-            timeout=1800,  # 30 minutes for install
-            check=False,
-        )
+        if done.returncode != 0:
+            release_upgrade_resume.clear_marker()
+        return done
 
     def _record_freebsd_upgrade_success(
         self, package: Dict, package_name: str, results: Dict
@@ -311,7 +346,7 @@ class BSDUpdateDetector(
         )
 
     def _apply_single_freebsd_upgrade(self, package: Dict, results: Dict):
-        """Apply a single FreeBSD upgrade package.
+        """Apply a single FreeBSD release-upgrade row.
 
         Args:
             package: Package dict with upgrade info.
@@ -321,28 +356,14 @@ class BSDUpdateDetector(
         logger.info("Applying FreeBSD upgrade: %s", package_name)
 
         try:
-            result = self._run_freebsd_upgrade_command()
-
-            if result.returncode != 0:
-                error_msg = (
-                    result.stderr.strip()
-                    if result.stderr
-                    else _("FreeBSD upgrade failed")
-                )
-                self._record_freebsd_upgrade_failure(package_name, error_msg, results)
-                return
-
-            install_result = self._run_freebsd_install_command()
-
-            if install_result.returncode == 0:
+            result = self._run_freebsd_upgrade_command(package)
+            if result.returncode == 0:
                 self._record_freebsd_upgrade_success(package, package_name, results)
-            else:
-                error_msg = (
-                    install_result.stderr.strip()
-                    if install_result.stderr
-                    else _("FreeBSD upgrade install failed")
-                )
-                self._record_freebsd_upgrade_failure(package_name, error_msg, results)
+                return
+            error_msg = (result.stderr or "").strip()[-2000:] or _(
+                "FreeBSD upgrade failed"
+            )
+            self._record_freebsd_upgrade_failure(package_name, error_msg, results)
 
         except subprocess.TimeoutExpired:
             self._record_freebsd_upgrade_failure(
@@ -510,44 +531,22 @@ class BSDUpdateDetector(
         logger.info("=== Finished OpenBSD version upgrade detection ===")
 
     def _detect_freebsd_version_upgrades(self):
-        """Detect FreeBSD version upgrades.
+        """Detect FreeBSD release upgrades from the release index.
 
-        WHAT THIS USED TO DO, AND WHY IT HAD TO STOP
-        --------------------------------------------
-        It ran ``freebsd-update upgrade -r RELEASE`` -- inside a DETECTION
-        path. Three things wrong with that, in rising order of seriousness:
-
-        * ``-r RELEASE`` is a literal placeholder, not a release. The command
-          was malformed and could never succeed.
-        * ``upgrade`` is interactive, so it sat waiting for input until the
-          30-second timeout. Measured on FreeBSD 14.4 on 2026-09-21: it fired
-          on every collection cycle, logging an exception each time.
-        * ``upgrade`` is not a QUERY. ``freebsd-update upgrade -r X`` fetches
-          an entire operating-system release into /var/db/freebsd-update and
-          stages it for installation. A detector must not mutate the host it
-          is describing, and this one only escaped doing so because it was
-          malformed and timed out.
-
-        The result check was ``"upgrade" in stdout``, which matches usage text
-        and most error messages, so a run that DID return would have reported
-        a release upgrade available on no evidence at all.
-
-        WHAT REPLACES IT
-        ----------------
-        Nothing here, deliberately. "Is there a newer FreeBSD release?" is not
-        answerable from the host: it needs the release catalog, which is
-        exactly what the Phase 14.3 OS-lifecycle registry holds server-side
-        (``shared_os_lifecycle``, offline-updatable, one copy). The agent
-        reports the release it IS running -- already carried in
-        ``os_version`` / the fact substrate -- and the server compares.
-
-        Reporting nothing is the honest answer, and it is strictly better than
-        what this did before: nothing, slowly, with a hazard attached.
+        It once ran ``freebsd-update upgrade -r RELEASE`` here -- a literal
+        placeholder, interactive, and not a query (it stages a whole release
+        in /var/db/freebsd-update), so a detector must never run it.  The
+        newer ``N.M-RELEASE`` directories on download.freebsd.org are read
+        instead (collection/release_targets): no command runs on the host,
+        and the newest becomes a ``freebsd-upgrade`` row while every newer
+        release fills the server's target picker.
         """
-        logger.debug(
-            "FreeBSD release-upgrade availability is determined server-side "
-            "from the OS-lifecycle registry, not by probing the host"
-        )
+        self.available_updates.extend(release_targets.refresh("FreeBSD"))
+
+    def _detect_netbsd_version_upgrades(self):
+        """NetBSD's newer releases (cdn.netbsd.org), for the target picker;
+        the server has no row name for a NetBSD release upgrade yet."""
+        self.available_updates.extend(release_targets.refresh("NetBSD"))
 
     def detect_updates(self):
         """Detect all updates from BSD sources."""
@@ -566,6 +565,9 @@ class BSDUpdateDetector(
         if platform.system() == "FreeBSD":
             logger.info("Calling _detect_freebsd_version_upgrades")
             self._detect_freebsd_version_upgrades()
+            self._detect_freebsd_base_updates()
+        if platform.system() == "NetBSD":
+            self._detect_netbsd_version_upgrades()
 
         # Package managers
         logger.info("Detecting package managers")
@@ -582,6 +584,9 @@ class BSDUpdateDetector(
 
     def _install_with_pkg(self, package_name: str) -> Dict[str, Any]:
         """Install package using pkg package manager (BSD systems)."""
+        if platform.system() == "NetBSD":
+            # NetBSD has no FreeBSD pkg (GAP-A4): pkgin, else pkg_add.
+            return self._install_with_pkg_add(package_name)
         try:
             # OpenBSD uses pkg_add, FreeBSD uses pkg
             if platform.system() == "OpenBSD" and self._openbsd_pkg_installed(
@@ -598,17 +603,9 @@ class BSDUpdateDetector(
                     "output": f"{package_name} is already installed",
                 }
             if platform.system() == "OpenBSD":
-                # Check if running as root
-                if os.geteuid() == 0:
-                    cmd = ["pkg_add", package_name]
-                else:
-                    cmd = ["doas", "pkg_add", package_name]
+                cmd = elevate(["pkg_add", package_name], "OpenBSD")  # doas -n
             else:
-                # FreeBSD
-                if os.geteuid() == 0:
-                    cmd = ["pkg", "install", "-y", package_name]
-                else:
-                    cmd = ["sudo", "pkg", "install", "-y", package_name]
+                cmd = elevate(["pkg", "install", "-y", package_name], "FreeBSD")
 
             result = subprocess.run(  # nosec B603, B607
                 cmd,
@@ -624,6 +621,34 @@ class BSDUpdateDetector(
             return {
                 "success": False,
                 "error": f"Failed to install {package_name}: {error.stderr or error.stdout}",
+            }
+
+    def _install_with_pkg_add(self, package_name: str) -> Dict[str, Any]:
+        """``pkg_add``: OpenBSD's installer; on NetBSD pkgin when it is
+        installed (it resolves dependencies from the configured repository),
+        otherwise pkg_add with PKG_PATH as the host has it set."""
+        if platform.system() != "NetBSD":
+            return self._install_with_pkg(package_name)
+        if shutil.which("pkgin") or os.path.exists("/usr/pkg/bin/pkgin"):
+            return self._install_with_pkgin(package_name)
+        try:
+            result = subprocess.run(  # nosec B603, B607
+                elevate(["pkg_add", package_name], "NetBSD"),
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=True,
+            )
+            return {"success": True, "version": "unknown", "output": result.stdout}
+        except subprocess.CalledProcessError as error:
+            return {
+                "success": False,
+                "error": f"Failed to install {package_name}: {error.stderr or error.stdout}",
+            }
+        except subprocess.TimeoutExpired:
+            return {
+                "success": False,
+                "error": f"Installation of {package_name} timed out after 300 seconds",
             }
 
     @staticmethod
@@ -644,11 +669,7 @@ class BSDUpdateDetector(
     def _install_with_pkgin(self, package_name: str) -> Dict[str, Any]:
         """Install package using pkgin package manager (NetBSD)."""
         try:
-            # Check if running as root
-            if os.geteuid() == 0:
-                cmd = ["pkgin", "-y", "install", package_name]
-            else:
-                cmd = ["sudo", "pkgin", "-y", "install", package_name]
+            cmd = elevate(["pkgin", "-y", "install", package_name], "NetBSD")
 
             result = subprocess.run(  # nosec B603, B607
                 cmd,
@@ -870,6 +891,8 @@ class BSDUpdateDetector(
             self._apply_openbsd_upgrade_updates(pkg_list, results)
         elif pkg_manager == "freebsd-upgrade":
             self._apply_freebsd_upgrade_updates(pkg_list, results)
+        elif pkg_manager == "freebsd-update":
+            self._apply_freebsd_base_updates(pkg_list, results)
         else:
             logger.warning(_("Unsupported package manager: %s"), pkg_manager)
             for package in pkg_list:

@@ -92,6 +92,10 @@ class FakeZfs:
             return ""
         raise AssertionError(argv)
 
+    def destroy(self, dataset, snapshot):
+        """Upload.Zfs.destroy without the root helper: the zfs argv."""
+        self.run(["zfs", "destroy", f"{dataset}@{snapshot}"])
+
     def stream(self, argv):
         self.commands.append((list(argv), True))
         target = argv[-1]

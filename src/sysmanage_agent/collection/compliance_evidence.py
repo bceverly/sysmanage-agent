@@ -41,12 +41,12 @@ import logging
 import os
 import platform
 import posixpath  # the paths here are Linux paths on every OS: see _pam_texts
-import shutil
 import stat
 import subprocess  # nosec B404  # fixed argv, no shell
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.collection import compliance_evidence_parsers as parse
 from src.sysmanage_agent.collection.hardware_health_privilege import is_root, refused
 from src.sysmanage_agent.collection.hardware_identity import _tool
@@ -206,10 +206,10 @@ def _privileged(argv: List[str]) -> Tuple[Optional[str], str]:
     """Run a root-only read, through ``sudo -n`` when not root."""
     if _root():
         rc, out = _run(argv)
-    elif not shutil.which("sudo"):
+    elif elevate(argv) == list(argv):  # no sudo, or no rule for it here
         return None, NOT_PRIVILEGED
     else:
-        rc, out = _run(["sudo", "-n", *argv])
+        rc, out = _run(elevate(argv))
         if rc != 0 and refused(out):
             return None, NOT_PRIVILEGED
     if rc == 0:
@@ -298,12 +298,41 @@ def _unit_state(systemctl: str, unit: str) -> Optional[str]:
     return state if state in _ENABLED or state in _NOT_ENABLED else None
 
 
+def parse_rc_update(text: str) -> Dict[str, bool]:
+    """``rc-update show -v``: "  sshd | default" (in a runlevel: enabled at
+    boot) or "  ufw |" (installed, in none)."""
+    states = {}
+    for line in (text or "").splitlines():
+        name, sep, levels = line.partition("|")
+        if sep and name.strip():
+            states[name.strip()] = bool(levels.strip())
+    return states
+
+
+def _openrc_services() -> Section:
+    """Alpine and other OpenRC hosts: every service rule read "not
+    collected" (ROADMAP 28.16 C18).  runit and the rest stay ABSENT."""
+    rc_update = _tool("rc-update")
+    if not posixpath.isabs(rc_update):
+        return None, ABSENT
+    code, out = _run([rc_update, "show", "-v"])
+    if code != 0:
+        return None, ABSENT
+    states = parse_rc_update(out)
+    found = {}
+    for name, units in SERVICE_UNITS.items():
+        unit = next((unit for unit in units if unit in states), None)
+        if unit is not None:
+            found[name] = {"enabled": states[unit], "unit": unit}
+    return found, RAN
+
+
 def services() -> Section:
     """``{"cron": {"enabled": True}, ...}`` for the services found; a
     service with no unit at all is left out ("service not found")."""
     systemctl = _tool("systemctl")
     if not posixpath.isabs(systemctl):
-        return None, ABSENT  # not systemd (OpenRC, runit): not collected yet
+        return _openrc_services()  # not systemd: OpenRC, else not collected
     found = {}
     for name, units in SERVICE_UNITS.items():
         for unit in units:

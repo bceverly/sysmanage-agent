@@ -15,11 +15,13 @@ import socket
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate, elevate_shell
 from src.database.base import get_database_manager
 from src.database.models import InstallationRequestTracking
 from src.i18n import _
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 from src.sysmanage_agent.operations import package_installation_helpers
+from src.sysmanage_agent.operations import package_uninstall
 from src.sysmanage_agent.operations.package_name_guard import package_name_problem
 
 # apt runs non-interactively.  These travel in the ENVIRONMENT, kept across
@@ -30,6 +32,16 @@ from src.sysmanage_agent.operations.package_name_guard import package_name_probl
 # 24.04 install, 2026-11-05).  A host with an older sudoers file just drops
 # the variables -- apt has no terminal and stays non-interactive anyway.
 _APT_ENV = {"DEBIAN_FRONTEND": "noninteractive", "DEBCONF_NONINTERACTIVE_SEEN": "true"}
+
+
+# distro family -> the command that refreshes its package catalog.  Arch has
+# none on purpose: ``pacman -Sy`` alone is a partial upgrade.
+_REFRESH_COMMANDS = {
+    "debian": "apt-get update",
+    "rhel": "dnf check-update",
+    "suse": "zypper refresh",
+    "alpine": "apk update",
+}
 
 
 def _apt_env() -> Dict[str, str]:
@@ -85,9 +97,13 @@ def _group_uninstall_packages(
     """Group packages by package manager for uninstallation."""
     package_groups: Dict[str, List[Dict[str, Any]]] = {}
     for package in valid_packages:
-        package_manager = package.get("package_manager", "auto")
+        package_manager = package.get("package_manager", "auto") or "auto"
         if package_manager == "auto":
-            package_manager = "apt"
+            # The host's own manager, as for installs: this said "apt" on
+            # every OS, so removals elsewhere could never work (GAP-A1).
+            package_manager = (
+                package_installation_helpers._host_package_manager()  # pylint: disable=protected-access
+            )
         if package_manager not in package_groups:
             package_groups[package_manager] = []
         package_groups[package_manager].append(package)
@@ -97,7 +113,7 @@ def _group_uninstall_packages(
 def _process_apt_uninstall_result(
     result: Dict[str, Any], pkg_list: List[Dict[str, Any]]
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[str]]:
-    """Process the result of an apt uninstall operation."""
+    """Process the result of one batch removal (apt or any other manager)."""
     success_packages = []
     failed_packages = []
     uninstall_log = []
@@ -117,32 +133,6 @@ def _process_apt_uninstall_result(
             uninstall_log.append(f"[FAIL] {package_name} failed: {error_msg}")
 
     return success_packages, failed_packages, uninstall_log
-
-
-def _process_non_apt_uninstall(
-    pkg_list: List[Dict[str, Any]], pkg_manager: str, logger: logging.Logger
-) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[str]]:
-    """Process uninstallation for non-apt package managers."""
-    failed_packages = []
-    uninstall_log = []
-
-    for package in pkg_list:
-        package_name = package.get("package_name")
-        uninstall_log.append(f"Uninstalling {package_name}...")
-        logger.info("Uninstalling package: %s", package_name)
-        # Non-apt managers not implemented yet  # NOSONAR
-        failed_packages.append(
-            {
-                "package_name": package_name,
-                "error": _("Uninstall not implemented for %s package manager")
-                % pkg_manager,
-            }
-        )
-        uninstall_log.append(
-            f"[FAIL] {package_name} failed: Uninstall not implemented for {pkg_manager}"
-        )
-
-    return [], failed_packages, uninstall_log
 
 
 def _update_uninstall_record(
@@ -341,10 +331,13 @@ class PackageOperations:
                 failed_packages.extend(apt_failed)
                 installation_log.extend(apt_log)
             else:
-                non_apt_success, non_apt_failed, non_apt_log = (
-                    package_installation_helpers.install_non_apt_packages(
-                        pkg_list, pkg_manager, self.logger
-                    )
+                # In a thread: each install can take minutes, and blocking
+                # the loop froze heartbeats (GAP-A31).
+                non_apt_success, non_apt_failed, non_apt_log = await asyncio.to_thread(
+                    package_installation_helpers.install_non_apt_packages,
+                    pkg_list,
+                    pkg_manager,
+                    self.logger,
                 )
                 success_packages.extend(non_apt_success)
                 failed_packages.extend(non_apt_failed)
@@ -467,11 +460,12 @@ class PackageOperations:
                 failed_packages.extend(apt_failed)
                 uninstall_log.extend(apt_log)
             else:
-                _non_apt_success, non_apt_failed, non_apt_log = (
-                    _process_non_apt_uninstall(pkg_list, pkg_manager, self.logger)
+                other_success, other_failed, other_log = (
+                    await self._uninstall_other_package_group(pkg_manager, pkg_list)
                 )
-                failed_packages.extend(non_apt_failed)
-                uninstall_log.extend(non_apt_log)
+                success_packages.extend(other_success)
+                failed_packages.extend(other_failed)
+                uninstall_log.extend(other_log)
 
         return success_packages, failed_packages, uninstall_log
 
@@ -481,6 +475,18 @@ class PackageOperations:
         """Uninstall a group of apt packages."""
         result = await self._uninstall_packages_with_apt(
             [pkg["package_name"] for pkg in pkg_list]
+        )
+        return _process_apt_uninstall_result(result, pkg_list)
+
+    async def _uninstall_other_package_group(
+        self, pkg_manager: str, pkg_list: List[Dict[str, Any]]
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[str]]:
+        """Remove a group with any manager but apt (operations/package_uninstall),
+        off the event loop: a package manager can take minutes."""
+        names = [pkg["package_name"] for pkg in pkg_list]
+        self.logger.info("Uninstalling with %s: %s", pkg_manager, ", ".join(names))
+        result = await asyncio.to_thread(
+            package_uninstall.uninstall, pkg_manager, names
         )
         return _process_apt_uninstall_result(result, pkg_list)
 
@@ -513,9 +519,7 @@ class PackageOperations:
             # Pass env vars as sudo arguments for maximum portability across
             # all sudo versions (Linux, macOS, BSDs)
             update_process = await asyncio.create_subprocess_exec(
-                "sudo",
-                "apt-get",
-                "update",
+                *elevate(["apt-get", "update"]),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 env=_apt_env(),
@@ -523,12 +527,7 @@ class PackageOperations:
             await update_process.communicate()
 
             # Install all packages in a single command
-            install_cmd = [
-                "sudo",
-                "apt-get",
-                "install",
-                "-y",
-            ] + package_names
+            install_cmd = elevate(["apt-get", "install", "-y"] + package_names)
             install_process = await asyncio.create_subprocess_exec(
                 *install_cmd,
                 stdout=asyncio.subprocess.PIPE,
@@ -571,12 +570,7 @@ class PackageOperations:
             # Uninstall all packages in a single command.  Never --autoremove:
             # it can take the last kernel known to boot (27.8); the package
             # cleanup removes what is left over, with the kernels protected.
-            uninstall_cmd = [
-                "sudo",
-                "apt-get",
-                "remove",
-                "-y",
-            ] + package_names
+            uninstall_cmd = elevate(["apt-get", "remove", "-y"] + package_names)
             uninstall_process = await asyncio.create_subprocess_exec(
                 *uninstall_cmd,
                 stdout=asyncio.subprocess.PIPE,
@@ -742,45 +736,26 @@ class PackageOperations:
         return versions
 
     async def _run_package_update(self) -> None:
-        """Run package manager update after repository changes."""
-        # Import at method level to avoid circular imports
-        import platform  # pylint: disable=import-outside-toplevel
+        """Refresh the package catalog after repository changes.
+
+        By os-release ID / ID_LIKE (collection/distro_family), so Amazon
+        Linux, Oracle Linux, SLES and Alpine are refreshed too; this asked
+        ``system_ops._detect_linux_distro``, which SystemOperations does not
+        have, so it never ran at all."""
+        # pylint: disable-next=import-outside-toplevel
+        import platform
+
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.collection import distro_family
 
         try:
-            system = platform.system()
-            if system == "Linux":
-                # Need to call back to system_operations for execute_shell_command
-                # This is handled through the agent instance
-                from src.sysmanage_agent.operations.system_operations import (  # pylint: disable=import-outside-toplevel
-                    SystemOperations,
+            if platform.system() != "Linux":
+                return
+            command = _REFRESH_COMMANDS.get(distro_family.family())
+            if command:
+                await self.agent_instance.system_ops.execute_shell_command(
+                    {"command": elevate_shell(command)}
                 )
-
-                if hasattr(self.agent_instance, "system_ops") and isinstance(
-                    self.agent_instance.system_ops, SystemOperations
-                ):
-                    distro_info = (
-                        await self.agent_instance.system_ops._detect_linux_distro()  # pylint: disable=protected-access
-                    )
-                    distro = distro_info.get("distro", "").lower()
-
-                    if "ubuntu" in distro or "debian" in distro:
-                        command = "sudo apt-get update"
-                    elif (
-                        "fedora" in distro
-                        or "rhel" in distro
-                        or "centos" in distro
-                        or "rocky" in distro
-                        or "alma" in distro
-                    ):
-                        command = "sudo dnf check-update"
-                    elif "opensuse" in distro or "suse" in distro:
-                        command = "sudo zypper refresh"
-                    else:
-                        return
-
-                    await self.agent_instance.system_ops.execute_shell_command(
-                        {"command": command}
-                    )
         except Exception as error:
             self.logger.error(_("Error running package update: %s"), error)
 

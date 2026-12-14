@@ -60,7 +60,11 @@ if [ -z "$DEB_ROOT" ] || [ ! -d "$DEB_ROOT" ]; then
     exit 1
 fi
 
-ARCHES="${APT_REPO_ARCHES:-amd64 arm64}"
+# Every processor any SysManage package is built for.  The docs prune job
+# runs this LAST with no APT_REPO_ARCHES, so a shorter default dropped the
+# server's riscv64 index minutes after each release published it (found
+# 2026-12-13); an index for a processor with no package is empty, and harmless.
+ARCHES="${APT_REPO_ARCHES:-amd64 arm64 riscv64 ppc64el s390x}"
 SUITE="${APT_REPO_SUITE:-stable}"
 
 # The Label is per-repository, and this script builds more than one: the agent

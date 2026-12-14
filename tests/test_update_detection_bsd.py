@@ -726,8 +726,9 @@ class TestInstallWithPkgin:
 
         assert result["success"] is True
 
-    def test_install_with_pkgin_non_root(self, detector):
+    def test_install_with_pkgin_non_root(self, detector, unprivileged_sudo):
         """Test installing with pkgin as non-root (using sudo)."""
+        # pylint: disable=unused-argument
         mock_result = Mock()
         mock_result.returncode = 0
         mock_result.stdout = "Package installed"

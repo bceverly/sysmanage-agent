@@ -21,7 +21,6 @@ from src.sysmanage_agent.backup import offsite
 from src.sysmanage_agent.backup import proxy_access as access
 from src.sysmanage_agent.backup import repository_choice
 from src.sysmanage_agent.backup import restate_contract as contract
-from src.sysmanage_agent.backup.mount_mixin import MOUNTS_FILE
 from src.sysmanage_agent.operations.backup_operations import (
     INFLIGHT_FILE,
     BackupOperations,
@@ -29,6 +28,7 @@ from src.sysmanage_agent.operations.backup_operations import (
 from tests.backup_ops_support import (  # noqa: F401
     FEATURES,
     PID,
+    PROXY_URL,
     RID,
     _host_policy,
     agent,
@@ -48,6 +48,7 @@ LOCAL = "/mnt/sysmanage-backup/nas-1"
 READING = {
     **FEATURES,
     "remote_repository": True,
+    "remote_capture": True,
     "job_commands": ["capture", "list", "status", "restore"],
     "job_keys": sorted(set(FEATURES["job_keys"]) | {
         "repository_token_file", "repository_ca_file", "repository_pin_sha256",
@@ -239,7 +240,6 @@ async def test_a_restore_reads_the_copy_through_its_proxy_with_its_ca(host):
     assert record["remote"] is True and record["offsite"] == O1
     assert "previous" not in record
     assert not host.fake.ran("mount") and not host.fake.ran("mkdir")
-    assert host._load(MOUNTS_FILE) == {}
 
 
 @pytest.mark.asyncio
@@ -286,23 +286,10 @@ async def test_a_snapshot_of_the_copy_is_browsed_through_its_proxy(host):
     assert not host.fake.ran("mount")
 
 
-@pytest.mark.asyncio
-async def test_a_job_on_the_copy_never_touches_a_local_mount(host):
-    await host.backup_configure(_policy([{"id": O1, "url": URL1}]))
-    host._save(MOUNTS_FILE, {LOCAL: {"runs": [RID]}})
-    await host._release_mount(RID, PID, {"remote": True, "offsite": O1})
-    assert not host.fake.ran("umount")
-    assert host._load(MOUNTS_FILE) == {LOCAL: {"runs": [RID]}}
-    await host._release_mount(RID, PID, {})  # a plain run's release still does
-    assert host.fake.ran("umount")
-
-
-@pytest.mark.asyncio
-async def test_the_record_rederives_the_copys_url():
+def test_the_choice_names_the_copys_url():
     policy = {"repository": LOCAL, "offsite": [{"id": O1, "url": URL1}]}
-    record = {"remote": True, "offsite": O1}
-    assert repository_choice.for_record(policy, record) == (URL1, None, False)
-    assert repository_choice.for_record(policy, {})[0] == LOCAL
+    assert repository_choice.choose(policy, {"offsite": O1}) == (URL1, False)
+    assert repository_choice.choose(policy, {})[0] == LOCAL
 
 
 @pytest.mark.asyncio
@@ -311,11 +298,11 @@ async def test_a_restore_without_offsite_is_unchanged(host):
     answer = await host.backup_restore(_restore())
     assert answer["success"] is True, answer
     job = host.rendered[-1]
-    assert job["repository"] == LOCAL
-    assert not {"repository_token_file", "repository_ca_file",
-                "repository_pin_sha256"} & set(job)  # fmt: skip
+    # Its own repository, through its own proxy: never a local path.
+    assert job["repository"] == PROXY_URL
+    assert job["repository_token_file"] == access.token_path(PID)
     record = host._load(INFLIGHT_FILE)[RID]
-    assert "remote" not in record and "offsite" not in record
+    assert record["remote"] is True and "offsite" not in record
 
 
 @pytest.mark.asyncio

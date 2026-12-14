@@ -11,6 +11,7 @@ anyone but root, and the packaged agent asked without sudo.
 
 from unittest.mock import MagicMock, patch
 
+from src.sysmanage_agent.core import agent_privileges as ap
 from src.sysmanage_agent.operations import firewall_collector as fc
 
 VERBOSE = """Status: active
@@ -27,17 +28,15 @@ To                         Action      From
 """
 
 
-def test_an_unprivileged_agent_asks_through_sudo():
-    with patch.object(fc.os, "geteuid", return_value=998, create=True), patch.object(
-        fc.shutil, "which", return_value="/usr/sbin/ufw"
-    ):
-        assert fc._ufw_status_argv() == [  # pylint: disable=protected-access
-            "sudo", "-n", "/usr/sbin/ufw", "status", "verbose",
-        ]  # fmt: skip
+def test_an_unprivileged_agent_asks_through_sudo(unprivileged_sudo):
+    # pylint: disable=unused-argument
+    assert fc._ufw_status_argv() == [  # pylint: disable=protected-access
+        "sudo", "-n", "ufw", "status", "verbose",
+    ]  # fmt: skip
 
 
 def test_root_asks_directly():
-    with patch.object(fc.os, "geteuid", return_value=0, create=True):
+    with patch.object(ap, "is_root", return_value=True):
         assert fc._ufw_status_argv() == [
             "ufw",
             "status",

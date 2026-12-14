@@ -68,7 +68,7 @@ def _policy(cert, enabled=True):
 def _sign(csr_pem):
     """What the server does: a certificate for the request's key."""
     csr = x509.load_pem_x509_csr(csr_pem.encode())
-    ca_key = ec.generate_private_key(ec.SECP256R1())
+    ca_key = ec.generate_private_key(ec.SECP384R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SysManage CA")])
     from datetime import datetime, timedelta, timezone  # noqa: PLC0415
 
@@ -178,7 +178,7 @@ async def test_a_new_run_as_account_restarts_a_running_proxy(storage):
 async def test_a_certificate_for_a_key_this_host_lacks_asks_again(storage):
     # The server holds a certificate, but not for any key here: a request for
     # the key this host does hold (the server then issues it again).
-    other = ec.generate_private_key(ec.SECP256R1())
+    other = ec.generate_private_key(ec.SECP384R1())
     csr = (
         x509.CertificateSigningRequestBuilder()
         .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, NAME)]))
@@ -204,16 +204,18 @@ async def test_not_installed_says_so(storage, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_back_on_nfs_only_the_service_this_agent_turned_on_is_stopped(storage):
-    await storage._apply_proxy_service(_policy(None, enabled=False))
-    assert not storage.fake.ran("systemctl", "stop", service.UNIT)  # never ours
-    await storage._apply_proxy_service(
-        _policy({"name": NAME, "pem": None, "renew": True})
-    )
-    await storage._apply_proxy_service(_policy(None, enabled=False))
-    assert storage.fake.ran("systemctl", "disable", service.UNIT)
-    assert storage.fake.ran("systemctl", "stop", service.UNIT)
-    assert storage.fake.ran("rm", "-f", "--", service.DROP_IN)
+async def test_a_proxy_turned_off_is_refused_and_the_service_left_running(storage):
+    # "Off" meant back on NFS, which is gone (28.10): the policy is refused
+    # and the proxy the hosts reach their repositories through keeps running.
+    params = {"policy_id": "6b000000-0000-4000-8000-0000000000a1", "role": "storage",
+              "target": {**STORAGE_TARGET,
+                         "proxy": {**_storage_proxy(), "enabled": False}},
+              "jobs": {"check": {"read_all": False}}}  # fmt: skip
+    answer = await storage.backup_configure(params)
+    assert answer["success"] is False and answer["reason"] == "invalid_policy"
+    assert not storage.fake.ran("systemctl", "stop", service.UNIT)
+    assert not storage.fake.ran("systemctl", "disable", service.UNIT)
+    assert not hasattr(storage, "_stop_proxy_service")
 
 
 @pytest.mark.asyncio
@@ -237,7 +239,7 @@ async def test_on_freebsd_the_rc_script_is_set_with_sysrc(storage, monkeypatch):
 
 
 def test_equip_adds_the_proxy_package_only_for_a_proxy_storage_host():
-    assert equip.ubuntu_steps()[-1][-1] == equip.NFS_CLIENT_PACKAGE
+    assert equip.ubuntu_steps()[-1][-1] == "restate"  # no NFS client (28.10)
     assert equip.ubuntu_steps(proxy=True)[-1][-1] == "restate-proxy"
     assert equip.fedora_steps(proxy=True)[-1][-1] == "restate-proxy"
     listed = {"restate-3.2.0.3-freebsd-15.0-amd64.pkg": "a",
@@ -309,7 +311,7 @@ async def test_every_audit_path_carries_the_proxy_findings(storage, monkeypatch)
     after each capture cleared "not installed" (drill-storage, 2026-11-13)."""
     monkeypatch.setattr(proxy_mixin, "proxy_binary", lambda: None)
     monkeypatch.setattr(
-        storage, "_audit", lambda policy: [{"code": "nfs_v4", "level": "ok"}]
+        storage, "_audit", lambda policy: [{"code": "service_account", "level": "ok"}]
     )
     policy = _policy({"name": NAME, "pem": None, "renew": True})
     missing = {
@@ -319,7 +321,7 @@ async def test_every_audit_path_carries_the_proxy_findings(storage, monkeypatch)
     }
 
     assert await storage._storage_findings(policy) == [
-        {"code": "nfs_v4", "level": "ok"},
+        {"code": "service_account", "level": "ok"},
         missing,
     ]
 
@@ -382,3 +384,21 @@ def test_a_freebsd_start_never_captures_the_daemons_output():
 
     source = inspect.getsource(BackupOperations._run_daemon_start)
     assert "DEVNULL" in source and "PIPE" not in source
+
+
+@pytest.mark.asyncio
+async def test_alpine_starts_the_proxy_through_openrc(storage, monkeypatch):
+    # 28.16 D12: no systemd and restate's OpenRC script present.
+    monkeypatch.setattr(storage, "_proxy_systemd", lambda: False)
+    monkeypatch.setattr(storage, "_proxy_openrc", lambda: True)
+    started = []
+
+    async def daemon_start(argv):
+        started.append(list(argv))
+        return 0, "", ""
+
+    monkeypatch.setattr(storage, "_run_daemon_start", daemon_start)
+    await storage._start_proxy_service(restart=True)
+    assert storage.fake.ran("rc-update", "add", proxy_mixin.OPENRC_SERVICE)
+    assert started and started[0][-2:] == [proxy_mixin.OPENRC_SERVICE, "restart"]
+    assert "rc-service" in started[0][-3]

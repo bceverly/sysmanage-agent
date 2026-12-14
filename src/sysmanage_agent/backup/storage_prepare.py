@@ -5,46 +5,40 @@
 """Prepare a host's repository on the storage host (24.1/24.5).
 
 The storage audit (``storage_audit``) says what is wrong; this is the
-administrator-started action that fixes the per-host part of it, so nobody
-builds exports by hand.  It only acts on the CONFIGURED storage policy --
-the repository, the backed-up host's address and the service account were
-validated when the policy was installed; the server sends nothing else.
+administrator-started action that fixes the per-host part of it.  It only
+acts on the CONFIGURED storage policy -- the repository and the service
+account were validated when the policy was installed; the server sends
+nothing else.
 
 What it does, by the storage path's filesystem:
 
 * **ZFS** (FreeBSD or Linux): the repository becomes its own dataset, a child
-  of the dataset mounted at the storage path, with ``sharenfs`` exporting it
-  to the backed-up host's address only and mapping every client to the
-  service account.  Run again, it re-exports (the host's address changed).
-* **btrfs** (Linux): its own subvolume, exported through
-  ``/etc/exports.d/sysmanage-<policy>.exports`` and ``exportfs -ra``.
-* **any other Linux filesystem**: a directory with its own export (the audit
-  keeps warning that it shares a filesystem).
-* **FreeBSD without ZFS**: refused -- FreeBSD exports whole filesystems, so a
-  repository without its own dataset cannot have its own export.
+  of the dataset mounted at the storage path.
+* **btrfs** (Linux): its own subvolume.
+* **any other Linux filesystem**: a directory (the audit keeps warning that
+  it shares a filesystem).
+* **FreeBSD without ZFS**: refused -- each host's repository needs its own
+  ZFS dataset there.
+
+Then the repository itself -- ``restate init``, since through restate-proxy
+restate cannot make one from the host -- its files given to the service
+account, so the proxy (running as that account) can write to it.  The init
+comes before the ownership and append-only rule: it leaves the directory
+0700 and root's.  A repository already there is left as it is.
 
 Then the repository directory is made ``root:<account>`` and append-only for
-the hosts: the host can add files but not remove or rename what it does not
+the hosts: the proxy can add files but not remove or rename what it does not
 own (restate ``protect`` later takes finished packs and snapshots from it).
-On Linux that is mode 0770 plus the append-only flag (``chattr +a``), never
-the sticky bit: a Linux NFS client with ``fs.protected_regular=2`` (the
-Ubuntu and systemd default) refuses to open a file it just made in a sticky,
-group-writable directory, because the squashed owner is neither the caller
-nor the directory's owner.  On FreeBSD it is 0770 plus an NFSv4 ACL.
+On Linux that is mode 0770 plus the append-only flag (``chattr +a``); on
+FreeBSD it is 0770 plus an NFSv4 ACL.
 
-For a host that backs up through restate-proxy (25.5) there is no export
-and no client address: the dataset, subvolume or directory and its
-append-only rule as above, and the repository itself -- ``restate init``,
-since through a proxy restate cannot make one -- its files given to the
-service account, as a host's own first capture over NFS leaves them, so the
-proxy (running as that account) can write to it.  The init comes before the
-ownership and append-only rule: it leaves the directory 0700 and root's.  A
-repository already there is left as it is.
+The storage host's own backup (``self``, 24.13) is prepared the same way,
+without the init: its own first capture, written locally, makes it.
 
-It never moves data: a repository that already holds backups on the parent
-filesystem is refused with the steps to move it.  The baseline (NFS server,
-NFSv4, lock sharing, the ``V4:`` line, the account itself) is the operator's,
-documented and audited -- never edited here.
+No host mounts its repository any more (28.10): nothing is exported, and a
+storage policy saved while its target was on NFS is refused with the plain
+reason.  It never moves data: a repository that already holds backups on
+the parent filesystem is refused with the steps to move it.
 """
 
 import os
@@ -62,18 +56,16 @@ except ImportError:  # pragma: no cover - Windows
 from src.i18n import _
 
 from src.sysmanage_agent.backup import host_mount
-from src.sysmanage_agent.backup.job_validation import mount_types
+from src.sysmanage_agent.backup.job_validation import nfs_removed_message
 
 ACTION = "prepare"
 ZFS = "zfs"
 BTRFS = "btrfs"
 PLAIN = "directory"
-EXPORTS_D = "/etc/exports.d"
 # The policy role of the storage host's own backup (24.13).
 SELF_ROLE = "self"
-# Never the sticky bit: Linux NFS clients refuse files made in a sticky,
-# group-writable directory (fs.protected_regular=2), after the server has
-# made them, so a capture could never write a pack.
+# Group-writable for the service account, never the sticky bit (the
+# append-only rule below does its work).
 DIR_MODE = "0770"
 # Linux: the repository's own entries (packs/, snapshots/, the marker) can
 # be added to but never removed or renamed; restate protect makes finished
@@ -93,15 +85,9 @@ INIT_ENTRIES = ("restate-repository", "lock", "readers", "packs", "snapshots")
 # restate init's answer (exit 2) for a repository that is already there.
 ALREADY_A_REPOSITORY = "it is a repository already"
 
-# ZFS's create and mount run in the host's mount namespace (host_mount).
+# ZFS's create runs in the host's mount namespace (host_mount).
 HOST_NAMESPACE = host_mount.HOST_NAMESPACE
 in_host_namespace = host_mount.in_host_namespace
-
-
-def zfs_mounted(repository: str, mountinfo_text: Optional[str]) -> bool:
-    """Is the repository a ZFS mount in the host's mount table?"""
-    mounts = mount_types(mountinfo_text or "")
-    return mounts.get(posixpath.normpath(repository)) == "zfs"
 
 
 class PrepareRefused(Exception):
@@ -110,11 +96,6 @@ class PrepareRefused(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
-
-
-def exports_file(policy_id: str) -> str:
-    """The Linux export file this policy owns."""
-    return posixpath.join(EXPORTS_D, f"sysmanage-{policy_id}.exports")
 
 
 def zfs_datasets(listing: str) -> Dict[str, str]:
@@ -139,19 +120,6 @@ def _ids(account: str) -> Tuple[int, int]:
             )
             % {"account": account},
         ) from error
-
-
-def sharenfs(address: str, account: str) -> str:
-    """FreeBSD ``sharenfs``: this host only, every client mapped."""
-    return f"-mapall={account}:{account} {address}"
-
-
-def export_line(repository: str, address: str, uid: int, gid: int) -> str:
-    """One Linux ``exports(5)`` line: this host only, all mapped."""
-    return (
-        f"{repository} {address}(rw,sync,no_subtree_check,all_squash,"
-        f"anonuid={uid},anongid={gid})\n"
-    )
 
 
 def peek_argv(repository: str) -> List[str]:
@@ -229,37 +197,22 @@ def _filesystem_steps(  # pylint: disable=too-many-arguments,too-many-positional
     is_subvolume: Callable[[str], bool],
 ) -> Dict[str, Any]:
     """The repository's own filesystem: a ZFS dataset, a btrfs subvolume,
-    or a plain directory (never on FreeBSD, which exports whole ones)."""
+    or a plain directory (never on FreeBSD: its append-only rule is an
+    NFSv4 ACL, which ZFS has and UFS does not by default)."""
     if fstype == "zfs" or repository in datasets:
         return _zfs_steps(repository, mount_point, datasets, listdir)
     if system == "FreeBSD":
         raise PrepareRefused(
             "zfs_required",
             _(
-                "FreeBSD exports whole filesystems, so each host's repository "
-                "needs its own ZFS dataset. Put the storage path on ZFS, then "
+                "On FreeBSD the repository is protected with an append-only "
+                "ACL, which needs ZFS. Put the storage path on ZFS, then "
                 "prepare again."
             ),
         )
     if fstype == "btrfs":
         return _btrfs_steps(repository, listdir, is_subvolume)
     return _plain_steps(repository, listdir)
-
-
-def _linux_export(
-    steps: Dict[str, Any], policy: Dict[str, Any], address: str, ids: Tuple[int, int]
-) -> None:
-    """Linux: one /etc/exports.d file per policy, whatever the filesystem
-    (rewritten when the host's address changes), then exportfs -ra."""
-    repository = posixpath.normpath(policy["repository"])
-    dataset = steps.pop("dataset", None)
-    if dataset:  # checked mounted host-wide before it is exported
-        steps["zfs_dataset"], steps["repository"] = dataset, repository
-    steps["export_file"] = (
-        exports_file(policy["policy_id"]),
-        export_line(repository, address, ids[0], ids[1]),
-    )
-    steps["reload"] = True
 
 
 def plan(  # pylint: disable=too-many-arguments
@@ -271,32 +224,20 @@ def plan(  # pylint: disable=too-many-arguments
     is_subvolume: Callable[[str], bool],
     listdir: Callable = os.listdir,
 ) -> Dict[str, Any]:
-    """What to run: ``{"kind", "commands": [argv...], "export_file": (path,
-    text) | None, "reload": bool, "protect": [argv...]}`` -- the filesystem
-    and its export, then the ownership and append-only rule (after the new
-    mount exists).  Raises ``PrepareRefused``."""
+    """What to run: ``{"kind", "commands": [argv...], "init": {...} | None,
+    "protect": [argv...]}`` -- the filesystem, the repository itself, then
+    the ownership and append-only rule.  Raises ``PrepareRefused``."""
     repository = posixpath.normpath(policy["repository"])
     mount_point = posixpath.normpath(
         policy.get("mount_point") or posixpath.dirname(repository)
     )
-    address = policy.get("client_address")
     # The storage host's own backup (24.13): its repository on its own pool,
-    # written locally -- a dataset / subvolume / directory and the append-only
-    # rule, but no export and so no client address.  A host that backs up
-    # through restate-proxy (25.5) mounts nothing either.
+    # written locally, so its own first capture makes it -- no init.
     local = policy.get("role") == SELF_ROLE
-    proxied = not local and not _needs_export(policy)
-    if not address and not local and not proxied:
-        raise PrepareRefused(
-            "no_address",
-            _(
-                "The server does not know the backed-up host's IP address yet, "
-                "so its export cannot be limited to it. Wait for that host to "
-                "report its network details, then prepare again."
-            ),
-        )
+    if not local and _on_nfs(policy):
+        raise PrepareRefused("nfs_removed", nfs_removed_message())
     account = policy.get("service_account") or "restate"
-    uid, gid = _ids(account)  # also proves the account exists
+    _ids(account)  # proves the account exists
     protect = _protect_steps(system, account, repository)
     if system not in ("FreeBSD", "Linux"):
         raise PrepareRefused(
@@ -306,31 +247,28 @@ def plan(  # pylint: disable=too-many-arguments
     steps = _filesystem_steps(
         system, fstype, repository, mount_point, datasets, listdir, is_subvolume
     )
-    if local or proxied:
-        _no_export(steps)
-    elif system == "FreeBSD":
-        _freebsd_export(steps, address, account)
-    else:
-        _linux_export(steps, policy, address, (uid, gid))
+    steps.pop("dataset", None)
     steps.pop("exists")
     steps["protect"] = protect
     steps["init"] = (
-        {"repository": repository, "owner": f"{account}:{account}",
-         "encrypt_to": policy.get("encrypt_to")}
-        if proxied
-        else None
+        None
+        if local
+        else {"repository": repository, "owner": f"{account}:{account}",
+              "encrypt_to": policy.get("encrypt_to")}
     )  # fmt: skip
     return steps
 
 
-def _needs_export(policy: Dict[str, Any]) -> bool:
+def _on_nfs(policy: Dict[str, Any]) -> bool:
+    """A storage policy saved while its target was on NFS (28.10): not on
+    restate-proxy, or its host still mounting the repository."""
     proxy = policy.get("proxy") or {}
-    return not proxy.get("enabled") or proxy.get("export", True) is not False
+    return not proxy.get("enabled") or proxy.get("export") is True
 
 
 def init_argv(restate: str, repository: str, encrypt_to: Optional[str]) -> List[str]:
     """``restate init [--encrypt-to KEY] REPOSITORY``: encrypted when the
-    policy is, as a host's own first capture would make it over NFS."""
+    policy is."""
     key = ["--encrypt-to", encrypt_to] if encrypt_to else []
     return [restate, "init", *key, repository]
 
@@ -343,8 +281,8 @@ def init_owner_argv(repository: str, owner: str) -> List[str]:
 
 
 def _protect_steps(system: str, account: str, repository: str) -> List[List[str]]:
-    """Ownership and mode 0770, then the append-only rule: FreeBSD the NFSv4
-    ACL, Linux the append-only flag."""
+    """Ownership and mode 0770, then the append-only rule: FreeBSD an NFSv4
+    ACL (ZFS's ACL type), Linux the append-only flag."""
     if system == "FreeBSD":
         # chmod first: with aclmode=discard it resets the ACL, so a re-run
         # never stacks duplicate entries.
@@ -360,30 +298,10 @@ def _protect_steps(system: str, account: str, repository: str) -> List[List[str]
     ]
 
 
-def _no_export(steps: Dict[str, Any]) -> None:
-    """A self-backup repository: created like any other, exported to no one."""
-    dataset = steps.pop("dataset", None)
-    if dataset and not steps["exists"]:
-        steps["commands"] = [[ZFS, "create", dataset]]
-    steps["export_file"], steps["reload"] = None, False
-
-
-def _freebsd_export(steps: Dict[str, Any], address: str, account: str) -> None:
-    """FreeBSD: the export is the dataset's sharenfs (ZFS writes it to
-    /etc/zfs/exports and has mountd reread it)."""
-    dataset = steps.pop("dataset")
-    value = f"sharenfs={sharenfs(address, account)}"
-    if steps["exists"]:
-        steps["commands"].append([ZFS, "set", value, dataset])
-    else:
-        steps["commands"] = [[ZFS, "create", "-o", value, dataset]]
-    steps["export_file"], steps["reload"] = None, False
-
-
 def _zfs_steps(
     repository: str, mount_point: str, datasets: Dict[str, str], listdir: Callable
 ) -> Dict[str, Any]:
-    if repository in datasets:  # already its own dataset: only re-export
+    if repository in datasets:  # already its own dataset: only re-protect
         return {"kind": ZFS, "commands": [], "dataset": datasets[repository],
                 "exists": True}  # fmt: skip
     parent = datasets.get(mount_point)
@@ -434,9 +352,9 @@ def _btrfs_steps(
 
 def _exists(path: str, listdir: Callable) -> bool:
     """A plain repository needs only to exist: one the agent cannot read is
-    there (it made it ``root:<account>`` 0770), and re-preparing it -- the host
-    moved to a new address -- only rewrites its export.  The server-loss
-    drill (2026-11-06) was refused here once the server came back elsewhere."""
+    there (it made it ``root:<account>`` 0770), and re-preparing it only
+    re-protects it.  The server-loss drill (2026-11-06) was refused here once
+    the server came back elsewhere."""
     try:
         listdir(path)
     except FileNotFoundError:

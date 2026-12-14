@@ -1,7 +1,7 @@
 # SysManage Agent - Privacy Policy
 
 **Effective Date**: October 20, 2025
-**Last Updated**: October 20, 2025
+**Last Updated**: December 14, 2026
 
 ## Overview
 
@@ -50,7 +50,9 @@ The Agent does **NOT** collect:
 - ❌ Financial information
 - ❌ Personal identifiable information (PII) beyond system/user names
 - ❌ Biometric data
-- ❌ Location data (beyond network information)
+- ❌ Location data.  The Agent does not look up its own public IP address or
+  its location, and asks no third-party service for either (see "Public IP
+  Address" below)
 
 ## Data Transmission
 
@@ -64,6 +66,47 @@ All collected data is transmitted **exclusively** to:
    - Communication uses HTTPS (encrypted in transit)
    - Certificate-based authentication
 
+### Public IP Address
+
+The Agent never asks a third-party service (such as a "what is my IP"
+echo site) for its public IP address, and does not report one.  Your
+SysManage Server records the address it sees each Agent connection come
+from (behind a reverse proxy, the client address the trusted proxy passes
+on) and shows it as the host's public IP when it is a public, routable
+address.  Turning that address into a map location is a server setting
+that is off for third-party lookups by default; see the server's
+documentation.
+
+### Release Checks (Self-Upgrading Hosts Only)
+
+On hosts where the Agent upgrades itself from the SysManage agent
+repository instead of an operating system package manager (Windows, macOS,
+OpenBSD, NetBSD, Alpine Linux, Arch Linux, and FreeBSD when the Agent was
+not installed from a pkg repository), the Agent's update scan asks whether
+a newer Agent is out:
+
+- **What is requested**: one small file, `<channel>/latest.txt`, from
+  `https://repo.sysmanage.org/agent` (on Arch Linux, the AUR package API
+  at `aur.archlinux.org`).  The channel names only the operating system
+  family, release and processor type.  No host data is sent; like any web
+  request, it reveals the host's public IP address to that server.
+- **How often**: at most once every 6 hours (the answer is cached), as
+  part of the update scan, which runs every `client.update_check_interval`
+  seconds (default 3600) and when the server asks for one.
+- **Can it be turned off?**: there is no switch that turns it off.  You
+  can point it at your own copy of the repository with
+  `agent_upgrade.repository_url` in the Agent's configuration file (the
+  same mirror "Update Agent" then installs from), which keeps the request
+  inside your network.
+- **restate**: on hosts where restate (the backup tool) was installed from
+  its GitHub release, the same scan checks
+  `https://github.com/bceverly/restate/releases/latest`, also at most
+  every 6 hours.  Hosts without restate never ask.
+
+Operating system package managers (apt, dnf, pkg, winget, and so on)
+contact their own configured repositories when the Agent checks for or
+installs updates, exactly as they do when run by hand.
+
 ### No Third-Party Data Sharing
 
 **Important**: The SysManage Agent does NOT send any data to:
@@ -74,7 +117,9 @@ All collected data is transmitted **exclusively** to:
 - ❌ The SysManage project developers
 - ❌ Any other external parties
 
-**All data remains within your infrastructure.**
+**All collected data remains within your infrastructure.**  The only
+requests the Agent makes outside it on its own are the release checks
+described above, which carry no host data.
 
 ## How Data is Used
 
@@ -92,7 +137,11 @@ Data collected by the Agent is used exclusively for:
 ### Data Retention
 
 - **Local Storage**: Agent maintains a local SQLite database for operational data
-- **Local Retention**: Configurable (default: 30 days)
+- **Message Queue**: a message is removed from the local queue as soon as
+  the server acknowledges it.  Messages that failed, and the records of
+  finished script runs and install requests, are kept for 7 days for
+  diagnosis and then deleted (checked at every connection and hourly while
+  connected).  The 7-day window is fixed, not a setting.
 - **Server Storage**: Determined by your SysManage Server configuration
 - **No External Retention**: No data is retained by external parties
 
@@ -110,13 +159,17 @@ Data collected by the Agent is used exclusively for:
 - **Local Database**: Protected by OS file system permissions
 - **Configuration**: Stored in protected system directories
 
-### No Automatic Updates or Phone-Home
+### No Phone-Home
 
 The Agent does NOT:
-- ❌ Automatically phone home to check for updates
 - ❌ Send usage statistics to developers
 - ❌ Report crashes or errors externally
-- ❌ Download content from external servers (except during initial installation)
+- ❌ Install an Agent upgrade on its own: an upgrade is installed only when
+  an administrator runs "Update Agent" (or applies the Agent's update) from
+  the server
+
+The release check described under "Release Checks" is the one request the
+Agent makes to the SysManage project's servers on its own.
 
 ## Your Rights and Control
 
@@ -130,9 +183,13 @@ You have complete control over all collected data:
 ### Configuration Control
 
 You can:
-- Configure what data is collected
-- Disable specific monitoring features
-- Set data retention periods
+- Turn off automatic package inventory collection
+  (`client.package_collection_enabled`) and set how often it and the
+  update scan run (`client.package_collection_interval`,
+  `client.update_check_interval`)
+- Turn script execution on or off (`script_execution.enabled`, off by
+  default)
+- Choose the server address and the agent repository mirror
 - Remove the Agent at any time
 
 ### Uninstallation
@@ -191,7 +248,7 @@ The Agent follows security best practices:
 
 ### Source Code Availability
 
-The SysManage Agent is **open source** (MIT License):
+The SysManage Agent is **open source** (GNU AGPL-3.0):
 - Full source code: https://github.com/bceverly/sysmanage-agent
 - You can audit exactly what data is collected
 - You can verify no hidden data collection
@@ -227,7 +284,7 @@ We may update this privacy policy as the software evolves. Changes will be:
 1. **What is collected**: System monitoring data (see "System Information" section)
 2. **Where it's sent**: Only to YOUR self-hosted SysManage Server (not to any third party)
 3. **Purpose**: System monitoring and management
-4. **User control**: Full control over server address, data collection, and retention
+4. **User control**: Full control over the server address and the agent repository mirror; the release check described above carries no host data
 
 **Important**: This is fundamentally different from typical "phone home" scenarios because:
 - YOU control the destination server

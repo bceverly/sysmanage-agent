@@ -19,9 +19,8 @@ default), so on a storage host whose target is on the proxy the agent:
 * enables and starts it once it has a certificate, and restarts it when the
   certificate changes (a proxy reads its certificate only at start).
 
-Back on NFS, the service the agent turned on is stopped and disabled again;
-the package stays.  Only these fixed paths and names: the server sends the
-proxy's address and the certificate, never a path or a command.
+Only these fixed paths and names: the server sends the proxy's address and
+the certificate, never a path or a command.
 """
 
 import ipaddress
@@ -97,7 +96,7 @@ def freebsd_settings(account: str) -> List[str]:
 
 
 def new_key() -> ec.EllipticCurvePrivateKey:
-    return ec.generate_private_key(ec.SECP256R1())
+    return ec.generate_private_key(ec.SECP384R1())
 
 
 def key_pem(key) -> str:

@@ -35,5 +35,6 @@ def test_imports_without_unix_only_modules(module):
 def test_the_modules_still_have_grp_and_pwd_where_they_exist():
     if sys.platform == "win32":
         pytest.skip("Unix only")
+    # nosemgrep: non-literal-import -- imports a fixed module name from this test's own MODULES tuple
     audit = importlib.import_module(MODULES[0])
     assert audit.grp is not None and audit.pwd is not None

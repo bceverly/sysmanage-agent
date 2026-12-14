@@ -20,20 +20,10 @@ from src.sysmanage_agent.operations.bsd_macos_repository_operations import (
     brew_command,
 )
 
-# Path to patch aiofiles.open in the module under test
-_BSD_MACOS_AIOFILES_OPEN = (
-    "src.sysmanage_agent.operations.bsd_macos_repository_operations.aiofiles.open"
+_WRITE_ROOT_FILE = "src.sysmanage_agent.operations.bsd_repository_changes.repository_files.write_root_file"
+_READ_TEXT = (
+    "src.sysmanage_agent.operations.bsd_repository_changes.repository_files.read_text"
 )
-
-
-def _mock_aiofiles_open():
-    """Create a mock for aiofiles.open that supports async context manager."""
-    mock_file = AsyncMock()
-    mock_file.write = AsyncMock()
-    mock_ctx = AsyncMock()
-    mock_ctx.__aenter__ = AsyncMock(return_value=mock_file)
-    mock_ctx.__aexit__ = AsyncMock(return_value=False)
-    return mock_ctx
 
 
 @pytest.fixture
@@ -288,19 +278,21 @@ class TestFreeBSDOperations:
 
     @pytest.mark.asyncio
     async def test_add_freebsd_repository(self, bsd_macos_ops, mock_agent):
-        """Test adding FreeBSD repository."""
+        """The .conf goes in as root (write_root_file), then pkg update."""
         mock_agent.system_ops.execute_shell_command.return_value = {
             "success": True,
             "result": {"stdout": "Updated", "stderr": ""},
         }
-        with patch("os.makedirs"), patch(
-            _BSD_MACOS_AIOFILES_OPEN, return_value=_mock_aiofiles_open()
-        ):
+        with patch(_WRITE_ROOT_FILE, return_value=None) as write:
             result = await bsd_macos_ops.add_freebsd_repository(
                 "myrepo", "http://pkg.freebsd.org/"
             )
-            assert result["success"] is True
-            assert "successfully" in result["result"]
+        assert result["success"] is True
+        assert "successfully" in result["result"]
+        path, content, system = write.call_args[0]
+        assert path == "/usr/local/etc/pkg/repos/myrepo.conf"
+        assert 'url: "http://pkg.freebsd.org/"' in content
+        assert system == "FreeBSD"
 
     @pytest.mark.asyncio
     async def test_add_freebsd_repository_no_url(self, bsd_macos_ops):
@@ -311,107 +303,73 @@ class TestFreeBSDOperations:
 
     @pytest.mark.asyncio
     async def test_add_freebsd_repository_error(self, bsd_macos_ops):
-        """Test error handling when adding FreeBSD repository."""
-        with patch("os.makedirs", side_effect=Exception("Test error")):
+        """The install step's error is the answer."""
+        with patch(_WRITE_ROOT_FILE, return_value="Permission denied"):
             result = await bsd_macos_ops.add_freebsd_repository(
                 "myrepo", "http://pkg.freebsd.org/"
             )
-            assert result["success"] is False
-            assert "Test error" in result["error"]
+        assert result["success"] is False
+        assert "Permission denied" in result["error"]
+
+    @pytest.mark.asyncio
+    async def test_add_freebsd_repository_rejects_odd_names(self, bsd_macos_ops):
+        result = await bsd_macos_ops.add_freebsd_repository(
+            "../etc/evil", "http://pkg.freebsd.org/"
+        )
+        assert result["success"] is False
 
 
 class TestNetBSDOperations:
-    """Test NetBSD pkgsrc repository operations."""
+    """NetBSD: pkgin's repositories.conf (GAP-A15)."""
 
     @pytest.mark.asyncio
-    async def test_list_netbsd_repositories_wip(self, bsd_macos_ops):
-        """Test listing NetBSD repositories with pkgsrc-wip."""
-        with (
-            patch("os.path.exists", side_effect=lambda p: p == "/usr/pkgsrc/wip"),
-            patch("os.listdir", return_value=[]),
-        ):
-            repos = await bsd_macos_ops.list_netbsd_repositories()
-            assert len(repos) == 1
-            assert repos[0]["name"] == "pkgsrc-wip"
-            assert repos[0]["type"] == "pkgsrc-wip"
-
-    @pytest.mark.asyncio
-    async def test_list_netbsd_repositories_custom(self, bsd_macos_ops):
-        """Test listing NetBSD custom repositories."""
-        with (
-            patch("os.path.exists", return_value=True),
-            patch("os.listdir", return_value=["wip", "custom"]),
-            patch("os.path.isdir", side_effect=lambda p: "custom" in p),
-        ):
-            repos = await bsd_macos_ops.list_netbsd_repositories()
-            assert len(repos) >= 1
-            assert repos[0]["name"] == "pkgsrc-wip"
-
-    @pytest.mark.asyncio
-    async def test_list_netbsd_repositories_no_dir(self, bsd_macos_ops):
-        """Test listing NetBSD repositories when directory doesn't exist."""
-        with patch("os.path.exists", return_value=False):
-            repos = await bsd_macos_ops.list_netbsd_repositories()
-            assert len(repos) == 0
+    async def test_list_netbsd_repositories_no_file(self, bsd_macos_ops):
+        with patch(_READ_TEXT, return_value=""):
+            assert await bsd_macos_ops.list_netbsd_repositories() == []
 
     @pytest.mark.asyncio
     async def test_list_netbsd_repositories_error(self, bsd_macos_ops):
-        """Test error handling when listing NetBSD repositories."""
-        with patch("os.path.exists", side_effect=Exception("Test error")):
-            repos = await bsd_macos_ops.list_netbsd_repositories()
-            assert len(repos) == 0
+        with patch(_READ_TEXT, side_effect=OSError("Test error")):
+            assert await bsd_macos_ops.list_netbsd_repositories() == []
 
     @pytest.mark.asyncio
-    async def test_add_netbsd_repository(self, bsd_macos_ops, mock_agent):
-        """Test adding NetBSD repository."""
-        mock_agent.system_ops.execute_shell_command.return_value = {
-            "success": True,
-            "result": {"stdout": "Cloned", "stderr": ""},
-        }
-        with patch("os.path.exists", return_value=False):
+    async def test_add_netbsd_repository(self, bsd_macos_ops):
+        with (
+            patch(_READ_TEXT, return_value="https://cdn.netbsd.org/x/All\n"),
+            patch(_WRITE_ROOT_FILE, return_value=None) as write,
+        ):
             result = await bsd_macos_ops.add_netbsd_repository(
-                "wip", "https://github.com/NetBSD/pkgsrc-wip"
+                "mine", "https://pkg.example.com/All"
             )
-            assert result["success"] is True
-            assert "successfully" in result["result"]
+        assert result["success"] is True
+        assert write.call_args[0][1] == (
+            "https://cdn.netbsd.org/x/All\nhttps://pkg.example.com/All\n"
+        )
 
     @pytest.mark.asyncio
     async def test_add_netbsd_repository_no_url(self, bsd_macos_ops):
-        """Test adding NetBSD repository without URL."""
-        result = await bsd_macos_ops.add_netbsd_repository("wip", "")
+        with patch(_READ_TEXT, return_value=""):
+            result = await bsd_macos_ops.add_netbsd_repository("wip", "")
         assert result["success"] is False
         assert "required" in result["error"]
 
     @pytest.mark.asyncio
     async def test_add_netbsd_repository_exists(self, bsd_macos_ops):
-        """Test adding NetBSD repository when directory exists."""
-        with patch("os.path.exists", return_value=True):
+        with patch(_READ_TEXT, return_value="https://pkg.example.com/All\n"):
             result = await bsd_macos_ops.add_netbsd_repository(
-                "wip", "https://github.com/NetBSD/pkgsrc-wip"
+                "x", "https://pkg.example.com/All"
             )
-            assert result["success"] is False
-            assert "already exists" in result["error"]
+        assert result["success"] is False
+        assert "already exists" in result["error"]
 
     @pytest.mark.asyncio
-    async def test_add_netbsd_repository_failure(self, bsd_macos_ops, mock_agent):
-        """Test adding NetBSD repository failure."""
-        mock_agent.system_ops.execute_shell_command.return_value = {
-            "success": False,
-            "result": {"stdout": "", "stderr": "Clone failed"},
-        }
-        with patch("os.path.exists", return_value=False):
+    async def test_add_netbsd_repository_failure(self, bsd_macos_ops):
+        with (
+            patch(_READ_TEXT, return_value=""),
+            patch(_WRITE_ROOT_FILE, return_value="sudo: a password is required"),
+        ):
             result = await bsd_macos_ops.add_netbsd_repository(
-                "wip", "https://github.com/NetBSD/pkgsrc-wip"
+                "x", "https://pkg.example.com/All"
             )
-            assert result["success"] is False
-            assert "Failed to clone" in result["error"]
-
-    @pytest.mark.asyncio
-    async def test_add_netbsd_repository_error(self, bsd_macos_ops):
-        """Test error handling when adding NetBSD repository."""
-        with patch("os.path.exists", side_effect=Exception("Test error")):
-            result = await bsd_macos_ops.add_netbsd_repository(
-                "wip", "https://github.com/NetBSD/pkgsrc-wip"
-            )
-            assert result["success"] is False
-            assert "Test error" in result["error"]
+        assert result["success"] is False
+        assert "password" in result["error"]

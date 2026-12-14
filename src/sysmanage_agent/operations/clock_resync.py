@@ -24,8 +24,11 @@ host runs, then reports the service's state afterwards:
 host is pulled to the clock it is judged against.  Without one, the host's own
 configured source, then ``pool.ntp.org`` (``time.apple.com`` on macOS).
 
-Root is required everywhere but Windows (where the service runs as SYSTEM):
-an unprivileged agent says so (``not_privileged``) instead of failing halfway.
+Root is required everywhere but Windows (where the service runs as SYSTEM).
+An unprivileged packaged agent runs each step through ``sudo -n`` (the
+privileged runner; every package's sudoers grants these exact forms, ROADMAP
+28.16); one with no path to root says so (``not_privileged``) instead of
+failing halfway.
 Every step is a fixed argv, no shell; the server name is validated first, as
 it lands on a command line.
 """
@@ -41,6 +44,11 @@ from typing import Dict, List, Optional, Tuple
 from src.i18n import _
 from src.sysmanage_agent.collection import time_service as ts
 from src.sysmanage_agent.collection.hardware_identity import _tool
+from src.sysmanage_agent.core.agent_privileges import (
+    PRIV_NONE,
+    elevate,
+    privilege_mode,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +61,10 @@ Step = Tuple[List[str], bool]  # argv, must succeed
 
 
 def _privileged(system: str) -> bool:
+    """Root, SYSTEM, or an unprivileged agent whose sudo works."""
     if system == "Windows":
         return True
-    geteuid = getattr(os, "geteuid", None)
-    return geteuid is None or geteuid() == 0
+    return privilege_mode() != PRIV_NONE
 
 
 def _server(parameters: Dict, status: Dict, system: str) -> Optional[str]:
@@ -83,6 +91,9 @@ def _ntpd_unit(run) -> str:
 def _restart_ntpd(system: str, run) -> List[Step]:
     if system == "Linux":
         return [(["systemctl", "restart", _ntpd_unit(run)], True)]
+    if system == "NetBSD":
+        # NetBSD's sudoers grants the rc.d scripts, not service(8).
+        return [(["/etc/rc.d/ntpd", "restart"], True)]
     return [(["service", "ntpd", "restart"], True)]
 
 
@@ -174,15 +185,15 @@ def resync(
         result["error"] = "no_tool"
         return result
     result["method"] = " ".join(steps[-1][0][:2])
-    _run_steps(steps, run, result)
+    _run_steps(steps, run, result, system)
     result["status_after"] = ts.collect_time_status(system, run)
     return result
 
 
-def _run_steps(steps, run, result: Dict) -> None:
+def _run_steps(steps, run, result: Dict, system: Optional[str] = None) -> None:
     """Run the plan in order; a REQUIRED step that fails ends it."""
     for argv, required in steps:
-        rc, out = run(argv)
+        rc, out = run(elevate(argv, system))
         if rc != 0 and required:
             result["error"] = "command_failed" if rc != -1 else "no_tool"
             result["detail"] = (out or "")[-500:]

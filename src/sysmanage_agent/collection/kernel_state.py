@@ -47,13 +47,33 @@ def version_key(release: str) -> Tuple:
     return tuple(parts)
 
 
+def _alpine_releases(marker: str, lib_modules: str) -> set:
+    """Alpine's kernels: ``/boot/vmlinuz-lts`` names no version and
+    ``/lib/modules/<release>/`` holds no vmlinuz, so neither pattern below
+    sees them and an upgraded ``linux-lts`` never flagged a reboot
+    (GAP-A24).  The package owns its modules directory, so the directories
+    there are the installed kernels."""
+    if not os.path.exists(marker):
+        return set()
+    found = set()
+    for path in glob.glob(os.path.join(lib_modules, "*", "modules.dep")):
+        release = os.path.basename(os.path.dirname(path))
+        if _RELEASE.match(release):
+            found.add(release)
+    return found
+
+
 def installed_releases(
-    boot_dir: str = "/boot", modules_dir: str = "/usr/lib/modules"
+    boot_dir: str = "/boot",
+    modules_dir: str = "/usr/lib/modules",
+    alpine_marker: str = "/etc/alpine-release",
+    lib_modules: str = "/lib/modules",
 ) -> List[str]:
     """Every kernel release with an image installed, newest first.  Reads
-    ``/boot/vmlinuz-<release>`` (Debian, Ubuntu, RHEL, SUSE) and
-    ``/usr/lib/modules/<release>/vmlinuz`` (Arch, Fedora's packaged copy)."""
-    found = set()
+    ``/boot/vmlinuz-<release>`` (Debian, Ubuntu, RHEL, SUSE),
+    ``/usr/lib/modules/<release>/vmlinuz`` (Arch, Fedora's packaged copy)
+    and, on Alpine, the ``/lib/modules`` directories."""
+    found = _alpine_releases(alpine_marker, lib_modules)
     for path in glob.glob(os.path.join(boot_dir, "vmlinuz-*")):
         release = os.path.basename(path)[len("vmlinuz-") :]
         if _RELEASE.match(release) and os.path.isfile(path):

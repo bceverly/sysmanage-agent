@@ -111,15 +111,16 @@ def _opted_in(point: str, keep_paths: Iterable[str]) -> bool:
 def scan(
     mountinfo: str,
     *,
-    repository_mount: Optional[str] = None,
     keep_paths: Iterable[str] = (),
     table: Optional[Dict[str, str]] = None,
 ) -> Found:
     """The host's network and automount points to leave out, sorted.
 
-    Never the backup repository's own mount (``repository_mount``, the
-    target's mount point the agent mounts the storage under), nothing under
-    the kernel's virtual trees, and nothing an operator opted into.
+    Nothing under the kernel's virtual trees, and nothing an operator opted
+    into.  A share mounted at the backup target's mount point is left out
+    like any other: no host mounts its repository any more (28.10), so one
+    there (an operator's old fstab mount of the storage) is another
+    server's data, never this host's.
     ``table``: ``{point: type}`` instead of mountinfo, off Linux (25.8).
     """
     keep = list(keep_paths)
@@ -130,8 +131,6 @@ def scan(
             continue
         point = posixpath.normpath(point)
         if any(_under(point, tree) for tree in _SYSTEM_TREES):
-            continue
-        if repository_mount and _under(point, repository_mount):
             continue
         if _opted_in(point, keep):
             found.kept.append(point)

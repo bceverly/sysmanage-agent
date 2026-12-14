@@ -13,8 +13,8 @@ import logging
 import subprocess
 from unittest.mock import Mock, patch
 
-# create=True: Windows has no os.geteuid (Windows CI, 2026-12-12).
 from src.sysmanage_agent.collection import linux_update_detectors as detectors
+from src.sysmanage_agent.core import agent_privileges as ap
 from src.sysmanage_agent.collection.linux_update_detectors import LinuxUpdateDetector
 
 
@@ -27,8 +27,8 @@ def _detector():
 
 
 def test_not_root_the_refresh_goes_through_sudo():
-    with patch.object(
-        detectors.os, "geteuid", return_value=111, create=True
+    with patch.object(ap, "is_root", return_value=False), patch.object(
+        ap, "_sudo_installed", return_value=True
     ), patch.object(detectors.subprocess, "run", return_value=_done()) as run:
         _detector().detect_apt_updates()
     assert run.call_args_list[0].args[0] == ["sudo", "-n", "apt-get", "update"]
@@ -37,25 +37,26 @@ def test_not_root_the_refresh_goes_through_sudo():
 
 
 def test_as_root_the_refresh_runs_bare():
-    with patch.object(
-        detectors.os, "geteuid", return_value=0, create=True
-    ), patch.object(detectors.subprocess, "run", return_value=_done()) as run:
+    with patch.object(ap, "is_root", return_value=True), patch.object(
+        detectors.subprocess, "run", return_value=_done()
+    ) as run:
         _detector().detect_apt_updates()
     assert run.call_args_list[0].args[0] == ["apt-get", "update"]
 
 
-def test_alpine_runs_exactly_what_its_sudoers_allows():
-    with patch.object(
-        detectors.os, "geteuid", return_value=111, create=True
-    ), patch.object(detectors.subprocess, "run", return_value=_done()) as run:
+def test_alpine_runs_apk_update_itself():
+    """Alpine's package runs the agent as root (28.16): no sudo at all."""
+    with patch.object(ap, "is_root", return_value=True), patch.object(
+        detectors.subprocess, "run", return_value=_done()
+    ) as run:
         _detector().detect_apk_updates()
-    assert run.call_args_list[0].args[0] == ["sudo", "-n", "apk", "update"]
+    assert run.call_args_list[0].args[0] == ["apk", "update"]
 
 
 def test_a_failed_refresh_is_logged_not_silent(caplog):
     answers = [_done(100, stderr="E: Could not open lock file"), _done()]
-    with patch.object(
-        detectors.os, "geteuid", return_value=111, create=True
+    with patch.object(ap, "is_root", return_value=False), patch.object(
+        ap, "_sudo_installed", return_value=True
     ), patch.object(detectors.subprocess, "run", side_effect=answers), caplog.at_level(
         logging.WARNING
     ):

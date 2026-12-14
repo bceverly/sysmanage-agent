@@ -1,0 +1,26 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Build products allowed in the published source tarballs (ROADMAP 28.28,
+# "Release tarball equals git"; read by verify_source_tarball.py, the same
+# script as sysmanage's).  Every other file in a tarball must be
+# byte-identical to the tagged commit.
+#
+# Format:  <channels> <glob> <kind> -- <reason>
+#   channels  comma-separated (obs, copr, launchpad) or * for all
+#   glob      path inside the tarball, top directory stripped; * also
+#             matches "/" (fnmatch), so dir/* covers the whole tree below
+#   kind      generated        a build product, any content
+#             from:<prefix>    must equal the tagged file at <prefix> + the
+#                              rest of the path after its first directory
+# The first matching line wins: put exceptions above the general rule.
+# Keep this list short; every line is a hole in the check.
+
+*         requirements-prod.txt       generated  -- rewritten by scripts/update-requirements-prod.py in the same job
+*         */__pycache__/*             generated  -- bytecode from the job's own Python runs
+*         __pycache__/*               generated  -- bytecode from the job's own Python runs
+launchpad vendor/*                    generated  -- wheels, sdists and the pinned Python the offline Launchpad builders install from (Create vendor directory step, riscv64-wheels.yml)
+launchpad sbom/*                      generated  -- make sbom in the same job
+launchpad debian/changelog            generated  -- dch adds this release's entry
+launchpad debian/*                    from:installer/ubuntu/debian/  -- the packaging, copied from installer/ubuntu/debian

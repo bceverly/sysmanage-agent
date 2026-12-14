@@ -2,9 +2,9 @@ name: Security Scanning
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main ]
   schedule:
     # Run weekly on Sundays at 2 AM UTC
     - cron: '0 2 * * 0'
@@ -39,143 +39,94 @@ jobs:
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@89a39a4e59826350b863aa6b6252a07ad50cf83e # v4
+      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         languages: python
-        # Don't use default queries, use security-extended for better coverage
-        queries: security-extended
+        # ONE suite across the repositories (security-and-quality, the same
+        # query filters as sysmanage): see .github/codeql/codeql-config.yml.
+        config-file: ./.github/codeql/codeql-config.yml
 
+    # Uploaded as is (ROADMAP 28.31): the old jq filter hid two child-host
+    # files that no longer exist; a false positive is dismissed in the
+    # Security tab or excluded in the config file, with its reason.
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@89a39a4e59826350b863aa6b6252a07ad50cf83e # v4
+      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
-        output: codeql-raw.sarif
-        upload: false  # Don't auto-upload, we'll filter first
-
-    - name: Filter false positives from CodeQL SARIF
-      run: |
-        # Filter out known false positives from CodeQL results
-        # - py/clear-text-storage-sensitive-data in cloud-init provisioning files
-        #   (these write pre-hashed passwords to temp files for VM provisioning)
-        #
-        # CUTOVER-CLEANUP: the two file-name filters below
-        # (child_host_bhyve_freebsd.py + child_host_kvm_freebsd.py) target
-        # legacy child-host code that is being deleted as part of the
-        # Pro+ engine cutover.  Once those files are removed from the
-        # agent tree, the matching SARIF entries will no longer exist
-        # and these filter clauses become dead.  Delete the two
-        # `(.locations[]...contains("child_host_*_freebsd.py"))` lines
-        # in the same commit that removes the legacy files.  See
-        # legacy_reference/README.md in sysmanage-professional-plus for
-        # the full cutover plan.
-        if [ -f "codeql-raw.sarif" ]; then
-          jq '
-            .runs[].results |= map(
-              select(
-                # Keep results that are NOT false positives
-                ((
-                  # Filter: clear-text-storage in bhyve/kvm child host provisioning
-                  # These files write cloud-init configs with pre-hashed passwords to temp dirs
-                  (.ruleId == "py/clear-text-storage-sensitive-data") and
-                  (
-                    (.locations[].physicalLocation.artifactLocation.uri | contains("child_host_bhyve_freebsd.py")) or
-                    (.locations[].physicalLocation.artifactLocation.uri | contains("child_host_kvm_freebsd.py"))
-                  )
-                ) | not)
-              )
-            )
-          ' codeql-raw.sarif > codeql.sarif
-          echo "Filtered known false positives from CodeQL SARIF output"
-        else
-          echo "Warning: codeql-raw.sarif not found"
-        fi
-
-    - name: Check if CodeQL SARIF file exists
-      id: check_codeql_sarif
-      run: |
-        if [ -f "codeql.sarif" ] && [ -s "codeql.sarif" ]; then
-          echo "exists=true" >> $GITHUB_OUTPUT
-        else
-          echo "exists=false" >> $GITHUB_OUTPUT
-          echo "Warning: codeql.sarif file was not generated or is empty"
-        fi
-
-    - name: Upload CodeQL SARIF to GitHub Security
-      uses: github/codeql-action/upload-sarif@89a39a4e59826350b863aa6b6252a07ad50cf83e # v4
-      if: steps.check_codeql_sarif.outputs.exists == 'true'
-      with:
-        sarif_file: codeql.sarif
+        category: "/language:python"
 
   semgrep:
     name: Semgrep PRO Security Scan
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
-      image: semgrep/semgrep
+      # Pinned by digest (1.188.0): a moved tag cannot swap the scanner.
+      image: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
     permissions:
       contents: read
       security-events: write
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
+    # GATING (ROADMAP 28.31): the registry packs over the repository's own
+    # code -- the same scan, the same pack list and the same file list as
+    # `make security` (scripts/run_semgrep_packs.py, identical in every
+    # repository).  A new finding fails the job.
+    - name: Semgrep registry packs (gating)
+      env:
+        SUPPLY_CHAIN_REQUIRED: "1"
+      run: python3 scripts/run_semgrep_packs.py --semgrep semgrep
+
+    # Advisory enrichment: the Pro cloud engine, uploaded to the Security tab.
     - name: Run Semgrep CI
+      if: always()
       env:
         SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
-      run: |
-        # Run semgrep and capture output to SARIF file
-        # Use || true to not fail the step if semgrep finds issues
-        semgrep ci --sarif --output=semgrep-raw.sarif || true
+      run: semgrep ci --sarif --output=semgrep-raw.sarif || true
 
     - name: Filter suppressed findings from SARIF
+      if: always()
       run: |
         # GitHub Code Scanning doesn't recognize SARIF suppressions property,
         # so we need to filter out nosemgrep-suppressed findings manually.
         # See: https://github.com/semgrep/semgrep/issues/6658
+        # (The old per-file false-positive clause named a file that no longer
+        # exists; it went 2026-12-14, ROADMAP 28.31.)
         if [ -f "semgrep-raw.sarif" ]; then
-          # Install jq if not available (semgrep container may not have it)
-          which jq || apk add --no-cache jq 2>/dev/null || true
-          # Filter out results that have suppressions AND known false positives
-          if which jq >/dev/null 2>&1; then
-            jq '
-              .runs[].results |= map(
-                select(
-                  # Remove results with suppressions (nosemgrep comments)
-                  (.suppressions | length == 0 or . == null) and
-                  # Also filter known false positives by rule and file
-                  ((
-                    # Filter: dangerous-subprocess-use in VirtualBox version check
-                    # vboxmanage path comes from shutil.which(), not user input
-                    (.ruleId | contains("dangerous-subprocess-use-tainted-env-args")) and
-                    (.locations[].physicalLocation.artifactLocation.uri | contains("child_host_virtualization_checks.py"))
-                  ) | not)
-                )
-              )
-            ' semgrep-raw.sarif > semgrep.sarif
-            echo "Filtered suppressed findings from SARIF output"
-          else
-            # Fallback: use raw file if jq is not available
-            cp semgrep-raw.sarif semgrep.sarif
-            echo "Warning: jq not available, using raw SARIF output"
-          fi
+          python3 - <<'PY'
+        import json
+        with open("semgrep-raw.sarif", encoding="utf-8") as handle:
+            sarif = json.load(handle)
+        for run in sarif.get("runs", []):
+            run["results"] = [r for r in run.get("results", []) if not r.get("suppressions")]
+        with open("semgrep.sarif", "w", encoding="utf-8") as handle:
+            json.dump(sarif, handle)
+        PY
         fi
 
     - name: Check if SARIF file exists
       id: check_sarif
+      if: always()
       run: |
         if [ -f "semgrep.sarif" ] && [ -s "semgrep.sarif" ]; then
-          echo "exists=true" >> $GITHUB_OUTPUT
+          echo "exists=true" >> "$GITHUB_OUTPUT"
         else
-          echo "exists=false" >> $GITHUB_OUTPUT
+          echo "exists=false" >> "$GITHUB_OUTPUT"
           echo "Warning: semgrep.sarif file was not generated or is empty"
         fi
 
     - name: Upload SARIF to GitHub Security
-      uses: github/codeql-action/upload-sarif@89a39a4e59826350b863aa6b6252a07ad50cf83e # v4
-      if: steps.check_sarif.outputs.exists == 'true'
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      if: always() && steps.check_sarif.outputs.exists == 'true'
       with:
         sarif_file: semgrep.sarif
+
 
   dependency-check:
     name: Dependency Vulnerability Check
@@ -183,86 +134,85 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      security-events: write
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
     - name: Set up Python 3.12
-      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6 # zizmor: ignore[cache-poisoning]
       with:
         python-version: '3.12'
+        cache: pip
+        cache-dependency-path: |
+          requirements.txt
+          requirements-safety.txt
+          constraints-test.txt
 
-    # Backend dependency check with Safety
+    # safety in its OWN venv, from the same pin file `make security` uses
+    # (requirements-safety.txt, synced across the repositories).  Its pins
+    # (filelock<4.0, typer<0.26) must never reach the application's venv.
+    #
+    # Weekly / manual only (ROADMAP 28.31 fix wave 2): on push and PR,
+    # ci.yml's Backend Linting job runs the same safety scan, and that run
+    # is the one that gates the release (build-and-release.yml calls
+    # ci.yml).  This copy re-checks main against new advisories between
+    # pushes; pip-audit below still runs on every event.
     - name: Install Safety
-      run: pip install safety
+      if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      run: |
+        python -m venv /tmp/safety-venv
+        /tmp/safety-venv/bin/python -m pip install --upgrade pip
+        /tmp/safety-venv/bin/python -m pip install -r requirements-safety.txt
 
     - name: Install backend dependencies
+      # requirements.txt carries the pinned pip-audit too, so the audit below
+      # runs the same version `make security` does.
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --upgrade 'pip>=26.2.0'
         pip install -c constraints-test.txt -r requirements.txt
 
     - name: Run Safety scan (Python)
+      if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       env:
         # Authenticates the scan against the Safety Platform (free account key,
         # stored as a repo secret). Without it `safety scan` falls back to an
         # interactive login and crashes on EOF in CI.
         SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
       run: |
-        # Run safety from a DEDICATED venv. The typer<0.26 pin is the crux:
-        # typer 0.26+ vendors its own `_click`, but safety dispatches its CLI
-        # through the REAL click, so typer's callback wrapper reads a vendored
-        # click context that was never pushed -> "no active click context".
-        # Floating typer resolves 0.27.0 (crashes); typer<0.26 -> 0.25.1 (works).
-        python -m venv /tmp/safety-venv
-        /tmp/safety-venv/bin/pip install --upgrade pip
-        /tmp/safety-venv/bin/pip install 'safety>=3.6.1,<4.0.0' 'safety-schemas' 'typer<0.26'
         # Generate the JSON artifact first (|| true so a nonzero exit still uploads the report),
         # then gate on the screen scan.
         /tmp/safety-venv/bin/safety scan --output json --output-file safety-report.json || true
         /tmp/safety-venv/bin/safety scan --output screen
 
+    - name: Run pip-audit (gating)
+      # GATING, new here (ROADMAP 28.31: pip-audit ran only locally in this
+      # repository).  The same script and the same reviewed-exception file as
+      # `make security`: .pip-audit-ignore.yml, where every ignore needs a
+      # reason and fails once its date passes.
+      if: always()
+      run: |
+        pip-audit -r requirements.txt --strict --format json --output pip-audit-report.json || true
+        python scripts/check_python_deps.py --requirements requirements.txt --strict
+
+    - name: Upload pip-audit results
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      if: always() && hashFiles('pip-audit-report.json') != ''
+      with:
+        name: pip-audit-report
+        path: pip-audit-report.json
+
     - name: Upload Safety results
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-      if: hashFiles('safety-report.json') != ''
+      if: always() && hashFiles('safety-report.json') != ''
       with:
         name: safety-report
         path: safety-report.json
 
-  bandit-scan:
-    name: Bandit Security Analysis
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      security-events: write
-
-    steps:
-    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-    - name: Set up Python 3.12
-      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
-      with:
-        python-version: '3.12'
-
-    - name: Install Bandit
-      run: pip install bandit
-
-    - name: Run Bandit security scan
-      run: |
-        # Gate on Medium+High only.
-        # B608: false positive on shell script f-strings (not SQL).
-        # B603/B607 (subprocess) are intentionally skipped: this agent's core job is spawning
-        # subprocesses, so those checks flood with noise.
-        bandit -r *.py src/ -f screen --severity-level medium --skip B101,B404,B603,B607,B608
-        bandit -r *.py src/ -f json --severity-level medium --skip B101,B404,B603,B607,B608 -o bandit-report.json || true
-
-    - name: Upload Bandit results
-      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-      if: hashFiles('bandit-report.json') != ''
-      with:
-        name: bandit-security-report
-        path: bandit-report.json
+  # Bandit runs in ci.yml's Backend Linting job, which now runs on every push
+  # and pull request as well as in the release (ROADMAP 28.31): one scope
+  # (.bandit, main.py src/ scripts/), one place, instead of a second copy here.
 
   snyk:
     name: Snyk Security Scan
@@ -274,11 +224,17 @@ jobs:
 
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
 
     - name: Set up Python 3.12
-      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6 # zizmor: ignore[cache-poisoning]
       with:
         python-version: '3.12'
+        cache: pip
+        cache-dependency-path: |
+          requirements.txt
+          constraints-test.txt
 
     - name: Install Python dependencies
       run: |
@@ -286,7 +242,7 @@ jobs:
         pip install -c constraints-test.txt -r requirements.txt
 
     - name: Run Snyk to check for vulnerabilities
-      uses: snyk/actions/python@9adf32b1121593767fc3c057af55b55db032dc04 # master-2026-02-22
+      uses: snyk/actions/python@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
       # continue-on-error stays: Snyk requires SNYK_TOKEN and cannot run without it,
       # so this step must not gate the pipeline (it no-ops when the secret is absent).
       continue-on-error: true
@@ -299,14 +255,14 @@ jobs:
       id: check_sarif
       run: |
         if [ -f "snyk.sarif" ]; then
-          echo "exists=true" >> $GITHUB_OUTPUT
+          echo "exists=true" >> "$GITHUB_OUTPUT"
         else
-          echo "exists=false" >> $GITHUB_OUTPUT
+          echo "exists=false" >> "$GITHUB_OUTPUT"
           echo "Warning: snyk.sarif file was not generated"
         fi
 
     - name: Upload Snyk results to GitHub Code Scanning
-      uses: github/codeql-action/upload-sarif@89a39a4e59826350b863aa6b6252a07ad50cf83e # v4
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       if: steps.check_sarif.outputs.exists == 'true'
       with:
         sarif_file: snyk.sarif
@@ -322,10 +278,11 @@ jobs:
     steps:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
       with:
+        persist-credentials: false
         fetch-depth: 0
 
     - name: TruffleHog OSS
-      uses: trufflesecurity/trufflehog@ec1d9a6b4b7ce070eff34bd09e7cbd95ce1e2412 # main-2026-02-22
+      uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
       with:
         path: ./
         # --exclude-detectors=lob: the Lob detector reports hundreds of

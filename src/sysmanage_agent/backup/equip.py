@@ -2,37 +2,38 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-"""Equip this host for backups: install restate and the NFS client (Phase 24).
+"""Equip this host for backups: install restate (Phase 24).
 
 Where restate is packaged, by how this agent installs it:
 
 * **Ubuntu 22.04, 24.04 and 26.04** -- restate's PPA, then ``apt-get install``
-  of restate and the NFS client (``nfs-common``): a backed-up host mounts its
-  storage over NFS, and without the client it never can (production,
-  nextcloud, 2026-10-29).  Installing both again is harmless, so Equip also
-  fixes a host whose restate is current but whose NFS client is missing.
+  of restate.
 * **Fedora** -- restate's COPR (``dnf copr enable bceverly/restate``, after
-  the copr command itself), then ``dnf install`` of restate and ``nfs-utils``.
+  the copr command itself), then ``dnf install`` of restate.
+* **Amazon Linux 2023** -- restate's RHEL 9 package from its release, after
+  ``dnf swap gnupg2-minimal gnupg2-full`` where the minimal GnuPG is installed
+  (AL2023's default; restate's package needs the full one).
 * **RHEL 9 and 10 and their rebuilds** (AlmaLinux, Rocky, CentOS Stream,
   Oracle Linux), **openSUSE Leap 16 / SLE 16 and Tumbleweed**, **Alpine 3.21
   to 3.24**, **Debian 12 and 13**, **FreeBSD, OpenBSD and NetBSD (amd64)** --
   the package attached to restate's newest GitHub release for this system,
   release and processor, checked against the release's ``SHA256SUMS`` before
-  it is installed with the NFS client (``backup/equip_release.py``).  The BSDs
-  have the NFS client in the base system.
+  it is installed (``backup/equip_release.py``).
 * **macOS** -- restate's Homebrew formula (``bceverly/tap/restate``), run as
   the user who owns Homebrew (it refuses root); where Homebrew is not
-  installed, Equip is not offered.  The NFS client is in the base system.
+  installed, Equip is not offered.
 
 * **Windows 10 and 11 (x64 and Arm64)** -- the MSI attached to restate's
   release for this processor, checked against ``SHA256SUMS`` and installed
-  with ``msiexec`` (``backup/equip_release.py``).  No NFS client: Windows
-  backs up through restate-proxy only.  Where Microsoft Defender runs,
+  with ``msiexec`` (``backup/equip_release.py``).  Where Microsoft Defender runs,
   restate's process is excluded from its real-time scanning
   (``backup/av_exclusion.py``).
 
 Not offered: every other Linux (restate is built from source there, by
 hand) -- reason ``wrong_platform``.
+
+No NFS client is installed anywhere: a host reaches its repository through
+restate-proxy alone (28.10).
 
 On Linux under systemd every install step runs in the host's mount
 namespace (``host_mount.in_host_namespace``): the agent's unit gives it a
@@ -67,6 +68,7 @@ try:
 except ImportError:  # pragma: no cover - Windows
     pwd = None  # type: ignore[assignment]
 
+from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.backup import av_exclusion
 from src.sysmanage_agent.backup import equip_release as release
 from src.sysmanage_agent.backup import host_mount
@@ -84,7 +86,6 @@ _fetch = release.fetch
 PPA = "ppa:bceverly/restate"
 COPR = "bceverly/restate"
 FORMULA = "bceverly/tap/restate"
-NFS_CLIENT_PACKAGE = "nfs-common"
 UBUNTU_RELEASES = ("22.04", "24.04", "26.04")
 EL_IDS = ("rhel", "almalinux", "rocky", "centos", "ol")
 EL_RELEASES = ("9", "10")
@@ -101,6 +102,10 @@ HOMEBREW = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
 INSTALL_SECONDS = 600
 
 UBUNTU, FEDORA, MACOS = "ubuntu", "fedora", "macos"
+# Amazon Linux 2023 takes restate's RHEL 9 package (the release's el9 rpm,
+# proven on AL2023), once its minimal GnuPG is swapped for the full one.
+AMAZON = "amazon"
+GNUPG_SWAP = ["dnf", "swap", "-y", "gnupg2-minimal", "gnupg2-full"]
 
 
 class Target(NamedTuple):
@@ -135,6 +140,8 @@ def _linux_target(info: Dict[str, str], machine: str) -> Optional[Target]:
         return Target(FEDORA, version, arch)
     if ident in EL_IDS and major in EL_RELEASES:
         return Target(release.EL, major, arch)
+    if ident == "amzn" and version == "2023":
+        return Target(AMAZON, "9", arch)
     if ident == "opensuse-tumbleweed":
         return Target(release.TUMBLEWEED, "", arch)
     if ident in SUSE_LEAP_IDS and major == "16":
@@ -167,6 +174,10 @@ def target(
         return Target(release.MACOS_PKG, "", machine)
     if system == "Darwin" and any(exists(path) for path in HOMEBREW):
         return Target(MACOS, "", machine)
+    if system == "Darwin":
+        # No Homebrew: restate's own release package (D10), which the root
+        # LaunchDaemon agent installs with installer(8).
+        return Target(release.MACOS_PKG, "", machine)
     if system == "Windows" and machine in WINDOWS_ARCHES:
         return Target(release.WINDOWS, "", WINDOWS_ARCHES[machine])
     return None
@@ -190,22 +201,22 @@ PROXY_PACKAGE = "restate-proxy"
 
 def ubuntu_steps(proxy: bool = False) -> List[List[str]]:
     """The PPA (add-apt-repository refreshes the package lists), then restate
-    and the NFS client -- and restate-proxy for a proxy target's storage."""
+    -- and restate-proxy for a proxy target's storage."""
     extra = [PROXY_PACKAGE] if proxy else []
     return [
         ["add-apt-repository", "-y", PPA],
-        ["apt-get", "install", "-y", "restate", NFS_CLIENT_PACKAGE, *extra],
+        ["apt-get", "install", "-y", "restate", *extra],
     ]
 
 
 def fedora_steps(proxy: bool = False) -> List[List[str]]:
     """The copr command (dnf-plugins-core, or dnf5's plugins), restate's
-    COPR, then restate and the NFS client (and restate-proxy)."""
+    COPR, then restate (and restate-proxy)."""
     extra = [PROXY_PACKAGE] if proxy else []
     return [
         ["dnf", "install", "-y", "dnf-command(copr)"],
         ["dnf", "-y", "copr", "enable", COPR],
-        ["dnf", "install", "-y", "restate", "nfs-utils", *extra],
+        ["dnf", "install", "-y", "restate", *extra],
     ]
 
 
@@ -218,8 +229,8 @@ def local_steps(
 ) -> Optional[List[List[str]]]:
     """Install restate (and restate-proxy for a proxy target's storage host)
     from the host's configured repositories; None where there is no such
-    repository (macOS: Homebrew's formula comes from the internet).  The NFS
-    client is a step of its own (local_nfs_step).  ``upgrade`` ("Repair or
+    repository (macOS: Homebrew's formula comes from the internet).
+    ``upgrade`` ("Repair or
     upgrade restate"): where the package manager leaves an installed package
     alone, ask it to upgrade (apk ``-u``, OpenBSD ``pkg_add -u``); apt, dnf,
     zypper, pkg and pkgin install the newest by themselves."""
@@ -239,37 +250,16 @@ def local_steps(
         ],
         FEDORA: [["dnf", "install", "-y", "restate", *extra]],
         release.EL: [["dnf", "install", "-y", "restate", *extra]],
-        release.LEAP: [["zypper", "--non-interactive", "install", "restate"]],
-        release.TUMBLEWEED: [["zypper", "--non-interactive", "install", "restate"]],
-        release.ALPINE: [["apk", "update"], [*apk_add, "restate"]],
+        release.LEAP: [["zypper", "--non-interactive", "install", "restate", *extra]],
+        release.TUMBLEWEED: [
+            ["zypper", "--non-interactive", "install", "restate", *extra]
+        ],
+        release.ALPINE: [["apk", "update"], [*apk_add, "restate", *extra]],
         release.FREEBSD: [["pkg", "install", "-y", "restate", *extra]],
         release.NETBSD: [["pkgin", "-y", "install", "restate"]],
         release.OPENBSD: [[*pkg_add, "restate"]],
     }  # fmt: skip
     return steps.get(kind)
-
-
-# The NFS client on an air-gapped site, or None where the base system has it
-# (the BSDs).  Installed after restate and NOT required: the site's tools
-# repository carries restate and restate-proxy only, and a host that came up
-# air-gapped without the client could not be equipped at all -- although a
-# restate-proxy target (HTTPS, the air-gap default) never mounts NFS (lab,
-# ag-server, 2026-11-25).  Without it the result says so; an NFS target's
-# reach check then fails with the mount error.
-_LOCAL_NFS = {
-    UBUNTU: ["apt-get", "install", "-y", NFS_CLIENT_PACKAGE],
-    release.DEBIAN: ["apt-get", "install", "-y", NFS_CLIENT_PACKAGE],
-    FEDORA: ["dnf", "install", "-y", "nfs-utils"],
-    release.EL: ["dnf", "install", "-y", "nfs-utils"],
-    release.LEAP: ["zypper", "--non-interactive", "install", "nfs-client"],
-    release.TUMBLEWEED: ["zypper", "--non-interactive", "install", "nfs-client"],
-    release.ALPINE: ["apk", "add", "nfs-utils"],
-}
-
-
-def local_nfs_step(kind: str) -> Optional[List[str]]:
-    """The NFS client's install on an air-gapped site; None on the BSDs."""
-    return _LOCAL_NFS.get(kind)
 
 
 def asset_name(version: str, release_name: str) -> str:
@@ -281,11 +271,7 @@ def _privileged(argv: List[str], system: Optional[str] = None) -> List[str]:
     # Windows: the agent is SYSTEM there, with no sudo.
     if (system or platform.system()) == "Windows":
         return list(argv)
-    if hasattr(os, "geteuid") and os.geteuid() == 0:
-        return list(argv)
-    if (system or platform.system()) == "OpenBSD":
-        return ["doas", "-n"] + list(argv)
-    return ["sudo", "-n"] + list(argv)
+    return elevate(argv, system)
 
 
 def _linux_privileged(argv: List[str], systemd: Optional[bool] = None) -> List[str]:
@@ -377,13 +363,7 @@ async def _equip_local(  # pylint: disable=too-many-arguments,too-many-positiona
         code, out = await run(privileged(argv))
         if code:
             return _failed("install_failed", out)
-    result = {"success": True, "installed": "local"}
-    nfs = local_nfs_step(kind)
-    if nfs is not None:
-        code, out = await run(privileged(nfs))
-        if code:
-            result.update(nfs_client="unavailable", detail=(out or "")[-2000:])
-    return result
+    return {"success": True, "installed": "local"}
 
 
 async def equip(  # pylint: disable=too-many-arguments
@@ -429,7 +409,7 @@ async def _install(  # pylint: disable=too-many-arguments,too-many-positional-ar
     *,
     upgrade: bool = False,
 ) -> Dict[str, object]:
-    """Install restate (and the NFS client) on this host; ``{"success": True,
+    """Install restate on this host; ``{"success": True,
     "installed"}`` or a failure with its reason code and the tool's last
     output.  ``proxy``: this storage host serves a restate-proxy target, so
     restate-proxy is installed too (Ubuntu, Fedora, Debian, FreeBSD -- where
@@ -441,6 +421,11 @@ async def _install(  # pylint: disable=too-many-arguments,too-many-positional-ar
     found = target(system, release_text=release_text, exists=exists)
     if found is None:
         return _failed("unsupported")
+    if found.kind == AMAZON:
+        swapped = await full_gnupg(run)
+        if swapped is not None:
+            return swapped
+        found = Target(release.EL, found.release, found.arch)
     if local:
         result = await _equip_local(run, found.kind, proxy, system, upgrade)
         return await _restart_proxy(result, proxy, system)
@@ -458,6 +443,17 @@ async def _install(  # pylint: disable=too-many-arguments,too-many-positional-ar
     if found.kind == release.WINDOWS and result.get("success"):
         result.update(await exclude(windows_backup.locate_restate(shutil.which)))
     return await _restart_proxy(result, proxy, system)
+
+
+async def full_gnupg(run: Callable) -> Optional[Dict[str, object]]:
+    """Amazon Linux 2023: swap gnupg2-minimal for gnupg2-full when the
+    minimal one is installed (restate's el9 package needs the full GnuPG);
+    None when done or not needed, else the failure."""
+    code, _out = await run(["rpm", "-q", "gnupg2-minimal"])
+    if code:
+        return None  # not installed: nothing to swap
+    code, out = await run(_linux_privileged(GNUPG_SWAP))
+    return _failed("install_failed", out) if code else None
 
 
 async def _restart_proxy(result: Dict[str, object], proxy: bool, system: str):

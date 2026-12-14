@@ -36,6 +36,9 @@ from src.sysmanage_agent.operations.windows_repository_operations import (
     WindowsRepositoryOperations,
 )
 
+# 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
+pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
+
 
 @pytest.fixture
 def mock_agent():
@@ -459,25 +462,25 @@ class TestThirdPartyRepositoryOperationsEdgeCases:
     async def test_get_package_update_command_debian(self, repo_ops):
         """Test getting package update command for Debian family."""
         result = repo_ops._get_package_update_command("ubuntu")
-        assert result == "sudo apt-get update"
+        assert result == "sudo -n apt-get update"
 
         result = repo_ops._get_package_update_command("debian")
-        assert result == "sudo apt-get update"
+        assert result == "sudo -n apt-get update"
 
     @pytest.mark.asyncio
     async def test_get_package_update_command_rhel(self, repo_ops):
         """Test getting package update command for RHEL family."""
         result = repo_ops._get_package_update_command("fedora")
-        assert result == "sudo dnf check-update"
+        assert result == "sudo -n dnf check-update"
 
         result = repo_ops._get_package_update_command("rocky")
-        assert result == "sudo dnf check-update"
+        assert result == "sudo -n dnf check-update"
 
     @pytest.mark.asyncio
     async def test_get_package_update_command_suse(self, repo_ops):
         """Test getting package update command for SUSE family."""
         result = repo_ops._get_package_update_command("opensuse")
-        assert result == "sudo zypper refresh"
+        assert result == "sudo -n zypper refresh"
 
     @pytest.mark.asyncio
     async def test_get_package_update_command_unknown(self, repo_ops):
@@ -549,28 +552,26 @@ class TestFreeBSDRepositoryParsing:
 
 
 class TestNetBSDRepositoryParsing:
-    """Test NetBSD repository parsing functionality."""
+    """NetBSD repositories are pkgin's repositories.conf (GAP-A15)."""
 
     @pytest.mark.asyncio
-    async def test_list_netbsd_repositories_with_custom_overlay(self, bsd_macos_ops):
-        """Test listing NetBSD repositories with custom overlay."""
-        with (
-            patch("os.path.exists", side_effect=lambda p: True),
-            patch(
-                "os.listdir",
-                return_value=["wip", "custom-overlay", "distfiles", "packages"],
-            ),
-            patch("os.path.isdir", return_value=True),
-            patch(
-                "os.path.exists",
-                side_effect=lambda p: "Makefile" in p
-                or p in ["/usr/pkgsrc/wip", "/usr/pkgsrc"],
-            ),
+    async def test_list_netbsd_repositories_reads_pkgin_conf(self, bsd_macos_ops):
+        content = (
+            "# Simply add repositories URIs one below the other\n"
+            "https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$arch/10.1/All\n"
+            "https://pkg.example.com/netbsd/All\n"
+            "#https://old.example.com/All\n"
+        )
+        with patch(
+            "src.sysmanage_agent.operations.bsd_repository_changes."
+            "repository_files.read_text",
+            return_value=content,
         ):
-            # This test checks the overlay detection logic
             repos = await bsd_macos_ops.list_netbsd_repositories()
-            # Should include pkgsrc-wip at minimum
-            assert len(repos) >= 1
+        assert [(r["url"], r["enabled"]) for r in repos] == [
+            ("https://pkg.example.com/netbsd/All", True),
+            ("https://old.example.com/All", False),
+        ]
 
 
 class TestWindowsRepositoryAddition:

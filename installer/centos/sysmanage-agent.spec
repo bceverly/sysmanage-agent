@@ -169,6 +169,15 @@ install -m 440 -D installer/centos/sysmanage-agent.sudoers %{buildroot}/etc/sudo
 # The read-only malware scan helper: root's alone, outside /opt/sysmanage-agent
 install -m 755 -D installer/common/malware-scan %{buildroot}/usr/sbin/sysmanage-malware-scan
 install -m 755 -D installer/common/drill-firewall %{buildroot}/usr/sbin/sysmanage-drill-firewall
+# The narrow root helper and its root-owned rules
+install -m 755 -D installer/common/agent-helper %{buildroot}/usr/sbin/sysmanage-agent-helper
+install -m 644 -D installer/common/agent-helper-crypto %{buildroot}/usr/sbin/sysmanage-agent-helper-crypto
+install -m 644 -D installer/common/agent-helper-repos %{buildroot}/usr/sbin/sysmanage-agent-helper-repos
+install -m 644 -D installer/common/agent-helper-files %{buildroot}/usr/sbin/sysmanage-agent-helper-files
+install -m 644 -D installer/common/agent-helper-plan %{buildroot}/usr/sbin/sysmanage-agent-helper-plan
+install -m 644 -D installer/common/agent-helper-ops %{buildroot}/usr/sbin/sysmanage-agent-helper-ops
+install -m 644 -D installer/common/agent-helper-backup %{buildroot}/usr/sbin/sysmanage-agent-helper-backup
+install -m 644 -D installer/common/agent-helper.json %{buildroot}/etc/sysmanage-agent-helper.json
 
 # Install SBOM (Software Bill of Materials)
 install -d %{buildroot}/usr/share/doc/sysmanage-agent/sbom
@@ -284,6 +293,14 @@ fi
 %config(noreplace) /etc/sudoers.d/sysmanage-agent
 %attr(0755,root,root) /usr/sbin/sysmanage-malware-scan
 %attr(0755,root,root) /usr/sbin/sysmanage-drill-firewall
+%attr(0755,root,root) /usr/sbin/sysmanage-agent-helper
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-crypto
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-repos
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-files
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-plan
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-ops
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-backup
+%config(noreplace) %attr(0644,root,root) /etc/sysmanage-agent-helper.json
 %doc /usr/share/doc/sysmanage-agent/sbom/
 
 %changelog

@@ -33,6 +33,8 @@ import shutil
 import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core.agent_privileges import elevate
+from src.sysmanage_agent.core import root_backup
 from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import storage_prepare
 from src.sysmanage_agent.cloud_backup import kind_layout, kind_tools
@@ -105,9 +107,7 @@ class CloudBackupOperations:
 
     @staticmethod
     def _privileged(argv: List[str]) -> List[str]:
-        if hasattr(os, "geteuid") and os.geteuid() == 0:
-            return list(argv)
-        return ["sudo", "-n"] + list(argv)
+        return elevate(argv)
 
     @staticmethod
     async def _run(argv: List[str]) -> Tuple[int, str, str]:
@@ -221,7 +221,14 @@ class CloudBackupOperations:
         return storage_prepare.zfs_datasets(out) if code == 0 else {}
 
     async def _owned(self, path: str) -> None:
-        """The agent's account owns it, and only it and its group read it."""
+        """The agent's account owns it, and only it and its group read it.
+        Through sudo (doas): the root helper, which makes it if missing and
+        gives it to its caller (no chown / chmod through sudo since 28.24)."""
+        if root_backup.use_helper():
+            error = await root_backup.cloud_account_dir(path)
+            if error:
+                raise PermissionError(f"{path}: {error}")
+            return
         # pylint: disable=import-outside-toplevel
         import grp  # noqa: PLC0415  # Unix only (the Windows CI imports this module)
         import pwd  # noqa: PLC0415
@@ -251,7 +258,10 @@ class CloudBackupOperations:
         elif not os.path.isdir(path):
             if os.path.lexists(path):
                 raise PermissionError(f"{path} exists and is not a directory")
-            await self._checked(["mkdir", "-m", ACCOUNT_MODE, path])
+            if root_backup.use_helper():
+                await self._owned(path)  # the helper makes it
+            else:
+                await self._checked(["mkdir", "-m", ACCOUNT_MODE, path])
         if not os.path.isdir(path):
             raise PermissionError(f"{path} is not there after it was made")
         await self._owned(path)
