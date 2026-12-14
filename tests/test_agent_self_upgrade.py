@@ -17,10 +17,30 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
+from src.sysmanage_agent.core import agent_privileges
 from src.sysmanage_agent.operations import agent_self_upgrade as up
 from src.sysmanage_agent.operations import agent_upgrade_runner as runner
 
 BASE = "https://repo.sysmanage.org/agent"
+
+
+@pytest.fixture(autouse=True)
+def _sudo_is_installed():
+    """Every packaged Linux / NetBSD agent this module simulates has sudo; the
+    runner checks for it on PATH, which a Windows CI host does not have."""
+    with patch.object(agent_privileges, "_sudo_installed", return_value=True):
+        yield
+
+
+@pytest.fixture
+def amd64_host():
+    """An amd64 BSD host, whatever processor runs the suite (Windows CI's
+    ``platform.processor()`` is "Intel64 Family 6 ...", which no BSD package
+    is published for)."""
+    with patch.object(up.platform, "processor", return_value="amd64"), patch.object(
+        up.platform, "machine", return_value="amd64"
+    ):
+        yield
 
 
 def _bsd_package(name):
@@ -237,6 +257,7 @@ def test_a_package_that_does_not_match_its_checksum_is_refused(tmp_path):
     assert not os.listdir(tmp_path)
 
 
+@pytest.mark.usefixtures("amd64_host")
 def test_netbsd_installs_through_its_own_grants(tmp_path):
     popen = Mock()
     fetch = _repo("netbsd", "sysmanage-agent-3.15.0.28.tgz")
@@ -270,6 +291,7 @@ def test_a_bsd_package_is_renamed_to_the_name_it_declares(tmp_path):
         up.as_declared(str(stranger))
 
 
+@pytest.mark.usefixtures("amd64_host")
 def test_openbsd_downloads_its_release_build_under_its_own_name(tmp_path):
     # ROADMAP 28.16: published per release, under the name pkg_add expects.
     body = _bsd_package("sysmanage-agent-3.15.0.28p0")
@@ -286,6 +308,7 @@ def test_openbsd_downloads_its_release_build_under_its_own_name(tmp_path):
     assert plan[0][-1] == str(package)
 
 
+@pytest.mark.usefixtures("amd64_host")
 def test_openbsd_falls_back_to_the_flat_name_older_releases_published(tmp_path):
     body = _bsd_package("sysmanage-agent-3.15.0.28p0")
     fetch = _repo("openbsd", "sysmanage-agent-3.15.0.28-openbsd80.tgz", body=body)

@@ -232,6 +232,11 @@ def test_a_missing_tool_ends_the_reader_quietly():
     assert not list(logs.macos_log_stream(lambda: False, ["/nonexistent/log"]))
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="rotation renames the log while the reader holds it open, which "
+    "Windows refuses (the reader is BSD-only)",
+)
 def test_the_syslog_reader_follows_new_lines_and_a_rotation(tmp_path):
     path = tmp_path / "messages"
     path.write_text("Dec 13 09:00:00 h /bsd: wd0d: uncorrectable data error old\n")

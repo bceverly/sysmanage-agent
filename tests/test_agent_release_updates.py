@@ -130,7 +130,8 @@ def test_the_lookup_uses_the_hosts_mirror():
     seen = []
     with patch.object(upgrade, "latest_version",
                       side_effect=lambda base, chan: seen.append((base, chan)) or "3.16.0.4"), \
-         patch.object(aru.platform, "release", return_value="8.0"):  # fmt: skip
+         patch.object(aru.platform, "release", return_value="8.0"), \
+         patch.object(upgrade.platform, "processor", return_value="amd64"):  # fmt: skip
         assert aru._lookup("openbsd") == "3.16.0.4"
     assert seen == [("https://mirror.example/agent", "openbsd")]
 
@@ -154,6 +155,7 @@ def test_freebsd_repository_check():
     assert aru.freebsd_from_repository(missing) is False
 
 
+@pytest.mark.usefixtures("unprivileged_sudo")
 def test_freebsd_has_a_channel_and_installs_with_the_granted_command():
     assert upgrade.channel("freebsd", "amd64", "14.4-RELEASE-p8") == (
         "freebsd",

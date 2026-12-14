@@ -371,6 +371,7 @@ class TestLinuxOperationsRootDetection:
             assert not call_args["command"].startswith("sudo")
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("unprivileged_sudo")
     async def test_add_apt_repository_as_non_root(self, linux_ops, mock_agent):
         """Test adding APT repository when running as non-root."""
         mock_agent.system_ops.execute_shell_command.return_value = {

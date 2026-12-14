@@ -44,7 +44,10 @@ def _sudo(values):
 
 
 @pytest.fixture
-def unprivileged():
+def unprivileged(unprivileged_sudo):
+    """Root-only DMI files refuse; the agent is not root and sudo is there
+    (``unprivileged_sudo``: Windows CI has no euid, which reads as root)."""
+    del unprivileged_sudo
     with patch(f"{MOD}._read_file", side_effect=_denied_files), patch(
         f"{MOD}._tool", side_effect=lambda name: f"/usr/bin/{name}"
     ), patch(f"{MOD}.shutil.which", return_value="/usr/bin/sudo"):

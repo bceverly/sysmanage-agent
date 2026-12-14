@@ -38,9 +38,13 @@ def use_helper() -> bool:
 
 def _own_directory(path: str) -> bool:
     """The file is in a directory of the agent's own (its state directory):
-    it removes it itself, whoever wrote the file."""
+    it removes it itself, whoever wrote the file.  Windows has no euid and no
+    root helper: the agent (LocalSystem) removes what it manages itself."""
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid is None:
+        return True
     try:
-        return os.stat(os.path.dirname(path)).st_uid == os.geteuid()
+        return os.stat(os.path.dirname(path)).st_uid == geteuid()
     except OSError:
         return False
 

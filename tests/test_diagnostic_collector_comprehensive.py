@@ -23,6 +23,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from src.sysmanage_agent.diagnostics.diagnostic_collector import DiagnosticCollector
+from tests.test_diagnostic_collector import _systemd_linux
 
 # Constants for patching
 _PLATFORM_SYSTEM = (
@@ -544,7 +545,7 @@ Jan 01 10:02:00 hostname kernel: Out of memory: Kill process 1234 (java) score 9
             ]
         )
 
-        with patch(
+        with _systemd_linux(), patch(
             _DIAG_AIOFILES_OPEN, return_value=_mock_aiofiles_open("ERROR: Test error")
         ):
             result = await collector._collect_error_logs()
@@ -569,7 +570,8 @@ class TestMultiPlatformSupport(TestDiagnosticCollectorSetup):
             ]
         )
 
-        result = await collector._collect_system_logs()
+        with _systemd_linux():
+            result = await collector._collect_system_logs()
 
         assert "journalctl_recent" in result
         assert "dmesg_recent" in result

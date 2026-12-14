@@ -9,13 +9,14 @@ systemd-run, find, sed, rsync, curl, chmod, chown, install, mv, useradd or
 signed it, and writes a signed file from the signed content.  A root agent,
 and a step without root, keep their own path."""
 
+import ast
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
 from src.sysmanage_agent.core import root_files, root_helper
-from src.sysmanage_agent.operations import plan_steps
+from src.sysmanage_agent.operations import generic_deployment_plan, plan_steps
 from src.sysmanage_agent.operations.generic_deployment import GenericDeployment
 
 
@@ -41,6 +42,8 @@ def helper(monkeypatch):
     monkeypatch.setattr(root_helper, "signed_fields",
                         lambda agent=None: {"envelope": {"m": 1}, "announcement": "doc"})  # fmt: skip
     monkeypatch.setattr(plan_steps, "is_root", lambda: False)
+    # Unprivileged wherever the suite runs (Windows has no euid: root there).
+    monkeypatch.setattr(generic_deployment_plan, "is_root", lambda: False)
     return fake
 
 
@@ -210,10 +213,15 @@ async def test_a_rollback_in_a_root_owned_directory_asks_the_helper(helper, tmp_
 
 
 def test_the_agent_and_its_helper_agree_on_the_programs():
+    """Read from the helper's source rather than run: it is POSIX-only (it
+    needs os.O_NOFOLLOW at import), and the suite also runs on Windows."""
     part = Path(__file__).resolve().parent.parent / "installer/common/agent-helper-plan"
-    namespace = {}
-    # nosemgrep: exec-detected -- executes the repository's own installer/common/agent-helper-plan to test it, no outside input
-    exec(  # nosec B102 # pylint: disable=exec-used
-        compile(part.read_text(encoding="utf-8"), str(part), "exec"), namespace
-    )
-    assert frozenset(namespace["PLAN_TOOLS"]) == plan_steps.PLAN_TOOLS
+    tree = ast.parse(part.read_text(encoding="utf-8"), str(part))
+    tools = [
+        ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(getattr(t, "id", None) == "PLAN_TOOLS" for t in node.targets)
+    ]
+    assert len(tools) == 1
+    assert frozenset(tools[0]) == plan_steps.PLAN_TOOLS

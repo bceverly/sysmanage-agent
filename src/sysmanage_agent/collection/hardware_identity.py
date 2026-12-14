@@ -39,6 +39,7 @@ import json
 import logging
 import os
 import platform
+import posixpath
 import re
 import shutil
 import subprocess  # nosec B404  # fixed argv, no shell
@@ -234,7 +235,8 @@ def _sudo_run(command, system: Optional[str] = None) -> Tuple[Optional[str], str
     )
 
     argv = elevate(command, system)
-    if not os.path.isabs(command[0]) or argv[0] not in ("sudo", "doas"):
+    # posixpath: these reads are Linux / BSD files, whatever the host.
+    if not posixpath.isabs(command[0]) or argv[0] not in ("sudo", "doas"):
         return None, UNPRIVILEGED
     path = command[-1]
     try:

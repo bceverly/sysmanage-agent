@@ -12,13 +12,19 @@ trust this user's files as it trusts root's, and gpg is a recording stub."""
 import io
 import json
 import os
-import pwd
 import subprocess
 from types import SimpleNamespace
 
 import pytest
 
 from tests.agent_helper_support import _helper  # noqa: F401
+
+# POSIX only; imported this way so Windows can still collect the file and
+# apply the skip below (a bare `import pwd` failed collection there).
+try:
+    import pwd
+except ImportError:  # Windows
+    pwd = None  # pylint: disable=invalid-name
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the helper is POSIX only")
 
@@ -271,7 +277,7 @@ def test_the_embedded_callback_is_the_agents_callback(helper):
 
 # -------------------------------------------------------------- OpenPGP keys
 
-ME = pwd.getpwuid(os.getuid())
+ME = pwd.getpwuid(os.getuid()) if pwd else None
 KEY = "-----BEGIN PGP PUBLIC KEY BLOCK-----\nabc\n-----END PGP PUBLIC KEY BLOCK-----\n"
 
 

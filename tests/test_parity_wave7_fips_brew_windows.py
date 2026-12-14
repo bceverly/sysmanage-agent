@@ -257,6 +257,10 @@ async def test_homebrew_install_failure_and_refusals(tmp_path):
         assert "root" in (await hb.install(USER))["error"]
 
 
+@pytest.mark.skipif(
+    os.name != "posix",
+    reason="runs the real /bin/echo and /bin/sleep (the installer is macOS-only)",
+)
 @pytest.mark.asyncio
 async def test_the_installer_process_and_its_timeout():
     assert await hb._run_as(["/bin/echo", "hi"], "/") == (0, "hi\n")
@@ -284,7 +288,8 @@ def test_the_download_is_size_capped_and_root_only(monkeypatch, tmp_path):
     assert not failed.exists()  # a failed download leaves nothing behind
     with patch.object(hb.urllib.request, "urlopen", return_value=_body([b"xar!"])):
         path = hb._download()
-    assert oct(os.stat(os.path.dirname(path)).st_mode & 0o777) == "0o700"
+    if os.name == "posix":  # Windows has no POSIX modes; the installer is macOS-only
+        assert oct(os.stat(os.path.dirname(path)).st_mode & 0o777) == "0o700"
     with open(path, "rb") as handle:
         assert handle.read() == b"xar!"
     os.unlink(path)

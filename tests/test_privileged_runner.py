@@ -13,6 +13,8 @@ installed."""
 
 import asyncio
 import subprocess
+import sys
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -161,7 +163,11 @@ def _mode(euid, sudo="/usr/bin/sudo", user="sysmanage-agent", grants=True):
     euid_patch, which_patch, system_patch = _as(euid, sudo=sudo)
     with euid_patch, which_patch, system_patch, patch.object(
         ap.sys, "platform", "linux"
-    ), patch("pwd.getpwuid", return_value=pwd_entry), patch.object(
+    ), patch.dict(
+        # A stand-in pwd module: the real one does not exist on Windows CI.
+        sys.modules,
+        {"pwd": SimpleNamespace(getpwuid=lambda _uid: pwd_entry)},
+    ), patch.object(
         ap, "_check_sudoers_privileges", return_value=grants
     ):
         return ap.privilege_mode(), ap.is_running_privileged(), ap.privilege_report()

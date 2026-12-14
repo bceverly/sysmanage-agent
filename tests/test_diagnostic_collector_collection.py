@@ -22,6 +22,7 @@ from tests.test_diagnostic_collector import (
     _DIAG_AIOFILES_OPEN,
     _mock_aiofiles_open,
     _mock_aiofiles_open_error,
+    _systemd_linux,
 )
 
 
@@ -96,7 +97,8 @@ class TestDiagnosticCollectorCollection:  # pylint: disable=too-many-public-meth
             return_value={"success": True, "result": {"stdout": "log data"}}
         )
 
-        result = await self.collector._collect_system_logs()
+        with _systemd_linux():
+            result = await self.collector._collect_system_logs()
 
         assert "journalctl_recent" in result
         assert "dmesg_recent" in result
@@ -517,7 +519,9 @@ class TestDiagnosticCollectorCollection:  # pylint: disable=too-many-public-meth
             "INFO: line 1\nERROR: error line\nDEBUG: line 2\nERROR: another error"
         )
 
-        with patch(_DIAG_AIOFILES_OPEN, return_value=_mock_aiofiles_open(log_content)):
+        with _systemd_linux(), patch(
+            _DIAG_AIOFILES_OPEN, return_value=_mock_aiofiles_open(log_content)
+        ):
             result = await self.collector._collect_error_logs()
 
             assert "system_errors" in result
@@ -562,7 +566,8 @@ class TestDiagnosticCollectorCollection:  # pylint: disable=too-many-public-meth
             side_effect=Exception("Test error")
         )
 
-        result = await self.collector._collect_error_logs()
+        with _systemd_linux():
+            result = await self.collector._collect_error_logs()
 
         assert "error" in result
         assert "Test error" in result["error"]

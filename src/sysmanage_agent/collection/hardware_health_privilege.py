@@ -22,6 +22,7 @@ stay unprivileged.
 
 import os
 import platform
+import posixpath
 from typing import Callable, Dict, Optional, Tuple
 
 from src.sysmanage_agent.collection.hardware_identity import _tool
@@ -93,7 +94,8 @@ def privileged_runner(run: Runner, root=None, system: Optional[str] = None) -> R
         if not needs_root(argv, system):
             return run(argv)
         path = _tool(argv[0])
-        if not os.path.isabs(path):
+        # posixpath: only Linux and the BSDs escalate (``_SUDO_FORMS``).
+        if not posixpath.isabs(path):
             return -1, ""  # not installed -- same answer the plain call gives
         elevated = elevate([path, *argv[1:]], system)
         if elevated[0] not in ("sudo", "doas"):

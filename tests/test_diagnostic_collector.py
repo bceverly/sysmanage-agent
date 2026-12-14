@@ -9,10 +9,12 @@ Tests the DiagnosticCollector class for diagnostic data collection.
 
 # pylint: disable=protected-access,unused-argument,attribute-defined-outside-init
 
+import contextlib
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
+from src.sysmanage_agent.diagnostics import diagnostic_commands
 from src.sysmanage_agent.diagnostics.diagnostic_collector import DiagnosticCollector
 
 _DIAG_AIOFILES_OPEN = (
@@ -41,6 +43,31 @@ def _mock_aiofiles_open_error(error=None):
     mock_ctx.__aenter__ = AsyncMock(side_effect=error)
     mock_ctx.__aexit__ = AsyncMock(return_value=False)
     return mock_ctx
+
+
+@contextlib.contextmanager
+def _systemd_linux():
+    """Pin the collector to a systemd Linux host, whatever OS runs the suite.
+
+    The per-OS command lists default to ``platform.system()`` and to
+    ``shutil.which`` (bound when the module is imported), so a Windows CI host
+    -- or a Linux one without journalctl -- got the plain syslog commands."""
+
+    def journal(name):
+        return f"/usr/bin/{name}" if name == "journalctl" else None
+
+    system_logs = diagnostic_commands.system_logs
+    error_logs = diagnostic_commands.error_logs
+    with patch("platform.system", return_value="Linux"), patch.object(
+        diagnostic_commands,
+        "system_logs",
+        side_effect=lambda: system_logs("Linux", journal),
+    ), patch.object(
+        diagnostic_commands,
+        "error_logs",
+        side_effect=lambda: error_logs("Linux", journal),
+    ):
+        yield
 
 
 class TestDiagnosticCollector:  # pylint: disable=too-many-public-methods

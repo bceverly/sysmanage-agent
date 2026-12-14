@@ -13,6 +13,7 @@ the server's smartmontools install offer reacts to."""
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -41,6 +42,14 @@ class Recorder:
 
 
 # --- the escalating runner ---------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _linux_host(monkeypatch, unprivileged_sudo):
+    """An unprivileged Linux agent with sudo installed, whatever OS runs the
+    suite: the runner escalates by ``platform.system()``'s sudoers forms."""
+    del unprivileged_sudo
+    monkeypatch.setattr(priv, "platform", SimpleNamespace(system=lambda: "Linux"))
 
 
 @pytest.fixture

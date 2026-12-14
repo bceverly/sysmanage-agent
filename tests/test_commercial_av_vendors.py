@@ -14,6 +14,8 @@ publishes none), copied verbatim where a sample exists; each is named.
 
 import subprocess
 
+import pytest
+
 from src.sysmanage_agent.collection import commercial_av_parsers as parse
 from src.sysmanage_agent.collection import commercial_av_vendors as vendors
 from src.sysmanage_agent.collection import commercial_av_windows as windows
@@ -186,6 +188,7 @@ def test_nothing_installed_runs_nothing():
     assert not host.calls
 
 
+@pytest.mark.usefixtures("unprivileged_sudo")
 def test_crowdstrike_on_linux_through_exact_sudo_rules():
     host = FakeHost(
         files={vendors.FALCONCTL_LINUX}, processes={"falcon-sensor"},

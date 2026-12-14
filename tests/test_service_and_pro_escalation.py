@@ -27,6 +27,7 @@ SYSTEMCTL = ["/usr/bin/systemctl", "enable", "clamav-daemon"]
 
 
 class TestServiceEscalation:
+    @pytest.mark.usefixtures("unprivileged_sudo")
     def test_unprivileged_systemctl_goes_through_sudo(self):
         with patch.object(
             agent_privileges.os, "geteuid", return_value=999, create=True
@@ -47,6 +48,7 @@ class TestServiceEscalation:
         ):
             assert agent_privileges.escalate_service_cmd(cmd) == cmd
 
+    @pytest.mark.usefixtures("unprivileged_sudo")
     @pytest.mark.asyncio
     async def test_the_service_control_path_uses_it(self):
         from src.sysmanage_agent.core import agent_utils
@@ -101,6 +103,7 @@ class TestProOutcome:
         assert _pro_output(_shell(False, stdout="not attached")) == "not attached"
         assert _pro_output(_shell(False, stdout="x", stderr="boom")) == "boom"
 
+    @pytest.mark.usefixtures("unprivileged_sudo")
     @pytest.mark.asyncio
     async def test_enable_reports_success_and_escalates_noninteractively(self):
         agent = MagicMock()

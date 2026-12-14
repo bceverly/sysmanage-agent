@@ -8,6 +8,8 @@ looked healthy."""
 
 # pylint: disable=protected-access
 
+import pytest
+
 from src.sysmanage_agent.collection import package_manager_health as health
 
 
@@ -74,6 +76,7 @@ def test_freebsd_missing_dependencies():
     assert found["manager"] == "pkg" and found["needs_repair"]
 
 
+@pytest.mark.usefixtures("unprivileged_sudo")
 def test_repair_runs_the_standard_fix_then_checks_again(monkeypatch):
     monkeypatch.setattr(health.os, "geteuid", lambda: 1000, raising=False)
     state = {"updates": ["0001"]}
@@ -106,6 +109,7 @@ def test_a_failed_repair_says_so_with_its_output(monkeypatch):
     assert "error processing package snapd" in result["output"]
 
 
+@pytest.mark.usefixtures("unprivileged_sudo")
 def test_missing_dependencies_are_fetched_after_dpkg_gives_up(monkeypatch):
     """Lab, 2026-11-19: ``dpkg --configure -a`` stops at "dependency
     problems" when what an interrupted run was installing is missing; the
@@ -144,7 +148,9 @@ def test_nothing_is_checked_where_there_is_no_manager_it_knows():
         health.check(run=tools.run, **_probe(tools, system="Darwin"))["manager"] is None
     )
     assert health.unavailable_reason(system="Windows") == "wrong_platform"
-    assert health.unavailable_reason(system="Linux") is None
+    assert (
+        health.unavailable_reason(system="Linux", lookup=Tools({"dpkg"}).which) is None
+    )
 
 
 def test_the_sudoers_grant_exactly_the_repair_commands():

@@ -25,6 +25,7 @@ it could never remove (ROADMAP 28.16, GAP-A12).  Adding was broken too:
 import asyncio
 import logging
 import os
+import posixpath
 import re
 import shlex
 from typing import Any, Dict, Optional
@@ -79,7 +80,8 @@ def freebsd_toggle(content: str, enable: bool) -> str:
 def _freebsd_path(name: str) -> Optional[str]:
     if not _NAME.match(name or ""):
         return None
-    return os.path.join(FREEBSD_REPOS_DIR, f"{name}.conf")
+    # posixpath: a FreeBSD path, the same on every host that builds it.
+    return posixpath.join(FREEBSD_REPOS_DIR, f"{name}.conf")
 
 
 async def freebsd_add(name: str, url: str) -> Dict[str, Any]:
