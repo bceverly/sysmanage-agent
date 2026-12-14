@@ -369,12 +369,14 @@ def test_the_windows_script_survives_a_failed_install():
     assert lines[-2].startswith("schtasks /Delete /TN " + up.TASK_NAME)
 
 
-def test_a_failed_task_is_the_error():
+def test_a_failed_task_is_the_error(tmp_path):
     def run(argv, **_kwargs):
         return subprocess.CompletedProcess(argv, 1, "", "Access is denied.")
 
+    # tmp_path, never the working directory: the script is written first,
+    # and a stray upgrade.cmd in the checkout got committed (2026-12-14).
     with pytest.raises(up.UpgradeError, match="Access is denied"):
-        up.windows_task(os.getcwd(), "x.msi", run)
+        up.windows_task(str(tmp_path), str(tmp_path / "x.msi"), run)
 
 
 def test_a_current_agent_downloads_nothing():

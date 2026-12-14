@@ -264,3 +264,8 @@ src/security/pqnative/_pqnative*.so
 # the sha256-verified release binaries.  Local only.
 .venv-supplychain/
 .tools/
+
+# Written by agent self-upgrade tests if one forgets tmp_path (2026-12-14).
+/upgrade.cmd
+/msiexec.log
+/result.txt
