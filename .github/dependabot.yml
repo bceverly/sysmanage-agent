@@ -25,8 +25,11 @@ updates:
       - "python"
       - "security"
     allow:
+      # Direct only: "indirect" opened a version bump for every transitive
+      # package (side-channel-list, es-to-primitive...) -- a flood of PRs,
+      # each running the full CI.  Security fixes for transitive packages
+      # still arrive through Dependabot security updates (2026-12-14).
       - dependency-type: "direct"
-      - dependency-type: "indirect"
     ignore:
       # Critical security dependencies should never be ignored
       # Ignore only patch updates for very stable dependencies
