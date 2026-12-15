@@ -5589,7 +5589,11 @@ jobs:
           # healthy.  Same fix as the sysmanage repo -- see the comment there.
           n=0; ok=0
           until [ "$n" -ge 5 ]; do
-            if copr-cli build --nowait "$COPR_USERNAME"/sysmanage-agent "$SRPM_PATH" | tee /tmp/copr-build.log; then ok=1; break; fi
+            # pipefail: the pipeline's status is otherwise tee's, so an
+            # expired token ("Login invalid/expired") passed as a success
+            # and no agent build reached Copr for two months (2026-10-19 to
+            # 2026-12-15).
+            if (set -o pipefail; copr-cli build --nowait "$COPR_USERNAME"/sysmanage-agent "$SRPM_PATH" | tee /tmp/copr-build.log); then ok=1; break; fi
             n=$((n+1)); echo "::warning::copr-cli build attempt $n/5 failed; retrying in $((n*20))s"; sleep $((n*20))
           done
           [ "$ok" = 1 ] || { echo "::error::copr-cli build failed after 5 attempts"; exit 1; }
@@ -5598,6 +5602,10 @@ jobs:
           # without waiting on the slow chroots.  Still running at the end of
           # the budget is normal and not an error.
           BUILD_ID=$(grep -oE 'Created builds: [0-9]+' /tmp/copr-build.log | grep -oE '[0-9]+' | head -1)
+          if [ -z "$BUILD_ID" ]; then
+            echo "::error title=Copr::Copr created no build (no 'Created builds:' line above). If it says 'Login invalid/expired', renew the token at https://copr.fedorainfracloud.org/api and update this repository's COPR_LOGIN / COPR_API_TOKEN secrets."
+            exit 1
+          fi
           if [ -n "$BUILD_ID" ]; then
             echo "Watching build $BUILD_ID for early failures (up to 5 minutes)..."
             n=0

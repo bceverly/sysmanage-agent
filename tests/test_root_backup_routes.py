@@ -20,7 +20,7 @@ from src.sysmanage_agent.backup import storage_prepare
 from src.sysmanage_agent.backup.proxy_mixin import BackupProxyMixin
 from src.sysmanage_agent.backup.storage_actions_mixin import BackupStorageActionsMixin
 from src.sysmanage_agent.cloud_backup.operations import CloudBackupOperations
-from src.sysmanage_agent.core import root_backup, root_helper
+from src.sysmanage_agent.core import root_backup, root_files, root_helper
 from src.sysmanage_agent.operations.backup_operations import BackupOperations
 
 RUN = "5f0c2b1e-8d4a-4c3b-9e2f-1a2b3c4d5e6f"
@@ -184,6 +184,9 @@ async def test_a_linux_run_key_goes_through_the_helper(helper, monkeypatch):
 @pytest.mark.asyncio
 async def test_a_refused_key_removes_what_was_installed(helper, monkeypatch):
     monkeypatch.setattr(key_files, "SYSTEM", "Linux")
+    # The key directory is root's (Linux): the helper removes the key.  On a
+    # Windows runner, with no euid, the agent would unlink it itself.
+    monkeypatch.setattr(root_files, "_own_directory", lambda path: False)
     answers = iter([{"ok": True}, {"ok": False, "code": "x", "detail": "refused"},
                     {"ok": True}])  # fmt: skip
 

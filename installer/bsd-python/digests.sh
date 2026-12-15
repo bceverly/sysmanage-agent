@@ -17,12 +17,14 @@
 # stdout is sometimes evaluated by their caller.
 # Same file in sysmanage and sysmanage-agent.
 
-# digest_of sha256|sha512 FILE: the file's digest, in lowercase hex.
+# digest_of sha256|sha512 FILE: the file's digest, in lowercase hex.  Read
+# from stdin: given a name, GNU sha256sum escapes one holding a backslash
+# and puts "\" before the digest (a Windows path, in the Windows CI leg).
 digest_of() {
 	if command -v "${1}sum" >/dev/null 2>&1; then
-		"${1}sum" "$2" | cut -d' ' -f1
+		"${1}sum" <"$2" | cut -d' ' -f1
 	else
-		openssl dgst "-$1" -r "$2" | cut -d' ' -f1
+		openssl dgst "-$1" -r <"$2" | cut -d' ' -f1
 	fi
 }
 

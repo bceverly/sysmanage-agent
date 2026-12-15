@@ -14,6 +14,7 @@ import hashlib
 import importlib.util
 import re
 import subprocess  # nosec B404  # runs sh on fixed arguments
+import sys
 from pathlib import Path
 
 import pytest
@@ -646,6 +647,8 @@ def test_digests_verify_needs_both(tmp_path, sha256, sha512, failed, tools):
     source.write_bytes(SOURCE)
     env = None
     if tools == "openssl":
+        if sys.platform == "win32":
+            pytest.skip("a PATH of symlinked tools does not run on Windows")
         bin_dir = tmp_path / "bin"
         bin_dir.mkdir()
         for tool in ("sh", "cut", "sed", "openssl"):
@@ -677,6 +680,8 @@ def test_digests_verify_needs_both(tmp_path, sha256, sha512, failed, tools):
 )
 def test_cross_fetch_stops_on_either_digest(tmp_path, served, stops):
     """lib.sh's cross_fetch, with a curl that serves ``served``."""
+    if sys.platform == "win32":
+        pytest.skip("a stub curl script on PATH does not run on Windows")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (tmp_path / "served").write_bytes(served)

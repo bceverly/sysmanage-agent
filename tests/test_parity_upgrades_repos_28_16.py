@@ -9,6 +9,7 @@ third-party repositories on Alpine, Arch, the BSDs, macOS and Windows."""
 
 import hashlib
 import os
+import posixpath
 import subprocess  # nosec B404
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -485,7 +486,10 @@ async def test_freebsd_change(tmp_path):
         assert (await bsd.freebsd_change("mine", "disable"))["success"] is True
         assert "enabled: no" in write.call_args[0][1]
         assert (await bsd.freebsd_change("mine", "delete"))["success"] is True
-        remove.assert_called_once_with(str(conf), "FreeBSD")
+        # A FreeBSD path: "/" on every runner, Windows' included.
+        remove.assert_called_once_with(
+            posixpath.join(str(tmp_path), "mine.conf"), "FreeBSD"
+        )
         assert (await bsd.freebsd_change("absent", "enable"))["success"] is False
         assert (await bsd.freebsd_change("../x", "enable"))["success"] is False
 

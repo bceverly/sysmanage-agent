@@ -22,16 +22,25 @@ from pathlib import Path
 
 MARKER = "_cross_bsd_release"
 
-SYSTEM_OLD = """\t*-*-wasi)
+# configure's refusal, in both the text replaced and its replacement.  Its
+# host variable is the shell variable configure sets, not nginx's (one line, so the
+# suppression sits on the line the rule matches).
+REFUSE = '\t\tas_fn_error $? "cross build not supported for $host" "$LINENO" 5\n'  # nosemgrep: generic.nginx.security.request-host-used.request-host-used
+
+SYSTEM_OLD = (
+    """\t*-*-wasi)
 \t    ac_sys_system=WASI
 \t    ;;
 \t*)
 \t\t# for now, limit cross builds to known configurations
 \t\tMACHDEP="unknown"
-\t\tas_fn_error $? "cross build not supported for $host" "$LINENO" 5
-\tesac
+"""
+    + REFUSE
+    + """\tesac
 \tac_sys_release="""
-SYSTEM_NEW = """\t*-*-wasi)
+)
+SYSTEM_NEW = (
+    """\t*-*-wasi)
 \t    ac_sys_system=WASI
 \t    ;;
 \t*-*-freebsd*|*-*-netbsd*|*-*-openbsd*)
@@ -46,9 +55,11 @@ SYSTEM_NEW = """\t*-*-wasi)
 \t*)
 \t\t# for now, limit cross builds to known configurations
 \t\tMACHDEP="unknown"
-\t\tas_fn_error $? "cross build not supported for $host" "$LINENO" 5
-\tesac
+"""
+    + REFUSE
+    + """\tesac
 \tac_sys_release=${_cross_bsd_release:-}"""
+)
 CPU_OLD = """\t*-*-vxworks*)
 \t\t_host_cpu=$host_cpu
 \t\t;;
