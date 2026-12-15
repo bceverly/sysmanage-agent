@@ -2,8 +2,13 @@ Source: sysmanage-agent
 Section: admin
 Priority: optional
 Maintainer: Bryan Everly <bryan@theeverlys.com>
+# libyaml-dev wherever PyYAML is built from source here or in
+# riscv64-wheels.yml (no PyPI wheel for ppc64el / riscv64, which then link
+# libyaml-0.so.2): with it installed, dh_shlibdeps puts libyaml-0-2 in
+# ${shlibs:Depends}.  amd64 / arm64 install PyPI's wheels (libyaml inside).
+# The same processor list as the server's debian/control.
 Build-Depends: debhelper-compat (= 13), python3-all (>= 3.10), python3-venv, python3-pip,
- libyaml-dev [riscv64]
+ libyaml-dev [riscv64 ppc64el s390x]
 Standards-Version: 4.6.2
 Homepage: https://github.com/bceverly/sysmanage-agent
 Vcs-Git: https://github.com/bceverly/sysmanage-agent.git

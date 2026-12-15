@@ -246,11 +246,15 @@ fi
 # grpcio's debug info alone filled the NetBSD CI VM's disk mid-build ("No
 # space left on device", 2026-12-10) -- for symbols "Trim and strip" throws
 # away anyway.  distutils puts CFLAGS after the inherited flags, so -g0 wins.
+# EV_USE_INOTIFY=0: FreeBSD 14.5 (and 15) have inotify(2), so gevent's
+# bundled libev configure finds it and ev.c then includes the Linux-only
+# <sys/statfs.h> ("'sys/statfs.h' file not found", v3.16.1.3).  libev uses
+# kqueue on the BSDs either way; ev.c keeps a -D over its config.h.
 # shellcheck disable=SC2086  # REQS and PIP_EXTRA are word lists
 CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" CFLAGS="-g0" \
 	GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
 	OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
-	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS $RUNPATH" \
+	CPPFLAGS="-I$DEPS/include -DEV_USE_INOTIFY=0" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS $RUNPATH" \
 	"$PY" -m pip install --no-cache-dir --disable-pip-version-check \
 	--no-warn-script-location $REQS $PIP_EXTRA
 

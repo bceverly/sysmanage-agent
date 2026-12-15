@@ -35,7 +35,7 @@ ci:semgrep-cloud | advisory | advisory | - | - | P: private repository: no Semgr
 ci:semgrep-packs | gating | gating | gating | gating | -
 ci:snyk | advisory | advisory | - | - | S: advisory enrichment, needs SNYK_TOKEN; Safety + pip-audit + OSV + npm audit gate; A: advisory enrichment, needs SNYK_TOKEN; Safety + pip-audit + OSV gate
 ci:sonarcloud | advisory | advisory | - | - | S: advisory quality gate on push to main (public repositories only); A: advisory quality gate on push to main (public repositories only)
-ci:trivy | advisory | - | - | - | S: advisory, tag-only filesystem scan in pen-tests.yml (OPEN: agent ships packages too)
+ci:trivy | advisory | - | - | - | S: advisory filesystem scan in security.yml (main, pull requests, weekly) (OPEN: agent ships packages too)
 ci:trufflehog | gating | gating | - | gating | P: OPEN: no secret scan in CI yet (local make security-secrets grep)
 ci:workflows-lint | gating | gating | gating | gating | -
 image:semgrep | 1.188.0 | 1.188.0 | 1.188.0 | 1.188.0 | -

@@ -96,7 +96,7 @@ DECLARED = {
         "sysmanage": "advisory, tag-only second opinion in pen-tests.yml; TruffleHog is the gate",
     },
     "ci:trivy": {
-        "sysmanage": "advisory, tag-only filesystem scan in pen-tests.yml (OPEN: agent ships packages too)",
+        "sysmanage": "advisory filesystem scan in security.yml (main, pull requests, weekly) (OPEN: agent ships packages too)",
     },
     "ci:snyk": {
         "sysmanage": "advisory enrichment, needs SNYK_TOKEN; Safety + pip-audit + OSV + npm audit gate",

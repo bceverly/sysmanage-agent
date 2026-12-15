@@ -268,11 +268,13 @@ def _release_check(text: str) -> set:
 
 
 # Where the workflow lists the cross-built processors, by the job names each
-# repository uses (sysmanage-agent's first, sysmanage's second).
+# repository uses (sysmanage-agent's first, sysmanage's second).  The package
+# jobs' cross legs are jobs of their own, apart from the required amd64 ones
+# (test_release_optional_legs.py).
 WORKFLOW_LISTS = {
     "bsd-runtime-cross": ("bsd-runtime-cross",),
-    "FreeBSD package job": ("build-freebsd", "build-freebsd-pkg"),
-    "NetBSD package job": ("build-netbsd", "build-netbsd-pkg"),
+    "FreeBSD package job": ("build-freebsd-cross", "build-freebsd-pkg-cross"),
+    "NetBSD package job": ("build-netbsd-cross", "build-netbsd-pkg-cross"),
 }
 PACKAGE_OS = {"freebsd": "FreeBSD", "netbsd": "NetBSD"}
 
@@ -326,7 +328,12 @@ def test_pkg_and_sudo_ship_for_every_freebsd_leg_without_a_repository():
     }
     check = re.search(r"for want in (freebsd\d+_\w+(?: freebsd\d+_\w+)*); do", text)
     assert check and set(check.group(1).split()) == wanted
-    condition = "if: matrix.arch == 'riscv64' || matrix.arch == 'powerpc64le'"
+    # Only when the leg's runtime arrived (an optional leg without one is
+    # skipped, test_release_optional_legs.py).
+    condition = (
+        "if: steps.runtime.outcome == 'success' && "
+        "(matrix.arch == 'riscv64' || matrix.arch == 'powerpc64le')"
+    )
     for step in ("Cross-build the private sudo", "Cross-build pkg(8)"):
         block = job.split(f"- name: {step}\n", 1)[1]
         assert block.lstrip().startswith(condition), step
