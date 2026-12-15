@@ -84,7 +84,6 @@ _PRIVATE = "private repository: rationed self-hosted minutes, manual / tag CI"
 DECLARED = {
     "ci:codeql": {
         "sysmanage-professional-plus": "private repository: CodeQL needs GitHub Advanced Security",
-        "sysmanage-docs": "OPEN: public site JavaScript + Python scripts, not yet scanned (Bryan's call)",
     },
     "ci:scorecard": {
         "sysmanage-professional-plus": "private repository: Scorecard rates public repositories"
