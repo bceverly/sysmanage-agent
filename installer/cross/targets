@@ -1,0 +1,94 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# The BSD processors whose private Python is cross-compiled on Linux
+# (installer/cross/build.sh, ROADMAP 28.25).  Read by targets.py, the only
+# parser; build.sh and toolchain.sh ask it.
+# Same file in sysmanage and sysmanage-agent.
+#
+# "target" lines, one per leg:
+#   target NAME ARCH OS RELEASE TRIPLE RUST_TARGET RUST_STD OPENSSL BASELINE CHOICE
+#     NAME      the leg's release name, as the packages say it (freebsd14)
+#     ARCH      the processor, as the packages say it (aarch64)
+#     RELEASE   the release whose base system is the sysroot: the OLDEST
+#               supported minor, since a FreeBSD or NetBSD binary runs on
+#               later minors of its major, not earlier ones (the same
+#               release the amd64 bsd-runtime leg builds on)
+#     TRIPLE    clang's target; its OS version is what CPython's configure
+#               takes as `uname -r` (MACHDEP freebsd14, netbsd10 ...)
+#     RUST_TARGET / RUST_STD  rustc's target; "prebuilt" when rustup ships
+#               its standard library, else "build-std" (tier 3: built from
+#               rust-src with the pinned nightly, -Zbuild-std)
+#     OPENSSL   OpenSSL's Configure target (Configurations/10-main.conf)
+#     BASELINE  the explicit CPU baseline every C/C++ compile gets, words
+#               joined by commas.  NEVER rely on clang's default: Ubuntu's
+#               clang 21 defaults riscv64 to RVA23 (vector, bit-manipulation,
+#               Zicond ...), and FreeBSD 14.5 runs rv64gc userland only: the
+#               first vector instruction died with SIGILL (smoke test,
+#               2026-12-15).  aarch64 armv8-a and powerpc64le power8 are
+#               also what clang and FreeBSD default to today; saying so keeps
+#               a newer clang from raising them.
+#     CHOICE    system | bundle: whether the package carries our Python.
+#               The amd64 legs ask the release's own python3.12 in a VM
+#               (installer/bsd-python/decide.py); a cross build cannot run
+#               the target's Python, so the answer is written here, with
+#               its reason below.
+#
+# "set" lines, the base-system archives the sysroot is unpacked from:
+#   set NAME ARCH URL sha256:HEX sha512:HEX
+# Each is refused unless it matches BOTH digests (installer/bsd-python/
+# digests.sh; decided 2026-12-15): the one the release publishes, and our
+# own digest of the same bytes in the other algorithm.  Where they come from:
+#   FreeBSD  sha256: the release's MANIFEST beside base.txz
+#            (download.freebsd.org, releases/<arch>/<RELEASE>-RELEASE/
+#            MANIFEST, column 2), fetched 2026-12-15.  sha512: ours, computed
+#            2026-12-15 from the MANIFEST-checked download (FreeBSD
+#            publishes SHA-512 for its ISO images, CHECKSUM.SHA512, but not
+#            for the distribution sets)
+#   NetBSD   sha512: the release's binary/sets/SHA512 file (NetBSD publishes
+#            SHA-512 and MD5 only), fetched 2026-12-15; that is also our
+#            SHA-512 of the same bytes.  sha256: ours, computed 2026-12-15
+#            from the SHA512-checked download.  NetBSD 10.1 has moved to
+#            archive.netbsd.org (NetBSD 10.2 is current); 10.1 stays the
+#            sysroot because the amd64 leg builds on 10.1.  NetBSD needs the
+#            comp set too: it holds the C runtime start files, the headers
+#            and the linker names of the libraries.
+#
+# Why each CHOICE:
+#   freebsd14 *            bundle: base OpenSSL 3.0, no post-quantum key
+#                          exchange (decide.py says bundle on 14.5 amd64)
+#   freebsd15 aarch64      system: as amd64, whose leg decide.py answers
+#                          "system" on 15.1 (python312 links base OpenSSL
+#                          3.5); aarch64 is a tier-1 FreeBSD processor with
+#                          the same package set, so its python312 is the
+#                          same build
+#   freebsd15 riscv64,     bundle: FreeBSD publishes no packages for these
+#   freebsd15 powerpc64le  processors, so there is no python312 to depend on
+#   netbsd10 aarch64       bundle: as amd64 (decide.py: OpenSSL 3.0)
+#   netbsd11 *             bundle: forced, as the amd64 leg (matrix
+#                          bundle: 'true'): no system-Python form of the
+#                          NetBSD package exists yet (build-netbsd)
+
+target freebsd14 aarch64     freebsd 14.5 aarch64-unknown-freebsd14.5     aarch64-unknown-freebsd     prebuilt  BSD-aarch64 -march=armv8-a              bundle
+target freebsd14 riscv64     freebsd 14.5 riscv64-unknown-freebsd14.5     riscv64gc-unknown-freebsd   build-std BSD-riscv64 -march=rv64gc,-mabi=lp64d   bundle
+target freebsd14 powerpc64le freebsd 14.5 powerpc64le-unknown-freebsd14.5 powerpc64le-unknown-freebsd build-std BSD-ppc64le -mcpu=power8                bundle
+target freebsd15 aarch64     freebsd 15.1 aarch64-unknown-freebsd15.1     aarch64-unknown-freebsd     prebuilt  BSD-aarch64 -march=armv8-a              system
+target freebsd15 riscv64     freebsd 15.1 riscv64-unknown-freebsd15.1     riscv64gc-unknown-freebsd   build-std BSD-riscv64 -march=rv64gc,-mabi=lp64d   bundle
+target freebsd15 powerpc64le freebsd 15.1 powerpc64le-unknown-freebsd15.1 powerpc64le-unknown-freebsd build-std BSD-ppc64le -mcpu=power8                bundle
+target netbsd10  aarch64     netbsd  10.1 aarch64-unknown-netbsd10.1      aarch64-unknown-netbsd      build-std BSD-aarch64 -march=armv8-a              bundle
+target netbsd11  aarch64     netbsd  11.0 aarch64-unknown-netbsd11.0      aarch64-unknown-netbsd      build-std BSD-aarch64 -march=armv8-a              bundle
+target netbsd11  riscv64     netbsd  11.0 riscv64-unknown-netbsd11.0      riscv64gc-unknown-netbsd    build-std BSD-riscv64 -march=rv64gc,-mabi=lp64d   bundle
+
+set freebsd14 aarch64     https://download.freebsd.org/releases/arm64/aarch64/14.5-RELEASE/base.txz         sha256:4b7a61ed4ddbd598b5048d5800898ba0d43dcba4cdb12ba58302e0202eaa26aa sha512:6d0d5c87532828a99ccffd7d6e306c50e5ab20007ad3350f107e28fb96a68fd9a95a161fccc9693296adc38d6dd1af632b61d6ef84978847d0e304d5ec9105f5
+set freebsd14 riscv64     https://download.freebsd.org/releases/riscv/riscv64/14.5-RELEASE/base.txz         sha256:c2765dc6ff076740873390ef5ca43f937181343ff292dfce8ba8a449a5037b1e sha512:f05515c0b564af7093acd548947eae51bc8f38bbb04f601d78e002e7ce860a059c6409d274a9b04e271597412a1c4273e69d18687bee538bbc4def3146c99c0f
+set freebsd14 powerpc64le https://download.freebsd.org/releases/powerpc/powerpc64le/14.5-RELEASE/base.txz   sha256:9aa1bc878bef02efb16371edcd8b9845d0f7c3eb2879af796afd012ef76c8e1a sha512:b03f35cdc4afc631c6142090dfc1bc353b74fc29d84973ffa0b8c4291aff023091afff9f3a238ee237abf4e290fffb7a6bd982de13fc8842c8a157e06bc99481
+set freebsd15 aarch64     https://download.freebsd.org/releases/arm64/aarch64/15.1-RELEASE/base.txz         sha256:5b7a46a0abfbe23a1d4454b5600e2efcfce16b705bc7e9c851c37470c035ef98 sha512:678f1eacae829cb418db35601d7b4e04b726ea2c0d21ce620bf7fc6c99e2cee6d11d93e574e3e93923cfc2f541dd95d2201952c89241b96861526ff00d74de2a
+set freebsd15 riscv64     https://download.freebsd.org/releases/riscv/riscv64/15.1-RELEASE/base.txz         sha256:2a655295d3536848fb1c07c4ab55142ea15043b928490f4be098a984d12e6828 sha512:6f3ffad2d456e6f36eeb03f1962079749289963a51b265c5de2d440c6e7fc3b2f71380e14bc62038e8b91f6a3cdb09ad4c4be5f8be6fd489e16f1993aee4232f
+set freebsd15 powerpc64le https://download.freebsd.org/releases/powerpc/powerpc64le/15.1-RELEASE/base.txz   sha256:0726f197b48d9b7aced73bb3a179bb2dffa312f302527e92cb995b44d517cfce sha512:0664ff0a43a7cc5593326d86d249301e574a6c30044362def885a400087ebbc9dc7be9be5792b1f34fb18451c5019d73e22dc658a0e8d33b96d2694f28763403
+set netbsd10  aarch64     https://archive.netbsd.org/pub/NetBSD-archive/NetBSD-10.1/evbarm-aarch64/binary/sets/base.tar.xz sha256:8ad3350f88ab49f3f9da568e8d42abf61d51079e5797efc267739d6c810ad985 sha512:823ee9f774076626b0b5a50b0b91f07794bba3ac553f2b92c7bcc31359eae84f426533f731e538ace554058e68ba3280e24739c86f02570f9e52c67567193137
+set netbsd10  aarch64     https://archive.netbsd.org/pub/NetBSD-archive/NetBSD-10.1/evbarm-aarch64/binary/sets/comp.tar.xz sha256:5528dccd83ffcd47ad0078dc3d980f6451f2a91c4361525103d387d17c46b6a4 sha512:191d0072726d73ea898b6ce6b9f5e3d5b2aef1c6756c85322f155ccf597691020c9dfa0f8325943ff64025ef5e0968fdbbd1edbb75d2cf72e2781d07c5fb0f6a
+set netbsd11  aarch64     https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/evbarm-aarch64/binary/sets/base.tar.xz             sha256:28759aadf02f2a597d0c9686f7cac70d4c48a4d6f6a4cd2e3839c13fc8fc19c8 sha512:d17b3253959e110edba1755f481e707fd79a1a4a35bd7096a305c2959d6a5964713d4c35f439d76ca03d9252f8652d73f521ea6fc07a27ffa5ca22a80df6e7c5
+set netbsd11  aarch64     https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/evbarm-aarch64/binary/sets/comp.tar.xz             sha256:43ff8ea12ea32cab362af8e0b298f8c83ce6efddc29888dc4f50249a5bc379bd sha512:0719f3d94fd5cdedf83ad7418f1e254c898b388c320f28d3d39b8abf96fe6ea58b605be8dc9e02d4d76021f87e3f0cd2bc327560e887abc572fbae04742305fd
+set netbsd11  riscv64     https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/riscv-riscv64/binary/sets/base.tgz                 sha256:1bcbb505e5181640a7a590ee8d28eb38b27032d34e62215fe8844217a14a3318 sha512:7b989eca27fdf0cffecb3171b3c0c98a923ab87155c39e6b633551a14ecb69487433da501f9b1d98a6e66df7f26deb78538c56802b28724d69422e9834977e5b
+set netbsd11  riscv64     https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/riscv-riscv64/binary/sets/comp.tgz                 sha256:7e8cd0eefde9e6bdb226f2882b20b2964c645f5f4acdbbda52c98f39383db84c sha512:93020a8c1dc80e751d47407016062fb0a61e98ac6e9d5ec82fa3c5e8e4efc4da02cabb8653379e321e2537a76673e2e93caf1631e1c78da78cb0fa2275eb38a7

@@ -1,0 +1,222 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Shared settings and the toolchain for installer/cross (ROADMAP 28.25).
+# Sourced by build.sh, toolchain.sh and isa-gate.sh, which set CROSS_DIR
+# (this directory) first and then call
+#
+#   cross_init NAME ARCH    the leg's settings (targets.py) and paths
+#   cross_toolchain         sysroot + clang/lld wrappers, idempotent
+#
+# Everything large lives under CROSS_CACHE (default ~/.cache/sysmanage-cross;
+# /tmp is often a small tmpfs): dl/ the verified downloads, NAME-ARCH/ one
+# leg's sysroot, wrappers, libraries and build trees.  Nothing runs as root.
+# Same file in sysmanage and sysmanage-agent.
+
+say() { printf '\n==> %s\n' "$*" >&2; }
+die() { echo "installer/cross: $*" >&2; exit 1; }
+# digests_verify / digests_match: both digests of every download.
+# shellcheck source=installer/bsd-python/digests.sh
+. "$CROSS_DIR/../bsd-python/digests.sh"
+
+# The build machine's LLVM: CROSS_LLVM_BIN, else the directory clang really
+# lives in (/usr/lib/llvm-NN/bin on Debian and Ubuntu), which also holds
+# llvm-ar, llvm-readelf and the rest.
+cross_llvm_bin() {
+	if [ -n "${CROSS_LLVM_BIN:-}" ]; then
+		echo "$CROSS_LLVM_BIN"
+		return
+	fi
+	clang_path=$(command -v clang) || die "no clang on PATH (apt install clang lld llvm)"
+	dirname "$(readlink -f "$clang_path")"
+}
+
+# shellcheck disable=SC2034  # read by the files that source this one
+cross_init() {
+	[ $# -eq 2 ] || die "cross_init NAME ARCH"
+	REPO=$(cd "$CROSS_DIR/../.." && pwd)
+	# shellcheck source=installer/bsd-python/pins
+	. "$CROSS_DIR/../bsd-python/pins"
+	# shellcheck source=installer/cross/pins
+	. "$CROSS_DIR/pins"
+	leg=$(python3 -I "$CROSS_DIR/targets.py" shell "$1" "$2") || exit 2
+	eval "$leg"
+	CROSS_CACHE=${CROSS_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/sysmanage-cross}
+	DL=$CROSS_CACHE/dl
+	LEGDIR=$CROSS_CACHE/$CROSS_NAME-$CROSS_ARCH
+	SYSROOT=$LEGDIR/sysroot
+	TOOLS=$LEGDIR/tools          # the triple-named cc, c++, ar ... wrappers
+	DEPS=$LEGDIR/deps            # static OpenSSL, libffi, SQLite, libyaml
+	WORK=$LEGDIR/work            # source and build trees
+	STAGE=$LEGDIR/stage          # DESTDIR: the runtime lands in $STAGE$PREFIX
+	WHEELS=$LEGDIR/wheels
+	XENV=$LEGDIR/xenv            # crossenv's virtual environment
+	BUILDPY=$CROSS_CACHE/buildpy-$PY_VERSION   # the same CPython for the build machine
+	TOOLVENV=$CROSS_CACHE/tools-venv           # crossenv itself (tools.txt)
+	BUILD_TRIPLE=x86_64-pc-linux-gnu
+	PY_XY=${PY_VERSION%.*}
+	# The same paths and names as installer/bsd-lab/build-on-lab-host.sh,
+	# which tells the products apart by src/sysmanage_agent.  CROSS_PREFIX
+	# overrides the runtime's path.
+	# shellcheck disable=SC2153  # CROSS_OS comes from targets.py's eval above
+	case "$CROSS_OS" in
+		freebsd) BASE_PREFIX=/usr/local; OPENSSLDIR=/etc/ssl ;;
+		netbsd) BASE_PREFIX=/usr/pkg; OPENSSLDIR=/etc/openssl ;;
+	esac
+	if [ -d "$REPO/src/sysmanage_agent" ]; then
+		PREFIX=${CROSS_PREFIX:-$BASE_PREFIX/lib/sysmanage-agent/python}
+		ARCHIVE=sysmanage-python-$CROSS_NAME-$CROSS_ARCH.tar.gz
+	else
+		PREFIX=${CROSS_PREFIX:-$BASE_PREFIX/lib/sysmanage/python}
+		ARCHIVE=sysmanage-server-python-$CROSS_NAME-$CROSS_ARCH.tar.gz
+	fi
+	LLVM_BIN=$(cross_llvm_bin)
+	for tool in clang clang++ llvm-ar llvm-ranlib llvm-nm llvm-strip llvm-objcopy llvm-objdump llvm-readelf; do
+		[ -x "$LLVM_BIN/$tool" ] || die "$LLVM_BIN/$tool is missing (apt install clang lld llvm)"
+	done
+	command -v ld.lld >/dev/null 2>&1 || [ -x "$LLVM_BIN/ld.lld" ] || die "no ld.lld (apt install lld)"
+	JOBS=$(nproc)
+	CROSS_CC=$TOOLS/$TRIPLE-cc
+	CROSS_CXX=$TOOLS/$TRIPLE-c++
+	# The static libraries stay private to each shared object.  OpenSSL's
+	# riscv64 assembly calls AES_set_encrypt_key with a plain JAL, which lld
+	# refuses against a preemptible (exported) symbol ("R_RISCV_JAL cannot be
+	# used against symbol ...; recompile with -fPIC"); and an exported OpenSSL
+	# 3.5 would interpose on the base system's libcrypto.
+	EXCLUDE_LIBS="-Wl,--exclude-libs,libcrypto.a:libssl.a:libffi.a:libsqlite3.a:libyaml.a"
+}
+
+# cross_fetch URL FILE SHA256 SHA512: download URL to FILE unless FILE is
+# there already with both digests; refuse a download unless it has both
+# (installer/bsd-python/digests.sh).  Each digest's result is printed, the
+# cached file's too.
+cross_fetch() {
+	if ! digests_match "$2" "$3" "$4"; then
+		mkdir -p "$(dirname "$2")"
+		curl -fsSL --retry 3 --proto '=https' -o "$2.part" "$1" || die "cannot download $1"
+		if ! digests_verify "$(basename "$2")" "$2.part" "$3" "$4"; then
+			rm -f "$2.part"
+			die "$1 is not the pinned file (above); refusing it"
+		fi
+		mv "$2.part" "$2"
+		return 0
+	fi
+	digests_verify "$(basename "$2")" "$2" "$3" "$4" || die "$2 changed while it was checked"
+}
+
+# Unpack the libraries and headers of one base-system archive into SYSROOT.
+# Only the directories the set has (NetBSD's base has no /usr/include; its
+# comp has no /lib).  GNU tar on the build machine; FreeBSD's archives carry
+# file flags (SCHILY.fflags) it does not know and need not.
+cross_unpack_set() {
+	listing=$(tar -tf "$1" --warning=no-unknown-keyword | sed -n 's#^\./\(lib\|usr/lib\|usr/include\|usr/libdata\)/.*#\1#p' | sort -u)
+	members=""
+	for dir in $listing; do members="$members ./$dir"; done
+	[ -n "$members" ] || die "$1 holds no libraries or headers"
+	# shellcheck disable=SC2086  # a list of member names
+	tar -xf "$1" -C "$SYSROOT" --warning=no-unknown-keyword $members
+}
+
+# The sysroot (from the pinned sets) and the wrappers every consumer uses:
+# $TOOLS/$TRIPLE-cc / -c++ carry --target, --sysroot, the baseline and lld,
+# so OpenSSL, libffi, CPython, cc-rs, maturin and setuptools all get them.
+cross_toolchain() {
+	mkdir -p "$DL" "$SYSROOT" "$TOOLS"
+	stamp="$CROSS_SETS"
+	if [ "$(cat "$SYSROOT/.sets" 2>/dev/null)" != "$stamp" ]; then
+		say "Sysroot for $CROSS_NAME $CROSS_ARCH ($CROSS_RELEASE)"
+		rm -rf "$SYSROOT"
+		mkdir -p "$SYSROOT"
+		# shellcheck disable=SC2086  # URL SHA256 SHA512 triples
+		set -- $CROSS_SETS
+		while [ $# -ge 3 ]; do
+			file=$DL/$CROSS_NAME-$CROSS_ARCH-$(basename "$1")
+			cross_fetch "$1" "$file" "$2" "$3"
+			cross_unpack_set "$file"
+			shift 3
+		done
+		# Absolute symlinks would point into the BUILD machine: make them
+		# relative to the sysroot.
+		find "$SYSROOT" -type l | while read -r link; do
+			to=$(readlink "$link")
+			case "$to" in
+				/*) ln -sfn "$(realpath -m --relative-to="$(dirname "$link")" "$SYSROOT$to")" "$link" ;;
+			esac
+		done
+		echo "$stamp" > "$SYSROOT/.sets"
+	fi
+	# NetBSD's base compiler is GCC with libstdc++ (in comp, /usr/include/g++),
+	# but clang assumes libc++ for NetBSD/aarch64: say which.
+	stdlib=""
+	if [ "$CROSS_OS" = netbsd ] && [ -d "$SYSROOT/usr/include/g++" ]; then
+		stdlib=-stdlib=libstdc++
+	fi
+	# NetBSD's newer ports (riscv64) take some types and limits from macros
+	# GCC predefines and clang does not: __WCHAR_MIN__ / __WINT_MIN__
+	# (sys/common_wchar_limits.h; every <stdint.h> failed, "__WCHAR_MIN__ or
+	# __WCHAR_MAX__ not defined") and __SIG_ATOMIC_TYPE__ (machine/signal.h;
+	# OpenSSL failed, "unknown type name '__SIG_ATOMIC_TYPE__'"), 2026-12-15.
+	# Define those clang lacks, as GCC does, from clang's own types.
+	gccdefs=""
+	macros=$("$LLVM_BIN/clang" --target="$TRIPLE" -dM -E -x c /dev/null)
+	has() { echo "$macros" | grep -q "^#define $1 "; }
+	if grep -qs common_wchar_limits "$SYSROOT/usr/include/machine/wchar_limits.h"; then
+		if has __WCHAR_UNSIGNED__; then w=0U; else w='(-__WCHAR_MAX__-1)'; fi
+		if has __WINT_UNSIGNED__; then i=0U; else i='(-__WINT_MAX__-1)'; fi
+		has __WCHAR_MIN__ || gccdefs="$gccdefs '-D__WCHAR_MIN__=$w'"
+		has __WINT_MIN__ || gccdefs="$gccdefs '-D__WINT_MIN__=$i'"
+	fi
+	if grep -qs __SIG_ATOMIC_TYPE__ "$SYSROOT/usr/include/machine/signal.h" && ! has __SIG_ATOMIC_TYPE__; then
+		# clang's sig_atomic_t is a signed int on every target here.
+		echo "$macros" | grep -qx '#define __SIG_ATOMIC_MAX__ 2147483647' || die "unexpected sig_atomic_t for $TRIPLE"
+		gccdefs="$gccdefs -D__SIG_ATOMIC_TYPE__=int"
+	fi
+	for tool in cc c++; do
+		driver=clang
+		extra=""
+		if [ "$tool" = c++ ]; then driver=clang++; extra=$stdlib; fi
+		cat > "$TOOLS/$TRIPLE-$tool" <<-WRAPPER
+		#!/bin/sh
+		# installer/cross: $CROSS_NAME $CROSS_ARCH ($TRIPLE), baseline $BASELINE_CFLAGS
+		exec "$LLVM_BIN/$driver" --target=$TRIPLE --sysroot="$SYSROOT" $BASELINE_CFLAGS $gccdefs $extra -fuse-ld=lld -Wno-unused-command-line-argument "\$@"
+		WRAPPER
+		chmod +x "$TOOLS/$TRIPLE-$tool"
+	done
+	ln -sf "$TOOLS/$TRIPLE-cc" "$TOOLS/$TRIPLE-gcc"
+	ln -sf "$TOOLS/$TRIPLE-c++" "$TOOLS/$TRIPLE-g++"
+	# Scripts, never symlinks: the LLVM binutils choose their personality
+	# from the name they are run by, after dropping what looks like an
+	# extension, so a symlink riscv64-unknown-freebsd14.5-ar was read as
+	# "riscv64-unknown-freebsd14" and refused to run ("not ranlib, ar, lib
+	# or dlltool"), -strip ran as objcopy (stripping nothing) and -readelf
+	# as llvm-readobj (another output format), 2026-12-15.  rm first: a
+	# redirection onto an old symlink would write through it.
+	for tool in ar nm ranlib strip objcopy objdump readelf; do
+		rm -f "$TOOLS/$TRIPLE-$tool"
+		printf '#!/bin/sh\nexec "%s" "$@"\n' "$LLVM_BIN/llvm-$tool" > "$TOOLS/$TRIPLE-$tool"
+		chmod +x "$TOOLS/$TRIPLE-$tool"
+	done
+	# A C and a C++ program must link, and the compiler must not reach past
+	# the baseline (isa-gate.sh).
+	printf '#include <stdio.h>\nint main(void){puts("hello");return 0;}\n' > "$TOOLS/hello.c"
+	printf '#include <iostream>\nint main(){std::cout<<"hi"<<std::endl;}\n' > "$TOOLS/hello.cc"
+	"$CROSS_CC" -O2 -o "$TOOLS/hello" "$TOOLS/hello.c" || die "the C compiler cannot link for $TRIPLE"
+	"$CROSS_CXX" -O2 -o "$TOOLS/hellocc" "$TOOLS/hello.cc" || die "the C++ compiler cannot link for $TRIPLE"
+	isa_compiler_gate
+}
+
+# The environment contract toolchain.sh prints (see its header).
+cross_contract() {
+	for var in CROSS_NAME CROSS_ARCH CROSS_OS CROSS_RELEASE TRIPLE BUILD_TRIPLE SYSROOT \
+		TOOLS LLVM_BIN BASELINE_CFLAGS BASE_PREFIX PREFIX OPENSSLDIR RUST_TARGET RUST_STD; do
+		value=""
+		eval "value=\$$var"
+		printf "%s='%s'\n" "$var" "$value"
+	done
+	printf "CC='%s'\nCXX='%s'\n" "$CROSS_CC" "$CROSS_CXX"
+	for tool in ar ranlib nm strip objcopy objdump readelf; do
+		printf "%s='%s'\n" "$(echo "$tool" | tr '[:lower:]' '[:upper:]')" "$TOOLS/$TRIPLE-$tool"
+	done
+	echo "export CROSS_NAME CROSS_ARCH CROSS_OS CROSS_RELEASE TRIPLE BUILD_TRIPLE SYSROOT TOOLS LLVM_BIN BASELINE_CFLAGS BASE_PREFIX PREFIX OPENSSLDIR RUST_TARGET RUST_STD CC CXX AR RANLIB NM STRIP OBJCOPY OBJDUMP READELF"
+}

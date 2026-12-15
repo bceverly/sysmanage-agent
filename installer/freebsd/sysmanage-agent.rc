@@ -40,6 +40,14 @@ load_rc_config ${name}
 # /usr/bin), so sudo -- which pkg installs in /usr/local/bin -- was "No such
 # file or directory" and every package install failed (2026-11-05).
 export PATH="/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"
+# On riscv64 and powerpc64le FreeBSD publishes no packages, so security/sudo
+# cannot be installed and the package carries its own sudo (setuid root,
+# root's alone, reading only the package's sudoers rules).  The agent runs a
+# bare "sudo" through PATH, so that directory -- which holds nothing else --
+# goes first, and only where it exists.
+if [ -x /usr/local/lib/sysmanage-agent/sudo/bin/sudo ]; then
+    export PATH="/usr/local/lib/sysmanage-agent/sudo/bin:${PATH}"
+fi
 export SYSMANAGE_CONFIG="${sysmanage_agent_config}"
 export SYSMANAGE_DB_PATH="${sysmanage_agent_dbpath}"
 export SYSMANAGE_LOG_DIR="${sysmanage_agent_logdir}"

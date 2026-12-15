@@ -1346,19 +1346,24 @@ jobs:
             bsd-runtime/sysmanage-python-${{ matrix.name }}-amd64.tar.gz
 
   # The private Python for the other processors (ROADMAP 28.25): FreeBSD
-  # aarch64 / riscv64 / powerpc64le and NetBSD aarch64 / riscv64, each in a
-  # vmactions VM emulating that processor (cross-platform-actions has no
-  # riscv64 FreeBSD 14 and no powerpc64le at all).  Emulation is slow: a
-  # bundled runtime (CPython, OpenSSL, the Rust modules) may not finish in
-  # GitHub's six hours.  A leg that fails never holds back the release
-  # (continue-on-error); the release job's "Check every BSD processor
-  # shipped" warning names what is missing, and installer/bsd-lab/
+  # aarch64 / riscv64 / powerpc64le and NetBSD aarch64 / riscv64.  Each leg
+  # is CROSS-COMPILED here on Linux by installer/cross/build.sh (minutes:
+  # clang/lld against the release's own base system, the same pins as
+  # build-runtime.sh, every requirement built from source), then
+  # smoke-tested in a vmactions VM of its release and processor
+  # (installer/cross/smoke-test.sh: build-runtime.sh's own checks, which a
+  # cross build cannot run).  Building under QEMU instead never finished:
+  # FreeBSD has no packages for riscv64 / powerpc64le, NetBSD riscv64 has no
+  # Rust, and emulation took hours.  Whether a leg
+  # bundles is in installer/cross/targets (a cross build cannot ask the
+  # release's Python), each with its reason.  A leg that fails never holds
+  # back the release (continue-on-error); the release job's "Check every BSD
+  # processor shipped" warning names what is missing, and installer/bsd-lab/
   # build-on-lab-host.sh builds that leg on lab hardware instead.
-  # FreeBSD 15's legs only ask decide.py: its python312 links OpenSSL 3.5.
   bsd-runtime-cross:
     name: BSD private Python (${{ matrix.name }} ${{ matrix.arch }})
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 150
     continue-on-error: true
     needs: [i18n-gate, ci]
     strategy:
@@ -1386,61 +1391,49 @@ jobs:
       - name: Generate requirements-prod.txt
         run: python3 scripts/update-requirements-prod.py
 
+      # Only runtimes that passed the smoke test are saved, so a hit is not
+      # tested again.
       - name: Restore a cached runtime
         id: cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
         with:
           path: bsd-runtime
-          key: bsd-runtime-cross-r1-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'installer/bsd-lab/runtime-leg.sh', 'requirements-prod.txt') }}
+          key: bsd-runtime-cross-r2-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ hashFiles('installer/cross/**', 'installer/bsd-python/**', 'requirements-prod.txt') }}
 
-      - name: Write the leg's settings
+      - uses: ./.github/actions/harden-apt
+        if: steps.cache.outputs.cache-hit != 'true'
+
+      - name: Install the cross toolchain
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # clang / lld / llvm build for the target; the -dev packages are for
+          # the build machine's own CPython (installer/cross/python.sh).
+          # rustup is on the runner already; build.sh installs the pinned
+          # nightly through it.  Skip apt when everything is present (see
+          # build-freebsd: a slow mirror once burned a whole job timeout).
+          MISSING=""
+          for p in clang lld llvm make perl file curl xz-utils pkg-config libssl-dev zlib1g-dev libffi-dev libsqlite3-dev libbz2-dev liblzma-dev; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || MISSING="$MISSING $p"
+          done
+          if [ -z "$MISSING" ]; then
+            echo "apt: all packages already present, skipping update/install"
+          else
+            echo "apt: installing:$MISSING"
+            sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
+            sudo apt-get install -y --no-install-recommends $MISSING
+          fi
+          clang --version | head -1
+          command -v rustup
+
+      - name: Cross-build the runtime
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           NAME: ${{ matrix.name }}
           ARCH: ${{ matrix.arch }}
         run: |
-          # The same values as the amd64 bsd-runtime legs (and as
-          # installer/bsd-lab/build-on-lab-host.sh writes for a lab host).
-          case "$NAME" in
-            freebsd*) PREFIX=/usr/local/lib/sysmanage-agent/python ;;
-            netbsd*) PREFIX=/usr/pkg/lib/sysmanage-agent/python ;;
-          esac
-          FORCE=""
-          [ "$NAME" = netbsd11 ] && FORCE=true
-          {
-            echo "PREFIX='$PREFIX'"
-            echo "NAME='$NAME'"
-            echo "ARCH='$ARCH'"
-            echo "ARCHIVE='sysmanage-python-$NAME-$ARCH.tar.gz'"
-            echo "MIN_PY='3.10'"
-            echo "PIP_EXTRA='netifaces'"
-            echo "FORCE_BUNDLE='$FORCE'"
-          } > leg-settings.sh
-          cat leg-settings.sh
-
-      - name: Build in a FreeBSD ${{ matrix.release }} ${{ matrix.arch }} VM
-        if: steps.cache.outputs.cache-hit != 'true' && matrix.os == 'freebsd'
-        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
-        with:
-          release: ${{ matrix.release }}
-          arch: ${{ matrix.arch }}
-          mem: 8192
-          cpu: 4
-          usesh: true
-          copyback: true
-          run: sh installer/bsd-lab/runtime-leg.sh leg-settings.sh
-
-      - name: Build in a NetBSD ${{ matrix.release }} ${{ matrix.arch }} VM
-        if: steps.cache.outputs.cache-hit != 'true' && matrix.os == 'netbsd'
-        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
-        with:
-          release: ${{ matrix.release }}
-          arch: ${{ matrix.arch }}
-          mem: 8192
-          cpu: 4
-          usesh: true
-          copyback: true
-          run: sh installer/bsd-lab/runtime-leg.sh leg-settings.sh
+          # The same requirements and extra (netifaces) as the amd64 legs.
+          sh installer/cross/build.sh "$NAME" "$ARCH" bsd-runtime requirements-prod.txt -- netifaces
 
       - name: Check the runtime archive
         env:
@@ -1467,6 +1460,83 @@ jobs:
             echo "::error::$ARCHIVE has no ${PREFIX#/}/bin/python3.12"; exit 1; }
           tar -xzOf "$ARCHIVE" "${PREFIX#/}/SYSMANAGE-RUNTIME" | head -4
           ls -l "$ARCHIVE"
+
+      - name: Decide on the smoke test
+        id: smoke
+        env:
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+          OS: ${{ matrix.os }}
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: |
+          CHOICE=$(cat "bsd-runtime/choice-$NAME-$ARCH")
+          RUN=false
+          if [ "$CHOICE" = system ]; then
+            echo "$NAME $ARCH uses the release's own Python: no runtime to test"
+          elif [ "$CACHE_HIT" = true ]; then
+            echo "$NAME $ARCH: cached runtime, smoke-tested when it was built"
+          else
+            RUN=true
+          fi
+          case "$OS" in
+            freebsd) PREFIX=/usr/local/lib/sysmanage-agent/python ;;
+            *) PREFIX=/usr/pkg/lib/sysmanage-agent/python ;;
+          esac
+          # vmactions passes no step env: into the VM; the workspace is
+          # synced, so the values travel in a file.
+          printf "ARCHIVE='%s'\nPREFIX='%s'\n" "bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz" "$PREFIX" > smoke-leg.sh
+          cat smoke-leg.sh
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke-test in a FreeBSD ${{ matrix.release }} ${{ matrix.arch }} VM
+        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.arch == 'aarch64'
+        timeout-minutes: 60
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          # rsync, as the OpenBSD steps: anyvm otherwise picks NFS for some
+          # processors, which needs root on the host (2026-12-15).
+          sync: rsync
+          release: ${{ matrix.release }}
+          arch: ${{ matrix.arch }}
+          mem: 4096
+          cpu: 2
+          usesh: true
+          copyback: false
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+
+      # riscv64 and powerpc64le: vmactions' powerpc64le images (14.5, 15.1
+      # and later; SLOF cannot boot older releases' loaders) and its 14.x
+      # riscv64 ones offer only nfs, scp and tar, and the action refuses a
+      # method a release does not list.  scp copies the workspace onto the
+      # VM's own disk; nfs is a mount that needs root on the host.  vmactions
+      # names powerpc64le "ppc64le".
+      - name: Smoke-test in a FreeBSD ${{ matrix.release }} ${{ matrix.arch }} VM (scp)
+        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.arch != 'aarch64'
+        timeout-minutes: 60
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          sync: scp
+          release: ${{ matrix.release }}
+          arch: ${{ matrix.arch == 'powerpc64le' && 'ppc64le' || matrix.arch }}
+          mem: 4096
+          cpu: 2
+          usesh: true
+          copyback: false
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+
+      - name: Smoke-test in a NetBSD ${{ matrix.release }} ${{ matrix.arch }} VM
+        if: steps.smoke.outputs.run == 'true' && matrix.os == 'netbsd'
+        timeout-minutes: 60
+        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
+        with:
+          sync: rsync
+          release: ${{ matrix.release }}
+          arch: ${{ matrix.arch }}
+          mem: 4096
+          cpu: 2
+          usesh: true
+          copyback: false
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
 
       - name: Save the runtime to the cache
         if: steps.cache.outputs.cache-hit != 'true'
@@ -1495,7 +1565,7 @@ jobs:
     # name (sysmanage-agent-V.pkg): it runs on every later major, so older
     # install paths keep working.  The other processors (28.25) are
     # sysmanage-agent-V-freebsdNN-ARCH.pkg, from bsd-runtime-cross's
-    # emulated runtimes; a leg without one never holds back the release.
+    # cross-built runtimes; a leg without one never holds back the release.
     continue-on-error: ${{ matrix.optional }}
     strategy:
       fail-fast: false
@@ -1572,6 +1642,41 @@ jobs:
           name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
           path: bsd-runtime
 
+      # FreeBSD publishes no package repository for riscv64 / powerpc64le,
+      # so those packages cannot depend on security/sudo: they carry their
+      # own, cross-built here (installer/cross/build-sudo.sh) with the
+      # toolchain bsd-runtime-cross uses; and the release ships pkg(8)
+      # itself beside them (installer/cross/build-pkg.sh, below).  Both are
+      # C only: no Rust.
+      - name: Install the cross toolchain for sudo and pkg
+        if: matrix.arch == 'riscv64' || matrix.arch == 'powerpc64le'
+        run: |
+          # Skip apt when everything is present (see the step above).
+          MISSING=""
+          for p in clang lld llvm make curl xz-utils; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || MISSING="$MISSING $p"
+          done
+          if [ -z "$MISSING" ]; then
+            echo "apt: all packages already present, skipping update/install"
+          else
+            echo "apt: installing:$MISSING"
+            sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
+            sudo apt-get install -y --no-install-recommends $MISSING
+          fi
+          clang --version | head -1
+
+      - name: Cross-build the private sudo
+        if: matrix.arch == 'riscv64' || matrix.arch == 'powerpc64le'
+        env:
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          sh installer/cross/build-sudo.sh "$NAME" "$ARCH" bsd-sudo
+          ARCHIVE="bsd-sudo/sysmanage-sudo-$NAME-$ARCH.tar.gz"
+          tar -tzf "$ARCHIVE" | grep -qx 'usr/local/lib/sysmanage-agent/sudo/bin/sudo' || {
+            echo "::error::$ARCHIVE has no usr/local/lib/sysmanage-agent/sudo/bin/sudo"; exit 1; }
+
       - name: Set up FreeBSD package structure
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -1602,6 +1707,12 @@ jobs:
           else
             AGENT_PYTHON=/usr/local/bin/python3.12
           fi
+          # The private sudo (the step above), riscv64 / powerpc64le only.
+          # GNU tar as non-root drops its setuid bit; build_pkg_manifest.py
+          # sets 4511 again from its PERMS table before the package is packed.
+          case "$ARCH" in
+            riscv64|powerpc64le) tar -xzf "$GITHUB_WORKSPACE/bsd-sudo/sysmanage-sudo-$NAME-$ARCH.tar.gz" ;;
+          esac
 
           # Copy agent files
           cp -R "$GITHUB_WORKSPACE"/src usr/local/lib/sysmanage-agent/
@@ -1669,24 +1780,28 @@ jobs:
           # Create the package using bsdtar (libarchive).  Members MUST have
           # absolute paths: pkg matches each archive entry to the manifest's
           # files by full path, and a relative usr/... entry matches nothing.
+          # Only what the manifest lists, from an explicit member list with
+          # -n (as installer/cross/build-pkg.sh packs pkg): packing "usr"
+          # whole added /usr, /usr/local ... too, and pkg printed "Directory
+          # /usr ... not specified in the manifest, skipping" for each.
           PKG_FILE="sysmanage-agent-$VERSION-$LEG.pkg"
 
           cd staging
 
+          chmod 0644 +COMPACT_MANIFEST +MANIFEST
+          python3 -I -c 'import json; m = json.load(open("+MANIFEST")); print("\n".join(["+COMPACT_MANIFEST", "+MANIFEST"] + [p.lstrip("/") for p in sorted({**m["files"], **m["directories"]})]))' > ../members
           bsdtar --zstd -cPf "../$PKG_FILE" \
             --format=pax \
-            --uid=0 --gid=0 \
+            --uid=0 --gid=0 --uname root --gname wheel \
             --options='compression-level=19' \
-            -s ',^usr,/usr,' \
-            +COMPACT_MANIFEST \
-            +MANIFEST \
-            usr
+            -n -s ',^usr,/usr,' \
+            -T ../members
 
           # Never publish a package whose manifest lists no files, or whose
-          # archive holds files the manifest does not list.
-          LISTED=$(python3 -c 'import json; print(len(json.load(open("+MANIFEST"))["files"]))')
-          PACKED=$(bsdtar -tf "../$PKG_FILE" | grep -v '/$' | grep -c '^/usr/')
-          echo "manifest lists $LISTED files; archive holds $PACKED"
+          # archive holds entries the manifest does not list.
+          LISTED=$(python3 -I -c 'import json; m = json.load(open("+MANIFEST")); print(len(m["files"]) + len(m["directories"]))')
+          PACKED=$(bsdtar -tf "../$PKG_FILE" | grep -c '^/usr/')
+          echo "manifest lists $LISTED files and directories; archive holds $PACKED"
           [ "$LISTED" -gt 0 ] && [ "$LISTED" -eq "$PACKED" ] || {
             echo "::error::FreeBSD package manifest and archive disagree ($LISTED listed, $PACKED packed)"
             exit 1
@@ -1734,6 +1849,31 @@ jobs:
           echo "Package contents:"
           tar -tf "$PKG_FILE" | head -20
 
+      # pkg(8) itself for the processors FreeBSD builds no packages for: a
+      # stock system there has only the bootstrapper.  Published as
+      # pkg-VER_freebsdMAJOR_ARCH.pkg: the bootstrapper takes "pkg add FILE"
+      # as a local install of pkg only for pkg.pkg or pkg-<no further
+      # dash>.pkg (see installer/cross/build-pkg.sh), so users install it
+      # under the name it is published with.
+      - name: Cross-build pkg(8)
+        if: matrix.arch == 'riscv64' || matrix.arch == 'powerpc64le'
+        env:
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+          MAJOR: ${{ matrix.major }}
+        run: |
+          sh installer/cross/build-pkg.sh "$NAME" "$ARCH" build/pkg-tool
+          set -- build/pkg-tool/pkg-*.pkg
+          [ $# -eq 1 ] && [ -f "$1" ] || { echo "::error::build-pkg.sh made no single pkg-VERSION.pkg: $*"; exit 1; }
+          VER=$(basename "$1" .pkg)
+          VER=${VER#pkg-}
+          OUT="pkg-${VER}_freebsd${MAJOR}_${ARCH}.pkg"
+          cp "$1" "installer/dist/$OUT"
+          cd installer/dist
+          sha256sum "$OUT" > "$OUT.sha256"
+          sha512sum "$OUT" > "$OUT.sha512"
+          ls -l "$OUT" "$OUT.sha256" "$OUT.sha512"
+
       - name: Upload .pkg as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -1741,6 +1881,9 @@ jobs:
           path: |
             installer/dist/sysmanage-agent-*.pkg
             installer/dist/sysmanage-agent-*.pkg.sha256
+            installer/dist/pkg-*_freebsd*.pkg
+            installer/dist/pkg-*_freebsd*.pkg.sha256
+            installer/dist/pkg-*_freebsd*.pkg.sha512
 
   # NetBSD .tgz Package Build
   build-netbsd:
@@ -1754,7 +1897,7 @@ jobs:
     # it); NetBSD 11's is sysmanage-agent-V-netbsd11.tgz and records
     # OS_VERSION 11.0.  The other processors (28.25) are
     # sysmanage-agent-V-netbsdNN-ARCH.tgz with their MACHINE_ARCH, from
-    # bsd-runtime-cross's emulated runtimes; they never hold back the release.
+    # bsd-runtime-cross's cross-built runtimes; they never hold back the release.
     continue-on-error: ${{ matrix.optional }}
     strategy:
       fail-fast: false
@@ -1833,7 +1976,7 @@ jobs:
         run: |
           python3 installer/netbsd/make_package.py --version "$VERSION" --out build/netbsd \
             --runtime "bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz" \
-            --suffix "$SUFFIX" ${OS_VERSION:+--os-version "$OS_VERSION"} \
+            --suffix="$SUFFIX" ${OS_VERSION:+--os-version "$OS_VERSION"} \
             ${MACHINE_ARCH:+--machine-arch "$MACHINE_ARCH"}
 
       - name: Move package to dist directory
@@ -2622,6 +2765,8 @@ jobs:
           find artifacts/ -name "*.flatpak" -exec cp {} release-files/ \;
           find artifacts/ -name "*.apk" -exec cp {} release-files/ \;
           find artifacts/ -name "*.sha256" -exec cp {} release-files/ \;
+          # pkg(8) for FreeBSD riscv64 / powerpc64le carries a SHA-512 too.
+          find artifacts/ -name "pkg-*_freebsd*.pkg.sha512" -exec cp {} release-files/ \;
           find artifacts/ -name "*.json" -exec cp {} release-files/ \;
 
           echo "Release files:"
@@ -2629,7 +2774,9 @@ jobs:
 
       - name: Check every BSD processor shipped
         # The FreeBSD / NetBSD / OpenBSD processors other than amd64 are
-        # built under emulation (ROADMAP 28.25) and may run out of time; such
+        # optional legs (ROADMAP 28.25): FreeBSD / NetBSD runtimes are cross-
+        # compiled and smoke-tested in an emulated VM, OpenBSD packages are
+        # built under emulation, and either may fail or run out of time.  Such
         # a leg does not hold back the release (continue-on-error), so say
         # here which packages this release lacks: an agent on that processor
         # finds no upgrade until one is published.  installer/bsd-lab/
@@ -2654,10 +2801,15 @@ jobs:
               [ -f "release-files/sysmanage-agent-$VERSION-openbsd$rel-$arch.tgz" ] || missing="$missing sysmanage-agent-$VERSION-openbsd$rel-$arch.tgz"
             done
           done
+          # pkg(8) itself, which those FreeBSD processors have no repository for.
+          for want in freebsd14_riscv64 freebsd14_powerpc64le freebsd15_riscv64 freebsd15_powerpc64le; do
+            set -- release-files/pkg-*_"$want".pkg
+            [ -f "$1" ] || missing="$missing pkg-*_$want.pkg"
+          done
           if [ -n "$missing" ]; then
-            echo "::warning::This release has no package for these processors (emulated build failed or ran out of time; build them on lab hardware with installer/bsd-lab/):$missing"
+            echo "::warning::This release has no package for these processors (their cross build, smoke test or emulated build failed or ran out of time; build them on lab hardware with installer/bsd-lab/):$missing"
           else
-            echo "Every emulated BSD processor shipped."
+            echo "Every optional BSD processor shipped."
           fi
           echo "OpenBSD powerpc64 is always built on lab hardware: installer/bsd-lab/openbsd-package.sh"
 
@@ -2826,6 +2978,10 @@ jobs:
           cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION".pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
           cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION"-freebsd*.pkg "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
           cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION"-freebsd*.pkg.sha256 "repo/agent/freebsd/packages/$VERSION/" 2>/dev/null || true
+          # pkg(8) for the FreeBSD processors without a package repository.
+          for f in "$GITHUB_WORKSPACE"/release-files/pkg-*_freebsd*.pkg "$GITHUB_WORKSPACE"/release-files/pkg-*_freebsd*.pkg.sha256 "$GITHUB_WORKSPACE"/release-files/pkg-*_freebsd*.pkg.sha512; do
+            [ -f "$f" ] && cp "$f" "repo/agent/freebsd/packages/$VERSION/"
+          done
 
           # NetBSD packages
           cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-"$VERSION".tgz "repo/agent/netbsd/packages/$VERSION/" 2>/dev/null || true

@@ -1,0 +1,20 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# CONFIG_SITE for CPython's configure when cross-compiling for FreeBSD or
+# NetBSD (installer/cross/python.sh): the answers to the run-time checks it
+# cannot run, which it would otherwise stop at or guess pessimistically.
+# These are what a native configure finds on FreeBSD 14 and NetBSD 10.
+# Same file in sysmanage and sysmanage-agent.
+ac_cv_file__dev_ptmx=yes
+ac_cv_file__dev_ptc=no
+ac_cv_buggy_getaddrinfo=no
+ac_cv_little_endian_double=yes
+# Run tests whose cross default differs from what the BSDs really do (the
+# defaults would drop time.tzset() and mark sem_getvalue broken):
+ac_cv_working_tzset=yes
+ac_cv_broken_sem_getvalue=no
+ac_cv_computed_gotos=yes
+# Kept at the cross default on purpose: ac_cv_aligned_required=yes (safe on
+# RISC-V, where unaligned access may trap or be emulated slowly).

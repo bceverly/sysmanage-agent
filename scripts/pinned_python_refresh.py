@@ -14,7 +14,9 @@ flavor -- pinned in one or more files that must move together.  A "source"
 group is the BSD private Python's sources instead (installer/bsd-python/pins):
 the newest patch of its CPython minor, SHA-256 from python.org's release API,
 and of its OpenSSL line, accepted only if OpenSSL's published SHA-256 agrees
-and its OpenPGP signature is by a key the pins name (gpgv).
+and its OpenPGP signature is by a key the pins name (gpgv).  Each tarball is
+downloaded and held to its upstream SHA-256, and our own SHA-512 of the same
+bytes is pinned beside it (both digests, decided 2026-12-15).
 
     pinned_python_refresh.py files
         every file holding a pin (to fetch the last release's copies)
@@ -36,6 +38,12 @@ and its OpenPGP signature is by a key the pins name (gpgv).
         release's), in the tree at DIR
     pinned_python_refresh.py show PLAN [--kind main|release]
         the plan as Markdown, against main's pins or the last release's
+    pinned_python_refresh.py warnings PLAN
+        the plan's warnings, as GitHub Actions ::warning:: lines
+
+The BSD cross build's other pins (sudo, libyaml, crossenv, the Rust nightly,
+pkg) are watched by scripts/pinned_cross_refresh.py, loaded from
+beside this file: its entries join the plan in the same shape.
 
 Standard library only; it runs in CI.  A GitHub token in GH_TOKEN, if set, is
 sent to the GitHub API (rate limits).
@@ -515,7 +523,8 @@ def _source_fields(text: str) -> dict:
 
 
 def read_source_pin(root: Path, group) -> dict:
-    """{tag, python, openssl, sha256, url, keys, signers} of a source group."""
+    """{tag, python, openssl, sha256, sha512, url, keys, signers} of a source
+    group (sha512 values are '' in a tree from before they were pinned)."""
     try:
         text = (root / group["files"][0]["path"]).read_text(encoding="utf-8")
     except OSError:
@@ -528,6 +537,8 @@ def read_source_pin(root: Path, group) -> dict:
         "python": fields["PY_VERSION"],
         "openssl": fields["OPENSSL_VERSION"],
         "sha256": {"cpython": fields["PY_SHA256"], "openssl": fields["OPENSSL_SHA256"]},
+        "sha512": {"cpython": fields.get("PY_SHA512", ""),
+                   "openssl": fields.get("OPENSSL_SHA512", "")},  # fmt: skip
         "url": {"cpython": fields["PY_URL"], "openssl": fields["OPENSSL_URL"]},
         "keys": fields.get("OPENSSL_KEYS", ""),
         "signers": fields.get("OPENSSL_SIGNERS", "").split(),
@@ -542,9 +553,11 @@ def apply_source_pin(root: Path, group, new: dict) -> None:
         "PY_VERSION": new["python"],
         "PY_URL": new["url"]["cpython"],
         "PY_SHA256": new["sha256"]["cpython"],
+        "PY_SHA512": new["sha512"]["cpython"],
         "OPENSSL_VERSION": new["openssl"],
         "OPENSSL_URL": new["url"]["openssl"],
         "OPENSSL_SHA256": new["sha256"]["openssl"],
+        "OPENSSL_SHA512": new["sha512"]["openssl"],
     }
     for key, value in values.items():
         text, count = re.subn(rf"^{key}=.*$", f"{key}={value}", text, flags=re.M)
@@ -597,6 +610,16 @@ def newest_cpython(minor: str, fetch=_get):
     raise ValueError(f"python.org has no SHA-256 for {name}")
 
 
+def checked_sha512(url: str, sha256: str, fetch=_get) -> str:
+    """Our SHA-512 of ``url``'s bytes, once their SHA-256 is the upstream
+    ``sha256``."""
+    data = fetch(url)
+    got = hashlib.sha256(data).hexdigest()
+    if got != sha256:
+        raise ValueError(f"{url}: SHA-256 {got}, the upstream digest is {sha256}")
+    return hashlib.sha512(data).hexdigest()
+
+
 def newest_openssl(line: str, fetch=_get) -> str:
     """The newest released OpenSSL on ``line`` (3.5 -> 3.5.N)."""
     pattern = re.compile(rf"openssl-({re.escape(line)}\.\d+)")
@@ -630,8 +653,9 @@ def _good_signer(status: str, signers) -> str:
 
 
 def verify_openssl(version: str, pin: dict, fetch=_get, run=subprocess.run) -> dict:
-    """{url, sha256} of OpenSSL ``version``, refused unless its published
-    SHA-256 agrees and a key ``pin`` names signed it."""
+    """{url, sha256, sha512} of OpenSSL ``version``, refused unless its
+    published SHA-256 agrees and a key ``pin`` names signed it; sha512 is ours,
+    of the same bytes."""
     if not pin.get("keys") or not pin.get("signers"):
         raise ValueError("the pins name no OPENSSL_KEYS / OPENSSL_SIGNERS")
     url = f"{OPENSSL_DOWNLOAD}/openssl-{version}/openssl-{version}.tar.gz"
@@ -657,7 +681,7 @@ def verify_openssl(version: str, pin: dict, fetch=_get, run=subprocess.run) -> d
                    env=home, timeout=120)  # fmt: skip
     if not _good_signer(done.stdout, pin["signers"]):
         raise ValueError(f"{url}: no good signature by a key the pins name")
-    return {"url": url, "sha256": digest}
+    return {"url": url, "sha256": digest, "sha512": hashlib.sha512(data).hexdigest()}
 
 
 def _source_newer(new: dict, old: dict) -> bool:
@@ -681,15 +705,15 @@ def _plan_source_group(root, released, group, sources) -> dict:
     if not (_source_newer(found, main) or _source_newer(found, was)):
         return entry
     new = {**found, "tag": f"cpython-{found['python']}+openssl-{found['openssl']}",
-           "sha256": dict(main["sha256"]), "url": dict(main["url"])}  # fmt: skip
+           "sha256": dict(main["sha256"]), "sha512": dict(main["sha512"]),
+           "url": dict(main["url"])}  # fmt: skip
     if found["python"] != main["python"]:
         new["sha256"]["cpython"], new["url"]["cpython"] = python_sum, python_url
+        new["sha512"]["cpython"] = checked_sha512(python_url, python_sum, sources.fetch)
     if found["openssl"] != main["openssl"]:
         checked = verify_openssl(found["openssl"], main, sources.fetch)
-        new["sha256"]["openssl"], new["url"]["openssl"] = (
-            checked["sha256"],
-            checked["url"],
-        )
+        for key in ("sha256", "sha512", "url"):
+            new[key]["openssl"] = checked[key]
     entry["new"] = new
     entry["pr"] = _source_newer(new, main)
     entry["fixes_main"], entry["severity_main"] = severity(
@@ -703,16 +727,41 @@ def _plan_source_group(root, released, group, sources) -> dict:
     return entry
 
 
+def cross_module():
+    """scripts/pinned_cross_refresh.py, from beside this file; None when it
+    is not there (an older tree)."""
+    here = Path(__file__).resolve().parent
+    if not (here / "pinned_cross_refresh.py").is_file():
+        return None
+    # A plain import of the file beside this one (its directory is first on
+    # the path when this script runs; put it there for an importer, such as
+    # the tests), never a loader of an arbitrary path.
+    if str(here) not in sys.path:
+        sys.path.insert(0, str(here))
+    import pinned_cross_refresh
+
+    if Path(pinned_cross_refresh.__file__).resolve().parent != here:
+        raise ImportError(f"pinned_cross_refresh is not the one in {here}")
+    return pinned_cross_refresh
+
+
+def _entries(root, released, fetch, releases, sources):
+    for group in groups(root):
+        if group.get("kind") == "source":
+            yield _plan_source_group(root, released, group, sources)
+        else:
+            yield _plan_group(root, released, group, releases, sources)
+    cross = cross_module()
+    if cross:
+        yield from cross.plan_entries(root, released, fetch)
+
+
 def plan(root: Path, released: Path = None, fetch=_get) -> dict:
     """Every group's state and what to do: see the module docstring."""
     sources = _Sources(fetch)
     releases = json.loads(fetch(RELEASES, api=True))
     result = {"groups": [], "pr": False, "release": False, "severity": "none"}
-    for group in groups(root):
-        if group.get("kind") == "source":
-            entry = _plan_source_group(root, released, group, sources)
-        else:
-            entry = _plan_group(root, released, group, releases, sources)
+    for entry in _entries(root, released, fetch, releases, sources):
         result["groups"].append(entry)
         result["pr"] |= bool(entry.get("pr"))
         if entry.get("release"):
@@ -725,6 +774,8 @@ def plan(root: Path, released: Path = None, fetch=_get) -> dict:
 
 
 def _label(pin: dict) -> str:
+    if pin.get("label"):
+        return pin["label"]
     return f"{pin.get('tag')} (Python {pin.get('python')}, OpenSSL {pin.get('openssl') or '?'})"
 
 
@@ -747,11 +798,13 @@ def show(result: dict, kind: str = "main") -> str:
 def apply_plan(result: dict, root: Path, kind: str = "main") -> None:
     """Move the pins the plan moves past main's (or the last release's)."""
     by_name = {g["name"]: g for g in groups(root)}
+    cross = cross_module()
     for entry in result["groups"]:
-        if (
-            entry.get("pr" if kind == "main" else "release")
-            and entry["name"] in by_name
-        ):
+        moves = entry.get("pr" if kind == "main" else "release")
+        if moves and entry.get("kind") == "cross" and cross:
+            cross.apply_entry(root, entry)
+            continue
+        if moves and entry["name"] in by_name:
             group = by_name[entry["name"]]
             apply = apply_source_pin if group.get("kind") == "source" else apply_pin
             apply(root, group, entry["new"])
@@ -862,13 +915,17 @@ def main(argv=None) -> int:
     attn.add_argument("--now", type=float, default=0.0)
     attn.add_argument("--run-url", default="")
     attn.add_argument("--body", type=Path, required=True)
+    warn_cmd = sub.add_parser("warnings")
+    warn_cmd.add_argument("plan", type=Path)
     show_cmd = sub.add_parser("show")
     show_cmd.add_argument("plan", type=Path)
     show_cmd.add_argument("--kind", choices=("main", "release"), default="main")
     args = parser.parse_args(argv)
 
     if args.command == "files":
-        print("\n".join(spec["path"] for group in groups() for spec in group["files"]))
+        paths = [spec["path"] for group in groups() for spec in group["files"]]
+        cross = cross_module()
+        print("\n".join(paths + (cross.files(ROOT) if cross else [])))
         return 0
     if args.command == "attention":
         return _attention_command(args)
@@ -888,6 +945,10 @@ def main(argv=None) -> int:
     result = json.loads(args.plan.read_text(encoding="utf-8"))
     if args.command == "apply":
         apply_plan(result, args.root, args.kind)
+    elif args.command == "warnings":
+        for entry in result["groups"]:
+            for line in entry.get("warnings") or ():
+                print(f"::warning::{line}")
     else:
         print(show(result, args.kind), end="")
     return 0

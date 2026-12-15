@@ -18,7 +18,16 @@
 # (installer/bsd-python/pins): there it finds the newest CPython patch on the
 # pinned minor and OpenSSL patch on the pinned line, CPython's SHA-256 from
 # python.org's release API and OpenSSL's checked against its published
-# SHA-256 and an OpenPGP signature by a key the pins name.  Then:
+# SHA-256 and an OpenPGP signature by a key the pins name.  The BSD cross
+# build's other pins are watched the same way by
+# scripts/pinned_cross_refresh.py (loaded by the helper): sudo (signed by its
+# release key; rated by the CVEs its NEWS names), libyaml (GitHub's SHA-256),
+# crossenv and its tools (PyPI's SHA-256, pull request only), pkg(8) (the
+# version and distinfo SHA-256 FreeBSD's ports tree carries; rated by its
+# NEWS and FreeBSD VuXML) and the pinned Rust nightly (a warning and a pull
+# request once it is too old).  Every source pin it writes carries both
+# digests: the upstream one, checked against the downloaded bytes, and our
+# own SHA-512 of those bytes.  Then:
 #
 #   pr       main's pins behind it: a pull request, pinned-python/TAG, for
 #            CI to run on and a person to merge.
@@ -209,6 +218,10 @@ jobs:
           git config user.email "${ID}+${SLUG}[bot]@users.noreply.github.com"
           # The helper as main has it: the release step works on an older tree.
           cp scripts/pinned_python_refresh.py "$RUNNER_TEMP/refresh.py"
+          # Its cross-build watchers, loaded from beside it (absent: skipped).
+          if [ -f scripts/pinned_cross_refresh.py ]; then
+            cp scripts/pinned_cross_refresh.py "$RUNNER_TEMP/pinned_cross_refresh.py"
+          fi
 
       # Runs even while builds are busy (it starts none), so a waiting fix is
       # always seen; the pull request and the release wait for a quiet slot.
@@ -241,6 +254,8 @@ jobs:
           fi
           [ "$rc" -eq 0 ] || exit "$rc"
           tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/plan.out"
+          # A pin too old to wait for a release (the Rust nightly): say so.
+          $H warnings "$RUNNER_TEMP/plan.json"
           if ! grep -q '^tag=.' "$RUNNER_TEMP/plan.out"; then
             echo "Every pinned Python is the newest on its line, on main and in $LAST_TAG; nothing to do." >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -262,7 +277,8 @@ jobs:
             echo "Moves the pinned Pythons to the newest release on each pinned line ($TAG)."
             echo
             echo "python-build-standalone: every pinned archive's SHA-256 is taken from the release's SHA256SUMS; the Linux x86_64 build was downloaded, checked against it and run to read its OpenSSL."
-            echo "BSD sources (installer/bsd-python/pins, where present): CPython's SHA-256 from python.org's release API; OpenSSL's tarball checked against its published SHA-256 and an OpenPGP signature by a key the pins name. The release workflow's bsd-runtime job rebuilds the BSD runtime from them."
+            echo "BSD sources (installer/bsd-python/pins, where present): CPython's SHA-256 from python.org's release API; OpenSSL's tarball checked against its published SHA-256 and an OpenPGP signature by a key the pins name; each tarball downloaded, checked against that SHA-256, and its SHA-512 pinned beside it. The release workflow's bsd-runtime job rebuilds the BSD runtime from them."
+            echo "BSD cross build (installer/cross, where present): sudo's tarball checked against an OpenPGP signature by its release key; libyaml's against the SHA-256 GitHub publishes; crossenv and its tools with PyPI's SHA-256; pkg's against the SHA-256 and size in ports-mgmt/pkg/distinfo; each with our SHA-512 of the checked bytes beside the upstream digest; the Rust nightly only once its manifest has every component the build asks for."
             echo
             $H show "$RUNNER_TEMP/plan.json" --kind main
             echo

@@ -5,32 +5,48 @@
 # The sources of the private Python the FreeBSD 14 and NetBSD 10 packages
 # carry (ROADMAP 28.18): their own Python links OpenSSL 3.0, which cannot
 # negotiate post-quantum key exchange, and python-build-standalone publishes
-# no BSD builds.  build-runtime.sh, in a VM of each, builds these and refuses
-# any download whose SHA-256 is not the one here.  Sourced by sh: NAME=value.
+# no BSD builds.  build-runtime.sh, in a VM of each, builds these (and
+# installer/cross builds them on Linux for the other processors).  Sourced
+# by sh: NAME=value.
+#
+# Every source has TWO digests, and a download must match both or the build
+# stops (installer/bsd-python/digests.sh; decided 2026-12-15): *_SHA256, the
+# digest its upstream publishes, and *_SHA512, our own SHA-512 of the same
+# bytes, computed after the SHA-256 was checked.
 #
 # Where each SHA-256 comes from:
 #   CPython  python.org's release API (sha256_sum)
-#   OpenSSL  OpenSSL's own published SHA-256, accepted only with a good
-#            OpenPGP signature by a key whose primary fingerprint is one of
-#            OPENSSL_SIGNERS, from the certificates at OPENSSL_KEYS (the
-#            same rule as restate's third_party/openssl.pin)
+#   OpenSSL  OpenSSL's own published SHA-256 (the release's .sha256 file),
+#            accepted only with a good OpenPGP signature by a key whose
+#            primary fingerprint is one of OPENSSL_SIGNERS, from the
+#            certificates at OPENSSL_KEYS (the same rule as restate's
+#            third_party/openssl.pin)
 #   SQLite   computed here after checking sqlite.org's published SHA3-256
-#            (b6ced585c750916b1052667239a12c25a7ff34e7f06e1e6e01ecb0427657d9c4)
-#   libffi   computed here (2026-12-07); libffi publishes no checksum
+#            (b6ced585c750916b1052667239a12c25a7ff34e7f06e1e6e01ecb0427657d9c4,
+#            checked again 2026-12-15); sqlite.org publishes no SHA-256
+#   libffi   the SHA-256 GitHub publishes for the release's tarball asset
+#            (api.github.com, repos/libffi/libffi/releases, "digest"; it
+#            matched on 2026-12-15); libffi itself publishes no checksum
+# The SHA-512s were computed 2026-12-15 from the cached, SHA-256-checked
+# downloads.
 #
 # CPython and OpenSSL are kept current by .github/workflows/pinned-python.yml
 # (scripts/pinned_python_refresh.py): the newest patch of the pinned CPython
-# minor and of the pinned OpenSSL line, by the rules above.  Another minor
-# or line (CPython 3.13, OpenSSL 3.6) is a person's change.  SQLite and
-# libffi are moved by hand.
+# minor and of the pinned OpenSSL line, by the rules above; its pull request
+# writes both digests (the upstream one checked against the downloaded
+# bytes, then their SHA-512).  Another minor or line (CPython 3.13, OpenSSL
+# 3.6) is a person's change.  SQLite and libffi are moved by hand, both
+# digests together.
 
 PY_VERSION=3.12.16
 PY_URL=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz
 PY_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
+PY_SHA512=adc13563d138248e5049e3d71f6497ff645e5fb3713fc14146fef8809608f447c7d205a6fa468434239504e56b9f826554e1a02c31c9e123e65b17030a7c2afc
 
 OPENSSL_VERSION=3.5.10
 OPENSSL_URL=https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
 OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+OPENSSL_SHA512=49493c3a39e46275140dba404d6f0130a5c9a55523284ac2982954fb4797eeb04ae5bccd01efc86f97444cff2416b3a1f684a664be8d7ca098455d9a741987dd
 OPENSSL_KEYS=https://openssl-library.org/source/pubkeys.asc
 # The release signing key, and the one before it (openssl-library.org/source).
 OPENSSL_SIGNERS="B146647E45A7B33947AB226B2A2C87D161692D40 BA5473A2B0587B07FB27CF2D216094DFD0CB81EF"
@@ -38,7 +54,9 @@ OPENSSL_SIGNERS="B146647E45A7B33947AB226B2A2C87D161692D40 BA5473A2B0587B07FB27CF
 SQLITE_VERSION=3540100
 SQLITE_URL=https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz
 SQLITE_SHA256=926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e
+SQLITE_SHA512=3df4348f54f5cd0554eec6d91e1d08a70535b7b78f497b2c6f24910b5087f6ef70483c9e35fa388bd8f38483cb8d1cb84e98ccdd58b9f525a10e0cf48c8c6742
 
 LIBFFI_VERSION=3.8.3
 LIBFFI_URL=https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
 LIBFFI_SHA256=ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2
+LIBFFI_SHA512=893b89cb647e2b7384fd75261513124b594637e7c9e228e9797cb9dda70f35516b8797e7240ab4d4c27c9dc64243b76bcf2287f34174572a8a9d738f1f4f0cc4

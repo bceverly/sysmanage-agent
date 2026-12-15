@@ -32,8 +32,8 @@
 # Runs as root in a disposable VM of the target release (CI, or a lab VM):
 # it installs build tools with the OS's package manager and installs into
 # PREFIX itself, the path the package will put it at.  Sources are the ones
-# pinned in `pins` beside this script, each refused unless its SHA-256
-# matches.  It fails unless every ELF file in the tree links only base-system
+# pinned in `pins` beside this script, each refused unless it matches both
+# its pinned SHA-256 and its pinned SHA-512 (digests.sh).  It fails unless every ELF file in the tree links only base-system
 # libraries, the interpreter and cryptography both report OpenSSL 3.5, and
 # every dependency imports.  The tree, with a record of what went into it
 # (SYSMANAGE-RUNTIME), is written to OUT.tar.gz as an absolute-path archive
@@ -61,6 +61,8 @@ shift 2
 HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=installer/bsd-python/pins
 . "$HERE/pins"
+# shellcheck source=installer/bsd-python/digests.sh
+. "$HERE/digests.sh"
 
 REQS=""
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do
@@ -111,6 +113,19 @@ case "$OS" in
 		exit 2 ;;
 esac
 JOBS=$(sysctl -n hw.ncpu)
+# The static libraries stay private to each shared object that links them
+# (the interpreter's _ssl, _hashlib, _ctypes and _sqlite3; cryptography and
+# the other extensions pip builds).  Two reasons, both from the riscv64
+# cross build (installer/cross, 2026-12-15), which must link the same way:
+# OpenSSL's riscv64 AES assembly calls AES_set_encrypt_key with a plain JAL,
+# which lld (FreeBSD's linker) refuses against an exported symbol in a
+# shared object ("R_RISCV_JAL cannot be used against symbol ...; recompile
+# with -fPIC") -- a native riscv64 build would stop there too; and exported,
+# our OpenSSL 3.5 could interpose on the base system's libcrypto (OpenSSL
+# 3.0) for any library loaded later.  No module looks up another's
+# OpenSSL, libffi or SQLite symbols, so nothing else changes.  GNU ld
+# (NetBSD) and lld both take this form.
+EXCLUDE_LIBS="-Wl,--exclude-libs,libcrypto.a:libssl.a:libffi.a:libsqlite3.a:libyaml.a"
 
 # The build needs several GB (CPython, then pip's Rust builds of bcrypt and
 # pydantic-core, grpcio): on the NetBSD CI VM /tmp filled up mid-pip ("No
@@ -133,23 +148,23 @@ say() { printf '\n==> %s\n' "$*"; }
 space() { echo "Free space:"; df -h /tmp /var/tmp "$WORK" 2>/dev/null || true; }
 space
 
-# fetch NAME URL SHA256: download into WORK/src, refuse a wrong digest.
+# fetch NAME URL SHA256 SHA512: download into WORK/src, refuse it unless
+# both digests match.
 fetch() {
 	file="$WORK/src/$(basename "$2")"
 	curl -fsSL --retry 3 -o "$file" "$2"
-	got=$(openssl dgst -sha256 -r "$file" | cut -d' ' -f1)
-	if [ "$got" != "$3" ]; then
-		echo "build-runtime.sh: $1: SHA-256 $got, pinned $3" >&2
+	digests_verify "$1" "$file" "$3" "$4" || {
+		echo "build-runtime.sh: $1: $2 is not the pinned source; refusing to build it" >&2
 		exit 1
-	fi
+	}
 	tar -xf "$file" -C "$WORK/src"
 }
 
 say "Sources"
-fetch OpenSSL "$OPENSSL_URL" "$OPENSSL_SHA256"
-fetch libffi "$LIBFFI_URL" "$LIBFFI_SHA256"
-fetch SQLite "$SQLITE_URL" "$SQLITE_SHA256"
-fetch CPython "$PY_URL" "$PY_SHA256"
+fetch OpenSSL "$OPENSSL_URL" "$OPENSSL_SHA256" "$OPENSSL_SHA512"
+fetch libffi "$LIBFFI_URL" "$LIBFFI_SHA256" "$LIBFFI_SHA512"
+fetch SQLite "$SQLITE_URL" "$SQLITE_SHA256" "$SQLITE_SHA512"
+fetch CPython "$PY_URL" "$PY_SHA256" "$PY_SHA512"
 
 # Static, position-independent (they end up inside shared extension modules).
 say "OpenSSL $OPENSSL_VERSION"
@@ -187,7 +202,7 @@ cd "$WORK/src/Python-$PY_VERSION"
 PKG_CONFIG_PATH="$DEPS/lib/pkgconfig" \
 	LIBSQLITE3_CFLAGS="-I$DEPS/include" \
 	LIBSQLITE3_LIBS="-L$DEPS/lib -lsqlite3 -lm -lz -lpthread" \
-	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib" \
+	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS" \
 	./configure --prefix="$PREFIX" --with-openssl="$DEPS" \
 	--with-openssl-rpath=no --with-ensurepip=install --disable-test-modules \
 	--without-readline
@@ -235,7 +250,7 @@ fi
 CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" CFLAGS="-g0" \
 	GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
 	OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
-	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib $RUNPATH" \
+	CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS $RUNPATH" \
 	"$PY" -m pip install --no-cache-dir --disable-pip-version-check \
 	--no-warn-script-location $REQS $PIP_EXTRA
 

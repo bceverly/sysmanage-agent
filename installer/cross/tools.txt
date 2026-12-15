@@ -1,0 +1,21 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# The build machine's tools for installer/cross (crossenv and what it
+# needs), installed with --require-hashes into a venv of the build Python.
+# Exact versions with the SHA-256 PyPI publishes for each file (pypi.org
+# JSON API, 2026-12-15), each followed by our own SHA-512 of the same file
+# (computed 2026-12-15 after its SHA-256 was checked).  wheels.sh downloads
+# them, pip_digests.py holds every file to both, and only then are they
+# installed (pip alone accepts a file matching either).
+# Same file in sysmanage and sysmanage-agent.
+crossenv==1.6.1 \
+    --hash=sha256:7f6913668cc59fb6d84953ec275df5f76c42d64347455927c17b7c984162ee6f \
+    --hash=sha512:90ac1b3978c29f940d4634892d144c6916025c7218e40740023b9fd5dfdb6023909e0df765c5d82c454080aec4812829030ce2936c557eacf7995466fd1a5a46
+wheel==0.48.0 \
+    --hash=sha256:3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab \
+    --hash=sha512:498718f546ed33ea84839007c045fd10d8a8abc867153efb56b62e6ccf5bcb156d0a1d6dd318e7e6e570aeebda1b2ea198852142c0c0dc3e7cfc7ead1fec161a
+packaging==26.4 \
+    --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
+    --hash=sha512:420aaf62cf7ea4688bd178615f355992041dd44ec9997a5a119f1f5f4a37137320fd395bed062139dff337b5a4afc368b22259b5e5faba9684a10ff6bbb2e142

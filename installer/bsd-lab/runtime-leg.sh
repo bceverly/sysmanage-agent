@@ -8,9 +8,9 @@
 # if so, build it (installer/bsd-python/build-runtime.sh).  Runs inside a
 # machine of the target release and processor, from the repository root:
 #
-#   * CI's VM: cross-platform-actions for amd64, vmactions for aarch64,
-#     riscv64 and powerpc64le (28.25), job bsd-runtime of
-#     .github/workflows/build-and-release.yml;
+#   * CI's VM: cross-platform-actions for amd64 (job bsd-runtime), and
+#     vmactions for the server's other processors (28.25; the agent's are
+#     cross-compiled instead, installer/cross/build.sh);
 #   * a lab host, through installer/bsd-lab/build-on-lab-host.sh, when a
 #     processor is too slow under emulation.
 #
@@ -32,8 +32,11 @@
 set -eu
 
 [ $# -eq 1 ] || { echo "usage: $0 SETTINGS" >&2; exit 2; }
+# `. name` with no slash searches PATH, not the current directory, in
+# NetBSD's sh (".: leg-settings.sh: not found"), so give it a path.
+case "$1" in */*) settings=$1 ;; *) settings=./$1 ;; esac
 # shellcheck disable=SC1090  # the leg's settings, written by the caller
-. "$1"
+. "$settings"
 for var in PREFIX NAME ARCH ARCHIVE MIN_PY; do
 	eval "value=\${$var:-}"
 	[ -n "$value" ] || { echo "$1 has no $var" >&2; exit 1; }

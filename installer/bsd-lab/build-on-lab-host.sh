@@ -3,9 +3,9 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 #
-# Build one bsd-runtime leg on lab hardware instead of in CI's emulated VM
-# (ROADMAP 28.25): for a FreeBSD / NetBSD processor whose CI leg ran out of
-# time under QEMU, or one with no CI image at all.  From the repository
+# Build one bsd-runtime leg on lab hardware instead of in CI (ROADMAP
+# 28.25): for a FreeBSD / NetBSD processor whose CI leg failed (QEMU, or the
+# agent's cross build), or one with no CI image at all.  From the repository
 # root of this checkout, on a Linux machine that can ssh to the lab host:
 #
 #   sh installer/bsd-lab/build-on-lab-host.sh HOST NAME ARCH

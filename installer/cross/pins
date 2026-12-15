@@ -1,0 +1,27 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# What only the cross build needs, beyond installer/bsd-python/pins (CPython,
+# OpenSSL, SQLite, libffi: those come from there, never repeated here).
+# Sourced by sh: NAME=value.  Same file in sysmanage and sysmanage-agent.
+
+# libyaml, so PyYAML builds its C extension (yaml._yaml, CLoader).  pyyaml.org
+# publishes no checksum for 0.2.5: this SHA-256 was computed here on
+# 2026-12-15 (it is also the digest the distributions' packages of 0.2.5
+# record), and LIBYAML_SHA512 is our own SHA-512 of the same bytes.  The download must match both
+# (installer/bsd-python/digests.sh).  Releases after 0.2.5 are on GitHub
+# only: .github/workflows/pinned-python.yml (scripts/pinned_cross_refresh.py)
+# proposes them with the SHA-256 GitHub publishes for the release's tarball,
+# checked against the downloaded bytes, and the SHA-512 of those bytes.
+LIBYAML_VERSION=0.2.5
+LIBYAML_URL=https://pyyaml.org/download/libyaml/yaml-0.2.5.tar.gz
+LIBYAML_SHA256=c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4
+LIBYAML_SHA512=dadd7d8e0d88b5ebab005e5d521d56d541580198aa497370966b98c904586e642a1cd4f3881094eb57624f218d50db77417bbfd0ffdce50340f011e35e8c4c02
+
+# Rust: a pinned nightly, because the tier-3 targets (every one but
+# aarch64-unknown-freebsd) ship no standard library and need -Zbuild-std
+# from rust-src (decided 2026-12-15).  rustup verifies what it downloads
+# against the channel manifest's SHA-256 (no pin of ours: the nightly's
+# manifest is the upstream digest list, fetched over HTTPS).
+RUST_TOOLCHAIN=nightly-2026-12-01

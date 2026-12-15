@@ -42,7 +42,10 @@ def test_every_source_is_pinned_by_version_url_and_sha256():
 def test_the_recipe_keeps_what_the_labs_found():
     script = (RECIPE / "build-runtime.sh").read_text(encoding="utf-8")
     for needle, why in (
-        ('[ "$got" != "$3" ]', "a download with the wrong SHA-256 is refused"),
+        (
+            'digests_verify "$1" "$file" "$3" "$4"',
+            "a download with a wrong SHA-256 or SHA-512 is refused",
+        ),
         ("no-shared no-module", "the legacy provider is built in (no warning)"),
         ("LIBSQLITE3_LIBS=", "_sqlite3 links the static SQLite's own deps"),
         ("--without-readline", "no libreadline from the build machine"),

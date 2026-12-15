@@ -40,11 +40,30 @@ def _load():
 
 
 RUNTIME_PYTHON = "/usr/local/lib/sysmanage-agent/python/bin/python3.12"
+PRIVATE_SUDO = "/usr/local/lib/sysmanage-agent/sudo/bin/sudo"
+PRIVATE_SUDOERS = "/usr/local/lib/sysmanage-agent/sudo/etc/sudoers"
+PRIVATE_SUDO_CONF = "/usr/local/lib/sysmanage-agent/sudo/etc/sudo.conf"
 
 
-def _stage(root: Path, runtime: bool = True) -> Path:
+def _stage_private_sudo(root: Path) -> None:
+    """What installer/cross/build-sudo.sh's archive unpacks to (with the
+    modes a non-root extraction leaves)."""
+    sudo = root / PRIVATE_SUDO.lstrip("/")
+    sudo.parent.mkdir(parents=True)
+    sudo.write_bytes(b"\x7fELF sudo")
+    sudo.chmod(0o755)
+    sudoers = root / PRIVATE_SUDOERS.lstrip("/")
+    sudoers.parent.mkdir(parents=True)
+    sudoers.write_text("@include /usr/local/etc/sudoers.d/sysmanage-agent\n")
+    sudoers.chmod(0o644)
+    (root / PRIVATE_SUDO_CONF.lstrip("/")).write_text("Set disable_coredump true\n")
+
+
+def _stage(root: Path, runtime: bool = True, private_sudo: bool = False) -> Path:
     lib = root / "usr/local/lib/sysmanage-agent"
     lib.mkdir(parents=True)
+    if private_sudo:
+        _stage_private_sudo(root)
     if runtime:
         python = root / RUNTIME_PYTHON.lstrip("/")
         python.parent.mkdir(parents=True)
@@ -138,8 +157,8 @@ def test_the_wrapper_prefers_the_private_python():
     assert 'exec "$PYTHON" /usr/local/lib/sysmanage-agent/main.py' in wrapper
 
 
-def _system(tmp_path, monkeypatch, runtime=False, major="15"):
-    staging = _stage(tmp_path / "staging", runtime=runtime)
+def _system(tmp_path, monkeypatch, runtime=False, major="15", private_sudo=False):
+    staging = _stage(tmp_path / "staging", runtime=runtime, private_sudo=private_sudo)
     monkeypatch.setattr(
         sys, "argv", ["x", str(staging), "3.16.0.9", "--system-python", major]
     )
@@ -235,7 +254,9 @@ def test_an_empty_staging_directory_is_refused(tmp_path, monkeypatch):
 def test_other_processors_name_their_abi(tmp_path, monkeypatch, arch):
     """28.25: the ABI names the processor the runtime was built on."""
     monkeypatch.setenv("FREEBSD_ABI_ARCH", arch)
-    staging = _stage(tmp_path / "staging")
+    staging = _stage(
+        tmp_path / "staging", private_sudo=arch in ("riscv64", "powerpc64le")
+    )
     monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
     assert _load().main() == 0
     assert (
@@ -247,7 +268,7 @@ def test_other_processors_name_their_abi(tmp_path, monkeypatch, arch):
 
 def test_the_system_python_form_names_major_and_processor(tmp_path, monkeypatch):
     monkeypatch.setenv("FREEBSD_ABI_ARCH", "riscv64")
-    staging, result = _system(tmp_path, monkeypatch)
+    staging, result = _system(tmp_path, monkeypatch, private_sudo=True)
     assert result == 0
     assert (
         json.loads((staging / "+MANIFEST").read_text())["arch"] == "FreeBSD:15:riscv64"
@@ -259,3 +280,117 @@ def test_an_unknown_processor_is_refused(tmp_path, monkeypatch):
     staging = _stage(tmp_path / "staging")
     monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
     assert _load().main() == 2
+
+
+# FreeBSD publishes no package repository for riscv64 or powerpc64le (only
+# base and kmods), so security/sudo can never be installed there: those
+# packages carry their own (installer/cross/build-sudo.sh).
+
+
+def _manifest(staging: Path) -> dict:
+    return json.loads((staging / "+MANIFEST").read_text())
+
+
+@pytest.mark.parametrize("arch", ["riscv64", "powerpc64le"])
+def test_processors_without_packages_carry_a_private_sudo(tmp_path, monkeypatch, arch):
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", arch)
+    staging = _stage(tmp_path / "staging", private_sudo=True)
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
+    assert _load().main() == 0
+    manifest = _manifest(staging)
+    # No dependency pkg could never satisfy.
+    assert "sudo" not in manifest["deps"]
+    files = manifest["files"]
+    assert files[PRIVATE_SUDO]["uname"] == "root"
+    assert files[PRIVATE_SUDO]["gname"] == "wheel"
+    assert files[PRIVATE_SUDO]["perm"] == "4511"
+    assert files[PRIVATE_SUDOERS]["perm"] == "0440"
+    assert files[PRIVATE_SUDO_CONF]["perm"] == "0644"
+    # The archive carries the staged modes: setuid, never writable.
+    sudo = staging / PRIVATE_SUDO.lstrip("/")
+    assert oct(sudo.stat().st_mode & 0o7777) == "0o4511"
+    sudoers = staging / PRIVATE_SUDOERS.lstrip("/")
+    assert oct(sudoers.stat().st_mode & 0o7777) == "0o440"
+    directories = manifest["directories"]
+    for directory in ("sudo", "sudo/bin", "sudo/etc"):
+        entry = directories[f"/usr/local/lib/sysmanage-agent/{directory}"]
+        assert entry == {"uname": "root", "gname": "wheel", "perm": "0755"}
+
+
+@pytest.mark.parametrize("arch", ["riscv64", "powerpc64le"])
+def test_a_private_sudo_package_without_it_is_refused(tmp_path, monkeypatch, arch):
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", arch)
+    staging = _stage(tmp_path / "staging")
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
+    assert _load().main() == 1
+    assert not (staging / "+MANIFEST").exists()
+
+
+@pytest.mark.parametrize("arch", ["amd64", "aarch64"])
+def test_processors_with_packages_keep_security_sudo(tmp_path, monkeypatch, arch):
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", arch)
+    staging = _stage(tmp_path / "staging")
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
+    assert _load().main() == 0
+    manifest = _manifest(staging)
+    assert manifest["deps"] == {"sudo": {"origin": "security/sudo"}}
+    assert not any("/sudo/" in path for path in manifest["files"])
+    assert not any(
+        entry["perm"].startswith("4") for entry in manifest["files"].values()
+    )
+
+
+@pytest.mark.parametrize("arch", ["amd64", "aarch64"])
+def test_processors_with_packages_refuse_a_private_sudo(tmp_path, monkeypatch, arch):
+    """Never ship a setuid binary of our own where security/sudo exists."""
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", arch)
+    staging = _stage(tmp_path / "staging", private_sudo=True)
+    monkeypatch.setattr(sys, "argv", ["x", str(staging), "3.16.0.9"])
+    assert _load().main() == 1
+    assert not (staging / "+MANIFEST").exists()
+
+
+def test_the_system_python_form_drops_sudo_only_where_it_is_private(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("FREEBSD_ABI_ARCH", "powerpc64le")
+    staging, result = _system(tmp_path, monkeypatch, private_sudo=True)
+    assert result == 0
+    deps = _manifest(staging)["deps"]
+    assert "sudo" not in deps and "python312" in deps
+
+
+def test_the_rc_script_puts_the_private_sudo_first():
+    """The agent runs bare ``sudo`` (core/agent_privileges.elevate) through
+    PATH, so the rc script must put the private sudo's directory ahead of
+    /usr/local/bin -- and only when it is there."""
+    rc = (SCRIPT.parent / "sysmanage-agent.rc").read_text()
+    base = rc.index(
+        'export PATH="/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"'
+    )
+    guard = rc.index("if [ -x /usr/local/lib/sysmanage-agent/sudo/bin/sudo ]; then")
+    prepend = rc.index('export PATH="/usr/local/lib/sysmanage-agent/sudo/bin:${PATH}"')
+    assert base < guard < prepend
+
+
+def test_the_private_sudoers_includes_only_the_packages_rules():
+    """The private sudo's own sudoers grants nothing and never reads a shared
+    directory: only an @include of the file the package ships."""
+    script = (SCRIPT.parents[1] / "cross" / "build-sudo.sh").read_text()
+    sudoers = script.split('cat >"$ROOT/etc/sudoers" <<SUDOERS\n', 1)[1].split(
+        "\nSUDOERS\n", 1
+    )[0]
+    rules = [line for line in sudoers.splitlines() if line and not line.startswith("#")]
+    assert rules == [
+        'Defaults secure_path="$SECURE_PATH"',
+        "Defaults env_reset",
+        "@include $RULES",
+    ]
+    assert "RULES=/usr/local/etc/sudoers.d/sysmanage-agent" in script
+    assert "@includedir" not in sudoers
+    for option in ("--disable-shared", "--enable-static-sudoers", "--with-noexec=no",
+                   "--disable-intercept", "--without-sendmail", "--without-ldap",
+                   "--without-sssd", "--sysconfdir=$SUDO_PREFIX/etc"):  # fmt: skip
+        assert f"\n{option}\n" in script
+    assert 'chmod 4511 "$ROOT/bin/sudo"' in script
+    assert 'chmod 0440 "$ROOT/etc/sudoers"' in script

@@ -188,6 +188,8 @@ def _pbs_only(monkeypatch):
     monkeypatch.setattr(
         refresh, "GROUPS", tuple(g for g in refresh.GROUPS if g.get("kind") != "source")
     )
+    # The cross-build pins have their own tests (test_pinned_cross_refresh.py).
+    monkeypatch.setattr(refresh, "cross_module", lambda: None)
 
 
 @pytest.mark.usefixtures("pbs_only")
@@ -381,9 +383,11 @@ PINS = f"""# a comment
 PY_VERSION=3.12.16
 PY_URL=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz
 PY_SHA256={"1" * 64}
+PY_SHA512={"a" * 128}
 OPENSSL_VERSION=3.5.10
 OPENSSL_URL=https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
 OPENSSL_SHA256={"2" * 64}
+OPENSSL_SHA512={"b" * 128}
 OPENSSL_KEYS=https://example.org/pubkeys.asc
 OPENSSL_SIGNERS="AAAA BBBB"
 SQLITE_VERSION=3540100
@@ -407,12 +411,15 @@ def test_source_pins_read_and_rewrite(tmp_path):
         "python": "3.12.17",
         "openssl": "3.5.11",
         "sha256": {"cpython": "3" * 64, "openssl": "4" * 64},
+        "sha512": {"cpython": "c" * 128, "openssl": "d" * 128},
         "url": {"cpython": "https://p/Python-3.12.17.tar.xz", "openssl": "https://o/x"},
     }
+    assert pin["sha512"] == {"cpython": "a" * 128, "openssl": "b" * 128}
     refresh.apply_source_pin(root, SOURCE, new)
     again = refresh.read_source_pin(root, SOURCE)
     assert (again["python"], again["openssl"]) == ("3.12.17", "3.5.11")
     assert again["sha256"] == new["sha256"] and again["url"] == new["url"]
+    assert again["sha512"] == new["sha512"]
     text = (root / "pins").read_text(encoding="utf-8")
     assert "# a comment" in text and "SQLITE_VERSION=3540100" in text
 
@@ -450,6 +457,8 @@ def test_openssl_needs_its_published_sum_and_a_named_signer(tmp_path):
     assert checked["sha256"] == good and checked["url"].endswith(
         "openssl-3.5.11.tar.gz"
     )
+    # Our SHA-512 of the same, checked bytes rides along.
+    assert checked["sha512"] == hashlib.sha512(b"tarball").hexdigest()
     fetch, run, _ = _openssl_network(b"tarball", "0" * 64, signed)
     with pytest.raises(ValueError, match="published SHA-256"):
         refresh.verify_openssl("3.5.11", pin, fetch, run)
@@ -458,8 +467,13 @@ def test_openssl_needs_its_published_sum_and_a_named_signer(tmp_path):
         refresh.verify_openssl("3.5.11", pin, fetch, run)
 
 
-def _source_network(python_patches, openssl_tags):
+CPYTHON_TARBALL = b"cpython source"
+
+
+def _source_network(python_patches, openssl_tags, tarball=CPYTHON_TARBALL):
     def fetch(url, api=False):  # pylint: disable=unused-argument
+        if url.startswith("https://www.python.org/ftp/python/"):
+            return tarball
         if url == refresh.PYTHON_RELEASES:
             return json.dumps(
                 [
@@ -483,7 +497,7 @@ def _source_network(python_patches, openssl_tags):
             name = f"Python-{version}.tar.xz"
             return json.dumps(
                 [{"url": f"https://www.python.org/ftp/python/{version}/{name}",
-                  "sha256_sum": "5" * 64}]
+                  "sha256_sum": hashlib.sha256(CPYTHON_TARBALL).hexdigest()}]
             ).encode()  # fmt: skip
         if "page=1" in url:
             return json.dumps(
@@ -514,7 +528,11 @@ def test_source_plan_moves_cpython_and_openssl_and_rates_them(tmp_path, monkeypa
     monkeypatch.setattr(
         refresh,
         "verify_openssl",
-        lambda version, pin, fetch: {"url": f"https://o/{version}", "sha256": "6" * 64},
+        lambda version, pin, fetch: {
+            "url": f"https://o/{version}",
+            "sha256": "6" * 64,
+            "sha512": "7" * 128,
+        },
     )
     fetch = _source_network(
         ["3.12.15", "3.12.17", "3.12.16"],
@@ -523,11 +541,28 @@ def test_source_plan_moves_cpython_and_openssl_and_rates_them(tmp_path, monkeypa
     entry = refresh._plan_source_group(root, released, SOURCE, refresh._Sources(fetch))
     assert entry["pr"] and entry["release"]
     assert (entry["new"]["python"], entry["new"]["openssl"]) == ("3.12.17", "3.5.11")
-    assert entry["new"]["sha256"] == {"cpython": "5" * 64, "openssl": "6" * 64}
+    assert entry["new"]["sha256"] == {
+        "cpython": hashlib.sha256(CPYTHON_TARBALL).hexdigest(),
+        "openssl": "6" * 64,
+    }
+    # Both digests: python.org's SHA-256 checked against the bytes, then ours.
+    assert entry["new"]["sha512"] == {
+        "cpython": hashlib.sha512(CPYTHON_TARBALL).hexdigest(),
+        "openssl": "7" * 128,
+    }
     # A CPython patch on a security-only minor is rated high.
     assert entry["severity_main"] == "high"
     refresh.apply_source_pin(root, SOURCE, entry["new"])
     assert refresh.read_source_pin(root, SOURCE)["openssl"] == "3.5.11"
+    assert refresh.read_source_pin(root, SOURCE)["sha512"] == entry["new"]["sha512"]
+
+
+def test_a_cpython_tarball_off_its_published_sha256_is_refused(tmp_path, monkeypatch):
+    root = _pins(tmp_path)
+    monkeypatch.setattr(refresh, "verify_openssl", None)  # must not be reached
+    fetch = _source_network(["3.12.17"], ["openssl-3.5.10"], tarball=b"tampered")
+    with pytest.raises(ValueError, match="the upstream digest is"):
+        refresh._plan_source_group(root, root, SOURCE, refresh._Sources(fetch))
 
 
 def test_source_plan_is_quiet_when_current(tmp_path, monkeypatch):

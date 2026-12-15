@@ -40,6 +40,14 @@ so the bundling disappears as old releases leave support):
     "system" in a VM of it), so the package depends on it and the py312-*
     modules instead, and is marked for that major only.
 
+On riscv64 and powerpc64le (FREEBSD_ABI_ARCH) the package also carries its
+own sudo (installer/cross/build-sudo.sh, under
+/usr/local/lib/sysmanage-agent/sudo): FreeBSD publishes no package
+repository for those processors (pkg.FreeBSD.org has only base and kmods
+there), so a dependency on security/sudo could never be met.  Those
+packages drop that dependency; every other processor keeps it and must not
+carry the private sudo.
+
 Usage: build_pkg_manifest.py <staging dir> <version> [--system-python MAJOR]
 """
 
@@ -89,8 +97,23 @@ SYSTEM_DEPS = {
 # carry it).
 RUNTIME_PYTHON = "/usr/local/lib/sysmanage-agent/python/bin/python3.12"
 
-# Files that need something other than 0644 / 0755.
-PERMS = {"/usr/local/etc/sudoers.d/sysmanage-agent": "0440"}
+# The private sudo of the processors FreeBSD builds no packages for
+# (installer/cross/build-sudo.sh).  Its own sudoers holds only an @include
+# of the rules file above, and it never touches a ports-built security/sudo.
+SUDO_PREFIX = "/usr/local/lib/sysmanage-agent/sudo"
+PRIVATE_SUDO = f"{SUDO_PREFIX}/bin/sudo"
+PRIVATE_SUDOERS = f"{SUDO_PREFIX}/etc/sudoers"
+PRIVATE_SUDO_ARCHS = ("riscv64", "powerpc64le")
+
+# Files that need something other than 0644 / 0755.  sudo refuses a sudoers
+# file that is not root's or is writable by anyone else; the private sudo is
+# setuid root, readable and writable by root alone (security/sudo installs
+# its own the same way, minus the read bit for others).
+PERMS = {
+    "/usr/local/etc/sudoers.d/sysmanage-agent": "0440",
+    PRIVATE_SUDO: "4511",
+    PRIVATE_SUDOERS: "0440",
+}
 
 COMMON = {
     "name": "sysmanage-agent",
@@ -183,37 +206,65 @@ def abi_arch(environ=None) -> str:
     return arch
 
 
+def _staging_error(files: dict, system_major, arch: str):
+    """Why this staging directory must not become a package, or None."""
+    if not files:
+        return "no files under <staging>/usr -- refusing to build an empty package"
+    if system_major and RUNTIME_PYTHON in files:
+        return (
+            f"{RUNTIME_PYTHON} is staged but the package uses the system "
+            "Python -- stage it without the private Python"
+        )
+    if not system_major and RUNTIME_PYTHON not in files:
+        return (
+            f"{RUNTIME_PYTHON} is not staged -- unpack the private Python "
+            "(installer/bsd-python/build-runtime.sh) into the staging directory first"
+        )
+    private = sorted(path for path in files if path.startswith(SUDO_PREFIX + "/"))
+    if arch in PRIVATE_SUDO_ARCHS and not {PRIVATE_SUDO, PRIVATE_SUDOERS} <= set(
+        private
+    ):
+        return (
+            f"{PRIVATE_SUDO} and {PRIVATE_SUDOERS} are not staged -- FreeBSD has "
+            f"no sudo package for {arch}: unpack sysmanage-sudo-NAME-{arch}.tar.gz "
+            "(installer/cross/build-sudo.sh) into the staging directory first"
+        )
+    if arch not in PRIVATE_SUDO_ARCHS and private:
+        return (
+            f"{private[0]} is staged, but {arch} packages depend on security/sudo "
+            "-- a setuid sudo of our own ships only for "
+            + ", ".join(PRIVATE_SUDO_ARCHS)
+        )
+    return None
+
+
+def package_deps(system_major, arch: str) -> dict:
+    """The dependencies: the system Python's where the package uses it, and
+    security/sudo except where the package carries its own."""
+    deps = SYSTEM_DEPS if system_major else DEPS
+    if arch in PRIVATE_SUDO_ARCHS:
+        deps = {name: origin for name, origin in deps.items() if name != "sudo"}
+    return deps
+
+
 def main() -> int:
     try:
         staging, version, system_major = _arguments(sys.argv[1:])
     except ValueError:
         print(__doc__.strip().splitlines()[-1])
         return 2
-    files = file_entries(staging)
-    if not files:
-        print(
-            f"ERROR: no files under {staging}/usr -- refusing to build an empty package"
-        )
-        return 1
-    if system_major and RUNTIME_PYTHON in files:
-        print(
-            f"ERROR: {RUNTIME_PYTHON} is staged but the package uses the system "
-            "Python -- stage it without the private Python"
-        )
-        return 1
-    if not system_major and RUNTIME_PYTHON not in files:
-        print(
-            f"ERROR: {RUNTIME_PYTHON} is not staged -- unpack the private Python "
-            "(installer/bsd-python/build-runtime.sh) into the staging directory first"
-        )
-        return 1
-    flatsize = sum((staging / path.lstrip("/")).stat().st_size for path in files)
-    deps = SYSTEM_DEPS if system_major else DEPS
     try:
         arch = abi_arch()
     except ValueError as exc:
         print(f"ERROR: {exc}")
         return 2
+    files = file_entries(staging)
+    error = _staging_error(files, system_major, arch)
+    if error:
+        print(f"ERROR: {error}")
+        return 1
+    flatsize = sum((staging / path.lstrip("/")).stat().st_size for path in files)
+    deps = package_deps(system_major, arch)
     compact = {**COMMON, "version": version, "flatsize": flatsize}
     # Only that major's repository has a python312 that links OpenSSL 3.5.
     compact["arch"] = f"FreeBSD:{system_major or '*'}:{arch}"
@@ -239,6 +290,8 @@ def main() -> int:
         json.dumps(full, indent=2) + "\n", encoding="utf-8"
     )
     form = f"system Python, FreeBSD {system_major}" if system_major else "bundled"
+    if arch in PRIVATE_SUDO_ARCHS:
+        form += ", private sudo"
     print(f"+MANIFEST ({form}): {len(files)} files, {len(deps)} dependencies")
     return 0
 
