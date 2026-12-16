@@ -20,7 +20,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from src.sysmanage_agent.operations.script_operations import ScriptOperations
+from src.sysmanage_agent.operations.script_operations import (
+    ScriptOperations,
+    posix_shell,
+)
 
 
 @pytest.fixture
@@ -76,7 +79,8 @@ class TestScriptShim:
         call = fake_agent_ok.apply_deployment_plan.call_args
         plan = call.args[0]["plan"]
         assert plan["files"][0]["content"] == "echo hi"
-        assert plan["commands"][0]["argv"][0] == "/bin/bash"
+        # /usr/local/bin/bash on FreeBSD and OpenBSD, /usr/pkg/bin on NetBSD.
+        assert plan["commands"][0]["argv"][0] == posix_shell("bash")
 
     @pytest.mark.asyncio
     async def test_powershell_plan(self, fake_agent_ok):

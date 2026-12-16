@@ -4,18 +4,16 @@
 # See the LICENSE file in the project root for the full terms.
 """sysmanage-agent-helper -- the agent's narrow root helper.
 
-A packaged agent runs as the unprivileged ``sysmanage-agent`` user and
-reaches root for narrow, checked actions only (playbooks, keys, quarantine
-here; the rest in the parts named below).  sudoers (doas on OpenBSD) lets
-the agent run THIS file with one fixed word and nothing else:
+A packaged agent runs as the unprivileged ``sysmanage-agent`` user and reaches root for narrow,
+checked actions only (playbooks, keys, quarantine here; the rest in the parts named below). sudoers
+(doas on OpenBSD) lets the agent run THIS file with one fixed word and nothing else:
 
     sysmanage-agent-helper request          (the request on standard input)
 
-The request is one JSON object with an ``op``; the answer is one JSON object
-on standard output: ``{"ok": true, ...}``, or ``{"ok": false, "code": ...,
-"detail": ...}`` (exit 64 for a refusal, 1 for a failure).  Every decision is
-logged to syslog (auth facility) with the caller, the op and the verdict --
-never key material.
+The request is one JSON object with an ``op``; the answer is one JSON object on standard output:
+``{"ok": true, ...}``, or ``{"ok": false, "code": ..., "detail": ...}`` (exit 64 for a refusal, 1
+for a failure). Every decision is logged to syslog (auth facility) with the caller, the op and the
+verdict -- never key material.
 
     {"op": "playbook", "envelope": <the server's signed command message>,
                        "announcement": <the server's signed command keys>}
@@ -27,19 +25,17 @@ never key material.
                          "has_private": false}
     {"op": "quarantine", "finding_id": "...", "path": "/abs", "sha256": "..."}
     {"op": "restore", "finding_id": "..."}
-The other ops (REPO_OPS ... BACKUP_OPS below) live in root-owned parts next
-to this file: <this name>-repos, -files (removals), -plan (signed plan steps
-and files), -ops (narrow host changes) and -backup (backup files, storage).
+The other ops (REPO_OPS ... BACKUP_OPS below) live in root-owned parts next to this file: <this
+name>-repos, -files (removals), -plan (signed plan steps and files), -ops (narrow host changes) and
+-backup (backup files, storage).
 
 THE RULES FILE (default deny)
 -----------------------------
-``/etc/sysmanage-agent-helper.json`` (``/usr/local/etc`` on FreeBSD,
-``/usr/pkg/etc`` on NetBSD): JSON, owned by root and writable by root
-alone, as is every directory above it -- otherwise it is not read and every
-request is refused.  A section that is absent or false refuses its ops (an
-absent one of the parts' sections as ``rules_section_missing``, naming the
-section, the file and what to add: a package upgrade never rewrites a rules
-file the admin edited):
+``/etc/sysmanage-agent-helper.json`` (``/usr/local/etc`` on FreeBSD, ``/usr/pkg/etc`` on NetBSD):
+JSON, owned by root and writable by root alone, as is every directory above it -- otherwise it is
+not read and every request is refused. A section that is absent or false refuses its ops (an absent
+one of the parts' sections as ``rules_section_missing``, naming the section, the file and what to
+add: a package upgrade never rewrites a rules file the admin edited):
 
     playbooks.signed            playbooks only inside a server-signed command
     playbooks.directories       ...or from these root-owned directories
@@ -74,13 +70,13 @@ REFUSALS (``code``)
 -------------------
 not_root, no_rules, bad_rules, bad_request, unknown_op, op_disabled, rules_section_missing;
 playbooks: unsigned, malformed, no_pin, bad_signature, unknown_key, expired, not_yet_valid,
-replayed, wrong_command, uses_spec, empty_playbook, too_large, remote_target,
-not_allowed_path, untrusted_path, no_ansible, timeout;
+replayed, wrong_command, uses_spec, empty_playbook, too_large, remote_target, not_allowed_path,
+untrusted_path, no_ansible, timeout;
 keys: bad_user, no_such_user, user_denied, home_not_owned, bad_fingerprint, not_public_key,
 fingerprint_mismatch, no_gpg;
-quarantine: invalid_id, bad_path, denied_path, symlink, not_found, not_regular_file,
-hard_linked, too_large, file_changed, already_quarantined, no_record, path_occupied,
-parent_missing, parent_owner_changed, bad_store;
+quarantine: invalid_id, bad_path, denied_path, symlink, not_found, not_regular_file, hard_linked,
+too_large, file_changed, already_quarantined, no_record, path_occupied, parent_missing,
+parent_owner_changed, bad_store;
 the parts' codes: see agent-helper-repos, -files, -plan, -ops, -backup.
 
 This file must stay owned by root and writable by root alone.
@@ -641,6 +637,8 @@ def op_gpg_remove(rules, request, runner=subprocess.run):
 _ID = re.compile(r"^[0-9a-fA-F-]{8,64}$")
 _OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
 _DEFAULT_DENY = ("/proc", "/sys", "/dev", "/run")
+# O_NOFOLLOW on a symlink: ELOOP (Linux, macOS), EMLINK (FreeBSD), EFTYPE (NetBSD).
+_SYMLINK_ERRNOS = {errno.ELOOP, errno.EMLINK, getattr(errno, "EFTYPE", errno.ELOOP)}
 
 
 def _check_path(path):
@@ -687,7 +685,7 @@ def open_parent(path, hops=16):
         raise
     except OSError as error:
         os.close(fd)
-        code = "symlink" if error.errno in (errno.ELOOP, errno.ENOTDIR) else "parent_missing"
+        code = "symlink" if error.errno in _SYMLINK_ERRNOS | {errno.ENOTDIR} else "parent_missing"
         raise Refused(code, f"{path}: {error.strerror}") from error
 
 
@@ -761,7 +759,7 @@ def _open_target(parent, name, store):
     except FileNotFoundError as error:
         raise Refused("not_found", name) from error
     except OSError as error:
-        code = "symlink" if error.errno == errno.ELOOP else "not_found"
+        code = "symlink" if error.errno in _SYMLINK_ERRNOS else "not_found"
         raise Refused(code, f"{name}: {error.strerror}") from error
     info = os.fstat(fd)
     problem = None
@@ -787,6 +785,8 @@ def op_quarantine(rules, state_dir, request):
         if old.get("original_path") == path and not os.path.lexists(path):
             return {"ok": True, "quarantine": old}
         raise Refused("already_quarantined", finding_id)
+    if store.denied(path):  # as asked, so /proc is denied where it is absent
+        raise Refused("denied_path", f"{path} may not be quarantined")
     parent, name, canonical_path = open_parent(path)
     try:
         if store.denied(canonical_path):

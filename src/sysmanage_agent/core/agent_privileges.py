@@ -393,9 +393,14 @@ def is_root() -> bool:
     return geteuid is None or geteuid() == 0
 
 
+def _host_system() -> str:
+    """The OS whose allowlist and escalator apply (the test suite pins it)."""
+    return platform.system()
+
+
 def _escalator(system: Optional[str] = None) -> tuple:
     """``doas -n`` on OpenBSD (it has no sudo), ``sudo -n`` elsewhere."""
-    return _DOAS if (system or platform.system()) == "OpenBSD" else _SUDO
+    return _DOAS if (system or _host_system()) == "OpenBSD" else _SUDO
 
 
 def command_tool(argv: Sequence[str]) -> str:
@@ -411,7 +416,7 @@ def needs_elevation(argv: Sequence[str], system: Optional[str] = None) -> bool:
     """Would ``elevate`` add a prefix to this argv?"""
     if not argv or is_root():
         return False
-    return command_tool(argv) in tools_for(system or platform.system())
+    return command_tool(argv) in tools_for(system or _host_system())
 
 
 def elevate(argv: Sequence[str], system: Optional[str] = None) -> List[str]:

@@ -308,7 +308,9 @@ jobs:
     # !cancelled(): build-riscv64-wheels builds every processor's wheels,
     # and one processor's failure (riscv64 timed out on 3.16.1.4) must not
     # skip the others; a leg whose wheels are missing is skipped below.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    # Not when the wheel build never ran (an earlier required job failed):
+    # that failure is the one to read, not "wheels not found" (3.16.1.6).
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build-riscv64-wheels.result != 'skipped' }}
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -4427,7 +4429,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     needs: [build-riscv64-wheels]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    # Not when the wheel build never ran (an earlier required job failed):
+    # that failure is the one to read, not "wheels not found" (3.16.1.6).
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build-riscv64-wheels.result != 'skipped' }}
     continue-on-error: true
     permissions:
       contents: read

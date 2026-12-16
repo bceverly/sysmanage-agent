@@ -617,7 +617,13 @@ class TestEnableHomebrew:
     @pytest.mark.asyncio
     async def test_enable_homebrew_requires_manual_install(self):
         """Test enabling homebrew when not installed requires manual intervention."""
-        with patch("shutil.which", return_value=None):
+        # Linux, with no brew anywhere: the macOS runner has one under
+        # /opt/homebrew, and on macOS the agent installs it instead.
+        self.ops.system = "Linux"
+        with patch("shutil.which", return_value=None), patch(
+            "src.sysmanage_agent.operations.homebrew_install.installed_brew",
+            return_value=None,
+        ):
             result = await self.ops._enable_homebrew()
 
             assert result["success"] is False

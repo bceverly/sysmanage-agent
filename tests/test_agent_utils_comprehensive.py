@@ -703,6 +703,16 @@ class TestMessageProcessorServiceControl:
 class TestMessageProcessorServiceStatus:
     """Test cases for MessageProcessor service status methods."""
 
+    @pytest.fixture(autouse=True)
+    def _not_a_bsd(self):
+        """These read systemd's answers; on a BSD the rc.d / rcctl path was
+        taken instead (BSD test VMs, 2026-12-15)."""
+        with patch(
+            "src.sysmanage_agent.core.bsd_service_control.bsd_system",
+            return_value=None,
+        ):
+            yield
+
     def setup_method(self):
         """Set up test fixtures."""
         self.mock_agent = Mock()

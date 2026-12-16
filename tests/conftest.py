@@ -12,6 +12,7 @@ import gc
 import glob
 import logging
 import os
+import platform
 import sys
 import tempfile
 import uuid
@@ -325,6 +326,35 @@ def _backup_keys_on_linux(monkeypatch):
     )  # pylint: disable=import-outside-toplevel
 
     monkeypatch.setattr(key_files, "SYSTEM", "Linux")
+
+
+_REAL_PLATFORM_SYSTEM = platform.system
+_BSDS = frozenset({"FreeBSD", "OpenBSD", "NetBSD"})
+
+
+@pytest.fixture(autouse=True)
+def _privileges_on_linux(monkeypatch):
+    """The privileged runner's allowlist as on Linux unless a test says
+    otherwise.
+
+    The allowlist is per OS: apt-get, ufw, zfs and the rest are granted on
+    Linux, not on the BSDs.  The tests that expect ``sudo -n apt-get ...``
+    were written for Linux, so on the FreeBSD, OpenBSD and NetBSD test VMs
+    the agent rightly left the prefix off and about 50 tests failed (CI,
+    2026-12-15).  A test that patches ``platform.system`` still gets the OS
+    it asked for; only a real BSD host's answer is replaced (macOS and Windows
+    CI already pass with their own)."""
+    from src.sysmanage_agent.core import (
+        agent_privileges,
+    )  # pylint: disable=import-outside-toplevel
+
+    def _system():
+        system = platform.system()
+        if platform.system is _REAL_PLATFORM_SYSTEM and system in _BSDS:
+            return "Linux"
+        return system
+
+    monkeypatch.setattr(agent_privileges, "_host_system", _system)
 
 
 @pytest.fixture(autouse=True)

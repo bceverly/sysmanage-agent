@@ -10,6 +10,7 @@ symlinks, hard links, swapped files and protected paths are refused."""
 
 import hashlib
 import os
+import stat
 
 import pytest
 
@@ -200,7 +201,9 @@ def test_restore_refuses_a_directory_that_changed_hands(env, monkeypatch):
 
     def fstat(fd):
         info = real_fstat(fd)
-        if os.path.isdir(f"/proc/self/fd/{fd}") or not os.path.exists("/proc"):
+        # Every directory reads as another owner's (FreeBSD has an empty,
+        # unmounted /proc, so /proc/self/fd could not tell; CI, 2026-12-15).
+        if stat.S_ISDIR(info.st_mode):
             return os.stat_result((info.st_mode, info.st_ino, info.st_dev, info.st_nlink,
                                    99999, info.st_gid, info.st_size, 0, 0, 0))  # fmt: skip
         return info

@@ -179,15 +179,22 @@ def test_mismatch_schedules_a_repin_that_trusts_a_signed_new_certificate(
         with caplog.at_level("INFO"):
             with pytest.raises(PinMismatchError):
                 _blocking_connect(endpoint.ssl_context(), server.port)
+
+            # The re-pin runs in the background and saves the pin BEFORE it
+            # logs: wait for both, or the log line can land after the check
+            # (CI, Python 3.12, 2026-12-15).
+            def trusted():
+                return any("is now trusted" in r.getMessage() for r in caplog.records)
+
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
-                if spki_of(cert) in store.load_pins()["spki_sha256"]:
+                if spki_of(cert) in store.load_pins()["spki_sha256"] and trusted():
                     break
                 time.sleep(0.05)
+            assert trusted()
         assert store.load_pins()["spki_sha256"] == [spki_of(cert), "1" * 64]
         # Now trusted: the same pinned context shape connects.
         assert _blocking_connect(endpoint.ssl_context(), server.port)
-    assert any("is now trusted" in r.getMessage() for r in caplog.records)
 
 
 def test_repin_refuses_a_statement_that_does_not_name_the_certificate(

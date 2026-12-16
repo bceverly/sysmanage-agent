@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
+from src.sysmanage_agent.core import agent_privileges
 from src.sysmanage_agent.core import bsd_service_control as bsd
 from src.sysmanage_agent.core.agent_utils import MessageProcessor
 
@@ -98,11 +99,15 @@ class TestServiceControlOnBsd:
     @pytest.mark.asyncio
     async def test_freebsd_plan_actions_reach_sysrc_and_service(self):
         ok = Mock(returncode=0, stdout="", stderr="")
+        # Root, so no sudo prefix on any host: macOS's allowlist (the union)
+        # and FreeBSD's both grant sysrc (CI, 2026-12-15).
         with patch.object(bsd, "bsd_system", return_value="FreeBSD"), patch(
             "shutil.which", side_effect=_sbin
         ), patch(
             "src.sysmanage_agent.core.agent_utils.is_running_privileged",
             return_value=True,
+        ), patch.object(
+            agent_privileges, "is_root", return_value=True
         ), patch(
             "src.sysmanage_agent.core.agent_utils.run_command_async",
             AsyncMock(return_value=ok),

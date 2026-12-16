@@ -180,6 +180,16 @@ gmake install_sw
 
 say "libffi $LIBFFI_VERSION"
 cd "$WORK/src/libffi-$LIBFFI_VERSION"
+# NetBSD aarch64: the closures call ffi_data_to_code_pointer, which libffi's
+# NetBSD (PROT_MPROTECT) allocator never defines, so _ctypes failed to link
+# (CI, NetBSD 10.1 and 11.0 aarch64, 2026-12-15).  pkgsrc's devel/libffi
+# (patch-src_aarch64_ffi.c) skips that flush on NetBSD; the same edit as
+# installer/cross/deps.sh.
+if [ "$OS" = NetBSD ]; then
+	perl -0pi -e 's{# ifdef _WIN32\n(  // Not using dlmalloc\.c)}{# if defined(_WIN32) || defined(__NetBSD__)\n$1}' src/aarch64/ffi.c
+	grep -q 'defined(_WIN32) || defined(__NetBSD__)' src/aarch64/ffi.c ||
+		{ echo "build-runtime.sh: libffi's aarch64 NetBSD edit no longer applies" >&2; exit 1; }
+fi
 ./configure --prefix="$DEPS" --disable-shared --enable-static --with-pic \
 	--disable-docs
 gmake -j"$JOBS"

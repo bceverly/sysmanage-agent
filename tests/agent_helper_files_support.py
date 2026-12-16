@@ -72,12 +72,22 @@ class Stub:
 def _move_families(part, base):
     """The part's fixed directories, moved under ``base``."""
     restate = str(base / "etc-restate")
+
+    def moved(where):
+        # Whole prefixes only: a substring replace of "/run/" turned
+        # /var/run/... into "/var" + base + "/run/...", which is the writable
+        # /var/tmp on Linux but /var/private on macOS (CI, 2026-12-15).
+        for prefix, new in (("/etc/restate", restate), ("/run/", f"{base}/run/"),
+                            ("/var/run/", f"{base}/var-run/"),
+                            ("/var/lib/", f"{base}/var-lib/")):  # fmt: skip
+            if where.startswith(prefix):
+                return new + where[len(prefix) :]
+        return where
+
     part["RESTATE"] = restate
     part["FAMILIES"] = tuple(
-        (where.replace("/etc/restate", restate, 1).replace("/run/", str(base) + "/run/", 1)
-         .replace("/var/lib/", str(base) + "/var-lib/", 1), pattern)
-        for where, pattern in part["FAMILIES"]
-    )  # fmt: skip
+        (moved(where), pattern) for where, pattern in part["FAMILIES"]
+    )
     part["RUN_DIR"] = re.compile(rf"^{re.escape(restate)}/(clone|transfer)/({UUID})$")
     for where, _pattern in part["FAMILIES"]:
         os.makedirs(where, exist_ok=True)
