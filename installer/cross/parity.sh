@@ -50,6 +50,7 @@ cross_parity() {
 	echo "  --with-trace-refs, so a native build-runtime.sh run installs them too)"
 
 	say "2. Distributions: the requirements resolved now for the target vs the tree"
+	cross_server_env
 	cross-pip --disable-pip-version-check -q --no-cache-dir install --dry-run --ignore-installed \
 		--no-build-isolation --report "$WORK/resolve.json" "$@" >"$WORK/resolve.log" 2>&1 ||
 		{ tail -20 "$WORK/resolve.log" >&2; die "the requirements do not resolve for $TRIPLE"; }

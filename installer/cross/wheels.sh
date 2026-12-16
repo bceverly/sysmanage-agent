@@ -105,9 +105,156 @@ cross_crossenv() {
 	# build machine's gcc also reads, so every Rust build script and
 	# proc-macro linked against the BSD's libc ("cannot open /lib/libc.so.7").
 	# The wrappers carry --sysroot themselves.
+	# The target's own uname, as a native build there sees it.  crossenv
+	# makes one up for a BSD: sysname "Freebsd14" (from sys.platform), the
+	# triple's processor as the machine ("ppc64le", where FreeBSD's uname -m
+	# says "powerpc": greenlet then added GCC's -fno-tree-dominator-opts,
+	# which clang refuses) and no release.  Requirement markers and every
+	# setup.py that asks platform.machine() must see what they see natively.
+	case "$CROSS_OS:$CROSS_ARCH" in
+		freebsd:aarch64) uname_m=arm64 ;;
+		freebsd:riscv64 | netbsd:riscv64) uname_m=riscv ;;
+		freebsd:powerpc64le) uname_m=powerpc ;;
+		netbsd:aarch64) uname_m=evbarm ;;
+		*) die "no uname -m known for $CROSS_OS $CROSS_ARCH" ;;
+	esac
+	case "$CROSS_OS" in
+		freebsd) uname_s=FreeBSD uname_r=$CROSS_RELEASE-RELEASE ;;
+		netbsd) uname_s=NetBSD uname_r=$CROSS_RELEASE ;;
+	esac
 	"$TOOLVENV/bin/python" -m crossenv --cc "$CROSS_CC" --cxx "$CROSS_CXX" --ar "$LLVM_BIN/llvm-ar" \
-		"$STAGE$PREFIX/bin/python$PY_XY" "$XENV" >&2
+		--machine "$uname_m" "$STAGE$PREFIX/bin/python$PY_XY" "$XENV" >&2
+	"$TOOLVENV/bin/python" -I - "$XENV/lib" "$uname_s" "$uname_r" "$uname_m" "$CROSS_ARCH" <<-'UNAME'
+	import re, sys
+	from pathlib import Path
+	lib, system, release, machine, processor = sys.argv[1:]
+	# crossenv's two uname patches: os.uname() (sysname, nodename, release,
+	# version, machine) and platform.uname() (... machine, processor).
+	for name, fields in (("os-patch.py", 5), ("platform-patch.py", 6)):
+	    path = Path(lib) / name
+	    text = path.read_text()
+	    want = [system, "build", release, "", machine, processor][:fields]
+	    new, count = re.subn(
+	        r"(_uname_result = [\w.]+\(\n(?:\s*\(\n)?)((?:\s*(?:'[^']*'|\"[^\"]*\"),\n){%d})" % fields,
+	        lambda m: m.group(1) + "".join("        %r,\n" % v for v in want),
+	        text,
+	    )
+	    if count != 1:
+	        sys.exit("installer/cross: crossenv's %s is not laid out as expected" % name)
+	    path.write_text(new)
+	UNAME
 	"$XENV/cross/bin/python" -c 'import sys, sysconfig; print(sys.platform, sysconfig.get_platform())' >&2
+}
+
+# cross_relock: each requirement build.sh listed in relock.txt, from its PyPI
+# source with the crates of RELOCK_CRATES (pins) moved in its Cargo.lock,
+# into $LEGDIR/relock/NAME, where build.sh pointed its line.  A project's
+# lock can name crates too old for a tier-3 target (watchfiles 1.1.0: libc
+# 0.2.169 and mio 1.0.3 on NetBSD riscv64), and Cargo moves a locked crate
+# only by `cargo update`.  Each crate is fetched and checked against both of
+# its digests here, and the new lock must name it with the same SHA-256, so
+# Cargo builds exactly the bytes checked.
+# shellcheck disable=SC2154  # crate_* are assigned by eval from pins
+cross_relock() {
+	rm -rf "$LEGDIR/relock"
+	[ -s "$LEGDIR/relock.txt" ] || return 0
+	mkdir -p "$LEGDIR/relock/sdist"
+	for crate in $RELOCK_CRATES; do
+		crate_var=$(echo "$crate" | tr 'a-z-' 'A-Z_')_CRATE
+		eval "crate_url=\$${crate_var}_URL crate_sha256=\$${crate_var}_SHA256 crate_sha512=\$${crate_var}_SHA512"
+		cross_fetch "$crate_url" "$DL/$(basename "$crate_url")" "$crate_sha256" "$crate_sha512"
+	done
+	while read -r spec; do
+		relock_name=$(echo "${spec%%==*}" | tr 'A-Z_.' 'a-z--')
+		relock_dir=$LEGDIR/relock/$relock_name
+		build-pip --disable-pip-version-check -q download --no-deps --no-build-isolation \
+			--no-binary :all: -d "$LEGDIR/relock/sdist" "$spec" ||
+			die "could not download the source of $spec"
+		relock_sdist=$(find "$LEGDIR/relock/sdist" -maxdepth 1 \
+			-iname "$(echo "${spec%%==*}" | tr -- '-.' '__')-*.tar.gz" | head -1)
+		[ -n "$relock_sdist" ] || die "no source archive for $spec in $LEGDIR/relock/sdist"
+		mkdir -p "$relock_dir"
+		tar -xzf "$relock_sdist" -C "$relock_dir" --strip-components=1
+		for crate in $RELOCK_CRATES; do
+			crate_var=$(echo "$crate" | tr 'a-z-' 'A-Z_')_CRATE
+			eval "crate_version=\$${crate_var}_VERSION crate_sha256=\$${crate_var}_SHA256"
+			grep -q "^name = \"$crate\"$" "$relock_dir/Cargo.lock" || continue
+			(cd "$relock_dir" && cargo update -q -p "$crate" --precise "$crate_version") ||
+				die "$spec: cargo update of $crate to $crate_version failed"
+			locked=$(awk -v c="$crate" -v v="$crate_version" '
+				$0 == "name = \"" c "\"" { inside = 1; next }
+				inside && /^version = / { ok = ($0 == "version = \"" v "\"") }
+				inside && /^checksum = / { gsub(/"/, "", $3); print (ok ? $3 : "wrong-version"); inside = 0 }' \
+				"$relock_dir/Cargo.lock")
+			[ "$locked" = "$crate_sha256" ] ||
+				die "$spec: Cargo.lock's $crate is not $crate_version with SHA-256 $crate_sha256 ($locked)"
+			echo "$spec: Cargo.lock moved to $crate $crate_version" >&2
+		done
+	done < "$LEGDIR/relock.txt"
+}
+
+# cross_server_env: the server's build settings for its extras, exported
+# (crossenv activated).  cross_wheels builds with them and the parity
+# step resolves with them: pip asks the same build hooks for metadata.
+cross_server_env() {
+	[ "$PRODUCT" = server ] || return 0
+	# The server's extras (server-deps.sh built the libraries), with the
+	# same choices as build-runtime.sh: grpcio on our OpenSSL 3.5 (its
+	# BoringSSL's headers clash) and on our c-ares (its own has no NetBSD
+	# configuration); no inotify for gevent's libev, which would include
+	# the Linux-only <sys/statfs.h>; pg_config answering for psycopg.
+	# argon2-cffi-bindings builds with scikit-build-core, i.e. CMake: our
+	# pinned CMake and Ninja (tools.txt) beside pg_config, and the target
+	# toolchain (CMake reads CMAKE_TOOLCHAIN_FILE from the environment),
+	# without which it compiles argon2's x86 SSE2 code for this machine's
+	# processor.  SSE2 is refused outright as well.
+	ln -sf "$TOOLVENV/bin/cmake" "$TOOLVENV/bin/ninja" "$DEPS/host-bin/"
+	CMAKE_TOOLCHAIN_FILE=$WORK/toolchain.cmake
+	ARGON2_CFFI_USE_SSE2=0
+	# CMake will not ask a cross build's Python interpreter anything
+	# without an emulator to run it (CMP0190).  crossenv's interpreter
+	# runs here and answers for the target already: a pass-through.
+	SKBUILD_CMAKE_DEFINE="Python_CROSSCOMPILING_EMULATOR=/usr/bin/env"
+	# Pillow looks for its libraries in its own list of directories,
+	# never the sysroot: zlib from the release's base system, libjpeg
+	# from server-deps.sh.
+	ZLIB_ROOT=$SYSROOT/usr
+	JPEG_ROOT=$DEPS
+	PATH="$DEPS/host-bin:$PATH"
+	# gevent's resolver on our static c-ares, not the copy gevent embeds:
+	# that one is compiled into the module itself, so --exclude-libs
+	# cannot hide it and the server would export a second c-ares
+	# beside grpcio's (assemble.sh refuses that).
+	GEVENTSETUP_EMBED_CARES=0
+	CPPFLAGS="${CPPFLAGS:-} -DEV_USE_INOTIFY=0"
+	GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1
+	GRPC_PYTHON_BUILD_SYSTEM_CARES=1
+	GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS=$JOBS
+	# grpcio's setup.py sets its compiler and linker flags for Linux, macOS
+	# and Windows only: none at all for a BSD.  Its Linux ones, said here
+	# (as build-runtime.sh does on NetBSD), and -g0, which CFLAGS never
+	# reaches on grpcio's C++ lines (cygrpc.cpp alone is 8.7 MB).
+	GRPC_PYTHON_CFLAGS="-std=c++17 -fvisibility=hidden -fno-wrapv -fno-exceptions -g0"
+	GRPC_PYTHON_LDFLAGS="-lpthread"
+	# gevent runs its bundled libev's and c-ares' configure with no
+	# --host (`sh ./configure -C`), which would configure them for this
+	# Linux machine (epoll, inotify).  autoconf reads CONFIG_SITE before
+	# it settles the host and compiler: this one names the target, so
+	# both are configured for the BSD and its sysroot, and no test
+	# program is run.
+	cat > "$LEGDIR/config.site-server" <<-SITE
+	# installer/cross/wheels.sh: autoconf projects built inside a wheel.
+	cross_compiling=yes
+	host_alias=$TRIPLE
+	build_alias=$BUILD_TRIPLE
+	CC='$CROSS_CC'
+	CXX='$CROSS_CXX'
+	SITE
+	CONFIG_SITE=$LEGDIR/config.site-server
+	export PATH CPPFLAGS GRPC_PYTHON_BUILD_SYSTEM_OPENSSL GRPC_PYTHON_BUILD_SYSTEM_CARES \
+		GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS CONFIG_SITE CMAKE_TOOLCHAIN_FILE ARGON2_CFFI_USE_SSE2 \
+		SKBUILD_CMAKE_DEFINE ZLIB_ROOT JPEG_ROOT GEVENTSETUP_EMBED_CARES \
+		GRPC_PYTHON_CFLAGS GRPC_PYTHON_LDFLAGS
 }
 
 # wheels REQUIREMENTS_ARGS...: every requirement (and the pip extras) built
@@ -115,7 +262,11 @@ cross_crossenv() {
 # installed as build-machine packages and --no-build-isolation.
 cross_wheels() {
 	cross_rust_env
-	rm -rf "$WHEELS" "$LEGDIR/tmp"
+	# Cargo's target directory starts empty too: Cargo does not see a change
+	# to the linker wrapper's flags, so a rerun relinked nothing and kept an
+	# earlier run's objects (bcrypt with lld's four segments on NetBSD after
+	# lib.sh gained its two-segment flags, 2026-12-16).
+	rm -rf "$WHEELS" "$LEGDIR/tmp" "$LEGDIR/cargo"
 	mkdir -p "$WHEELS" "$LEGDIR/tmp"
 	TMPDIR=$LEGDIR/tmp
 	export TMPDIR
@@ -142,11 +293,13 @@ cross_wheels() {
 	export PATH PKG_CONFIG_LIBDIR PKG_CONFIG_PATH CFLAGS CPPFLAGS LDFLAGS OPENSSL_DIR OPENSSL_STATIC \
 		OPENSSL_NO_VENDOR PYO3_CROSS PYO3_CROSS_PYTHON_VERSION PYO3_CROSS_LIB_DIR PYYAML_FORCE_LIBYAML \
 		MAKEFLAGS CMAKE_BUILD_PARALLEL_LEVEL
+	cross_server_env
 	say "Build backends"
 	cross_pip_checked "$LEGDIR/pip-build" "$CROSS_DIR/build-backends.txt" \
 		build-pip --disable-pip-version-check -q
 	PIP_ONLY_BINARY=:all: PIP_NO_DEPS=1 cross_pip_checked "$LEGDIR/pip-cross" \
 		"$CROSS_DIR/cross-backends.txt" cross-pip --disable-pip-version-check -q
+	cross_relock
 	say "Requirements for $TRIPLE"
 	cross_logged "$WORK/wheels.log" cross-pip --disable-pip-version-check --no-cache-dir wheel \
 		--no-build-isolation --no-binary "$SPEEDUPS" -w "$WHEELS" "$@"

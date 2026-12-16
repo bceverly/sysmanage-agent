@@ -13,6 +13,7 @@ parsers and the lessons the 2026-12-15 spike learned, so none slides back.
 import hashlib
 import importlib.util
 import re
+import struct
 import subprocess  # nosec B404  # runs sh on fixed arguments
 import sys
 from pathlib import Path
@@ -584,6 +585,7 @@ RUNTIME_FILES = (
     "config.site-bsd",
     "cross-backends.txt",
     "deps.sh",
+    "elf_segments.py",
     "isa-gate.sh",
     "lib.sh",
     "parity.py",
@@ -750,3 +752,125 @@ def test_every_download_is_held_to_both_digests():
         assert f'"${var}_SHA256" "${var}_SHA512"' in text, name
         assert '. "$HERE/../bsd-python/digests.sh"' in text, name
         assert "sha256_of" not in text, name
+
+
+# --- NetBSD's two PT_LOAD segments (2026-12-16) ------------------------------
+
+PHDR = struct.Struct("<IIQQQQQQ")
+
+
+def _elf(loads, gap=b"\0", e_type=3, extra=((6, 4),)):
+    """A 64-bit little-endian ELF image: header, program headers, then bytes.
+
+    LOADS are (flags, offset, vaddr, filesz, memsz); EXTRA are (type, flags)
+    of headers placed after them (PT_PHDR first, so its size can be checked).
+    """
+    phdrs = [(t, f, 64, 64, 64, 0, 0, 8) for t, f in extra[:1]]
+    phdrs += [(1, f, o, v, v, fs, ms, 0x1000) for f, o, v, fs, ms in loads]
+    phdrs += [(t, f, 0, 0, 0, 0, 0, 1) for t, f in extra[1:]]
+    end = max(o + fs for _, o, _, fs, _ in loads)
+    data = bytearray(gap * (end + 0x100))[: end + 0x100]
+    data[:16] = b"\x7fELF\x02\x01\x01" + b"\0" * 9
+    struct.pack_into(
+        "<HHIQQQIHHHHHH",
+        data,
+        16,
+        e_type,
+        183,
+        1,
+        0,
+        64,
+        0,
+        0,
+        64,
+        56,
+        len(phdrs),
+        64,
+        0,
+        0,
+    )
+    for i, p in enumerate(phdrs):
+        PHDR.pack_into(data, 64 + i * 56, *p)
+    return data
+
+
+def _phdrs(data):
+    count = struct.unpack_from("<H", data, 56)[0]
+    return [PHDR.unpack_from(data, 64 + i * 56) for i in range(count)]
+
+
+def _segments_module():
+    spec = importlib.util.spec_from_file_location(
+        "elf_segments", CROSS / "elf_segments.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+LLD_NETBSD = [
+    (5, 0, 0, 0x790, 0x790),
+    (6, 0x1000, 0x1000, 0x188, 0x1000),
+    (6, 0x2000, 0x2000, 0x50, 0xA8),
+]
+
+
+def test_lld_s_writable_segments_become_one(tmp_path):
+    path = tmp_path / "t.so"
+    path.write_bytes(_elf(LLD_NETBSD, extra=((6, 4), (0x6474E552, 4))))
+    assert _segments_module().fix(str(path)) is None
+    phdrs = _phdrs(path.read_bytes())
+    loads = [p for p in phdrs if p[0] == 1]
+    assert [(p[1], p[2], p[3], p[5], p[6]) for p in loads] == [
+        (5, 0, 0, 0x790, 0x790),
+        (6, 0x1000, 0x1000, 0x1050, 0x10A8),
+    ]
+    assert phdrs[0][0] == 6 and phdrs[0][5] == len(phdrs) * 56  # PT_PHDR
+    assert phdrs[-1][0] == 0x6474E552  # PT_GNU_RELRO kept
+
+
+@pytest.mark.parametrize(
+    "loads,gap,needle",
+    [
+        # lld's default layout: the second writable segment is a page further
+        # on in memory than in the file.
+        (
+            [
+                (5, 0, 0, 0x790, 0x790),
+                (6, 0x790, 0x10790, 0x188, 0x870),
+                (6, 0x918, 0x20918, 0x50, 0xA8),
+            ],
+            b"\0",
+            "different amounts",
+        ),
+        (LLD_NETBSD, b"\xff", "not zero"),
+        (LLD_NETBSD[:1] * 2 + LLD_NETBSD[2:], b"\0", "same flags"),
+        ([(4, 0, 0, 0x100, 0x100)] + LLD_NETBSD, b"\0", "4 PT_LOAD"),
+    ],
+)
+def test_layouts_it_cannot_join_are_refused_untouched(tmp_path, loads, gap, needle):
+    path = tmp_path / "t.so"
+    image = bytes(_elf(loads, gap=gap))
+    path.write_bytes(image)
+    assert needle in _segments_module().fix(str(path))
+    assert path.read_bytes() == image
+
+
+def test_two_segments_objects_and_non_elf_files_are_left_alone(tmp_path):
+    module = _segments_module()
+    two = tmp_path / "two.so"
+    two.write_bytes(_elf(LLD_NETBSD[:2]))
+    rel = tmp_path / "python.o"
+    rel.write_bytes(_elf(LLD_NETBSD, e_type=1))
+    text = tmp_path / "README"
+    text.write_bytes(b"not an object")
+    before = {p: p.read_bytes() for p in (two, rel, text)}
+    assert module.main([str(p) for p in before]) == 0
+    assert {p: p.read_bytes() for p in before} == before
+
+
+def test_netbsd_objects_are_linked_and_checked_for_two_segments():
+    lib, assemble = _text("lib.sh"), _text("assemble.sh")
+    assert "--no-rosegment -Wl,-z,separate-loadable-segments" in lib
+    assert "elf_segments.py" in assemble
+    assert "NetBSD loads 2 only" in assemble

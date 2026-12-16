@@ -44,7 +44,13 @@ cross_init() {
 	eval "$leg"
 	CROSS_CACHE=${CROSS_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/sysmanage-cross}
 	DL=$CROSS_CACHE/dl
-	LEGDIR=$CROSS_CACHE/$CROSS_NAME-$CROSS_ARCH
+	# One tree per product: the runtime's prefix is built into CPython, so
+	# the agent's and the server's legs cannot share their staged trees.
+	if [ -d "$REPO/src/sysmanage_agent" ]; then PRODUCT=agent; else PRODUCT=server; fi
+	case "$PRODUCT" in
+		agent) LEGDIR=$CROSS_CACHE/$CROSS_NAME-$CROSS_ARCH ;;
+		server) LEGDIR=$CROSS_CACHE/server-$CROSS_NAME-$CROSS_ARCH ;;
+	esac
 	SYSROOT=$LEGDIR/sysroot
 	TOOLS=$LEGDIR/tools          # the triple-named cc, c++, ar ... wrappers
 	DEPS=$LEGDIR/deps            # static OpenSSL, libffi, SQLite, libyaml
@@ -64,7 +70,7 @@ cross_init() {
 		freebsd) BASE_PREFIX=/usr/local; OPENSSLDIR=/etc/ssl ;;
 		netbsd) BASE_PREFIX=/usr/pkg; OPENSSLDIR=/etc/openssl ;;
 	esac
-	if [ -d "$REPO/src/sysmanage_agent" ]; then
+	if [ "$PRODUCT" = agent ]; then
 		PREFIX=${CROSS_PREFIX:-$BASE_PREFIX/lib/sysmanage-agent/python}
 		ARCHIVE=sysmanage-python-$CROSS_NAME-$CROSS_ARCH.tar.gz
 	else
@@ -85,6 +91,10 @@ cross_init() {
 	# used against symbol ...; recompile with -fPIC"); and an exported OpenSSL
 	# 3.5 would interpose on the base system's libcrypto.
 	EXCLUDE_LIBS="-Wl,--exclude-libs,libcrypto.a:libssl.a:libffi.a:libsqlite3.a:libyaml.a"
+	# The server's static libpq, libjpeg and c-ares too (server-deps.sh).
+	if [ "$PRODUCT" = server ]; then
+		EXCLUDE_LIBS="$EXCLUDE_LIBS:libpq.a:libpgcommon_shlib.a:libpgport_shlib.a:libjpeg.a:libcares.a"
+	fi
 }
 
 # cross_fetch URL FILE SHA256 SHA512: download URL to FILE unless FILE is
@@ -152,6 +162,18 @@ cross_toolchain() {
 	if [ "$CROSS_OS" = netbsd ] && [ -d "$SYSROOT/usr/include/g++" ]; then
 		stdlib=-stdlib=libstdc++
 	fi
+	# NetBSD's run-time linker loads only objects with exactly two PT_LOAD
+	# segments (text, data), as GNU ld writes them; lld writes four ("wrong
+	# number of segments (4 != 2)", CI 2026-12-16).  Read-only data goes in
+	# the text segment, as with GNU ld, and every segment starts on a page
+	# of the file at its own offset, so assemble.sh's elf_segments.py can
+	# describe the RELRO and other writable data as one segment.  Pages are
+	# 4 KiB on NetBSD aarch64 and riscv64; lld's aarch64 default of 64 KiB
+	# would pad each of the ~120 objects by up to 128 KiB.
+	ldflags=""
+	if [ "$CROSS_OS" = netbsd ]; then
+		ldflags="-Wl,--no-rosegment -Wl,-z,separate-loadable-segments -Wl,-z,max-page-size=4096"
+	fi
 	# NetBSD's newer ports (riscv64) take some types and limits from macros
 	# GCC predefines and clang does not: __WCHAR_MIN__ / __WINT_MIN__
 	# (sys/common_wchar_limits.h; every <stdint.h> failed, "__WCHAR_MIN__ or
@@ -179,7 +201,37 @@ cross_toolchain() {
 		cat > "$TOOLS/$TRIPLE-$tool" <<-WRAPPER
 		#!/bin/sh
 		# installer/cross: $CROSS_NAME $CROSS_ARCH ($TRIPLE), baseline $BASELINE_CFLAGS
-		exec "$LLVM_BIN/$driver" --target=$TRIPLE --sysroot="$SYSROOT" $BASELINE_CFLAGS $gccdefs $extra -fuse-ld=lld -Wno-unused-command-line-argument "\$@"
+		# A build that names /usr/include or /usr/lib itself means the
+		# target's, never this machine's glibc: grpcio does for its system
+		# OpenSSL and c-ares (-I/usr/include), Pillow did before its platform
+		# guessing was turned off.  Those two are the sysroot's own defaults
+		# already, so they are dropped, as GCC drops an -I naming a system
+		# directory (kept, the sysroot's /usr/include would come before the
+		# C++ library's headers and break its #include_next).  A path below
+		# them gets "=", which clang and lld read inside the sysroot.
+		pending=""
+		for arg; do
+			shift
+			if [ -n "\$pending" ]; then
+				pending=""
+				case "\$arg" in
+					/usr/include | /usr/include/) continue ;;
+					/usr/*) arg="=\$arg" ;;
+				esac
+				set -- "\$@" -isystem "\$arg"
+				continue
+			fi
+			case "\$arg" in
+				-isystem) pending=1; continue ;;
+				-I/usr/include | -I/usr/include/ | -L/usr/lib | -L/usr/lib/ | -isystem/usr/include | -isystem/usr/include/) continue ;;
+				-I/usr/*) arg="-I=\${arg#-I}" ;;
+				-isystem/usr/*) arg="-isystem=\${arg#-isystem}" ;;
+				-L/usr/*) arg="-L=\${arg#-L}" ;;
+			esac
+			set -- "\$@" "\$arg"
+		done
+		[ -z "\$pending" ] || set -- "\$@" -isystem
+		exec "$LLVM_BIN/$driver" --target=$TRIPLE --sysroot="$SYSROOT" $BASELINE_CFLAGS $gccdefs $extra $ldflags -fuse-ld=lld -Wno-unused-command-line-argument "\$@"
 		WRAPPER
 		chmod +x "$TOOLS/$TRIPLE-$tool"
 	done

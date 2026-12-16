@@ -247,7 +247,11 @@ def test_the_cross_tools_move_with_pypis_digest_and_are_never_released(tree):
     )
     assert watcher.read(tree)["tools"] == entry["new"]["tools"]
     # The other entries kept both of their lines.
-    assert text.count("--hash=sha256:") == text.count("--hash=sha512:") == 3
+    assert (
+        text.count("--hash=sha256:")
+        == text.count("--hash=sha512:")
+        == len(pin["tools"])
+    )
 
 
 def test_a_cross_tool_off_pypis_digest_is_refused(tree):
@@ -503,3 +507,31 @@ def test_both_repositories_carry_the_same_copy(relative):
     if len(copies) < 2:
         pytest.skip("the other repository is not checked out beside this one")
     assert copies[0].read_bytes() == copies[1].read_bytes()
+
+
+def test_a_binary_only_tool_moves_to_the_x86_64_manylinux_wheel(tree):
+    """CMake and Ninja publish no pure wheel: the build machine's one, never
+    the sdist (which would build CMake itself) or another platform's."""
+    watcher = cross.ToolsWatcher()
+    pin = watcher.read(tree)
+    routes = _tools_routes(pin)
+    digest = hashlib.sha256(WHEEL).hexdigest()
+    routes[cross.PYPI.format(name="cmake")] = json.dumps(
+        {
+            "info": {"version": "99.0"},
+            "urls": [
+                {"filename": "cmake-99.0.tar.gz", "packagetype": "sdist",
+                 "digests": {"sha256": "1" * 64}, "url": "https://files.example/sdist"},
+                {"filename": "cmake-99.0-py3-none-musllinux_1_2_x86_64.whl",
+                 "packagetype": "bdist_wheel", "digests": {"sha256": "2" * 64},
+                 "url": "https://files.example/musl"},
+                {"filename": "cmake-99.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+                 "packagetype": "bdist_wheel", "digests": {"sha256": "3" * 64},
+                 "url": "https://files.example/arm"},
+                {"filename": "cmake-99.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                 "packagetype": "bdist_wheel", "digests": {"sha256": digest}, "url": WHEEL_URL},
+            ],
+        }  # fmt: skip
+    ).encode()
+    new = watcher.latest(pin, _ctx(routes))
+    assert new["tools"]["cmake"] == ["99.0", digest, hashlib.sha512(WHEEL).hexdigest()]

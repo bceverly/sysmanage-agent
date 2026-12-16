@@ -25,3 +25,45 @@ LIBYAML_SHA512=dadd7d8e0d88b5ebab005e5d521d56d541580198aa497370966b98c904586e642
 # against the channel manifest's SHA-256 (no pin of ours: the nightly's
 # manifest is the upstream digest list, fetched over HTTPS).
 RUST_TOOLCHAIN=nightly-2026-12-01
+
+# The server's runtime only (installer/cross/server-deps.sh): the libraries
+# its extensions link, built static from source for the target, because the
+# runtime may not carry a run path and FreeBSD riscv64 / powerpc64le have no
+# packages to depend on (decided 2026-12-15: we build and bundle them).
+# PostgreSQL publishes the SHA-256 (postgresql-18.7.tar.bz2.sha256), GitHub
+# the SHA-256 of libjpeg-turbo's and c-ares' release files; every SHA-512 is
+# ours, of the same checked bytes.  All fetched 2026-12-16.
+# libpq for psycopg's C implementation (psycopg[c]).
+PG_VERSION=18.7
+PG_URL=https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2
+PG_SHA256=441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd
+PG_SHA512=01222962db225e240f95da5857f591c023a4ae58c3080444bc5565f48de3bb7c7f89273ffd02ba829349891c103e031ca96fb147be0f3c3f8d1fdf67f6ada750
+# libjpeg for Pillow.
+JPEG_VERSION=3.2.1
+JPEG_URL=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.tar.gz
+JPEG_SHA256=c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f
+JPEG_SHA512=8a0be9e42f4dd0634d61ec76b959f8942c70237848bb2854baad8abd352483784b7c4f099823368fb3e40be5d9200fb4b2574aecdcebf225d74b09dc217948eb
+# c-ares for grpcio (its bundled copy has no NetBSD configuration).
+CARES_VERSION=1.34.9
+CARES_URL=https://github.com/c-ares/c-ares/releases/download/v1.34.9/c-ares-1.34.9.tar.gz
+CARES_SHA256=9364b70a12eb59a06830fb488d9357f90100dff0d98b23ea3593a183d43e6f2f
+CARES_SHA512=f4be5818d14cec48e96cc66d3f7dea3de60e3ae3d990972cf2e055140ad995a3bbf38f2a6ffd5c671f04b5f105f28ef022af721477a2d126be0803355c7c297a
+
+# Rust crates moved in the Cargo.lock of the requirements build.sh lists for
+# it (wheels.sh: cross_relock), each by `cargo update --precise`; the new
+# lock must carry the SHA-256 here, and the crate is fetched and checked
+# against both digests.  watchfiles 1.1.0 locks libc 0.2.169, which has no
+# NetBSD riscv64, and mio 1.0.3, which declares NetBSD's kevent udata as an
+# integer where libc 0.2.191 (NetBSD's own headers) has a pointer; mio 1.2.6
+# needs libc ^0.2.190 (2026-12-16).  libc is the version the pinned Rust
+# nightly's own std locks: move it with RUST_TOOLCHAIN.  SHA-256 as the
+# crates.io index publishes them.
+RELOCK_CRATES="libc mio"
+LIBC_CRATE_VERSION=0.2.191
+LIBC_CRATE_URL=https://static.crates.io/crates/libc/libc-0.2.191.crate
+LIBC_CRATE_SHA256=65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a
+LIBC_CRATE_SHA512=f90bff0e667425a6680514097c44ad99454dfe9d2bec02a72633e94f300a6e39cba0a7887a7124ee3c2235d41836faff706649fa86b9970df7a7f72a460ea964
+MIO_CRATE_VERSION=1.2.6
+MIO_CRATE_URL=https://static.crates.io/crates/mio/mio-1.2.6.crate
+MIO_CRATE_SHA256=2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b
+MIO_CRATE_SHA512=154495727c25bb11bfb281fd1fa1a77867aad68ae01e9260e2a93b1497fab245dcd9ec6f16d6e35b6d3004fbcd9115df4e713b77fb6868f5dd7315302e57a6d3

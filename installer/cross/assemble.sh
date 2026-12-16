@@ -22,8 +22,9 @@ cross_elf_expect() {
 }
 
 # cross_check_elf ROOT: every ELF file is for the leg's processor and OS,
-# little-endian, has no run path, needs only libraries of the base system or
-# of the tree, and exports none of the static libraries' symbols.
+# little-endian, has two PT_LOAD segments on NetBSD, has no run path, needs
+# only libraries of the base system or of the tree, and exports none of the
+# static libraries' symbols.
 cross_check_elf() {
 	root=$1
 	cross_elf_expect
@@ -40,6 +41,10 @@ cross_check_elf() {
 		echo "$header" | grep -q "Machine:.*$MACHINE" || { echo "  $f: not $MACHINE" >&2; bad=1; }
 		echo "$header" | grep -q 'little endian' || { echo "  $f: not little-endian" >&2; bad=1; }
 		"$LLVM_BIN/llvm-readelf" -n "$f" | grep -q "$ABI_NOTE" || { echo "  $f: no $CROSS_OS ABI note" >&2; bad=1; }
+		if [ "$CROSS_OS" = netbsd ]; then
+			loads=$("$LLVM_BIN/llvm-readelf" -lW "$f" | grep -c '^  LOAD ')
+			[ "$loads" = 2 ] || { echo "  $f: $loads PT_LOAD segments (NetBSD loads 2 only)" >&2; bad=1; }
+		fi
 		dynamic=$("$LLVM_BIN/llvm-readelf" -d "$f")
 		if echo "$dynamic" | grep -qE 'RPATH|RUNPATH'; then echo "  $f: has a run path" >&2; bad=1; fi
 		for lib in $(echo "$dynamic" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
@@ -49,13 +54,21 @@ cross_check_elf() {
 			bad=1
 		done
 		if "$LLVM_BIN/llvm-nm" -D --defined-only "$f" 2>/dev/null |
-			grep -qE ' (OPENSSL_init_crypto|SSL_new|EVP_DigestInit_ex|ffi_call|sqlite3_open|yaml_parser_initialize)$'; then
+			grep -qE ' (OPENSSL_init_crypto|SSL_new|EVP_DigestInit_ex|ffi_call|sqlite3_open|yaml_parser_initialize|PQconnectdb|jpeg_CreateDecompress|ares_init)$'; then
 			echo "  $f exports the static libraries' symbols" >&2
 			bad=1
 		fi
 	done < "$LEGDIR/files"
 	echo "ELF files checked: $n ($MACHINE, $CROSS_OS)" >&2
 	[ "$n" -gt 0 ] || bad=1
+	# Extensions whose build may fail quietly (gevent's c-ares resolver is
+	# "optional" to its setup.py; an import of the package still works).
+	if [ "$PRODUCT" = server ]; then
+		for ext in gevent/resolver/cares PIL/_imaging psycopg_c/_psycopg; do
+			[ -n "$(find "$root" -path "*/site-packages/$ext.*so" -print -quit)" ] ||
+				{ echo "  no $ext extension module was built" >&2; bad=1; }
+		done
+	fi
 	if [ -n "$(find "$root" -type l)" ]; then
 		echo "  symlinks in the tree (the package builders take files only):" >&2
 		find "$root" -type l >&2
@@ -86,6 +99,12 @@ cross_assemble() {
 	find "$root" -type f \( -name '*.so' -o -perm -u+x \) | while read -r f; do
 		if file "$f" | grep -q ELF; then "$LLVM_BIN/llvm-strip" --strip-unneeded "$f"; fi
 	done
+	# NetBSD's run-time linker takes two PT_LOAD segments only (lib.sh).
+	if [ "$CROSS_OS" = netbsd ]; then
+		find "$root" -type f -exec sh -c 'file "$1" | grep -q ELF' _ {} \; -print0 |
+			xargs -0 -r "$bpy" -I "$CROSS_DIR/elf_segments.py" ||
+			die "could not bring every ELF object to NetBSD's two segments"
+	fi
 	# pip records the local wheel path of a file install; a PyPI one would not.
 	find "$lib/site-packages" -name direct_url.json -path '*.dist-info/*' -delete
 	# The build's sysconfig names the wrappers; on the target the compiler is
@@ -104,12 +123,16 @@ cross_assemble() {
 		echo "SysManage private Python, cross-built $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 		echo "on $(uname -srm) for $TRIPLE (installer/cross)"
 		echo "CPython $PY_VERSION, OpenSSL $OPENSSL_VERSION, SQLite $SQLITE_VERSION, libffi $LIBFFI_VERSION, libyaml $LIBYAML_VERSION"
+		if [ "$PRODUCT" = server ]; then
+			echo "static: libpq (PostgreSQL $PG_VERSION), libjpeg-turbo $JPEG_VERSION, c-ares $CARES_VERSION"
+		fi
 		echo
 		# What `python3.12 -m pip freeze --all` prints on the target.
 		cross-pip --disable-pip-version-check list --path "$lib/site-packages" --format=freeze
 	} > "$root/SYSMANAGE-RUNTIME"
-	# The agent's runtime links nothing outside the base system (the server's
-	# OS library packages are not supported by the cross build yet).
+	# Nothing outside the base system: the agent's runtime needs none, and the
+	# server's libpq, libjpeg and c-ares are linked in statically
+	# (server-deps.sh), so its package depends on no OS library package.
 	: > "$root/SYSMANAGE-OS-PACKAGES"
 	deactivate
 

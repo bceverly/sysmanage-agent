@@ -19,3 +19,13 @@ wheel==0.48.0 \
 packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
     --hash=sha512:420aaf62cf7ea4688bd178615f355992041dd44ec9997a5a119f1f5f4a37137320fd395bed062139dff337b5a4afc368b22259b5e5faba9684a10ff6bbb2e142
+# The server's static libjpeg-turbo is a CMake project (server-deps.sh):
+# CMake and Ninja for the build machine, x86_64 wheels (CI and the lab
+# build on x86_64), SHA-256 from PyPI's JSON API and our SHA-512 of the
+# same files, both 2026-12-16.
+cmake==4.5.1 \
+    --hash=sha256:05f9049726eea26e73392069898c454035e0e27b81a0b17bbaab92250e38fe08 \
+    --hash=sha512:90c8993672d7728d1e72841dc4f8e3efb215f8834455b92a420093894cdae6392030f25418c82a36114c8029d584ed59534a0e343c532cef488711e05437f750
+ninja==1.13.2 \
+    --hash=sha256:65a24341b5ac09fcadcc37082660be40a94174e51a937fabf6e2cae26225fa2c \
+    --hash=sha512:c4fdc0d5fa974965ae53bc736e7f806cd66229dd50a5aa4198791b194292f704ddf1175ddd981c3a065f31b7c884e314b68a697a701a2e362a57fa17c3a0d507

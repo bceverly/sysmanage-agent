@@ -353,11 +353,18 @@ class ToolsWatcher(Watcher):
                 continue
             files = [f for f in data.get("urls", []) if not f.get("yanked")]
             pure = [f for f in files if f["filename"].endswith("-py3-none-any.whl")]
-            chosen = (
-                pure or [f for f in files if f["packagetype"] == "sdist"] or [None]
-            )[0]
+            # CMake and Ninja ship binaries: the build machine's wheel (x86_64
+            # glibc), never the sdist, which would build CMake itself.
+            linux = [
+                f for f in files
+                if "manylinux" in f["filename"] and f["filename"].endswith("x86_64.whl")
+            ]  # fmt: skip
+            sdist = [f for f in files if f["packagetype"] == "sdist"]
+            chosen = (pure or linux or sdist or [None])[0]
             if not chosen:
-                raise ValueError(f"PyPI has no pure wheel or sdist of {name} {newest}")
+                raise ValueError(
+                    f"PyPI has no usable wheel or sdist of {name} {newest}"
+                )
             sha256 = chosen["digests"]["sha256"]
             sha512 = checked_sha512(ctx.fetch(chosen["url"]), sha256, chosen["url"])
             tools[name] = [newest, sha256, sha512]
