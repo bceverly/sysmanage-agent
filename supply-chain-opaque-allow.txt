@@ -18,3 +18,4 @@ tests/fixtures/hardware_health/windows_event_kernel_general.xml minified capture
 tests/fixtures/hardware_health/windows_hw.json minified captured single-line PowerShell ConvertTo-Json output for the hardware-health tests
 tests/fixtures/hardware_health/windows_hw_whea.json minified captured single-line PowerShell ConvertTo-Json output (WHEA errors) for the hardware-health tests
 tests/test_certificate_collection.py entropy public CA certificates (DigiCert) as parser fixtures
+.github/workflows/build-and-release.yml entropy the AUR's published Ed25519 SSH host key (aur.archlinux.org, fingerprint SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4), pinned for the AUR publish job instead of accepting whatever key answers (2026-12-16; checked against a live ssh-keyscan)
