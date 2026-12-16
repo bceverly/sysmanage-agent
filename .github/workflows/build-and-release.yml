@@ -897,7 +897,7 @@ jobs:
     timeout-minutes: 60
     needs: [i18n-gate, ci]
 
-    steps:
+    steps: &macos-package-steps
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
@@ -995,6 +995,96 @@ jobs:
             installer/dist/sysmanage-agent-*.pkg.sha256
 
   # Windows .msi Package Build (x64 and ARM64)
+  # GitHub's hosted macOS pool runs short: a job fails at once with "The job
+  # was not acquired by Runner of type hosted" or is canceled while it
+  # waits.  GitHub reruns a job only after the whole run has finished (the
+  # BSD legs take an hour and more), so the retries are jobs of this run:
+  # after each attempt a check on Ubuntu reads that attempt from the API
+  # and, ONLY when it never got a runner (no runner, no step ran), waits and
+  # lets the next attempt start.  An attempt that ran and failed is a real
+  # failure and is not retried.  Three attempts in all; the release takes
+  # the one that succeeded (2026-12-16, Bryan).  The attempts share their
+  # steps through the &macos-package-steps anchor, and rerun-runner-failures.yml leaves
+  # a run alone when a later "(attempt N)" of the failed job succeeded.
+  build-macos-runner-check-1:
+    name: Build macOS .pkg Package runner check 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [build-macos]
+    if: ${{ !cancelled() && (needs.build-macos.result == 'failure' || needs.build-macos.result == 'cancelled') }}
+    permissions:
+      actions: read
+    env:
+      ATTEMPT_JOB: Build macOS .pkg Package
+      WAIT_MINUTES: 3
+    outputs:
+      retry: ${{ steps.check.outputs.retry }}
+    steps: &macos-package-steps-runner-check
+      - name: Did the attempt get a runner?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -uo pipefail
+          # retry is written only as "true", once: unset means no retry.
+          jobs=""
+          for delay in 15 45 0; do
+            if jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[]')"; then
+              break
+            fi
+            jobs=""
+            [ "$delay" -gt 0 ] && sleep "$delay"
+          done
+          # "runner": it never got one (no runner name, no step ran).
+          kind="$(printf '%s\n' "$jobs" | jq -rs --arg n "$ATTEMPT_JOB" \
+            '[.[] | select(.name == $n)] | first // empty
+             | if ((.runner_name // "") == "" and (.steps | length) == 0) then "runner" else "real" end')"
+          case "$kind" in
+            runner)
+              echo "\"$ATTEMPT_JOB\" got no runner: waiting $WAIT_MINUTES minutes, then the next attempt."
+              sleep $((WAIT_MINUTES * 60))
+              echo "retry=true" >> "$GITHUB_OUTPUT" ;;
+            real)
+              echo "\"$ATTEMPT_JOB\" ran and failed: a real failure, not retried." ;;
+            *)
+              echo "::error::Could not read \"$ATTEMPT_JOB\" from this run's jobs; no retry."
+              exit 1 ;;
+          esac
+
+  build-macos-retry1:
+    name: Build macOS .pkg Package (attempt 2)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    needs: [build-macos-runner-check-1]
+    if: ${{ !cancelled() && needs.build-macos-runner-check-1.outputs.retry == 'true' }}
+    steps: *macos-package-steps
+
+  build-macos-runner-check-2:
+    name: Build macOS .pkg Package runner check 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [build-macos-retry1]
+    if: ${{ !cancelled() && (needs.build-macos-retry1.result == 'failure' || needs.build-macos-retry1.result == 'cancelled') }}
+    permissions:
+      actions: read
+    env:
+      ATTEMPT_JOB: Build macOS .pkg Package (attempt 2)
+      WAIT_MINUTES: 6
+    outputs:
+      retry: ${{ steps.check.outputs.retry }}
+    steps: *macos-package-steps-runner-check
+
+  build-macos-retry2:
+    name: Build macOS .pkg Package (attempt 3)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    needs: [build-macos-runner-check-2]
+    if: ${{ !cancelled() && needs.build-macos-runner-check-2.outputs.retry == 'true' }}
+    steps: *macos-package-steps
+
   build-windows:
     name: Build Windows MSI (${{ matrix.arch }})
     runs-on: windows-latest
@@ -2879,7 +2969,7 @@ jobs:
     # artifacts published when it made them.  Not !failure(): that looks at
     # every job above this one, optional ones (and build-riscv64-wheels)
     # included -- how v3.16.1.4 lost its whole release.
-    needs: [i18n-gate, ci, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
+    needs: [i18n-gate, ci, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
@@ -2889,7 +2979,8 @@ jobs:
       && needs.build-ubuntu.result == 'success'
       && needs.build-centos.result == 'success'
       && needs.build-opensuse.result == 'success'
-      && needs.build-macos.result == 'success'
+      && (needs.build-macos.result == 'success' || needs.build-macos-retry1.result == 'success'
+          || needs.build-macos-retry2.result == 'success')
       && needs.build-windows.result == 'success'
       && needs.build-freebsd.result == 'success'
       && needs.build-netbsd.result == 'success'

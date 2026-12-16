@@ -99,6 +99,10 @@ cross_check_elf() {
 	echo "ELF files checked: $n ($MACHINE, $CROSS_OS)" >&2
 	[ "$n" -gt 0 ] || bad=1
 	cross_check_symbols "$root" || bad=1
+	if [ "$CROSS_OS" = netbsd ] && [ "$CROSS_ARCH" = riscv64 ]; then
+		"$BUILDPY/bin/python$PY_XY" -I "$CROSS_DIR/plt_weak.py" --check \
+			--lib "$SYSROOT/lib" --lib "$SYSROOT/usr/lib" "$root" || bad=1
+	fi
 	# Extensions whose build may fail quietly (gevent's c-ares resolver is
 	# "optional" to its setup.py; an import of the package still works).
 	if [ "$PRODUCT" = server ]; then
@@ -142,6 +146,12 @@ cross_assemble() {
 		find "$root" -type f -exec sh -c 'file "$1" | grep -q ELF' _ {} \; -print0 |
 			xargs -0 -r "$bpy" -I "$CROSS_DIR/elf_segments.py" ||
 			die "could not bring every ELF object to NetBSD's two segments"
+	fi
+	# NetBSD's riscv run-time linker fails a whole dlopen() under RTLD_NOW
+	# when a PLT slot names a weak symbol nothing defines (plt_weak.py).
+	if [ "$CROSS_OS" = netbsd ] && [ "$CROSS_ARCH" = riscv64 ]; then
+		"$bpy" -I "$CROSS_DIR/plt_weak.py" --lib "$SYSROOT/lib" --lib "$SYSROOT/usr/lib" "$root" ||
+			die "could not unbind the PLT slots of weak symbols nothing defines"
 	fi
 	# pip records the local wheel path of a file install; a PyPI one would not.
 	find "$lib/site-packages" -name direct_url.json -path '*.dist-info/*' -delete
