@@ -13,6 +13,7 @@ parsers and the lessons the 2026-12-15 spike learned, so none slides back.
 import hashlib
 import importlib.util
 import re
+import shutil
 import struct
 import subprocess  # nosec B404  # runs sh on fixed arguments
 import sys
@@ -206,13 +207,23 @@ def _cross_job() -> str:
 
 def test_the_workflow_builds_every_leg_of_the_table():
     job = _cross_job()
-    legs = set(
-        re.findall(r"\{name: (\w+), os: \w+, release: '([\d.]+)', arch: (\w+)\}", job)
+    rows = re.findall(
+        r"\{name: (\w+), os: \w+, release: '([\d.]+)',(?: newest: '([\d.]+)',)? arch: (\w+)\}",
+        job,
     )
+    legs = {(n, r, a) for n, r, _, a in rows}
     table = TARGETS.load().targets
     assert {(n, a) for n, _, a in legs} == set(table)
     for name, release, arch in legs:
         assert table[(name, arch)].release == release
+    # newest: the branch's newest minor, smoke-tested as well while the
+    # oldest supported one (release:, what the runtime is built against) is
+    # still supported -- always a later minor of the same major.
+    for _, release, newest, _ in rows:
+        if newest:
+            major, minor = release.split(".")
+            new_major, new_minor = newest.split(".")
+            assert new_major == major and int(new_minor) > int(minor)
 
 
 def test_the_workflow_smoke_tests_every_processor():
@@ -221,11 +232,17 @@ def test_the_workflow_smoke_tests_every_processor():
     unlisted sync method), so those legs copy with scp; powerpc64le is
     "ppc64le" to vmactions."""
     job = _cross_job()
-    assert job.count("sh installer/cross/smoke-test.sh") == 3
-    assert job.count("sync: rsync") == 2
-    assert job.count("sync: scp") == 1
+    # Three for release: (FreeBSD rsync, FreeBSD scp, NetBSD) and two more
+    # for newest: (FreeBSD rsync, FreeBSD scp).
+    assert job.count("sh installer/cross/smoke-test.sh") == 5
+    assert job.count("sync: rsync") == 3
+    assert job.count("sync: scp") == 2
     assert "sync: nfs" not in job
-    assert job.count("timeout-minutes: 60") == 3
+    assert job.count("timeout-minutes: 60") == 5
+    assert job.count("release: ${{ matrix.newest }}") == 2
+    assert job.count("&& matrix.newest &&") == 2
+    # A runtime cached before newest: was added was never tested on it.
+    assert "${{ matrix.release }}-${{ matrix.newest }}-" in job
     assert "matrix.arch == 'powerpc64le' && 'ppc64le' || matrix.arch" in job
     assert "NOT smoke-tested" not in job
     # A runtime is cached only after its smoke test passed: the save step
@@ -874,3 +891,93 @@ def test_netbsd_objects_are_linked_and_checked_for_two_segments():
     assert "--no-rosegment -Wl,-z,separate-loadable-segments" in lib
     assert "elf_segments.py" in assemble
     assert "NetBSD loads 2 only" in assemble
+
+
+def test_netbsd_alloca_is_the_compiler_builtin():
+    """NetBSD's <stdlib.h> leaves alloca to GCC's builtin; under clang and
+    -std=c11 it became a call to a function libc lacks (CI 2026-12-16)."""
+    lib = _text("lib.sh")
+    block = lib[lib.index('if [ "$CROSS_OS" = netbsd ]; then\n\t\tgccdefs=') :]
+    assert block.startswith(
+        'if [ "$CROSS_OS" = netbsd ]; then\n\t\tgccdefs="$gccdefs -Dalloca=__builtin_alloca"'
+    )
+    assert "$gccdefs" in lib[lib.index('exec "$LLVM_BIN/$driver"') :]
+
+
+def test_assemble_checks_every_undefined_symbol():
+    assemble = _text("assemble.sh")
+    check = assemble[assemble.index("cross_check_elf() {") :]
+    assert 'cross_check_symbols "$root" || bad=1' in check
+    body = assemble[assemble.index("cross_check_symbols() {") :]
+    body = body[: body.index("\n}\n")]
+    # sort and comm must agree on the order, whatever the build's locale.
+    assert body.count("LC_ALL=C sort") == 4 and "LC_ALL=C comm" in body
+    assert '$1 == "U"' in body  # weak symbols may stay undefined
+
+
+def _llvm_nm():
+    found = shutil.which("llvm-nm")
+    if found:
+        return Path(found).parent
+    for candidate in sorted(Path("/usr/lib").glob("llvm-*/bin/llvm-nm"), reverse=True):
+        return candidate.parent
+    return None
+
+
+@pytest.mark.skipif(
+    _llvm_nm() is None or shutil.which("cc") is None or sys.platform != "linux",
+    reason="needs cc and llvm-nm on Linux",
+)
+@pytest.mark.parametrize("define_missing", [False, True])
+def test_the_symbol_check_finds_what_nothing_defines(tmp_path, define_missing):
+    """cross_check_symbols itself, on real shared objects: a symbol the
+    base system's libraries define passes, one nothing defines fails."""
+    sysroot = tmp_path / "sysroot"
+    (sysroot / "lib").mkdir(parents=True)
+    (sysroot / "usr" / "lib").mkdir(parents=True)
+    root = tmp_path / "stage"
+    root.mkdir()
+    base_src = "int base_fn(void) { return 1; }\n"
+    if define_missing:
+        base_src += "int missing_fn(void) { return 2; }\n"
+    (tmp_path / "base.c").write_text(base_src, encoding="utf-8")
+    (tmp_path / "ext.c").write_text(
+        "int base_fn(void); int missing_fn(void);\n"
+        "int ext_fn(void) { return base_fn() + missing_fn(); }\n",
+        encoding="utf-8",
+    )
+    for src, out in (
+        ("base.c", sysroot / "usr" / "lib" / "libbase.so.1"),
+        ("ext.c", root / "ext.so"),
+    ):
+        subprocess.run(  # nosec B603 B607  # the host's cc on fixed arguments
+            ["cc", "-shared", "-fPIC", "-o", str(out), str(tmp_path / src)],
+            check=True,
+        )
+    function = re.search(
+        r"^cross_check_symbols\(\) \{\n.*?^\}\n", _text("assemble.sh"), re.M | re.S
+    ).group(0)
+    script = (
+        'die() { echo "die: $*" >&2; exit 2; }\n'
+        + function
+        + 'find "$1" -type f > "$LEGDIR/files"\ncross_check_symbols "$1"\n'
+    )
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "LEGDIR": str(tmp_path),
+        "SYSROOT": str(sysroot),
+        "LLVM_BIN": str(_llvm_nm()),
+    }
+    result = subprocess.run(  # nosec B603  # sh on a script from this repository
+        ["sh", "-c", script, "sh", str(root)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if define_missing:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode == 1, result.stderr
+        assert "ext.so takes symbols nothing here defines: missing_fn" in result.stderr
+        assert "base_fn" not in result.stderr.split("defines:")[1]

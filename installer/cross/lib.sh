@@ -189,6 +189,15 @@ cross_toolchain() {
 		has __WCHAR_MIN__ || gccdefs="$gccdefs '-D__WCHAR_MIN__=$w'"
 		has __WINT_MIN__ || gccdefs="$gccdefs '-D__WINT_MIN__=$i'"
 	fi
+	# NetBSD's <stdlib.h> declares alloca as a plain function and relies on
+	# GCC to take it as its builtin; clang does that only in GNU language
+	# modes, and CPython 3.12 builds with -std=c11, so _ctypes called an
+	# alloca that NetBSD's libc does not have ("Undefined PLT symbol
+	# \"alloca\"", CI 2026-12-16, every NetBSD leg).  The header's own PCC
+	# branch does the same thing: alloca is the compiler's builtin.
+	if [ "$CROSS_OS" = netbsd ]; then
+		gccdefs="$gccdefs -Dalloca=__builtin_alloca"
+	fi
 	if grep -qs __SIG_ATOMIC_TYPE__ "$SYSROOT/usr/include/machine/signal.h" && ! has __SIG_ATOMIC_TYPE__; then
 		# clang's sig_atomic_t is a signed int on every target here.
 		echo "$macros" | grep -qx '#define __SIG_ATOMIC_MAX__ 2147483647' || die "unexpected sig_atomic_t for $TRIPLE"

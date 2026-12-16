@@ -1396,9 +1396,9 @@ jobs:
           - {name: freebsd14, os: freebsd, release: '14.5', arch: aarch64}
           - {name: freebsd14, os: freebsd, release: '14.5', arch: riscv64}
           - {name: freebsd14, os: freebsd, release: '14.5', arch: powerpc64le}
-          - {name: freebsd15, os: freebsd, release: '15.1', arch: aarch64}
-          - {name: freebsd15, os: freebsd, release: '15.1', arch: riscv64}
-          - {name: freebsd15, os: freebsd, release: '15.1', arch: powerpc64le}
+          - {name: freebsd15, os: freebsd, release: '15.1', newest: '15.2', arch: aarch64}
+          - {name: freebsd15, os: freebsd, release: '15.1', newest: '15.2', arch: riscv64}
+          - {name: freebsd15, os: freebsd, release: '15.1', newest: '15.2', arch: powerpc64le}
           - {name: netbsd10, os: netbsd, release: '10.1', arch: aarch64}
           # NetBSD 11.0 is the first release with a supported riscv64 port;
           # NetBSD has no 64-bit PowerPC port at all.
@@ -1421,7 +1421,7 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
         with:
           path: bsd-runtime
-          key: bsd-runtime-cross-r2-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ hashFiles('installer/cross/**', 'installer/bsd-python/**', 'requirements-prod.txt') }}
+          key: bsd-runtime-cross-r2-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ matrix.newest }}-${{ hashFiles('installer/cross/**', 'installer/bsd-python/**', 'requirements-prod.txt') }}
 
       - uses: ./.github/actions/harden-apt
         if: steps.cache.outputs.cache-hit != 'true'
@@ -1540,6 +1540,40 @@ jobs:
         with:
           sync: scp
           release: ${{ matrix.release }}
+          arch: ${{ matrix.arch == 'powerpc64le' && 'ppc64le' || matrix.arch }}
+          mem: 4096
+          cpu: 2
+          usesh: true
+          copyback: false
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+
+      # The same runtime on the branch's newest minor release too (newest:,
+      # FreeBSD 15 only while 15.1 and 15.2 are both supported).  It is BUILT
+      # against the oldest supported minor (release:), as FreeBSD's own
+      # package builders do, so it runs on every 15.x; this proves it on the
+      # release new installations get (15.2 since 2026-12-15).  When 15.1
+      # reaches end of life, release: becomes 15.2 and newest: goes.
+      - name: Smoke-test in a FreeBSD ${{ matrix.newest }} ${{ matrix.arch }} VM
+        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.newest && matrix.arch == 'aarch64'
+        timeout-minutes: 60
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          sync: rsync
+          release: ${{ matrix.newest }}
+          arch: ${{ matrix.arch }}
+          mem: 4096
+          cpu: 2
+          usesh: true
+          copyback: false
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+
+      - name: Smoke-test in a FreeBSD ${{ matrix.newest }} ${{ matrix.arch }} VM (scp)
+        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.newest && matrix.arch != 'aarch64'
+        timeout-minutes: 60
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          sync: scp
+          release: ${{ matrix.newest }}
           arch: ${{ matrix.arch == 'powerpc64le' && 'ppc64le' || matrix.arch }}
           mem: 4096
           cpu: 2
@@ -6549,15 +6583,23 @@ jobs:
           trap "shred -u '$KEYFILE' 2>/dev/null || rm -f '$KEYFILE'" EXIT
           printf '%s\n' "$AUR_SSH_KEY" > "$KEYFILE"
 
+          # The AUR's host key is pinned (its published Ed25519 key,
+          # SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4), never
+          # accepted on first sight: accept-new with no known_hosts trusted
+          # whatever answered, and this job hands it our AUR key's signature
+          # and the package (2026-12-16; restate pins the same key).
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
+          AUR_HOSTS=$(mktemp /tmp/aur-hosts.XXXXXX)
+          printf '%s\n' 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > "$AUR_HOSTS"
           {
             printf 'Host aur.archlinux.org\n'
             printf '    User aur\n'
             printf '    IdentityFile %s\n' "$KEYFILE"
             printf '    IdentitiesOnly yes\n'
-            printf '    StrictHostKeyChecking accept-new\n'
-            printf '    UserKnownHostsFile /dev/null\n'
+            printf '    StrictHostKeyChecking yes\n'
+            printf '    UserKnownHostsFile %s\n' "$AUR_HOSTS"
+            printf '    HostKeyAlgorithms ssh-ed25519\n'
           } > ~/.ssh/config
           chmod 600 ~/.ssh/config
 
@@ -6579,7 +6621,11 @@ jobs:
           if [ ! -d "$AUR_DIR/.git" ]; then
             echo "::warning::Could not clone the AUR repo after $n attempts:"
             sed 's/^/::warning::  /' /tmp/aur-clone.err || true
-            if grep -qi "down due to maintenance\|Could not read from remote repository" /tmp/aur-clone.err; then
+            # Only an outage on the AUR's side skips (exit 0).  NOT "Could not
+            # read from remote repository": ssh prints that for every failure,
+            # a refused key included, so a bad AUR_SSH_KEY passed as
+            # "maintenance" (2026-12-16).  A host-key mismatch fails too.
+            if grep -qi "down due to maintenance\|AUR is down\|temporarily unavailable\|Connection timed out\|Connection refused\|Could not resolve hostname\|Temporary failure in name resolution" /tmp/aur-clone.err; then
               # Report HOW FAR behind AUR is, on the run summary page, so a
               # repeated skip cannot quietly let it drift.  aur.archlinux.org
               # refused git writes for over a week from ~2026-07-30 while its
@@ -6618,7 +6664,10 @@ jobs:
             # 2026-08-07 winget failure exposed.
             echo "::error::AUR clone failed and it is NOT an upstream outage."
             echo "::error::Check that AUR_SSH_KEY is registered on aur.archlinux.org"
-            echo "::error::and that the sysmanage-agent repo exists there."
+            echo "::error::and that the sysmanage-agent repo exists there.  A \"REMOTE HOST"
+            echo "::error::IDENTIFICATION HAS CHANGED\" error means the AUR's host key is not"
+            echo "::error::the pinned one: check it against aur.archlinux.org's published"
+            echo "::error::fingerprints before changing the pin."
             exit 1
           fi
 

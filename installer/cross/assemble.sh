@@ -21,10 +21,47 @@ cross_elf_expect() {
 	esac
 }
 
+# cross_check_symbols ROOT: every symbol an ELF file of the tree takes from
+# elsewhere at run time (undefined, not weak) is defined by a library of the
+# base system or by a file of the tree (the interpreter included: extension
+# modules take Python's own symbols from it).  The run-time linker refuses
+# the rest only when the file is loaded, on the target ("Undefined PLT
+# symbol \"alloca\"" from _ctypes on NetBSD, CI 2026-12-16), so it is
+# checked here, where the build can still fail.
+cross_check_symbols() {
+	root=$1
+	symdir=$LEGDIR/symbols
+	rm -rf "$symdir"
+	mkdir -p "$symdir"
+	# C collation: sort and comm must agree on the order.
+	find "$SYSROOT/lib" "$SYSROOT/usr/lib" -maxdepth 1 -type f \( -name '*.so' -o -name '*.so.*' \) |
+		while read -r f; do "$LLVM_BIN/llvm-nm" -D --defined-only "$f" 2>/dev/null; done |
+		awk '{print $NF}' | sed 's/@.*//' | LC_ALL=C sort -u > "$symdir/base"
+	: > "$symdir/elfs"
+	while read -r f; do
+		file "$f" | grep -qE 'ELF.*(shared object|executable)' && echo "$f" >> "$symdir/elfs"
+	done < "$LEGDIR/files"
+	while read -r f; do "$LLVM_BIN/llvm-nm" -D --defined-only "$f" 2>/dev/null; done < "$symdir/elfs" |
+		awk '{print $NF}' | sed 's/@.*//' | LC_ALL=C sort -u > "$symdir/tree"
+	[ -s "$symdir/base" ] || die "no symbols read from the base system's libraries in $SYSROOT"
+	LC_ALL=C sort -u "$symdir/base" "$symdir/tree" > "$symdir/all"
+	missing=0
+	while read -r f; do
+		"$LLVM_BIN/llvm-nm" -D --undefined-only "$f" 2>/dev/null | awk '$1 == "U" {print $2}' |
+			sed 's/@.*//' | LC_ALL=C sort -u | LC_ALL=C comm -23 - "$symdir/all" > "$symdir/missing"
+		if [ -s "$symdir/missing" ]; then
+			echo "  ${f#"$root"/} takes symbols nothing here defines: $(tr '\n' ' ' < "$symdir/missing")" >&2
+			missing=1
+		fi
+	done < "$symdir/elfs"
+	echo "undefined symbols checked in $(wc -l < "$symdir/elfs") files against $(wc -l < "$symdir/base") of the base system" >&2
+	[ "$missing" = 0 ]
+}
+
 # cross_check_elf ROOT: every ELF file is for the leg's processor and OS,
 # little-endian, has two PT_LOAD segments on NetBSD, has no run path, needs
-# only libraries of the base system or of the tree, and exports none of the
-# static libraries' symbols.
+# only libraries of the base system or of the tree, takes only symbols they
+# define, and exports none of the static libraries' symbols.
 cross_check_elf() {
 	root=$1
 	cross_elf_expect
@@ -61,6 +98,7 @@ cross_check_elf() {
 	done < "$LEGDIR/files"
 	echo "ELF files checked: $n ($MACHINE, $CROSS_OS)" >&2
 	[ "$n" -gt 0 ] || bad=1
+	cross_check_symbols "$root" || bad=1
 	# Extensions whose build may fail quietly (gevent's c-ares resolver is
 	# "optional" to its setup.py; an import of the package still works).
 	if [ "$PRODUCT" = server ]; then
