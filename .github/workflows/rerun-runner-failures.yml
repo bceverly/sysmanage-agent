@@ -36,7 +36,9 @@ on:
   workflow_run:  # zizmor: ignore[dangerous-triggers] checks out and runs nothing from the triggering run
     workflows:
       - Build and Release
-      - Multi-OS CI/CD Pipeline
+      # Windows and macOS run in CI/CD Pipeline since 2026-12-16 (multi-os-ci.yml
+      # merged into ci.yml).
+      - CI/CD Pipeline
     types: [completed]
 
 permissions: {}

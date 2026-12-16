@@ -16,9 +16,16 @@ on:
   # for "Backend Tests (Python 3.11)" alone, so failing bandit, safety,
   # pylint or the 3.12-3.14 legs did not stop a release).  The tag push
   # itself no longer starts this workflow -- that would run it twice per
-  # release.  The coverage-badge steps still key on the tag: a called
-  # workflow sees the caller's event (push) and ref (refs/tags/v...).
+  # release.  Since 2026-12-16 a release does not run it twice either:
+  # the reuse job skips every job when the push run on main passed for
+  # the same commit, and
+  # the coverage badges update on pushes to main, not on tags.
   workflow_call:
+    inputs:
+      # Set by build-and-release.yml: see the reuse job.
+      reuse-push-run:
+        type: boolean
+        default: false
     secrets:
       AUTO_MERGE_TOKEN:
         required: false
@@ -43,8 +50,75 @@ permissions:
   contents: read
 
 jobs:
+  # Release tags (build-and-release.yml calls this workflow with
+  # reuse-push-run) do not run the suites a second time on a commit they
+  # already passed on (2026-12-16, Bryan: the suites are big, and a release
+  # tag sits on a commit that was pushed to main moments earlier).  This job
+  # finds this workflow's push run on main for the same commit, waits for it,
+  # and when it SUCCEEDED -- every job, so lint, bandit, the UI tests and every
+  # Python version -- the jobs below are skipped and the release goes on.
+  # Anything else runs the whole pipeline here as before: no push run for the
+  # commit (a tag off main), a run that failed, was canceled (superseded by a
+  # newer push) or was still going after WAIT_MINUTES.  The old wait-for-tests
+  # poll (ROADMAP 28.31) looked at a few named checks; this reads the run's
+  # own conclusion, which only all of its jobs passing makes "success".
+  reuse:
+    name: Reuse the push run on main
+    if: ${{ inputs.reuse-push-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 140
+    permissions:
+      actions: read
+    outputs:
+      tested: ${{ steps.find.outputs.tested }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          WAIT_MINUTES: "120"
+        run: |
+          set -euo pipefail
+          api="repos/$REPO/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$SHA&per_page=20"
+          start=$(date +%s)
+          while :; do
+            now=$(date +%s)
+            latest=$(gh api "$api" --jq '.workflow_runs | sort_by(.created_at) | last | select(. != null) | "\(.status) \(.conclusion // "none") \(.html_url)"' 2>/dev/null || true)
+            if [ -z "$latest" ]; then
+              # The push and the tag land together; give the push run time to appear.
+              if [ $((now - start)) -ge 300 ]; then
+                echo "::notice::No CI run on main for $SHA: running the pipeline here."
+                echo "tested=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              sleep 20
+              continue
+            fi
+            read -r status conclusion url <<<"$latest"
+            if [ "$status" = completed ]; then
+              if [ "$conclusion" = success ]; then
+                echo "::notice::CI already passed on main for $SHA ($url): not running it again."
+                echo "tested=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "::warning::CI on main for $SHA ended '$conclusion' ($url): running the pipeline here."
+                echo "tested=false" >> "$GITHUB_OUTPUT"
+              fi
+              exit 0
+            fi
+            if [ $((now - start)) -ge $((WAIT_MINUTES * 60)) ]; then
+              echo "::warning::CI on main for $SHA is still '$status' after $WAIT_MINUTES minutes ($url): running the pipeline here."
+              echo "tested=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "CI on main for $SHA is '$status' ($url); waiting."
+            sleep 60
+          done
+
   test-backend:
     name: Backend Tests (Python ${{ matrix.python-version }})
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -95,11 +169,11 @@ jobs:
         # https://cwe.mitre.org/documents/unforgivable_vulns/unforgivable.pdf
         # Its own step so a regression is named here, not buried in the full
         # suite (which runs these too).  See tests/lucky13/conftest.py.
-        python -m pytest tests/lucky13 -m lucky13 -v --tb=short -p no:cacheprovider
+        python -m pytest tests/lucky13 -m lucky13 -v --tb=short -p no:cacheprovider --cov=src --cov=main --cov-report=
 
     - name: Run backend tests
       run: |
-        python -m pytest tests/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-report=xml --cov-report=term-missing --cov-fail-under=75
+        python -m pytest tests/ --ignore=tests/lucky13/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-append --cov-report=xml --cov-report=term-missing --cov-fail-under=75
 
     - name: Extract coverage percentage
       id: coverage
@@ -132,7 +206,7 @@ jobs:
         echo "Badge color: $COLOR"
 
     - name: Update README badge
-      if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && matrix.python-version == '3.12'
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.python-version == '3.12'
       run: |
         sed -i "s/test%20coverage-[0-9]*%25-[a-z]*/test%20coverage-${STEPS_COVERAGE_OUTPUTS_PERCENTAGE}%25-${STEPS_COVERAGE_OUTPUTS_COLOR}/g" README.md
       env:
@@ -140,13 +214,13 @@ jobs:
         STEPS_COVERAGE_OUTPUTS_COLOR: ${{ steps.coverage.outputs.color }}
 
     - name: Create Pull Request for coverage badge update
-      if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && matrix.python-version == '3.12'
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.python-version == '3.12'
       id: coverage-pr
       uses: peter-evans/create-pull-request@c0f553fe549906ede9cf27b5156039d195d2ece0 # v8
       with:
         token: ${{ secrets.AUTO_MERGE_TOKEN }}
-        # ``base: main`` is required because this step only runs on
-        # tag pushes (per the ``if:`` guard).  The job's initial
+        # ``base: main`` is kept from when this step ran on tag
+        # pushes (main pushes since 2026-12-16): there the initial
         # checkout pulled the tag's commit in detached-HEAD state, so
         # peter-evans can't derive the base from a symbolic ref and
         # errors out with "When the repository is checked out on a
@@ -155,7 +229,7 @@ jobs:
         # target main, which is where the README lives.
         base: main
         commit-message: "Update test coverage badge to ${{ steps.coverage.outputs.percentage }}% [skip ci]"
-        title: "Update test coverage badge to ${{ steps.coverage.outputs.percentage }}%"
+        title: "Update test coverage badge to ${{ steps.coverage.outputs.percentage }}% [skip ci]"
         body: |
           🔧 **Test Coverage Badge Update**
 
@@ -167,7 +241,7 @@ jobs:
         delete-branch: true
 
     - name: Enable auto-merge for coverage badge PR
-      if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && matrix.python-version == '3.12' && steps.coverage-pr.outputs.pull-request-number
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.python-version == '3.12' && steps.coverage-pr.outputs.pull-request-number
       run: |
         gh pr merge "${STEPS_COVERAGE_PR_OUTPUTS_PULL_REQUEST_NUMBER}" --auto --squash
       env:
@@ -198,6 +272,8 @@ jobs:
 
   lint-backend:
     name: Backend Linting
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -349,3 +425,71 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  # ---------------------------------------------------------------------
+  # Windows and macOS (moved here from multi-os-ci.yml 2026-12-16, Bryan):
+  # the same suites as the Linux jobs above, on the other operating systems
+  # the agent ships to, Python 3.12.  They wait for the Linux jobs to pass,
+  # so a broken commit fails once on Linux instead of also holding the
+  # scarce macOS runners, and they run on pushes to main and pull requests
+  # only -- a release (tag) never waits for a macOS runner.
+  # ---------------------------------------------------------------------
+  os-test-backend:
+    name: Backend Tests (${{ matrix.os }})
+    needs: [test-backend, lint-backend]
+    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+
+    strategy:
+      # Don't bail out of the macOS run because Windows happened to
+      # fail first -- these are independent OS-specific paths and
+      # surfacing both failures in a single run is more useful than
+      # the second one being a "cancelled" result.
+      fail-fast: false
+      matrix:
+        os: [ macos-latest, windows-latest ]
+
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        persist-credentials: false
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+      with:
+        python-version: '3.12'
+
+    - name: Cache pip packages
+      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+      with:
+        # ``~/.cache/pip`` is the Linux/macOS pip cache; on Windows
+        # this misses (cache lives under AppData) but the build still
+        # succeeds -- slightly slower Windows runs vs. perfect parity
+        # is an acceptable trade for keeping the cache step simple.
+        path: ~/.cache/pip
+        key: ${{ matrix.os }}-pip-3.12-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ matrix.os }}-pip-3.12-
+          ${{ matrix.os }}-pip-
+
+    - name: Install Python dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -c constraints-test.txt -r requirements.txt
+        pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio pytest-xdist
+
+    - name: Run backend tests
+      # Mirrors the test invocation in ``ci.yml`` so the per-OS
+      # coverage here exercises exactly the same suite as its
+      # per-Python-version matrix.
+      run: |
+        python -m pytest tests/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-report=xml --cov-report=term-missing
+
+    - name: Upload backend coverage to Codecov
+      uses: codecov/codecov-action@57e3a136b779b570ffcdbf80b3bdc90e7fab3de2 # v6.0.0
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage.xml
+        flags: backend-${{ matrix.os }}
+        name: backend-coverage-${{ matrix.os }}

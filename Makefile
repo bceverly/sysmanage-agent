@@ -121,7 +121,6 @@ help:
 	@echo "  make setup-venv        - Create the .venv used by every other target"
 	@echo "  make install-hooks     - Point core.hooksPath at the in-repo .githooks/"
 	@echo "  make run-dev           - Run the agent in development mode (verbose)"
-	@echo "  make test-quick        - Run a single test file quickly"
 	@echo "  make coverage          - Test coverage report"
 	@echo "  make install-dev-rpm   - Install RPM build deps (CentOS/RHEL/Fedora)"
 	@echo "  make install-dev-rpm-suse - Install RPM build deps (openSUSE/SLES)"
@@ -990,10 +989,6 @@ run-dev: setup-venv
 	@$(PYTHON) main.py
 
 # Quick test (run specific test file)
-test-quick: setup-venv
-	@echo "Running quick tests..."
-	@$(PYTHON) -m pytest tests/test_agent_basic.py -v
-
 # Coverage report
 coverage: setup-venv clean-whitespace
 	@echo "Generating coverage report..."

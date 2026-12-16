@@ -88,3 +88,50 @@ def test_release_passes_every_secret_ci_declares():
     (ci_id,) = _ci_job_ids(jobs)
     passed = set(jobs[ci_id].get("secrets") or {})
     assert declared == passed, (declared, passed)
+
+
+# 2026-12-16 (Bryan): the release does not run the suites a second time on a
+# commit whose push run on main already passed.  ci.yml's reuse job decides;
+# every other ci.yml job must be skipped by it, or it runs twice per release.
+SKIP = "needs.reuse.outputs.tested != 'true'"
+
+
+def test_release_asks_ci_to_reuse_the_push_run():
+    jobs = _load("build-and-release.yml")["jobs"]
+    (ci_id,) = _ci_job_ids(jobs)
+    assert (jobs[ci_id].get("with") or {}).get("reuse-push-run") is True
+    # The reuse job reads the runs: a called workflow holds only what its
+    # caller grants.
+    assert (jobs[ci_id].get("permissions") or {}).get("actions") == "read"
+    inputs = (_on(_load("ci.yml"))["workflow_call"] or {}).get("inputs") or {}
+    assert inputs.get("reuse-push-run", {}).get("default") is False
+
+
+def test_every_ci_job_is_skipped_when_the_push_run_passed():
+    jobs = _load("ci.yml")["jobs"]
+    assert "reuse" in jobs
+    assert jobs["reuse"].get("if") == "${{ inputs.reuse-push-run }}"
+    loose = []
+    for jid, job in jobs.items():
+        if jid == "reuse":
+            continue
+        cond = str(job.get("if", ""))
+        status = any(f in cond for f in ("always()", "cancelled()", "failure()"))
+        if "reuse" in _needs(job):
+            # Directly after the reuse job: it must say so in its if.
+            if SKIP not in cond:
+                loose.append(f"{jid}: needs reuse without skipping on it")
+        elif "reuse" not in _closure(jobs, jid):
+            loose.append(f"{jid}: does not wait for the reuse job")
+        elif status:
+            # A status function runs a job whose needs were skipped.
+            loose.append(f"{jid}: has {cond!r} but does not need reuse itself")
+    assert not loose, loose
+
+
+def test_reuse_job_trusts_only_a_successful_push_run_on_main():
+    run = _load("ci.yml")["jobs"]["reuse"]["steps"][0]["run"]
+    assert "event=push&branch=main&head_sha=$SHA" in run
+    # Only "success" skips; every other ending runs the pipeline here.
+    assert '[ "$conclusion" = success ]' in run
+    assert run.count('echo "tested=true"') == 1

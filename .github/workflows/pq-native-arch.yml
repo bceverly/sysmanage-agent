@@ -7,7 +7,7 @@
 # the agent channel on it, so nothing ships unless it builds and agrees with
 # x86_64 here: build-and-release.yml calls this workflow and its release and
 # Launchpad jobs wait for it.  x86_64 Linux and macOS arm64 are covered by
-# tests/test_pq_native.py in ci.yml / multi-os-ci.yml.
+# tests/test_pq_native.py in ci.yml (Linux, Windows, macOS).
 #
 # scripts/pqnative_arch_check.py (identical in sysmanage and sysmanage-agent)
 # compiles with -std=c99 -Wall -Wextra -Werror under gcc and clang, builds

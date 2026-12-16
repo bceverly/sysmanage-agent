@@ -93,9 +93,15 @@ jobs:
   ci:
     name: CI/CD Pipeline
     uses: ./.github/workflows/ci.yml
-    # The badge-update steps (tag runs only) push a branch and open a PR; a
-    # called workflow can never hold more than its caller grants.
+    # The commit was tested when it was pushed to main: ci.yml's reuse job
+    # waits for that run and skips the suites when it passed (2026-12-16).
+    with:
+      reuse-push-run: true
+    # contents / pull-requests: the badge steps, when the pipeline runs here
+    # (they key on main pushes now); actions: the reuse job reads the runs.
+    # A called workflow can never hold more than its caller grants.
     permissions:
+      actions: read
       contents: write
       pull-requests: write
     # Only the secrets ci.yml reads (its workflow_call.secrets), not all.
