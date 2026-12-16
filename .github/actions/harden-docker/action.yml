@@ -1,0 +1,117 @@
+name: "Harden Docker"
+description: >-
+  Pull Docker Hub images through Google's mirror (mirror.gcr.io) first, with
+  Docker Hub as the fallback, and drop the runner's own Docker Hub login so a
+  broken one cannot refuse the pull. No-op off GitHub-hosted Linux runners.
+
+outputs:
+  buildkitd-config:
+    description: >-
+      A buildkitd.toml with the same mirror, for
+      `docker buildx create --buildkitd-config` (BuildKit in its own container
+      does not read the daemon's mirrors).
+    value: ${{ steps.harden.outputs.buildkitd-config }}
+
+# WHY THIS EXISTS
+#   On 2026-12-16 Docker Hub refused the pulls of GitHub's runners all day:
+#   "authentication required - incorrect username or password" (service
+#   containers) and "Head https://registry-1.docker.io/...: unauthorized:
+#   incorrect username or password" (`docker run`), then "too many failed login
+#   attempts for username or IP address" and 429 from auth.docker.io.  No
+#   workflow of ours logs in to Docker Hub before those pulls: the login is the
+#   runner's own.  A throwaway Docker 29 daemon given a wrong Docker Hub login
+#   reproduced both messages word for word.
+#
+#   What this does, each part proven on that throwaway daemon:
+#   1. registry-mirrors: ["https://mirror.gcr.io"] in daemon.json, applied by a
+#      reload (SIGHUP), so running containers are untouched.  Every docker.io
+#      pull, by tag or digest and for any --platform, then goes to the mirror;
+#      a pull the mirror cannot serve (mirror down, image not cached) falls
+#      back to Docker Hub by itself.  A digest pin still fixes the content.
+#   2. `docker logout` from Docker Hub.  The classic image store sends the
+#      Docker Hub login to the mirror as well, which answers "authentication
+#      failed": with the runner's broken login in place the mirror never
+#      served a byte.  Without it the same pull came from the mirror.
+#
+#   Service and job containers are pulled before any step runs, so they
+#   cannot use this: the workflows name a non-Docker Hub copy for those
+#   (public.ecr.aws/docker/library/..., mirror.gcr.io/...).
+#
+#   Self-hosted runners are left alone: reloading a shared daemon belongs to
+#   whoever runs the machine, and they do not carry GitHub's login.
+#
+#   Nothing here fails a job: a step that cannot apply warns, and the pulls
+#   go to Docker Hub as they did before.
+
+runs:
+  using: composite
+  steps:
+    - id: harden
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        if [ "${RUNNER_OS:-}" != "Linux" ]; then
+          echo "harden-docker: ${RUNNER_OS:-unknown} runner, nothing to do"
+          exit 0
+        fi
+        if [ "${RUNNER_ENVIRONMENT:-}" != "github-hosted" ]; then
+          echo "harden-docker: ${RUNNER_ENVIRONMENT:-unknown} runner; its Docker daemon is not ours to change"
+          exit 0
+        fi
+        if ! command -v docker >/dev/null 2>&1; then
+          echo "harden-docker: no docker on this runner, nothing to do"
+          exit 0
+        fi
+        if [ "$(id -u)" -eq 0 ]; then
+          SUDO=""
+        elif command -v sudo >/dev/null 2>&1; then
+          SUDO="sudo"
+        else
+          echo "::warning::harden-docker: not root and no sudo; Docker Hub pulls are not mirrored"
+          exit 0
+        fi
+        MIRROR=https://mirror.gcr.io
+
+        # BuildKit (buildx, docker-container driver) has its own registry
+        # configuration.
+        CONF="$RUNNER_TEMP/buildkitd-mirror.toml"
+        printf '[registry."docker.io"]\n  mirrors = ["mirror.gcr.io"]\n' > "$CONF"
+        echo "buildkitd-config=$CONF" >> "$GITHUB_OUTPUT"
+
+        # 2. Drop the runner's Docker Hub login (say whether there was one, so
+        #    the next refusal is easy to place; never print it).
+        CFG="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+        if [ -f "$CFG" ] && grep -Eq '"(https://index\.docker\.io/v1/|docker\.io|index\.docker\.io|registry-1\.docker\.io)"|"credsStore"' "$CFG"; then
+          echo "harden-docker: $CFG holds a Docker Hub login or a credential store; logging out of Docker Hub"
+        else
+          echo "harden-docker: no Docker Hub login in $CFG"
+        fi
+        docker logout >/dev/null 2>&1 || true
+
+        # 1. The mirror, merged into whatever daemon.json the image ships.
+        DAEMON=/etc/docker/daemon.json
+        NEW=$($SUDO cat "$DAEMON" 2>/dev/null | MIRROR="$MIRROR" python3 -c '
+        import json, os, sys
+        text = sys.stdin.read().strip()
+        conf = json.loads(text) if text else {}
+        mirrors = conf.setdefault("registry-mirrors", [])
+        if os.environ["MIRROR"] not in mirrors:
+            mirrors.insert(0, os.environ["MIRROR"])
+        print(json.dumps(conf, indent=2))
+        ') || {
+          echo "::warning::harden-docker: $DAEMON is not valid JSON; Docker Hub pulls are not mirrored"
+          exit 0
+        }
+        $SUDO mkdir -p /etc/docker
+        printf '%s\n' "$NEW" | $SUDO tee "$DAEMON" >/dev/null
+        $SUDO systemctl reload docker 2>/dev/null || $SUDO pkill -HUP -x dockerd || true
+
+        for _ in $(seq 20); do
+          if docker info --format '{{json .RegistryConfig.Mirrors}}' 2>/dev/null | grep -q 'mirror\.gcr\.io'; then
+            echo "harden-docker: Docker Hub pulls go to $MIRROR first, Docker Hub second"
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "::warning::harden-docker: the Docker daemon did not take the mirror; Docker Hub pulls are not mirrored"

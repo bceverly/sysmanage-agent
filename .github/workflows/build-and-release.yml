@@ -329,6 +329,8 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           persist-credentials: false
+      # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
+      - uses: ./.github/actions/harden-docker
 
       - name: Set up Python 3.12
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -2776,6 +2778,8 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           persist-credentials: false
+      # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
+      - uses: ./.github/actions/harden-docker
 
       - name: Determine version
         id: version
@@ -2995,6 +2999,8 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           persist-credentials: false
+      # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
+      - uses: ./.github/actions/harden-docker
 
       - name: Free up disk space
         run: |
@@ -4586,6 +4592,8 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           persist-credentials: false
+      # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
+      - uses: ./.github/actions/harden-docker
 
       - name: Download this release's s390x wheels
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -4673,6 +4681,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
+      - uses: ./.github/actions/harden-docker
 
       - name: Determine version
         id: version
@@ -6567,6 +6577,8 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           persist-credentials: false
+      # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
+      - uses: ./.github/actions/harden-docker
 
       - name: Determine version
         id: version
