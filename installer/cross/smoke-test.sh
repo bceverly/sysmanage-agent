@@ -9,7 +9,11 @@
 # disposable machine of the leg (CI's vmactions VM, or a lab host), from the
 # repository root:
 #
-#   sh installer/cross/smoke-test.sh ARCHIVE PREFIX
+#   sh installer/cross/smoke-test.sh [--release RELEASE] ARCHIVE PREFIX
+#
+# With --release it first checks that this machine runs RELEASE (uname -r,
+# e.g. 15.2 for 15.2-RELEASE): CI boots two VMs in one job, and a step that
+# reached the wrong one smoke-tested the other release (2026-12-16).
 #
 # It unpacks ARCHIVE at / (so the runtime sits at PREFIX, its package path),
 # then fails unless: every ELF file links only base-system libraries or the
@@ -24,7 +28,18 @@
 
 set -eu
 
-[ $# -eq 2 ] || { sed -n '5,21p' "$0" >&2; exit 2; }
+usage() { sed -n '5,25p' "$0" >&2; exit 2; }
+if [ "${1:-}" = --release ]; then
+    [ $# -ge 2 ] || usage
+    have=$(uname -r)
+    [ "${have%%-*}" = "$2" ] || {
+        echo "smoke-test.sh: this machine runs $(uname -s) $have, not $2: the wrong VM" >&2
+        exit 2
+    }
+    echo "smoke-test.sh: $(uname -s) $have, as expected"
+    shift 2
+fi
+[ $# -eq 2 ] || usage
 ARCHIVE=$1
 PREFIX=$2
 case "$PREFIX" in /?*) ;; *) echo "smoke-test.sh: PREFIX must be absolute" >&2; exit 2 ;; esac

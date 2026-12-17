@@ -1589,6 +1589,8 @@ jobs:
           ARCH: ${{ matrix.arch }}
           OS: ${{ matrix.os }}
           CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+          RELEASE: ${{ matrix.release }}
+          NEWEST: ${{ matrix.newest }}
         run: |
           CHOICE=$(cat "bsd-runtime/choice-$NAME-$ARCH")
           RUN=false
@@ -1606,6 +1608,7 @@ jobs:
           # vmactions passes no step env: into the VM; the workspace is
           # synced, so the values travel in a file.
           printf "ARCHIVE='%s'\nPREFIX='%s'\n" "bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz" "$PREFIX" > smoke-leg.sh
+          printf "RELEASE='%s'\nNEWEST='%s'\n" "$RELEASE" "$NEWEST" >> smoke-leg.sh
           cat smoke-leg.sh
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
@@ -1623,7 +1626,9 @@ jobs:
           cpu: 2
           usesh: true
           copyback: false
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+          # uname -r says which VM this really is: the wrong one would
+          # otherwise smoke-test the other release silently (2026-12-16).
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$RELEASE" "$ARCHIVE" "$PREFIX"
 
       # riscv64 and powerpc64le: vmactions' powerpc64le images (14.5, 15.1
       # and later; SLOF cannot boot older releases' loaders) and its 14.x
@@ -1643,7 +1648,30 @@ jobs:
           cpu: 2
           usesh: true
           copyback: false
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+          # uname -r says which VM this really is: the wrong one would
+          # otherwise smoke-test the other release silently (2026-12-16).
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$RELEASE" "$ARCHIVE" "$PREFIX"
+
+
+      # The newest release's VM must not share the first VM's ssh alias.  anyvm
+      # leaves the first VM running and writes ~/.ssh/config.d/<port>.conf
+      # with "Host <port> freebsd" for each VM; ssh takes the first match,
+      # 10022.conf before 10023.conf, so the second step's copy and smoke test
+      # went to the FIRST VM (2026-12-16: "exists already; use a fresh
+      # machine" on 15.2 ppc64le -- it was the 15.1 VM).  Stop it and drop
+      # its aliases; the next step writes its own.
+      - name: Stop the first VM before the newest release's
+        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.newest
+        run: |
+          pkill -f '[q]emu-system' || true
+          for _ in $(seq 60); do
+            pgrep -f '[q]emu-system' >/dev/null || break
+            sleep 1
+          done
+          if pgrep -f '[q]emu-system' >/dev/null; then
+            pkill -9 -f '[q]emu-system' || true
+          fi
+          rm -f ~/.ssh/config.d/*.conf
 
       # The same runtime on the branch's newest minor release too (newest:,
       # FreeBSD 15 only while 15.1 and 15.2 are both supported).  It is BUILT
@@ -1663,7 +1691,9 @@ jobs:
           cpu: 2
           usesh: true
           copyback: false
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+          # uname -r says which VM this really is: the wrong one would
+          # otherwise smoke-test the other release silently (2026-12-16).
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$NEWEST" "$ARCHIVE" "$PREFIX"
 
       - name: Smoke-test in a FreeBSD ${{ matrix.newest }} ${{ matrix.arch }} VM (scp)
         if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.newest && matrix.arch != 'aarch64'
@@ -1677,7 +1707,9 @@ jobs:
           cpu: 2
           usesh: true
           copyback: false
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+          # uname -r says which VM this really is: the wrong one would
+          # otherwise smoke-test the other release silently (2026-12-16).
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$NEWEST" "$ARCHIVE" "$PREFIX"
 
       - name: Smoke-test in a NetBSD ${{ matrix.release }} ${{ matrix.arch }} VM
         if: steps.smoke.outputs.run == 'true' && matrix.os == 'netbsd'
@@ -1691,7 +1723,9 @@ jobs:
           cpu: 2
           usesh: true
           copyback: false
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh "$ARCHIVE" "$PREFIX"
+          # uname -r says which VM this really is: the wrong one would
+          # otherwise smoke-test the other release silently (2026-12-16).
+          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$RELEASE" "$ARCHIVE" "$PREFIX"
 
       - name: Save the runtime to the cache
         if: steps.cache.outputs.cache-hit != 'true'
