@@ -39,7 +39,8 @@ _UNSAFE_DEB_OPTIONS = (
     "allow-downgrade-to-insecure",
 )
 # A dnf / zypper repository id or alias.
-_REPO_ID = re.compile(r"\A[A-Za-z0-9_][A-Za-z0-9_.:@+-]{0,254}\Z")
+# re.ASCII: \w is A-Za-z0-9_ only (Unicode letters and digits otherwise).
+_REPO_ID = re.compile(r"\A\w[A-Za-z0-9_.:@+-]{0,254}\Z", re.ASCII)
 # COPR: [hub/]owner/project, owner may be @group.
 _COPR = re.compile(
     r"\A(?:[A-Za-z0-9][A-Za-z0-9.-]*/)?@?[A-Za-z0-9_][A-Za-z0-9_.-]*"
@@ -110,8 +111,9 @@ def zypper_url_problem(url: Any) -> Optional[str]:
 
 # A Homebrew tap: ``user/repo`` (GitHub's account and repository name
 # characters), never an option and never a path.
+# re.ASCII: \w is A-Za-z0-9_ only (Unicode letters and digits otherwise).
 _TAP = re.compile(
-    r"\A[A-Za-z0-9][A-Za-z0-9_-]{0,38}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\Z"
+    r"\A[A-Za-z0-9][A-Za-z0-9_-]{0,38}/\w[A-Za-z0-9_.-]{0,99}\Z", re.ASCII
 )
 
 

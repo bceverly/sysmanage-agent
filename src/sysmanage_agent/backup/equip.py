@@ -57,6 +57,7 @@ Failures come back as reason codes the server translates: ``unsupported``,
 """
 
 import asyncio
+import contextlib
 import os
 import platform
 import shutil
@@ -120,13 +121,11 @@ class Target(NamedTuple):
 
 def _os_release(path: str = "/etc/os-release") -> Dict[str, str]:
     found: Dict[str, str] = {}
-    try:
-        with open(path, "r", encoding="utf-8") as handle:
-            for line in handle:
-                key, _, value = line.partition("=")
-                found[key.strip()] = value.strip().strip("\"'")
-    except OSError:
-        pass
+    # An unreadable file means no settings: an empty answer.
+    with contextlib.suppress(OSError), open(path, "r", encoding="utf-8") as handle:
+        for line in handle:
+            key, _, value = line.partition("=")
+            found[key.strip()] = value.strip().strip("\"'")
     return found
 
 

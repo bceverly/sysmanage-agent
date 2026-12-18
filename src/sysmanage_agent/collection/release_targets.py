@@ -49,10 +49,7 @@ ALPINE_REPOSITORIES = "/etc/apk/repositories"
 FREEBSD_INDEX = "https://download.freebsd.org/releases/{arch}/"
 NETBSD_INDEX = "https://cdn.netbsd.org/pub/NetBSD/"
 _ALPINE_BRANCH = re.compile(r"v(\d+\.\d+)")
-# Only at the start of a run of digits: a match inside one would rescan the
-# run from every digit (super-linear on a long run).  Same matches as
-# without the look-behind, since findall takes the leftmost start.
-_FREEBSD_RELEASE = re.compile(r"(?<!\d)(\d+\.\d+)-RELEASE/")
+_FREEBSD_RELEASE_MARK = "-RELEASE/"
 
 # The release-upgrade method names (operations/release_upgrade.METHODS).
 FEDORA = "dnf-system-upgrade"
@@ -125,8 +122,22 @@ def alpine_versions(text: str) -> List[str]:
 
 
 def freebsd_versions(text: str) -> List[str]:
-    """``14.3-RELEASE/`` directory names, as ``14.3``."""
-    return list(dict.fromkeys(_FREEBSD_RELEASE.findall(text)))
+    """``14.3-RELEASE/`` directory names, as ``14.3``.  String operations,
+    not a regex: ``(\\d+\\.\\d+)-RELEASE/`` rescans a long run of digits
+    from every digit.  Same matches as that regex (digits are Unicode
+    decimals, like ``\\d``): the whole digit run before the dot, and the
+    digits between the last dot and the marker."""
+    found = []
+    for piece in text.split(_FREEBSD_RELEASE_MARK)[:-1]:
+        head, dot, minor = piece.rpartition(".")
+        if not dot or not minor.isdecimal():
+            continue
+        start = len(head)
+        while start and head[start - 1].isdecimal():
+            start -= 1
+        if start < len(head):
+            found.append(f"{head[start:]}.{minor}")
+    return list(dict.fromkeys(found))
 
 
 def netbsd_versions(text: str) -> List[str]:

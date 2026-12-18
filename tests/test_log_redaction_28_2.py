@@ -248,6 +248,47 @@ class TestRedactionRules:
         for case in cases:
             _assert_clean(log_redaction.redact_text(case))
 
+    def test_pem_bearer_and_dump_markers_still_redact(self):
+        """The rewritten PEM, Bearer and dump-marker patterns cut the same
+        secrets as before (Sonar regex cleanup)."""
+        redact = log_redaction.redact_text
+        pem = (
+            "-----BEGIN RSA PRIVATE KEY-----\nSECRETBODY\n-----END RSA PRIVATE KEY-----"
+        )
+        assert redact(f"a {pem} b") == "a [REDACTED PEM BLOCK] b"
+        # Two blocks: each ends at its own END line, the text between is kept.
+        assert redact(f"{pem} mid {pem}").split() == [
+            "[REDACTED",
+            "PEM",
+            "BLOCK]",
+            "mid",
+            "[REDACTED",
+            "PEM",
+            "BLOCK]",
+        ]
+        # No END line: the rest of the text goes.
+        assert redact("x -----BEGIN KEY-----\nSECRET\nMORE") == "x [REDACTED PEM BLOCK]"
+        for word in ("Bearer", "bearer", "BASIC"):
+            cleaned = redact(f"{word} AbC.x_~+/=-9 tail")
+            assert cleaned == f"{word} {log_redaction.REDACTED} tail"
+        assert "SECRET" not in redact("WITH PARAMS: SECRET\nkept")
+        assert redact("WITH PARAMS: SECRET\nkept").endswith("\nkept")
+        assert "SECRET" not in redact("Received: x with data: SECRET")
+        assert "SECRET" not in redact("with data: SECRET Received: y")
+        # "Received:" stays case-sensitive, as before.
+        assert redact("bytes received: 12") == "bytes received: 12"
+
+    def test_filter_keeps_every_record(self):
+        flt = log_redaction.RedactingFilter()
+        record = logging.LogRecord(
+            "n", logging.INFO, "f", 1, "password=%s", (PASSWORD,), None
+        )
+        assert flt.filter(record) is True
+        assert PASSWORD not in record.getMessage()
+        broken = logging.LogRecord("n", logging.INFO, "f", 1, "%d", ("x",), None)
+        assert flt.filter(broken) is True
+        assert broken.args == ("x",)
+
     def test_redact_text_leaves_plain_lines(self):
         line = "Got authentication token for WebSocket connection"
         assert log_redaction.redact_text(line) == line

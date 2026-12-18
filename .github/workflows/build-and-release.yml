@@ -1435,7 +1435,19 @@ jobs:
           # The release's own Python 3.12 decides whether it needs ours.
           case "$(uname -s)" in
             FreeBSD) sudo pkg install -y python312 ;;
-            NetBSD) sudo pkgin -y install python312 ;;
+            NetBSD)
+              # The image points pkgin at ftp:// (refused on 2026-12-18) and
+              # the CDN has outages too: HTTPS, CDN then master site, with
+              # retries.
+              n=0
+              until [ "$n" -ge 6 ]; do
+                if [ $((n % 2)) -eq 0 ]; then site=https://cdn.NetBSD.org; else site=https://ftp.NetBSD.org; fi
+                echo "$site/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r)/All" | sudo tee /usr/pkg/etc/pkgin/repositories.conf
+                sudo pkgin -y update && sudo pkgin -y install python312 && break
+                n=$((n+1)); echo "pkgin attempt $n failed; retrying in 15s"; sleep 15
+              done
+              [ "$n" -lt 6 ] || { echo "no NetBSD package site answered"; exit 1; }
+              ;;
           esac
           CHOICE=$(python3.12 installer/bsd-python/decide.py --python python3.12 --min 3.10)
           if [ "$CHOICE" = system ] && [ "${FORCE_BUNDLE:-}" = true ]; then

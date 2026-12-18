@@ -8,6 +8,7 @@ like); anything else escaping is a bug."""
 
 # pylint: disable=protected-access
 
+import contextlib
 import ipaddress
 import math
 import posixpath
@@ -106,10 +107,9 @@ SINGLE = [
 @example(value={"role": []})
 @example(value="\ud800")  # a lone surrogate: check_key raised
 def test_a_validator_refuses_but_never_raises_anything_else(check, value):
-    try:
+    # A refusal is the expected outcome; any other exception fails the test.
+    with contextlib.suppress(*REFUSALS):
         check(value)
-    except REFUSALS:
-        pass
 
 
 _ROLES = st.one_of(st.sampled_from(sorted(job_validation.ROLES)), json_values)

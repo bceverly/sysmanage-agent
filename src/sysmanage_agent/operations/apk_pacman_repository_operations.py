@@ -47,7 +47,8 @@ _TAG_OK = re.compile(r"\A@[A-Za-z0-9._-]+\Z")
 # What pacman may ``Include``: a mirror list in its own root-owned
 # directory.  Any other local file (one the agent account can write) could
 # set ``SigLevel = Never`` for the section (28.2).
-_PACMAN_INCLUDE = re.compile(r"\A/etc/pacman\.d/[A-Za-z0-9_][A-Za-z0-9._+-]*\Z")
+# re.ASCII: \w is A-Za-z0-9_ only (Unicode letters and digits otherwise).
+_PACMAN_INCLUDE = re.compile(r"\A/etc/pacman\.d/\w[A-Za-z0-9._+-]*\Z", re.ASCII)
 
 _NOT_FOUND = N_("Repository not found: %s")
 _URL_REQUIRED = N_("Repository URL is required")

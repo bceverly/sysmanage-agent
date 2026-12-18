@@ -430,7 +430,7 @@ class MessageHandler(MessageHandlerQueueMixin):
     async def _dispatch_server_error(self, error_code: str, error_message: str) -> None:
         """Dispatch handling for specific server error codes."""
         if error_code == "host_not_registered":
-            await self._handle_host_not_registered()
+            self._handle_host_not_registered()
         elif error_code == "host_not_approved":
             self._forget_reports_sent_while_pending()
             self.logger.warning(
@@ -486,7 +486,7 @@ class MessageHandler(MessageHandlerQueueMixin):
         ):
             await self.send_message(self.create_system_info_message())
 
-    async def _handle_host_not_registered(self) -> None:
+    def _handle_host_not_registered(self) -> None:
         """React to a host_not_registered error from the server.
 
         A SINGLE such error is frequently spurious: under multi-tenancy the server

@@ -349,7 +349,7 @@ class UserAccountOperations:
                     if gid_result.get("success"):
                         gid = int(gid_result["output"].split()[-1])
                 except (ValueError, IndexError):
-                    pass
+                    gid = 20  # unreadable answer: keep the staff default
                 if gid == 0:  # wheel: never a primary group (ROADMAP 28.2)
                     raise RuntimeError(_("Refused: not a valid primary group"))
             await self._dscl_or_raise(["create", user_path, "PrimaryGroupID", str(gid)])

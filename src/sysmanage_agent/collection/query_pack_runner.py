@@ -41,6 +41,7 @@ the agent's own reason code, never as zero rows.  The server grades such a run
 reads as a host that answered "nothing".
 """
 
+import contextlib
 import logging
 import sqlite3
 from typing import Any, Dict, List, Mapping, Optional, Sequence
@@ -241,8 +242,7 @@ def run_pack(pack: Mapping[str, Any], config: Optional[Any] = None) -> Dict[str,
                 needed.append(table)
 
     results: List[Dict[str, Any]] = []
-    store = FactStore()
-    try:
+    with contextlib.closing(FactStore()) as store:
         # Parameters the SERVER holds as policy and the host cannot know --
         # currently the file watch list. Absent for every pack that does not
         # use a parameterized table, which is all of them before S7.
@@ -251,8 +251,6 @@ def run_pack(pack: Mapping[str, Any], config: Optional[Any] = None) -> Dict[str,
         )
         for query in queries:
             results.append(_run_one(store, query, refused))
-    finally:
-        store.close()
     for query in over:
         results.append(
             {

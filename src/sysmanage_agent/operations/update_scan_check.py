@@ -90,7 +90,7 @@ async def split(
         try:
             remember(await asyncio.to_thread(scan))
         except Exception as error:  # pylint: disable=broad-except
-            logger.error(_("Update scan before applying updates failed: %s"), error)
+            logger.exception(_("Update scan before applying updates failed: %s"), error)
     missing = _unlisted(packages, _known())
     refused = []
     for package in missing:

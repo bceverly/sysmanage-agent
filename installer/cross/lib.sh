@@ -97,6 +97,28 @@ cross_init() {
 	fi
 }
 
+# cross_download URL FILE: fetch URL into FILE, retrying on every error (a
+# transfer cut short included, curl exit 18), then the same path on the
+# master site when URL is NetBSD's CDN, which has outages.  Any site is safe:
+# cross_fetch refuses a file without both pinned digests.
+cross_download() {
+	for _url in "$1" $(cross_mirrors "$1"); do
+		rm -f "$2"
+		curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --proto '=https' \
+			-o "$2" "$_url" && return 0
+		echo "installer/cross: $_url failed; trying the next site" >&2
+	done
+	return 1
+}
+
+# cross_mirrors URL: other sites carrying the same file (none for most).
+cross_mirrors() {
+	case "$1" in
+	https://cdn.netbsd.org/*) echo "https://ftp.netbsd.org/${1#https://cdn.netbsd.org/}" ;;
+	https://cdn.NetBSD.org/*) echo "https://ftp.NetBSD.org/${1#https://cdn.NetBSD.org/}" ;;
+	esac
+}
+
 # cross_fetch URL FILE SHA256 SHA512: download URL to FILE unless FILE is
 # there already with both digests; refuse a download unless it has both
 # (installer/bsd-python/digests.sh).  Each digest's result is printed, the
@@ -104,7 +126,7 @@ cross_init() {
 cross_fetch() {
 	if ! digests_match "$2" "$3" "$4"; then
 		mkdir -p "$(dirname "$2")"
-		curl -fsSL --retry 3 --proto '=https' -o "$2.part" "$1" || die "cannot download $1"
+		cross_download "$1" "$2.part" || die "cannot download $1"
 		if ! digests_verify "$(basename "$2")" "$2.part" "$3" "$4"; then
 			rm -f "$2.part"
 			die "$1 is not the pinned file (above); refusing it"

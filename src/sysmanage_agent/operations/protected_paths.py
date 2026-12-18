@@ -24,6 +24,7 @@ archive or a program's own logic does is not parseable in general: that is
 ROADMAP 28.3 (least privilege on the host).
 """
 
+import contextlib
 import ntpath
 import os
 import platform
@@ -101,11 +102,10 @@ def _candidates(path: str, system: Optional[str]) -> List[str]:
     location (a symlinked parent cannot hide a protected file)."""
     found = [path]
     if system is None:
-        try:
+        # An unresolvable parent leaves only the path as given.
+        with contextlib.suppress(OSError, ValueError):
             parent = os.path.realpath(os.path.dirname(path))
             found.append(os.path.join(parent, os.path.basename(path)))
-        except (OSError, ValueError):
-            pass
     return found
 
 

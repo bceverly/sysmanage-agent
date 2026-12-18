@@ -218,3 +218,11 @@ def test_freebsd_releases_keep_the_leftmost_match():
     text = "14.3-RELEASE/ 12.34.5-RELEASE/ x99.1-RELEASE/ 14.3-RELEASE/"
     assert rt.freebsd_versions(text) == ["14.3", "34.5", "99.1"]
     assert not rt.freebsd_versions("1" * 100_000)
+
+
+def test_freebsd_releases_are_linear_on_long_digit_runs():
+    run = "1" * 200_000
+    assert rt.freebsd_versions(run + "-RELEASE/") == []
+    assert rt.freebsd_versions(run + ".2-RELEASE/") == [run + ".2"]
+    assert rt.freebsd_versions(("12." * 50_000) + "3-RELEASE/") == ["12.3"]
+    assert not rt.freebsd_versions("-RELEASE/" * 50_000)

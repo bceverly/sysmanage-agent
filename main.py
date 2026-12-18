@@ -644,7 +644,7 @@ class SysManageAgent(
         self.logger.error("Server error [%s]: %s", error_code, error_message)
 
         if error_code == "host_not_registered":
-            await self._handle_host_not_registered()
+            self._handle_host_not_registered()
         elif error_code == "host_not_approved":
             self.logger.warning(
                 "Host registration is pending approval. Will continue periodic attempts."
@@ -656,7 +656,7 @@ class SysManageAgent(
         elif error_code == "queue_error":
             self.logger.error("Server failed to queue message: %s", error_message)
 
-    async def _handle_host_not_registered(self) -> None:
+    def _handle_host_not_registered(self) -> None:
         """Handle host_not_registered by triggering re-registration (identity kept)."""
         self.logger.warning(
             "Server reports host is not registered. Registering again; the stored "

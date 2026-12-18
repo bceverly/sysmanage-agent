@@ -456,9 +456,7 @@ class TestCollectWindowsUpdatePowershellCmd:
 
     def test_command_with_update_id(self, windows_detector):
         """Test PowerShell command generation with update_id."""
-        cmd = windows_detector._collect_windows_update_powershell_cmd(
-            "KB12345", "Security Update"
-        )
+        cmd = windows_detector._collect_windows_update_powershell_cmd("KB12345")
 
         assert "Identity.UpdateID" in cmd
         assert "-KBArticleID $env:SYSMANAGE_WU_VALUE" in cmd
@@ -468,7 +466,7 @@ class TestCollectWindowsUpdatePowershellCmd:
         """Detection stores Windows Update's UpdateID GUID; it must go to
         -UpdateID (as -KBArticleID it matched nothing: x13s, 2026-12-03)."""
         guid = "547d7192-340d-4822-8f3e-b7265d53e0b4"
-        cmd = windows_detector._collect_windows_update_powershell_cmd(guid, "Driver")
+        cmd = windows_detector._collect_windows_update_powershell_cmd(guid)
         assert "-UpdateID $env:SYSMANAGE_WU_VALUE" in cmd
         assert "-KBArticleID" not in cmd
         # a no-match is reported, never a silent bare "failed"
@@ -476,9 +474,7 @@ class TestCollectWindowsUpdatePowershellCmd:
 
     def test_command_without_update_id(self, windows_detector):
         """Test PowerShell command generation without update_id."""
-        cmd = windows_detector._collect_windows_update_powershell_cmd(
-            None, "Windows Security Update"
-        )
+        cmd = windows_detector._collect_windows_update_powershell_cmd(None)
 
         assert "$update.Title -eq $env:SYSMANAGE_WU_VALUE" in cmd
         assert "-Title $env:SYSMANAGE_WU_VALUE" in cmd
@@ -488,10 +484,8 @@ class TestCollectWindowsUpdatePowershellCmd:
         """28.2: they were interpolated into the -Command script inside
         double quotes; now the script reads them from the environment."""
         hostile = 'x"; Start-Process calc; "'
-        for update_id, title in ((hostile, "t"), (None, hostile)):
-            cmd = windows_detector._collect_windows_update_powershell_cmd(
-                update_id, title
-            )
+        for update_id in (hostile, None):
+            cmd = windows_detector._collect_windows_update_powershell_cmd(update_id)
             assert hostile not in cmd
             assert "calc" not in cmd
 
@@ -515,9 +509,7 @@ class TestCollectWindowsUpdatePowershellCmd:
 
     def test_command_contains_pswindowsupdate_check(self, windows_detector):
         """Test that command checks for PSWindowsUpdate module."""
-        cmd = windows_detector._collect_windows_update_powershell_cmd(
-            "KB12345", "Test Update"
-        )
+        cmd = windows_detector._collect_windows_update_powershell_cmd("KB12345")
 
         assert "Get-Module -ListAvailable -Name PSWindowsUpdate" in cmd
         assert "Import-Module PSWindowsUpdate" in cmd
@@ -525,9 +517,7 @@ class TestCollectWindowsUpdatePowershellCmd:
 
     def test_command_contains_com_fallback(self, windows_detector):
         """Test that command contains COM object fallback."""
-        cmd = windows_detector._collect_windows_update_powershell_cmd(
-            "KB12345", "Test Update"
-        )
+        cmd = windows_detector._collect_windows_update_powershell_cmd("KB12345")
 
         assert "Microsoft.Update.Session" in cmd
         assert "CreateUpdateSearcher" in cmd

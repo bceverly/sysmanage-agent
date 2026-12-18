@@ -32,7 +32,7 @@ import re
 import shutil
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
-from src.i18n import _
+from src.i18n import N_, _
 from src.sysmanage_agent.core import bsd_service_control
 
 Runner = Callable[..., Awaitable[Any]]
@@ -59,9 +59,11 @@ _OPENRC_STATE = re.compile(r"status:\s*(\w+)")
 _SERVICE_NAMES = {
     "systemd": re.compile(r"\A[A-Za-z0-9:_@\\][A-Za-z0-9:_.@\\-]{0,254}\Z"),
     "openrc": re.compile(r"\A[A-Za-z0-9_@][A-Za-z0-9_.@+-]{0,254}\Z"),
-    "launchd": re.compile(r"\A[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}\Z"),
+    # re.ASCII: \w is A-Za-z0-9_ only (Unicode letters and digits otherwise).
+    "launchd": re.compile(r"\A\w[A-Za-z0-9_.-]{0,254}\Z", re.ASCII),
     "sc": re.compile(r"\A[A-Za-z0-9_$#@{}()][A-Za-z0-9 _.$#@{}()+-]{0,255}\Z"),
 }
+_INVALID_SERVICE = N_("Invalid service name: %s")
 CONTROL_ACTIONS = ("start", "stop", "restart", "enable", "disable")
 # One service_control request names at most this many services: each runs
 # a root command with up to a minute's timeout, one after another (28.2).
@@ -150,7 +152,7 @@ def build_control_cmd(action: str, service: str) -> Optional[List[str]]:
         return None
     kind, tool = manager
     if action not in CONTROL_ACTIONS or not valid_service_name(kind, service):
-        raise InvalidServiceName(_("Invalid service name: %s") % service)
+        raise InvalidServiceName(_(_INVALID_SERVICE) % service)
     if kind == "systemd":
         # ``--``: whatever follows is a unit, never an option.
         return [tool, action, "--", service]
@@ -341,12 +343,12 @@ async def service_status(service: str, runner: Runner) -> Dict[str, Any]:
     """``{"success", "status", "active"}`` (or ``error``) for one service."""
     bsd = bsd_service_control.bsd_system()
     if bsd and not bsd_service_control.valid_service(service):
-        return _status_error(_("Invalid service name: %s") % service)
+        return _status_error(_(_INVALID_SERVICE) % service)
     found = status_argv(service)
     if found is None:
         manager = None if bsd else detect_manager()
         if manager is not None and not valid_service_name(manager[0], service):
-            return _status_error(_("Invalid service name: %s") % service)
+            return _status_error(_(_INVALID_SERVICE) % service)
         return _status_error(_("systemctl not found"))
     kind, argv = found
     result = await runner(argv, timeout=10.0)

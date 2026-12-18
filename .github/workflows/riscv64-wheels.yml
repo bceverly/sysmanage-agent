@@ -104,8 +104,21 @@ jobs:
             apt-get install -y -q python3-venv python3-dev build-essential \
               libffi-dev libssl-dev libyaml-dev pkg-config curl ca-certificates
             # The distro rustc is too old for current cryptography on jammy.
-            curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
-              | sh -s -- -y --profile minimal
+            # rustup-init at a pinned version, checked against its SHA-256
+            # (from static.rust-lang.org/rustup/archive/<version>/<triple>/
+            # rustup-init.sha256), never a downloaded script piped to sh.
+            RUSTUP_VERSION=1.29.4
+            case "$ARCH" in
+              riscv64) TRIPLE=riscv64gc-unknown-linux-gnu; SUM=a9a62c079b69cfe52bbd7cf24f0632235bdf05ea9137f4e50b475c453be85be2 ;;
+              ppc64le) TRIPLE=powerpc64le-unknown-linux-gnu; SUM=63d4cd9ce9ed3378f2860aa1b2a1a2dad0670af1351666c6b504cd5d60c3bd23 ;;
+              s390x) TRIPLE=s390x-unknown-linux-gnu; SUM=83f31340b5beb1ad56fd256b0137f5342e50ca093fb41f2eddd4c90d46b72f6e ;;
+              *) echo "no pinned rustup-init for $ARCH"; exit 1 ;;
+            esac
+            curl --proto "=https" --tlsv1.2 -fsSL -o /tmp/rustup-init \
+              "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$TRIPLE/rustup-init"
+            echo "$SUM  /tmp/rustup-init" | sha256sum -c -
+            chmod +x /tmp/rustup-init
+            /tmp/rustup-init -y --profile minimal
             . "$HOME/.cargo/env"
             # Wheels for the Python the package will run on: the pinned one
             # where the python3 of this series cannot do post-quantum key exchange

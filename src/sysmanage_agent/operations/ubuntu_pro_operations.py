@@ -55,7 +55,10 @@ def valid_pro_service(service: Any) -> bool:
     return isinstance(service, str) and service in PRO_SERVICES
 
 
-async def run_pro(args: List[str], timeout: Optional[float] = 300) -> Dict[str, Any]:
+async def run_pro(
+    args: List[str],
+    timeout: Optional[float] = 300,  # NOSONAR S7497 - the run kills the child on expiry
+) -> Dict[str, Any]:
     """``pro <args>`` as root, as an argv (never a shell)."""
     return await run_elevated(["pro", *args], timeout=timeout)
 

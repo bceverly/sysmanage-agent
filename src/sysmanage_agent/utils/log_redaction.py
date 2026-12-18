@@ -66,12 +66,22 @@ SAFE_VALUE_KEYS = frozenset(
 _VALUE_LIMIT = 80
 _NAME_LIMIT = 64
 
+_PEM_END = r"-----END [A-Z0-9 ]+-----"
+# A PEM block: its BEGIN line, everything up to the first END line, and that
+# END line; with no END line, everything to the end of the text.
 _PEM = re.compile(
-    r"-----BEGIN [A-Z0-9 ]+-----.*?(?:-----END [A-Z0-9 ]+-----|\Z)", re.DOTALL
+    rf"-----BEGIN [A-Z0-9 ]+-----(?:(?!{_PEM_END}).)*(?:{_PEM_END})?", re.DOTALL
 )
-_BEARER = re.compile(r"\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
+# [A-Z] is case-insensitive here, so it covers a-z as well.
+_BEARER = re.compile(r"\b(bearer|basic)\s+[A-Z0-9._~+/=-]+", re.IGNORECASE)
 # Old full-dump log lines: everything after the marker, to the end of the line.
-_DUMP_MARKER = re.compile(r"((?i:with (?:parameters|params|data):)|\bReceived:)[^\n]*")
+# Two patterns, each applied in turn: "with parameters:" in any case, and
+# "Received:" in this case only.  The result is the same as one pattern
+# cutting the line after whichever marker comes first.
+_DUMP_MARKERS = (
+    re.compile(r"(with (?:parameters|params|data):)[^\n]*", re.IGNORECASE),
+    re.compile(r"(\bReceived:)[^\n]*"),
+)
 _SECRET_PAIR = re.compile(
     r"""(?P<key>["']?[\w.-]*?"""
     r"""(?:pass(?:word|wd|phrase)?|secret|token|credential|private|armored"""
@@ -137,7 +147,8 @@ def redact_text(text: Any) -> Any:
     if not isinstance(text, str) or not text:
         return text
     text = _PEM.sub("[REDACTED PEM BLOCK]", text)
-    text = _DUMP_MARKER.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
+    for marker in _DUMP_MARKERS:
+        text = marker.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
     text = _BEARER.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
     return _SECRET_PAIR.sub(_redact_pair, text)
 
@@ -167,15 +178,23 @@ class RedactingFilter(logging.Filter):  # pylint: disable=too-few-public-methods
     writes it.  Never drops a record."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        try:
-            message = record.getMessage()
-        except Exception:  # pylint: disable=broad-exception-caught
-            return True  # the handler reports the formatting error itself
-        cleaned = redact_text(message)
-        if cleaned != message:
-            record.msg = cleaned
-            record.args = None
+        """Redact ``record`` in place; always ``True`` (keep the record)."""
+        _redact_record(record)
         return True
+
+
+def _redact_record(record: logging.LogRecord) -> None:
+    """Replace ``record``'s message with its redacted text, if that differs.
+    A record whose message cannot be formatted is left alone: the handler
+    reports the formatting error itself."""
+    try:
+        message = record.getMessage()
+    except Exception:  # pylint: disable=broad-exception-caught
+        return
+    cleaned = redact_text(message)
+    if cleaned != message:
+        record.msg = cleaned
+        record.args = None
 
 
 def attach_redaction(logger: logging.Logger) -> None:

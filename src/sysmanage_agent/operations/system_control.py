@@ -8,6 +8,7 @@ Handles system control commands like shell execution, reboot, shutdown, and syst
 """
 
 import asyncio
+import contextlib
 import functools
 import inspect
 import logging
@@ -95,11 +96,9 @@ class SystemControl:
                 )
             except asyncio.TimeoutError:
                 # Kill the hung process
-                try:
+                with contextlib.suppress(ProcessLookupError):  # already gone
                     process.kill()
                     await process.wait()
-                except ProcessLookupError:
-                    pass
                 # Never the command itself: it may carry a secret.
                 return {
                     "success": False,

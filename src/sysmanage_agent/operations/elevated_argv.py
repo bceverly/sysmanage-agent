@@ -29,7 +29,8 @@ def _result(code: int, stdout: str, stderr: str) -> Dict[str, Any]:
 
 
 async def run_elevated(
-    argv: List[str], timeout: Optional[float] = 300
+    argv: List[str],
+    timeout: Optional[float] = 300,  # NOSONAR S7497 - the run kills the child on expiry
 ) -> Dict[str, Any]:
     """``argv`` as root (``sudo -n``/``doas -n`` when the agent needs it)."""
     try:

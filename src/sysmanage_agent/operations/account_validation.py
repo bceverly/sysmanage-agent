@@ -27,7 +27,8 @@ from src.i18n import _
 
 # \Z, not $: "$" also matches before a trailing newline.
 POSIX_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\Z")
-GROUP_REF = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_.-]{0,31}|[0-9]{1,10})\Z")
+# re.ASCII: \d is 0-9 only (any Unicode digit otherwise).
+GROUP_REF = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_.-]{0,31}|\d{1,10})\Z", re.ASCII)
 
 # Characters Windows refuses in a local user or group name.
 _WINDOWS_FORBIDDEN = frozenset('"/\\[]:;|=,+*?<>@')

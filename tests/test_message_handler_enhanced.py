@@ -389,9 +389,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        with patch.object(
-            self.handler, "_handle_host_not_registered", new_callable=AsyncMock
-        ) as mock_handle:
+        with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
             await self.handler._handle_server_error(data)
 
         mock_handle.assert_called_once()
@@ -446,9 +444,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": old_time.isoformat(),
         }
 
-        with patch.object(
-            self.handler, "_handle_host_not_registered", new_callable=AsyncMock
-        ) as mock_handle:
+        with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
             await self.handler._handle_server_error(data)
 
         # Should not call handler for stale error
@@ -468,9 +464,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        with patch.object(
-            self.handler, "_handle_host_not_registered", new_callable=AsyncMock
-        ) as mock_handle:
+        with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
             await self.handler._handle_server_error(data)
 
         # Should call handler for fresh error
@@ -484,9 +478,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "message": "Host not found",
         }
 
-        with patch.object(
-            self.handler, "_handle_host_not_registered", new_callable=AsyncMock
-        ) as mock_handle:
+        with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
             await self.handler._handle_server_error(data)
 
         # Should process normally without timestamp
@@ -502,9 +494,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        with patch.object(
-            self.handler, "_handle_host_not_registered", new_callable=AsyncMock
-        ) as mock_handle:
+        with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
             await self.handler._handle_server_error(data)
 
         # Should process normally
@@ -520,9 +510,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": "invalid-timestamp",
         }
 
-        with patch.object(
-            self.handler, "_handle_host_not_registered", new_callable=AsyncMock
-        ) as mock_handle:
+        with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
             await self.handler._handle_server_error(data)
 
         # Should process normally despite invalid timestamp
@@ -549,7 +537,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         re-resolve the tenant."""
         self.mock_agent.bump_host_not_registered_strike.return_value = 1
 
-        await self.handler._handle_host_not_registered()
+        self.handler._handle_host_not_registered()
 
         # Identity preserved: no clear, no re-registration scheduled.
         self.mock_agent.clear_stored_host_id.assert_not_called()
@@ -564,7 +552,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         not wipe it (28.2).  The registration reply replaces it."""
         self.mock_agent.bump_host_not_registered_strike.return_value = 3
 
-        await self.handler._handle_host_not_registered()
+        self.handler._handle_host_not_registered()
 
         self.mock_agent.clear_stored_host_id.assert_not_called()
         assert self.mock_agent.registration_status is None

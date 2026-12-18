@@ -139,7 +139,7 @@ class TestHandleServerError:
         # Use an old timestamp so the stale check fires.
         called = {"n": 0}
 
-        async def _handler():
+        def _handler():
             called["n"] += 1
 
         agent._handle_host_not_registered = _handler
@@ -157,7 +157,7 @@ class TestHandleServerError:
         agent.last_registration_time = None
         called = {"n": 0}
 
-        async def _handler():
+        def _handler():
             called["n"] += 1
 
         agent._handle_host_not_registered = _handler
@@ -215,7 +215,7 @@ class TestHandleHostNotRegistered:
         agent.needs_registration = False
         agent.running = True
 
-        await agent._handle_host_not_registered()
+        agent._handle_host_not_registered()
 
         agent.clear_stored_host_id.assert_not_awaited()
         assert agent.registration_status is None

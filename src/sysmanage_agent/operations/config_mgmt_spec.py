@@ -96,7 +96,8 @@ MAX_FILES = 64
 # interpreters' own search paths and option variables), so the engine the
 # agent located is the code that runs.  Compared in upper case (Windows names
 # are case-insensitive).
-_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}\Z")
+# re.ASCII: \w is A-Za-z0-9_ only (Unicode letters and digits otherwise).
+_ENV_NAME = re.compile(r"^[A-Za-z_]\w{0,127}\Z", re.ASCII)
 _DENIED_ENV = frozenset(
     {
         "PATH",

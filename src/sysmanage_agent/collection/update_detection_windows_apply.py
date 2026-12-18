@@ -279,14 +279,15 @@ class WindowsUpdateApplierMixin:
                     }
                 )
 
-    def _collect_windows_update_powershell_cmd(self, update_id, package_name):
+    def _collect_windows_update_powershell_cmd(self, update_id):
         """Build the PowerShell command string for installing a Windows Update.
 
         Uses PSWindowsUpdate module if available, otherwise falls back to COM objects.
 
         Args:
             update_id: The UpdateID to install by, or None to search by title.
-            package_name: The title of the update (used when update_id is None).
+                Neither the id nor the title is passed in: the script reads
+                whichever applies from the environment.
 
         Returns:
             str: The PowerShell script string.
@@ -438,9 +439,7 @@ class WindowsUpdateApplierMixin:
                     update_id if update_id else "searching by title",
                 )
 
-                powershell_cmd = self._collect_windows_update_powershell_cmd(
-                    update_id, package_name
-                )
+                powershell_cmd = self._collect_windows_update_powershell_cmd(update_id)
 
                 update_cmd = ["powershell", "-NoProfile", "-Command", powershell_cmd]
                 logger.info("Running Windows Update installation command")

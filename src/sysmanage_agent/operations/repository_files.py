@@ -82,7 +82,7 @@ def write_root_file(
     problem = repository_path_problem(path)
     if problem:
         logger.warning("Refused to write %r: %s", path, problem)
-        return _("Not a repository file this agent may change")
+        return _(_REFUSED)
     handle, temporary = tempfile.mkstemp(prefix="sysmanage-repo-")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
@@ -128,7 +128,7 @@ def remove_root_file(path: str, system: Optional[str] = None) -> Optional[str]:
     problem = repository_path_problem(path)
     if problem:
         logger.warning("Refused to remove %r: %s", path, problem)
-        return _("Not a repository file this agent may change")
+        return _(_REFUSED)
     try:
         done = subprocess.run(  # nosec B603 # fixed argv
             elevate(["rm", "-f", path], system),
