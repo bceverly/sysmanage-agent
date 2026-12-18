@@ -1,12 +1,18 @@
 # rpmlint configuration for sysmanage-agent
 # This is a third-party package installed in /opt with its own virtualenv
+#
+# Every addFilter here must match on EVERY OBS target (Tumbleweed with
+# Python 3.11, Leap/SLES 16 with Python 3.13): rpmlint reports a filter
+# that matches nothing as the error "unused-rpmlintrc-filter", and that
+# error cannot itself be filtered.  When a finding appears on only some
+# targets, fix the file in the spec's %install instead of filtering it.
+# setBadness is never reported as unused.
 
 # Allow virtualenv scripts to use their own Python interpreter
 # These scripts are meant to use the venv Python, not system Python
 addFilter("wrong-script-interpreter .*/opt/sysmanage-agent/.venv/bin/.* /opt/sysmanage-agent/.venv/bin/python.*")
 
-# /opt is explicitly for third-party packages (both error and warning versions)
-addFilter("suse-filelist-forbidden-opt")
+# /opt is explicitly for third-party packages
 addFilter("filelist-forbidden-opt")
 
 # Hidden files in virtualenv are normal (.venv directory, .hash files, etc.)
@@ -24,13 +30,16 @@ addFilter("binary-or-shlib-calls-gethostbyname .*/cryptography/.*")
 # Python bytecode files in virtualenv wheels have epoch timestamps (cosmetic issue)
 addFilter("python-bytecode-inconsistent-mtime /opt/sysmanage-agent/.venv/")
 
-# Zero-length marker files are intentional in Python packages (py.typed, REQUESTED, etc.)
-addFilter("zero-length /opt/sysmanage-agent/.venv/")
+# The root helper (/usr/sbin/sysmanage-agent-helper) reads these six files
+# as Python source and runs them itself; they are mode 0644 by design and
+# are never executed by path, so they have no shebang.  Their contents are
+# what the helper trusts, so they are not edited to quiet rpmlint.
+addFilter("script-without-shebang /usr/sbin/sysmanage-agent-helper-(backup|crypto|files|ops|plan|repos)$")
 
-# We use systemd, not SysV init, so rclink is not needed
-addFilter("suse-missing-rclink")
-
-# /etc/sudoers.d is owned by sudo package, we only install our file within it
-addFilter("dir-or-file-in-etc-sudoers")
-addFilter("unowned-directory .*/etc/sudoers.d")
-addFilter("directories-not-owned-by-package .*/etc/sudoers.d")
+# A sudoers.d drop-in needs SUSE security team review before it may ship in
+# openSUSE Factory or a SUSE product.  This package is built in a home:
+# project and is not submitted there, so the finding is kept visible as a
+# warning rather than failing the build.  setBadness, not addFilter: the
+# security checks may be on rpmlint's list of findings that cannot be
+# filtered, and a blocked filter would itself fail as unused.
+setBadness("sudoers-file-unauthorized", 0)

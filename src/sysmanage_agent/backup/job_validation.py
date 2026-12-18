@@ -574,12 +574,12 @@ def check_not_nfs(role: str, target: Any, proxy: Optional[Dict[str, Any]]) -> No
     host target with an NFS export, with no restate-proxy, or told to capture
     some other way than through it; a storage target not on the proxy, or
     asked to export the repository over NFS."""
-    if role == "host":
-        if _names_nfs(target) or not proxy or proxy.get("capture") is False:
-            raise NfsRemoved()
-    elif role == "storage":
-        if not proxy or not proxy.get("enabled"):
-            raise NfsRemoved()
+    host_on_nfs = role == "host" and (
+        _names_nfs(target) or not proxy or proxy.get("capture") is False
+    )
+    storage_off_proxy = role == "storage" and (not proxy or not proxy.get("enabled"))
+    if host_on_nfs or storage_off_proxy:
+        raise NfsRemoved()
 
 
 def check_policy(params: Any, **fs) -> Dict[str, Any]:

@@ -116,7 +116,9 @@ def _stage(text: str) -> str:
     handle, path = tempfile.mkstemp(prefix=".sysmanage-grub-")
     with os.fdopen(handle, "w", encoding="utf-8") as out:
         out.write(text)
-    os.chmod(path, 0o644)  # nosec B103 # becomes /etc/default/grub (0644)
+    # /etc/default/grub is world-readable (0644) on every distribution; the
+    # file only holds kernel command line options, nothing secret.
+    os.chmod(path, 0o644)  # nosec B103  # NOSONAR - /etc/default/grub is 0644
     return path
 
 

@@ -384,7 +384,9 @@ def _test_sudo_access() -> bool:
 # ---------------------------------------------------------------------------
 _SUDO = ("sudo", "-n")
 _DOAS = ("doas", "-n")
-_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# re.ASCII: without it \w also matches non-ASCII letters and digits; with it
+# \w is exactly [A-Za-z0-9_].
+_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=", re.ASCII)
 
 
 def is_root() -> bool:

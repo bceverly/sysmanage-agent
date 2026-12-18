@@ -310,6 +310,10 @@ class PackageManagerDetector:
             self.logger.error(_("Error getting pkgin packages: %s"), error)
         return packages
 
+    def _log_pkg_error(self, error: Exception) -> None:
+        """One message for every pkg-family listing that failed."""
+        self.logger.error(_("Error getting pkg packages: %s"), error)
+
     def _get_pkg_packages(self) -> Dict[str, str]:
         """Get packages from pkg (FreeBSD/OpenBSD)."""
         packages = {}
@@ -344,7 +348,7 @@ class PackageManagerDetector:
                 pkg_version = pkg_full.split("-")[-1]
                 packages[pkg_name] = pkg_version
         except Exception as error:
-            self.logger.error(_("Error getting pkg packages: %s"), error)
+            self._log_pkg_error(error)
         return packages
 
     def _get_pkg_info_packages(self) -> Dict[str, str]:
@@ -361,7 +365,7 @@ class PackageManagerDetector:
                 [path], capture_output=True, text=True, timeout=30, check=False
             )
         except Exception as error:  # pylint: disable=broad-exception-caught
-            self.logger.error(_("Error getting pkg packages: %s"), error)
+            self._log_pkg_error(error)
             return packages
         if result.returncode != 0:
             return packages
@@ -388,7 +392,7 @@ class PackageManagerDetector:
                 check=False,
             )
         except Exception as error:  # pylint: disable=broad-exception-caught
-            self.logger.error(_("Error getting pkg packages: %s"), error)
+            self._log_pkg_error(error)
             return packages
         if result.returncode != 0:
             return packages

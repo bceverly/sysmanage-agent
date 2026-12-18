@@ -189,10 +189,15 @@ def request_sync(
 
 
 async def request(
-    payload: Dict[str, Any], timeout: int = DEFAULT_TIMEOUT
+    payload: Dict[str, Any],
+    timeout: int = DEFAULT_TIMEOUT,  # NOSONAR S7497 - kills the helper on expiry
 ) -> Dict[str, Any]:
     """Send one request to the helper and return its answer (never raises
-    for the helper itself failing)."""
+    for the helper itself failing).
+
+    ``timeout`` is a parameter rather than a caller's ``asyncio.timeout()``:
+    on expiry the helper process is killed and reaped here, which a
+    cancellation from outside would skip (leaving a root child running)."""
     helper = find_helper()
     if helper is None:
         return {"ok": False, "code": CODE_NO_ANSWER, "detail": "no root helper"}

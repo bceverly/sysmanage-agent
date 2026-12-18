@@ -169,6 +169,12 @@ def _finish(marker: Dict[str, Any], conf: str, run: Callable[..., Any]) -> Dict:
     }
 
 
+def _for_log(value: Any) -> str:
+    """``value`` on one log line: the marker file is read back from disk, so
+    a CR or LF in it must not forge a second log record."""
+    return str(value).replace("\r", "\\r").replace("\n", "\\n")
+
+
 def resume_pending(
     state_dir: Optional[str] = None,
     system: Optional[str] = None,
@@ -214,8 +220,8 @@ def resume_pending(
     clear_marker(state_dir)
     logger.info(
         "Release upgrade to %s finished after the reboot: %s",
-        record.get("to_version"),
-        record.get("status"),
+        _for_log(record.get("to_version")),
+        _for_log(record.get("status")),
     )
     return record
 
@@ -227,4 +233,4 @@ async def resume_async(log: logging.Logger) -> None:
     try:
         await asyncio.to_thread(resume_pending)
     except Exception as error:  # pylint: disable=broad-except
-        log.error("Release upgrade could not be finished: %s", error)
+        log.exception("Release upgrade could not be finished: %s", error)

@@ -37,7 +37,7 @@ SUDO_TOOLS = frozenset({"smartctl", "btrfs", "lvs", "ipmitool"})
 # version probe).  Linux keeps SUDO_TOOLS; the BSDs only what their sudoers
 # grant.
 _SUDO_FORMS: Dict[str, Dict[str, Optional[str]]] = {
-    "Linux": {tool: None for tool in SUDO_TOOLS},
+    "Linux": dict.fromkeys(SUDO_TOOLS),
     "FreeBSD": {"smartctl": None, "nvmecontrol": "logpage"},
     "NetBSD": {"bioctl": None, "raidctl": "-s"},
 }

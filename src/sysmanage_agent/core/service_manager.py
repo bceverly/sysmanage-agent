@@ -44,7 +44,6 @@ _SC_ALREADY_RUNNING = 1056  # ERROR_SERVICE_ALREADY_RUNNING
 WINDOWS_STOP_WAIT_SECONDS = 30
 _SC_STATE = re.compile(r"STATE\s*:\s*\d+\s+(\w+)")
 _OPENRC_STATE = re.compile(r"status:\s*(\w+)")
-_LAUNCHD_STATE = re.compile(r"^\s*state\s*=\s*(.+?)\s*$", re.MULTILINE)
 
 # What a service name may be, per manager (28.2).  The name comes from the
 # server and lands in a root command: ``systemctl enable /abs/x.service``
@@ -288,11 +287,22 @@ def _parse_openrc(result: Any) -> Dict[str, Any]:
     return _status(word, word == "active")
 
 
+def launchd_state(text: str) -> Optional[str]:
+    """The value of the first ``state = <value>`` line of ``launchctl
+    print`` output, or None.  Line by line, not a regex: ``(.+?)\\s*$``
+    backtracks super-linearly on a long run of blanks."""
+    for line in text.split("\n"):
+        key, equals, value = line.partition("=")
+        if equals and key.strip() == "state" and value:
+            return value.strip()
+    return None
+
+
 def _parse_launchd(result: Any) -> Dict[str, Any]:
     if result.returncode != 0:
         return _status_error(_output(result))
-    match = _LAUNCHD_STATE.search(result.stdout or "")
-    running = bool(match) and match.group(1).lower() == "running"
+    state = launchd_state(result.stdout or "")
+    running = state is not None and state.lower() == "running"
     return _status("active" if running else "inactive", running)
 
 

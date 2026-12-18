@@ -58,7 +58,7 @@ import os
 import platform
 import re
 import shlex
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
 from src.sysmanage_agent.collection import distro_family
@@ -162,12 +162,20 @@ def _join(parts: List[str]) -> str:
     return " && ".join(parts)
 
 
+def _invalid_version(to_version: Any) -> str:
+    return _("Invalid target version: %s") % to_version
+
+
+def _unknown_method(method: Any) -> str:
+    return _("Unknown release-upgrade method: %s") % method
+
+
 def _need_version(method: str, to_version: Optional[str]) -> Optional[str]:
     """An error when ``method`` needs a target version it was not given."""
     if not to_version:
         return _("%s requires a target version") % method
     if not _VERSION.match(str(to_version)):
-        return _("Invalid target version: %s") % to_version
+        return _invalid_version(to_version)
     return None
 
 
@@ -290,14 +298,14 @@ def _versioned_command(method: str, version: str, ident: Dict[str, str]):
         return _freebsd(version), None
     if method == DEBIAN:
         return _debian(version, ident.get("codename", ""))
-    return None, _("Unknown release-upgrade method: %s") % method
+    return None, _unknown_method(method)
 
 
 def _rhel_command(method: str, to_version: Optional[str], ident: Dict[str, str]):
     """(command, error) for Amazon Linux and the EL distributions, whose
     target version is optional (leapp's comes from the host when absent)."""
     if to_version and not _VERSION.match(str(to_version)):
-        return None, _("Invalid target version: %s") % to_version
+        return None, _invalid_version(to_version)
     if method == AMAZON:
         version = shlex.quote(str(to_version or "latest"))
         return elevate_shell(f"dnf upgrade -y --releasever={version}"), None
@@ -319,7 +327,7 @@ def command_for(
                 None,
                 _("Arch Linux is a rolling release; there is no release to upgrade to"),
             )
-        return None, None, _("Unknown release-upgrade method: %s") % requested
+        return None, None, _unknown_method(requested)
     command = _static_command(method)
     if command:
         return method, command, None
@@ -328,11 +336,11 @@ def command_for(
         return method, command, error
     if method in (MACOS, WINDOWS):
         if to_version and not _VERSION.match(str(to_version)):
-            return method, None, _("Invalid target version: %s") % to_version
+            return method, None, _invalid_version(to_version)
         command, error = platforms.desktop_command(method, to_version)
         return method, command, error
     if method not in METHODS:
-        return None, None, _("Unknown release-upgrade method: %s") % method
+        return None, None, _unknown_method(method)
     problem = _need_version(method, to_version)
     if problem:
         return method, None, problem

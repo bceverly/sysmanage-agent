@@ -66,6 +66,16 @@ class KeyFetchError(Exception):
     """The run's keys could not be had; the message says why (never a key)."""
 
 
+def _ramfs_failed(detail: Any) -> KeyFetchError:
+    return KeyFetchError(
+        _("Could not prepare a RAM file system for the backup key: %s") % detail
+    )
+
+
+def _install_failed(detail: Any) -> KeyFetchError:
+    return KeyFetchError(_("Could not install the backup key: %s") % detail)
+
+
 # macOS: an 8 MB RAM disk (512-byte sectors) with an HFS+ filesystem on it.
 DARWIN_RAMDISK = "ram://16384"
 
@@ -247,18 +257,12 @@ async def _ensure_darwin_ramdisk(run, privileged) -> None:
     )
     device = parse_hdiutil_device(out) if code == 0 else None
     if device is None:
-        raise KeyFetchError(
-            _("Could not prepare a RAM file system for the backup key: %s")
-            % (err or out.strip() or code)
-        )
+        raise _ramfs_failed(err or out.strip() or code)
     for argv in darwin_ramdisk_argvs(device):
         code, _out, err = await _ramfs_step(argv, run, privileged)
         if code != 0:
             await run(privileged(["hdiutil", "detach", device]))
-            raise KeyFetchError(
-                _("Could not prepare a RAM file system for the backup key: %s")
-                % (err or code)
-            )
+            raise _ramfs_failed(err or code)
 
 
 async def _ensure_ramfs(run, privileged) -> None:
@@ -271,10 +275,7 @@ async def _ensure_ramfs(run, privileged) -> None:
     for argv in ramfs_mount_argvs():
         code, _out, err = await _ramfs_step(argv, run, privileged)
         if code != 0:
-            raise KeyFetchError(
-                _("Could not prepare a RAM file system for the backup key: %s")
-                % (err or code)
-            )
+            raise _ramfs_failed(err or code)
 
 
 async def _install_bsd(keys: List[str], run_id: str, run, privileged) -> List[str]:
@@ -290,9 +291,7 @@ async def _install_bsd(keys: List[str], run_id: str, run, privileged) -> List[st
                 paths.append(dest)
                 code, _out, err = await run(privileged(["chmod", "600", dest]))
             if code != 0:
-                raise KeyFetchError(
-                    _("Could not install the backup key: %s") % (err or code)
-                )
+                raise _install_failed(err or code)
     except BaseException:
         await remove(paths, run, privileged)
         raise
@@ -313,7 +312,7 @@ async def _install_by_helper(
             dest = key_path(run_id, index)
             error = await root_backup.put_file(dest, key)
             if error:
-                raise KeyFetchError(_("Could not install the backup key: %s") % error)
+                raise _install_failed(error)
             paths.append(dest)
     except BaseException:
         await remove(paths, run, privileged)
@@ -341,9 +340,7 @@ async def install(keys: List[str], run_id: str, run, privileged) -> List[str]:
             finally:
                 os.unlink(staged)
             if code != 0:
-                raise KeyFetchError(
-                    _("Could not install the backup key: %s") % (err or code)
-                )
+                raise _install_failed(err or code)
             paths.append(dest)
     except BaseException:
         await remove(paths, run, privileged)
@@ -361,9 +358,7 @@ async def _install_windows(keys: List[str], run_id: str) -> List[str]:
             try:
                 await loop.run_in_executor(None, windows_backup.write_file, key, dest)
             except OSError as error:
-                raise KeyFetchError(
-                    _("Could not install the backup key: %s") % error
-                ) from error
+                raise _install_failed(error) from error
             paths.append(dest)
     except BaseException:
         _remove_windows(paths)

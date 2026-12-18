@@ -69,7 +69,7 @@ _STOPPED = ("stopped", "exited", "shut", "off", "halted", "created", "dead")
 
 
 def _status(state: str) -> str:
-    word = (state or "").strip().lower().split(" ")[0] if state else ""
+    word = (state or "").strip().lower().split(" ")[0]
     if word in _RUNNING:
         return "running"
     if word in _STOPPED:

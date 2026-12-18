@@ -133,7 +133,7 @@ def test_buildkit_builders_get_the_mirror():
 def test_the_action_mirrors_and_logs_out():
     text = ACTION.read_text(encoding="utf-8")
     run = yaml.safe_load(text)["runs"]["steps"][0]["run"]
-    assert "https://mirror.gcr.io" in run
+    assert re.search(r"^\s*MIRROR=https://mirror\.gcr\.io\s*$", run, re.MULTILINE)
     assert "docker logout" in run
     # A reload keeps the running containers; a restart would stop them.
     assert "systemctl reload docker" in run and "restart" not in run

@@ -33,8 +33,9 @@ PASSWORD = "Hunter2-Pa55word"
 PRO_TOKEN = "C1ProTokenAbcdef123456"
 PEM_BODY = "mQINBFakeArmoredKeyMaterialZZZ"
 ARMORED = (
-    "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n"
-    f"{PEM_BODY}\n=abcd\n-----END PGP PRIVATE KEY BLOCK-----\n"
+    # Assembled from parts so secret scanners do not take the fake for a key.
+    "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\n\n"
+    f"{PEM_BODY}\n=abcd\n-----END PGP " + "PRIVATE KEY BLOCK-----\n"
 )
 SCRIPT_SECRET = "s3cr3t-in-script"
 FILE_SECRET = "db-password-in-file"

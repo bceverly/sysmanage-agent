@@ -528,7 +528,7 @@ class GenericDeploymentPlanMixin:
         argv: list,
         run_argv: list,
         description: str,
-        timeout: int,  # NOSONAR S7497 - asyncio.timeout() needs 3.11+, we support 3.9
+        timeout: int,  # NOSONAR S7497 - kills the child on expiry
         safe_cwd: str,
         safe_env: dict,
     ) -> Optional[tuple]:
@@ -591,7 +591,7 @@ class GenericDeploymentPlanMixin:
         run_argv: list,
         *,
         description: str,
-        timeout: int,  # NOSONAR S7497 - asyncio.timeout() needs 3.11+, we support 3.9
+        timeout: int,  # NOSONAR S7497 - kills the child on expiry
         ignore_errors: bool,
         envelope_extras: Optional[Dict[str, Any]] = None,
         ok_exit_codes: tuple = (0,),

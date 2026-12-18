@@ -102,7 +102,7 @@ SysManage server to provide centralized management of Linux systems.
 %prep
 %setup -q
 # Extract vendor tarball for offline installation (if present in COPR builds)
-# Local Makefile builds don't provide vendor tarball - will use network install in %post
+# Local Makefile builds don't provide vendor tarball - will use network install in %%post
 if [ -f %{SOURCE1} ]; then
     tar xzf %{SOURCE1}
 fi
@@ -133,7 +133,7 @@ rm -rf %{buildroot}/opt/sysmanage-agent/vendor/python
 
 # Create virtualenv and install Python dependencies
 # If vendor directory exists (COPR builds), use offline installation
-# If not (local Makefile builds), skip pip install here - will happen in %post with network
+# If not (local Makefile builds), skip pip install here - will happen in %%post with network
 # The system Python when it can do post-quantum key exchange, else the
 # pinned one with OpenSSL 3.5 (installer/python/venv-python.sh; 28.18).
 VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent %{python3_bin})

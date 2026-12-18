@@ -446,3 +446,27 @@ def test_release_upgrade_refuses_an_odd_target_version(version):
         "dnf-system-upgrade", version, ident
     )
     assert command is None and error
+
+
+@pytest.mark.parametrize(
+    "line, name",
+    [
+        ("[core]", "core"),
+        ("  # [extra] ", "extra"),
+        ("#[ custom ]", " custom "),
+        ("[[odd]", "[odd"),
+        ("[]", None),
+        ("##[x]", None),
+        ("[a]b]", None),
+        ("[core", None),
+        ("Server = https://x/$repo", None),
+    ],
+)
+def test_pacman_section_headers(line, name):
+    # pylint: disable-next=protected-access
+    assert apk_pacman._section_name(line) == name
+
+
+def test_pacman_section_header_stays_linear_on_blanks():
+    # pylint: disable-next=protected-access
+    assert apk_pacman._section_name(" " * 100_000 + "#" + " " * 100_000) is None

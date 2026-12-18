@@ -227,3 +227,28 @@ def test_negative_avail_is_zero():
     collector = HardwareCollectorBSD()
     assert collector._df_bytes("-2048") == 0
     assert collector._df_bytes("10G") == 10 * 1024**3
+
+
+def test_dmesg_sizes_read_line_by_line():
+    text = (
+        "sd0: 476940MB, 512 bytes/sector, 976773168 sectors\n"
+        "wd0: 238 GB, 496113 cyl, 63 sec, 4096 bytes/sect x 1000 sectors\n"
+        "sd1 at scsibus0: 1 bytes/sector, 2 sectors\n"  # not "<disk>: "
+        "sd2: x9 bytes/sector, 0x bytes/sector, 7 sectors\n"  # first that fits
+        "sd3: 512 bytes/sector, sectors\n"  # no count
+    )
+    assert bsd_disks.parse_dmesg_sizes(text) == {
+        "sd0": 512 * 976773168,
+        "wd0": 4096 * 1000,
+    }
+    assert bsd_disks.parse_dmesg_sector_sizes(text) == {"sd0": 512, "wd0": 4096}
+
+
+def test_dmesg_sizes_take_the_first_size_that_parses():
+    text = "sd2: 1 bytes/sector, x sectors, 2048 bytes/sector, 4 sectors\n"
+    assert bsd_disks.parse_dmesg_sizes(text) == {"sd2": 2048 * 4}
+
+
+def test_dmesg_sizes_stay_linear_on_a_long_run_of_digits():
+    text = "sd0: " + "1" * 200_000 + "\n"
+    assert not bsd_disks.parse_dmesg_sizes(text)

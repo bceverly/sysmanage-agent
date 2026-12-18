@@ -243,7 +243,10 @@ class ConfigMgmtOperations:
         return {**outcome, **echo}
 
     async def _apply_with_helper(
-        self, profile: Dict[str, Any], check_mode: bool, timeout: int
+        self,
+        profile: Dict[str, Any],
+        check_mode: bool,
+        timeout: int,  # NOSONAR S7497 - forwarded; the helper call kills on expiry
     ) -> Dict[str, Any]:
         """An unprivileged agent (sudo mode): ansible-playbook runs as root
         through the root helper, which takes the playbook from the server's
@@ -299,7 +302,7 @@ class ConfigMgmtOperations:
         argv: List[str],
         *,
         stdin_bytes: Optional[bytes],
-        timeout: int,  # NOSONAR S7497 - asyncio.timeout() needs 3.11+, floor is 3.9
+        timeout: int,  # NOSONAR S7497 - kills the child on expiry
         env: Dict[str, str],
         cwd: str,
     ) -> Optional[Tuple[int, str, str]]:
@@ -334,7 +337,7 @@ class ConfigMgmtOperations:
     async def _apply_with_spec(
         self,
         spec: Dict[str, Any],
-        timeout: int,  # NOSONAR S7497 - asyncio.timeout() needs 3.11+, floor is 3.9
+        timeout: int,  # NOSONAR S7497 - kills the child on expiry
     ) -> Dict[str, Any]:
         """Run a server-supplied execution spec.
 
@@ -390,7 +393,7 @@ class ConfigMgmtOperations:
         executor: str,
         profile: Dict[str, Any],
         check_mode: bool,
-        timeout: int,  # NOSONAR S7497 - asyncio.timeout() needs 3.11+, floor is 3.9
+        timeout: int,  # NOSONAR S7497 - kills the child on expiry
     ) -> Dict[str, Any]:
         """Run a playbook against localhost via a temp file."""
         playbook = profile.get("playbook")
@@ -453,7 +456,7 @@ class ConfigMgmtOperations:
         executor: str,
         profile: Dict[str, Any],
         check_mode: bool,
-        timeout: int,  # NOSONAR S7497 - asyncio.timeout() needs 3.11+, floor is 3.9
+        timeout: int,  # NOSONAR S7497 - kills the child on expiry
     ) -> Dict[str, Any]:
         """Apply a DSC v3 config document over stdin.
 

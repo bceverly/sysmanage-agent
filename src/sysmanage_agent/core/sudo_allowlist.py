@@ -31,6 +31,71 @@ NetBSD).  A rule for a path that does not exist on a given host is harmless.
 from functools import lru_cache
 from typing import Dict, FrozenSet
 
+# Paths more than one family grants, kept once each (and so in step).
+_NTPDATE = "/usr/sbin/ntpdate"
+# ROADMAP 28.16's account, hostname and kill handlers: every Linux family,
+# NetBSD and OpenBSD's doas grant these same paths.
+_ACCOUNT_OPS = frozenset(
+    {
+        "/bin/hostname",
+        "/bin/kill",
+        "/usr/bin/tee",
+        "/usr/sbin/groupadd",
+        "/usr/sbin/groupdel",
+        "/usr/sbin/userdel",
+    }
+)
+# The EDR vendors' control CLIs (Debian, RHEL and SUSE families).
+_EDR_CLIS = frozenset(
+    {
+        "/opt/CrowdStrike/falconctl",
+        "/opt/McAfee/ens/tp/bin/mfetpcli",
+        "/opt/Symantec/symantec_antivirus/sav",
+        "/opt/sentinelone/bin/sentinelctl",
+        "/opt/sophos-spl/bin/sophosctl",
+    }
+)
+# firewalld, ClamAV, SELinux and power control on RHEL, SUSE and Arch.
+_NON_DEBIAN_LINUX = frozenset(
+    {
+        "/bin/firewall-cmd",
+        "/sbin/poweroff",
+        "/sbin/reboot",
+        "/usr/bin/freshclam",
+        "/usr/sbin/getenforce",
+        "/usr/sbin/getsebool",
+        "/usr/sbin/poweroff",
+        "/usr/sbin/reboot",
+        "/usr/sbin/semanage",
+        "/usr/sbin/setenforce",
+        "/usr/sbin/setsebool",
+    }
+)
+# Base-system paths FreeBSD, NetBSD and OpenBSD (doas) all grant.
+_BSD_BASE = frozenset(
+    {
+        "/bin/mkdir",
+        "/sbin/pfctl",
+        "/sbin/reboot",
+        "/sbin/shutdown",
+        "/usr/sbin/sshd",
+    }
+)
+# What FreeBSD and NetBSD grant beyond that, at the same paths.
+_FREEBSD_NETBSD = frozenset(
+    {
+        "/bin/dd",
+        "/bin/ln",
+        "/bin/test",
+        "/sbin/mount",
+        "/sbin/poweroff",
+        "/sbin/umount",
+        "/usr/local/sbin/nginx",
+        "/usr/local/sbin/restate",
+        "/usr/sbin/nginx",
+    }
+)
+
 # Shared by every packaged Linux build (deb, rpm, SUSE, Arch).  No ``rm`` on
 # any family, nor ``zfs destroy`` / ``btrfs subvolume delete`` rules (server
 # ROADMAP 28.24): removals go through the root helper (core.root_files).
@@ -125,16 +190,10 @@ _LINUX_PRIVILEGED_OPS = frozenset(
     {
         "/usr/bin/hostnamectl",
         "/usr/bin/hostname",
-        "/bin/hostname",
-        "/usr/bin/tee",
-        "/usr/sbin/userdel",
-        "/usr/sbin/groupadd",
-        "/usr/sbin/groupdel",
         "/usr/bin/kill",
-        "/bin/kill",
         "/usr/bin/chronyc",
         "/usr/sbin/chronyd",
-        "/usr/sbin/ntpdate",
+        _NTPDATE,
         "/usr/bin/sntp",
         "/usr/sbin/iptables",
         "/usr/sbin/ip6tables",
@@ -145,11 +204,6 @@ _LINUX_PRIVILEGED_OPS = frozenset(
 )
 _DEBIAN_ONLY = frozenset(
     {
-        "/opt/CrowdStrike/falconctl",
-        "/opt/McAfee/ens/tp/bin/mfetpcli",
-        "/opt/Symantec/symantec_antivirus/sav",
-        "/opt/sentinelone/bin/sentinelctl",
-        "/opt/sophos-spl/bin/sophosctl",
         "/snap/bin/canonical-livepatch",
         "/snap/bin/lxc",
         "/snap/bin/lxd",
@@ -166,91 +220,38 @@ _DEBIAN_ONLY = frozenset(
 )
 _RHEL_ONLY = frozenset(
     {
-        "/bin/firewall-cmd",
-        "/opt/CrowdStrike/falconctl",
-        "/opt/McAfee/ens/tp/bin/mfetpcli",
-        "/opt/Symantec/symantec_antivirus/sav",
-        "/opt/sentinelone/bin/sentinelctl",
-        "/opt/sophos-spl/bin/sophosctl",
-        "/sbin/poweroff",
-        "/sbin/reboot",
         "/snap/bin/lxc",
         "/snap/bin/lxd",
         "/usr/bin/dnf",
-        "/usr/bin/freshclam",
         "/usr/bin/reposync",
         "/usr/bin/rpm",
         "/usr/bin/yum",
         "/usr/bin/yum-config-manager",
-        "/usr/sbin/getenforce",
-        "/usr/sbin/getsebool",
-        "/usr/sbin/poweroff",
-        "/usr/sbin/reboot",
-        "/usr/sbin/semanage",
-        "/usr/sbin/setenforce",
-        "/usr/sbin/setsebool",
     }
 )
 _SUSE_ONLY = frozenset(
     {
-        "/bin/firewall-cmd",
-        "/opt/CrowdStrike/falconctl",
-        "/opt/McAfee/ens/tp/bin/mfetpcli",
-        "/opt/Symantec/symantec_antivirus/sav",
-        "/opt/sentinelone/bin/sentinelctl",
-        "/opt/sophos-spl/bin/sophosctl",
-        "/sbin/poweroff",
-        "/sbin/reboot",
         "/usr/bin/dnf",
-        "/usr/bin/freshclam",
         "/usr/bin/rpm",
         "/usr/bin/yum",
         "/usr/bin/yum-config-manager",
         "/usr/bin/zypper",
         "/usr/sbin/update-ca-certificates",
-        "/usr/sbin/getenforce",
-        "/usr/sbin/getsebool",
-        "/usr/sbin/poweroff",
-        "/usr/sbin/reboot",
-        "/usr/sbin/semanage",
-        "/usr/sbin/setenforce",
-        "/usr/sbin/setsebool",
     }
 )
 _ARCH_ONLY = frozenset(
     {
-        "/bin/firewall-cmd",
-        "/sbin/poweroff",
-        "/sbin/reboot",
-        "/usr/bin/freshclam",
         "/usr/bin/pacman",
-        "/usr/sbin/getenforce",
-        "/usr/sbin/getsebool",
-        "/usr/sbin/poweroff",
-        "/usr/sbin/reboot",
-        "/usr/sbin/semanage",
-        "/usr/sbin/setenforce",
-        "/usr/sbin/setsebool",
     }
 )
 _FREEBSD = frozenset(
     {
-        "/bin/dd",
-        "/bin/ln",
-        "/bin/mkdir",
         "/bin/pkill",
         "/bin/setfacl",
-        "/bin/test",
         "/sbin/ipfw",
         "/sbin/mdconfig",
-        "/sbin/mount",
-        "/sbin/pfctl",
-        "/sbin/poweroff",
-        "/sbin/reboot",
-        "/sbin/shutdown",
         "/sbin/swapoff",
         "/sbin/swapon",
-        "/sbin/umount",
         "/sbin/zfs",
         "/usr/bin/tee",
         "/usr/local/bin/chkrootkit",
@@ -262,39 +263,23 @@ _FREEBSD = frozenset(
         "/usr/local/bin/sha256sum",
         "/usr/local/bin/xorriso",
         "/usr/local/sbin/chkrootkit",
-        "/usr/local/sbin/nginx",
         "/usr/local/sbin/pkg",
-        "/usr/local/sbin/restate",
         "/usr/local/sbin/rkhunter",
         "/usr/local/sbin/sysmanage-agent-helper",
         "/usr/local/sbin/sysmanage-drill-firewall",
         "/usr/local/sbin/sysmanage-malware-scan",
         "/usr/sbin/certctl",
         "/usr/sbin/freebsd-update",
-        "/usr/sbin/nginx",
         "/usr/sbin/pkg",
         "/usr/sbin/service",
-        "/usr/sbin/sshd",
         "/usr/sbin/sysrc",
     }
 )
 _NETBSD = frozenset(
     {
-        "/bin/dd",
-        "/bin/ln",
-        "/bin/mkdir",
-        "/bin/test",
         "/etc/rc.d/*",
-        "/sbin/mount",
         "/sbin/mount_tmpfs",
-        "/sbin/pfctl",
-        "/sbin/poweroff",
-        "/sbin/reboot",
-        "/sbin/shutdown",
         "/sbin/swapctl",
-        "/sbin/umount",
-        "/usr/local/sbin/nginx",
-        "/usr/local/sbin/restate",
         "/usr/pkg/bin/chkrootkit",
         "/usr/pkg/bin/createrepo_c",
         "/usr/pkg/bin/eject",
@@ -310,14 +295,12 @@ _NETBSD = frozenset(
         "/usr/pkg/sbin/rkhunter",
         "/usr/pkg/sbin/sysmanage-agent-helper",
         "/usr/pkg/sbin/sysmanage-malware-scan",
-        "/usr/sbin/nginx",
         "/usr/sbin/npfctl",
         # Package manager health (C20): ``pkg_admin check`` (base or pkgsrc).
         "/usr/pkg/sbin/pkg_admin",
         "/usr/sbin/pkg_admin",
         "/usr/sbin/pkg_add",
         "/usr/sbin/pkg_delete",
-        "/usr/sbin/sshd",
     }
 )
 
@@ -327,7 +310,7 @@ _FREEBSD_PRIVILEGED_OPS = frozenset(
         "/bin/hostname",
         "/usr/sbin/pw",
         "/bin/kill",
-        "/usr/sbin/ntpdate",
+        _NTPDATE,
         "/usr/bin/sntp",
         "/usr/local/sbin/vm",
         # Hardware health (C15): NVMe health log pages and SMART reads.
@@ -346,13 +329,7 @@ _NETBSD_PRIVILEGED_OPS = frozenset(
         "/sbin/sysctl",
         # listening_ports facts (C21).
         "/usr/bin/sockstat",
-        "/bin/hostname",
-        "/usr/bin/tee",
-        "/usr/sbin/userdel",
-        "/usr/sbin/groupadd",
-        "/usr/sbin/groupdel",
-        "/bin/kill",
-        "/usr/sbin/ntpdate",
+        _NTPDATE,
         "/usr/sbin/sntp",
         # Storage inventory: a disk's partitions (``disklabel <disk>``, a
         # read; collection/bsd_disks.py).
@@ -374,23 +351,12 @@ _OPENBSD_DOAS = frozenset(
         "/usr/sbin/pkg_check",
         "/usr/sbin/syspatch",
         "/usr/sbin/sysupgrade",
-        "/bin/mkdir",
         "/usr/sbin/rcctl",
-        "/sbin/pfctl",
-        "/sbin/shutdown",
-        "/sbin/reboot",
         "/usr/local/sbin/sysmanage-drill-firewall",
         # The narrow root helper: configuration profiles, a named user's
         # OpenPGP keyring, quarantine (installer/common/agent-helper).
         "/usr/local/sbin/sysmanage-agent-helper",
         "/sbin/halt",
-        "/usr/sbin/sshd",
-        "/bin/hostname",
-        "/usr/bin/tee",
-        "/usr/sbin/userdel",
-        "/usr/sbin/groupadd",
-        "/usr/sbin/groupdel",
-        "/bin/kill",
         "/usr/sbin/rdate",
         "/usr/sbin/vmctl",
     }
@@ -414,30 +380,47 @@ _SUSE_FIPS = frozenset({"/usr/bin/fips-mode-setup", "/usr/sbin/grub2-mkconfig"})
 # RHEL / Rocky / Alma / Oracle release upgrade (operations/release_upgrade).
 _RHEL_LEAPP = frozenset({"/usr/bin/leapp"})
 
-_LINUX = _LINUX_COMMON | _LINUX_PRIVILEGED_OPS
+_LINUX = _LINUX_COMMON | _LINUX_PRIVILEGED_OPS | _ACCOUNT_OPS
+
+# The package families, as the keys below.
+_FAMILY_DEBIAN = "debian"
+_FAMILY_RHEL = "rhel"
+_FAMILY_SUSE = "suse"
+_FAMILY_ARCH = "arch"
+_FAMILY_FREEBSD = "freebsd"
+_FAMILY_NETBSD = "netbsd"
 
 # package family -> every absolute path its sudoers file grants.
 SUDOERS_GRANTS: Dict[str, FrozenSet[str]] = {
-    "debian": _LINUX | _DEBIAN_ONLY,
-    "rhel": _LINUX | _RHEL_ONLY | _RHEL_FIPS | _RHEL_LEAPP,
-    "suse": _LINUX | _SUSE_ONLY | _SUSE_FIPS,
-    "arch": _LINUX | _ARCH_ONLY,
-    "freebsd": _FREEBSD | _FREEBSD_PRIVILEGED_OPS,
-    "netbsd": _NETBSD | _NETBSD_PRIVILEGED_OPS,
+    _FAMILY_DEBIAN: _LINUX | _EDR_CLIS | _DEBIAN_ONLY,
+    _FAMILY_RHEL: _LINUX
+    | _NON_DEBIAN_LINUX
+    | _EDR_CLIS
+    | _RHEL_ONLY
+    | _RHEL_FIPS
+    | _RHEL_LEAPP,
+    _FAMILY_SUSE: _LINUX | _NON_DEBIAN_LINUX | _EDR_CLIS | _SUSE_ONLY | _SUSE_FIPS,
+    _FAMILY_ARCH: _LINUX | _NON_DEBIAN_LINUX | _ARCH_ONLY,
+    _FAMILY_FREEBSD: _FREEBSD | _BSD_BASE | _FREEBSD_NETBSD | _FREEBSD_PRIVILEGED_OPS,
+    _FAMILY_NETBSD: _NETBSD
+    | _BSD_BASE
+    | _FREEBSD_NETBSD
+    | _NETBSD_PRIVILEGED_OPS
+    | _ACCOUNT_OPS,
 }
 
 # OpenBSD's doas grants (a doas.conf fragment, not a sudoers file).
-DOAS_GRANTS: FrozenSet[str] = _OPENBSD_DOAS
+DOAS_GRANTS: FrozenSet[str] = _OPENBSD_DOAS | _BSD_BASE | _ACCOUNT_OPS
 DOAS_FILE = "installer/openbsd/files/sysmanage_agent.doas"
 
 # package family -> its sudoers file, relative to the repository root.
 SUDOERS_FILES: Dict[str, str] = {
-    "debian": "installer/ubuntu/sysmanage-agent.sudoers",
-    "rhel": "installer/centos/sysmanage-agent.sudoers",
-    "suse": "installer/opensuse/sysmanage-agent.sudoers",
-    "arch": "installer/arch/sysmanage-agent.sudoers",
-    "freebsd": "installer/freebsd/sysmanage-agent.sudoers",
-    "netbsd": "installer/netbsd/sysmanage_agent.sudoers",
+    _FAMILY_DEBIAN: "installer/ubuntu/sysmanage-agent.sudoers",
+    _FAMILY_RHEL: "installer/centos/sysmanage-agent.sudoers",
+    _FAMILY_SUSE: "installer/opensuse/sysmanage-agent.sudoers",
+    _FAMILY_ARCH: "installer/arch/sysmanage-agent.sudoers",
+    _FAMILY_FREEBSD: "installer/freebsd/sysmanage-agent.sudoers",
+    _FAMILY_NETBSD: "installer/netbsd/sysmanage_agent.sudoers",
 }
 
 # The name NetBSD's rc.d grants go by: ``/etc/rc.d/*`` is a directory of
@@ -467,9 +450,9 @@ SUDO_TOOLS: FrozenSet[str] = frozenset(
 # the agent as root, so the runner never consults this there and the union
 # is the safe answer.
 _FAMILIES_BY_SYSTEM = {
-    "Linux": ("debian", "rhel", "suse", "arch"),
-    "FreeBSD": ("freebsd",),
-    "NetBSD": ("netbsd",),
+    "Linux": (_FAMILY_DEBIAN, _FAMILY_RHEL, _FAMILY_SUSE, _FAMILY_ARCH),
+    "FreeBSD": (_FAMILY_FREEBSD,),
+    "NetBSD": (_FAMILY_NETBSD,),
 }
 
 

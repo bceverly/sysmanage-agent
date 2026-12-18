@@ -38,10 +38,15 @@ DMESG_BOOT = "/var/run/dmesg.boot"
 # Not disks the host stores data on: optical, memory, RAM, vnode, floppy.
 _NOT_STORAGE = re.compile(r"^(cd|mcd|md|rd|vnd|fd)\d")
 _DISK_NAME = re.compile(r"^[a-z]{1,8}\d{1,3}\Z")
+# "<disk>: ...<sector><separator><count> sectors", one line each.  Read
+# with string operations, not one regex: ``.*?(\d+)`` backtracks
+# super-linearly on a long line of digits.
 # OpenBSD: "sd0: 476940MB, 512 bytes/sector, 976773168 sectors"
-_OPENBSD_SIZE = re.compile(r"^(\w+): .*?(\d+) bytes/sector, (\d+) sectors", re.M)
+_OPENBSD_SIZE = " bytes/sector, "
 # NetBSD: "wd0: 238 GB, 496113 cyl, 16 head, 63 sec, 512 bytes/sect x 500118192 sectors"
-_NETBSD_SIZE = re.compile(r"^(\w+): .*?(\d+) bytes/sect x (\d+) sectors", re.M)
+_NETBSD_SIZE = " bytes/sect x "
+_SECTORS = " sectors"
+_WORD = re.compile(r"\w+")
 # NetBSD wedge: 'dk0 at wd0: "EFI system", 262144 blocks at 2048, type: msdos'
 _WEDGE = re.compile(
     r'^(dk\d+) at (\w+): "?(.*?)"?, (\d+) blocks at \d+, type: (\S+)', re.M
@@ -85,20 +90,63 @@ def parse_disknames(text: str) -> List[str]:
     return names
 
 
+def _digits_from(text: str, start: int) -> str:
+    """The run of digits (``\\d``) that starts at ``text[start]``."""
+    end = start
+    while end < len(text) and text[end].isdecimal():
+        end += 1
+    return text[start:end]
+
+
+def _digits_before(text: str, end: int) -> str:
+    """The run of digits (``\\d``) that ends just before ``text[end]``."""
+    start = end
+    while start and text[start - 1].isdecimal():
+        start -= 1
+    return text[start:end]
+
+
+def _size_on_line(rest: str, separator: str) -> Optional[Tuple[str, str]]:
+    """(sector, count) from the first ``<sector><separator><count> sectors``
+    in ``rest``, or None."""
+    at = rest.find(separator)
+    while at != -1:
+        sector = _digits_before(rest, at)
+        count_at = at + len(separator)
+        count = _digits_from(rest, count_at)
+        if sector and count and rest.startswith(_SECTORS, count_at + len(count)):
+            return sector, count
+        at = rest.find(separator, at + 1)
+    return None
+
+
+def _dmesg_sizes(text: str, separator: str) -> List[Tuple[str, str, str]]:
+    """(disk, sector, count) per ``<disk>: ...`` line that states a size."""
+    found = []
+    for line in (text or "").split("\n"):
+        name, colon, rest = line.partition(": ")
+        if not colon or not _WORD.fullmatch(name):
+            continue
+        size = _size_on_line(rest, separator)
+        if size is not None:
+            found.append((name, *size))
+    return found
+
+
 def parse_dmesg_sizes(text: str) -> Dict[str, int]:
     """``{disk: bytes}`` from OpenBSD or NetBSD boot messages (the last
     attach of each disk wins)."""
     sizes: Dict[str, int] = {}
-    for pattern in (_OPENBSD_SIZE, _NETBSD_SIZE):
-        for name, sector, count in pattern.findall(text or ""):
+    for separator in (_OPENBSD_SIZE, _NETBSD_SIZE):
+        for name, sector, count in _dmesg_sizes(text, separator):
             sizes[name] = int(sector) * int(count)
     return sizes
 
 
 def parse_dmesg_sector_sizes(text: str) -> Dict[str, int]:
     sectors: Dict[str, int] = {}
-    for pattern in (_OPENBSD_SIZE, _NETBSD_SIZE):
-        for name, sector, _count in pattern.findall(text or ""):
+    for separator in (_OPENBSD_SIZE, _NETBSD_SIZE):
+        for name, sector, _count in _dmesg_sizes(text, separator):
             sectors[name] = int(sector)
     return sectors
 

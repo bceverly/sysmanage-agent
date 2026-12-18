@@ -38,7 +38,6 @@ _OFFICIAL_PACMAN = frozenset(
      "core-testing", "extra-testing", "multilib-testing", "community-testing",
      "gnome-unstable", "kde-unstable"}
 )  # fmt: skip
-_SECTION = re.compile(r"^\s*#?\s*\[([^\]]+)\]\s*\Z")
 _NAME = re.compile(r"\A[A-Za-z0-9._+-]+\Z")
 # One URL (or local path), nothing that could become a second line.  \Z,
 # not $: a trailing newline is a second line (28.2).  No brace, quote or
@@ -127,16 +126,27 @@ def apk_add(content: str, url: str, tag: str = "") -> Optional[str]:
 # ------------------------------------------------------------------ Arch ---
 
 
+def _section_name(line: str) -> Optional[str]:
+    """The name in a ``[name]`` (or commented ``# [name]``) header line, as
+    written, or None.  String operations, not a regex: ``^\\s*#?\\s*\\[``
+    backtracks super-linearly on a long run of blanks."""
+    body = line.strip()
+    if body.startswith("#"):
+        body = body[1:].lstrip()
+    if len(body) < 3 or body[0] != "[" or body[-1] != "]":
+        return None
+    name = body[1:-1]
+    return None if "]" in name else name
+
+
 def _sections(content: str) -> List[Tuple[str, bool, List[str]]]:
     """(name, enabled, lines) per section; the lines before the first
     header are one nameless section."""
     sections: List[Tuple[str, bool, List[str]]] = [("", True, [])]
     for line in content.splitlines():
-        header = _SECTION.match(line)
-        if header:
-            sections.append(
-                (header.group(1).strip(), not line.lstrip().startswith("#"), [line])
-            )
+        header = _section_name(line)
+        if header is not None:
+            sections.append((header.strip(), not line.lstrip().startswith("#"), [line]))
         else:
             sections[-1][2].append(line)
     return sections

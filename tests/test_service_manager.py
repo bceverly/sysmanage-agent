@@ -294,3 +294,21 @@ async def test_processor_status_error_is_returned():
     ), patch("src.sysmanage_agent.core.agent_utils.run_command_async", new=runner):
         result = await processor._detect_single_service_status("Nope")
     assert result["success"] is False
+
+
+@pytest.mark.parametrize(
+    "text, state",
+    [
+        ("gui/501/x = {\n\tstate = running\n\tpid = 7\n}\n", "running"),
+        ("\tstate   =   not running  \n\tstate = running\n", "not running"),
+        ("\tstatex = running\n", None),
+        ("\tlast exit = 0\n", None),
+        ("", None),
+    ],
+)
+def test_launchd_state(text, state):
+    assert service_manager.launchd_state(text) == state
+
+
+def test_launchd_state_stays_linear_on_a_long_line():
+    assert service_manager.launchd_state("state =" + " " * 100_000 + "x") == "x"

@@ -208,3 +208,19 @@ async def test_the_reporter_sends_macos_and_netbsd_guests(system):
     listed.assert_called_once_with(system.lower())
     payload = agent.create_message.call_args.args[1]
     assert payload["child_hosts"] == rows and payload["count"] == 1
+
+
+@pytest.mark.parametrize(
+    "state, status",
+    [
+        ("Running (since 5m)", "running"),
+        ("  exited 0", "stopped"),
+        ("paused", "paused"),
+        ("", "unknown"),
+        ("   ", "unknown"),
+        (None, "unknown"),
+    ],
+)
+def test_child_status_words(state, status):
+    # pylint: disable-next=protected-access
+    assert chd._status(state) == status

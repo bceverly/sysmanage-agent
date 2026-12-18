@@ -140,6 +140,11 @@ install -d %{buildroot}/var/log/sysmanage-agent
 
 # Copy application files
 cp -r src %{buildroot}/opt/sysmanage-agent/
+# pqnative's C sources and build.py make the BSD packages' module only; a
+# Linux package never compiles them, and pq_native.py falls back when no
+# _pqnative module is present (rpmlint: devel-file-in-non-devel-package).
+rm -rf %{buildroot}/opt/sysmanage-agent/src/security/pqnative/vendor
+rm -f %{buildroot}/opt/sysmanage-agent/src/security/pqnative/*.c %{buildroot}/opt/sysmanage-agent/src/security/pqnative/build.py
 install -m 644 main.py %{buildroot}/opt/sysmanage-agent/
 install -m 644 alembic.ini %{buildroot}/opt/sysmanage-agent/
 install -m 644 requirements-prod.txt %{buildroot}/opt/sysmanage-agent/
@@ -179,8 +184,26 @@ done
 # Remove development files (headers, source files) to reduce package size and avoid rpmlint errors
 find %{buildroot}/opt/sysmanage-agent/.venv -type f \( -name "*.h" -o -name "*.c" -o -name "*.cpp" -o -name "*.hpp" \) -delete
 
+# Python 3.13's venv writes a .gitignore into the venv (rpmlint:
+# version-control-internal-file).
+rm -f %{buildroot}/opt/sysmanage-agent/.venv/.gitignore
+# The setuptools a Python 3.11 venv carries has empty test files
+# (rpmlint: zero-length); no test directory is needed at run time.
+find %{buildroot}/opt/sysmanage-agent/.venv/lib -path '*/tests/*' -type f -size 0 -delete
+
+# Python modules are imported, never run by path: none should be executable
+# (rpmlint: script-without-shebang) or carry a shebang (rpmlint:
+# non-executable-script).  The agent's own modules and pip's vendored ones
+# have "#!/usr/bin/env python3" lines; the shebang becomes a bare "#" so line
+# numbers in tracebacks stay the same.  .venv/bin is left alone.  This runs
+# before deduplication, because sed -i would split hard links.
+find %{buildroot}/opt/sysmanage-agent/src %{buildroot}/opt/sysmanage-agent/.venv/lib \
+    -type f -name '*.py' -perm /111 -exec chmod a-x {} +
+find %{buildroot}/opt/sysmanage-agent/src %{buildroot}/opt/sysmanage-agent/.venv/lib \
+    -type f -name '*.py' -exec sh -c 'for f; do case "$(head -n 1 "$f")" in "#!"*) sed -i "1s|^#!.*\$|#|" "$f";; esac; done' sh {} +
+
 # Deduplicate files to save space
-# Use %fdupes macro on OBS (openSUSE), use fdupes command elsewhere
+# Use the fdupes macro on OBS (openSUSE), use fdupes command elsewhere
 %if 0%{?suse_version}
 %fdupes %{buildroot}/opt/sysmanage-agent/.venv
 %else
@@ -363,7 +386,7 @@ fi
 %dir /var/lib/sysmanage-agent
 %dir /var/log/sysmanage-agent
 /usr/lib/systemd/system/sysmanage-agent.service
-# Note: Do NOT declare %dir /etc/sudoers.d - it's owned by the sudo package
+# Note: Do NOT declare %%dir /etc/sudoers.d - it's owned by the sudo package
 %config(noreplace) /etc/sudoers.d/sysmanage-agent
 %attr(0755,root,root) /usr/sbin/sysmanage-malware-scan
 %attr(0755,root,root) /usr/sbin/sysmanage-drill-firewall

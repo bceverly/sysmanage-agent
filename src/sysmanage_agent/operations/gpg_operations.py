@@ -45,6 +45,8 @@ from src.sysmanage_agent.operations import gpg_checks
 # gpg import/list/delete rarely take long, but a wedged gpg-agent could hang
 # forever.  Bound every gpg invocation.
 _GPG_TIMEOUT_SECONDS = 120
+# How the log names the keyring when no target user was given.
+_HOST_ACCOUNT = "<host>"
 
 
 class GpgOperations:
@@ -260,7 +262,7 @@ class GpgOperations:
             "Importing GPG key %s (fingerprint %s) for target=%s",
             key_id,
             fingerprint,
-            target_username or "<host>",
+            target_username or _HOST_ACCOUNT,
         )
 
         # Import the armored material via a transient 0600 temp file (never
@@ -420,7 +422,7 @@ class GpgOperations:
             "Removing GPG key %s (fingerprint %s) for target=%s, has_private=%s",
             key_id,
             fingerprint,
-            target_username or "<host>",
+            target_username or _HOST_ACCOUNT,
             has_private,
         )
 
@@ -475,7 +477,7 @@ class GpgOperations:
         self.logger.info(
             "GPG %s for target=%s through the root helper",
             op,
-            base_result.get("target_username") or "<host>",
+            base_result.get("target_username") or _HOST_ACCOUNT,
         )
         answer = await root_helper.request(
             {"op": op, "user": base_result.get("target_username") or None, **fields}

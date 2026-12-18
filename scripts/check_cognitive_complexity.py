@@ -71,7 +71,8 @@ def _signature_line(line: str) -> tuple[str, bool]:
 def _decythonize_line(line: str, in_signature: bool) -> tuple[str, bool]:
     """One line in Python form, and whether a signature continues past it."""
     if _INCLUDE.match(line) or _CIMPORT.match(line):
-        return f"{re.match(r'^(\s*)', line).group(1)}pass", in_signature
+        indent = line[: len(line) - len(line.lstrip())]
+        return f"{indent}pass", in_signature
     if _CDEF_CLASS.match(line):
         return _CDEF_CLASS.sub(r"\1class ", line), in_signature
     func = _CDEF_FUNC.match(line)

@@ -48,6 +48,11 @@ ALPINE_MIRROR = "https://dl-cdn.alpinelinux.org/alpine"
 ALPINE_REPOSITORIES = "/etc/apk/repositories"
 FREEBSD_INDEX = "https://download.freebsd.org/releases/{arch}/"
 NETBSD_INDEX = "https://cdn.netbsd.org/pub/NetBSD/"
+_ALPINE_BRANCH = re.compile(r"v(\d+\.\d+)")
+# Only at the start of a run of digits: a match inside one would rescan the
+# run from every digit (super-linear on a long run).  Same matches as
+# without the look-behind, since findall takes the leftmost start.
+_FREEBSD_RELEASE = re.compile(r"(?<!\d)(\d+\.\d+)-RELEASE/")
 
 # The release-upgrade method names (operations/release_upgrade.METHODS).
 FEDORA = "dnf-system-upgrade"
@@ -103,13 +108,25 @@ def fedora_versions(text: str) -> List[str]:
 
 
 def alpine_versions(text: str) -> List[str]:
-    """The ``branch: v3.21`` of latest-releases.yaml, as ``3.21``."""
-    return re.findall(r"^\s*-?\s*branch:\s*v(\d+\.\d+)\s*$", text, re.M)
+    """The ``branch: v3.21`` of latest-releases.yaml, as ``3.21``.  Line by
+    line, not one multi-line regex: ``^\\s*-?\\s*`` backtracks
+    super-linearly on a long run of blanks."""
+    found = []
+    for line in text.split("\n"):
+        body = line.strip()
+        if body.startswith("-"):
+            body = body[1:].lstrip()
+        key, colon, value = body.partition(":")
+        if colon and key == "branch":
+            match = _ALPINE_BRANCH.fullmatch(value.lstrip())
+            if match:
+                found.append(match.group(1))
+    return found
 
 
 def freebsd_versions(text: str) -> List[str]:
     """``14.3-RELEASE/`` directory names, as ``14.3``."""
-    return list(dict.fromkeys(re.findall(r"(\d+\.\d+)-RELEASE/", text)))
+    return list(dict.fromkeys(_FREEBSD_RELEASE.findall(text)))
 
 
 def netbsd_versions(text: str) -> List[str]:

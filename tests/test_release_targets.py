@@ -198,3 +198,23 @@ def test_a_freebsd_row_without_a_version_fails_plainly(tmp_path):
         )
     run.assert_not_called()
     assert "target version" in results["failed_packages"][0]["error"]
+
+
+def test_alpine_branches_are_read_line_by_line():
+    text = (
+        "- branch: v3.21\n"
+        "  branch: v3.20  \r\n"
+        "-branch:v3.19\n"
+        "  - branch : v3.1\n"  # a space before the colon: not the key
+        "branch: v3.2x\n"
+        "--branch: v1.1\n"
+        "\tbranch:\tv9.9\t\n"
+    )
+    assert rt.alpine_versions(text) == ["3.21", "3.20", "3.19", "9.9"]
+    assert not rt.alpine_versions(" " * 100_000 + "x")
+
+
+def test_freebsd_releases_keep_the_leftmost_match():
+    text = "14.3-RELEASE/ 12.34.5-RELEASE/ x99.1-RELEASE/ 14.3-RELEASE/"
+    assert rt.freebsd_versions(text) == ["14.3", "34.5", "99.1"]
+    assert not rt.freebsd_versions("1" * 100_000)

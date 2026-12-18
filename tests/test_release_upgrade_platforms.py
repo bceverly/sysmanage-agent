@@ -194,7 +194,7 @@ def test_resume_async_never_raises():
         def __init__(self):
             self.errors = []
 
-        def error(self, *args):
+        def exception(self, *args):
             self.errors.append(args)
 
     log = _Log()
@@ -203,3 +203,11 @@ def test_resume_async_never_raises():
 
         asyncio.run(resume.resume_async(log))
     assert log.errors
+
+
+def test_marker_values_cannot_forge_a_log_line():
+    forged = "14.3\nINFO forged record\r"
+    # pylint: disable-next=protected-access
+    assert resume._for_log(forged) == "14.3\\nINFO forged record\\r"
+    # pylint: disable-next=protected-access
+    assert resume._for_log(None) == "None"
