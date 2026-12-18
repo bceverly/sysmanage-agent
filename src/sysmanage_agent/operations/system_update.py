@@ -26,6 +26,7 @@ import logging
 from typing import Any, Callable, Dict, List
 
 from src.i18n import _
+from src.sysmanage_agent.operations import update_scan_check
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,8 @@ async def update_system(
     caller's patch target stays where it was); it shells out to the package
     managers, so it runs in a thread."""
     info = await asyncio.to_thread(scan)
+    # apply_updates checks each name against this scan (update_scan_check).
+    update_scan_check.remember(info)
     if info.get("error"):
         return {"success": False, "error": str(info["error"])}
     packages = selected(info.get("available_updates") or [])

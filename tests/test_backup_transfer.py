@@ -20,6 +20,7 @@ import json
 
 import pytest
 
+from src.sysmanage_agent.backup import agent_trust
 from src.sysmanage_agent.backup import clone
 from src.sysmanage_agent.backup import drill_probe
 from src.sysmanage_agent.backup import job_builder
@@ -114,6 +115,8 @@ def _job(features=None, system="Linux", **over):
 
 
 KEEPS = {"job_keys": ["as", "keep_network"]}
+# Every transfer leaves out the agent's state and its trust configuration.
+STATE_AND_TRUST = ["/var/lib/sysmanage-agent", *agent_trust.UNIX_PATHS]
 
 
 def test_keep_network_defaults_on_and_is_checked():
@@ -128,21 +131,21 @@ def test_a_restate_with_keep_network_keeps_this_hosts_network_itself():
     job = _job(KEEPS)
     assert job["keep_network"] is True
     # cloud-init's settings are not in restate's list: left out by name.
-    assert job["exclude"] == ["/var/lib/sysmanage-agent", "/etc/cloud/cloud.cfg.d"]
+    assert job["exclude"] == [*STATE_AND_TRUST, "/etc/cloud/cloud.cfg.d"]
     assert "keep_network = true" in contract.render_job(job)
 
 
 def test_an_older_restate_or_a_bsd_leaves_the_network_out_by_name():
     for job in (_job({"job_keys": ["as"]}), _job(KEEPS, system="FreeBSD")):
         assert "keep_network" not in job
-        assert job["exclude"] == ["/var/lib/sysmanage-agent", *transfer.NETWORK_CONFIG]
+        assert job["exclude"] == [*STATE_AND_TRUST, *transfer.NETWORK_CONFIG]
 
 
 def test_unchecked_the_snapshots_network_settings_come_back():
     for features in (KEEPS, {"job_keys": ["as"]}):
         job = _job(features, keep_network=False)
         assert "keep_network" not in job
-        assert job["exclude"] == ["/var/lib/sysmanage-agent"]
+        assert job["exclude"] == STATE_AND_TRUST
 
 
 def test_keep_network_is_this_systems_only():
@@ -384,3 +387,22 @@ async def test_a_drill_probe_needs_no_policy_and_no_restate(ops, monkeypatch):
     assert report["action"] == "drill_probe"
     assert json.dumps(report["result"]["probes"][0]["port"]) == "1"
     assert job_builder.RESTORE_ACTION == "restore"
+
+
+def test_a_transfer_never_puts_back_the_agents_trust_configuration():
+    """28.2: a whole-snapshot restore leaves the agent's settings, pins,
+    sudo rules and the helper's rules and programs as they are."""
+    job = _job(KEEPS, keep_network=False)
+    for path in (
+        "/etc/sysmanage-agent.yaml",
+        "/etc/sysmanage-agent",
+        "/etc/sudoers.d/sysmanage-agent",
+        "/usr/local/etc/sudoers.d/sysmanage-agent",
+        "/etc/sysmanage-agent-helper.json",
+        "/usr/local/etc/sysmanage-agent-helper.json",
+        "/usr/pkg/etc/sysmanage-agent-helper.json",
+        "/var/lib/sysmanage-agent-helper",
+        "/usr/sbin/sysmanage-agent-helper",
+        "/usr/local/sbin/sysmanage-agent-helper-plan",
+    ):
+        assert path in job["exclude"], path

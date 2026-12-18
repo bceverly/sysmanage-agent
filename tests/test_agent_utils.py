@@ -207,6 +207,7 @@ class TestMessageProcessor:
     def setup_method(self):
         """Set up test fixtures."""
         self.mock_agent = Mock()
+        self.mock_agent.config.is_script_execution_enabled.return_value = True
         self.mock_agent.create_message.return_value = {"type": "command_result"}
         self.mock_agent.send_message = AsyncMock()
         self.mock_agent.execute_shell_command = AsyncMock(

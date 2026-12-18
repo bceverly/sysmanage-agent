@@ -156,7 +156,7 @@ def _linux(
 
 
 def _openbsd_next(release: str) -> List[str]:
-    match = re.match(r"^(\d+)\.(\d)$", release)
+    match = re.match(r"^(\d+)\.(\d)\Z", release)
     if not match:
         return []
     major, minor = int(match.group(1)), int(match.group(2))

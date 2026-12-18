@@ -444,7 +444,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
             )
 
             result = subprocess.run(  # nosec B603, B607
-                elevate(["apt", "install", "-y", package_name]),
+                elevate(["apt", "install", "-y", "--", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -483,7 +483,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using yum package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                elevate(["yum", "install", "-y", package_name]),
+                elevate(["yum", "install", "-y", "--", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -502,7 +502,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using dnf package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                elevate(["dnf", "install", "-y", package_name]),
+                elevate(["dnf", "install", "-y", "--", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -521,7 +521,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using pacman package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                elevate(["pacman", "-S", "--noconfirm", package_name]),
+                elevate(["pacman", "-S", "--noconfirm", "--", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -540,7 +540,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         """Install package using zypper package manager."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                elevate(["zypper", "install", "-y", package_name]),
+                elevate(["zypper", "install", "-y", "--", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,
@@ -561,7 +561,7 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         Alpine had no installer at all, so "auto" ran apt-get (GAP-A3)."""
         try:
             result = subprocess.run(  # nosec B603, B607
-                elevate(["apk", "add", package_name]),
+                elevate(["apk", "add", "--", package_name]),
                 capture_output=True,
                 text=True,
                 timeout=300,

@@ -13,6 +13,51 @@ import os
 import sys
 from pathlib import Path
 
+# Build artifacts that exist locally (after ``make i18n-compile`` /
+# pytest / pip install) but are NOT in the GitHub release tarball
+# the OpenBSD port downloads.  Listing them in PLIST makes
+# ``pkg_create`` fail at fake-install verification time because
+# the fake-amd64 directory doesn't have them.
+# .so: a developer's local build of the post-quantum C fallback; the
+# port builds its own under a fixed name, listed below.
+SKIP_FILE_EXTS = {".mo", ".pot", ".pyc", ".pyo", ".so"}
+
+# Build-artifact directories never shipped in the package.
+EXCLUDED_DIRS = ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
+
+
+def _prune_dirs(dirs):
+    """Drop excluded and hidden directories in place, then sort them."""
+    dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS and not d.startswith(".")]
+    # Sort directories for consistent output
+    dirs.sort()
+
+
+def _walk_tree_entries(tree_dir, prefix, skip_exts=frozenset()):
+    """PLIST entries (dirs with a trailing slash, then files) under tree_dir."""
+    entries = []
+    for root, dirs, files in os.walk(tree_dir):
+        _prune_dirs(dirs)
+
+        # Get relative path from the tree root
+        rel_root = Path(root).relative_to(tree_dir)
+        is_top = str(rel_root) == "."
+
+        # Add directory entries (for non-root dirs)
+        if not is_top:
+            dir_path = f"{prefix}/{rel_root.as_posix()}/"
+            if dir_path not in entries:
+                entries.append(dir_path)
+
+        # Add file entries -- skip generated artifacts.
+        base = prefix if is_top else f"{prefix}/{rel_root.as_posix()}"
+        entries.extend(
+            f"{base}/{file}"
+            for file in sorted(files)
+            if Path(file).suffix not in skip_exts
+        )
+    return entries
+
 
 def generate_plist():
     """Generate PLIST file for OpenBSD port"""
@@ -61,188 +106,23 @@ def generate_plist():
     plist_lines.append("libexec/sysmanage-agent/src/")
 
     # Collect all files in src/ directory
-    src_files = []
     src_dir = repo_root / "src"
 
-    # Build artifacts that exist locally (after ``make i18n-compile`` /
-    # pytest / pip install) but are NOT in the GitHub release tarball
-    # the OpenBSD port downloads.  Listing them in PLIST makes
-    # ``pkg_create`` fail at fake-install verification time because
-    # the fake-amd64 directory doesn't have them.
-    # .so: a developer's local build of the post-quantum C fallback; the
-    # port builds its own under a fixed name, listed below.
-    SKIP_FILE_EXTS = {".mo", ".pot", ".pyc", ".pyo", ".so"}
-
     if src_dir.exists():
-        for root, dirs, files in os.walk(src_dir):
-            # Exclude __pycache__ and other build artifacts
-            dirs[:] = [
-                d
-                for d in dirs
-                if d
-                not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
-                and not d.startswith(".")
-            ]
-
-            # Sort directories for consistent output
-            dirs.sort()
-
-            # Get relative path from src/
-            rel_root = Path(root).relative_to(src_dir)
-
-            # Add directory entries (for non-root dirs)
-            if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/src/{rel_root.as_posix()}/"
-                if dir_path not in src_files:
-                    src_files.append(dir_path)
-
-            # Add file entries -- skip generated artifacts.
-            for file in sorted(files):
-                if Path(file).suffix in SKIP_FILE_EXTS:
-                    continue
-                if str(rel_root) == ".":
-                    file_path = f"libexec/sysmanage-agent/src/{file}"
-                else:
-                    file_path = (
-                        f"libexec/sysmanage-agent/src/{rel_root.as_posix()}/{file}"
-                    )
-                src_files.append(file_path)
-
-    plist_lines.extend(src_files)
+        plist_lines.extend(
+            _walk_tree_entries(src_dir, "libexec/sysmanage-agent/src", SKIP_FILE_EXTS)
+        )
     # ML-KEM / ML-DSA for LibreSSL's Python (built by the port's do-build).
     plist_lines.append("libexec/sysmanage-agent/src/security/pqnative/_pqnative.so")
 
-    # Add alembic directory if it exists
-    alembic_dir = repo_root / "alembic"
-    if alembic_dir.exists():
-        plist_lines.append("libexec/sysmanage-agent/alembic/")
-
-        alembic_files = []
-        for root, dirs, files in os.walk(alembic_dir):
-            dirs[:] = [
-                d
-                for d in dirs
-                if d
-                not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
-                and not d.startswith(".")
-            ]
-            dirs.sort()
-            rel_root = Path(root).relative_to(alembic_dir)
-
-            if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/alembic/{rel_root.as_posix()}/"
-                if dir_path not in alembic_files:
-                    alembic_files.append(dir_path)
-
-            for file in sorted(files):
-                if str(rel_root) == ".":
-                    file_path = f"libexec/sysmanage-agent/alembic/{file}"
-                else:
-                    file_path = (
-                        f"libexec/sysmanage-agent/alembic/{rel_root.as_posix()}/{file}"
-                    )
-                alembic_files.append(file_path)
-
-        plist_lines.extend(alembic_files)
-
-    # Add database directory if it exists
-    database_dir = repo_root / "database"
-    if database_dir.exists():
-        plist_lines.append("libexec/sysmanage-agent/database/")
-
-        database_files = []
-        for root, dirs, files in os.walk(database_dir):
-            dirs[:] = [
-                d
-                for d in dirs
-                if d
-                not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
-                and not d.startswith(".")
-            ]
-            dirs.sort()
-            rel_root = Path(root).relative_to(database_dir)
-
-            if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/database/{rel_root.as_posix()}/"
-                if dir_path not in database_files:
-                    database_files.append(dir_path)
-
-            for file in sorted(files):
-                if str(rel_root) == ".":
-                    file_path = f"libexec/sysmanage-agent/database/{file}"
-                else:
-                    file_path = (
-                        f"libexec/sysmanage-agent/database/{rel_root.as_posix()}/{file}"
-                    )
-                database_files.append(file_path)
-
-        plist_lines.extend(database_files)
-
-    # Add i18n directory if it exists
-    i18n_dir = repo_root / "i18n"
-    if i18n_dir.exists():
-        plist_lines.append("libexec/sysmanage-agent/i18n/")
-
-        i18n_files = []
-        for root, dirs, files in os.walk(i18n_dir):
-            dirs[:] = [
-                d
-                for d in dirs
-                if d
-                not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
-                and not d.startswith(".")
-            ]
-            dirs.sort()
-            rel_root = Path(root).relative_to(i18n_dir)
-
-            if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/i18n/{rel_root.as_posix()}/"
-                if dir_path not in i18n_files:
-                    i18n_files.append(dir_path)
-
-            for file in sorted(files):
-                if str(rel_root) == ".":
-                    file_path = f"libexec/sysmanage-agent/i18n/{file}"
-                else:
-                    file_path = (
-                        f"libexec/sysmanage-agent/i18n/{rel_root.as_posix()}/{file}"
-                    )
-                i18n_files.append(file_path)
-
-        plist_lines.extend(i18n_files)
-
-    # Add security directory if it exists
-    security_dir = repo_root / "security"
-    if security_dir.exists():
-        plist_lines.append("libexec/sysmanage-agent/security/")
-
-        security_files = []
-        for root, dirs, files in os.walk(security_dir):
-            dirs[:] = [
-                d
-                for d in dirs
-                if d
-                not in ["__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"]
-                and not d.startswith(".")
-            ]
-            dirs.sort()
-            rel_root = Path(root).relative_to(security_dir)
-
-            if str(rel_root) != ".":
-                dir_path = f"libexec/sysmanage-agent/security/{rel_root.as_posix()}/"
-                if dir_path not in security_files:
-                    security_files.append(dir_path)
-
-            for file in sorted(files):
-                if str(rel_root) == ".":
-                    file_path = f"libexec/sysmanage-agent/security/{file}"
-                else:
-                    file_path = (
-                        f"libexec/sysmanage-agent/security/{rel_root.as_posix()}/{file}"
-                    )
-                security_files.append(file_path)
-
-        plist_lines.extend(security_files)
+    # Add the alembic, database, i18n and security directories if they exist
+    for name in ("alembic", "database", "i18n", "security"):
+        tree_dir = repo_root / name
+        if tree_dir.exists():
+            plist_lines.append(f"libexec/sysmanage-agent/{name}/")
+            plist_lines.extend(
+                _walk_tree_entries(tree_dir, f"libexec/sysmanage-agent/{name}")
+            )
 
     # Add share/examples.  ORDER MATTERS: ``@sample`` copies the file listed
     # just BEFORE it (pkg_create(1)), so it follows the example.  It used to

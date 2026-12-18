@@ -118,7 +118,9 @@ def test_too_large(env):
     helper, rules, state, target = env
     rules["quarantine"]["max_bytes"] = 4
     with pytest.raises(helper.Refused) as caught:
-        helper.op_quarantine(rules, state, {"finding_id": ID, "path": str(target)})
+        helper.op_quarantine(
+            rules, state, {"finding_id": ID, "path": str(target), "sha256": SHA}
+        )
     assert caught.value.code == "too_large"
 
 
@@ -149,11 +151,14 @@ def test_the_store_itself_cannot_be_quarantined(env):
     _quarantine(env)
     stored = os.path.join(rules["quarantine"]["store"], f"{ID}.json")
     with pytest.raises(helper.Refused) as caught:
-        helper.op_quarantine(rules, state, {"finding_id": "ffff0000", "path": stored})
+        helper.op_quarantine(
+            rules, state, {"finding_id": "ffff0000", "path": stored, "sha256": SHA}
+        )
     assert caught.value.code == "denied_path"
 
 
-@pytest.mark.parametrize("finding", ["", "../x", "x" * 5, 12])
+# 28.2: "$" also matched before a final newline.
+@pytest.mark.parametrize("finding", ["", "../x", "x" * 5, 12, "a" * 8 + "\n"])
 def test_finding_ids_are_checked(env, finding):
     with pytest.raises(env[0].Refused) as caught:
         _quarantine(env, finding_id=finding)
@@ -163,7 +168,9 @@ def test_finding_ids_are_checked(env, finding):
 def test_quarantine_off_in_the_rules(env):
     helper, _rules, state, target = env
     with pytest.raises(helper.Refused) as caught:
-        helper.op_quarantine({}, state, {"finding_id": ID, "path": str(target)})
+        helper.op_quarantine(
+            {}, state, {"finding_id": ID, "path": str(target), "sha256": SHA}
+        )
     assert caught.value.code == "op_disabled"
 
 
@@ -238,3 +245,56 @@ def test_a_root_owned_symlink_in_a_root_owned_directory_is_followed(helper):
     assert name == "sh" and path == os.path.join(
         "/", os.readlink("/bin").lstrip("/"), "sh"
     )
+
+
+@pytest.mark.parametrize("sha", [None, "", "abc", "Z" * 64, "a" * 64 + "\n"])
+def test_the_scan_hash_is_required(env, sha):
+    """28.2: without the scan's hash the helper cannot know the file at the
+    path is the one the operator decided about."""
+    request = {"sha256": sha} if sha is not None else {}
+    helper, rules, state, target = env
+    with pytest.raises(helper.Refused) as caught:
+        helper.op_quarantine(
+            rules, state, {"finding_id": ID, "path": str(target), **request}
+        )
+    assert caught.value.code == "missing_sha256" and target.exists()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/etc/passwd",
+        "/usr/bin/env",
+        "/bin/sh",
+        "/sbin/init",
+        "/lib/x",
+        "/lib64/ld.so",
+        "/boot/vmlinuz",
+        "/System/Library/x",
+        "/opt/sysmanage-agent/main.py",
+        "/var/lib/sysmanage-agent/agent.db",
+        "/var/db/sysmanage-agent/agent.db",
+    ],
+)
+def test_system_and_agent_paths_are_denied_whatever_the_rules_say(env, path):
+    """28.2: the built-in list is a floor; the rules' deny_prefixes add to it."""
+    helper, rules, state, _target = env
+    rules["quarantine"]["deny_prefixes"] = ["/srv/protected"]
+    with pytest.raises(helper.Refused) as caught:
+        helper.op_quarantine(
+            rules, state, {"finding_id": ID, "path": path, "sha256": SHA}
+        )
+    assert caught.value.code == "denied_path"
+
+
+def test_the_deny_list_edges(env, tmp_path):
+    helper, rules, state, _target = env
+    rules["quarantine"]["deny_prefixes"] = ["/srv/protected"]
+    store = helper.Store(rules, state)
+    try:
+        assert store.denied("/srv/protected/x")
+        assert not store.denied("/usr/home/alice/x")  # FreeBSD's homes
+        assert not store.denied("/usrx/y") and not store.denied("/home/alice/x")
+        assert store.denied("/libexec/x") and store.denied(state)
+    finally:
+        os.close(store.fd)

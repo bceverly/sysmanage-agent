@@ -145,3 +145,41 @@ def test_every_contract_table_materializes(store):
     for table in FACT_TABLES:
         store.materialize(table, [])
     assert set(store.tables) == set(FACT_TABLES)
+
+
+# -- bounds on pack SQL (ROADMAP 28.2) ----------------------------------------
+
+
+def _fifty_users(store):
+    store.materialize("users", [{"uid": i, "username": f"u{i}"} for i in range(50)])
+
+
+def test_bounded_query_keeps_max_rows_and_counts_the_rest(store):
+    _fifty_users(store)
+    rows, count = store.query_bounded("SELECT uid FROM users", 10, 30)
+    assert len(rows) == 10
+    assert count == 50
+
+
+def test_a_runaway_query_is_interrupted(store):
+    _fifty_users(store)
+    with pytest.raises(sqlite3.OperationalError):
+        store.query_bounded(
+            "SELECT count(*) FROM users a, users b, users c, users d, users e, "
+            "users f",
+            10,
+            0.2,
+        )
+    # The store still answers afterwards: the deadline was lifted.
+    assert store.query_bounded("SELECT 1 AS one", 10, 30) == ([{"one": 1}], 1)
+
+
+@pytest.mark.skipif(
+    not hasattr(sqlite3.Connection, "setlimit"), reason="Python 3.11+ only"
+)
+@pytest.mark.parametrize(
+    "sql", ["SELECT zeroblob(1000000000)", "SELECT randomblob(2000000)"]
+)
+def test_a_huge_value_is_refused_not_allocated(store, sql):
+    with pytest.raises(sqlite3.DatabaseError):
+        store.query_bounded(sql, 10, 30)

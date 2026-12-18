@@ -180,7 +180,7 @@ async def test_processor_windows_restart_failure_is_reported():
 @pytest.mark.parametrize(
     "tools,expected",
     [
-        (("systemctl",), ["/usr/bin/systemctl", "is-active", "nginx"]),
+        (("systemctl",), ["/usr/bin/systemctl", "is-active", "--", "nginx"]),
         (("rc-service", "rc-update"), ["/usr/bin/rc-service", "nginx", "status"]),
         (("launchctl",), ["/usr/bin/launchctl", "print", "system/nginx"]),
         (("sc.exe",), ["/usr/bin/sc.exe", "query", "nginx"]),

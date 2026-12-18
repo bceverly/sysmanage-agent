@@ -38,15 +38,22 @@ _OFFICIAL_PACMAN = frozenset(
      "core-testing", "extra-testing", "multilib-testing", "community-testing",
      "gnome-unstable", "kde-unstable"}
 )  # fmt: skip
-_SECTION = re.compile(r"^\s*#?\s*\[([^\]]+)\]\s*$")
-_NAME = re.compile(r"^[A-Za-z0-9._+-]+$")
-# One URL (or local path), nothing that could become a second line.
-_URL_OK = re.compile(r"^(https?://|/)[^\s#\[\]]+$")
-_TAG_OK = re.compile(r"^@[A-Za-z0-9._-]+$")
+_SECTION = re.compile(r"^\s*#?\s*\[([^\]]+)\]\s*\Z")
+_NAME = re.compile(r"\A[A-Za-z0-9._+-]+\Z")
+# One URL (or local path), nothing that could become a second line.  \Z,
+# not $: a trailing newline is a second line (28.2).  No brace, quote or
+# backslash: the root helper accounts for no line that holds one.
+_URL_OK = re.compile(r"\A(https?://|/)[^\s#\[\]{}\"\\]+\Z")
+_TAG_OK = re.compile(r"\A@[A-Za-z0-9._-]+\Z")
+# What pacman may ``Include``: a mirror list in its own root-owned
+# directory.  Any other local file (one the agent account can write) could
+# set ``SigLevel = Never`` for the section (28.2).
+_PACMAN_INCLUDE = re.compile(r"\A/etc/pacman\.d/[A-Za-z0-9_][A-Za-z0-9._+-]*\Z")
 
 _NOT_FOUND = N_("Repository not found: %s")
 _URL_REQUIRED = N_("Repository URL is required")
 _ALREADY = N_("Repository already exists: %s")
+_REFUSED_URL = N_("Invalid repository URL")
 
 
 # ---------------------------------------------------------------- Alpine ---
@@ -194,6 +201,16 @@ def pacman_add(content: str, name: str, url: str) -> Optional[str]:
     return content.rstrip("\n") + f"\n\n[{name}]\n{key} = {url}\n"
 
 
+def _pacman_refusal(name: str, url: str) -> Optional[Dict[str, Any]]:
+    """The answer refusing a pacman section, or None when it may be added."""
+    if not _NAME.match(name):
+        return {"success": False, "error": _("Invalid repository name: %s") % name}
+    if url.startswith("/") and not _PACMAN_INCLUDE.match(url):
+        logger.warning("Refused a pacman Include outside /etc/pacman.d")
+        return {"success": False, "error": _(_REFUSED_URL)}
+    return None
+
+
 # ------------------------------------------------------------ operations ---
 
 
@@ -257,11 +274,9 @@ class ApkPacmanRepositoryOperations:
             tag = identifier if _TAG_OK.match(identifier) else ""
             new_content = apk_add(content, url, tag)
         else:
-            if not _NAME.match(identifier):
-                return {
-                    "success": False,
-                    "error": _("Invalid repository name: %s") % identifier,
-                }
+            refusal = _pacman_refusal(identifier, url)
+            if refusal:
+                return refusal
             new_content = pacman_add(content, identifier, url)
         if new_content is None:
             return {"success": False, "error": _(_ALREADY) % (url or identifier)}

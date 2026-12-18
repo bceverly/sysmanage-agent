@@ -206,3 +206,25 @@ class TestCorrelation:
         rather than absent, so the consumer reads one shape either way."""
         out = qpr.run_pack(pack(q("n", "SELECT 1 AS n")))
         assert out["run_id"] is None
+
+
+class TestPackBounds:
+    """A pack's size is bounded (ROADMAP 28.2)."""
+
+    def test_queries_past_the_cap_are_answered_as_errors(self):
+        queries = [q(f"q{i}", "SELECT 1") for i in range(qpr.MAX_QUERIES + 3)]
+        with patch.object(qpr, "_materialize", return_value={}):
+            result = qpr.run_pack(pack(*queries))
+        statuses = [r["status"] for r in result["results"]]
+        assert len(statuses) == qpr.MAX_QUERIES + 3
+        assert statuses[: qpr.MAX_QUERIES] == [qpr.QUERY_STATUS_OK] * qpr.MAX_QUERIES
+        assert statuses[qpr.MAX_QUERIES :] == [qpr.QUERY_STATUS_ERROR] * 3
+
+    def test_the_watch_list_is_capped(self):
+        paths = [f"/p{i}" for i in range(qpr.MAX_WATCHED_PATHS + 5)]
+        bounded = qpr._bounded_table_params(  # pylint: disable=protected-access
+            {"sysmanage_file_state": {"paths": paths}}
+        )
+        assert (
+            bounded["sysmanage_file_state"]["paths"] == paths[: qpr.MAX_WATCHED_PATHS]
+        )

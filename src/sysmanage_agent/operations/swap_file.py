@@ -75,7 +75,9 @@ class SwapRefused(Exception):
 def check_size(value: Any) -> int:
     try:
         size = int(value)
-    except (TypeError, ValueError) as error:
+    # OverflowError: json.loads reads "Infinity", and int() of it raised out
+    # of the check instead of a refusal (28.2 fuzz).
+    except (TypeError, ValueError, OverflowError) as error:
         raise SwapRefused(
             "invalid_request", _("The swap size must be a whole number of MB.")
         ) from error

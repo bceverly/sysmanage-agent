@@ -155,3 +155,32 @@ netbsd:
 # never can.
 # agent_upgrade:
 #   repository_url: "https://mirror.example.com/sysmanage/agent"
+
+# Malware quarantine of system files.  By default the agent refuses to
+# quarantine a file under a system location (/etc, /usr except /usr/home,
+# /bin, /sbin, /lib*, /boot, /System, the kernel), even when an operator asks.
+# Set allow_system_paths to true to let an operator quarantine such a file
+# after confirming it in SysManage (a web shell in /usr/bin is still a web
+# shell, but removing a system file can stop the host from working).  Only
+# this file can allow it: the server never can.  The agent's own files
+# (install, state, logs, this file, its sudoers or doas rules, its root
+# helper and the helper's rules) and /proc, /sys, /dev and /run are never
+# quarantined.  Where the agent runs as the sysmanage-agent user, its root
+# helper moves the file and checks its own root-owned rules too: also set
+# "allow_system_paths": true in the "quarantine" section of
+# sysmanage-agent-helper.json (/etc, /usr/local/etc on FreeBSD, /usr/pkg/etc
+# on NetBSD).  Restart the agent after changing this file.
+# quarantine:
+#   allow_system_paths: false
+
+# Configuration management.  A configuration profile from SysManage (an
+# Ansible playbook, a DSC document, or a Puppet, Salt or Chef run) is code
+# that runs on this host, as root or SYSTEM where the agent has it.  It is on
+# by default, so existing installs keep working; set enabled to false to
+# switch it off on this host.  Off, the agent refuses every profile and runs
+# nothing, and SysManage shows configuration management as turned off on
+# this host.  Only this file can set it: the server never can.  This is
+# separate from script_execution.enabled, which does not cover profiles.
+# Restart the agent after changing this file.
+# config_management:
+#   enabled: true

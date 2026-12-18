@@ -100,7 +100,11 @@ _APT_ENV = (
 # A tool that wants a pager or an editor gets one that never waits.
 _NO_PROMPT_ENV = "PAGER=cat EDITOR=true VISUAL=true "
 _APT_CONF = "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-_VERSION = re.compile(r"^[A-Za-z0-9._-]+$")
+# A target version: ``24.04``, ``14.3-RELEASE``, ``v3.21``, ``9.6``.  Never
+# an option (a leading ``-``), never a second line (``$`` let a trailing
+# newline through), never long: it is quoted into the upgrade's commands,
+# the Alpine branch expression and the NetBSD sets URL (28.2).
+_VERSION = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,31}\Z")
 
 
 def host_identity() -> Dict[str, str]:

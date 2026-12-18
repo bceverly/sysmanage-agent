@@ -210,3 +210,131 @@ async def test_an_obeyed_command_is_remembered(tmp_path, server):
     await handler._dispatch_received_message(command)
     handler._handle_command_message.assert_awaited_once()  # the replay ran nothing
     handler._send_command_acknowledgment.assert_awaited_once_with("q1")
+
+
+# -- registration_success may not repoint a held identity (ROADMAP 28.2) -----
+
+NEW_HOST = "5d1e2f3a-4b5c-4d6e-8f70-112233445566"
+TOKEN = "t" * 40
+
+
+def _held(tmp_path, server, config=None, host_id=HOST, token=TOKEN):
+    agent = _agent(tmp_path, server, config, host_id=host_id)
+    agent.get_stored_host_token_sync = lambda: token
+    return agent
+
+
+def _welcome(server, host_id=NEW_HOST, token="n" * 40, signed_for=None, data=None):
+    envelope = {
+        "message_type": "registration_success",
+        "approved": True,
+        "host_id": host_id,
+        "host_token": token,
+    }
+    if signed_for is None:
+        return envelope
+    envelope["data"] = (
+        data if data is not None else {"host_id": host_id, "host_token": token}
+    )
+    envelope["signature"] = signed_command.sign(
+        envelope,
+        signed_for,
+        (server.ed_key, server.mldsa_key, server.public.kid),
+        NOW,
+        NOW + 3600,
+    )
+    return json.loads(json.dumps(envelope))
+
+
+def _enforcing(tmp_path, server, **held):
+    agent = _held(tmp_path, server, **held)
+    assert command_guard.accept_announcement(agent, server.announcement())
+    return agent
+
+
+def test_first_registration_needs_no_signature(tmp_path, server):
+    agent = _enforcing(tmp_path, server, host_id=None, token=None)
+    assert command_guard.screen(agent, _welcome(server), now=NOW).obey
+
+
+def test_the_same_identity_needs_no_signature(tmp_path, server):
+    agent = _enforcing(tmp_path, server)
+    welcome = _welcome(server, host_id=HOST.upper(), token=TOKEN)
+    assert command_guard.screen(agent, welcome, now=NOW).obey
+    token_only = _welcome(server, host_id=None, token=None)
+    assert command_guard.screen(agent, token_only, now=NOW).obey
+
+
+def test_an_unsigned_new_host_id_is_refused_once_keys_are_held(tmp_path, server):
+    agent = _enforcing(tmp_path, server)
+    verdict = command_guard.screen(agent, _welcome(server, token=TOKEN), now=NOW)
+    assert not verdict.obey and verdict.code == "identity_change"
+
+
+def test_an_unsigned_new_token_is_refused_under_the_setting(tmp_path, server):
+    agent = _held(tmp_path, server, {"security.require_signed_commands": True})
+    welcome = _welcome(server, host_id=HOST, token="x" * 40)
+    verdict = command_guard.screen(agent, welcome, now=NOW)
+    assert not verdict.obey and verdict.code == "identity_change"
+
+
+def test_before_enforcement_a_new_identity_is_obeyed(tmp_path, server):
+    agent = _held(tmp_path, server)
+    assert command_guard.screen(agent, _welcome(server), now=NOW).obey
+
+
+def test_a_signed_new_identity_is_obeyed_once(tmp_path, server):
+    agent = _enforcing(tmp_path, server)
+    welcome = _welcome(server, signed_for=NEW_HOST)
+    verdict = command_guard.screen(agent, welcome, now=NOW)
+    assert verdict.obey and verdict.nonce
+    command_guard.remember(agent, verdict, now=NOW)
+    assert command_guard.screen(agent, welcome, now=NOW).code == "replayed"
+
+
+def test_a_signature_must_cover_the_identity_carried(tmp_path, server):
+    agent = _enforcing(tmp_path, server)
+    other = _welcome(server, signed_for=NEW_HOST, data={"host_id": HOST})
+    assert command_guard.screen(agent, other, now=NOW).code == "unbound"
+    swapped = _welcome(server, signed_for=NEW_HOST)
+    swapped["host_token"] = "z" * 40
+    assert command_guard.screen(agent, swapped, now=NOW).code == "unbound"
+    elsewhere = _welcome(server, signed_for=HOST)
+    assert command_guard.screen(agent, elsewhere, now=NOW).code == "wrong_host"
+
+
+def test_a_host_id_that_is_not_a_uuid_is_refused(tmp_path, server):
+    agent = _held(tmp_path, server)
+    for bad in ("not-a-uuid", 42):
+        verdict = command_guard.screen(agent, _welcome(server, host_id=bad), now=NOW)
+        assert not verdict.obey and verdict.code == "bad_identity"
+
+
+def test_a_signed_host_approved_must_name_its_own_host(tmp_path, server):
+    agent = _enforcing(tmp_path, server)
+    approval = server.command(message_type="host_approved")
+    approval["data"]["host_id"] = NEW_HOST
+    approval["signature"] = signed_command.sign(
+        approval,
+        HOST,
+        (server.ed_key, server.mldsa_key, server.public.kid),
+        NOW,
+        NOW + 60,
+    )
+    assert command_guard.screen(agent, approval, now=NOW).code == "unbound"
+
+
+@pytest.mark.asyncio
+async def test_a_refused_registration_success_changes_nothing(tmp_path, server):
+    agent = MagicMock()
+    agent.config = _agent(tmp_path, server).config
+    agent.cert_store = SimpleNamespace(config_dir=str(tmp_path), load_pins=lambda: {})
+    agent.get_stored_host_id_sync = lambda: HOST
+    agent.get_stored_host_token_sync = lambda: TOKEN
+    agent.handle_registration_success = AsyncMock()
+    command_guard.accept_announcement(agent, server.announcement())
+    handler = MessageHandler(agent)
+    handler.send_message = AsyncMock(return_value=True)
+    await handler._dispatch_received_message(_welcome(server))
+    agent.handle_registration_success.assert_not_awaited()
+    handler.send_message.assert_not_awaited()

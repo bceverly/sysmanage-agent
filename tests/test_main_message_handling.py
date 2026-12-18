@@ -205,7 +205,8 @@ class TestHandleServerError:
 
 class TestHandleHostNotRegistered:
     @pytest.mark.asyncio
-    async def test_clears_state_and_marks_for_reregistration(self):
+    async def test_keeps_identity_and_marks_for_reregistration(self):
+        """The identity is kept (28.2): the registration reply replaces it."""
         agent = _agent()
         agent.clear_stored_host_id = AsyncMock()
         agent.registration_status = "registered"
@@ -216,27 +217,10 @@ class TestHandleHostNotRegistered:
 
         await agent._handle_host_not_registered()
 
-        agent.clear_stored_host_id.assert_awaited_once()
+        agent.clear_stored_host_id.assert_not_awaited()
         assert agent.registration_status is None
         assert agent.registration_confirmed is False
         assert agent.registration.registered is False
-        assert agent.needs_registration is True
-        assert agent.running is False
-
-    @pytest.mark.asyncio
-    async def test_clear_failure_logged_but_not_raised(self):
-        agent = _agent()
-        agent.clear_stored_host_id = AsyncMock(side_effect=RuntimeError("db down"))
-        agent.registration_status = "registered"
-        agent.registration_confirmed = True
-        agent.registration = MagicMock(registered=True)
-        agent.needs_registration = False
-        agent.running = True
-
-        # Must not raise -- we still want to mark for re-registration.
-        await agent._handle_host_not_registered()
-        agent.logger.error.assert_called()
-        # State still mutated despite the clear failure.
         assert agent.needs_registration is True
         assert agent.running is False
 

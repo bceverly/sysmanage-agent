@@ -70,7 +70,7 @@ def through_helper(argv: List[str], spec: Dict[str, Any]) -> bool:
 def _timeout(spec: Dict[str, Any]) -> int:
     try:
         return max(1, int(spec.get("timeout", 60)))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # Infinity (28.2 fuzz)
         return 60
 
 

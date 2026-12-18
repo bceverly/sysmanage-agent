@@ -178,7 +178,7 @@ class TestKillProcess:
         proc = Mock()
         proc.name.return_value = "python3"
         with patch.object(process_collection.psutil, "Process", return_value=proc):
-            result = collector.kill_process(1234)
+            result = collector.kill_process(1234, expected_name="python3")
         assert result["success"] is True
         assert result["signal"] == "SIGTERM"
         proc.terminate.assert_called_once()
@@ -189,7 +189,7 @@ class TestKillProcess:
         proc = Mock()
         proc.name.return_value = "python3"
         with patch.object(process_collection.psutil, "Process", return_value=proc):
-            result = collector.kill_process(1234, force=True)
+            result = collector.kill_process(1234, force=True, expected_name="python3")
         assert result["success"] is True
         assert result["signal"] == "SIGKILL"
         proc.kill.assert_called_once()
@@ -218,7 +218,69 @@ class TestKillProcess:
         """An AccessDenied from psutil yields a failure result."""
         proc = Mock()
         proc.name.return_value = "root-proc"
-        proc.terminate.side_effect = psutil.AccessDenied(1)
-        with patch.object(process_collection.psutil, "Process", return_value=proc):
-            result = collector.kill_process(1)
+        proc.terminate.side_effect = psutil.AccessDenied(1234)
+        with patch.object(
+            process_collection, "_signal_privileged", return_value=False
+        ), patch.object(process_collection.psutil, "Process", return_value=proc):
+            result = collector.kill_process(1234, expected_name="root-proc")
         assert result["success"] is False
+        proc.terminate.assert_called_once()
+
+    @pytest.mark.parametrize("pid", [0, 1, -1])
+    def test_init_and_kernel_never_signaled(self, collector, pid):
+        """PID 1 / 0 are refused before psutil is asked (ROADMAP 28.2)."""
+        proc = Mock()
+        proc.name.return_value = "init"
+        with patch.object(process_collection.psutil, "Process", return_value=proc):
+            result = collector.kill_process(pid)
+        assert result["success"] is False
+        proc.terminate.assert_not_called()
+        proc.kill.assert_not_called()
+
+    def test_agent_never_signals_itself(self, collector):
+        """The agent's own PID is refused."""
+        proc = Mock()
+        proc.name.return_value = "python3"
+        with patch.object(
+            process_collection.os, "getpid", return_value=4321
+        ), patch.object(process_collection.psutil, "Process", return_value=proc):
+            result = collector.kill_process(4321, force=True, expected_name="python3")
+        assert result["success"] is False
+        proc.kill.assert_not_called()
+
+    def test_windows_critical_process_refused(self, collector):
+        """csrss.exe on Windows is never signaled (bugcheck)."""
+        proc = Mock()
+        proc.name.return_value = "csrss.exe"
+        with patch.object(process_collection.os, "name", "nt"), patch.object(
+            process_collection.psutil, "Process", return_value=proc
+        ):
+            result = collector.kill_process(612, expected_name="csrss.exe")
+        assert result["success"] is False
+        proc.terminate.assert_not_called()
+
+    @pytest.mark.parametrize("expected", [None, "", "   ", 7])
+    def test_a_kill_without_the_process_name_is_refused(self, collector, expected):
+        """The name the operator saw is required (ROADMAP 28.2): without it
+        nothing is signaled, so a recycled PID cannot be killed by mistake."""
+        proc = Mock()
+        proc.name.return_value = "python3"
+        with patch.object(
+            process_collection.psutil, "Process", return_value=proc
+        ) as lookup:
+            result = collector.kill_process(1234, expected_name=expected)
+        assert result["success"] is False
+        assert "name" in result["error"]
+        lookup.assert_not_called()
+        proc.terminate.assert_not_called()
+        proc.kill.assert_not_called()
+
+    def test_a_process_whose_name_cannot_be_read_is_not_signaled(self, collector):
+        """The name cannot be confirmed, so the kill is refused."""
+        proc = Mock()
+        proc.name.side_effect = psutil.AccessDenied(1234)
+        with patch.object(process_collection.psutil, "Process", return_value=proc):
+            result = collector.kill_process(1234, expected_name="python3")
+        assert result["success"] is False
+        proc.terminate.assert_not_called()
+        proc.kill.assert_not_called()

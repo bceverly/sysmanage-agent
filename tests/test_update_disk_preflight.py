@@ -12,7 +12,20 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from src.sysmanage_agent.operations import update_disk_preflight as preflight
+from src.sysmanage_agent.operations import update_scan_check
 from src.sysmanage_agent.operations.update_operations import UpdateOperations
+
+
+@pytest.fixture(autouse=True)
+def _scan_lists_everything(monkeypatch):
+    """These tests are about the batch, not the 28.2 scan check
+    (test_update_scan_check.py covers that): every request is listed."""
+
+    async def listed(packages, _scan):
+        return packages, []
+
+    monkeypatch.setattr(update_scan_check, "split", listed)
+
 
 Usage = namedtuple("Usage", "total used free")
 MIB = preflight.MIB

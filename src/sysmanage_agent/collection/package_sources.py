@@ -131,27 +131,37 @@ def _pacman(read: Reader) -> List[str]:
     return urls
 
 
+# (directory, file pattern, parser, kind), read in this order.
+_SOURCE_DIRS = (
+    (APT_DIR, "*.list", _one_line, "apt"),
+    (APT_DIR, "*.sources", _deb822, "apt"),
+    (
+        YUM_DIR,
+        "*.repo",
+        lambda text: _ini(text, ("baseurl", "mirrorlist", "metalink")),
+        "dnf",
+    ),
+    (ZYPP_DIR, "*.repo", lambda text: _ini(text, ("baseurl",)), "zypper"),
+)
+
+
+def _add(found: List[Dict[str, str]], urls: Iterable[str], kind: str) -> None:
+    """Append each new source, up to MAX_SOURCES."""
+    for url in urls:
+        entry = {"url": url, "kind": kind}
+        if entry not in found and len(found) < MAX_SOURCES:
+            found.append(entry)
+
+
 def collect(read: Reader = _read, listing: Callable[[str], List[str]] = glob.glob) -> List[
     Dict[str, str]
 ]:  # fmt: skip
     """This host's enabled package sources."""
     found: List[Dict[str, str]] = []
-
-    def add(urls: Iterable[str], kind: str) -> None:
-        for url in urls:
-            entry = {"url": url, "kind": kind}
-            if entry not in found and len(found) < MAX_SOURCES:
-                found.append(entry)
-
-    add(_one_line(read(APT_LIST) or ""), "apt")
-    for path in sorted(listing(posixpath.join(APT_DIR, "*.list"))):
-        add(_one_line(read(path) or ""), "apt")
-    for path in sorted(listing(posixpath.join(APT_DIR, "*.sources"))):
-        add(_deb822(read(path) or ""), "apt")
-    for path in sorted(listing(posixpath.join(YUM_DIR, "*.repo"))):
-        add(_ini(read(path) or "", ("baseurl", "mirrorlist", "metalink")), "dnf")
-    for path in sorted(listing(posixpath.join(ZYPP_DIR, "*.repo"))):
-        add(_ini(read(path) or "", ("baseurl",)), "zypper")
-    add(_apk(read(APK_REPOSITORIES) or ""), "apk")
-    add(_pacman(read), "pacman")
+    _add(found, _one_line(read(APT_LIST) or ""), "apt")
+    for directory, pattern, parse, kind in _SOURCE_DIRS:
+        for path in sorted(listing(posixpath.join(directory, pattern))):
+            _add(found, parse(read(path) or ""), kind)
+    _add(found, _apk(read(APK_REPOSITORIES) or ""), "apk")
+    _add(found, _pacman(read), "pacman")
     return found

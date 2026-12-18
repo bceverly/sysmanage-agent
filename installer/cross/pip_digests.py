@@ -26,8 +26,8 @@ import re
 import sys
 from pathlib import Path
 
-_ENTRY = re.compile(r"^([A-Za-z0-9_.-]+)==(\S+) \\$")
-_HASH = re.compile(r"^\s+--hash=(sha256|sha512):([0-9a-f]+)( \\)?$")
+_ENTRY = re.compile(r"^([A-Za-z0-9_.-]+)==(\S+) \\\Z")
+_HASH = re.compile(r"^\s+--hash=(sha256|sha512):([0-9a-f]+)( \\)?\Z")
 LENGTH = {"sha256": 64, "sha512": 128}
 
 
@@ -103,22 +103,28 @@ def check(entries: dict, directory: Path) -> list:
     if not files:
         problems.append(f"{directory} holds no downloaded file")
     for path in files:
-        name, version = project_of(path.name)
-        pinned = entries.get(name)
-        if not pinned or pinned[0] != version:
-            problems.append(f"{path.name}: not pinned ({name} {version})")
-            continue
-        data = path.read_bytes()
-        got = (hashlib.sha256(data).hexdigest(), hashlib.sha512(data).hexdigest())
-        sha256_ok = any(got[0] == pair[0] for pair in pinned[1])
-        sha512_ok = any(got[1] == pair[1] for pair in pinned[1])
-        for label, good in (("SHA-256", sha256_ok), ("SHA-512", sha512_ok)):
-            result = "OK" if good else "MISMATCH"
-            print(f"{path.name}: {label} {result}", file=sys.stderr)
-            if not good:
-                problems.append(f"{path.name}: {label} is not the pinned one")
-        if sha256_ok and sha512_ok and got not in pinned[1]:
-            problems.append(f"{path.name}: its digests are pinned for two files")
+        problems.extend(_check_file(entries, path))
+    return problems
+
+
+def _check_file(entries: dict, path: Path) -> list:
+    """The problems with one downloaded file; prints its result."""
+    name, version = project_of(path.name)
+    pinned = entries.get(name)
+    if not pinned or pinned[0] != version:
+        return [f"{path.name}: not pinned ({name} {version})"]
+    problems = []
+    data = path.read_bytes()
+    got = (hashlib.sha256(data).hexdigest(), hashlib.sha512(data).hexdigest())
+    sha256_ok = any(got[0] == pair[0] for pair in pinned[1])
+    sha512_ok = any(got[1] == pair[1] for pair in pinned[1])
+    for label, good in (("SHA-256", sha256_ok), ("SHA-512", sha512_ok)):
+        result = "OK" if good else "MISMATCH"
+        print(f"{path.name}: {label} {result}", file=sys.stderr)
+        if not good:
+            problems.append(f"{path.name}: {label} is not the pinned one")
+    if sha256_ok and sha512_ok and got not in pinned[1]:
+        problems.append(f"{path.name}: its digests are pinned for two files")
     return problems
 
 

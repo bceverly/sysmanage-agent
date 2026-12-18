@@ -17,6 +17,7 @@ from src.sysmanage_agent.operations.script_operations import ScriptOperations
 def _agent(required: bool):
     config = Mock()
     config.is_script_approval_required.return_value = required
+    config.is_script_execution_enabled.return_value = True
     config.get_max_script_timeout.return_value = 3600
     return SimpleNamespace(config=config)
 
@@ -41,8 +42,11 @@ def test_nothing_is_held_when_approval_is_not_required():
     assert script_approval.check_plan(agent, {"plan": SCRIPT_PLAN}) is None
 
 
-def test_a_stub_agent_without_configuration_is_not_held():
-    assert script_approval.check_script(SimpleNamespace(), {}) is None
+def test_a_stub_agent_without_configuration_is_refused():
+    # Script execution fails closed: no configuration means scripts are off.
+    refused = script_approval.check_script(SimpleNamespace(), {})
+    assert refused["success"] is False
+    assert "turned off" in refused["error"]
 
 
 def test_only_a_plan_marked_as_a_script_is_held():

@@ -30,6 +30,7 @@ from src.sysmanage_agent.operations.script_operations import (
 def fake_agent_ok():
     agent = MagicMock()
     agent.config.get_max_script_timeout.return_value = 600
+    agent.config.is_script_execution_enabled.return_value = True
     agent.apply_deployment_plan = AsyncMock(
         return_value={
             "success": True,
@@ -54,6 +55,7 @@ def fake_agent_ok():
 def fake_agent_failed():
     agent = MagicMock()
     agent.config.get_max_script_timeout.return_value = 600
+    agent.config.is_script_execution_enabled.return_value = True
     agent.apply_deployment_plan = AsyncMock(
         return_value={"success": False, "errors": ["boom"], "results": {}}
     )
@@ -144,6 +146,7 @@ class TestScriptShim:
         # auto-created.
         agent = MagicMock(spec=["config"])
         agent.config.get_max_script_timeout.return_value = 600
+        agent.config.is_script_execution_enabled.return_value = True
         script_ops = ScriptOperations(agent)
         out = await script_ops.execute_script({"script_content": "echo"})
         assert out["success"] is False
@@ -185,3 +188,34 @@ class TestPosixShellPath:
             ops.os.path, "exists", return_value=False
         ), patch.object(ops.shutil, "which", return_value=None):
             assert ops.posix_shell("zsh") == "/bin/zsh"
+
+
+class TestScriptBounds:
+    """Shell, size and timeout are checked before a plan is built
+    (ROADMAP 28.2)."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"shell_type": "../usr/bin/perl"},
+            {"shell_type": "python3"},
+            {"timeout": "soon"},
+            {"timeout": -1},
+            {"script_content": "x" * (1024 * 1024 + 1)},
+        ],
+    )
+    async def test_refused_before_any_plan(self, fake_agent_ok, params):
+        out = await ScriptOperations(fake_agent_ok).execute_script(
+            {"script_content": "echo hi", **params}
+        )
+        assert out["success"] is False
+        fake_agent_ok.apply_deployment_plan.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_fractional_timeout_is_at_least_one_second(self, fake_agent_ok):
+        await ScriptOperations(fake_agent_ok).execute_script(
+            {"script_content": "echo hi", "timeout": 0.2}
+        )
+        plan = fake_agent_ok.apply_deployment_plan.call_args.args[0]["plan"]
+        assert plan["commands"][0]["timeout"] == 1

@@ -584,15 +584,23 @@ async def test_repository_operations_family_dispatch():
 
 
 def test_write_root_file_installs_as_root(tmp_path):
+    # Only a repository file the agent owns may be written (28.2 round 2);
+    # a path anywhere else is refused before anything runs.
     done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
-    target = tmp_path / "etc" / "repo.conf"
+    target = "/usr/local/etc/pkg/repos/sysmanage-test.conf"
     with patch("subprocess.run", return_value=done) as run:
-        assert repository_files.write_root_file(str(target), "x\n", "FreeBSD") is None
+        assert repository_files.write_root_file(target, "x\n", "FreeBSD") is None
     argvs = [call[0][0] for call in run.call_args_list]
-    assert argvs[0][-4:] == ["install", "-d", "-m", "0755", str(target.parent)][-4:]
-    assert argvs[-1][-2:][-1] == str(target)
+    assert (
+        argvs[0][-4:]
+        == ["install", "-d", "-m", "0755", "/usr/local/etc/pkg/repos"][-4:]
+    )
+    assert argvs[-1][-2:][-1] == target
     failed = subprocess.CompletedProcess([], 1, stdout="", stderr="denied")
     with patch("subprocess.run", return_value=failed):
-        assert repository_files.write_root_file(str(tmp_path / "f"), "x") == "denied"
-        assert repository_files.remove_root_file(str(tmp_path / "f")) == "denied"
+        assert repository_files.write_root_file(target, "x") == "denied"
+        assert repository_files.remove_root_file(target) == "denied"
+    with patch("subprocess.run", return_value=done) as run:
+        refused = repository_files.write_root_file(str(tmp_path / "etc" / "x"), "x")
+    assert refused is not None and run.call_count == 0
     assert repository_files.read_text(str(tmp_path / "absent")) == ""

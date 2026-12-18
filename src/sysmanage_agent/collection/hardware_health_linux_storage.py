@@ -67,7 +67,7 @@ _BTRFS_COUNTERS = {
     "corruption_errs": "corruption",
     "generation_errs": "generation",
 }
-_BTRFS_STAT = re.compile(r"^\[(.+)\]\.(\w+)\s+(\d+)\s*$")
+_BTRFS_STAT = re.compile(r"^\[(.+)\]\.(\w+)\s+(\d+)\s*\Z")
 # ``devid 1 size 1.82TiB used 1.2TiB path /dev/sda``, parsed in linear steps.
 # The old one-line pattern (``size\s+.*?\spath\s+(.+?)\s*$``) stacked
 # overlapping lazy and greedy quantifiers that backtracked (Sonar S5852);

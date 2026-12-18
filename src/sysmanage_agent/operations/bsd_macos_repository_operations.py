@@ -23,7 +23,7 @@ except ImportError:  # Windows
     pwd = None  # type: ignore[assignment]
 
 from src.sysmanage_agent.core.agent_privileges import elevate_shell
-from src.sysmanage_agent.operations import bsd_repository_changes
+from src.sysmanage_agent.operations import bsd_repository_changes, repository_input
 from src.i18n import _
 
 HOMEBREW_PATHS = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
@@ -107,8 +107,10 @@ class BSDMacOSRepositoryOperations:
     async def add_homebrew_tap(self, tap_name: str) -> Dict[str, Any]:
         """Add a Homebrew tap on macOS."""
         try:
-            # Validate tap name format (should be user/repo)
-            if "/" not in tap_name:
+            # user/repo, never an option or a path (28.2).
+            problem = repository_input.tap_problem(tap_name)
+            if problem:
+                self.logger.warning("Refused a Homebrew tap: %s", problem)
                 return {
                     "success": False,
                     "error": _("Invalid tap format. Use 'user/repo' format"),

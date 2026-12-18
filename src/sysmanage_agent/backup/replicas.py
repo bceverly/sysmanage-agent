@@ -41,7 +41,7 @@ _URL = re.compile(
     r"^https://(\[[0-9A-Fa-f:.]{2,45}\]|[A-Za-z0-9.-]{1,253})(?::([0-9]{1,5}))?"
     r"/v1/([A-Za-z0-9][A-Za-z0-9._-]{0,127})\Z"
 )
-_IPV4_LIKE = re.compile(r"^[0-9.]+$")
+_IPV4_LIKE = re.compile(r"^[0-9.]+\Z")
 _PIN = re.compile(r"^[0-9A-Fa-f]{64}\Z")
 _CERT = "-----BEGIN CERTIFICATE-----"
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"

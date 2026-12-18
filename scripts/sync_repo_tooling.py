@@ -93,46 +93,46 @@ def pairs():
     return out
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="exit 1 on drift")
-    parser.add_argument("--diff", action="store_true", help="show the drift")
-    args = parser.parse_args()
-
-    drifted, missing, wrote, skipped = [], [], [], set()
-    for repo, canon, target in pairs():
-        if not canon.exists():
-            missing.append(f"{canon} (canonical)")
-            continue
-        # A sibling that is not checked out is not drift.  CI clones ONE repo,
-        # so failing here would break every pipeline; this is only meaningful on
-        # a machine holding all three.
-        if not (SIBLINGS / repo).is_dir():
-            skipped.add(repo)
-            continue
-        if not target.exists():
-            missing.append(str(target))
-            continue
-        want = render(
-            canon.read_text(encoding="utf-8"), target.read_text(encoding="utf-8")
+def _show_diff(target, have, want):
+    sys.stdout.writelines(
+        difflib.unified_diff(
+            have.splitlines(keepends=True),
+            want.splitlines(keepends=True),
+            fromfile=f"{target} (current)",
+            tofile=f"{target} (synced)",
         )
-        have = target.read_text(encoding="utf-8")
-        if want == have:
-            continue
-        drifted.append(f"{repo}/{target.name}")
-        if args.diff:
-            sys.stdout.writelines(
-                difflib.unified_diff(
-                    have.splitlines(keepends=True),
-                    want.splitlines(keepends=True),
-                    fromfile=f"{target} (current)",
-                    tofile=f"{target} (synced)",
-                )
-            )
-        if not (args.check or args.diff):
-            target.write_text(want, encoding="utf-8")
-            wrote.append(f"{repo}/{target.name}")
+    )
 
+
+def _sync_pair(repo, canon, target, args, state):
+    """Compare (and, unless checking, rewrite) one copy; record the outcome."""
+    drifted, missing, wrote, skipped = state
+    if not canon.exists():
+        missing.append(f"{canon} (canonical)")
+        return
+    # A sibling that is not checked out is not drift.  CI clones ONE repo,
+    # so failing here would break every pipeline; this is only meaningful on
+    # a machine holding all three.
+    if not (SIBLINGS / repo).is_dir():
+        skipped.add(repo)
+        return
+    if not target.exists():
+        missing.append(str(target))
+        return
+    want = render(canon.read_text(encoding="utf-8"), target.read_text(encoding="utf-8"))
+    have = target.read_text(encoding="utf-8")
+    if want == have:
+        return
+    drifted.append(f"{repo}/{target.name}")
+    if args.diff:
+        _show_diff(target, have, want)
+    if not (args.check or args.diff):
+        target.write_text(want, encoding="utf-8")
+        wrote.append(f"{repo}/{target.name}")
+
+
+def _report(args, drifted, missing, wrote, skipped):
+    """Print the outcome; return the exit code."""
     for path in missing:
         print(f"MISSING: {path}", file=sys.stderr)
     if skipped:
@@ -154,6 +154,18 @@ def main():
     if not drifted and not wrote:
         print("OK: shared package-repo tooling is in sync across all repos")
     return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="exit 1 on drift")
+    parser.add_argument("--diff", action="store_true", help="show the drift")
+    args = parser.parse_args()
+
+    state = ([], [], [], set())
+    for repo, canon, target in pairs():
+        _sync_pair(repo, canon, target, args, state)
+    return _report(args, *state)
 
 
 if __name__ == "__main__":

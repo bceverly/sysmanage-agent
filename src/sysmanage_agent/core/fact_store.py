@@ -37,7 +37,8 @@ a tenant's SQL write anything at all.
 """
 
 import sqlite3
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+import time
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from src.sysmanage_agent.core.fact_schema import FACT_TABLES, columns
 
@@ -51,12 +52,21 @@ _READ_ONLY_ACTIONS = frozenset(
 )
 
 
+# The longest string or blob one value may be (ROADMAP 28.2): a pack's
+# zeroblob(1e9) or randomblob(1e9) fails instead of allocating it.
+MAX_VALUE_BYTES = 1024 * 1024
+# SQLite virtual-machine steps between deadline checks.
+_PROGRESS_STEPS = 10000
+
+
 class FactStore:
     """Contract tables materialized into SQLite, queryable with pack SQL."""
 
     def __init__(self) -> None:
         self._conn = sqlite3.connect(":memory:")
         self._conn.row_factory = sqlite3.Row
+        if hasattr(self._conn, "setlimit"):  # Python 3.11+
+            self._conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)
         self._materialised: List[str] = []
 
     # -- building ---------------------------------------------------------
@@ -135,6 +145,36 @@ class FactStore:
             # rebuilt -- a live defect on those interpreters, not just a test
             # one. Verified against 3.10.15 and 3.11.10.
             self._conn.set_authorizer(_allow_everything)
+
+    def query_bounded(
+        self, sql: str, max_rows: int, seconds: float
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """``query`` for pack SQL the server sent (ROADMAP 28.2): keeps at
+        most ``max_rows`` rows (the rest are only counted) and interrupts
+        the statement once it has run ``seconds``, so a cross join cannot
+        pin the thread or fill memory.  Returns ``(rows, row_count)``;
+        raises ``sqlite3.OperationalError`` ("interrupted") on the deadline
+        and ``sqlite3.DataError`` / ``OperationalError`` for a value over
+        MAX_VALUE_BYTES."""
+        deadline = time.monotonic() + seconds
+        self._conn.set_progress_handler(
+            lambda: int(time.monotonic() > deadline), _PROGRESS_STEPS
+        )
+        self._conn.set_authorizer(_authorizer)
+        try:
+            cursor = self._conn.execute(sql)
+            rows: List[Dict[str, Any]] = []
+            count = 0
+            for row in cursor:
+                count += 1
+                if count <= max_rows:
+                    rows.append(dict(row))
+            return rows, count
+        except sqlite3.Warning as exc:  # see query()
+            raise sqlite3.ProgrammingError(str(exc)) from exc
+        finally:
+            self._conn.set_authorizer(_allow_everything)  # see query()
+            self._conn.set_progress_handler(None, 0)
 
     def close(self) -> None:
         self._conn.close()

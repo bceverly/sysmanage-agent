@@ -63,7 +63,7 @@ PLACEHOLDER = "placeholder"
 FIELDS = ("system_uuid", "system_serial", "board_serial")
 
 _TIMEOUT = 20
-_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 
 # Values firmware ships when the vendor never filled the field in.  Two
 # machines reporting one of these are NOT the same machine.

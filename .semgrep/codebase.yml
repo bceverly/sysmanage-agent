@@ -1,0 +1,412 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# This codebase's own dangers (ROADMAP 28.7).  The registry packs know
+# Python; these know SysManage: the server sends an agent a command whose
+# fields reach programs, paths and root, and every API route must check who
+# is asking.
+#
+#   sysmanage-subprocess-from-message  a command field reaches a program's
+#                                      arguments without validation
+#   sysmanage-path-from-message        a command field reaches a file path
+#                                      without being confined
+#   sysmanage-direct-sudo              root reached around elevate() and the
+#                                      agent helper (a new sudo command)
+#   sysmanage-route-without-auth       an API route with no authentication
+#                                      dependency
+#   sysmanage-dollar-anchor-validator  a whole-value regex ending in "$",
+#                                      which lets a final newline through
+#
+# The file is identical in sysmanage, sysmanage-agent and
+# sysmanage-professional-plus except for this header; the master copy is
+# sysmanage/.semgrep/codebase.yml (scripts/sync_supply_chain_tooling.py).
+# Run with `make lint-codebase-rules`; the rules' own tests are
+# .semgrep/tests/codebase.py (`semgrep --test`).
+#
+# A finding is fixed, or is a false positive suppressed on its line with the
+# reason:  # nosemgrep: <rule-id> -- <why this is safe>
+
+rules:
+  # -------------------------------------------------------------------------
+  # 1. A command field reaches a program's arguments
+  # -------------------------------------------------------------------------
+  - id: sysmanage-subprocess-from-message
+    mode: taint
+    paths:
+      exclude:
+        - "**/tests/**"
+        - "**/test_*.py"
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A field of a command the server sent reaches a program's arguments
+      without validation.  A compromised or confused server could pass an
+      option (a value starting with "-") or a second command.  Validate it
+      against an allow-list first (a validate_*/is_valid_*/check_* helper),
+      and put "--" before it where the program takes options.
+    metadata:
+      category: security
+      cwe: "CWE-88: Argument Injection"
+      roadmap: "28.2, 28.7"
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $P.get(...)
+              - pattern: $P[...]
+          - metavariable-regex:
+              metavariable: $P
+              regex: ^(parameters|params|command_params|message_params|payload)$
+    pattern-sanitizers:
+      - patterns:
+          - pattern: $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: (?i)^(.*\.)?_?(validate|valid|is_valid|check|safe|sanitize|allowed|allow|guard|clean|normalize|confine|require)[a-z0-9_]*$
+      - pattern: int(...)
+      - pattern: float(...)
+      - pattern: bool(...)
+      - pattern: shlex.quote(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: subprocess.run($ARGS, ...)
+              - pattern: subprocess.Popen($ARGS, ...)
+              - pattern: subprocess.call($ARGS, ...)
+              - pattern: subprocess.check_call($ARGS, ...)
+              - pattern: subprocess.check_output($ARGS, ...)
+              - pattern: asyncio.create_subprocess_exec($ARGS, ...)
+              - pattern: asyncio.create_subprocess_shell($ARGS, ...)
+              - pattern: os.system($ARGS)
+              - pattern: elevate($ARGS, ...)
+          - focus-metavariable: $ARGS
+
+  # -------------------------------------------------------------------------
+  # 2. A command field reaches a file path
+  # -------------------------------------------------------------------------
+  - id: sysmanage-path-from-message
+    mode: taint
+    paths:
+      exclude:
+        - "**/tests/**"
+        - "**/test_*.py"
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A field of a command the server sent becomes part of a file path
+      without being confined.  "../" or an absolute path would reach files
+      outside the directory the feature owns.  Resolve it and check it stays
+      inside that directory (a confine_*/safe_path/validate_* helper), or
+      reduce it to a bare name (os.path.basename) first.
+    metadata:
+      category: security
+      cwe: "CWE-22: Path Traversal"
+      roadmap: "28.2, 28.7"
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $P.get(...)
+              - pattern: $P[...]
+          - metavariable-regex:
+              metavariable: $P
+              regex: ^(parameters|params|command_params|message_params|payload)$
+    pattern-sanitizers:
+      - patterns:
+          - pattern: $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: (?i)^(.*\.)?_?(validate|valid|is_valid|check|safe|sanitize|allowed|guard|confine|within|resolve_within|require)[a-z0-9_]*$
+      - pattern: os.path.basename(...)
+      - pattern: int(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($PATH, ...)
+              - pattern: os.path.join(..., $PATH, ...)
+              - pattern: pathlib.Path($PATH, ...)
+              - pattern: Path($PATH, ...)
+              - pattern: Path(...) / $PATH
+              - pattern: pathlib.Path(...) / $PATH
+              - patterns:
+                  - pattern: $BASE / $PATH
+                  - metavariable-regex:
+                      metavariable: $BASE
+                      regex: (?i)^[\w.]*(dir|path|root|folder|base|home)\w*$
+              - pattern: os.remove($PATH)
+              - pattern: os.unlink($PATH)
+              - pattern: os.makedirs($PATH, ...)
+              - pattern: os.chmod($PATH, ...)
+              - pattern: os.chown($PATH, ...)
+              - pattern: shutil.rmtree($PATH, ...)
+              - pattern: shutil.copy($PATH, ...)
+              - pattern: shutil.copy2($PATH, ...)
+              - pattern: shutil.move($PATH, ...)
+              - pattern: aiofiles.open($PATH, ...)
+          - focus-metavariable: $PATH
+
+  # -------------------------------------------------------------------------
+  # 3. Root reached around elevate() and the agent helper
+  # -------------------------------------------------------------------------
+  - id: sysmanage-direct-sudo
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This runs a program as root with sudo / doas directly.  Root goes
+      through src/sysmanage_agent/core/agent_privileges.elevate() or the
+      sysmanage-agent-helper, whose rules are the reviewed list of what the
+      agent may do as root (ROADMAP 28.3); a direct call is a new sudo command
+      nobody reviewed.  Use elevate(), or add a helper action.
+    metadata:
+      category: security
+      cwe: "CWE-250: Execution with Unnecessary Privileges"
+      roadmap: "28.3, 28.7"
+    paths:
+      exclude:
+        - "**/agent_privileges.py"
+        - "**/tests/**"
+        - "**/test_*.py"
+        # Developer and lab tools, run by a person on their own machine.
+        - "scripts/**"
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: '["sudo", ...]'
+              - pattern: '["doas", ...]'
+              - pattern: '["/usr/bin/sudo", ...]'
+              - pattern: '["/usr/local/bin/sudo", ...]'
+              - pattern: '["/usr/bin/doas", ...]'
+          # "sudo -u USER" gives root's privileges AWAY (brew refuses to run
+          # as root), and a comparison names sudo without running it.
+          - pattern-not: '["sudo", "-u", ...]'
+          - pattern-not: '["sudo", "-n", "-u", ...]'
+          - pattern-not: '["sudo", "-H", "-u", ...]'
+          - pattern-not-inside: $X == [...]
+          - pattern-not-inside: $X != [...]
+      - patterns:
+          - pattern: '"$STR"'
+          - metavariable-regex:
+              metavariable: $STR
+              regex: ^(sudo|doas)\s+-?\w
+          - pattern-inside: |
+              $SUB.$RUN(...)
+          - metavariable-regex:
+              metavariable: $RUN
+              regex: ^(run|Popen|call|check_call|check_output|system|create_subprocess_shell)$
+
+  # -------------------------------------------------------------------------
+  # 4. An API route with no authentication dependency
+  # -------------------------------------------------------------------------
+  - id: sysmanage-route-without-auth
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This API route has no authentication dependency: neither its own
+      parameters (Depends(JWTBearer()), Depends(get_current_user),
+      Depends(require_authenticated_user), Depends(require_superadmin), a
+      CurrentUser alias of one) nor its router
+      (APIRouter(dependencies=[Depends(JWTBearer())])).  Anyone who can reach
+      the server can call it.  Add one; a route that is public on purpose
+      (login, health, agent enrollment) says why on a nosemgrep line.
+    metadata:
+      category: security
+      cwe: "CWE-306: Missing Authentication for Critical Function"
+      roadmap: "28.5, 28.7"
+    paths:
+      exclude:
+        - "**/tests/**"
+        - "**/test_*.py"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(...):
+                  ...
+          - pattern: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(...):
+                  ...
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(get|post|put|patch|delete|websocket|api_route)$
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(JWTBearer()), ...], ...)
+              def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG = Depends(JWTBearer()), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: $T = Depends(JWTBearer()), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(JWTBearer()), ...], ...)
+              async def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG = Depends(JWTBearer()), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: $T = Depends(JWTBearer()), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(get_current_user), ...], ...)
+              def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG = Depends(get_current_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: $T = Depends(get_current_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(get_current_user), ...], ...)
+              async def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG = Depends(get_current_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: $T = Depends(get_current_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(require_authenticated_user), ...], ...)
+              def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG = Depends(require_authenticated_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: $T = Depends(require_authenticated_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(require_authenticated_user), ...], ...)
+              async def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG = Depends(require_authenticated_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: $T = Depends(require_authenticated_user), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: Annotated[$T, Depends(JWTBearer())], ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: Annotated[$T, Depends(JWTBearer())], ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: Annotated[$T, Depends(get_current_user)], ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: Annotated[$T, Depends(get_current_user)], ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: Annotated[$T, Depends(require_authenticated_user)], ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: Annotated[$T, Depends(require_authenticated_user)], ...):
+                  ...
+      # The license server's own forms (sysmanage-professional-plus
+      # backend/auth/auth_bearer.py): require_superadmin checks the JWT and
+      # the superadmin claim, and its routes take the user through the alias
+      # ``CurrentUser = Annotated[dict, Depends(get_current_user)]``.  A
+      # ``CurrentUser`` alias must always be such a dependency.
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(require_superadmin), ...], ...)
+              def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG = Depends(require_superadmin), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: Annotated[$T, Depends(require_superadmin)], ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(..., dependencies=[..., Depends(require_superadmin), ...], ...)
+              async def $FUNC(...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG = Depends(require_superadmin), ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: Annotated[$T, Depends(require_superadmin)], ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              def $FUNC(..., $ARG: CurrentUser, ...):
+                  ...
+      - pattern-not: |
+              @$ROUTER.$METHOD(...)
+              async def $FUNC(..., $ARG: CurrentUser, ...):
+                  ...
+      - pattern-not-inside: |
+          $ROUTER = APIRouter(..., dependencies=[..., Depends(JWTBearer()), ...], ...)
+          ...
+
+  # -------------------------------------------------------------------------
+  # 5. A whole-value regex ending in "$"
+  # -------------------------------------------------------------------------
+  - id: sysmanage-dollar-anchor-validator
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This regex checks a whole value with "^...$", but Python's "$" also
+      matches just before a final newline: "halt\n" passes, and the newline
+      reaches a file, argv, a header, a log line or another host.  End the
+      pattern in \Z (or use re.fullmatch).  A pattern meant to match each
+      line of a text takes re.MULTILINE.
+    metadata:
+      category: security
+      cwe: "CWE-625: Permissive Regular Expression"
+      roadmap: "28.2"
+    paths:
+      exclude:
+        - "**/tests/**"
+        - "**/test_*.py"
+    patterns:
+      - pattern-either:
+          # "^...$" anywhere a pattern is compiled or matched
+          - patterns:
+              - pattern-either:
+                  - pattern: re.compile("$RE", ...)
+                  - pattern: re.match("$RE", ...)
+                  - pattern: re.search("$RE", ...)
+              - metavariable-regex:
+                  metavariable: $RE
+                  regex: ^(\^|\\A).*[^\\]\$$
+          # re.match anchors the start itself: "[a-z]+$" is a whole-value check
+          - patterns:
+              - pattern: re.match("$RE", ...)
+              - metavariable-regex:
+                  metavariable: $RE
+                  regex: ^.*[^\\]\$$
+      # Each line of a text: "$" is the end of a line there.
+      - pattern-not: re.$F("$RE", ..., <... re.M ...>, ...)
+      - pattern-not: re.$F("$RE", ..., <... re.MULTILINE ...>, ...)
+      - pattern-not: re.$F("$RE", ..., flags=<... re.M ...>)
+      - pattern-not: re.$F("$RE", ..., flags=<... re.MULTILINE ...>)
+      - metavariable-regex:
+          metavariable: $RE
+          regex: ^(?!.*\(\?[a-z]*m)

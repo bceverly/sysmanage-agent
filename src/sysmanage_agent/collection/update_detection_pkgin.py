@@ -131,8 +131,8 @@ class PkginUpdateMixin:
     # something already installed. "refresh" is a rebuild at the same version
     # and "install" is a new dependency; counting either as an available
     # update would overstate what an operator has to do.
-    _PKGIN_UPGRADE_SECTION = re.compile(r"^\d+ packages to upgrade:\s*$")
-    _PKGIN_SECTION = re.compile(r"^\d+ packages to \w+:\s*$")
+    _PKGIN_UPGRADE_SECTION = re.compile(r"^\d+ packages to upgrade:\s*\Z")
+    _PKGIN_SECTION = re.compile(r"^\d+ packages to \w+:\s*\Z")
 
     def _parse_pkgin_update_line(self, line):
         """Split one ``name-version`` token from pkgin's upgrade list."""

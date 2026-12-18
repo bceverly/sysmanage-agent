@@ -161,6 +161,8 @@ def former(old: Optional[Dict[str, Any]], new: Dict[str, Any]) -> List[str]:
 
 def probe_argv(repository: str) -> List[str]:
     """Run as root: prints the marker's path if ``repository`` holds one."""
+    if not isinstance(repository, str) or not repository.startswith("/"):
+        raise ValueError("not an absolute path")  # never an option to find
     return ["find", repository, "-maxdepth", "1", "-name", MARKER, "-type", "f"]
 
 

@@ -14,6 +14,7 @@ help:
 	@echo "Development targets:"
 	@echo "  make test          - Run all unit tests"
 	@echo "  make test-lucky13  - MITRE Lucky 13 unforgivable-vulnerability checks (also in make security)"
+	@echo "  make fuzz          - Deep fuzz run of the message dispatcher and validators (tests/fuzz)"
 	@echo "  make lint          - Run Python linting"
 	@echo "  make lint-license-headers - Copyright + license header on every source file"
 	@echo "  make lint-license-headers-fix - Add missing headers / bump a stale year"
@@ -761,7 +762,7 @@ endif
 lint-freebsd-port:
 	@$(PYTHON) scripts/check_freebsd_port.py
 
-lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-security-matrix
+lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-security-matrix lint-complexity lint-codebase-rules
 	@echo "=== Python Linting ==="
 	@echo "Running pylint..."
 ifeq ($(OS),Windows_NT)
@@ -1033,6 +1034,14 @@ security-full: security-python security-secrets test-lucky13
 test-lucky13: setup-venv
 	@echo "=== MITRE Lucky 13 (Unforgivable Vulnerabilities) ==="
 	@$(PYTHON) -m pytest tests/lucky13 -m lucky13 -v --tb=short -p no:cacheprovider
+
+# ROADMAP 28.2: the fuzz tests (tests/fuzz) run in every `make test` and CI
+# with a small, fixed example count; this runs them with the large random
+# "fuzz" hypothesis profile.  FUZZ_EXAMPLES overrides the example count.
+.PHONY: fuzz
+fuzz: setup-venv
+	@echo "=== Deep fuzz: message dispatcher and validators (hypothesis 'fuzz' profile) ==="
+	@HYPOTHESIS_PROFILE=fuzz $(if $(FUZZ_EXAMPLES),FUZZ_EXAMPLES=$(FUZZ_EXAMPLES)) $(PYTHON) -m pytest tests/fuzz -q --tb=short -p no:cacheprovider -n auto
 
 # Isolated venv for ``safety`` (requirements-safety.txt): safety 3.8.x requires
 # filelock<4.0, which held .venv on a filelock with ~40 advisories.  The marker
@@ -2880,7 +2889,7 @@ flatpak:
 	@echo ""
 	@# Create runtime-only requirements (exclude dev/test dependencies)
 	@echo "Creating runtime requirements..."
-	@grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit" requirements.txt > installer/flatpak/requirements-runtime.txt
+	@grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit\|^hypothesis" requirements.txt > installer/flatpak/requirements-runtime.txt
 	@echo "✓ Runtime requirements created"
 	@echo ""
 	@# Download Python dependencies as wheels
@@ -4551,3 +4560,16 @@ SUPPLY_VULTURE_ARGS := src main.py --min-confidence 80 \
 SUPPLY_MYPY_ARGS := src main.py --python-executable $(PYTHON) --ignore-missing-imports
 SUPPLY_GATING :=
 include supply-chain.mk
+
+# Cognitive complexity at 15 (SonarQube's python:S3776 threshold) for every
+# Python function outside tests, Cython engines included: refactor, never
+# suppress (ROADMAP 28.34).  scripts/check_cognitive_complexity.py is shared
+# from sysmanage (sync_supply_chain_tooling.py).
+lint-complexity:
+	@$(PYTHON) scripts/check_cognitive_complexity.py src scripts installer main.py
+
+# This codebase's own semgrep rules (ROADMAP 28.7; shared from sysmanage),
+# gating in `lint` and in CI (supply-chain.yml).  A finding is fixed, or
+# suppressed on its line with the reason: # nosemgrep: <rule-id> -- <why>.
+lint-codebase-rules: $(SUPPLY_SEMGREP_DEP)
+	@$(PYTHON) scripts/run_codebase_rules.py --semgrep $(SUPPLY_SEMGREP)

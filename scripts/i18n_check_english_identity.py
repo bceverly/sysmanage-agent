@@ -89,6 +89,30 @@ def mismatches(path: Path) -> list[tuple[str, str]]:
     return bad
 
 
+def _fix_identity(path: Path, rel, bad) -> None:
+    """Reset every offending msgstr in ``path`` to its msgid."""
+    import polib  # noqa: PLC0415
+
+    catalog = polib.pofile(str(path))
+    for entry in catalog:
+        if entry.msgid and entry.msgstr and entry.msgstr != entry.msgid:
+            entry.msgstr = entry.msgid
+    catalog.save(str(path))
+    print(f"[FIXED] {rel}: {len(bad)} entries reset to identity")
+
+
+def _print_mismatches(rel, bad) -> None:
+    """Explain the offending entries of one catalog."""
+    print(f"\nFAIL {rel}: {len(bad)} entrie(s) where the English msgstr is")
+    print("     NOT the English msgid -- these messages say the wrong thing,")
+    print("     and every other locale was translated from them:\n")
+    for msgid, msgstr in bad[:10]:
+        print(f"       msgid  {msgid[:66]}")
+        print(f"       msgstr {msgstr[:66]}\n")
+    if len(bad) > 10:
+        print(f"       ... and {len(bad) - 10} more\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -113,24 +137,10 @@ def main() -> int:
 
         total_bad += len(bad)
         if args.fix:
-            import polib  # noqa: PLC0415
-
-            catalog = polib.pofile(str(path))
-            for entry in catalog:
-                if entry.msgid and entry.msgstr and entry.msgstr != entry.msgid:
-                    entry.msgstr = entry.msgid
-            catalog.save(str(path))
-            print(f"[FIXED] {rel}: {len(bad)} entries reset to identity")
+            _fix_identity(path, rel, bad)
             continue
 
-        print(f"\nFAIL {rel}: {len(bad)} entrie(s) where the English msgstr is")
-        print("     NOT the English msgid -- these messages say the wrong thing,")
-        print("     and every other locale was translated from them:\n")
-        for msgid, msgstr in bad[:10]:
-            print(f"       msgid  {msgid[:66]}")
-            print(f"       msgstr {msgstr[:66]}\n")
-        if len(bad) > 10:
-            print(f"       ... and {len(bad) - 10} more\n")
+        _print_mismatches(rel, bad)
 
     if total_bad and not args.fix:
         print("Fix with: python3 scripts/i18n_check_english_identity.py --fix")

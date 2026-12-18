@@ -12,10 +12,13 @@ including APT, YUM/DNF, and Zypper repository parsing and management.
 
 # pylint: disable=redefined-outer-name,protected-access,too-many-public-methods
 
+import shlex
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from src.sysmanage_agent.core import agent_privileges, root_helper
+from src.sysmanage_agent.operations import linux_repository_operations
 from src.sysmanage_agent.operations.linux_repository_operations import (
     LinuxRepositoryOperations,
 )
@@ -47,6 +50,19 @@ def mock_agent():
     agent.check_updates = AsyncMock()
     agent._send_third_party_repository_update = AsyncMock()
     return agent
+
+
+@pytest.fixture(autouse=True)
+def _argv_through_mock(mock_agent, monkeypatch):
+    """28.2: the handlers run an argv (``run_elevated``), never a shell.
+    Hand it to the agent mock as the command line it stands for, so these
+    tests keep reading ``execute_shell_command``'s calls."""
+
+    async def fake(argv, timeout=300):  # pylint: disable=unused-argument
+        command = shlex.join(agent_privileges.elevate(argv))
+        return await mock_agent.system_ops.execute_shell_command({"command": command})
+
+    monkeypatch.setattr(linux_repository_operations, "run_elevated", fake)
 
 
 @pytest.fixture
@@ -373,16 +389,16 @@ class TestLinuxOperationsRootDetection:
     @pytest.mark.asyncio
     @pytest.mark.usefixtures("unprivileged_sudo")
     async def test_add_apt_repository_as_non_root(self, linux_ops, mock_agent):
-        """Test adding APT repository when running as non-root."""
-        mock_agent.system_ops.execute_shell_command.return_value = {
-            "success": True,
-            "result": {"stdout": "Repository added", "stderr": ""},
-        }
-        with patch("os.geteuid", return_value=1000, create=True):
-            _result = await linux_ops.add_apt_repository("ppa:test/ppa")
-            call_args = mock_agent.system_ops.execute_shell_command.call_args[0][0]
-            # Should have sudo prefix when running as non-root
-            assert call_args["command"].startswith("sudo")
+        """A sudo agent adds it through its root helper: sudoers grants no
+        add-apt-repository since 28.2."""
+        request = AsyncMock(return_value={"ok": True, "exit_code": 0})
+        with patch("os.geteuid", return_value=1000, create=True), patch.object(
+            root_helper, "available", return_value=True
+        ), patch.object(root_helper, "request", request):
+            result = await linux_ops.add_apt_repository("ppa:test/ppa")
+        assert result["success"] is True
+        assert request.call_args[0][0]["op"] == "apt_repository"
+        mock_agent.system_ops.execute_shell_command.assert_not_called()
 
 
 class TestDEB822Parsing:

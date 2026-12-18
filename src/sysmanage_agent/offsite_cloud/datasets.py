@@ -21,7 +21,9 @@ import re
 from typing import Dict, Iterable, List, Optional, Set
 
 SNAP_PREFIX = "sysmanage-offsite-"
-_DATASET = re.compile(r"[A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)*")
+# A pool name starts with a letter, so a name is never read as an option
+# (``zfs receive -F...``, ROADMAP 28.2).
+_DATASET = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]*(/[A-Za-z0-9_.:-]+)*")
 _SNAP = re.compile(re.escape(SNAP_PREFIX) + r"\d{8}T\d{6}Z")
 
 
@@ -157,8 +159,19 @@ def destroy(dataset: str, snapshot: str) -> List[str]:
     return ["zfs", "destroy", f"{valid_dataset(dataset)}@{valid_snapshot(snapshot)}"]
 
 
+# Properties a received stream may not set (ROADMAP 28.2): the copy is sent
+# without -p, so an honest stream carries none and the restored dataset
+# inherits them from its parent, as it is later mounted; ``-x`` keeps that so
+# a crafted stream cannot mount itself over a system directory or share
+# itself over NFS or SMB.
+RECEIVE_INHERITED = ("mountpoint", "canmount", "sharenfs", "sharesmb")
+
+
 def receive(dataset: str) -> List[str]:
-    return ["zfs", "receive", "-u", valid_dataset(dataset)]
+    argv = ["zfs", "receive", "-u"]
+    for prop in RECEIVE_INHERITED:
+        argv += ["-x", prop]
+    return argv + [valid_dataset(dataset)]
 
 
 def parent(dataset: str) -> Optional[str]:

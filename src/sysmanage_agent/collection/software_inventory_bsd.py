@@ -175,7 +175,7 @@ class BSDSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
             if dash and name and version:
                 return name, version, description.strip()
             return None
-        match = re.match(r"^([^-]+(?:-\D[^-]*)*)-(\d[^\s]*)\s+(.*)$", line)  # NOSONAR
+        match = re.match(r"^([^-]+(?:-\D[^-]*)*)-(\d[^\s]*)\s+(.*)\Z", line)  # NOSONAR
         return match.groups() if match else None
 
     def _parse_pkg_output(self, output: str, source_name: str):

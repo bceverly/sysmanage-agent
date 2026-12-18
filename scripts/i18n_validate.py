@@ -55,6 +55,20 @@ def list_locales() -> list[str]:
     )
 
 
+def _tally_block(block: list[str], is_fuzzy: bool, translated: set[str]) -> int:
+    """Record one entry's msgid in ``translated``; return 1 if it is fuzzy."""
+    if not block:
+        return 0
+    msgid = _extract_quoted(block, "msgid")
+    msgstr = _extract_quoted(block, "msgstr")
+    if msgid is None or not msgstr:
+        return 0
+    if is_fuzzy:
+        return 1
+    translated.add(msgid)
+    return 0
+
+
 def parse_po_msgids(po_path: Path) -> tuple[set[str], int]:
     """Return (set of translated msgids, fuzzy count) for one .po file.
 
@@ -69,36 +83,22 @@ def parse_po_msgids(po_path: Path) -> tuple[set[str], int]:
     block: list[str] = []
     is_fuzzy = False
 
-    def flush():
-        nonlocal block, is_fuzzy, fuzzy_count
-        if not block:
-            block = []
-            is_fuzzy = False
-            return
-        msgid = _extract_quoted(block, "msgid")
-        msgstr = _extract_quoted(block, "msgstr")
-        if msgid is not None and msgstr:
-            if is_fuzzy:
-                fuzzy_count += 1
-            else:
-                translated.add(msgid)
-        block = []
-        is_fuzzy = False
-
     for line in text.splitlines():
         if not line.strip() and block:
-            flush()
+            fuzzy_count += _tally_block(block, is_fuzzy, translated)
+            block = []
+            is_fuzzy = False
             continue
         if line.startswith("#, ") and "fuzzy" in line:
             is_fuzzy = True
         block.append(line)
-    flush()
+    fuzzy_count += _tally_block(block, is_fuzzy, translated)
     translated.discard("")  # PO header has empty msgid
     return translated, fuzzy_count
 
 
-_QUOTED = re.compile(r'^(?P<key>msgid|msgstr)\s+"(?P<val>.*)"\s*$')
-_CONT = re.compile(r'^"(?P<val>.*)"\s*$')
+_QUOTED = re.compile(r'^(?P<key>msgid|msgstr)\s+"(?P<val>.*)"\s*\Z')
+_CONT = re.compile(r'^"(?P<val>.*)"\s*\Z')
 
 
 def _extract_quoted(block: list[str], key: str) -> str | None:

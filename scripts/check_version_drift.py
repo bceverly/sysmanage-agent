@@ -201,6 +201,27 @@ def _assert_newer(candidate: str) -> int:
     return 0
 
 
+def _find_drift(expected: str) -> list:
+    """Print each tracked file's state; return the drifted ones."""
+    drift = []
+    for rel, kind in TRACKED_FILES:
+        path = REPO_ROOT / rel
+        if not path.exists():
+            print(f"  ?  {rel}  (missing -- skipping)")
+            continue
+        reader, writer = HANDLERS[kind]
+        actual = reader(path)
+        if actual is None:
+            print(f"  ?  {rel}  (could not parse current version)")
+            continue
+        if actual != expected:
+            print(f"  X  {rel}: {actual}  (expected {expected})")
+            drift.append((path, rel, actual, writer))
+        else:
+            print(f"  OK {rel}: {actual}")
+    return drift
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Compare on-disk version markers to the highest " "GitHub tag."
@@ -243,22 +264,7 @@ def main() -> int:
             # Soft-skip: offline / rate-limited / repo has no tags yet.
             return 0
         print(f"Highest GitHub tag ({GITHUB_REPO}): v{expected}")
-    drift = []
-    for rel, kind in TRACKED_FILES:
-        path = REPO_ROOT / rel
-        if not path.exists():
-            print(f"  ?  {rel}  (missing -- skipping)")
-            continue
-        reader, writer = HANDLERS[kind]
-        actual = reader(path)
-        if actual is None:
-            print(f"  ?  {rel}  (could not parse current version)")
-            continue
-        if actual != expected:
-            print(f"  X  {rel}: {actual}  (expected {expected})")
-            drift.append((path, rel, actual, writer))
-        else:
-            print(f"  OK {rel}: {actual}")
+    drift = _find_drift(expected)
 
     if not drift:
         print("All version markers in sync.")

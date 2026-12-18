@@ -110,43 +110,58 @@ HELPER = globals().get("HELPER") or {}
 
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RESTATE = "/etc/restate"
-KEY_NAME = re.compile(rf"^{UUID}-\d{{1,2}}\.key$")
+KEY_NAME = re.compile(rf"^{UUID}-\d{{1,2}}\.key\Z")
 FAMILIES = (
-    (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf$")),
-    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc$")),
-    (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules$")),
+    (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf\Z")),
+    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc\Z")),
+    (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules\Z")),
     (RESTATE + "/tokens",
-     re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token$")),
-    (RESTATE + "/proxy-ca", re.compile(rf"^{UUID}(\.(replica|offsite)\.{UUID})?\.pem$")),
-    (RESTATE + "/proxy.d", re.compile(r"^\w[\w.-]{0,63}\.conf$", re.ASCII)),
+     re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token\Z")),
+    (RESTATE + "/proxy-ca", re.compile(rf"^{UUID}(\.(replica|offsite)\.{UUID})?\.pem\Z")),
+    (RESTATE + "/proxy.d", re.compile(r"^\w[\w.-]{0,63}\.conf\Z", re.ASCII)),
     ("/run/sysmanage-agent/backup-keys", KEY_NAME),
     ("/var/run/sysmanage-agent/backup-keys", KEY_NAME),
-    ("/var/lib/pacman", re.compile(r"^db\.lck$")),
+    ("/var/lib/pacman", re.compile(r"^db\.lck\Z")),
 )  # fmt: skip
-RUN_DIR = re.compile(rf"^{RESTATE}/(clone|transfer)/({UUID})$")
+RUN_DIR = re.compile(rf"^{RESTATE}/(clone|transfer)/({UUID})\Z")
 RUN_FILES = {
-    "clone": re.compile(r"^(token|proxy-ca\.pem|clones\.csv|first-boot\.sh)$"),
-    "transfer": re.compile(r"^(token|proxy-ca\.pem|signer\.asc)$"),
+    "clone": re.compile(r"^(token|proxy-ca\.pem|clones\.csv|first-boot\.sh)\Z"),
+    "transfer": re.compile(r"^(token|proxy-ca\.pem|signer\.asc)\Z"),
 }
 REPO_DIRS = ["/etc/apt/sources.list.d", "/etc/yum.repos.d", "/etc/zypp/repos.d",
              "/usr/local/etc/pkg/repos"]  # fmt: skip
 FREEBSD_REPOS = "/usr/local/etc/pkg/repos"
-REPO_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources|repo|conf)$")
+REPO_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources|repo|conf)\Z")
 # Never removed by a plan whatever the rules add (deny_prefixes adds more).
 DENY = ["/proc", "/sys", "/dev", "/boot", "/etc/sudoers", "/etc/sudoers.d",
         "/etc/doas.conf", "/etc/sysmanage-agent-helper.json",
         "/usr/local/etc/sysmanage-agent-helper.json",
         "/usr/pkg/etc/sysmanage-agent-helper.json", "/var/lib/sysmanage-agent-helper",
         "/var/db/sysmanage-agent-helper"]  # fmt: skip
+# The agent's own trust configuration and state: a copy of the agent's
+# backup/agent_trust.DEPLOY_PROTECTED_UNIX (the helper never imports agent
+# code; a test holds the copies equal).  A plan never writes, moves over,
+# removes or re-owns them, so the server cannot turn the host's own switches
+# (script_execution.enabled, security.require_signed_commands) back on (28.2).
+AGENT_TRUST = [p for etc in ("/etc", "/private/etc", "/usr/local/etc", "/usr/pkg/etc")
+               for p in (f"{etc}/sysmanage-agent.yaml", f"{etc}/sysmanage-agent",
+                         f"{etc}/sudoers.d/sysmanage-agent", f"{etc}/doas.d/sysmanage-agent",
+                         f"{etc}/sysmanage-agent-helper.json")]  # fmt: skip
+AGENT_TRUST += ["/var/lib/sysmanage-agent-helper", "/var/db/sysmanage-agent-helper",
+                "/var/snap/sysmanage-agent/common", "/var/snap/sysmanage-agent-strict/common"]
+AGENT_TRUST += [f"{d}/sysmanage-agent-helper{part}"
+                for d in ("/usr/sbin", "/usr/local/sbin", "/usr/pkg/sbin")
+                for part in ("", "-crypto", "-repos", "-files", "-plan", "-ops", "-backup")]
+AGENT_TRUST += ["/var/lib/sysmanage-agent", "/var/db/sysmanage-agent"]  # fmt: skip
 RM_NAMES = ("rm", "/bin/rm", "/usr/bin/rm")
-RM_OPTION = re.compile(r"^-[frR]+$")
+RM_OPTION = re.compile(r"^-[frR]+\Z")
 SWAP_MOUNTS = ("/", "/var", "/home", "/usr")
 SWAP_FILE, SWAP_SUBVOLUME, SWAP_ZVOL = "sysmanage.swap", "sysmanage-swap", "sysmanage-swap"
 # Each name starts with a letter or digit: never an option.
-POOL = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,254}$")
-DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]*(/[A-Za-z0-9][A-Za-z0-9_.:-]*)*$")
-SEAL = re.compile(rf"^sysmanage-{UUID}$")
-OFFSITE = re.compile(r"^sysmanage-offsite-\d{8}T\d{6}Z$")
+POOL = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,254}\Z")
+DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]*(/[A-Za-z0-9][A-Za-z0-9_.:-]*)*\Z")
+SEAL = re.compile(rf"^sysmanage-{UUID}\Z")
+OFFSITE = re.compile(r"^sysmanage-offsite-\d{8}T\d{6}Z\Z")
 MARKER = "restate-repository"
 BTRFS_SUBVOLUME_ROOT_INODE = 256
 DAY = 86400
@@ -542,10 +557,12 @@ def op_plan_remove(rules, state, request, now):
                if c.get("argv") == argv and (as_root or c.get("sudo") is True)]  # fmt: skip
     if not matches:
         raise Refused("not_signed", "the server's plan runs no such rm as root")
-    deny = DENY + [d for d in conf.get("deny_prefixes") or [] if isinstance(d, str)]
+    deny = DENY + AGENT_TRUST + [d for d in conf.get("deny_prefixes") or [] if isinstance(d, str)]
     for path in paths:
         if path.count("/") < 2 or any(_within(path, d) for d in deny):
             raise Refused("denied_path", f"{path} may not be removed")
+        if any(_within(d, path) for d in AGENT_TRUST):  # rm -r of a directory above one
+            raise Refused("denied_path", f"{path} holds the agent's own files")
     digest = hashlib.sha256(json.dumps(argv).encode("utf-8")).hexdigest()[:32]
     once(state, meta, "plan_rm:" + digest, now, times=len(matches))
     errors = [e for e in (_remove_one(p, force, recursive, deny) for p in paths) if e]
@@ -778,6 +795,66 @@ def op_storage_retire(rules, state, request, now):
     finally:
         os.close(fd)
     return {"ok": True, "kind": kind}
+
+
+# ------------------------------------------- what the quarantine op may move
+# The helper's quarantine op (in the helper itself) asks quarantine_denied.
+# The same lists as the agent's (src/sysmanage_agent/collection/
+# quarantine_paths.py); a test holds the two equal.
+# System locations: refused unless the rules say quarantine.allow_system_paths.
+QUARANTINE_SYSTEM = ("/etc", "/private/etc", "/usr", "/bin", "/sbin", "/boot", "/System", "/bsd",
+                     "/bsd.rd", "/bsd.mp", "/bsd.sp", "/netbsd")  # fmt: skip
+QUARANTINE_NOT_SYSTEM = ("/usr/home",)  # FreeBSD's home directories
+QUARANTINE_LIB = re.compile(r"^/lib[^/]*(?:/|$)")
+# Never, whatever the rules say: the runtime file systems and the agent's own
+# install, state, logs, configuration, sudoers / doas rules, helper and rules.
+QUARANTINE_ALWAYS = (
+    "/proc", "/sys", "/dev", "/run", "/var/run", "/private/var/run", "/opt/sysmanage-agent",
+    "/var/lib/sysmanage-agent", "/var/db/sysmanage-agent", "/var/log/sysmanage-agent",
+    "/var/lib/sysmanage-agent-helper", "/var/db/sysmanage-agent-helper",
+    "/etc/sysmanage-agent.yaml", "/etc/sysmanage-agent-helper.json",
+    "/usr/local/etc/sysmanage-agent-helper.json", "/usr/pkg/etc/sysmanage-agent-helper.json",
+    "/etc/sudoers", "/etc/sudoers.d", "/private/etc/sudoers", "/private/etc/sudoers.d",
+    "/usr/local/etc/sudoers", "/usr/local/etc/sudoers.d", "/usr/pkg/etc/sudoers",
+    "/usr/pkg/etc/sudoers.d", "/etc/doas.conf", "/etc/doas.d", "/usr/local/etc/doas.conf",
+)  # fmt: skip
+# In the system locations and these trees, anything named for SysManage is
+# the agent's (helper, scanners, units, rc scripts, libraries, swap).
+QUARANTINE_AGENT_TREES = ("/opt", "/var/lib", "/var/db", "/var/log", "/var/snap", "/snap")
+QUARANTINE_AGENT_NAME = re.compile(r"/(?:sysmanage|org\.sysmanage\.)")
+
+
+def _under_any(path, bases):
+    return any(path == base or path.startswith(base.rstrip("/") + "/") for base in bases)
+
+
+def _fold(path):
+    """macOS file systems ignore case: /ETC/sudoers is /etc/sudoers."""
+    return path.lower() if sys.platform == "darwin" else path
+
+
+def quarantine_system(path):
+    """Whether ``path`` lies in a system location (the opt-in set)."""
+    path = _fold(path)
+    if _under_any(path, [_fold(p) for p in QUARANTINE_NOT_SYSTEM]):
+        return False
+    return bool(QUARANTINE_LIB.match(path)) or _under_any(
+        path, [_fold(p) for p in QUARANTINE_SYSTEM]
+    )
+
+
+def quarantine_denied(path, allow_system, extra=()):
+    """Whether the quarantine op refuses ``path``: always ``extra`` (the
+    rules' deny_prefixes, the store, the helper's state and rules file) and
+    QUARANTINE_ALWAYS, and the system locations unless ``allow_system``."""
+    folded = _fold(path)
+    if _under_any(folded, [_fold(p) for p in tuple(extra) + QUARANTINE_ALWAYS]):
+        return True
+    if QUARANTINE_AGENT_NAME.search(folded) and (
+        quarantine_system(path) or _under_any(folded, QUARANTINE_AGENT_TREES)
+    ):
+        return True
+    return not allow_system and quarantine_system(path)
 
 
 OPS = {

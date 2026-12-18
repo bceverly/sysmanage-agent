@@ -50,17 +50,17 @@ OPERATIONS = ("append", "read")
 MAX_CA_BYTES = 64 * 1024
 CERT_WARN_DAYS = 21
 
-_CLIENT = re.compile(r"^\w[\w.-]{0,63}$", re.ASCII)
-_SHA256 = re.compile(r"^[0-9a-f]{64}$")
-_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_CLIENT = re.compile(r"^\w[\w.-]{0,63}\Z", re.ASCII)
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 _HOSTNAME = re.compile(
     r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z"
 )
 _URL = re.compile(
-    r"^https://(\[[0-9A-Fa-f:.]+\]|[^/:\[\]]+)(?::(\d{1,5}))?/v1/([^/]+)$"
+    r"^https://(\[[0-9A-Fa-f:.]+\]|[^/:\[\]]+)(?::(\d{1,5}))?/v1/([^/]+)\Z"
 )
-_REPO_DIR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
+_REPO_DIR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\Z")
 _CERT = "-----BEGIN CERTIFICATE-----"
 
 
@@ -142,7 +142,7 @@ def check_host_proxy(value: Any) -> Optional[Dict[str, Any]]:
 
 
 _BANDWIDTH = re.compile(
-    r"^(?:(\d{2})-(\d{2}) )?(unlimited|([1-9]\d{0,6})(KiB|MiB|GiB)/s)$"
+    r"^(?:(\d{2})-(\d{2}) )?(unlimited|([1-9]\d{0,6})(KiB|MiB|GiB)/s)\Z"
 )
 _RATE_SCALE = {"KiB": 1 << 10, "MiB": 1 << 20, "GiB": 1 << 30}
 MIN_RATE = 64 << 10  # restate-proxy's least rate
@@ -419,6 +419,16 @@ def render_grant(
     if limits:
         lines += [f"bandwidth = {rule}" for rule in grant.get("bandwidth") or []]
     lines.append(f"label = {label(target_id)}")
+    return grant_text(lines)
+
+
+def grant_text(lines: List[str]) -> str:
+    """A grant file from its lines, each ``key = value`` held to ONE line:
+    a line break or other control character in a value would be a second
+    key to restate-proxy (28.2)."""
+    for line in lines:
+        if any(ord(char) < 32 or ord(char) == 127 for char in line):
+            raise PolicyError("a proxy grant value is not one line of text")
     return "\n".join(lines) + "\n"
 
 

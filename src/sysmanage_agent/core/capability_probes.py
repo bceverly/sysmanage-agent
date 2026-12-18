@@ -257,6 +257,7 @@ PRIVILEGED_COMMANDS = frozenset(
         "ubuntu_pro_enable_service",
         "ubuntu_pro_disable_service",
         "resync_clock",
+        "refresh_ca_trust",
         "ensure_swap",
         "remove_swap",
         "quarantine_file",
@@ -285,6 +286,7 @@ SANDBOX_BLOCKED_COMMANDS = frozenset(
         "execute_shell",
         "execute_script",
         "execute_command_sequence",
+        "refresh_ca_trust",
         "deploy_files",
         "apply_deployment_plan",
         "apply_config_profile",
@@ -482,6 +484,32 @@ def _suppression_reason(command, this_system, these_distros, lookup):
     return reasoner(lookup, this_system) if reasoner is not None else None
 
 
+def _runtime_reason(
+    command: str, sandbox: Optional[str], privilege: Optional[str]
+) -> Optional[str]:
+    """Why a command the platform supports still cannot run here: the agent's
+    sandbox blocks it, or it needs privileges the agent was not given."""
+    if sandbox and _sandbox_blocks(sandbox, command):
+        return REASON_SANDBOXED
+    if privilege == "none" and command in PRIVILEGED_COMMANDS:
+        return REASON_NOT_PRIVILEGED
+    return None
+
+
+def _apply_build_excluded(
+    suppressed: Dict[str, str],
+    available: Iterable[str],
+    build_excluded: Mapping[str, str],
+) -> None:
+    """Merge a trimmed build's exclusions into ``suppressed``."""
+    # Build-time wins: if an artifact shipped without the code, no runtime
+    # probe can make it available again.
+    available_set = set(available)
+    for command, reason in build_excluded.items():
+        if command in available_set:
+            suppressed[command] = reason
+
+
 def detect_suppressed(
     available: Iterable[str],
     *,
@@ -531,22 +559,34 @@ def detect_suppressed(
         reason = _suppression_reason(command, this_system, these_distros, lookup)
         if _legacy_stub(handlers.get(command)):
             reason = REASON_ENGINE_PLAN
+        reason = reason or _runtime_reason(command, sandbox, privilege)
         if reason:
             suppressed[command] = reason
-        elif sandbox and _sandbox_blocks(sandbox, command):
-            suppressed[command] = REASON_SANDBOXED
-        elif privilege == "none" and command in PRIVILEGED_COMMANDS:
-            suppressed[command] = REASON_NOT_PRIVILEGED
 
     if build_excluded:
-        # Build-time wins: if an artifact shipped without the code, no runtime
-        # probe can make it available again.
-        available_set = set(available)
-        for command, reason in build_excluded.items():
-            if command in available_set:
-                suppressed[command] = reason
+        _apply_build_excluded(suppressed, available, build_excluded)
 
     return dict(sorted(suppressed.items()))
+
+
+# The host owner switched the feature off in this host's agent configuration
+# (``config_management.enabled: false``, ROADMAP 28.2).  The host's choice,
+# not a gap in the agent: the server shows it and does not count it as
+# "limited".
+REASON_TURNED_OFF_ON_HOST = "turned_off_on_host"
+
+
+def host_switched_off(config: Any) -> Dict[str, str]:
+    """``{command: reason}`` for commands this host's own configuration turns
+    off, merged with ``build_excluded``: a config read only (design rule 3).
+    No configuration means the defaults, which turn nothing off."""
+    try:
+        enabled = config.is_config_management_enabled()
+    except AttributeError:
+        return {}
+    if enabled is False:
+        return {"apply_config_profile": REASON_TURNED_OFF_ON_HOST}
+    return {}
 
 
 def build_excluded_from_env() -> Dict[str, str]:

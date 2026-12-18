@@ -67,7 +67,9 @@ def is_express(message: Dict[str, Any]) -> bool:
     data = message.get("data") if isinstance(message, dict) else None
     if not isinstance(data, dict):
         return False
-    if data.get("command_type") in EXPRESS_COMMANDS:
+    kind = data.get("command_type")
+    # A list here raised TypeError (unhashable) out of the dispatcher (28.2 fuzz).
+    if isinstance(kind, str) and kind in EXPRESS_COMMANDS:
         return True
     # A deployment plan the server marks express: short, and safe beside any
     # other (a canceled clone's teardown must not wait two hours behind the
@@ -598,19 +600,8 @@ class MessageHandlerQueueMixin:
             else:
                 self.queue_manager.mark_completed(queue_id)
 
-    async def on_connection_established(  # NOSONAR - async required by caller interface
-        self,
-    ):
-        """
-        Called when WebSocket connection is established.
-        Recovers stuck messages and starts processing queued messages.
-
-        Note: async is required because callers await this method.
-        """
-        self.logger.info("Connection established, starting queue processing")
-
-        # Nothing sent on an earlier connection will be confirmed on this one.
-        self.delivery.reset()
+    def _requeue_unconfirmed_on_connect(self) -> None:
+        """Put back what an earlier connection sent but never saw confirmed."""
         try:
             resent = self.queue_manager.requeue_unconfirmed()
             if resent:
@@ -621,6 +612,8 @@ class MessageHandlerQueueMixin:
         except Exception as error:
             self.logger.error(_("Error requeuing unconfirmed messages: %s"), error)
 
+    def _recover_stuck_on_connect(self) -> None:
+        """Release messages left ``in_progress`` by a crash or disconnect."""
         # Recover any messages stuck in 'in_progress' state from previous crash/disconnect.
         # On this process's first connection every in_progress message is an
         # orphan -- the process that started it is gone -- whatever its age.
@@ -644,6 +637,22 @@ class MessageHandlerQueueMixin:
                 )
         except Exception as error:
             self.logger.error(_("Error recovering stuck messages: %s"), error)
+
+    async def on_connection_established(  # NOSONAR - async required by caller interface
+        self,
+    ):
+        """
+        Called when WebSocket connection is established.
+        Recovers stuck messages and starts processing queued messages.
+
+        Note: async is required because callers await this method.
+        """
+        self.logger.info("Connection established, starting queue processing")
+
+        # Nothing sent on an earlier connection will be confirmed on this one.
+        self.delivery.reset()
+        self._requeue_unconfirmed_on_connect()
+        self._recover_stuck_on_connect()
 
         # Prune completed history.  ``cleanup_old_messages`` has existed (and been
         # unit-tested) since the queue landed, but NOTHING in the agent ever

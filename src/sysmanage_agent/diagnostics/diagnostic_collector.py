@@ -16,6 +16,13 @@ from typing import Dict, Any
 
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
 from src.sysmanage_agent.diagnostics import diagnostic_commands
+from src.sysmanage_agent.diagnostics.diagnostic_redaction import (
+    agent_config_path,
+    agent_log_path,
+    redacted_config,
+    requested_types,
+)
+from src.sysmanage_agent.utils import log_redaction
 
 from src.i18n import _
 
@@ -38,7 +45,9 @@ class DiagnosticCollector:
         """Collect system diagnostics and send to server."""
         try:
             collection_id = parameters.get("collection_id")
-            collection_types = parameters.get("collection_types", [])
+            collection_types = requested_types(
+                parameters.get("collection_types", []), self.logger
+            )
 
             self.logger.info(
                 "Starting diagnostics collection for ID: %s", collection_id
@@ -206,8 +215,10 @@ class DiagnosticCollector:
         self.logger.info("Preparing to send diagnostic data to server...")
         send_start_time = datetime.now(timezone.utc)
 
+        # Nothing secret leaves the host in a bundle: config values under
+        # secret-named keys, keys, tokens and passwords in any log section.
         diagnostic_message = self.agent.create_message(
-            "diagnostic_collection_result", diagnostic_data
+            "diagnostic_collection_result", log_redaction.redact(diagnostic_data)
         )
 
         self.logger.info(
@@ -404,9 +415,11 @@ class DiagnosticCollector:
             # Get agent configuration (our own config) - works on both platforms
             try:
                 async with aiofiles.open(
-                    "config.yaml", "r", encoding="utf-8"
+                    agent_config_path(self.agent), "r", encoding="utf-8"
                 ) as file_handle:
-                    config_files["agent_config"] = await file_handle.read()
+                    config_files["agent_config"] = redacted_config(
+                        await file_handle.read()
+                    )
             except Exception:
                 config_files["agent_config"] = "Agent config not readable"
 
@@ -667,11 +680,13 @@ class DiagnosticCollector:
             # Get recent agent logs
             try:
                 async with aiofiles.open(
-                    "logs/agent.log", "r", encoding="utf-8"
+                    agent_log_path(self.agent), "r", encoding="utf-8"
                 ) as file_handle:
                     # Get last 100 lines
                     lines = await file_handle.readlines()
-                    agent_logs["recent_logs"] = "".join(lines[-100:])
+                    agent_logs["recent_logs"] = log_redaction.redact_text(
+                        "".join(lines[-100:])
+                    )
             except Exception:
                 agent_logs["recent_logs"] = "Agent logs not accessible"
 
@@ -704,11 +719,13 @@ class DiagnosticCollector:
             # Get agent error logs
             try:
                 async with aiofiles.open(
-                    "logs/agent.log", "r", encoding="utf-8"
+                    agent_log_path(self.agent), "r", encoding="utf-8"
                 ) as file_handle:
                     lines = await file_handle.readlines()
                     error_lines = [line for line in lines if "ERROR" in line.upper()]
-                    error_logs["agent_errors"] = "".join(error_lines[-50:])
+                    error_logs["agent_errors"] = log_redaction.redact_text(
+                        "".join(error_lines[-50:])
+                    )
             except Exception:
                 error_logs["agent_errors"] = "Agent error logs not accessible"
 

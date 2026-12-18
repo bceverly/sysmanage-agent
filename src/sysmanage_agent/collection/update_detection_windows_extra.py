@@ -65,6 +65,20 @@ def _columns(rule: str) -> List[int]:
     return [match.start() for match in re.finditer(r"-+", rule)]
 
 
+def _table_rows(lines: List[str], rule: str) -> List[Dict[str, str]]:
+    """The rows of current scoop's status table, ``lines`` being everything
+    under the dashes of its header ``rule``."""
+    starts = _columns(rule)
+    found: List[Dict[str, str]] = []
+    for row in lines:
+        if not row.strip():
+            continue
+        cells = [row[a:b].strip() for a, b in zip(starts, starts[1:] + [None])]
+        if len(cells) >= 3 and cells[0] and cells[2]:
+            found.append({"name": cells[0], "installed": cells[1], "latest": cells[2]})
+    return found
+
+
 def parse_scoop_status(text: str) -> List[Dict[str, str]]:
     """``[{"name", "installed", "latest"}]`` from ``scoop status``: the table
     of current scoop (``Name  Installed Version  Latest Version ...``) or the
@@ -74,16 +88,7 @@ def parse_scoop_status(text: str) -> List[Dict[str, str]]:
     for index, line in enumerate(lines):
         rule = lines[index + 1] if index + 1 < len(lines) else ""
         if line.lstrip().startswith("Name") and rule.strip().startswith("-"):
-            starts = _columns(rule)
-            for row in lines[index + 2 :]:
-                if not row.strip():
-                    continue
-                cells = [row[a:b].strip() for a, b in zip(starts, starts[1:] + [None])]
-                if len(cells) >= 3 and cells[0] and cells[2]:
-                    found.append(
-                        {"name": cells[0], "installed": cells[1], "latest": cells[2]}
-                    )
-            return found
+            return found + _table_rows(lines[index + 2 :], rule)
         legacy = _LEGACY_STATUS.match(line)
         if legacy:
             found.append({"name": legacy.group(1), "installed": legacy.group(2),

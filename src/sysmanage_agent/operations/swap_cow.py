@@ -50,7 +50,7 @@ SUBVOLUME = "sysmanage-swap"
 FILE_NAME = "sysmanage.swap"
 ZVOL = "sysmanage-swap"
 LINUX_POOLS = ("rpool", "zroot")
-_POOL = re.compile(r"^[A-Za-z0-9_.:-]+$")
+_POOL = re.compile(r"^[A-Za-z0-9_.:-]+\Z")
 _BSD_MOUNT = re.compile(r"^(\S+) on (\S+) \((\w+)")
 DEVICE_WAIT_SECONDS = 15
 

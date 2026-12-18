@@ -13,6 +13,7 @@ doesn't ship tens of thousands of rows every interval.
 """
 
 import logging
+import os
 import subprocess  # nosec B404 # fixed argv through the privileged runner
 import time
 from datetime import datetime, timezone
@@ -31,6 +32,25 @@ from src.sysmanage_agent.core.agent_privileges import (
 # server.  We keep the most resource-hungry ones (the ones an operator would
 # want to see/kill); truncation is logged, never silent.
 MAX_PROCESSES = 1000
+
+# Processes the agent never signals, whoever asks (ROADMAP 28.2): init /
+# launchd (PID 1), the kernel's own (PID 0, Windows' System at 4) and the
+# Windows processes whose death stops the machine (csrss -> bugcheck).
+_PROTECTED_PIDS = frozenset({0, 1})
+_WINDOWS_PROTECTED_PIDS = frozenset({4})
+_WINDOWS_CRITICAL = frozenset(
+    {
+        "system",
+        "registry",
+        "smss.exe",
+        "csrss.exe",
+        "wininit.exe",
+        "winlogon.exe",
+        "services.exe",
+        "lsass.exe",
+        "memory compression",
+    }
+)
 
 # "caller said nothing", distinct from ``None`` which means "no cap".
 _DEFAULT_CAP: Any = object()
@@ -166,11 +186,16 @@ class ProcessCollector:
     ) -> Dict[str, Any]:
         """Terminate ``pid``.
 
-        ``force`` sends SIGKILL instead of SIGTERM.  ``expected_name`` is an
-        optional safety check -- if given and the live process name doesn't
-        match, the kill is refused (guards against PID reuse between the
-        snapshot the operator saw and now).
+        ``force`` sends SIGKILL instead of SIGTERM.  ``expected_name`` is the
+        name the operator saw, and it is required (ROADMAP 28.2): without it,
+        or when the live process name cannot be read or differs, the kill is
+        refused and nothing is signaled (guards against PID reuse between
+        the snapshot the operator saw and now).
         """
+        refused = _protected_pid(pid) or _name_missing(expected_name)
+        if refused:
+            self.logger.warning(_("Refused to signal PID %s: %s"), pid, refused)
+            return {"success": False, "error": refused}
         try:
             proc = psutil.Process(pid)
         except psutil.NoSuchProcess:
@@ -181,7 +206,12 @@ class ProcessCollector:
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             actual_name = None
 
-        if expected_name and actual_name and actual_name != expected_name:
+        refused = _live_name_problem(actual_name)
+        if refused:
+            self.logger.warning(_("Refused to signal PID %s: %s"), pid, refused)
+            return {"success": False, "error": refused}
+
+        if actual_name != expected_name:
             return {
                 "success": False,
                 "error": _(
@@ -226,6 +256,44 @@ class ProcessCollector:
             "signal": "SIGKILL" if force else "SIGTERM",
             "exited": exited,
         }
+
+
+def _protected_pid(pid: Any) -> Optional[str]:
+    """Why ``pid`` is never signaled, or None: not a real process number,
+    init / the kernel, or the agent itself."""
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid < 0:
+        return _("not a process number")
+    windows = os.name == "nt"
+    if pid in _PROTECTED_PIDS or (windows and pid in _WINDOWS_PROTECTED_PIDS):
+        return _("a process the system cannot run without")
+    if pid == os.getpid():
+        return _("the agent's own process")
+    return None
+
+
+def _name_missing(expected_name: Any) -> Optional[str]:
+    """Why a kill without the name the operator saw is refused, or None
+    (ROADMAP 28.2): the name is what proves the PID still belongs to the
+    process the operator chose."""
+    if isinstance(expected_name, str) and expected_name.strip():
+        return None
+    return _("the process name was not sent, so the process cannot be confirmed")
+
+
+def _live_name_problem(actual_name: Optional[str]) -> Optional[str]:
+    """Why the live process is never signaled, by its name, or None: a
+    process Windows cannot run without, or one whose name cannot be read
+    (so it cannot be confirmed as the one the operator chose)."""
+    if _critical_name(actual_name):
+        return _("a process the system cannot run without")
+    if actual_name is None:
+        return _("its name cannot be read, so it cannot be confirmed")
+    return None
+
+
+def _critical_name(name: Optional[str]) -> bool:
+    """Whether ``name`` is a Windows process the machine stops without."""
+    return os.name == "nt" and bool(name) and name.lower() in _WINDOWS_CRITICAL
 
 
 def _signal_privileged(pid: int, force: bool) -> bool:

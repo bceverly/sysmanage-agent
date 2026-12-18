@@ -43,7 +43,7 @@ def install_packages_with_env(packages, env_vars=None):
     if env_vars:
         print(f"With environment: {env_vars}")
 
-    result = subprocess.run(cmd, env=env)
+    result = subprocess.run(cmd, env=env, check=False)
     return result.returncode == 0
 
 
@@ -68,7 +68,9 @@ def install_grpcio_netbsd():
     # First try without building (use wheel if available)
     print("Attempting to install grpcio from pre-built wheel...")
     result = subprocess.run(
-        [sys.executable, "-m", "pip", "install", "grpcio"], capture_output=True
+        [sys.executable, "-m", "pip", "install", "grpcio"],
+        capture_output=True,
+        check=False,
     )
 
     if result.returncode == 0:
@@ -86,6 +88,38 @@ def install_grpcio_netbsd():
         print("  This is non-critical for development")
 
     return success
+
+
+def _install_semgrep_bsd(system):
+    """semgrep on NetBSD/OpenBSD, where grpcio may need building first."""
+    # Install semgrep which pulls in grpcio
+    print(f"\n=== Installing semgrep for {system} ===")
+
+    if system == "netbsd":
+        # Pre-install grpcio with C++17 flag before semgrep
+        install_grpcio_netbsd()
+
+    # Now install semgrep (will use already-installed grpcio or skip if failed)
+    print("\nInstalling semgrep...")
+    result = subprocess.run(
+        [sys.executable, "-m", "pip", "install", "semgrep"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    if result.returncode == 0:
+        print("✓ semgrep installed")
+    else:
+        # Check if semgrep is already installed
+        check = subprocess.run(
+            [sys.executable, "-c", "import semgrep"], capture_output=True, check=False
+        )
+        if check.returncode == 0:
+            print("✓ semgrep already available")
+        else:
+            print("⚠ semgrep installation incomplete")
+            print("  Security scanning in CI/CD will still work")
 
 
 def main():
@@ -125,33 +159,7 @@ def main():
 
     # Handle platform-specific packages
     if system in ["netbsd", "openbsd"]:
-        # Install semgrep which pulls in grpcio
-        print(f"\n=== Installing semgrep for {system} ===")
-
-        if system == "netbsd":
-            # Pre-install grpcio with C++17 flag before semgrep
-            install_grpcio_netbsd()
-
-        # Now install semgrep (will use already-installed grpcio or skip if failed)
-        print("\nInstalling semgrep...")
-        result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "semgrep"],
-            capture_output=True,
-            text=True,
-        )
-
-        if result.returncode == 0:
-            print("✓ semgrep installed")
-        else:
-            # Check if semgrep is already installed
-            check = subprocess.run(
-                [sys.executable, "-c", "import semgrep"], capture_output=True
-            )
-            if check.returncode == 0:
-                print("✓ semgrep already available")
-            else:
-                print("⚠ semgrep installation incomplete")
-                print("  Security scanning in CI/CD will still work")
+        _install_semgrep_bsd(system)
     else:
         # Linux, macOS, Windows - standard installation
         print("\n=== Installing semgrep ===")

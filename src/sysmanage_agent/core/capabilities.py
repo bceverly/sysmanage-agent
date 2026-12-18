@@ -213,6 +213,8 @@ CAPABILITY_GROUPS: Dict[str, tuple] = {
         # A swap file so ClamAV clears its memory floor (Linux and the BSDs).
         "ensure_swap",
         "remove_swap",
+        # 28.2: trust deployed CA anchors without a shell step.
+        "refresh_ca_trust",
     ),
     "agent_update": ("update_agent",),
     "virtualization": (

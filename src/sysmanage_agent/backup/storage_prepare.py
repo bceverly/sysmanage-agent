@@ -125,7 +125,16 @@ def _ids(account: str) -> Tuple[int, int]:
 def peek_argv(repository: str) -> List[str]:
     """Run privileged: lists at most one entry of the repository (exit 0;
     nothing printed means empty), or fails when it does not exist."""
-    return ["find", repository, "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"]
+    return [
+        "find",
+        plain_path(repository),
+        "-mindepth",
+        "1",
+        "-maxdepth",
+        "1",
+        "-print",
+        "-quit",
+    ]
 
 
 def peeked_listdir(repository: str, answer: Tuple[int, str, str]) -> Callable:
@@ -266,15 +275,33 @@ def _on_nfs(policy: Dict[str, Any]) -> bool:
     return not proxy.get("enabled") or proxy.get("export") is True
 
 
+def plain_path(path: str) -> str:
+    """``path`` as it is, when it is absolute and plain; ValueError otherwise.
+    These argvs put it where a program reads options (``find`` has no
+    portable ``--``): a value starting with ``-`` must never get there.  The
+    policy validators already require it (28.2: belt and braces)."""
+    if (
+        not isinstance(path, str)
+        or not path.startswith("/")
+        or "\x00" in path
+        or "\n" in path
+    ):
+        raise ValueError("not an absolute plain path")
+    return path
+
+
 def init_argv(restate: str, repository: str, encrypt_to: Optional[str]) -> List[str]:
     """``restate init [--encrypt-to KEY] REPOSITORY``: encrypted when the
     policy is."""
     key = ["--encrypt-to", encrypt_to] if encrypt_to else []
-    return [restate, "init", *key, repository]
+    return [restate, "init", *key, plain_path(repository)]
 
 
 def init_owner_argv(repository: str, owner: str) -> List[str]:
     """Give what ``restate init`` made to the service account."""
+    if not isinstance(owner, str) or not owner or owner.startswith("-"):
+        raise ValueError("not an account")
+    plain_path(repository)
     return ["chown", "-R", owner] + [
         posixpath.join(repository, e) for e in INIT_ENTRIES
     ]

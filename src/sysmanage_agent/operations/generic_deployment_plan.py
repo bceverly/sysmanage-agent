@@ -29,7 +29,8 @@ from src.sysmanage_agent.core.agent_privileges import is_root
 from src.i18n import _
 from src.sysmanage_agent.operations import inflight_journal
 from src.sysmanage_agent.operations import plan_removal, plan_steps
-from src.sysmanage_agent.operations import script_approval
+from src.sysmanage_agent.operations import protected_paths
+from src.sysmanage_agent.operations import script_approval, shell_bounds
 from src.sysmanage_agent.operations.generic_deployment_helpers import (
     _decode_command_output,
 )
@@ -151,9 +152,12 @@ class GenericDeploymentPlanMixin:
         """
         refused = script_approval.check_plan(self.agent, parameters)
         if refused:
-            self.logger.warning(_("Refused a script that was not approved"))
             return refused
         plan = parameters.get("plan") or parameters
+        bad = _plan_bounds_refusal(plan)
+        if bad:
+            self.logger.warning(_("Refused deployment plan: %s"), bad)
+            return {"success": False, "error": bad, "errors": [bad]}
         # The dispatcher injects ``_message_id`` into parameters so the
         # in-flight journal (Phase 11.6) can name its file by it.  The
         # heartbeat watchdog refreshes the journal every 30s while any
@@ -395,7 +399,8 @@ class GenericDeploymentPlanMixin:
                 not ignore_errors,
             )
 
-        timeout = int(spec.get("timeout", 60))
+        # Checked by _plan_bounds_refusal before the plan started.
+        timeout = max(1, int(float(spec.get("timeout", 60))))
         description = spec.get("description") or " ".join(argv)
         # Phase 11 B7 -- engine plan-description envelope.  Pro+ engines
         # may emit ``description_key`` + ``description_params`` alongside
@@ -413,6 +418,7 @@ class GenericDeploymentPlanMixin:
         # tools are checked against the sudoers files by their own tests,
         # so the allowlist here must not silently drop the prefix.
         if spec.get("sudo") and not is_root():
+            # nosemgrep: sysmanage-direct-sudo -- signed plan step, sudoers bounds it (see above)
             run_argv = ["sudo", "-n"] + run_argv
 
         envelope_extras = {}
@@ -712,3 +718,45 @@ class GenericDeploymentPlanMixin:
                     }
                 )
         return results, errors
+
+
+# One plan: at most this many entries in each list (ROADMAP 28.2), and every
+# command's timeout a number of seconds from 1 up to a day.  Checked whole
+# before the first phase, so a bad plan never half-applies; ``int()`` of a
+# non-number timeout used to raise out of the handler mid-plan.
+MAX_PLAN_ENTRIES = 1000
+_PLAN_LISTS = ("packages", "files", "commands", "service_actions", "packages_to_remove")
+
+
+def _plan_bounds_refusal(plan: Any) -> Optional[str]:
+    """Why ``plan`` is refused before anything runs, or None."""
+    if not isinstance(plan, dict):
+        return _("The deployment plan is not an object")
+    for key in _PLAN_LISTS:
+        entries = plan.get(key) or []
+        if not isinstance(entries, list) or len(entries) > MAX_PLAN_ENTRIES:
+            return _("The deployment plan has too many entries")
+    for spec in plan.get("commands") or []:
+        timeout = spec.get("timeout", 60) if isinstance(spec, dict) else 60
+        if shell_bounds.timeout_seconds(timeout) is None:
+            return _("Invalid timeout")
+    return _protected_refusal(plan)
+
+
+def _protected_refusal(plan: Dict[str, Any]) -> Optional[str]:
+    """A file or command of the plan that would change the agent's own
+    settings, keys, rules or state (28.2), refused before anything runs."""
+    for spec in plan.get("files") or []:
+        path = spec.get("path") if isinstance(spec, dict) else None
+        hit = protected_paths.protected_path(path)
+        if hit:
+            return protected_paths.refusal_message(hit)
+    for spec in plan.get("commands") or []:
+        hit = (
+            protected_paths.argv_refusal(spec.get("argv"))
+            if isinstance(spec, dict)
+            else None
+        )
+        if hit:
+            return protected_paths.refusal_message(hit)
+    return None

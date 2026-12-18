@@ -35,7 +35,7 @@ def is_valid_unix_username(username: str) -> bool:
     if not username:
         return False
     # POSIX portable username: starts with letter/underscore, alphanumeric/underscore/hyphen
-    pattern = r"^[a-z_][a-z0-9_-]{0,31}$"
+    pattern = r"^[a-z_][a-z0-9_-]{0,31}\Z"
     return bool(re.match(pattern, username))
 
 

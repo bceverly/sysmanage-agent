@@ -36,8 +36,8 @@ BRIDGES = "smd*"
 MAX_PORTS = 16
 MAX_ADDRS = 64
 NFT = ("/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft")
-_ID = re.compile(r"^[0-9a-f]{32}$")
-_GROUP = re.compile(r"^([0-9]{1,5})=(.*)$")
+_ID = re.compile(r"^[0-9a-f]{32}\Z")
+_GROUP = re.compile(r"^([0-9]{1,5})=(.*)\Z")
 
 BASE = f"""table {TABLE} {{
     map drills {{ type ifname : verdict; }}

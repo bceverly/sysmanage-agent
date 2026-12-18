@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
 from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.operations import gpg_checks
 
 # gpg import/list/delete rarely take long, but a wedged gpg-agent could hang
 # forever.  Bound every gpg invocation.
@@ -237,9 +238,23 @@ class GpgOperations:
                 {"armored_key": armored_key, "fingerprint": fingerprint},
             )
 
+        # The helper's rules on the direct path too (ROADMAP 28.2).
+        refused = _direct_refusal(fingerprint, target_username, armored_key)
+        if refused:
+            self.logger.warning(_("Refused GPG key import: %s"), refused)
+            return {**base_result, "success": False, "error": refused}
+        fingerprint = fingerprint.upper()
+
         gnupghome, note, resolve_err = self._prepare_target(target_username)
         if resolve_err:
             return {**base_result, "success": False, "error": resolve_err}
+
+        refused = await self._shown_key_refusal(
+            gpg_path, armored_key, fingerprint, target_username, gnupghome
+        )
+        if refused:
+            self.logger.warning(_("Refused GPG key import: %s"), refused)
+            return {**base_result, "success": False, "error": refused}
 
         self.logger.info(
             "Importing GPG key %s (fingerprint %s) for target=%s",
@@ -250,8 +265,8 @@ class GpgOperations:
 
         # Import the armored material via a transient 0600 temp file (never
         # logged, never an argv); the helper always cleans it up.
-        returncode, err = await self._import_armored_via_tempfile(
-            gpg_path, armored_key, target_username, gnupghome
+        returncode, _out, err = await self._gpg_with_key_file(
+            gpg_path, armored_key, ["--import"], target_username, gnupghome
         )
 
         if returncode != 0:
@@ -283,20 +298,38 @@ class GpgOperations:
             )
         return result
 
-    async def _import_armored_via_tempfile(
+    async def _shown_key_refusal(
+        self, gpg_path, armored_key, fingerprint, target_username, gnupghome
+    ) -> Optional[str]:
+        """Why the block is refused after gpg lists it without importing it
+        (secret material, more than one key, another fingerprint), or None."""
+        returncode, out, _err = await self._gpg_with_key_file(
+            gpg_path,
+            armored_key,
+            ["--with-colons", "--import-options", "show-only", "--import"],
+            target_username,
+            gnupghome,
+        )
+        if returncode != 0:
+            return _("gpg could not read the key block")
+        return gpg_checks.shown_key_refusal(out, fingerprint)
+
+    async def _gpg_with_key_file(
         self,
         gpg_path: str,
         armored_key: str,
+        args: List[str],
         target_username,
         gnupghome,
     ):
-        """Import ``armored_key`` via a transient 0600 temp file.
+        """``gpg --batch <args> <file>`` on ``armored_key`` in a transient
+        0600 temp file.
 
         Writes the material to a mode-0600 temp file (via the mkstemp fd -- not
         the sync builtin open(), which blocks the event loop), chowns it to the
-        target user when importing into another user's keyring, runs
-        ``gpg --batch --import``, and ALWAYS unlinks the temp file.  Returns
-        ``(returncode, stderr)``.  The material never touches a log line or argv.
+        target user when importing into another user's keyring, runs gpg, and
+        ALWAYS unlinks the temp file.  Returns ``(returncode, stdout,
+        stderr)``.  The material never touches a log line or argv.
         """
         tmp_path = None
         try:
@@ -308,13 +341,12 @@ class GpgOperations:
             os.chmod(tmp_path, 0o600)
             if gnupghome and target_username and platform.system() != "Windows":
                 self._chown_to_user(tmp_path, target_username)
-            returncode, _out, err = await self._run_gpg(
+            return await self._run_gpg(
                 gpg_path,
-                ["--batch", "--import", tmp_path],
+                ["--batch", *args, "--", tmp_path],
                 target_username=target_username,
                 gnupghome=gnupghome,
             )
-            return returncode, err
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 try:
@@ -372,6 +404,12 @@ class GpgOperations:
                 {"fingerprint": fingerprint, "has_private": has_private},
             )
 
+        refused = _direct_refusal(fingerprint, target_username)
+        if refused:
+            self.logger.warning(_("Refused GPG key removal: %s"), refused)
+            return {**base_result, "success": False, "error": refused}
+        fingerprint = fingerprint.upper()
+
         gnupghome, note, resolve_err = self._prepare_target(
             target_username, create_missing=False
         )
@@ -391,14 +429,14 @@ class GpgOperations:
         if has_private:
             await self._run_gpg(
                 gpg_path,
-                ["--batch", "--yes", "--delete-secret-keys", fingerprint],
+                ["--batch", "--yes", "--delete-secret-keys", "--", fingerprint],
                 target_username=target_username,
                 gnupghome=gnupghome,
             )
 
         returncode, _out, err = await self._run_gpg(
             gpg_path,
-            ["--batch", "--yes", "--delete-keys", fingerprint],
+            ["--batch", "--yes", "--delete-keys", "--", fingerprint],
             target_username=target_username,
             gnupghome=gnupghome,
         )
@@ -526,11 +564,28 @@ class GpgOperations:
             return False
         returncode, _out, _err = await self._run_gpg(
             gpg_path,
-            ["--batch", "--list-keys", fingerprint],
+            ["--batch", "--list-keys", "--", fingerprint],
             target_username=target_username,
             gnupghome=gnupghome,
         )
         return returncode == 0
+
+
+def _direct_refusal(
+    fingerprint: Any, target_username: Optional[str], armored_key: Any = None
+) -> Optional[str]:
+    """Why a request on the direct path breaks the helper's rules, or None:
+    a fingerprint that is not 40/64 hex digits, a key that is not one public
+    block (imports only), or a keyring of root or a system account."""
+    if gpg_checks.fingerprint(fingerprint) is None:
+        return _("a 40 or 64 digit hex fingerprint is required")
+    if armored_key is not None:
+        refused = gpg_checks.public_key_refusal(armored_key)
+        if refused:
+            return refused
+    if target_username:
+        return gpg_checks.target_user_refusal(target_username, platform.system())
+    return None
 
 
 def _as_user(username: Optional[str]) -> Dict[str, Any]:

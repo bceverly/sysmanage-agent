@@ -94,7 +94,7 @@ async def test_a_user_is_added_by_the_helper_from_the_signed_command(helper, sys
     ops = UserAccountOperations(MagicMock(update_user_access=AsyncMock()))
     ops.system_platform = system
     with patch("asyncio.create_subprocess_exec", side_effect=AssertionError("ran")):
-        result = await ops.create_host_user({"username": "alice", "uid": 0})
+        result = await ops.create_host_user({"username": "alice", "uid": 1001})
     assert result["success"] is True
     assert helper.sent == [
         {"op": "user_add", "envelope": {"e": 1}, "announcement": "a"}

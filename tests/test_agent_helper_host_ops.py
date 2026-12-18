@@ -115,6 +115,10 @@ def test_the_request_cannot_add_fields_the_server_did_not_sign(env):
     ({"uid": True}, "bad_uid"),
     ({"primary_group": "0"}, "bad_group"),
     ({"primary_group": "-o"}, "bad_group"),
+    ({"primary_group": "sudo"}, "bad_group"),
+    ({"primary_group": "wheel"}, "bad_group"),
+    ({"primary_group": "shadow"}, "bad_group"),
+    ({"username": "alice\n"}, "bad_name"),
     ({"shell": "/tmp/evil"}, "bad_shell"),
     ({"home_directory": "/etc"}, "bad_home"),
     ({"home_directory": "relative"}, "bad_path"),
@@ -187,7 +191,10 @@ def test_the_codename_moves_in_every_apt_source(env):
 
 @pytest.mark.parametrize("old, new", [("bookworm", "Trixie"), ("x", "trixie"),
                                       ("bookworm", "bookworm"), ("a/b", "c"),
-                                      ("bookworm", None)])  # fmt: skip
+                                      ("bookworm", None),
+                                      # 28.2: "$" let a final newline through
+                                      # into every sources line.
+                                      ("bookworm", "trixie\n")])  # fmt: skip
 def test_a_codename_out_of_shape_is_refused(env, old, new):
     assert env.refused({"op": "sources_codename", "from": old, "to": new}) == "bad_name"
 
@@ -235,7 +242,7 @@ def test_an_example_that_is_a_link_is_refused(env):
     )
 
 
-@pytest.mark.parametrize("service", ["../x", "-x", "", None, "a/b"])
+@pytest.mark.parametrize("service", ["../x", "-x", "", None, "a/b", "clamd\n"])
 def test_an_rc_service_name_out_of_shape_is_refused(env, service):
     assert env.refused({"op": "rc_script_install", "service": service}) == "bad_name"
 
@@ -246,10 +253,14 @@ def test_rc_conf_gets_one_assignment(env):
     assert read(env.part["RC_CONF"]) == "sshd=YES\nclamd=YES\n"
 
 
-@pytest.mark.parametrize("service", ["a-b", "a.b", "x;reboot", "1x"])
+@pytest.mark.parametrize("service", ["a-b", "a.b", "x;reboot", "1x", "halt\n"])
 def test_an_rc_conf_name_that_is_no_variable_is_refused(env, service):
+    # "halt\n" (28.2): "$" matched before the newline, and rc.conf got a
+    # line "halt" of its own, which /etc/rc runs at every boot.
+    write(env.part["RC_CONF"], "sshd=YES\n")
     request = {"op": "rc_conf_set", "service": service, "enabled": True}
     assert env.refused(request) == "bad_name"
+    assert read(env.part["RC_CONF"]) == "sshd=YES\n"
 
 
 def test_the_section_missing_says_what_to_add(env):

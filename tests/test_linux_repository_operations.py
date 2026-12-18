@@ -9,10 +9,13 @@ Tests for LinuxRepositoryOperations class.
 
 # pylint: disable=redefined-outer-name,protected-access
 
+import shlex
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from src.sysmanage_agent.core import agent_privileges
+from src.sysmanage_agent.operations import linux_repository_operations
 from src.sysmanage_agent.operations.linux_repository_operations import (
     LinuxRepositoryOperations,
 )
@@ -42,6 +45,19 @@ def mock_agent():
     agent.system_ops = MagicMock()
     agent.system_ops.execute_shell_command = AsyncMock()
     return agent
+
+
+@pytest.fixture(autouse=True)
+def _argv_through_mock(mock_agent, monkeypatch):
+    """28.2: the handlers run an argv (``run_elevated``), never a shell.
+    Hand it to the agent mock as the command line it stands for, so these
+    tests keep reading ``execute_shell_command``'s calls."""
+
+    async def fake(argv, timeout=300):  # pylint: disable=unused-argument
+        command = shlex.join(agent_privileges.elevate(argv))
+        return await mock_agent.system_ops.execute_shell_command({"command": command})
+
+    monkeypatch.setattr(linux_repository_operations, "run_elevated", fake)
 
 
 @pytest.fixture

@@ -427,8 +427,8 @@ class TestServiceControlNewActions:
         called_cmd = mock_run.call_args[0][0]
         # Prefixed with ``sudo -n`` when the test runs unprivileged (the
         # packaged agent's case); bare as root.
-        assert called_cmd[-3:] == ["/usr/bin/systemctl", action, "nginx"]
-        assert called_cmd[:-3] in ([], ["sudo", "-n"])
+        assert called_cmd[-4:] == ["/usr/bin/systemctl", action, "--", "nginx"]
+        assert called_cmd[:-4] in ([], ["sudo", "-n"])
 
     @pytest.mark.asyncio
     async def test_invalid_action_still_rejected(self):
@@ -464,7 +464,7 @@ class TestBuildServiceControlCmd:
         """systemctl is preferred over everything else."""
         with patch("shutil.which", side_effect=self._which_only("systemctl")):
             cmd = self.processor._build_service_control_cmd("restart", "nginx")
-        assert cmd == ["/usr/bin/systemctl", "restart", "nginx"]
+        assert cmd == ["/usr/bin/systemctl", "restart", "--", "nginx"]
 
     def test_openrc_start_uses_rc_service(self):
         """On Alpine/Gentoo (no systemctl), rc-service runs lifecycle actions."""

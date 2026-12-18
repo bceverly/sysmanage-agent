@@ -64,7 +64,7 @@ _LOGIN_DEFS = re.compile(r"^\s*([A-Z_][A-Z0-9_]*)\s+(\S+)")
 # Key prefixes only: the value is the rest of the line, stripped.  The old
 # ``\s*(.*?)\s*$`` tails backtracked super-linearly (Sonar S5852).
 _EQ_SETTING = re.compile(r"\s*([A-Za-z_][\w.-]*)\s*=")
-_BARE_FLAG = re.compile(r"^\s*([A-Za-z_]\w*)\s*$")
+_BARE_FLAG = re.compile(r"^\s*([A-Za-z_]\w*)\s*\Z")
 _BLACKLIST = re.compile(r"^\s*blacklist\s+(\S+)")
 _INSTALL_FALSE = re.compile(r"^\s*install\s+(\S+)\s+(?:/usr)?/bin/(?:true|false)\b")
 _PAM_MODULE = re.compile(r"(?:^|[\s/])(pam_[\w-]+\.so)\b")
@@ -72,7 +72,7 @@ _PAM_ARG = re.compile(r"\b(deny|unlock_time)=(\d+)\b")
 _UMASK = re.compile(r"(?:^|[;&|\s])umask\s+(?:-S\s+)?(0?[0-7]{3})\b")
 _CHRONY = re.compile(r"\s*([A-Za-z]\w*)")
 _AIDE = re.compile(r"^\s*=?(/\S*)\s+(\S+)")
-_WORD = re.compile(r"^[A-Za-z_]+$")
+_WORD = re.compile(r"^[A-Za-z_]+\Z")
 # The umask every Linux login inherits when nothing sets one (a umask, not a
 # file mode: it REMOVES write for group and other).
 DEFAULT_UMASK = "022"

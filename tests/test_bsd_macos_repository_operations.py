@@ -151,14 +151,14 @@ class TestHomebrewOperations:
             "result": {"stdout": "user/tap1\n", "stderr": ""},
         }
         assert len(await bsd_macos_ops.list_homebrew_taps()) == 1
-        await bsd_macos_ops.add_homebrew_tap("user/tap;rm -rf x")
+        await bsd_macos_ops.add_homebrew_tap("user/tap")
         commands = [
             c.args[0]["command"]
             for c in mock_agent.system_ops.execute_shell_command.call_args_list
         ]
         assert commands == [
             "sudo -u alice /opt/homebrew/bin/brew tap",
-            "sudo -u alice /opt/homebrew/bin/brew tap 'user/tap;rm -rf x'",
+            "sudo -u alice /opt/homebrew/bin/brew tap user/tap",
         ]
 
 

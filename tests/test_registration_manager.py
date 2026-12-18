@@ -183,9 +183,44 @@ class TestRegistrationSuccess:
         # Should not raise exception, just log error
         await reg_manager.handle_registration_success(message)
 
+    @pytest.mark.asyncio
+    async def test_a_bad_host_id_never_clears_the_stored_identity(
+        self, agent, mock_db_manager
+    ):
+        """28.2: the id is checked before the stored identity is cleared."""
+        _ = mock_db_manager
+        reg_manager = RegistrationManager(agent)
+        reg_manager.clear_stored_host_id = AsyncMock()
+        reg_manager.store_host_approval = AsyncMock()
+        message = {"host_id": "not-a-uuid", "host_token": "t", "approved": True}
+
+        await reg_manager.handle_registration_success(message)
+
+        reg_manager.clear_stored_host_id.assert_not_called()
+        reg_manager.store_host_approval.assert_not_called()
+
 
 class TestHostApproval:
     """Test host approval handling."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "fields",
+        [{"approval_status": "pwned"}, {"approval_status": 1},
+         {"certificate": {"x": 1}}, {"certificate": "x" * 70000}],
+    )  # fmt: skip
+    async def test_invalid_approval_fields_are_not_stored(
+        self, agent, mock_db_manager, fields
+    ):
+        """An unknown status or a non-PEM-sized certificate is ignored
+        (ROADMAP 28.2)."""
+        _ = mock_db_manager
+        reg_manager = RegistrationManager(agent)
+        reg_manager.store_host_approval = AsyncMock()
+        await reg_manager.handle_host_approval(
+            {"data": {"host_id": str(uuid.uuid4()), **fields}}
+        )
+        reg_manager.store_host_approval.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_handle_host_approval_success(self, agent, mock_db_manager):

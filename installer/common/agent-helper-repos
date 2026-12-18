@@ -104,10 +104,10 @@ STDERR_TAIL = 4000
 MAX_GRANT = 64 * 1024
 ZFS, BTRFS, PLAIN = "zfs", "btrfs", "plain"
 
-_ID = re.compile(r"^[0-9a-f]{32}$")
-_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
-_DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,1023}$")
-_GRANT = re.compile(r"^\w[\w.-]{0,63}\.conf$", re.ASCII)
+_ID = re.compile(r"^[0-9a-f]{32}\Z")
+_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\Z")
+_DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,1023}\Z")
+_GRANT = re.compile(r"^\w[\w.-]{0,63}\.conf\Z", re.ASCII)
 
 
 def _log(op, verdict, code="", **details):

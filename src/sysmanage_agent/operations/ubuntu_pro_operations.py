@@ -9,11 +9,55 @@ Handles Ubuntu Pro subscription management and service operations.
 
 import asyncio
 import logging
+import re
 import socket
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 from src.i18n import _
-from src.sysmanage_agent.core.agent_privileges import elevate_shell
+from src.sysmanage_agent.operations.elevated_argv import run_elevated
 from src.sysmanage_agent.collection import pro_status_cache
+
+# Every service ``pro enable``/``pro disable`` knows (ubuntu-pro-client).
+# The service name comes from the server; anything else is refused before
+# ``pro`` runs as root.
+PRO_SERVICES = frozenset(
+    (
+        "anbox-cloud",
+        "cc-eal",
+        "cis",
+        "esm-apps",
+        "esm-infra",
+        "esm-infra-legacy",
+        "fips",
+        "fips-preview",
+        "fips-updates",
+        "landscape",
+        "livepatch",
+        "realtime-kernel",
+        "ros",
+        "ros-updates",
+        "usg",
+    )
+)
+
+# A Pro contract token is a single word of letters and digits (the test
+# suite and older tooling also use ``-`` and ``_``).  Never an option: the
+# first character is alphanumeric.
+_TOKEN_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_-]{0,255}\Z")
+
+
+def valid_pro_token(token: Any) -> bool:
+    """Is ``token`` a plausible Pro contract token (one word, no option)?"""
+    return isinstance(token, str) and bool(_TOKEN_RE.match(token))
+
+
+def valid_pro_service(service: Any) -> bool:
+    """Is ``service`` a service ``pro`` knows?"""
+    return isinstance(service, str) and service in PRO_SERVICES
+
+
+async def run_pro(args: List[str], timeout: Optional[float] = 300) -> Dict[str, Any]:
+    """``pro <args>`` as root, as an argv (never a shell)."""
+    return await run_elevated(["pro", *args], timeout=timeout)
 
 
 def _pro_streams(result: Dict[str, Any]) -> Dict[str, str]:
@@ -64,6 +108,9 @@ class UbuntuProOperations:
 
         if not token:
             return {"success": False, "error": _("Ubuntu Pro token is required")}
+        if not valid_pro_token(token):
+            self.logger.warning("Refused an Ubuntu Pro token that is not one word")
+            return {"success": False, "error": _("Invalid Ubuntu Pro token format")}
 
         try:
             self.logger.info("Attaching Ubuntu Pro subscription...")
@@ -71,9 +118,8 @@ class UbuntuProOperations:
             # Run pro attach command with the provided token
             # Use --no-auto-enable to prevent hanging on service enablement
             # (e.g., livepatch snap install hangs in LXD containers)
-            command = elevate_shell(f"pro attach --no-auto-enable {token}")
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command, "timeout": 180}
+            result = await run_pro(
+                ["attach", "--no-auto-enable", "--", token], timeout=180
             )
 
             if result["success"]:
@@ -119,12 +165,7 @@ class UbuntuProOperations:
             wanted += CONTAINER_SKIPPED
         outcome: Dict[str, Any] = {}
         for service in wanted:
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {
-                    "command": elevate_shell(f"pro enable {service} --assume-yes"),
-                    "timeout": 300,
-                }
-            )
+            result = await run_pro(["enable", "--assume-yes", "--", service])
             if result.get("success") or _already_in_state(result):
                 outcome[service] = True
             else:
@@ -142,10 +183,7 @@ class UbuntuProOperations:
             self.logger.info("Detaching Ubuntu Pro subscription...")
 
             # Run pro detach command
-            command = elevate_shell("pro detach --assume-yes")
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
+            result = await run_pro(["detach", "--assume-yes"])
 
             if result["success"]:
                 self.logger.info("Ubuntu Pro detached successfully")
@@ -180,15 +218,15 @@ class UbuntuProOperations:
 
         if not service_name:
             return {"success": False, "error": _("Service name is required")}
+        if not valid_pro_service(service_name):
+            self.logger.warning("Refused an unknown Ubuntu Pro service name")
+            return {"success": False, "error": _("Unknown Ubuntu Pro service")}
 
         try:
             self.logger.info("Enabling Ubuntu Pro service: %s", service_name)
 
             # Run pro enable command
-            command = elevate_shell(f"pro enable {service_name} --assume-yes")
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
+            result = await run_pro(["enable", "--assume-yes", "--", service_name])
 
             if result["success"] or _already_in_state(result):
                 self.logger.info(
@@ -231,15 +269,15 @@ class UbuntuProOperations:
 
         if not service_name:
             return {"success": False, "error": _("Service name is required")}
+        if not valid_pro_service(service_name):
+            self.logger.warning("Refused an unknown Ubuntu Pro service name")
+            return {"success": False, "error": _("Unknown Ubuntu Pro service")}
 
         try:
             self.logger.info("Disabling Ubuntu Pro service: %s", service_name)
 
             # Run pro disable command
-            command = elevate_shell(f"pro disable {service_name} --assume-yes")
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
+            result = await run_pro(["disable", "--assume-yes", "--", service_name])
 
             if result["success"] or _already_in_state(result):
                 self.logger.info(

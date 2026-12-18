@@ -38,7 +38,10 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/apt-get *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dpkg -i *
 # Repair package manager (2026-11-13): finish an interrupted dpkg run, exactly.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dpkg --configure -a
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/add-apt-repository *
+# NO add-apt-repository rule (ROADMAP 28.2): ``add-apt-repository *`` let
+# this account add 'deb [trusted=yes] http://host/ ./' (an unsigned source
+# as root) past the agent's own check.  The root helper adds or removes a
+# repository (op apt_repository) after the same check, as an argv with --.
 
 # Snap package updates (apply_snap_updates).  ``snap refresh <name>``
 # requires root to swap the system-wide snap symlinks.
@@ -182,7 +185,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/shutdown -r *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/shutdown -h *
 
 # Certificate Management
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates
+# No arguments: Debian's update-ca-certificates --hooksdir <dir> runs every program
+# in <dir> as root (ROADMAP 28.2, refresh_ca_trust).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates ""
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust extract
 
 # Content Lifecycle Management (Phase 16/19) -- content-view publish, promote
@@ -547,8 +552,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /
 # Equip for backup: the install steps run in the host's mount namespace
 # (the agent's unit has its own, with /root read-only: add-apt-repository
 # failed writing /root/.launchpadlib).  The same commands as above, through
-# nsenter.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- add-apt-repository *
+# nsenter; restate's PPA is added by the root helper (op apt_repository,
+# which works in the host's namespace itself), never through this rule.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- apt-get *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume create *, /usr/sbin/btrfs subvolume create *, /sbin/btrfs subvolume create *
 # Then the repository directory is made append-only for the hosts with the
@@ -566,15 +571,16 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chattr -a *, /bin/chattr -a *
 # dataset under its storage path to S3 itself.  ``zfs send`` of one snapshot
 # (``-i`` for an incremental), the copy's own ``@sysmanage-offsite-<time>``
 # snapshots destroyed once newer ones are uploaded, and the Community
-# restore's ``zfs receive -u`` into a NEW dataset (which it refuses to
-# replace).  Trailing wildcards, as sudo-rs has no regular expressions and
+# restore's ``zfs receive -u -x mountpoint ...`` into a NEW dataset (which it
+# refuses to replace; the -x list keeps a stream from setting where it
+# mounts or how it is shared).  Trailing wildcards, as sudo-rs has no regular expressions and
 # refuses a wildcard inside an argument (``*@sysmanage-offsite-*`` made the
 # whole file invalid).  The agent builds every argument from names it checked
 # (offsite_cloud/datasets.py).  The old snapshots go through the root helper
 # (op offsite_prune: one ``@sysmanage-offsite-<time>`` snapshot, never one of
 # the two newest): ``zfs destroy *`` let this account destroy any dataset.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs send *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs receive -u *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs receive -u -x mountpoint -x canmount -x sharenfs -x sharesmb *
 
 # The antivirus memory floor (ClamAV): SysManage's own swap file, 1 to 8 GB,
 # at one of four exact paths.  Every allowed dd is spelled out in full: sudo-rs

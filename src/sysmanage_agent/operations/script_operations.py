@@ -32,12 +32,17 @@ import re
 import os
 import shutil
 import tempfile
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from uuid import uuid4
 from src.i18n import _
-from src.sysmanage_agent.operations import script_approval
+from src.sysmanage_agent.operations import script_approval, shell_bounds
 
-_SHELL_NAME = re.compile(r"^[a-z][a-z0-9]{0,15}$")
+_SHELL_NAME = re.compile(r"^[a-z][a-z0-9]{0,15}\Z")
+# The shells the server offers (backend/services/script_plan_builder.py
+# SUPPORTED_SHELLS); anything else is refused, never /bin/<anything>
+# (ROADMAP 28.2).
+SUPPORTED_SHELLS = ("bash", "zsh", "sh", "ksh", "powershell", "cmd")
+MAX_SCRIPT_BYTES = 1024 * 1024
 
 
 def posix_shell(shell: str) -> str:
@@ -50,6 +55,22 @@ def posix_shell(shell: str) -> str:
     if os.name == "nt" or os.path.exists(default) or not _SHELL_NAME.match(shell):
         return default
     return shutil.which(shell) or default
+
+
+def _script_refusal(content: Any, shell: Any, timeout: Any) -> Optional[str]:
+    """Why a script is refused before a plan is built, or None: a shell the
+    server does not offer, a body over MAX_SCRIPT_BYTES, or a timeout that
+    is not a number (``int()`` of one used to raise out of the handler with
+    the execution already marked pending)."""
+    if shell not in SUPPORTED_SHELLS:
+        return _("Unsupported shell type")
+    if not isinstance(content, str) or len(content.encode("utf-8")) > (
+        MAX_SCRIPT_BYTES
+    ):
+        return _("The script is larger than 1 MiB")
+    if shell_bounds.timeout_seconds(timeout) is None:
+        return _("Invalid timeout")
+    return None
 
 
 class ScriptOperations:
@@ -82,7 +103,6 @@ class ScriptOperations:
         """
         refused = script_approval.check_script(self.agent, parameters)
         if refused:
-            self.logger.warning(_("Refused a script that was not approved"))
             return refused
         script_content = parameters.get("script_content")
         if not script_content:
@@ -92,7 +112,11 @@ class ScriptOperations:
             }
 
         shell = parameters.get("shell_type") or "bash"
-        timeout = int(parameters.get("timeout") or 300)
+        refused = _script_refusal(script_content, shell, parameters.get("timeout"))
+        if refused:
+            self.logger.warning(_("Refused script: %s"), refused)
+            return {"success": False, "error": refused}
+        timeout = max(1, int(shell_bounds.timeout_seconds(parameters.get("timeout"))))
         try:
             max_timeout = self.agent.config.get_max_script_timeout()
             if timeout > max_timeout:

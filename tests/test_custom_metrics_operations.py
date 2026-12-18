@@ -35,6 +35,7 @@ from src.sysmanage_agent.operations.custom_metrics_operations import (
 def metrics_ops():
     agent = MagicMock()
     agent.running = True
+    agent.config.is_script_execution_enabled.return_value = True
     agent.create_message = MagicMock(
         side_effect=lambda mtype, data: {"message_type": mtype, "data": data}
     )
@@ -43,13 +44,23 @@ def metrics_ops():
     return ops
 
 
+class _Reader:  # pylint: disable=too-few-public-methods
+    """A stream that yields ``data`` (the agent reads output in chunks)."""
+
+    def __init__(self, data: bytes):
+        self.data = data
+
+    async def read(self, size):
+        chunk, self.data = self.data[:size], self.data[size:]
+        return chunk
+
+
 def _proc(returncode: int, stdout: str = "", stderr: str = ""):
-    """Build a fake process whose communicate() yields the given output."""
+    """Build a fake process whose streams yield the given output."""
     proc = MagicMock()
     proc.returncode = returncode
-    proc.communicate = AsyncMock(
-        return_value=(stdout.encode("utf-8"), stderr.encode("utf-8"))
-    )
+    proc.stdout = _Reader(stdout.encode("utf-8"))
+    proc.stderr = _Reader(stderr.encode("utf-8"))
     proc.kill = MagicMock()
     proc.wait = AsyncMock(return_value=None)
     return proc
@@ -181,7 +192,7 @@ class TestTickAndSend:
             )
         with patch("shutil.which", return_value="/bin/sh"), patch(
             "asyncio.create_subprocess_exec",
-            AsyncMock(return_value=_proc(0, "7\n")),
+            AsyncMock(side_effect=lambda *_a, **_k: _proc(0, "7\n")),
         ):
             await metrics_ops._tick()
 
@@ -228,3 +239,31 @@ class TestResolveInterpreter:
 
         with patch("shutil.which", return_value=None):
             assert cmo.resolve_interpreter("bash") is None
+
+
+class TestBounds:
+    """What the server may store and run is bounded (ROADMAP 28.2)."""
+
+    def test_an_oversized_script_is_invalid(self, metrics_ops):
+        assert metrics_ops._normalize_metric(_metric(script="x" * 70000)) is None
+
+    @pytest.mark.asyncio
+    async def test_metrics_past_the_cap_are_skipped(self, metrics_ops):
+        metrics = [_metric(f"m{i}") for i in range(205)]
+        with patch.object(metrics_ops, "_persist_metrics"), patch(
+            "src.sysmanage_agent.operations.script_approval.check_metrics",
+            return_value=None,
+        ):
+            result = await metrics_ops.sync_custom_metrics({"metrics": metrics})
+        assert result["metric_count"] == 200
+        assert result["skipped"] == 5
+
+    @pytest.mark.asyncio
+    async def test_error_detail_is_capped(self, metrics_ops):
+        metric = metrics_ops._normalize_metric(_metric("m1"))
+        with patch("shutil.which", return_value="/bin/sh"), patch(
+            "asyncio.create_subprocess_exec",
+            AsyncMock(return_value=_proc(1, "", "e" * 5000)),
+        ):
+            sample = await metrics_ops._run_metric(metric)
+        assert len(sample["error_detail"]) == 1024

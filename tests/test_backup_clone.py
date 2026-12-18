@@ -99,6 +99,27 @@ def test_the_request_is_checked_before_anything_is_written():
             clone.check_request(_request(**bad), RID)
 
 
+@pytest.mark.parametrize("bad", [
+    {"name": "web01-copy\n"},
+    {"mac": "52:54:00:12:ab:cd\n"},
+    {"server": {"url": "https://sysmanage.lab\n"}},
+    {"enroll": {"enrollment_token": "smenr_" + "x" * 30 + "\n",
+                "auto_approve_token": "0f0e0000-0000-4000-8000-000000000001"}},
+])  # fmt: skip
+def test_a_trailing_newline_never_reaches_the_csv_or_the_first_boot(bad):
+    # 28.2: "$" matched before a final newline, so these reached clones.csv
+    # (a second row) and the first-boot script's heredoc.
+    with pytest.raises(v.PolicyError):
+        clone.check_request(_request(**bad), RID)
+
+
+def test_the_first_boot_escapes_what_it_quotes():
+    # pylint: disable-next=protected-access
+    assert clone._yaml_str('a"b\\c\nSYSMANAGE_CLONE_EOF') == (
+        '"a\\"b\\\\c\\nSYSMANAGE_CLONE_EOF"'
+    )
+
+
 def test_the_grant_is_one_restore_of_one_snapshot_for_hours():
     text = clone.render_grant("/srv/r/h-1", "20261128T030000Z", "f" * 64, RID,
                               "2026-11-29T06:00:00Z", True)  # fmt: skip

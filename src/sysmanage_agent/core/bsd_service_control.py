@@ -40,7 +40,9 @@ NETBSD_PKG_RC_EXAMPLES = "/usr/pkg/share/examples/rc.d"
 
 # A service name becomes an rc.conf variable and a path under /etc/rc.d, so
 # it is held to what rc.d names actually look like.
-_SERVICE_NAME = re.compile(r"^\w[\w.-]{0,63}$", re.ASCII)
+# \Z, not $: "$" also matches before a final newline, so "sshd\n" passed
+# and reached sysrc and rc.conf (28.2 fuzz).
+_SERVICE_NAME = re.compile(r"\A\w[\w.-]{0,63}\Z", re.ASCII)
 
 
 def bsd_system() -> Optional[str]:
@@ -50,7 +52,12 @@ def bsd_system() -> Optional[str]:
 
 
 def valid_service(service: str) -> bool:
-    return bool(_SERVICE_NAME.match(service or "")) and ".." not in service
+    """Whether ``service`` is an rc.d service name (never raises)."""
+    return (
+        isinstance(service, str)
+        and bool(_SERVICE_NAME.match(service))
+        and ".." not in service
+    )
 
 
 def _tool(name: str) -> str:

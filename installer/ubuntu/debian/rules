@@ -16,6 +16,17 @@ APP := debian/sysmanage-agent/opt/sysmanage-agent
 AGENT_PYTHON := $(or $(SYSMANAGE_AGENT_PYTHON),$(shell cat vendor/python/choice 2>/dev/null),$(shell python3 installer/python/pinned_python.py decide --python /usr/bin/python3))
 # Decided once: debhelper runs this makefile several times.
 export SYSMANAGE_AGENT_PYTHON := $(AGENT_PYTHON)
+# "install" (the repo.sysmanage.org .deb, ROADMAP 28.35): no Python and no
+# venv in the package, only wheels for every Python it may meet (cp312 for
+# sysmanage-agent-python, the system's on the rest).  apt pulls in
+# sysmanage-agent-python only where the system's OpenSSL is older than 3.5
+# (installer/python/build-python-deb.sh), and the postinst builds the venv
+# on whichever Python is there.
+ifeq ($(AGENT_PYTHON),install)
+PYTHON_DEPENDS := agent:PythonDepends=libssl3t64 (>= 3.5) | libssl3 (>= 3.5) | sysmanage-agent-python, python3 (>= 3.11) | sysmanage-agent-python, python3-venv | sysmanage-agent-python
+else
+PYTHON_DEPENDS := agent:PythonDepends=
+endif
 ifeq ($(AGENT_PYTHON),bundle)
 VENV_PYTHON := $(APP)/python/bin/python3
 # Launchpad builds have no network: the source package carries the archive.
@@ -52,6 +63,11 @@ override_dh_auto_install:
 	# Create virtualenv and install production Python dependencies from vendor directory
 	# (Launchpad builds have no network access, so we use pre-downloaded wheels)
 	@echo "Agent Python: $(AGENT_PYTHON) ($(VENV_PYTHON))"
+ifeq ($(AGENT_PYTHON),install)
+	install -d $(APP)/vendor
+	cp vendor/*.whl $(APP)/vendor/
+	echo "install" > $(APP)/python-choice
+else
 ifeq ($(AGENT_PYTHON),bundle)
 	python3 installer/python/pinned_python.py fetch --dest $(APP) $(PINNED_FROM)
 endif
@@ -77,6 +93,7 @@ endif
 			ln -sfn "$${target#$(CURDIR)/debian/sysmanage-agent}" "$$link";; esac; \
 	done
 	echo "$(AGENT_PYTHON)" > $(APP)/python-choice
+endif
 	install -m 755 installer/common/ensure-venv.sh debian/sysmanage-agent/opt/sysmanage-agent/ensure-venv.sh
 
 	# Copy example config
@@ -127,6 +144,9 @@ override_dh_dwz:
 
 override_dh_shlibdeps:
 	dh_shlibdeps -Xopt/sysmanage-agent/python
+
+override_dh_gencontrol:
+	dh_gencontrol -- -V'$(PYTHON_DEPENDS)'
 
 override_dh_fixperms:
 	dh_fixperms

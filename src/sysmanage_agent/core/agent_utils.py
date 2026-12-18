@@ -53,6 +53,8 @@ from src.sysmanage_agent.core.auth_helper import (  # noqa: F401 - re-export
     AuthenticationHelper,
 )
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
+from src.sysmanage_agent.operations import script_approval
+from src.sysmanage_agent.utils import log_redaction
 from src.sysmanage_agent.core.agent_privileges import (
     escalate_service_cmd,
     privilege_mode,
@@ -243,9 +245,10 @@ class MessageProcessor:
 
     async def handle_command(self, message: Dict[str, Any]):
         """Handle command from server and send response."""
-        command_id = message.get("message_id")
         # A malformed command (data or parameters not a mapping) is answered
         # with an error, never allowed to raise out of here (Lucky 13 #1).
+        message = message if isinstance(message, dict) else {}
+        command_id = message.get("message_id")
         command_data = message.get("data")
         if not isinstance(command_data, dict):
             command_data = {}
@@ -254,8 +257,12 @@ class MessageProcessor:
         if not isinstance(parameters, dict):
             parameters = {}
 
+        # Names only, never values (ROADMAP 28.2): parameters carry passwords,
+        # tokens, keys, script bodies and file contents.
         self.logger.info(
-            "Received command: %s with parameters: %s", command_type, parameters
+            "Received command: %s (%s)",
+            log_redaction.one_line(command_type),
+            log_redaction.describe_parameters(parameters),
         )
 
         # Phase 11.6: long-running plans use an in-flight journal keyed by
@@ -279,7 +286,12 @@ class MessageProcessor:
             finally:
                 root_helper.reset_current_message(token)
         except Exception as error:
+            self.logger.error(
+                _("Command %s failed: %s"), log_redaction.one_line(command_type), error
+            )
             result = {"success": False, "error": str(error)}
+        if not isinstance(result, dict):  # a handler bug, never a crash here
+            result = {"success": False, "error": _("The command returned no result")}
 
         # Send result back to server (skip for script execution as it sends dedicated result)
         if command_type != "execute_script":
@@ -336,27 +348,31 @@ class MessageProcessor:
             build_excluded_from_env,
             detect_suppressed,
             host_properties,
+            host_switched_off,
             sandbox_kind,
         )
 
         try:
             handlers = self._get_command_handlers()
-            suppressed = detect_suppressed(
-                handlers,
-                build_excluded=build_excluded_from_env(),
-                privilege=privilege_mode(),
-                sandbox=sandbox_kind(),
-            )
             # Reached through the agent, and defensively: this method is
             # called on doubles that carry only the handler map.  A missing
             # config is not an error state for the fact section -- it means
             # the floor provider, which is the correct answer when nobody has
             # opted this host into osquery.
-            agent = getattr(self, "agent", None)
+            config = getattr(getattr(self, "agent", None), "config", None)
+            suppressed = detect_suppressed(
+                handlers,
+                build_excluded={
+                    **build_excluded_from_env(),
+                    **host_switched_off(config),
+                },
+                privilege=privilege_mode(),
+                sandbox=sandbox_kind(),
+            )
             report = build_capability_report(
                 handlers,
                 suppressed,
-                getattr(agent, "config", None),
+                config,
                 host_properties(),
                 privilege_report(),
                 release_upgrade_section(),
@@ -369,7 +385,9 @@ class MessageProcessor:
     def _get_command_handlers(self) -> Dict[str, Any]:
         """Get mapping of command types to their handlers."""
         return {
-            "execute_shell": self.agent.execute_shell_command,
+            # Gated here, not in execute_shell_command: the agent's own code
+            # calls that for its fixed commands (ROADMAP 28.2).
+            "execute_shell": self._handle_execute_shell,
             "get_system_info": lambda params: self.agent.get_detailed_system_info(),
             "install_package": self.agent.install_package,
             "install_packages": self.agent.install_packages,  # New UUID-based handler
@@ -417,6 +435,10 @@ class MessageProcessor:
             "service_control": self._handle_service_control,
             "get_service_status": self._handle_get_service_status,
             "deploy_files": self.agent.deploy_files,
+            # 28.2: trust deployed CA anchors with this OS's own fixed command
+            # (operations/ca_trust.py); not a script, so it works with
+            # script_execution off.
+            "refresh_ca_trust": self.agent.refresh_ca_trust,
             "install_gpg_key": self.agent.install_gpg_key,
             "remove_gpg_key": self.agent.remove_gpg_key,
             "sync_custom_metrics": self.agent.sync_custom_metrics,
@@ -494,6 +516,15 @@ class MessageProcessor:
             "list_kvm_networks": self.agent.child_host_ops.list_kvm_networks,
         }
 
+    async def _handle_execute_shell(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        """Run a server-supplied shell command, only when this host's agent
+        configuration allows server-supplied code (and, on a host that
+        requires approval for scripts, only an approved one)."""
+        refused = script_approval.check_script(self.agent, parameters, "execute_shell")
+        if refused:
+            return refused
+        return await self.agent.execute_shell_command(parameters)
+
     async def _handle_execute_script(
         self, parameters: Dict[str, Any]
     ) -> Dict[str, Any]:
@@ -530,39 +561,33 @@ class MessageProcessor:
         # Handle generic_command wrapper - unwrap nested commands (one level is
         # all the server sends; unbounded nesting is refused, Lucky 13 #1).
         if command_type == "generic_command":
-            if depth >= MAX_COMMAND_NESTING:
-                return {
-                    "success": False,
-                    "error": _("Generic command nested too deeply"),
-                }
             nested_command_type = parameters.get("command_type")
             nested_parameters = parameters.get("parameters")
             if not isinstance(nested_parameters, dict):
                 nested_parameters = {}
-            self.logger.debug(
-                f"Unwrapping generic_command: {nested_command_type} with params: {nested_parameters}"
-            )
-            if nested_command_type:
+            if depth >= MAX_COMMAND_NESTING:
+                error = _("Generic command nested too deeply")
+            elif nested_command_type:
+                self.logger.debug(
+                    "Unwrapping generic_command: %s (%s)",
+                    log_redaction.one_line(nested_command_type),
+                    log_redaction.describe_parameters(nested_parameters),
+                )
                 return await self._dispatch_command(
                     nested_command_type, nested_parameters, depth + 1
                 )
-
-            return {
-                "success": False,
-                "error": _("Generic command missing nested command_type"),
-            }
-
-        # Get command handlers
-        handlers = self._get_command_handlers()
-        handler = handlers.get(command_type)
-
-        if handler:
-            return await handler(parameters)
-
-        return {
-            "success": False,
-            "error": _("Unknown command type: %s") % command_type,
-        }
+            else:
+                error = _("Generic command missing nested command_type")
+        else:
+            handler = None
+            if isinstance(command_type, str):
+                handler = self._get_command_handlers().get(command_type)
+            if handler:
+                return await handler(parameters)
+            error = _("Unknown command type: %s") % log_redaction.one_line(command_type)
+        # Refused and logged (28.2): never a handler for what is not a command.
+        self.logger.warning(_("Refused a command from the server: %s"), error)
+        return {"success": False, "error": error}
 
     async def _send_script_execution_result(
         self, parameters: Dict[str, Any], result: Dict[str, Any]
@@ -721,6 +746,12 @@ class MessageProcessor:
 
             if not services:
                 return {"success": False, "error": _("No services specified")}
+            if not service_manager.service_list_ok(
+                services
+            ) or not service_manager.service_names_ok(services):
+                # 28.2: a list of names, sanely sized (each is a root command).
+                self.logger.warning("Refused a service_control list")
+                return {"success": False, "error": _("Invalid service list")}
 
             self.logger.info(
                 "Service control requested: %s for services: %s", action, services

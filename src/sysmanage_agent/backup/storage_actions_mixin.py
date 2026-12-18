@@ -364,7 +364,7 @@ class BackupStorageActionsMixin:
                                     repository, error)  # fmt: skip
             return
         code, _out, err = await self._run(self._privileged(
-            ["find", repository, "-maxdepth", "1", "-type", "f",
+            ["find", storage_prepare.plain_path(repository), "-maxdepth", "1", "-type", "f",
              "-name", ".sysmanage-preflight-*", "-size", "0", "-delete"]
         ))  # fmt: skip
         if code != 0:

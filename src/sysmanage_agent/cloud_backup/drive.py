@@ -39,7 +39,7 @@ _CONFIG_PASSWORD_CONTEXT = re.compile(r"configuration password", re.IGNORECASE)
 _APPLE_PASSWORD_CONTEXT = re.compile(r"(Enter|Confirm) the password", re.IGNORECASE)
 # rclone's stdout is no terminal, so it prints no "name>" before reading a
 # line: a question is known by the lines it printed before going quiet.
-_OPTION = re.compile(r"^Option (\w+)\.$", re.ASCII)
+_OPTION = re.compile(r"^Option (\w+)\.\Z", re.ASCII)
 _ASKS = ("Enter a ", "Choose a number from below", "Press Enter")
 # Option questions and their fixed answers (the Apple ID is the job's own).
 _FIXED = {"service": "drive"}

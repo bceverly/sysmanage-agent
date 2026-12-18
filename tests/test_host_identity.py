@@ -207,3 +207,27 @@ def test_the_registration_reply_status_is_stored_as_the_server_said(dbm):
 
 def test_the_agent_advertises_that_it_keeps_its_token():
     assert PERSISTENT_TOKEN_CAPABILITY in build_capability_report({})["capabilities"]
+
+
+# --- host_not_registered keeps the identity (28.2, 2026-12-17) ------------------
+# The unsigned error no longer wipes the stored identity; re-registration's
+# reply replaces it.  So the reply must replace it whole, and a new host id
+# must never inherit the old host's token.
+
+
+def test_a_reply_naming_a_new_host_replaces_the_kept_identity(dbm):
+    _seed(dbm)
+    registration, scope = _registration(dbm)
+    new_host = str(uuid.uuid4())
+    with scope:
+        registration._store_auth_data(new_host, "the-new-token", "pending")
+    assert _stored(dbm) == (new_host, "the-new-token")
+
+
+def test_a_new_host_id_never_inherits_the_old_token(dbm):
+    _seed(dbm)
+    registration, scope = _registration(dbm)
+    new_host = str(uuid.uuid4())
+    with scope:
+        registration._store_auth_data(new_host, None, "pending")
+    assert _stored(dbm) == (new_host, None)

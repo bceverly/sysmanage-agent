@@ -13,13 +13,17 @@ import asyncio
 import logging
 import os
 import re
-import shlex
 from typing import Any, Dict, Optional
 
-from src.sysmanage_agent.core.agent_privileges import elevate_shell
 from urllib.parse import urlparse
 
-from src.sysmanage_agent.operations import repository_files
+from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.operations import (
+    apt_repository_root,
+    repository_files,
+    repository_input,
+)
+from src.sysmanage_agent.operations.elevated_argv import run_elevated
 
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
 from src.i18n import N_, _
@@ -35,6 +39,14 @@ _REPO_FILE_NOT_FOUND = N_("Repository file not found")
 _REPO_REMOVED_SUCCESS = N_("Repository removed successfully")
 _REPO_ENABLED_SUCCESS = N_("Repository enabled successfully")
 _REPO_DISABLED_SUCCESS = N_("Repository disabled successfully")
+_REPO_REFUSED = N_("Invalid repository identifier")
+
+
+def _refused(logger: logging.Logger, problem: str) -> Dict[str, Any]:
+    """The answer for a repository value the checks refused (28.2): the
+    reason goes to the log, the server gets a fixed message."""
+    logger.warning("Refused a repository request: %s", problem)
+    return {"success": False, "error": _(_REPO_REFUSED)}
 
 
 class LinuxRepositoryOperations:
@@ -262,15 +274,11 @@ class LinuxRepositoryOperations:
 
     async def add_apt_repository(self, repo_identifier: str) -> Dict[str, Any]:
         """Add APT repository (PPA or manual)."""
+        problem = repository_input.apt_repository_problem(repo_identifier)
+        if problem:
+            return _refused(self.logger, problem)
         try:
-            # Both PPA and non-PPA use the same command format
-            command = elevate_shell(
-                f"add-apt-repository -y {shlex.quote(repo_identifier)}"
-            )
-
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
+            result = await self._add_apt_repository_root(repo_identifier.strip())
 
             self.logger.debug(
                 "add-apt-repository command result: success=%s, exit_code=%s, stdout=%s, stderr=%s",
@@ -303,6 +311,19 @@ class LinuxRepositoryOperations:
             return {"success": False, "error": str(error)}
 
     @staticmethod
+    async def _add_apt_repository_root(
+        repository: str, remove: bool = False
+    ) -> Dict[str, Any]:
+        """``add-apt-repository [--remove] -y -- REPOSITORY`` as root: through
+        the root helper where the agent elevates with sudo (sudoers grants no
+        add-apt-repository since 28.2; the helper checks it again), else the
+        argv itself (a root agent).  ``--``: never an option."""
+        if root_helper.available():
+            return await apt_repository_root.through_helper(repository, remove)
+        flags = ["--remove", "-y"] if remove else ["-y"]
+        return await run_elevated(["add-apt-repository", *flags, "--", repository])
+
+    @staticmethod
     async def _remove_repository_file(file_path: str) -> Dict[str, Any]:
         """Remove a repository list file -- never through a shell (the path is
         the server's), and through the root helper where the agent elevates
@@ -322,12 +343,10 @@ class LinuxRepositoryOperations:
                 result = await self._remove_repository_file(file_path)
             elif repo_name.startswith("ppa:"):
                 # For .list files or when no file_path, use add-apt-repository
-                command = elevate_shell(
-                    f"add-apt-repository --remove -y {shlex.quote(repo_name)}"
-                )
-                result = await self.agent_instance.system_ops.execute_shell_command(
-                    {"command": command}
-                )
+                problem = repository_input.apt_repository_problem(repo_name)
+                if problem:
+                    return _refused(self.logger, problem)
+                result = await self._add_apt_repository_root(repo_name, remove=True)
             else:
                 return {"success": False, "error": _(_REPO_FILE_NOT_FOUND)}
 
@@ -466,18 +485,16 @@ class LinuxRepositoryOperations:
         """Add YUM/DNF repository (COPR or manual)."""
         try:
             # Check if it's a COPR repo (format: user/project)
-            if "/" in repo_identifier and not repo_identifier.startswith("http"):
-                command = elevate_shell(
-                    f"dnf copr enable -y {shlex.quote(repo_identifier)}"
-                )
-            else:
+            if "/" not in repo_identifier or repo_identifier.startswith("http"):
                 return {
                     "success": False,
                     "error": _("Manual YUM repository addition not yet implemented"),
                 }
-
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
+            problem = repository_input.copr_problem(repo_identifier)
+            if problem:
+                return _refused(self.logger, problem)
+            result = await run_elevated(
+                ["dnf", "copr", "enable", "-y", "--", repo_identifier]
             )
 
             self.logger.debug(
@@ -518,9 +535,15 @@ class LinuxRepositoryOperations:
             file_path = repo.get("file_path", "")
 
             if "copr" in repo_type.lower() or "copr" in repo_name.lower():
-                command = elevate_shell(f"dnf copr remove -y {shlex.quote(repo_name)}")
-                result = await self.agent_instance.system_ops.execute_shell_command(
-                    {"command": command}
+                # owner/project, or the repo id the listing shows
+                # (copr:hub:owner:project).
+                problem = repository_input.copr_problem(
+                    repo_name
+                ) and repository_input.repo_id_problem(repo_name)
+                if problem:
+                    return _refused(self.logger, problem)
+                result = await run_elevated(
+                    ["dnf", "copr", "remove", "-y", "--", repo_name]
                 )
             elif file_path and os.path.exists(file_path):
                 result = await self._remove_repository_file(file_path)
@@ -537,12 +560,12 @@ class LinuxRepositoryOperations:
 
     async def enable_yum_repository(self, repo_name: str) -> Dict[str, Any]:
         """Enable YUM/DNF repository."""
+        problem = repository_input.repo_id_problem(repo_name)
+        if problem:
+            return _refused(self.logger, problem)
         try:
-            command = elevate_shell(
-                f"dnf config-manager --set-enabled {shlex.quote(repo_name)}"
-            )
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
+            result = await run_elevated(
+                ["dnf", "config-manager", "--set-enabled", "--", repo_name]
             )
 
             if result["success"]:
@@ -555,12 +578,12 @@ class LinuxRepositoryOperations:
 
     async def disable_yum_repository(self, repo_name: str) -> Dict[str, Any]:
         """Disable YUM/DNF repository."""
+        problem = repository_input.repo_id_problem(repo_name)
+        if problem:
+            return _refused(self.logger, problem)
         try:
-            command = elevate_shell(
-                f"dnf config-manager --set-disabled {shlex.quote(repo_name)}"
-            )
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
+            result = await run_elevated(
+                ["dnf", "config-manager", "--set-disabled", "--", repo_name]
             )
 
             if result["success"]:
@@ -642,12 +665,12 @@ class LinuxRepositoryOperations:
                     "error": _("Repository URL is required for Zypper"),
                 }
 
-            command = elevate_shell(
-                f"zypper addrepo -f {shlex.quote(url)} {shlex.quote(alias)}"
-            )
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
+            problem = repository_input.zypper_url_problem(
+                url
+            ) or repository_input.repo_id_problem(alias)
+            if problem:
+                return _refused(self.logger, problem)
+            result = await run_elevated(["zypper", "addrepo", "-f", "--", url, alias])
 
             self.logger.debug(
                 "zypper addrepo command result: success=%s, exit_code=%s, stdout=%s, stderr=%s",
@@ -683,11 +706,10 @@ class LinuxRepositoryOperations:
         """Delete Zypper repository."""
         try:
             repo_name = repo.get("name", "")
-
-            command = elevate_shell(f"zypper removerepo {shlex.quote(repo_name)}")
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
-            )
+            problem = repository_input.repo_id_problem(repo_name)
+            if problem:
+                return _refused(self.logger, problem)
+            result = await run_elevated(["zypper", "removerepo", "--", repo_name])
 
             if result["success"]:
                 return {"success": True, "result": _(_REPO_REMOVED_SUCCESS)}
@@ -699,12 +721,12 @@ class LinuxRepositoryOperations:
 
     async def enable_zypper_repository(self, repo_name: str) -> Dict[str, Any]:
         """Enable Zypper repository."""
+        problem = repository_input.repo_id_problem(repo_name)
+        if problem:
+            return _refused(self.logger, problem)
         try:
-            command = elevate_shell(
-                f"zypper modifyrepo --enable {shlex.quote(repo_name)}"
-            )
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
+            result = await run_elevated(
+                ["zypper", "modifyrepo", "--enable", "--", repo_name]
             )
 
             if result["success"]:
@@ -717,12 +739,12 @@ class LinuxRepositoryOperations:
 
     async def disable_zypper_repository(self, repo_name: str) -> Dict[str, Any]:
         """Disable Zypper repository."""
+        problem = repository_input.repo_id_problem(repo_name)
+        if problem:
+            return _refused(self.logger, problem)
         try:
-            command = elevate_shell(
-                f"zypper modifyrepo --disable {shlex.quote(repo_name)}"
-            )
-            result = await self.agent_instance.system_ops.execute_shell_command(
-                {"command": command}
+            result = await run_elevated(
+                ["zypper", "modifyrepo", "--disable", "--", repo_name]
             )
 
             if result["success"]:

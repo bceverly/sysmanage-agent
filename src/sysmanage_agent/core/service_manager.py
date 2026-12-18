@@ -46,6 +46,68 @@ _SC_STATE = re.compile(r"STATE\s*:\s*\d+\s+(\w+)")
 _OPENRC_STATE = re.compile(r"status:\s*(\w+)")
 _LAUNCHD_STATE = re.compile(r"^\s*state\s*=\s*(.+?)\s*$", re.MULTILINE)
 
+# What a service name may be, per manager (28.2).  The name comes from the
+# server and lands in a root command: ``systemctl enable /abs/x.service``
+# enabled an arbitrary unit FILE, ``-...`` would be an option, and a ``/``
+# in ``system/<svc>`` (launchd) or an rc script name is a path.  Never a
+# leading ``-`` or ``.``, never a ``/``.
+#   systemd: the unit name grammar (letters, digits, ``: _ . @ -`` and the
+#            ``\x2d`` escapes ``systemd-escape`` writes).
+#   OpenRC:  an /etc/init.d script name.
+#   launchd: a reverse-DNS label (com.example.daemon).
+#   sc:      a Windows service key name (``MSSQL$SQLEXPRESS``); no ``=``,
+#            which sc reads as an option (``start=``).
+_SERVICE_NAMES = {
+    "systemd": re.compile(r"\A[A-Za-z0-9:_@\\][A-Za-z0-9:_.@\\-]{0,254}\Z"),
+    "openrc": re.compile(r"\A[A-Za-z0-9_@][A-Za-z0-9_.@+-]{0,254}\Z"),
+    "launchd": re.compile(r"\A[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}\Z"),
+    "sc": re.compile(r"\A[A-Za-z0-9_$#@{}()][A-Za-z0-9 _.$#@{}()+-]{0,255}\Z"),
+}
+CONTROL_ACTIONS = ("start", "stop", "restart", "enable", "disable")
+# One service_control request names at most this many services: each runs
+# a root command with up to a minute's timeout, one after another (28.2).
+MAX_SERVICES = 50
+
+
+def service_list_ok(services: Any) -> bool:
+    """A non-empty list of at most MAX_SERVICES strings."""
+    return (
+        isinstance(services, list)
+        and 0 < len(services) <= MAX_SERVICES
+        and all(isinstance(service, str) for service in services)
+    )
+
+
+class InvalidServiceName(ValueError):
+    """A service name the service manager could read as something else."""
+
+
+def valid_service_name(kind: str, service: Any) -> bool:
+    """Is ``service`` a plain service name for manager ``kind``?"""
+    pattern = _SERVICE_NAMES.get(kind)
+    return (
+        pattern is not None
+        and isinstance(service, str)
+        and bool(pattern.match(service))
+        and ".." not in service
+    )
+
+
+def service_names_ok(services: Any) -> bool:
+    """Every name is one this host's service manager reads as a service:
+    the whole ``service_control`` list is checked before the first action,
+    so one bad name never leaves the others half-done (28.2).  With no
+    service manager every action fails on its own anyway."""
+    if not isinstance(services, list):
+        return False
+    if bsd_service_control.bsd_system():
+        return all(bsd_service_control.valid_service(name) for name in services)
+    manager = detect_manager()
+    if manager is None:
+        return True
+    return all(valid_service_name(manager[0], name) for name in services)
+
+
 # Each manager's words, in systemd's (what the server already shows).
 _OPENRC_WORDS = {"started": "active", "stopped": "inactive", "crashed": "failed"}
 _SC_WORDS = {
@@ -88,8 +150,11 @@ def build_control_cmd(action: str, service: str) -> Optional[List[str]]:
     if manager is None:
         return None
     kind, tool = manager
+    if action not in CONTROL_ACTIONS or not valid_service_name(kind, service):
+        raise InvalidServiceName(_("Invalid service name: %s") % service)
     if kind == "systemd":
-        return [tool, action, service]
+        # ``--``: whatever follows is a unit, never an option.
+        return [tool, action, "--", service]
     if kind == "openrc":
         rc_service, rc_update = tool
         if action in ("enable", "disable"):
@@ -194,8 +259,10 @@ def status_argv(service: str) -> Optional[Tuple[str, List[str]]]:
     if manager is None:
         return None
     kind, tool = manager
+    if not valid_service_name(kind, service):
+        return None
     if kind == "systemd":
-        return kind, [tool, "is-active", service]
+        return kind, [tool, "is-active", "--", service]
     if kind == "openrc":
         return kind, [tool[0], service, "status"]
     if kind == "launchd":
@@ -203,36 +270,61 @@ def status_argv(service: str) -> Optional[Tuple[str, List[str]]]:
     return kind, [tool, "query", service]
 
 
-def parse_status(kind: str, result: Any) -> Dict[str, Any]:
-    """One status read's answer, in systemd's words."""
-    out = f"{result.stdout or ''}\n{result.stderr or ''}"
-    if kind == "systemd":
-        word = (result.stdout or "").strip() or "unknown"
-        return _status(word, word == "active")
-    if kind == "openrc":
-        match = _OPENRC_STATE.search(out)
-        if not match:
-            return _status_error(_output(result))
-        word = _OPENRC_WORDS.get(match.group(1).lower(), match.group(1).lower())
-        return _status(word, word == "active")
-    if kind == "launchd":
-        if result.returncode != 0:
-            return _status_error(_output(result))
-        match = _LAUNCHD_STATE.search(result.stdout or "")
-        running = bool(match) and match.group(1).lower() == "running"
-        return _status("active" if running else "inactive", running)
-    if kind == "sc":
-        state = windows_state(result.stdout)
-        if not state:
-            return _status_error(_output(result))
-        word = _SC_WORDS.get(state, state.lower())
-        return _status(word, word == "active")
+def _combined(result: Any) -> str:
+    """stdout and stderr of one read, joined."""
+    return f"{result.stdout or ''}\n{result.stderr or ''}"
+
+
+def _parse_systemd(result: Any) -> Dict[str, Any]:
+    word = (result.stdout or "").strip() or "unknown"
+    return _status(word, word == "active")
+
+
+def _parse_openrc(result: Any) -> Dict[str, Any]:
+    match = _OPENRC_STATE.search(_combined(result))
+    if not match:
+        return _status_error(_output(result))
+    word = _OPENRC_WORDS.get(match.group(1).lower(), match.group(1).lower())
+    return _status(word, word == "active")
+
+
+def _parse_launchd(result: Any) -> Dict[str, Any]:
+    if result.returncode != 0:
+        return _status_error(_output(result))
+    match = _LAUNCHD_STATE.search(result.stdout or "")
+    running = bool(match) and match.group(1).lower() == "running"
+    return _status("active" if running else "inactive", running)
+
+
+def _parse_sc(result: Any) -> Dict[str, Any]:
+    state = windows_state(result.stdout)
+    if not state:
+        return _status_error(_output(result))
+    word = _SC_WORDS.get(state, state.lower())
+    return _status(word, word == "active")
+
+
+def _parse_rc(result: Any) -> Dict[str, Any]:
     # rc.d (FreeBSD / NetBSD onestatus) and rcctl check: 0 means running.
     if result.returncode == 0:
         return _status("active", True)
+    out = _combined(result)
     if "not running" in out or "(failed)" in out:
         return _status("inactive", False)
     return _status_error(_output(result))
+
+
+_STATUS_PARSERS = {
+    "systemd": _parse_systemd,
+    "openrc": _parse_openrc,
+    "launchd": _parse_launchd,
+    "sc": _parse_sc,
+}
+
+
+def parse_status(kind: str, result: Any) -> Dict[str, Any]:
+    """One status read's answer, in systemd's words."""
+    return _STATUS_PARSERS.get(kind, _parse_rc)(result)
 
 
 async def service_status(service: str, runner: Runner) -> Dict[str, Any]:
@@ -242,6 +334,9 @@ async def service_status(service: str, runner: Runner) -> Dict[str, Any]:
         return _status_error(_("Invalid service name: %s") % service)
     found = status_argv(service)
     if found is None:
+        manager = None if bsd else detect_manager()
+        if manager is not None and not valid_service_name(manager[0], service):
+            return _status_error(_("Invalid service name: %s") % service)
         return _status_error(_("systemctl not found"))
     kind, argv = found
     result = await runner(argv, timeout=10.0)

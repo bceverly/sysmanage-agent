@@ -16,10 +16,34 @@ import logging.handlers
 import os
 import platform
 import socket
-from typing import Optional
+from typing import Any, Optional
 
 # BSD variants whose syslog socket is /dev/log (like Linux).
 _BSD_SYSTEMS = {"FreeBSD", "OpenBSD", "NetBSD", "DragonFly"}
+
+_LEVEL_NAMES = ("CRITICAL", "FATAL", "ERROR", "WARNING", "WARN", "INFO", "DEBUG")
+
+
+def _one_level(value: Any) -> Optional[str]:
+    """``value`` as a standard level name, or ``None``.  ``"INFO|DEBUG"``
+    (the config's verbosity form) means its first level."""
+    if not isinstance(value, str):
+        return None
+    name = value.split("|")[0].strip().upper()
+    return name if name in _LEVEL_NAMES else None
+
+
+def log_level_name(override: Any, configured: Any) -> str:
+    """The level to log at: a valid server override, else the configured
+    level, else INFO.  A bad value (not a string, an unknown name) is passed
+    over instead of raising after the old handlers were removed."""
+    return _one_level(override) or _one_level(configured) or "INFO"
+
+
+def _syslog_format(identifier: Any) -> logging.Formatter:
+    """``ident[pid]: LEVEL message``; a ``%`` in the identifier is literal."""
+    ident = str(identifier or "sysmanage-agent").replace("%", "%%")
+    return logging.Formatter(f"{ident}[%(process)d]: %(levelname)s %(message)s")
 
 
 def build_native_handler(  # pylint: disable=too-many-arguments,too-many-return-statements
@@ -78,7 +102,9 @@ def _syslog_remote_handler(
         return None
     try:
         port_num = int(port) if port else 514
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # Infinity (28.2 fuzz)
+        port_num = 514
+    if not 0 < port_num < 65536:  # every send would fail (28.2 fuzz)
         port_num = 514
     socktype = (
         socket.SOCK_STREAM
@@ -96,9 +122,7 @@ def _syslog_remote_handler(
         )
     except OSError:  # ConnectionError is an OSError subclass (TCP connect fail)
         return None
-    handler.setFormatter(
-        logging.Formatter(f"{identifier}[%(process)d]: %(levelname)s %(message)s")
-    )
+    handler.setFormatter(_syslog_format(identifier))
     return handler
 
 
@@ -143,9 +167,7 @@ def _syslog_handler(identifier: str, system: str) -> Optional[logging.Handler]:
     except OSError:  # ConnectionError is a subclass of OSError
         return None
     # syslog convention: "ident[pid]: message"
-    handler.setFormatter(
-        logging.Formatter(f"{identifier}[%(process)d]: %(levelname)s %(message)s")
-    )
+    handler.setFormatter(_syslog_format(identifier))
     return handler
 
 

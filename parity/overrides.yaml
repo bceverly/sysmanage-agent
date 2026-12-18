@@ -410,6 +410,8 @@ notes:
 # Either the rows and platforms it refuses (the matrix must not call those
 # cells works), or `guard:` -- why it is not a platform refusal of a feature.
 refusals:
+  "operations/script_operations.py::Unsupported shell type":
+    guard: Input validation of the shell name the server sends (a value outside SUPPORTED_SHELLS); every platform's shells are on the list, so it refuses no platform.
   "backup/equip.py::unsupported":
     rows: [equip_backup]
     platforms: [arch]

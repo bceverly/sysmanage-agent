@@ -299,7 +299,7 @@ def mdns_models(payload: bytes) -> List[str]:
 
 MAX_INSTANCE = 64
 # An instance that is only an id: a UUID, or 12+ hex digits (a MAC, a cast id).
-_ID_LIKE = re.compile(r"^[0-9A-Fa-f-]{12,}$")
+_ID_LIKE = re.compile(r"^[0-9A-Fa-f-]{12,}\Z")
 
 
 def _instance_of(owner: str) -> Optional[str]:

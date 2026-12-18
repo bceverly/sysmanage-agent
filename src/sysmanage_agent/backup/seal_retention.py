@@ -31,7 +31,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 SEAL_PREFIX = "sysmanage-"
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-_SEAL_NAME = re.compile(rf"^{SEAL_PREFIX}{_UUID}$")
+_SEAL_NAME = re.compile(rf"^{SEAL_PREFIX}{_UUID}\Z")
 DAY = 86400
 
 

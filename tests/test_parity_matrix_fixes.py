@@ -50,6 +50,7 @@ async def test_the_listing_runs_off_the_event_loop():
 @pytest.mark.asyncio
 async def test_a_failed_dscl_step_fails_the_macos_user_create():
     ops = UserAccountOperations(Mock())
+    ops._macos_ids = AsyncMock(return_value={})  # no existing accounts (28.2)
     results = [{"success": True}, {"success": False, "error": "eDSPermissionError"}]
     with patch.object(
         ops,
@@ -64,6 +65,7 @@ async def test_a_failed_dscl_step_fails_the_macos_user_create():
 @pytest.mark.asyncio
 async def test_a_failed_home_directory_fails_the_macos_user_create():
     ops = UserAccountOperations(Mock())
+    ops._macos_ids = AsyncMock(return_value={})  # no existing accounts (28.2)
     with patch.object(
         ops, "_run_dscl_command", new=AsyncMock(return_value={"success": True})
     ), patch.object(
@@ -78,6 +80,7 @@ async def test_a_failed_home_directory_fails_the_macos_user_create():
 @pytest.mark.asyncio
 async def test_a_failed_dscl_step_fails_the_macos_group_create():
     ops = UserAccountOperations(Mock())
+    ops._macos_ids = AsyncMock(return_value={})  # no existing accounts (28.2)
     with patch.object(
         ops, "_run_dscl_command",
         new=AsyncMock(return_value={"success": False, "error": "denied"}),

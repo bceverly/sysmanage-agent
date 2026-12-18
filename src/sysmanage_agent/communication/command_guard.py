@@ -21,6 +21,13 @@ agent's state for it and decides each message's fate:
   pinned), messages are obeyed as before, with a warning -- unless
   ``security.require_signed_commands: true`` is set, which refuses them from
   the start.
+* ``registration_success`` is not signed in general (an agent registering
+  for the first time has no identity to sign for), but it may not CHANGE an
+  identity the agent already holds unless it is signed for the new host and
+  its signed data names that identity (ROADMAP 28.2) -- once the agent
+  enforces signatures.  A legitimate new identity arrives in the sealed
+  /api/host/register reply, so a WebSocket message that repoints it is
+  refused.
 * Nonces of obeyed messages are kept in ``command_nonces.db`` (SQLite) until
   their message expires, so a replay is refused across restarts too.
 """
@@ -33,6 +40,7 @@ import os
 import sqlite3
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -73,6 +81,12 @@ def _reasons() -> Dict[str, str]:
             "from the server yet"
         ),
         "no_pq": _("this agent's crypto library cannot check ML-DSA signatures"),
+        "identity_change": _(
+            "it would change this host's identity, and it is not signed"
+        ),
+        "bad_identity": _("it names a host id that is not valid"),
+        "unbound": _("its signature does not cover the host identity it carries"),
+        "bad_message": _("it is not a well-formed message"),
     }
 
 
@@ -323,9 +337,106 @@ def _expected_host(agent, envelope: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _stored(agent, name: str) -> Optional[str]:
+    try:
+        value = getattr(agent, name)()
+    except Exception:  # pylint: disable=broad-except
+        value = None
+    return str(value) if value else None
+
+
+def _valid_host_id(host_id: Any) -> bool:
+    if host_id is None or host_id == "":
+        return True
+    if not isinstance(host_id, str):
+        return False
+    try:
+        uuid.UUID(host_id)
+    except ValueError:
+        return False
+    return True
+
+
+def _changes_identity(agent, host_id: Any, host_token: Any) -> bool:
+    """Whether a registration_success would replace the identity held now."""
+    stored_id = _stored(agent, "get_stored_host_id_sync")
+    stored_token = _stored(agent, "get_stored_host_token_sync")
+    if not stored_id and not stored_token:
+        return False  # first registration: nothing to protect yet
+    if host_id and str(host_id).lower() != str(stored_id or "").lower():
+        return True
+    return bool(host_token) and str(host_token) != str(stored_token or host_token)
+
+
+def _binds_identity(envelope: Dict[str, Any], keys: tuple) -> bool:
+    """The signed ``data`` names exactly the identity the message carries."""
+    data = envelope.get("data")
+    if not isinstance(data, dict):
+        return False
+    return all(data.get(key) == envelope.get(key) for key in keys)
+
+
+def _verified(
+    agent, envelope: Dict[str, Any], keys, host_id: Optional[str], now: int
+) -> Verdict:
+    try:
+        meta = signed_command.verify(envelope, keys, host_id, now)
+    except signed_command.Refused as error:
+        if error.code == "unknown_key":
+            request_refresh()
+        return Verdict(False, error.code)
+    if _seen(agent, meta["nonce"]):
+        return Verdict(False, "replayed")
+    return Verdict(True, nonce=meta["nonce"], expires_at=meta["expires_at"])
+
+
+def _screen_registration(agent, envelope: Dict[str, Any], now: int) -> Verdict:
+    """registration_success: obeyed unless it repoints a held identity."""
+    host_id = envelope.get("host_id")
+    host_token = envelope.get("host_token")
+    if not _valid_host_id(host_id):
+        return Verdict(False, "bad_identity")
+    if not _changes_identity(agent, host_id, host_token):
+        return Verdict(True)
+    keys = load_keys(agent)
+    if envelope.get("signature") is None or keys is None:
+        if required(agent):
+            return Verdict(False, "identity_change")
+        if envelope.get("signature") is not None:
+            request_refresh()
+        _warn_unsigned(envelope.get("message_type"))
+        return Verdict(True)
+    # Signed for the NEW host, over data naming the same id and token.
+    if not host_id or not _binds_identity(envelope, ("host_id", "host_token")):
+        return Verdict(False, "unbound")
+    return _verified(agent, envelope, keys, host_id, now)
+
+
+def _approval_bound(envelope: Dict[str, Any]) -> bool:
+    """A signed host_approved names the host it was signed for, or none."""
+    data = envelope.get("data")
+    claimed = data.get("host_id") if isinstance(data, dict) else None
+    meta = envelope.get("signature")
+    if not claimed or not isinstance(meta, dict):
+        return True
+    return str(claimed).lower() == str(meta.get("host_id", "")).lower()
+
+
+def _message_type(envelope: Any) -> Optional[str]:
+    """The envelope's message type when it is a mapping with a text type."""
+    kind = envelope.get("message_type") if isinstance(envelope, dict) else None
+    return kind if isinstance(kind, str) else None
+
+
 def screen(agent, envelope: Dict[str, Any], now: Optional[int] = None) -> Verdict:
     """Decide whether to obey ``envelope`` (a message from the server)."""
-    message_type = envelope.get("message_type")
+    message_type = _message_type(envelope)
+    if message_type is None:
+        # Fail closed (28.2 fuzz: a list here raised TypeError).
+        return Verdict(False, "bad_message")
+    current = int(time.time()) if now is None else now
+    if message_type == "registration_success":
+        return _screen_registration(agent, envelope, current)
     if message_type not in signed_command.SIGNED_TYPES:
         return Verdict(True)
     keys = load_keys(agent)
@@ -337,15 +448,6 @@ def screen(agent, envelope: Dict[str, Any], now: Optional[int] = None) -> Verdic
             request_refresh()
         _warn_unsigned(message_type)
         return Verdict(True)
-    current = int(time.time()) if now is None else now
-    try:
-        meta = signed_command.verify(
-            envelope, keys, _expected_host(agent, envelope), current
-        )
-    except signed_command.Refused as error:
-        if error.code == "unknown_key":
-            request_refresh()
-        return Verdict(False, error.code)
-    if _seen(agent, meta["nonce"]):
-        return Verdict(False, "replayed")
-    return Verdict(True, nonce=meta["nonce"], expires_at=meta["expires_at"])
+    if message_type == "host_approved" and not _approval_bound(envelope):
+        return Verdict(False, "unbound")
+    return _verified(agent, envelope, keys, _expected_host(agent, envelope), current)

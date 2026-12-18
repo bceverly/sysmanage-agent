@@ -8,13 +8,15 @@ Handles creating users and groups on all supported platforms.
 """
 
 import asyncio
+import base64
 import logging
 import platform
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from src.i18n import _
 from src.sysmanage_agent.core import root_helper
 from src.sysmanage_agent.core.agent_privileges import elevate
+from src.sysmanage_agent.operations import account_protection, account_validation
 from src.sysmanage_agent.operations.busybox_accounts import busybox_argv
 
 # Module-level constants for repeated error messages
@@ -51,6 +53,12 @@ class UserAccountOperations:
         username = parameters.get("username")
         if not username:
             return {"success": False, "error": _("Username is required")}
+        refused = self._new_user_refusal(parameters)
+        if refused:
+            self.logger.warning(
+                _("Refused to create user account: %s"), refused["error"]
+            )
+            return refused
 
         self.logger.info("Creating user account: %s", username)
 
@@ -94,6 +102,10 @@ class UserAccountOperations:
         group_name = parameters.get("group_name")
         if not group_name:
             return {"success": False, "error": _("Group name is required")}
+        refused = account_validation.check_new_group(parameters, self.system_platform)
+        if refused:
+            self.logger.warning(_("Refused to create group: %s"), refused["error"])
+            return refused
 
         self.logger.info("Creating group: %s", group_name)
 
@@ -137,6 +149,17 @@ class UserAccountOperations:
         username = parameters.get("username")
         if not username:
             return {"success": False, "error": _("Username is required")}
+        refused = account_validation.check_name(
+            username, self.system_platform
+        ) or account_protection.check_delete_user(username, self.system_platform)
+        if refused:
+            self.logger.warning(
+                _("Refused to delete user account: %s"), refused["error"]
+            )
+            return refused
+        if account_protection.group_protected(username, self.system_platform):
+            # Its same-named group is a protected one: keep it.
+            parameters = {**parameters, "delete_default_group": False}
 
         self.logger.info("Deleting user account: %s", username)
 
@@ -180,6 +203,12 @@ class UserAccountOperations:
         group_name = parameters.get("group_name")
         if not group_name:
             return {"success": False, "error": _("Group name is required")}
+        refused = account_validation.check_name(
+            group_name, self.system_platform, group=True
+        ) or account_protection.check_delete_group(group_name, self.system_platform)
+        if refused:
+            self.logger.warning(_("Refused to delete group: %s"), refused["error"])
+            return refused
 
         self.logger.info("Deleting group: %s", group_name)
 
@@ -214,6 +243,19 @@ class UserAccountOperations:
         except Exception as error:
             self.logger.error(_("Failed to delete group %s: %s"), group_name, error)
             return {"success": False, "error": str(error)}
+
+    def _new_user_refusal(self, parameters: Dict[str, Any]) -> Any:
+        """Why a create_host_user is refused, or None (ROADMAP 28.2): the
+        name/id/full-name rules, never an administrative primary group, and
+        where the agent runs useradd/dscl itself (no root helper), the
+        helper's shell and home rules too."""
+        system = self.system_platform
+        refused = account_validation.check_new_user(
+            parameters, system
+        ) or account_protection.check_primary_group(parameters, system)
+        if refused or system == "Windows" or root_helper.available():
+            return refused
+        return account_protection.check_direct_user(parameters, system)
 
     # ========== Linux User/Group Creation ==========
 
@@ -264,12 +306,13 @@ class UserAccountOperations:
     async def _create_macos_user(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Create a user on macOS using dscl and createhomedir."""
         username = parameters["username"]
-        uid = parameters.get("uid")
 
         try:
-            # If no UID specified, find the next available UID
-            if not uid:
-                uid = await self._get_next_macos_uid()
+            # dscl create on a name or uid that is taken rewrites that
+            # account instead of failing (ROADMAP 28.2): refuse both.
+            uid = await self._free_macos_id(
+                "/Users", "UniqueID", username, parameters.get("uid"), 501
+            )
 
             # Create the user record
             user_path = f"/Users/{username}"
@@ -307,6 +350,8 @@ class UserAccountOperations:
                         gid = int(gid_result["output"].split()[-1])
                 except (ValueError, IndexError):
                     pass
+                if gid == 0:  # wheel: never a primary group (ROADMAP 28.2)
+                    raise RuntimeError(_("Refused: not a valid primary group"))
             await self._dscl_or_raise(["create", user_path, "PrimaryGroupID", str(gid)])
 
             # Set NFSHomeDirectory
@@ -336,12 +381,11 @@ class UserAccountOperations:
     async def _create_macos_group(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Create a group on macOS using dscl."""
         group_name = parameters["group_name"]
-        gid = parameters.get("gid")
 
         try:
-            # If no GID specified, find the next available GID
-            if not gid:
-                gid = await self._get_next_macos_gid()
+            gid = await self._free_macos_id(
+                "/Groups", "PrimaryGroupID", group_name, parameters.get("gid"), 1000
+            )
 
             group_path = f"/Groups/{group_name}"
 
@@ -364,46 +408,38 @@ class UserAccountOperations:
             )
             return {"success": False, "error": str(error)}
 
-    async def _get_next_macos_uid(self) -> int:
-        """Get the next available UID on macOS (starting from 501)."""
+    async def _macos_ids(self, folder: str, attribute: str) -> Dict[str, int]:
+        """Every record in a dscl folder, name to id; raises when dscl cannot
+        list them (the checks that use this fail closed)."""
         result = await self._run_command_capture(
-            ["dscl", ".", "list", "/Users", "UniqueID"]
+            ["dscl", ".", "list", folder, attribute]
         )
-        if result.get("success"):
-            uids = []
-            for line in result["output"].strip().split("\n"):
-                parts = line.split()
-                if len(parts) >= 2:
-                    try:
-                        uids.append(int(parts[-1]))
-                    except ValueError:
-                        continue
-            # Find next UID >= 501 (standard macOS user UIDs start at 501)
-            next_uid = 501
-            while next_uid in uids:
-                next_uid += 1
-            return next_uid
-        return 501
+        if not result.get("success"):
+            raise RuntimeError(_("Could not list the existing accounts"))
+        ids: Dict[str, int] = {}
+        for line in str(result.get("output") or "").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[-1].lstrip("-").isdigit():
+                ids[parts[0]] = int(parts[-1])
+        return ids
 
-    async def _get_next_macos_gid(self) -> int:
-        """Get the next available GID on macOS (starting from 1000)."""
-        result = await self._run_command_capture(
-            ["dscl", ".", "list", "/Groups", "PrimaryGroupID"]
-        )
-        if result.get("success"):
-            gids = []
-            for line in result["output"].strip().split("\n"):
-                parts = line.split()
-                if len(parts) >= 2:
-                    try:
-                        gids.append(int(parts[-1]))
-                    except ValueError:
-                        continue
-            next_gid = 1000
-            while next_gid in gids:
-                next_gid += 1
-            return next_gid
-        return 1000
+    async def _free_macos_id(
+        self, folder: str, attribute: str, name: str, wanted: Any, first: int
+    ) -> int:
+        """The id for a new macOS record: the one asked for, or the first
+        free one from ``first``; raises when the name or the id is taken."""
+        ids = await self._macos_ids(folder, attribute)
+        if name in ids:
+            raise RuntimeError(_("An account named %s already exists") % name)
+        taken = set(ids.values())
+        if wanted:
+            if int(wanted) in taken:
+                raise RuntimeError(_("The id %s is already in use") % wanted)
+            return int(wanted)
+        candidate = first
+        while candidate in taken:
+            candidate += 1
+        return candidate
 
     async def _dscl_or_raise(self, args: list) -> Dict[str, Any]:
         """``_run_dscl_command``, raising when dscl fails: a failed step of a
@@ -432,15 +468,28 @@ class UserAccountOperations:
                 "error": _("Password is required for Windows user creation"),
             }
 
-        # Build the net user add command
-        cmd = ["net", "user", username, password, "/add"]
+        if not isinstance(password, str):
+            return {"success": False, "error": _("Invalid password")}
 
-        # Add full name if provided
+        # The password goes in on stdin (base64 UTF-8, so no console code
+        # page can mangle it), never on a command line any process can list
+        # (ROADMAP 28.2).  New-LocalUser joins no group, so add Users
+        # (S-1-5-32-545) the way 'net user /add' did.
+        script = (
+            "$ErrorActionPreference = 'Stop'; "
+            "$plain = [Text.Encoding]::UTF8.GetString("
+            "[Convert]::FromBase64String([Console]::In.ReadLine())); "
+            "$secret = ConvertTo-SecureString -String $plain -AsPlainText -Force; "
+            f"$user = New-LocalUser -Name {_ps_literal(username)} -Password $secret"
+        )
         if parameters.get("full_name"):
-            cmd.extend(["/fullname:" + parameters["full_name"]])
-
-        # Execute the command
-        result = await self._run_command(cmd, f"create user {username}")
+            script += f" -FullName {_ps_literal(str(parameters['full_name']))}"
+        script += "; Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user"
+        result = await self._run_command(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            f"create user {username}",
+            stdin_data=base64.b64encode(password.encode("utf-8")) + b"\n",
+        )
 
         if not result.get("success"):
             return result
@@ -810,21 +859,23 @@ class UserAccountOperations:
         self.logger.error(_("Command failed (%s): %s"), description, error_msg)
         return {"success": False, "error": error_msg}
 
-    async def _run_command(self, cmd: list, description: str) -> Dict[str, Any]:
+    async def _run_command(
+        self, cmd: list, description: str, stdin_data: Optional[bytes] = None
+    ) -> Dict[str, Any]:
         """Run an account command (as root: through ``elevate``) and return
-        the result."""
+        the result.  ``stdin_data`` (a secret) is written to its stdin."""
         if self.system_platform == "Linux":
             cmd = busybox_argv(cmd)  # Alpine: adduser/addgroup (busybox)
         cmd = elevate(cmd)
         try:
-            # Never the argv: `net user` carries the password.
             self.logger.debug("Running command: %s (%s)", cmd[0], description)
             process = await asyncio.create_subprocess_exec(
                 *cmd,
+                stdin=None if stdin_data is None else asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
-            stdout, stderr = await process.communicate()
+            stdout, stderr = await process.communicate(stdin_data)
 
             if process.returncode == 0:
                 return {

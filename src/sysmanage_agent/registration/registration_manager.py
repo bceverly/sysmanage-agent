@@ -51,6 +51,20 @@ _COUNT_CORRUPT_SQL = "SELECT COUNT(*) FROM host_approval WHERE " + _CORRUPT_HOST
 _DELETE_CORRUPT_SQL = "DELETE FROM host_approval WHERE " + _CORRUPT_HOST_ID
 
 
+_APPROVAL_STATUSES = frozenset({"approved", "pending", "rejected", "revoked"})
+_MAX_CERTIFICATE = 64 * 1024
+
+
+def _approval_fields_ok(status: Any, certificate: Any) -> bool:
+    """A host_approved's status is one the server sends and its certificate,
+    if any, a PEM-sized string."""
+    if status not in _APPROVAL_STATUSES:
+        return False
+    if certificate is None:
+        return True
+    return isinstance(certificate, str) and len(certificate) <= _MAX_CERTIFICATE
+
+
 class RegistrationManager:
     """Manages host registration, approval, and authentication with the server."""
 
@@ -123,23 +137,18 @@ class RegistrationManager:
             host_id = message.get("host_id")
             host_token = message.get("host_token")
             approved = message.get("approved", False)
+            if host_id and not _is_uuid(host_id):
+                # Checked BEFORE anything clears the stored identity: a bad
+                # id used to wipe it (and the token) and then fail to store.
+                self.logger.error(
+                    _("Ignored a registration_success with a host id that is not valid")
+                )
+                return
 
             # Read the token we hold BEFORE anything clears the row: the
             # server no longer repeats it (Phase 22.0).
             host_token = host_token or self._kept_token(host_id)
-            # A different identity is, to the server, a different host: tell
-            # it everything again rather than only what changed (Phase 22.1).
-            previous = self.get_stored_host_id_sync()
-            if host_id and previous and str(previous) != str(host_id):
-                send_on_change.gate.reset()
-                run_ledger.forget(run_ledger.UPDATE_CHECK)
-            # Approved now, but not approved before (``previous`` is only an
-            # APPROVED stored id): everything sent while pending was dropped
-            # by the server.  The host_approved notice resets this too, but
-            # if it never arrives (2026-10-16: the server failed it as an
-            # unknown type) beast's hardware stayed "sent" for a day.
-            elif approved and (host_id or host_token) and not previous:
-                send_on_change.gate.reset()
+            self._forget_reports_for_new_identity(host_id, host_token, approved)
 
             if (host_id or host_token) and approved:
                 self.logger.info(
@@ -186,6 +195,23 @@ class RegistrationManager:
                 _("Error processing registration success notification: %s"), error
             )
 
+    def _forget_reports_for_new_identity(self, host_id, host_token, approved) -> None:
+        """Reset the send-on-change memory when the server now knows this
+        agent as a different (or newly approved) host."""
+        # A different identity is, to the server, a different host: tell
+        # it everything again rather than only what changed (Phase 22.1).
+        previous = self.get_stored_host_id_sync()
+        if host_id and previous and str(previous) != str(host_id):
+            send_on_change.gate.reset()
+            run_ledger.forget(run_ledger.UPDATE_CHECK)
+        # Approved now, but not approved before (``previous`` is only an
+        # APPROVED stored id): everything sent while pending was dropped
+        # by the server.  The host_approved notice resets this too, but
+        # if it never arrives (2026-10-16: the server failed it as an
+        # unknown type) beast's hardware stayed "sent" for a day.
+        elif approved and (host_id or host_token) and not previous:
+            send_on_change.gate.reset()
+
     async def handle_host_approval(self, message: Dict[str, Any]) -> None:
         """Handle host approval notification from server."""
         try:
@@ -193,6 +219,10 @@ class RegistrationManager:
             host_id = data.get("host_id")
             approval_status = data.get("approval_status", "approved")
             certificate = data.get("certificate")
+            if not _approval_fields_ok(approval_status, certificate):
+                # Stored as given before (ROADMAP 28.2): any string, any value.
+                self.logger.error(_("Ignored a host_approved with invalid fields"))
+                return
 
             # Newly approved: the server has seen none of this host's reports
             # in approved form yet -- send everything (Phase 22.1).
@@ -575,3 +605,11 @@ def _splay(window) -> float:
     if window <= 0:
         return 0.0
     return secrets.SystemRandom().uniform(0.0, window)
+
+
+def _is_uuid(value) -> bool:
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        return False
+    return True

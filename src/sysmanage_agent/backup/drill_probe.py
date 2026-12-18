@@ -30,8 +30,8 @@ from src.sysmanage_agent.core import bsd_service_control, service_manager
 ACTION = "drill_probe"
 MAX_PROBES = 20
 PORT_TIMEOUT = 5.0
-_UNIT = re.compile(r"^[A-Za-z0-9@_.:-]{1,128}$")
-_HEX = re.compile(r"^[0-9a-f]{64}$")
+_UNIT = re.compile(r"^[A-Za-z0-9@_.:-]{1,128}\Z")
+_HEX = re.compile(r"^[0-9a-f]{64}\Z")
 
 Runner = Callable[[List[str]], Awaitable[Tuple[int, str, str]]]
 

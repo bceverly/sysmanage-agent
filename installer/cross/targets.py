@@ -41,8 +41,8 @@ RUST_STD = ("prebuilt", "build-std")
 # A set's two digests, in this order (installer/bsd-python/digests.sh checks
 # a download against both).
 DIGESTS = (
-    re.compile(r"^sha256:[0-9a-f]{64}$"),
-    re.compile(r"^sha512:[0-9a-f]{128}$"),
+    re.compile(r"^sha256:[0-9a-f]{64}\Z"),
+    re.compile(r"^sha512:[0-9a-f]{128}\Z"),
 )
 # The flag each processor's baseline must hold (see the table's header: the
 # SIGILL that clang 21's RVA23 default caused on FreeBSD 14.5 riscv64).
@@ -211,30 +211,45 @@ def main(argv=None) -> int:
         print(f"targets.py: {TABLE}: {error}", file=sys.stderr)
         return 1
     if args[:1] == ["check"] and len(args) == 1:
-        found = problems(table)
-        for problem in found:
-            print(f"targets.py: {problem}", file=sys.stderr)
-        return 1 if found else 0
+        return _cmd_check(table)
     if args[:1] == ["list"] and len(args) == 1:
-        for target in table.targets.values():
-            print(target.name, target.arch, target.choice)
-        return 0
+        return _cmd_list(table)
     if args[:1] == ["shell"] and len(args) == 3:
-        try:
-            sys.stdout.write(shell(table, args[1], args[2]))
-        except TableError as error:
-            print(f"targets.py: {error}", file=sys.stderr)
-            return 1
-        except KeyError:
-            legs = ", ".join(f"{n} {a}" for n, a in table.targets)
-            print(
-                f"targets.py: no leg {args[1]} {args[2]} (have: {legs})",
-                file=sys.stderr,
-            )
-            return 2
-        return 0
+        return _cmd_shell(table, args[1], args[2])
     print(__doc__.strip().split("\n\n")[2], file=sys.stderr)
     return 2
+
+
+def _cmd_check(table) -> int:
+    """``check``: print every problem with the table."""
+    found = problems(table)
+    for problem in found:
+        print(f"targets.py: {problem}", file=sys.stderr)
+    return 1 if found else 0
+
+
+def _cmd_list(table) -> int:
+    """``list``: one line per leg."""
+    for target in table.targets.values():
+        print(target.name, target.arch, target.choice)
+    return 0
+
+
+def _cmd_shell(table, name: str, arch: str) -> int:
+    """``shell NAME ARCH``: the leg's shell assignments."""
+    try:
+        sys.stdout.write(shell(table, name, arch))
+    except TableError as error:
+        print(f"targets.py: {error}", file=sys.stderr)
+        return 1
+    except KeyError:
+        legs = ", ".join(f"{n} {a}" for n, a in table.targets)
+        print(
+            f"targets.py: no leg {name} {arch} (have: {legs})",
+            file=sys.stderr,
+        )
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

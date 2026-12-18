@@ -299,3 +299,22 @@ class TestDscInvocation:
         doc = {"hadErrors": True, "results": []}
         result = await self._run(FakeProc(0, json.dumps(doc).encode()), captured)
         assert result["success"] is False
+
+
+class TestParameterBounds:
+    """A non-number timeout or an oversized profile is refused, not raised
+    out of the handler (ROADMAP 28.2)."""
+
+    @pytest.mark.asyncio
+    async def test_a_non_number_timeout_is_a_result_not_an_exception(self):
+        result = await make_ops().apply_config_profile(
+            {"profile": {"playbook": PLAYBOOK}, "timeout": "soon"}
+        )
+        assert result["reason"] == ops_mod.REASON_BAD_TIMEOUT
+
+    @pytest.mark.asyncio
+    async def test_an_oversized_playbook_is_refused(self):
+        result = await make_ops().apply_config_profile(
+            {"profile": {"playbook": "x" * (2 * 1024 * 1024)}}
+        )
+        assert result["reason"] == ops_mod.REASON_TOO_LARGE

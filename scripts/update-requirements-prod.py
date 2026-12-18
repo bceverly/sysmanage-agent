@@ -10,7 +10,7 @@ This script extracts production runtime dependencies from requirements.txt
 and generates requirements-prod.txt, excluding development/testing dependencies.
 """
 
-import re
+import sys
 from pathlib import Path
 
 
@@ -25,7 +25,7 @@ def parse_requirements(requirements_file: Path) -> tuple[list[str], list[str]]:
     dev_deps = []
     in_dev_section = False
 
-    with open(requirements_file, "r") as f:
+    with open(requirements_file, "r", encoding="utf-8") as f:
         for line in f:
             line = line.rstrip()
 
@@ -38,20 +38,12 @@ def parse_requirements(requirements_file: Path) -> tuple[list[str], list[str]]:
                 in_dev_section = True
                 continue
 
-            # Skip comments that aren't section markers
-            if line.startswith("#") and not in_dev_section:
-                # Keep section comments for production
+            # Before the dev section, comments (kept as section comments)
+            # and dependencies both go to production.
+            if not in_dev_section:
                 production_deps.append(line)
-                continue
-
             # Skip pure comment lines in dev section
-            if line.startswith("#") and in_dev_section:
-                continue
-
-            # Add dependencies to appropriate list
-            if not in_dev_section and not line.startswith("#"):
-                production_deps.append(line)
-            elif in_dev_section and not line.startswith("#"):
+            elif not line.startswith("#"):
                 dev_deps.append(line)
 
     return production_deps, dev_deps
@@ -69,7 +61,7 @@ def generate_requirements_prod(production_deps: list[str], output_file: Path):
         "",
     ]
 
-    with open(output_file, "w") as f:
+    with open(output_file, "w", encoding="utf-8") as f:
         # Write header
         for line in header:
             f.write(line + "\n")
@@ -127,4 +119,4 @@ def main():
 
 
 if __name__ == "__main__":
-    exit(main())
+    sys.exit(main())

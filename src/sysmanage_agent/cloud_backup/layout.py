@@ -37,9 +37,9 @@ STORAGE_ROLES = ("storage", "self")
 FOLDER_STRUCTURE = "{:%Y/%m/%d}"
 MAX_UNTIL_FOUND = 10000
 
-_DIR = re.compile(r"^icloud-[0-9a-f]{8}$")
-_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
-_LIBRARY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_. -]{0,127}$")
+_DIR = re.compile(r"^icloud-[0-9a-f]{8}\Z")
+_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}\Z")
+_LIBRARY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_. -]{0,127}\Z")
 
 
 class LayoutError(Exception):

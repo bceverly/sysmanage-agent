@@ -143,17 +143,23 @@ def _libraries(dirs):
     return out
 
 
+def _candidate_paths(top):
+    """Every file path under ``top`` (or ``top`` itself), in walk order."""
+    walk = os.walk(top) if os.path.isdir(top) else [("", [], [top])]
+    for here, _dirs, names in walk:
+        for name in sorted(names):
+            yield os.path.join(here, name)
+
+
 def _objects(paths):
     out = []
     for top in paths:
-        walk = os.walk(top) if os.path.isdir(top) else [("", [], [top])]
-        for here, _dirs, names in walk:
-            for name in sorted(names):
-                path = os.path.join(here, name)
-                if os.path.isfile(path) and not os.path.islink(path):
-                    elf = Elf.read(path)
-                    if elf is not None:
-                        out.append((path, elf))
+        for path in _candidate_paths(top):
+            if not os.path.isfile(path) or os.path.islink(path):
+                continue
+            elf = Elf.read(path)
+            if elf is not None:
+                out.append((path, elf))
     return out
 
 

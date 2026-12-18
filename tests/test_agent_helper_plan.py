@@ -403,3 +403,61 @@ def test_host_namespace_relays_the_request_through_nsenter(helper, monkeypatch):
     assert helper.host_namespace(["request", helper.HOST_NS_FLAG], b"{}") is None
     links["/proc/1/ns/mnt"] = "mnt:[1]"
     assert helper.host_namespace(["request"], b"{}") is None
+
+
+# ------------------------------------ the agent's own trust configuration (28.2)
+
+
+@pytest.mark.parametrize("path", [
+    "/etc/sysmanage-agent.yaml",
+    "/etc/sysmanage-agent/server_command_keys.json",
+    "/usr/local/etc/sysmanage-agent.yaml",
+    "/usr/pkg/etc/sysmanage-agent/client.key",
+    "/var/lib/sysmanage-agent/agent.db",
+    "/var/db/sysmanage-agent/agent.db",
+    "/etc/sudoers.d/sysmanage-agent",
+    "/usr/sbin/sysmanage-agent-helper-plan",
+])  # fmt: skip
+@pytest.mark.parametrize("command", ["deploy_files", "apply_deployment_plan",
+                                     "execute_command_sequence"])  # fmt: skip
+def test_the_agents_own_files_are_never_written(env, path, command):
+    assert env.refused(_file(env, _spec(path), command)) == "denied_path"
+
+
+@pytest.mark.parametrize("argv", [
+    ["sudo", "mv", "/tmp/new.yaml", "/etc/sysmanage-agent.yaml"],
+    ["sudo", "mv", "/tmp/sysmanage-agent.yaml", "/etc/"],
+    ["sudo", "install", "-m", "0644", "/tmp/a", "/etc/sysmanage-agent/server_pins.json"],
+    ["sudo", "install", "--target-directory=/etc/sysmanage-agent", "/tmp/a"],
+    ["sudo", "chmod", "0666", "/etc/sysmanage-agent.yaml"],
+    ["sudo", "chown", "-R", "nobody", "/var/lib/sysmanage-agent"],
+    ["sudo", "chown", "-R", "nobody", "/etc"],
+    ["sudo", "chmod", "-R", "a+w", "/"],
+    ["sudo", "sed", "-i", "s/false/true/", "/etc/sysmanage-agent.yaml"],
+    ["sudo", "curl", "-o/etc/sysmanage-agent.yaml", "https://x/y"],
+    ["sudo", "rsync", "-a", "/tmp/sysmanage-agent", "/usr/local/etc/"],
+    ["sudo", "find", "/var/lib", "-name", "agent.db", "-delete"],
+])  # fmt: skip
+def test_a_step_never_changes_the_agents_own_files(env, argv):
+    assert env.refused(_step(env, argv)) == "denied_path"
+    assert not env.runner.calls
+
+
+def test_a_step_beside_the_agents_files_still_runs(env):
+    argv = ["sudo", "install", "-m", "0644", "/tmp/a.conf", "/etc/"]
+    assert env.call(_step(env, argv))["ok"]
+    argv = ["sudo", "chmod", "0644", "/etc/ntp.conf"]
+    assert env.call(_step(env, argv))["ok"]
+
+
+def test_the_rules_deny_prefixes_hold_for_steps(env):
+    argv = ["sudo", "chmod", "0600", str(env.base / "deny" / "x")]
+    assert env.refused(_step(env, argv)) == "denied_path"
+
+
+def test_the_helpers_copy_is_the_agents_list(env, helper):
+    from src.sysmanage_agent.backup import agent_trust
+
+    files = helper.load_part("files")
+    assert env.part["AGENT_TRUST"] == list(agent_trust.DEPLOY_PROTECTED_UNIX)
+    assert files["AGENT_TRUST"] == list(agent_trust.DEPLOY_PROTECTED_UNIX)

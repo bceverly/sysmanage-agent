@@ -28,7 +28,7 @@ cp installer/common/ensure-venv.sh installer/common/malware-scan installer/commo
     installer/common/agent-helper installer/common/agent-helper-crypto installer/common/agent-helper-repos installer/common/agent-helper-files installer/common/agent-helper-plan installer/common/agent-helper-ops installer/common/agent-helper-backup \
     installer/common/agent-helper.json \
     "$DEST/installer/common/"
-cp installer/python/pinned_python.py "$DEST/installer/python/"
+cp installer/python/pinned_python.py installer/python/build-python-deb.sh "$DEST/installer/python/"
 
 # The SBOM, and the wheels for the offline pip install (debian/rules).
 cp -r sbom "$DEST/"

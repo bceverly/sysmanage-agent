@@ -53,7 +53,7 @@ from src.sysmanage_agent.core.agent_privileges import (
 logger = logging.getLogger(__name__)
 
 # A hostname or an IPv4/IPv6 address -- nothing a command line could misread.
-_SERVER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$")
+_SERVER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}\Z")
 DEFAULT_SERVER = "pool.ntp.org"
 MACOS_DEFAULT_SERVER = "time.apple.com"
 

@@ -11,12 +11,14 @@
   "Failed to enable Ubuntu Pro service livepatch: " with an empty reason.
 """
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from src.sysmanage_agent.core import agent_privileges
+from src.sysmanage_agent.operations import elevated_argv, ubuntu_pro_operations
 from src.sysmanage_agent.operations.ubuntu_pro_operations import (
     UbuntuProOperations,
     _already_in_state,
@@ -106,27 +108,98 @@ class TestProOutcome:
     @pytest.mark.usefixtures("unprivileged_sudo")
     @pytest.mark.asyncio
     async def test_enable_reports_success_and_escalates_noninteractively(self):
-        agent = MagicMock()
-        agent.system_ops.execute_shell_command = AsyncMock(
-            return_value=_shell(False, stdout=ALREADY)
-        )
-        ops = UbuntuProOperations(agent)
+        ops = UbuntuProOperations(MagicMock())
         ops._send_os_update_after_pro_change = AsyncMock()
-        result = await ops.ubuntu_pro_enable_service({"service": "livepatch"})
+        ran = {}
+
+        async def fake_run(cmd, timeout):
+            ran["cmd"] = cmd
+            return SimpleNamespace(returncode=1, stdout=ALREADY, stderr="")
+
+        with patch.object(elevated_argv, "run_command_async", side_effect=fake_run):
+            result = await ops.ubuntu_pro_enable_service({"service": "livepatch"})
         assert result["success"] is True
-        sent = agent.system_ops.execute_shell_command.await_args.args[0]["command"]
-        assert sent.startswith("sudo -n pro enable livepatch")
+        assert ran["cmd"] == [
+            "sudo", "-n", "pro", "enable", "--assume-yes", "--", "livepatch"
+        ]  # fmt: skip
 
     @pytest.mark.asyncio
     async def test_a_failure_carries_what_pro_said(self):
-        agent = MagicMock()
-        agent.system_ops.execute_shell_command = AsyncMock(
+        with patch.object(
+            ubuntu_pro_operations,
+            "run_pro",
+            new_callable=AsyncMock,
             return_value=_shell(
                 False, stdout="This machine is not attached to a Pro subscription."
+            ),
+        ):
+            result = await UbuntuProOperations(MagicMock()).ubuntu_pro_enable_service(
+                {"service": "livepatch"}
             )
-        )
-        result = await UbuntuProOperations(agent).ubuntu_pro_enable_service(
-            {"service": "livepatch"}
-        )
         assert result["success"] is False
         assert "not attached" in result["error"]
+
+
+class TestProArgumentInjection:
+    """28.2: the token and service name went into ``pro ... {value}`` run
+    through /bin/sh as root; ``tok; id`` ran ``id``.  Now an argv, and the
+    values are checked first."""
+
+    @pytest.mark.parametrize(
+        "token",
+        ["tok; id", "tok $(id)", "-h", "--attach-config=/etc/x", "a b", "", "t`id`"],
+    )
+    @pytest.mark.asyncio
+    async def test_a_bad_token_never_runs_pro(self, token):
+        run = AsyncMock()
+        with patch.object(ubuntu_pro_operations, "run_pro", run):
+            result = await UbuntuProOperations(MagicMock()).ubuntu_pro_attach(
+                {"token": token}
+            )
+        assert result["success"] is False
+        run.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "service", ["esm-infra; id", "-h", "--format=json", "esm-infra esm-apps", "x"]
+    )
+    @pytest.mark.parametrize("verb", ["enable", "disable"])
+    @pytest.mark.asyncio
+    async def test_an_unknown_service_never_runs_pro(self, service, verb):
+        run = AsyncMock()
+        ops = UbuntuProOperations(MagicMock())
+        with patch.object(ubuntu_pro_operations, "run_pro", run):
+            result = await getattr(ops, f"ubuntu_pro_{verb}_service")(
+                {"service": service}
+            )
+        assert result["success"] is False
+        run.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_attach_runs_an_argv_not_a_shell(self):
+        ran = []
+
+        async def fake_run(cmd, timeout):
+            ran.append(cmd)
+            return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+
+        ops = UbuntuProOperations(MagicMock())
+        ops._send_os_update_after_pro_change = AsyncMock()
+        ops._in_container = AsyncMock(return_value=True)
+        with patch.object(
+            elevated_argv, "run_command_async", side_effect=fake_run
+        ), patch.object(agent_privileges, "is_root", return_value=True):
+            result = await ops.ubuntu_pro_attach({"token": "C1abcDEF234"})
+        assert result["success"] is True
+        assert ran[0] == ["pro", "attach", "--no-auto-enable", "--", "C1abcDEF234"]
+        assert all(isinstance(cmd, list) for cmd in ran)
+
+    @pytest.mark.asyncio
+    async def test_a_timeout_is_a_failure_not_an_exception(self):
+        with patch.object(
+            elevated_argv,
+            "run_command_async",
+            side_effect=asyncio.TimeoutError(),
+        ):
+            result = await ubuntu_pro_operations.run_pro(["detach"], timeout=5)
+        assert result["success"] is False
+        assert result["result"]["exit_code"] == -1

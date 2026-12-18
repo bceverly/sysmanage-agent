@@ -38,7 +38,9 @@ the playbook op checks one) and ``announcement`` (its command keys).
   without following a symlink the agent could have planted, and the old file
   kept as ``<path>.sysmanage.bak`` first when the spec asks for a backup.
   ``restore`` puts that backup back (a failed check of what was written).
-  Never a path under the built-in deny list or the rules' ``deny_prefixes``.
+  Never a path under the built-in deny list, the agent's own settings, keys,
+  rules and state (AGENT_TRUST), or the rules' ``deny_prefixes``; a step
+  never names one either (check_step_paths).
 
 Both run where the agent runs (its own mount namespace, as sudo's children
 did): a step reads what the plan's earlier steps made in the agent's /tmp.
@@ -90,6 +92,21 @@ DENY = ["/proc", "/sys", "/dev", "/boot", "/etc/sudoers", "/etc/sudoers.d",
         "/usr/local/etc/sysmanage-agent-helper.json",
         "/usr/pkg/etc/sysmanage-agent-helper.json", "/var/lib/sysmanage-agent-helper",
         "/var/db/sysmanage-agent-helper"]  # fmt: skip
+# The agent's own trust configuration and state: a copy of the agent's
+# backup/agent_trust.DEPLOY_PROTECTED_UNIX (the helper never imports agent
+# code; a test holds the copies equal).  A plan never writes, moves over,
+# removes or re-owns them, so the server cannot turn the host's own switches
+# (script_execution.enabled, security.require_signed_commands) back on (28.2).
+AGENT_TRUST = [p for etc in ("/etc", "/private/etc", "/usr/local/etc", "/usr/pkg/etc")
+               for p in (f"{etc}/sysmanage-agent.yaml", f"{etc}/sysmanage-agent",
+                         f"{etc}/sudoers.d/sysmanage-agent", f"{etc}/doas.d/sysmanage-agent",
+                         f"{etc}/sysmanage-agent-helper.json")]  # fmt: skip
+AGENT_TRUST += ["/var/lib/sysmanage-agent-helper", "/var/db/sysmanage-agent-helper",
+                "/var/snap/sysmanage-agent/common", "/var/snap/sysmanage-agent-strict/common"]
+AGENT_TRUST += [f"{d}/sysmanage-agent-helper{part}"
+                for d in ("/usr/sbin", "/usr/local/sbin", "/usr/pkg/sbin")
+                for part in ("", "-crypto", "-repos", "-files", "-plan", "-ops", "-backup")]
+AGENT_TRUST += ["/var/lib/sysmanage-agent", "/var/db/sysmanage-agent"]  # fmt: skip
 BACKUP_SUFFIX = ".sysmanage.bak"
 DEFAULT_TIMEOUT = 60
 MAX_TIMEOUT = 4 * 3600
@@ -235,6 +252,7 @@ def op_plan_step(rules, state, request, now):
     conf = settings(rules, "plan_steps")
     argv = request.get("argv")
     program, rest = check_argv(argv)
+    check_step_paths(program, rest, conf)
     meta, _kind, params = signed(rules, state, request, now, STEP_COMMANDS)
     as_root = argv[0] in ESCALATORS
     commands = [c for c in _plan(params).get("commands") or [] if isinstance(c, dict)]
@@ -274,10 +292,45 @@ def _within(path, root):
 
 
 def check_allowed(path, conf):
-    deny = DENY + [d for d in conf.get("deny_prefixes") or [] if isinstance(d, str)]
+    deny = DENY + AGENT_TRUST + [d for d in conf.get("deny_prefixes") or [] if isinstance(d, str)]
     if any(_within(path, d) for d in deny):
         raise Refused("denied_path", f"{path} may not be written by a plan")
     return path
+
+
+# Steps that change a whole tree name no directory above a protected path;
+# steps that place a file into a directory never under a protected name.
+TREE_STEP_TOOLS = ("chmod", "chown", "find")
+PLACE_STEP_TOOLS = ("install", "mv", "rsync")
+_NOT_ARGUMENTS = ("/proc", "/sys", "/dev", "/boot")  # read as arguments (/dev/null)
+
+
+def _word_paths(word):
+    """The absolute paths one word names: itself, ``--opt=/path``, ``-o/path``."""
+    found = [word, word.split("=", 1)[1] if "=" in word else ""]
+    if word.startswith("-") and "/" in word:
+        found.append(word[word.index("/"):])
+    return [os.path.normpath(p) for p in found if p.startswith("/") and not p.startswith("//")]
+
+
+def check_step_paths(program, words, conf):
+    """A step never names the agent's settings, keys, rules or state (or the
+    rules' deny_prefixes), nor, for a tree or place tool, a directory above
+    one under its protected name (28.2).  A program's own logic is not
+    parsed (systemd-run): ROADMAP 28.3."""
+    deny = [d for d in DENY if d not in _NOT_ARGUMENTS] + AGENT_TRUST
+    deny += [d for d in conf.get("deny_prefixes") or [] if isinstance(d, str)]
+    paths = [p for word in words for p in _word_paths(word)]
+    names = {os.path.basename(w.rstrip("/")) for w in words if w.rstrip("/")}
+    for path in paths:
+        hit = next((d for d in deny if _within(path, d)), None)
+        below = [d for d in deny if d != path and _within(d, path)]
+        if program in PLACE_STEP_TOOLS:
+            below = [d for d in below if d[len(path.rstrip("/")) + 1:].split("/")[0] in names]
+        elif program not in TREE_STEP_TOOLS:
+            below = []
+        if hit or below:
+            raise Refused("denied_path", f"{hit or below[0]} may not be changed by a plan")
 
 
 def file_specs(kind, params):

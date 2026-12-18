@@ -35,8 +35,8 @@ from cryptography.hazmat.primitives import serialization
 CONNECT_SECONDS = 5.0
 # A host name as DNS allows it: letters, digits and hyphens per label.
 _HOST_NAME = re.compile(
-    r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+    r"\A(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z"  # \Z: no "\n" (28.2)
 )
 
 
@@ -77,7 +77,7 @@ def _proxy(parameters: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
         return None
     pin = proxy.get("pin_sha256")
-    pin = pin if isinstance(pin, str) and re.match(r"^[0-9a-f]{64}$", pin) else None
+    pin = pin if isinstance(pin, str) and re.match(r"^[0-9a-f]{64}\Z", pin) else None
     ca = proxy.get("ca")
     ca = ca if isinstance(ca, str) and "-----BEGIN CERTIFICATE-----" in ca else None
     return {"port": port, "pin_sha256": pin, "ca": ca}

@@ -123,6 +123,10 @@ DECLARED = {
     "ci:bandit": {
         "sysmanage-docs": "OPEN: bandit runs in make lint only (scripts/ and screenshots/)"
     },
+    "ci:semgrep-codebase": {
+        "sysmanage-docs": "no product code: the rules cover the server, agent and Pro+ routes"
+        " and command handlers (ROADMAP 28.7)",
+    },
     "ci:semgrep-cloud": {
         "sysmanage-professional-plus": "private repository: no Semgrep App token in CI",
         "sysmanage-docs": "no Semgrep App token here; the registry packs and the backdoor rules gate",
@@ -196,18 +200,24 @@ def workflow_pip_installs(texts):
     found = []
     for name, text in texts.items():
         for line in text.splitlines():
-            if line.strip().startswith("#"):
-                continue
-            match = PIP_LINE_RE.search(line)
-            if not match:
-                continue
-            for token in match.group(1).replace("'", " ").replace('"', " ").split():
-                pin = PIN_RE.match(token)
-                tool = (pin.group(1) if pin else token).lower()
-                if tool in PINNED_TOOLS:
-                    spec = pin.group(2) if pin else None
-                    found.append((name, tool, spec))
+            found.extend((name, tool, spec) for tool, spec in _pip_line_tools(line))
     return found
+
+
+def _pip_line_tools(line):
+    """[(tool, spec-or-None)] for scanner tools in one pip install line."""
+    if line.strip().startswith("#"):
+        return []
+    match = PIP_LINE_RE.search(line)
+    if not match:
+        return []
+    out = []
+    for token in match.group(1).replace("'", " ").replace('"', " ").split():
+        pin = PIN_RE.match(token)
+        tool = (pin.group(1) if pin else token).lower()
+        if tool in PINNED_TOOLS:
+            out.append((tool, pin.group(2) if pin else None))
+    return out
 
 
 def _mode(text, gate_marker, advisory_marker=None):
@@ -245,6 +255,7 @@ def ci_facts(texts):
     facts = {
         "ci:semgrep-packs": _mode(every, r"run_semgrep_packs\.py"),
         "ci:semgrep-backdoor": _mode(every, r"run_backdoor_rules\.py"),
+        "ci:semgrep-codebase": _mode(every, r"run_codebase_rules\.py"),
         "ci:semgrep-cloud": _advisory(every, "semgrep ci "),
         "ci:bandit": _mode(every, r"-m bandit|\bbandit -r"),
         "ci:safety": _mode(every, r"safety\"? scan --output screen"),

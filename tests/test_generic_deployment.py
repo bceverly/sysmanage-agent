@@ -203,7 +203,9 @@ class TestDeployFiles:
 
         result = await self.deployment.deploy_files(parameters)
 
-        assert any("missing 'path'" in err for err in result["errors"])
+        # Refused before anything is written (28.2): no entry is half-applied.
+        assert result["success"] is False
+        assert any("needs a path" in err for err in result["errors"])
 
     @pytest.mark.asyncio
     async def test_deploy_files_missing_content(self):
@@ -216,7 +218,8 @@ class TestDeployFiles:
 
         result = await self.deployment.deploy_files(parameters)
 
-        assert any("missing 'content'" in err for err in result["errors"])
+        assert result["success"] is False
+        assert any("needs a path and text content" in err for err in result["errors"])
 
     @pytest.mark.asyncio
     async def test_deploy_files_permission_error(self, file_deploy_mocks):
@@ -426,7 +429,7 @@ class TestSha256Verification:
 
         assert result["success"] is False
         assert result["error_count"] == 1
-        assert "Pre-write SHA-256 mismatch" in result["errors"][0]
+        assert "expected SHA-256" in result["errors"][0]
         # Crucially: the file must NOT exist
         assert not _real_os.path.exists(target)
 

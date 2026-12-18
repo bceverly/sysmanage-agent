@@ -371,3 +371,15 @@ def test_main_answers_the_missing_section_fields(env, monkeypatch, capsys):
     answer = json.loads(capsys.readouterr().out)
     assert answer["code"] == "rules_section_missing" and answer["section"] == "swap"
     assert answer["example"] == {"swap": {"enabled": True}}
+
+
+@pytest.mark.parametrize("argv", [
+    ["rm", "-f", "/etc/sysmanage-agent.yaml"],
+    ["rm", "-rf", "/etc/sysmanage-agent"],
+    ["rm", "-f", "/var/lib/sysmanage-agent/agent.db"],
+    ["rm", "-rf", "/var/lib"],
+    ["rm", "-rf", "/usr/local/etc"],
+])  # fmt: skip
+def test_a_plans_rm_never_removes_the_agents_own_files(env, argv):
+    """28.2: the agent's settings, keys and state, or a tree holding them."""
+    assert env.refused(_plan(env, argv)) == "denied_path"

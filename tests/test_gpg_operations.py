@@ -23,11 +23,22 @@ import pytest
 from src.sysmanage_agent.operations.gpg_operations import GpgOperations
 
 ARMORED = (
-    "-----BEGIN PGP PRIVATE KEY BLOCK-----\n"  # nosemgrep: generic.secrets.security.detected-pgp-private-key-block.detected-pgp-private-key-block  # fake armored key; test asserts it gets redacted
+    "-----BEGIN PGP PUBLIC KEY BLOCK-----\n"
     "SUPERSECRETPRIVATEMATERIALdeadbeef1234567890\n"
+    "-----END PGP PUBLIC KEY BLOCK-----\n"
+)
+PRIVATE = (
+    "-----BEGIN PGP PRIVATE KEY BLOCK-----\n"  # nosemgrep: generic.secrets.security.detected-pgp-private-key-block.detected-pgp-private-key-block  # fake armored key; test asserts it is refused
+    "x\n"
     "-----END PGP PRIVATE KEY BLOCK-----\n"
 )
 FPR = "ABCDEF0123456789ABCDEF0123456789ABCDEF01"
+# gpg --with-colons --import-options show-only: one public key, FPR.
+SHOWN = (
+    0,
+    f"pub:-:255:22:0123456789ABCDEF:1700000000:::-:::scESC::::::23::0:\nfpr:::::::::{FPR}:\n",
+    "",
+)
 
 
 @pytest.fixture
@@ -67,7 +78,9 @@ class TestInstall:
         # import rc=0, then list-keys rc=0 (present)
         with patch.object(
             gpg_ops, "_find_gpg", return_value="/usr/bin/gpg"
-        ), patch.object(gpg_ops, "_run_gpg", _mock_run_gpg([(0, "", ""), (0, "", "")])):
+        ), patch.object(
+            gpg_ops, "_run_gpg", _mock_run_gpg([SHOWN, (0, "", ""), (0, "", "")])
+        ):
             out = await gpg_ops.install_gpg_key(
                 {
                     "armored_key": ARMORED,
@@ -116,7 +129,9 @@ class TestInstall:
     async def test_install_import_fails(self, gpg_ops):
         with patch.object(
             gpg_ops, "_find_gpg", return_value="/usr/bin/gpg"
-        ), patch.object(gpg_ops, "_run_gpg", _mock_run_gpg([(2, "", "bad key")])):
+        ), patch.object(
+            gpg_ops, "_run_gpg", _mock_run_gpg([SHOWN, (2, "", "bad key")])
+        ):
             out = await gpg_ops.install_gpg_key(
                 {"armored_key": ARMORED, "fingerprint": FPR, "key_id": "k1"}
             )
@@ -127,7 +142,9 @@ class TestInstall:
     async def test_install_windows_target_user_note(self, gpg_ops):
         with patch.object(gpg_ops, "_find_gpg", return_value="C:\\gpg.exe"), patch(
             "platform.system", return_value="Windows"
-        ), patch.object(gpg_ops, "_run_gpg", _mock_run_gpg([(0, "", ""), (0, "", "")])):
+        ), patch.object(
+            gpg_ops, "_run_gpg", _mock_run_gpg([SHOWN, (0, "", ""), (0, "", "")])
+        ):
             out = await gpg_ops.install_gpg_key(
                 {
                     "armored_key": ARMORED,
@@ -139,6 +156,79 @@ class TestInstall:
         assert out["success"] is True
         assert "note" in out
         assert "Windows" in out["note"]
+
+
+class TestDirectPathRules:
+    """The helper's key rules on the direct (root agent / Windows) path."""
+
+    @staticmethod
+    async def _install(gpg_ops, run, **params):
+        with patch.object(
+            gpg_ops, "_find_gpg", return_value="/usr/bin/gpg"
+        ), patch.object(gpg_ops, "_run_gpg", run), patch(
+            "src.sysmanage_agent.core.root_helper.available", return_value=False
+        ):
+            return await gpg_ops.install_gpg_key(
+                {"armored_key": ARMORED, "fingerprint": FPR, **params}
+            )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"armored_key": PRIVATE},
+            {"armored_key": "x" * 300000},
+            {"fingerprint": "--homedir=/tmp/evil"},
+            {"fingerprint": FPR + "\n"},
+            {"fingerprint": None},
+            {"target_username": "root"},
+        ],
+    )
+    async def test_refused_before_gpg_runs(self, gpg_ops, params):
+        run = _mock_run_gpg([(0, "", "")])
+        out = await self._install(gpg_ops, run, **params)
+        assert out["success"] is False
+        run.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "listing",
+        [
+            f"sec:-:255:22:01:1::::::::::\nfpr:::::::::{FPR}:\n",
+            f"pub:-:1:1:01:1:::\nfpr:::::::::{FPR}:\npub:-:1:1:02:1:::\n"
+            f"fpr:::::::::{'1' * 40}:\n",
+            f"pub:-:1:1:01:1:::\nfpr:::::::::{'2' * 40}:\n",
+        ],
+    )
+    async def test_shown_block_refused_before_import(self, gpg_ops, listing):
+        run = _mock_run_gpg([(0, listing, ""), (0, "", "")])
+        out = await self._install(gpg_ops, run)
+        assert out["success"] is False
+        assert run.await_count == 1  # show-only, never --import
+
+    @pytest.mark.asyncio
+    async def test_remove_bad_fingerprint_never_reaches_gpg(self, gpg_ops):
+        run = _mock_run_gpg([(0, "", "")])
+        with patch.object(
+            gpg_ops, "_find_gpg", return_value="/usr/bin/gpg"
+        ), patch.object(gpg_ops, "_run_gpg", run), patch(
+            "src.sysmanage_agent.core.root_helper.available", return_value=False
+        ):
+            out = await gpg_ops.remove_gpg_key({"fingerprint": "--delete-keys"})
+        assert out["success"] is False
+        run.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_fingerprint_follows_double_dash(self, gpg_ops):
+        run = _mock_run_gpg([(0, "", ""), (2, "", "")])
+        with patch.object(
+            gpg_ops, "_find_gpg", return_value="/usr/bin/gpg"
+        ), patch.object(gpg_ops, "_run_gpg", run), patch(
+            "src.sysmanage_agent.core.root_helper.available", return_value=False
+        ):
+            await gpg_ops.remove_gpg_key({"fingerprint": FPR.lower()})
+        args = run.call_args_list[0].args[1]
+        assert args[-2:] == ["--", FPR]
 
 
 class TestRemove:
@@ -208,7 +298,7 @@ class TestNoSecretLeak:
             with patch.object(
                 gpg_ops, "_find_gpg", return_value="/usr/bin/gpg"
             ), patch.object(
-                gpg_ops, "_run_gpg", _mock_run_gpg([(0, "", ""), (0, "", "")])
+                gpg_ops, "_run_gpg", _mock_run_gpg([SHOWN, (0, "", ""), (0, "", "")])
             ):
                 await gpg_ops.install_gpg_key(
                     {

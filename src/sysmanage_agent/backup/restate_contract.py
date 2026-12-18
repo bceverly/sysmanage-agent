@@ -470,7 +470,7 @@ def copies_remote(features: Optional[Dict[str, Any]]) -> bool:
     return isinstance(keys, list) and {"copy_to", "repository_token_file"} <= set(keys)
 
 
-_HOOK = re.compile(r"^[a-z0-9_-]{1,32}$")
+_HOOK = re.compile(r"^[a-z0-9_-]{1,32}\Z")
 
 
 def present_hooks(features: Optional[Dict[str, Any]]) -> List[str]:

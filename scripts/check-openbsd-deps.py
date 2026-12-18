@@ -37,7 +37,10 @@ def check_pkg_installed(package_name):
         # OpenBSD uses pkg_info
         try:
             result = subprocess.run(
-                ["pkg_info", "-e", package_name], capture_output=True, text=True
+                ["pkg_info", "-e", package_name],
+                capture_output=True,
+                text=True,
+                check=False,
             )
             return result.returncode == 0
         except FileNotFoundError:
@@ -46,7 +49,10 @@ def check_pkg_installed(package_name):
         # NetBSD uses pkgin
         try:
             result = subprocess.run(
-                ["pkgin", "list", package_name], capture_output=True, text=True
+                ["pkgin", "list", package_name],
+                capture_output=True,
+                text=True,
+                check=False,
             )
             # pkgin list returns 0 if found, but we need to check if it's actually listed
             if result.returncode == 0 and result.stdout.strip():
@@ -59,6 +65,15 @@ def check_pkg_installed(package_name):
         return False
 
 
+def _c_tracer_importable():
+    """True when coverage's C tracer extension can be imported."""
+    try:
+        from coverage import tracer
+    except ImportError:
+        return False
+    return tracer is not None
+
+
 def check_c_tracer_available():
     """Check if coverage C tracer is available using coverage debug command."""
     try:
@@ -67,6 +82,7 @@ def check_c_tracer_available():
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
 
         if result.returncode == 0:
@@ -82,16 +98,11 @@ def check_c_tracer_available():
                     return False
 
             # Fallback: try direct import
-            try:
-                import coverage.tracer
-
+            if _c_tracer_importable():
                 print("✅ Coverage C tracer is available (verified by import)")
                 return True
-            except ImportError:
-                print(
-                    "⚠️  Coverage C tracer not available - using Python tracer (slower)"
-                )
-                return False
+            print("⚠️  Coverage C tracer not available - using Python tracer (slower)")
+            return False
         else:
             print("⚠️  Could not check C tracer status via coverage debug")
             return False
@@ -99,14 +110,11 @@ def check_c_tracer_available():
     except (subprocess.TimeoutExpired, FileNotFoundError, Exception) as e:
         print(f"⚠️  Error checking C tracer status: {e}")
         # Fallback to import test
-        try:
-            import coverage.tracer
-
+        if _c_tracer_importable():
             print("✅ Coverage C tracer available (fallback check)")
             return True
-        except ImportError:
-            print("⚠️  Coverage C tracer not available (fallback check)")
-            return False
+        print("⚠️  Coverage C tracer not available (fallback check)")
+        return False
 
 
 def install_coverage_with_c_extension():
@@ -134,6 +142,7 @@ def install_coverage_with_c_extension():
             ],
             capture_output=True,
             text=True,
+            check=False,
         )
 
         if result.returncode == 0:
@@ -155,6 +164,7 @@ def verify_c_tracer():
             [sys.executable, "-m", "coverage", "debug", "sys"],
             capture_output=True,
             text=True,
+            check=False,
         )
 
         if "CTracer" in result.stdout:
@@ -167,6 +177,79 @@ def verify_c_tracer():
     except Exception as e:
         print(f"❌ Error checking tracer status: {e}")
         return False
+
+
+# Development packages the C extension build needs, and the command that
+# installs them, per BSD.
+_BSD_BUILD_PACKAGES = {
+    "openbsd": (
+        [
+            "gcc",  # C compiler
+            "py3-cffi",  # Python CFFI for C extensions
+        ],
+        "doas pkg_add",
+    ),
+    "netbsd": (
+        [
+            "gcc13",  # C compiler (NetBSD often uses versioned GCC)
+            "py312-cffi",  # Python CFFI for C extensions
+        ],
+        "doas pkgin install",
+    ),
+}
+
+
+def _bsd_packages_missing(required_packages, install_cmd):
+    """Report missing build packages; True when any are missing."""
+    missing_packages = []
+    for package in required_packages:
+        if not check_pkg_installed(package):
+            missing_packages.append(package)
+
+    if not missing_packages:
+        print("✅ Required compilation tools are available")
+        return False
+    print("⚠️  Missing required packages for C extension compilation:")
+    for pkg in missing_packages:
+        print(f"   - {pkg}")
+    print()
+    print("To install missing packages:")
+    print(f"   {install_cmd} {' '.join(missing_packages)}")
+    print()
+    print("Note: C tracer will use Python fallback (slower but functional)")
+    return True
+
+
+def _build_packages_missing():
+    """BSD-specific package checks; True when the build cannot proceed."""
+    if check_openbsd_system():
+        # Check if development tools are available on OpenBSD
+        return _bsd_packages_missing(*_BSD_BUILD_PACKAGES["openbsd"])
+    if check_netbsd_system():
+        # Check if development tools are available on NetBSD
+        return _bsd_packages_missing(*_BSD_BUILD_PACKAGES["netbsd"])
+    # Non-BSD systems - assume dev tools are available or user can install them
+    print("ℹ️  Non-BSD system - assuming development tools are available")
+    return False
+
+
+def _reinstall_and_report():
+    """Try to reinstall coverage with C extension (works on all platforms)."""
+    print("🔧 Attempting to reinstall coverage with C extension...")
+
+    if not install_coverage_with_c_extension():
+        print("\n⚠️  Could not install C tracer - using Python fallback")
+        print("Coverage will work but run slower")
+        if not check_bsd_system():
+            print("You may need to install development tools (gcc, python-dev, etc.)")
+        return
+    # Verify it worked
+    if verify_c_tracer():
+        print("\n🎉 C tracer successfully enabled!")
+        print("Coverage.py will now run at native speed")
+    else:
+        print("\n⚠️  C tracer installation completed but not active")
+        print("Coverage will work but use slower Python implementation")
 
 
 def main():
@@ -183,75 +266,10 @@ def main():
 
     print("🔧 C tracer not available - checking dependencies...")
 
-    # BSD-specific package checks
-    if check_openbsd_system():
-        # Check if development tools are available on OpenBSD
-        required_packages = [
-            "gcc",  # C compiler
-            "py3-cffi",  # Python CFFI for C extensions
-        ]
+    if _build_packages_missing():
+        return
 
-        missing_packages = []
-        for package in required_packages:
-            if not check_pkg_installed(package):
-                missing_packages.append(package)
-
-        if missing_packages:
-            print("⚠️  Missing required packages for C extension compilation:")
-            for pkg in missing_packages:
-                print(f"   - {pkg}")
-            print()
-            print("To install missing packages:")
-            print(f"   doas pkg_add {' '.join(missing_packages)}")
-            print()
-            print("Note: C tracer will use Python fallback (slower but functional)")
-            return
-
-        print("✅ Required compilation tools are available")
-    elif check_netbsd_system():
-        # Check if development tools are available on NetBSD
-        required_packages = [
-            "gcc13",  # C compiler (NetBSD often uses versioned GCC)
-            "py312-cffi",  # Python CFFI for C extensions
-        ]
-
-        missing_packages = []
-        for package in required_packages:
-            if not check_pkg_installed(package):
-                missing_packages.append(package)
-
-        if missing_packages:
-            print("⚠️  Missing required packages for C extension compilation:")
-            for pkg in missing_packages:
-                print(f"   - {pkg}")
-            print()
-            print("To install missing packages:")
-            print(f"   doas pkgin install {' '.join(missing_packages)}")
-            print()
-            print("Note: C tracer will use Python fallback (slower but functional)")
-            return
-
-        print("✅ Required compilation tools are available")
-    else:
-        # Non-BSD systems - assume dev tools are available or user can install them
-        print("ℹ️  Non-BSD system - assuming development tools are available")
-
-    # Try to reinstall coverage with C extension (works on all platforms)
-    print("🔧 Attempting to reinstall coverage with C extension...")
-
-    if install_coverage_with_c_extension():
-        # Verify it worked
-        if verify_c_tracer():
-            print("\n🎉 C tracer successfully enabled!")
-            print("Coverage.py will now run at native speed")
-        else:
-            print("\n⚠️  C tracer installation completed but not active")
-            print("Coverage will work but use slower Python implementation")
-    else:
-        print("\n⚠️  Could not install C tracer - using Python fallback")
-        print("Coverage will work but run slower")
-        if not check_bsd_system():
-            print("You may need to install development tools (gcc, python-dev, etc.)")
+    _reinstall_and_report()
 
     print("\nNote: This only affects test coverage speed, not functionality")
 

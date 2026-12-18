@@ -85,7 +85,11 @@ from src.sysmanage_agent.registration.registration import ClientRegistration
 from src.sysmanage_agent.registration.registration_manager import RegistrationManager
 from src.sysmanage_agent.utils.log_rotation import GzipTimedRotatingFileHandler
 from src.sysmanage_agent.utils.logging_formatter import UTCTimestampFormatter
-from src.sysmanage_agent.utils.native_logging import build_native_handler
+from src.sysmanage_agent.utils.log_redaction import attach_redaction
+from src.sysmanage_agent.utils.native_logging import (
+    build_native_handler,
+    log_level_name,
+)
 from src.sysmanage_agent.utils.verbosity_logger import get_logger
 
 
@@ -298,11 +302,8 @@ class SysManageAgent(
         without a restart.  See ``apply_logging_config``.
         """
         overrides = getattr(self, "_logging_overrides", None) or {}
-        log_level = overrides.get("log_level") or self.config.get_log_level()
-        # Parse log level - handle pipe-separated levels (use first one)
-        if "|" in log_level:
-            log_level = log_level.split("|")[0].strip()
-        level = log_level.upper()
+        # A bad server value falls back, never leaves the agent without logs.
+        level = log_level_name(overrides.get("log_level"), self.config.get_log_level())
         log_file = self.config.get_log_file() or self._default_log_file()
 
         # Clear existing handlers first so re-running setup_logging doesn't
@@ -336,6 +337,7 @@ class SysManageAgent(
             root_logger.addHandler(console_handler)
 
         self._add_native_handler(root_logger, level, overrides)
+        attach_redaction(root_logger)  # no secret in any sink (28.2)
 
     @staticmethod
     def _default_log_file() -> str:
@@ -475,10 +477,10 @@ class SysManageAgent(
             )
         else:
             self.logger.debug(
-                "AGENT_DEBUG: Created message %s of type %s with data: %s",
+                "AGENT_DEBUG: Created message %s of type %s with data keys: %s",
                 message_id,
                 message_type,
-                message_data,
+                sorted(message_data, key=str),  # never values: host_token
             )
 
         return message
@@ -655,17 +657,12 @@ class SysManageAgent(
             self.logger.error("Server failed to queue message: %s", error_message)
 
     async def _handle_host_not_registered(self) -> None:
-        """Handle host_not_registered error by clearing state and triggering re-registration."""
+        """Handle host_not_registered by triggering re-registration (identity kept)."""
         self.logger.warning(
-            "Server reports host is not registered. Clearing stored host_id and triggering re-registration..."
+            "Server reports host is not registered. Registering again; the stored "
+            "identity is kept until the registration reply replaces it..."
         )
-
-        # Clear stored host_id from database
-        try:
-            await self.clear_stored_host_id()
-            self.logger.info("Stored host_id cleared from database")
-        except Exception as error:
-            self.logger.error("Error clearing stored host_id: %s", error)
+        # Not cleared: see message_handler._handle_host_not_registered (28.2).
 
         # Clear any existing registration state and force re-registration
         self.registration_status = None

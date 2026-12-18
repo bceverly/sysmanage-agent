@@ -43,7 +43,7 @@ def _bsd_command(manager: str, names: List[str], system: str) -> Optional[List[s
             return ["pkg_delete", *names]
         return None
     if system == "FreeBSD" and manager == "pkg":
-        return ["pkg", "delete", "-y", *names]
+        return ["pkg", "delete", "-y", "--", *names]
     return None
 
 
@@ -62,11 +62,11 @@ def _brew_command(names: List[str]) -> Optional[List[str]]:
 
 # manager -> argv builder for the whole batch (Linux and Windows).
 _BATCH = {
-    "dnf": lambda names: ["dnf", "remove", "-y", *names],
-    "yum": lambda names: ["yum", "remove", "-y", *names],
-    "zypper": lambda names: ["zypper", "--non-interactive", "remove", *names],
-    "apk": lambda names: ["apk", "del", *names],
-    "pacman": lambda names: ["pacman", "-R", "--noconfirm", *names],
+    "dnf": lambda names: ["dnf", "remove", "-y", "--", *names],
+    "yum": lambda names: ["yum", "remove", "-y", "--", *names],
+    "zypper": lambda names: ["zypper", "--non-interactive", "remove", "--", *names],
+    "apk": lambda names: ["apk", "del", "--", *names],
+    "pacman": lambda names: ["pacman", "-R", "--noconfirm", "--", *names],
     "snap": lambda names: ["snap", "remove", *names],
     "flatpak": lambda names: ["flatpak", "uninstall", "-y", *names],
     "choco": lambda names: ["choco", "uninstall", *names, "-y"],

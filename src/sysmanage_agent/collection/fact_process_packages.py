@@ -99,21 +99,7 @@ def resolve_owners(paths: Iterable[str]) -> Tuple[Dict[str, Owner], Optional[str
     paths = set(paths)
     system = platform.system().lower()
     if system == "linux":
-        # A snap's executable lives under /snap/<name>/<revision>/, and no
-        # dpkg or rpm database claims it -- ask the path, then the distro.
-        snaps = _snap_owners(paths)
-        rest = paths - set(snaps)
-        if os.path.isdir(_DPKG_INFO):
-            return {**_dpkg_owners(rest), **snaps}, "dpkg"
-        # Alpine and Arch (28.16 C22): before rpm, which an Arch host may
-        # carry as a tool without any rpm database.
-        if os.path.isfile(_APK_DB):
-            return {**_apk_owners(rest), **snaps}, "apk"
-        if shutil.which("pacman"):
-            return {**_pacman_owners(rest), **snaps}, "pacman"
-        if shutil.which("rpm"):
-            return {**_rpm_owners(rest), **snaps}, "rpm"
-        return (snaps, "snap") if snaps else ({}, None)
+        return _linux_owners(paths)
     if system == "freebsd" and shutil.which("pkg"):
         return _freebsd_owners(paths), "pkg"
     if system in _BSD_DEFAULT_PREFIX and os.path.isdir(_BSD_PKG_DB):
@@ -121,6 +107,26 @@ def resolve_owners(paths: Iterable[str]) -> Tuple[Dict[str, Owner], Optional[str
     if system == "darwin":
         return _homebrew_owners(paths), "homebrew"
     return {}, None
+
+
+def _linux_owners(paths: set) -> Tuple[Dict[str, Owner], Optional[str]]:
+    """resolve_owners on Linux: snaps by path, the rest by the distro's own
+    package database."""
+    # A snap's executable lives under /snap/<name>/<revision>/, and no
+    # dpkg or rpm database claims it -- ask the path, then the distro.
+    snaps = _snap_owners(paths)
+    rest = paths - set(snaps)
+    if os.path.isdir(_DPKG_INFO):
+        return {**_dpkg_owners(rest), **snaps}, "dpkg"
+    # Alpine and Arch (28.16 C22): before rpm, which an Arch host may
+    # carry as a tool without any rpm database.
+    if os.path.isfile(_APK_DB):
+        return {**_apk_owners(rest), **snaps}, "apk"
+    if shutil.which("pacman"):
+        return {**_pacman_owners(rest), **snaps}, "pacman"
+    if shutil.which("rpm"):
+        return {**_rpm_owners(rest), **snaps}, "rpm"
+    return (snaps, "snap") if snaps else ({}, None)
 
 
 def _snap_owners(paths: set) -> Dict[str, Owner]:

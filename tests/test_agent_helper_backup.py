@@ -195,6 +195,8 @@ def test_the_drop_in_is_the_agents_own_text(env):
 @pytest.mark.parametrize("account, code", [
     ("rooty", "bad_account"), ("halfroot", "bad_account"), ("nobody9", "no_such_account"),
     ("Restate", "bad_account"), ("x\nExecStart=/bin/sh", "bad_account"), (None, "bad_account"),
+    # 28.2: "$" matched before a final newline (the name then went to getpwnam).
+    ("restate\n", "bad_account"),
 ])  # fmt: skip
 def test_the_drop_in_needs_an_account_that_is_not_root(env, account, code):
     assert env.refused({"op": "proxy_unit_user", "account": account}) == code

@@ -8,6 +8,7 @@ Handles hostname change commands with OS-specific implementations.
 """
 
 import logging
+import os
 import platform
 import re
 import socket
@@ -19,6 +20,8 @@ from src.i18n import N_, _
 
 # Message constants
 _MSG_HOSTNAME_CHANGED = N_("Hostname changed to %s")
+# The variable Rename-Computer's script reads the new name from.
+NEW_NAME_ENV = "SYSMANAGE_NEW_HOSTNAME"
 _MSG_FAILED_SET_RUNTIME_HOSTNAME = N_("Failed to set runtime hostname: %s")
 
 
@@ -40,7 +43,10 @@ class HostnameOperations:
         Returns:
             Dict with success status and result/error message
         """
-        new_hostname = parameters.get("new_hostname", "").strip()
+        new_hostname = parameters.get("new_hostname", "")
+        # Not text (a number, a list): refused like an empty name, never an
+        # AttributeError out of the handler (28.2 fuzz).
+        new_hostname = new_hostname.strip() if isinstance(new_hostname, str) else ""
 
         if not new_hostname:
             return {"success": False, "error": _("No hostname specified")}
@@ -93,8 +99,8 @@ class HostnameOperations:
 
         # RFC 1123 compliant hostname regex
         # Allows FQDN format (hostname.domain.tld)
-        pattern = r"^(?!-)[a-zA-Z0-9-]{1,63}(?<!-)(\.[a-zA-Z0-9-]{1,63})*$"
-        return bool(re.match(pattern, hostname))
+        pattern = r"(?!-)[a-zA-Z0-9-]{1,63}(?<!-)(\.[a-zA-Z0-9-]{1,63})*"
+        return bool(re.fullmatch(pattern, hostname))
 
     async def _change_linux_hostname(self, hostname: str) -> Dict[str, Any]:
         """
@@ -222,13 +228,15 @@ class HostnameOperations:
         """
         self.logger.info("Changing Windows hostname to: %s", hostname)
 
-        # Use PowerShell Rename-Computer
-        ps_command = f'Rename-Computer -NewName "{hostname}" -Force'
-
+        # Use PowerShell Rename-Computer.  The name reaches it as a variable,
+        # never as script text (28.2): it was safe only while the hostname
+        # check kept quotes and ``$`` out.
         result = await run_command_async(
-            ["powershell", "-Command", ps_command],
+            ["powershell", "-NoProfile", "-Command",
+             f"Rename-Computer -NewName $env:{NEW_NAME_ENV} -Force"],
             timeout=60.0,
-        )
+            env={**os.environ, NEW_NAME_ENV: hostname},
+        )  # fmt: skip
 
         if result.returncode != 0:
             return {

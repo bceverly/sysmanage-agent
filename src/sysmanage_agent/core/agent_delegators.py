@@ -15,6 +15,7 @@ Extracted from main.py to reduce file size while maintaining API compatibility.
 import asyncio
 from typing import Any, Dict
 
+from src.sysmanage_agent.operations import ca_trust
 from src.sysmanage_agent.operations import clock_resync
 from src.sysmanage_agent.operations import swap_file
 
@@ -419,6 +420,11 @@ class MiscDelegator:
         if result.get("success"):
             await self.update_hardware()
         return result
+
+    async def refresh_ca_trust(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
+        """Make the OS trust CA anchors a deploy wrote (28.2); the agent picks
+        the command, the server names only the files.  Off the event loop."""
+        return await asyncio.to_thread(ca_trust.refresh_ca_trust, parameters)
 
     async def remove_swap(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Remove the swap file SysManage added, then report the hardware."""

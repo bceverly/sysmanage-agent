@@ -52,8 +52,8 @@ CANDIDATE_SRC_DIRS = (
     ".githooks",
 )
 
-VERSION_RE = re.compile(r"^\d+(\.\d+){3}$")
-TAG_RE = re.compile(r"^refs/tags/v?(\d+(?:\.\d+){3})(?:\^\{\})?$")
+VERSION_RE = re.compile(r"^\d+(\.\d+){3}\Z")
+TAG_RE = re.compile(r"^refs/tags/v?(\d+(?:\.\d+){3})(?:\^\{\})?\Z")
 
 
 def show_git_output(args, result) -> None:
@@ -107,6 +107,40 @@ def parse_version(text: str):
     return tuple(int(p) for p in bare.split("."))
 
 
+def _local_tags() -> set:
+    """Four-part version tags known locally."""
+    tags = set()
+    local = git("tag", "--list", check=False)
+    if local.returncode != 0:
+        return tags
+    for line in local.stdout.splitlines():
+        parsed = parse_version(line.strip())
+        if parsed:
+            tags.add(parsed)
+    return tags
+
+
+def _remote_tag_version(line: str):
+    """One ``git ls-remote --tags`` line -> its parsed version, or None."""
+    parts = line.split("\t")
+    if len(parts) != 2:
+        return None
+    match = TAG_RE.match(parts[1].strip())
+    if not match:
+        return None
+    return parse_version(match.group(1))
+
+
+def _remote_tags(stdout: str) -> set:
+    """Four-part version tags named in ``git ls-remote --tags`` output."""
+    tags = set()
+    for line in stdout.splitlines():
+        parsed = _remote_tag_version(line)
+        if parsed:
+            tags.add(parsed)
+    return tags
+
+
 def known_tags() -> set:
     """Four-part version tags known locally AND on origin.
 
@@ -114,13 +148,7 @@ def known_tags() -> set:
     deleted, and re-cutting it would collide only at push time -- after the
     commit and tag already exist locally.
     """
-    tags = set()
-    local = git("tag", "--list", check=False)
-    if local.returncode == 0:
-        for line in local.stdout.splitlines():
-            parsed = parse_version(line.strip())
-            if parsed:
-                tags.add(parsed)
+    tags = _local_tags()
     try:
         remote = git("ls-remote", "--tags", "origin", check=False, timeout=60)
     except subprocess.TimeoutExpired:
@@ -134,15 +162,7 @@ def known_tags() -> set:
             "WARNING: could not reach origin; checked local tags only", file=sys.stderr
         )
         return tags
-    for line in remote.stdout.splitlines():
-        parts = line.split("\t")
-        if len(parts) != 2:
-            continue
-        match = TAG_RE.match(parts[1].strip())
-        if match:
-            parsed = parse_version(match.group(1))
-            if parsed:
-                tags.add(parsed)
+    tags.update(_remote_tags(remote.stdout))
     return tags
 
 
@@ -320,8 +340,8 @@ def show_plan(current, want, derived: bool) -> None:
         )
 
 
-def main() -> int:
-    """Entry point."""
+def _build_parser() -> argparse.ArgumentParser:
+    """The command line of ``make release``."""
     parser = argparse.ArgumentParser(
         description="Cut a release (bump, commit, tag, push)."
     )
@@ -358,112 +378,95 @@ def main() -> int:
             "tests the tagged commit before anything is published."
         ),
     )
-    args = parser.parse_args()
+    return parser
 
-    skip_lint = args.skip_lint or args.force
-    # git's own hooks (pre-commit, pre-push) are passed over only when forced.
-    no_verify = ["--no-verify"] if args.force else []
-    if args.force:
-        print(
-            "Forced: `make lint` is not run, and the pre-commit and pre-push hooks "
-            "are passed over.  CI still tests the tagged commit."
-        )
-    derived = False
-    tags = known_tags()
-    current = max(tags) if tags else None
-    if args.version:
-        version = args.version.lstrip("v")
-        want = parse_version(version)
+
+def _resolve_version(requested, current):
+    """(error exit code or None, version string, parsed version, derived)."""
+    if requested:
+        want = parse_version(requested.lstrip("v"))
         if want is None:
-            return fail(
-                f"VERSION must be four numeric parts, e.g. 3.5.1.26 (got: {args.version}).",
-                "Every tag in these repos is four-part; a short version would rewrite",
-                "the .spec/APKBUILD markers to a value CI never builds.",
+            return (
+                fail(
+                    f"VERSION must be four numeric parts, e.g. 3.5.1.26 (got: {requested}).",
+                    "Every tag in these repos is four-part; a short version would rewrite",
+                    "the .spec/APKBUILD markers to a value CI never builds.",
+                ),
+                None,
+                None,
+                False,
             )
         # Rebuild from the parsed INTEGERS rather than reusing the input
         # string.  Both are equal here by construction, but only this one is
         # provably four numeric parts at the point it is handed to a
         # subprocess and written into a git tag -- "it was validated earlier"
         # is exactly the reasoning that stops holding after the next edit.
-        version = ".".join(str(part) for part in want)
-    else:
-        if current is None:
-            return fail(
+        return None, ".".join(str(part) for part in want), want, False
+    if current is None:
+        return (
+            fail(
                 "no existing version tag to increment from.",
                 "Pass an explicit version: make release VERSION=1.0.0.0",
-            )
-        want = current[:-1] + (current[-1] + 1,)
-        version = ".".join(str(p) for p in want)
-        derived = True
-    show_plan(current, want, derived)
-
-    tag = f"v{version}"
-    message = args.message or f"Release {tag}"
-
-    guard = check_guards(version, want, args.allow_untracked, args.allow_dirty)
-    if guard:
-        return guard
-
-    # Pushing the tag publishes, so every release -- auto-derived OR explicit --
-    # is confirmed by a person, and only an explicit "y" proceeds (Enter means
-    # no).  Unattended runs must say so with YES=1 rather than slipping through
-    # because there was no terminal to ask (modeled on milsurp's release.sh).
-    if not args.dry_run and not args.yes:
-        if not sys.stdin.isatty():
-            return fail(
-                "refusing to release without confirmation: there is no terminal to ask.",
-                "Pass YES=1 to release unattended.",
-            )
-        answer = input(f"Release {tag}? [y/N] ").strip().lower()
-        if answer not in ("y", "yes"):
-            print("Stopped; nothing was changed.")
-            return 0
-
-    if args.dry_run:
-        has_markers = (REPO_ROOT / "scripts" / "check_version_drift.py").exists()
-        if has_markers:
-            print(
-                "--- version markers that WOULD be bumped (drift here is expected) ---"
-            )
-        bump_markers(version, dry_run=True)
-        bump = "bump the version markers, " if has_markers else ""
-        lint = "" if skip_lint else "run `make lint`, "
-        print(
-            f"[dry-run] all guards passed.  A real run would {bump}{lint}commit "
-            f'the version-marker bump as "{message}", tag {tag} on THAT commit, then push '
-            f"the branch and the tag.  Nothing was changed."
+            ),
+            None,
+            None,
+            False,
         )
+    want = current[:-1] + (current[-1] + 1,)
+    return None, ".".join(str(p) for p in want), want, True
+
+
+def _confirm(tag: str):
+    """None to proceed; otherwise the exit code to stop with."""
+    if not sys.stdin.isatty():
+        return fail(
+            "refusing to release without confirmation: there is no terminal to ask.",
+            "Pass YES=1 to release unattended.",
+        )
+    answer = input(f"Release {tag}? [y/N] ").strip().lower()
+    if answer not in ("y", "yes"):
+        print("Stopped; nothing was changed.")
         return 0
+    return None
 
-    bumped = dirty_paths()
-    if bump_markers(version, dry_run=False):
-        return fail("version-marker bump failed; nothing committed or tagged.")
-    bumped = [p for p in dirty_paths() if p not in bumped]
 
-    if not skip_lint and run_lint(version):
+def _dry_run(version: str, skip_lint: bool, message: str, tag: str) -> int:
+    """Show what a real run would do, changing nothing."""
+    has_markers = (REPO_ROOT / "scripts" / "check_version_drift.py").exists()
+    if has_markers:
+        print("--- version markers that WOULD be bumped (drift here is expected) ---")
+    bump_markers(version, dry_run=True)
+    bump = "bump the version markers, " if has_markers else ""
+    lint = "" if skip_lint else "run `make lint`, "
+    print(
+        f"[dry-run] all guards passed.  A real run would {bump}{lint}commit "
+        f'the version-marker bump as "{message}", tag {tag} on THAT commit, then push '
+        f"the branch and the tag.  Nothing was changed."
+    )
+    return 0
+
+
+def _commit_release(no_verify: list, message: str, bumped: list):
+    """Commit the bumped tree; None on success, else the exit code."""
+    dirty = git("diff", "--quiet", "HEAD", check=False).returncode != 0
+    if not dirty:
+        print("Nothing to commit - tagging the current HEAD.")
+        return None
+    committed = git("commit", *no_verify, "-a", "-m", message, check=False)
+    if committed.returncode != 0:
+        show_git_output(("commit", "-a", "-m", message), committed)
         restore_markers(bumped)
         return fail(
-            "`make lint` failed -- NOTHING was committed, tagged or left bumped.",
+            "`git commit` failed -- NOTHING was committed or tagged.",
             "The version markers were restored, so the tree is as you left it.",
-            "Fix the gate and re-run; if black reformatted files, those changes",
-            "are yours to commit first.",
+            "git's reason is above; fix it and re-run.",
         )
+    print(f'Committed: "{message}"')
+    return None
 
-    dirty = git("diff", "--quiet", "HEAD", check=False).returncode != 0
-    if dirty:
-        committed = git("commit", *no_verify, "-a", "-m", message, check=False)
-        if committed.returncode != 0:
-            show_git_output(("commit", "-a", "-m", message), committed)
-            restore_markers(bumped)
-            return fail(
-                "`git commit` failed -- NOTHING was committed or tagged.",
-                "The version markers were restored, so the tree is as you left it.",
-                "git's reason is above; fix it and re-run.",
-            )
-        print(f'Committed: "{message}"')
-    else:
-        print("Nothing to commit - tagging the current HEAD.")
 
+def _tag_and_push(tag: str, message: str, no_verify: list) -> int:
+    """Tag HEAD, then push the branch and the tag."""
     head = git("rev-parse", "--short", "HEAD").stdout.strip()
     tagged = git("tag", "-a", tag, "-m", message, check=False)
     if tagged.returncode != 0:
@@ -488,6 +491,68 @@ def main() -> int:
 
     print(f"[OK] {tag} pushed; the tag contains the commit it names.")
     return 0
+
+
+def _release(version: str, skip_lint: bool, no_verify: list, message: str, tag):
+    """Bump, lint, commit, tag and push (the real, non-dry run)."""
+    bumped = dirty_paths()
+    if bump_markers(version, dry_run=False):
+        return fail("version-marker bump failed; nothing committed or tagged.")
+    bumped = [p for p in dirty_paths() if p not in bumped]
+
+    if not skip_lint and run_lint(version):
+        restore_markers(bumped)
+        return fail(
+            "`make lint` failed -- NOTHING was committed, tagged or left bumped.",
+            "The version markers were restored, so the tree is as you left it.",
+            "Fix the gate and re-run; if black reformatted files, those changes",
+            "are yours to commit first.",
+        )
+
+    committed = _commit_release(no_verify, message, bumped)
+    if committed is not None:
+        return committed
+    return _tag_and_push(tag, message, no_verify)
+
+
+def main() -> int:
+    """Entry point."""
+    args = _build_parser().parse_args()
+
+    skip_lint = args.skip_lint or args.force
+    # git's own hooks (pre-commit, pre-push) are passed over only when forced.
+    no_verify = ["--no-verify"] if args.force else []
+    if args.force:
+        print(
+            "Forced: `make lint` is not run, and the pre-commit and pre-push hooks "
+            "are passed over.  CI still tests the tagged commit."
+        )
+    tags = known_tags()
+    current = max(tags) if tags else None
+    error, version, want, derived = _resolve_version(args.version, current)
+    if error is not None:
+        return error
+    show_plan(current, want, derived)
+
+    tag = f"v{version}"
+    message = args.message or f"Release {tag}"
+
+    guard = check_guards(version, want, args.allow_untracked, args.allow_dirty)
+    if guard:
+        return guard
+
+    # Pushing the tag publishes, so every release -- auto-derived OR explicit --
+    # is confirmed by a person, and only an explicit "y" proceeds (Enter means
+    # no).  Unattended runs must say so with YES=1 rather than slipping through
+    # because there was no terminal to ask (modeled on milsurp's release.sh).
+    if not args.dry_run and not args.yes:
+        stop = _confirm(tag)
+        if stop is not None:
+            return stop
+
+    if args.dry_run:
+        return _dry_run(version, skip_lint, message, tag)
+    return _release(version, skip_lint, no_verify, message, tag)
 
 
 if __name__ == "__main__":

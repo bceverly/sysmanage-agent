@@ -49,8 +49,8 @@ STATE_DIR = "/var/db/sysmanage-drill"
 PATHS = "/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin"
 MAX_PORTS = 16
 MAX_ADDRS = 64
-_ID = re.compile(r"^[0-9a-f]{32}$")
-_GROUP = re.compile(r"^([1-9][0-9]{0,4})=(.*)$")
+_ID = re.compile(r"^[0-9a-f]{32}\Z")
+_GROUP = re.compile(r"^([1-9][0-9]{0,4})=(.*)\Z")
 
 
 class Refused(Exception):
@@ -156,7 +156,7 @@ def egress(family: str) -> str:
     out = run(["route", "-n", "get", family, "default"], check=False)
     found = re.search(r"interface:\s*(\S+)", out)
     return (
-        found.group(1) if found and re.match(r"^[a-z]+[0-9]+$", found.group(1)) else ""
+        found.group(1) if found and re.match(r"^[a-z]+[0-9]+\Z", found.group(1)) else ""
     )
 
 

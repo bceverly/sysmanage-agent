@@ -33,7 +33,7 @@ from src.sysmanage_agent.cloud_backup import prompt_runner as pr
 
 _PROMPT = re.compile(re.escape(kind_layout.DAV_PROMPT) + r":\s*$")
 # vdirsyncer's discover lists each collection as:  - "id" ("Display name")
-_COLLECTION = re.compile(r'^\s*-\s+"([^"]+)"(?:\s+\("(.*)"\))?\s*$')
+_COLLECTION = re.compile(r'^\s*-\s+"([^"]+)"(?:\s+\("(.*)"\))?\s*\Z')
 _UPLOADED = "Copying (uploading) item"
 _UPDATED = "Copying (updating) item"
 SIGN_IN_MARKERS = ("401", "Unauthorized", "Forbidden", "403")

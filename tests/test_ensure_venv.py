@@ -57,3 +57,43 @@ def test_a_rebuild_that_cannot_reach_any_index_leaves_the_old_venv(tmp_path):
         encoding="utf-8"
     ) == "the old environment"
     assert not (app / ".venv.new").exists()
+
+
+def _stamp(app, requirements, vendor=()):
+    """What ensure-venv.sh writes into a venv it built (ROADMAP 28.35)."""
+    if vendor:
+        (app / "vendor").mkdir(exist_ok=True)
+        for name in vendor:
+            (app / "vendor" / name).write_text("", encoding="utf-8")
+    listing = "".join(f"{name}\n" for name in sorted(vendor))
+    real = os.path.realpath(sys.executable)
+    text = f"{requirements}{listing}{real}\n"
+    done = subprocess.run(
+        ["cksum"], input=text, capture_output=True, text=True, check=True
+    )
+    (app / ".venv" / ".sysmanage-build").write_text(done.stdout, encoding="utf-8")
+
+
+def test_a_venv_built_from_the_wheels_it_ships_is_kept(tmp_path):
+    requirements = "pip>=1\n"
+    app = _app(tmp_path, requirements)
+    _stamp(app, requirements, vendor=("pip-1-py3-none-any.whl",))
+    done = _run(app)
+    assert done.returncode == 0 and "kept" in done.stdout, done.stderr
+
+
+def test_a_venv_built_from_older_wheels_is_rebuilt(tmp_path):
+    # Same requirement floors, newer wheels in the package (a security fix):
+    # the install-time venv must not be kept with the old ones.
+    requirements = "pip>=1\n"
+    app = _app(tmp_path, requirements)
+    _stamp(app, requirements, vendor=("pip-1-py3-none-any.whl",))
+    (app / "vendor" / "pip-1-py3-none-any.whl").rename(
+        app / "vendor" / "pip-2-py3-none-any.whl"
+    )
+    done = _run(app)
+    assert "building a new one" in done.stdout and "rebuilt" in done.stdout, done.stderr
+    assert not (app / ".venv" / "marker").exists()  # the new venv replaced it
+    assert (app / ".venv" / ".sysmanage-build").exists()  # and is stamped
+    again = _run(app)
+    assert "kept" in again.stdout, again.stderr  # stamped right: no second rebuild

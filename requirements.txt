@@ -82,6 +82,9 @@ pytest-asyncio>=0.21.0
 pytest-cov>=4.0.0
 pytest-xdist>=3.0.0
 coverage>=7.0.0
+# Property-based fuzzing of the message dispatcher and validators (tests/fuzz,
+# ROADMAP 28.2).  Test-only; the exact pin is in constraints-test.txt.
+hypothesis>=6.177.1
 
 # --- Transitive security pins for DEV / CI tooling only (pip-audit, requests)
 #     -- NOT shipped with the agent runtime.  Pinned to their patched releases

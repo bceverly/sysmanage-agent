@@ -7,7 +7,8 @@
 #
 #   gates     hidden characters, opaque content, zizmor + actionlint, the
 #             security check matrix: GATING
-#   backdoor  the .semgrep/backdoor.yml rules: GATING
+#   backdoor  the .semgrep/backdoor.yml and .semgrep/codebase.yml rules:
+#             GATING
 #   advisory  OSV-Scanner, deptry, vulture, mypy: counts only, except the
 #             ones listed in SUPPLY_GATING in the Makefile (none here yet),
 #             which fail on a new finding.  No continue-on-error (ROADMAP
@@ -83,6 +84,14 @@ jobs:
       # cannot exempt a directory from these rules.
       - name: Backdoor rules
         run: python3 scripts/run_backdoor_rules.py --semgrep semgrep
+
+      # This codebase's own rules (.semgrep/codebase.yml, ROADMAP 28.7): a
+      # command field reaching a program or a path unvalidated, root around
+      # elevate(), an API route without authentication.  Same container and
+      # job, so the scanner is set up once.
+      - name: Codebase rules
+        if: always()
+        run: python3 scripts/run_codebase_rules.py --semgrep semgrep
 
   advisory:
     name: OSV, deptry, vulture, mypy (advisory)

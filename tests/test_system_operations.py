@@ -10,11 +10,35 @@ Tests system-level operations and commands.
 # pylint: disable=protected-access,attribute-defined-outside-init
 
 import asyncio
+import tempfile
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
 from src.sysmanage_agent.operations.system_operations import SystemOperations
+
+TMP = tempfile.gettempdir()
+
+
+class _Reader:  # pylint: disable=too-few-public-methods
+    """A stream that yields ``data`` (the agent reads output in chunks)."""
+
+    def __init__(self, data):
+        self.data = data
+
+    async def read(self, size):
+        chunk, self.data = self.data[:size], self.data[size:]
+        return chunk
+
+
+def _streams(process, out, err):
+    """Give a mock process stdout/stderr streams holding ``out``/``err``."""
+    process.stdout = _Reader(out)
+    process.stderr = _Reader(err)
+    process.wait = AsyncMock(return_value=process.returncode)
+
+
+RUN_PRO = "src.sysmanage_agent.operations.ubuntu_pro_operations.run_pro"
 
 # 28.16: commands carry ``sudo -n`` only for an unprivileged agent.
 pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
@@ -55,7 +79,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
         """Test successful shell command execution."""
         mock_process = Mock()
         mock_process.returncode = 0
-        mock_process.communicate = AsyncMock(return_value=(b"output", b""))
+        _streams(mock_process, b"output", b"")
 
         with patch(
             "asyncio.create_subprocess_shell", new_callable=AsyncMock
@@ -83,20 +107,20 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
         """Test shell command execution with working directory."""
         mock_process = Mock()
         mock_process.returncode = 0
-        mock_process.communicate = AsyncMock(return_value=(b"", b""))
+        _streams(mock_process, b"", b"")
 
         with patch(
             "asyncio.create_subprocess_shell", new_callable=AsyncMock
         ) as mock_subprocess:
             mock_subprocess.return_value = mock_process
 
-            parameters = {"command": "ls", "working_directory": "/tmp"}
+            parameters = {"command": "ls", "working_directory": TMP}
             result = await self.system_ops.execute_shell_command(parameters)
 
             assert result["success"] is True
             mock_subprocess.assert_called_once_with(
                 "ls",
-                cwd="/tmp",
+                cwd=TMP,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
@@ -106,7 +130,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
         """Test shell command execution with non-zero exit code."""
         mock_process = Mock()
         mock_process.returncode = 1
-        mock_process.communicate = AsyncMock(return_value=(b"", b"error"))
+        _streams(mock_process, b"", b"error")
 
         with patch(
             "asyncio.create_subprocess_shell", new_callable=AsyncMock
@@ -271,21 +295,29 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
 
     @pytest.mark.asyncio
     async def test_restart_service_success(self):
-        """Test successful service restart."""
-        with patch.object(
+        """Test successful service restart (an argv with ``--``, no shell)."""
+        runner = AsyncMock(return_value=Mock(returncode=0, stdout="", stderr=""))
+        with patch(
+            "src.sysmanage_agent.core.service_manager.detect_manager",
+            return_value=("systemd", "/usr/bin/systemctl"),
+        ), patch(
+            "src.sysmanage_agent.operations.system_control.run_command_async", runner
+        ), patch(
+            "src.sysmanage_agent.operations.system_control.escalate_service_cmd",
+            lambda argv: ["sudo", "-n", *argv],
+        ), patch.object(
             self.system_ops.system_control,
             "execute_shell_command",
             new_callable=AsyncMock,
         ) as mock_execute:
-            mock_execute.return_value = {"success": True, "result": "Service restarted"}
-
             parameters = {"service_name": "nginx"}
             result = await self.system_ops.restart_service(parameters)
 
             assert result["success"] is True
-            mock_execute.assert_called_once_with(
-                {"command": "sudo -n systemctl restart nginx"}
-            )
+            mock_execute.assert_not_called()
+            assert runner.call_args[0][0] == [
+                "sudo", "-n", "/usr/bin/systemctl", "restart", "--", "nginx",
+            ]  # fmt: skip
 
     @pytest.mark.asyncio
     async def test_restart_service_no_name(self):
@@ -299,9 +331,8 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_restart_service_exception(self):
         """Test service restart with exception."""
-        with patch.object(
-            self.system_ops.system_control,
-            "execute_shell_command",
+        with patch(
+            "src.sysmanage_agent.core.service_manager.detect_manager",
             side_effect=Exception("Service error"),
         ):
             parameters = {"service_name": "nginx"}
@@ -420,25 +451,30 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_attach_success(self):
         """Test successful Ubuntu Pro attachment."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             mock_execute.return_value = {
                 "success": True,
                 "result": {"stdout": "Attached successfully"},
             }
 
             parameters = {"token": "test-token-123"}
-            result = await self.system_ops.ubuntu_pro_attach(parameters)
+            with patch.object(
+                self.system_ops.ubuntu_pro_ops,
+                "_in_container",
+                new_callable=AsyncMock,
+                return_value=True,
+            ):
+                result = await self.system_ops.ubuntu_pro_attach(parameters)
 
             assert result["success"] is True
-            commands = [c.args[0]["command"] for c in mock_execute.await_args_list]
-            assert commands[0] == "sudo -n pro attach --no-auto-enable test-token-123"
-            # A container here (systemd-detect-virt succeeded): no livepatch.
+            commands = [c.args[0] for c in mock_execute.await_args_list]
+            assert commands[0] == [
+                "attach", "--no-auto-enable", "--", "test-token-123"
+            ]  # fmt: skip
+            # A container here: no livepatch.
             assert commands[1:] == [
-                "systemd-detect-virt --container --quiet",
-                "sudo -n pro enable esm-infra --assume-yes",
-                "sudo -n pro enable esm-apps --assume-yes",
+                ["enable", "--assume-yes", "--", "esm-infra"],
+                ["enable", "--assume-yes", "--", "esm-apps"],
             ]
             assert result["services"] == {"esm-infra": True, "esm-apps": True}
 
@@ -448,24 +484,25 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
         after, a host got no ESM updates.  Outside a container, livepatch too;
         a service that will not enable is reported, the attach still works."""
 
-        def answer(params):
-            command = params["command"]
-            if command.startswith("systemd-detect-virt"):
-                return {"success": False, "result": {"stdout": "", "stderr": ""}}
-            if "livepatch" in command:
+        def answer(args, **_kwargs):
+            if "livepatch" in args:
                 return {"success": False,
                         "result": {"stdout": "", "stderr": "snap install failed"}}  # fmt: skip
             return {"success": True, "result": {"stdout": "ok", "stderr": ""}}
 
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute, patch.object(
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute, patch.object(
             self.system_ops.ubuntu_pro_ops,
             "_send_os_update_after_pro_change",
             new_callable=AsyncMock,
         ):
             mock_execute.side_effect = answer
-            result = await self.system_ops.ubuntu_pro_attach({"token": "t"})
+            with patch.object(
+                self.system_ops.ubuntu_pro_ops,
+                "_in_container",
+                new_callable=AsyncMock,
+                return_value=False,
+            ):
+                result = await self.system_ops.ubuntu_pro_attach({"token": "t"})
 
         assert result["success"] is True
         assert result["services"] == {
@@ -474,22 +511,26 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
 
     @pytest.mark.asyncio
     async def test_an_already_enabled_service_counts_as_enabled(self):
-        def answer(params):
-            if params["command"].startswith("sudo -n pro enable"):
+        def answer(args, **_kwargs):
+            if args[0] == "enable":
                 return {"success": False, "result": {
                     "stdout": "ESM Apps is already enabled - nothing to do.",
                     "stderr": ""}}  # fmt: skip
             return {"success": True, "result": {"stdout": "", "stderr": ""}}
 
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute, patch.object(
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute, patch.object(
             self.system_ops.ubuntu_pro_ops,
             "_send_os_update_after_pro_change",
             new_callable=AsyncMock,
         ):
             mock_execute.side_effect = answer
-            result = await self.system_ops.ubuntu_pro_attach({"token": "t"})
+            with patch.object(
+                self.system_ops.ubuntu_pro_ops,
+                "_in_container",
+                new_callable=AsyncMock,
+                return_value=True,
+            ):
+                result = await self.system_ops.ubuntu_pro_attach({"token": "t"})
         assert result["services"] == {"esm-infra": True, "esm-apps": True}
 
     @pytest.mark.asyncio
@@ -504,9 +545,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_attach_exception(self):
         """Test Ubuntu Pro attachment with exception."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", side_effect=Exception("Pro error")
-        ):
+        with patch(RUN_PRO, side_effect=Exception("Pro error")):
             parameters = {"token": "test-token-123"}
             result = await self.system_ops.ubuntu_pro_attach(parameters)
 
@@ -516,9 +555,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_attach_command_failure(self):
         """Test Ubuntu Pro attachment with command failure."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             with patch.object(
                 self.system_ops.ubuntu_pro_ops,
                 "_send_os_update_after_pro_change",
@@ -539,9 +576,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_attach_success_with_update(self):
         """Test successful Ubuntu Pro attachment with OS update."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             with patch.object(
                 self.system_ops.ubuntu_pro_ops,
                 "_send_os_update_after_pro_change",
@@ -565,9 +600,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_detach_success(self):
         """Test successful Ubuntu Pro detachment."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             with patch.object(
                 self.system_ops.ubuntu_pro_ops,
                 "_send_os_update_after_pro_change",
@@ -585,17 +618,13 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
                     "Ubuntu Pro subscription detached successfully" in result["result"]
                 )
                 assert result["output"] == "Detached successfully"
-                mock_execute.assert_called_once_with(
-                    {"command": "sudo -n pro detach --assume-yes"}
-                )
+                mock_execute.assert_called_once_with(["detach", "--assume-yes"])
                 mock_update.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_ubuntu_pro_detach_failure(self):
         """Test Ubuntu Pro detachment failure."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             mock_execute.return_value = {
                 "success": False,
                 "result": {"stderr": "Not attached"},
@@ -610,11 +639,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_detach_exception(self):
         """Test Ubuntu Pro detachment with exception."""
-        with patch.object(
-            self.system_ops,
-            "execute_shell_command",
-            side_effect=Exception("Detach error"),
-        ):
+        with patch(RUN_PRO, side_effect=Exception("Detach error")):
             result = await self.system_ops.ubuntu_pro_detach({})
 
             assert result["success"] is False
@@ -623,9 +648,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_enable_service_success(self):
         """Test successful Ubuntu Pro service enable."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             with patch.object(
                 self.system_ops.ubuntu_pro_ops,
                 "_send_os_update_after_pro_change",
@@ -645,7 +668,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
                     in result["result"]
                 )
                 mock_execute.assert_called_once_with(
-                    {"command": "sudo -n pro enable esm-infra --assume-yes"}
+                    ["enable", "--assume-yes", "--", "esm-infra"]
                 )
                 mock_update.assert_called_once()
 
@@ -661,15 +684,13 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_enable_service_failure(self):
         """Test Ubuntu Pro service enable failure."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             mock_execute.return_value = {
                 "success": False,
                 "result": {"stderr": "Service not available"},
             }
 
-            parameters = {"service": "invalid-service"}
+            parameters = {"service": "fips-preview"}
             result = await self.system_ops.ubuntu_pro_enable_service(parameters)
 
             assert result["success"] is False
@@ -678,11 +699,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_enable_service_exception(self):
         """Test Ubuntu Pro service enable with exception."""
-        with patch.object(
-            self.system_ops,
-            "execute_shell_command",
-            side_effect=Exception("Enable error"),
-        ):
+        with patch(RUN_PRO, side_effect=Exception("Enable error")):
             parameters = {"service": "esm-infra"}
             result = await self.system_ops.ubuntu_pro_enable_service(parameters)
 
@@ -692,9 +709,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_disable_service_success(self):
         """Test successful Ubuntu Pro service disable."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             with patch.object(
                 self.system_ops.ubuntu_pro_ops,
                 "_send_os_update_after_pro_change",
@@ -714,7 +729,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
                     in result["result"]
                 )
                 mock_execute.assert_called_once_with(
-                    {"command": "sudo -n pro disable esm-infra --assume-yes"}
+                    ["disable", "--assume-yes", "--", "esm-infra"]
                 )
                 mock_update.assert_called_once()
 
@@ -730,15 +745,13 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_disable_service_failure(self):
         """Test Ubuntu Pro service disable failure."""
-        with patch.object(
-            self.system_ops, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_execute:
+        with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
             mock_execute.return_value = {
                 "success": False,
                 "result": {"stderr": "Service not found"},
             }
 
-            parameters = {"service": "invalid-service"}
+            parameters = {"service": "fips-preview"}
             result = await self.system_ops.ubuntu_pro_disable_service(parameters)
 
             assert result["success"] is False
@@ -747,11 +760,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_disable_service_exception(self):
         """Test Ubuntu Pro service disable with exception."""
-        with patch.object(
-            self.system_ops,
-            "execute_shell_command",
-            side_effect=Exception("Disable error"),
-        ):
+        with patch(RUN_PRO, side_effect=Exception("Disable error")):
             parameters = {"service": "esm-infra"}
             result = await self.system_ops.ubuntu_pro_disable_service(parameters)
 

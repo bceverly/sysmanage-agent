@@ -245,3 +245,36 @@ class TestPlaceholdersAndLayout:
         )
         assert (tmp_path / "evil.conf").is_file()
         assert not os.path.exists("/etc/evil.conf")
+
+
+class TestBounds:
+    """A spec cannot steer which code runs or grow without bound (ROADMAP 28.2)."""
+
+    @pytest.mark.parametrize(
+        "name",
+        ["LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PATH", "Path", "PYTHONPATH",
+         "RUBYOPT", "PERL5OPT", "BASH_ENV", "NODE_OPTIONS", "ANSIBLE_CONFIG",
+         "ANSIBLE_CALLBACK_PLUGINS", "ANSIBLE_LIBRARY_PATH", "PSModulePath",
+         "A=B", "", "BAD NAME"],
+    )  # fmt: skip
+    def test_code_steering_environment_is_refused(self, name):
+        assert spec_mod.validate(spec(env={name: "x"})) == "spec_env_not_allowed"
+
+    def test_the_engines_own_variables_are_allowed(self):
+        assert spec_mod.validate(spec(env={"CHEF_LICENSE": "accept"})) is None
+
+    def test_child_env_never_carries_a_denied_name(self):
+        env = spec_mod.child_env(spec(env={"LD_PRELOAD": "/tmp/x.so"}), {"A": "1"})
+        assert "LD_PRELOAD" not in env
+
+    @pytest.mark.parametrize("timeout", ["soon", -1, 0, True, 10**9])
+    def test_a_bad_timeout_is_refused(self, timeout):
+        assert spec_mod.validate(spec(timeout=timeout)) == "spec_bad_timeout"
+
+    def test_an_oversized_profile_is_refused(self):
+        big = {"name": "site.pp", "content": "x" * (spec_mod.MAX_CONTENT_BYTES + 1)}
+        assert spec_mod.validate(spec(profile=big)) == "spec_too_large"
+
+    def test_too_many_files_is_refused(self):
+        files = [{"name": f"f{i}", "content": ""} for i in range(65)]
+        assert spec_mod.validate(spec(files=files)) == "spec_too_many_files"

@@ -204,102 +204,129 @@ def _pkgjsons_drift(port_dir: Path) -> list[str]:
     return found
 
 
-def _problems(port_dir: Path) -> list[str]:
+def _makefile_dead_keywords(text: str) -> list[str]:
     found: list[str] = []
-    makefile = port_dir / "Makefile"
-    plist = port_dir / "pkg-plist"
-
-    if not makefile.is_file():
-        return [f"{makefile}: missing"]
-    text = makefile.read_text(encoding="utf-8")
-
     for dead in DEAD_KEYWORDS:
         if dead in text:
             found.append(
                 f"Makefile: contains '{dead}', removed when FreeBSD moved to git "
                 "in 2021 -- a committer will reject this"
             )
+    return found
 
+
+def _files_dir_problems(port_dir: Path, text: str) -> list[str]:
+    """Dead keywords and rc-script defects in every file under files/."""
     # files/ TOO, not just the Makefile.  ``$FreeBSD$`` sat in both rc scripts
     # for months while this checker passed the ports, because it only ever read
     # Makefile -- a gate that inspects one file cannot speak for a directory.
     # Found 2026-08-09 in a committer's own triage diff, which is the expensive
     # way to learn it.
+    found: list[str] = []
     files_dir = port_dir / "files"
-    if files_dir.is_dir():
-        for extra in sorted(files_dir.iterdir()):
-            if not extra.is_file():
-                continue
-            try:
-                body = extra.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-            for dead in DEAD_KEYWORDS:
-                if dead in body:
-                    found.append(
-                        f"files/{extra.name}: contains '{dead}', removed when "
-                        "FreeBSD moved to git in 2021"
-                    )
-            found.extend(_rc_script_problems(extra, body, text))
+    if not files_dir.is_dir():
+        return found
+    for extra in sorted(files_dir.iterdir()):
+        if not extra.is_file():
+            continue
+        try:
+            body = extra.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for dead in DEAD_KEYWORDS:
+            if dead in body:
+                found.append(
+                    f"files/{extra.name}: contains '{dead}', removed when "
+                    "FreeBSD moved to git in 2021"
+                )
+        found.extend(_rc_script_problems(extra, body, text))
+    return found
 
-    for var in REQUIRED_VARS:
-        if not re.search(rf"^{var}\s*[?+]?=", text, re.M):
-            found.append(f"Makefile: no {var}= (required by the ports framework)")
 
+def _required_vars_missing(text: str) -> list[str]:
+    return [
+        f"Makefile: no {var}= (required by the ports framework)"
+        for var in REQUIRED_VARS
+        if not re.search(rf"^{var}\s*[?+]?=", text, re.M)
+    ]
+
+
+def _autoplist_problems(text: str) -> list[str]:
     # autoplist only makes sense for a setuptools build.  Flag it when the port
     # also hand-installs, which is the combination that silently mis-stages.
-    if re.search(r"^USE_PYTHON\s*=.*autoplist", text, re.M):
-        if re.search(r"^NO_BUILD\s*=\s*yes", text, re.M) or "do-install:" in text:
-            found.append(
-                "Makefile: USE_PYTHON=autoplist together with NO_BUILD/do-install "
-                "-- autoplist is for setuptools-installed modules; a hand-staged "
-                "tree needs an explicit plist (or a TMPPLIST append)"
-            )
+    if not re.search(r"^USE_PYTHON\s*=.*autoplist", text, re.M):
+        return []
+    if re.search(r"^NO_BUILD\s*=\s*yes", text, re.M) or "do-install:" in text:
+        return [
+            "Makefile: USE_PYTHON=autoplist together with NO_BUILD/do-install "
+            "-- autoplist is for setuptools-installed modules; a hand-staged "
+            "tree needs an explicit plist (or a TMPPLIST append)"
+        ]
+    return []
 
+
+def _staged_tree_problems(text: str) -> list[str]:
     # The plist must account for everything do-install stages.  We cannot run
     # the install, so check the weaker but decisive property: if do-install
     # copies a TREE, something must generate plist entries for it.
-    if "do-install:" in text:
-        # Strip comments first.  Checking the raw text let the explanatory
-        # COMMENT about ${TMPPLIST} satisfy the check while the actual append
-        # was gone -- a gate that cannot fail for the right reason is worse than
-        # no gate, so match the redirect in real recipe lines only.
-        code = "\n".join(
-            line for line in text.splitlines() if not line.lstrip().startswith("#")
-        )
-        # \}? matters: the recipe writes ${COPYTREE_SHARE}, so a pattern
-        # demanding whitespace straight after SHARE matches nothing and the
-        # whole check silently passes.  It did, until a deliberately-broken
-        # fixture proved the check was inert.
-        copies_tree = re.search(r"COPYTREE_(SHARE|BIN)\}?\s+\S+", code)
-        appends_plist = re.search(r">>\s*\$\{TMPPLIST\}", code) is not None
-        if copies_tree and not appends_plist:
-            tree = copies_tree.group(0)
-            found.append(
-                f"Makefile: do-install stages a tree ({tree}) but nothing appends "
-                "those files to ${TMPPLIST}; pkg-plist cannot list them by hand "
-                "and stage-qa fails on every unlisted file"
-            )
+    if "do-install:" not in text:
+        return []
+    # Strip comments first.  Checking the raw text let the explanatory
+    # COMMENT about ${TMPPLIST} satisfy the check while the actual append
+    # was gone -- a gate that cannot fail for the right reason is worse than
+    # no gate, so match the redirect in real recipe lines only.
+    code = "\n".join(
+        line for line in text.splitlines() if not line.lstrip().startswith("#")
+    )
+    # \}? matters: the recipe writes ${COPYTREE_SHARE}, so a pattern
+    # demanding whitespace straight after SHARE matches nothing and the
+    # whole check silently passes.  It did, until a deliberately-broken
+    # fixture proved the check was inert.
+    copies_tree = re.search(r"COPYTREE_(SHARE|BIN)\}?\s+\S+", code)
+    appends_plist = re.search(r">>\s*\$\{TMPPLIST\}", code) is not None
+    if copies_tree and not appends_plist:
+        tree = copies_tree.group(0)
+        return [
+            f"Makefile: do-install stages a tree ({tree}) but nothing appends "
+            "those files to ${TMPPLIST}; pkg-plist cannot list them by hand "
+            "and stage-qa fails on every unlisted file"
+        ]
+    return []
 
+
+def _github_redefinitions(text: str) -> list[str]:
     # USE_GITHUB derives MASTER_SITES/DISTFILES/DISTNAME itself.  Declaring
     # them alongside it is redundant, portlint warns, and the two can disagree
     # about what actually gets fetched.
-    if re.search(r"^USE_GITHUB\s*=\s*yes", text, re.M):
-        for var in ("MASTER_SITES", "DISTFILES", "DIST_SUBDIR"):
-            # ``+=`` is NOT the hazard.  Appending a second distfile with a
-            # group tag (``DISTFILES+= foo.tar.gz:frontend``) is the standard
-            # way to fetch a pre-built artifact alongside the GitHub source,
-            # and this port needs exactly that for the web UI.  Only a plain
-            # ``=`` or ``?=`` REDEFINES what USE_GITHUB derived, which is the
-            # case where the two can disagree about what is fetched.
-            if re.search(rf"^{var}\s*\??=", text, re.M):
-                found.append(
-                    f"Makefile: {var}= is set alongside USE_GITHUB=yes, which "
-                    "derives it -- remove one or they can disagree about the "
-                    "fetched distfile (use += with a :group tag to ADD a "
-                    "distfile)"
-                )
+    found: list[str] = []
+    if not re.search(r"^USE_GITHUB\s*=\s*yes", text, re.M):
+        return found
+    for var in ("MASTER_SITES", "DISTFILES", "DIST_SUBDIR"):
+        # ``+=`` is NOT the hazard.  Appending a second distfile with a
+        # group tag (``DISTFILES+= foo.tar.gz:frontend``) is the standard
+        # way to fetch a pre-built artifact alongside the GitHub source,
+        # and this port needs exactly that for the web UI.  Only a plain
+        # ``=`` or ``?=`` REDEFINES what USE_GITHUB derived, which is the
+        # case where the two can disagree about what is fetched.
+        if re.search(rf"^{var}\s*\??=", text, re.M):
+            found.append(
+                f"Makefile: {var}= is set alongside USE_GITHUB=yes, which "
+                "derives it -- remove one or they can disagree about the "
+                "fetched distfile (use += with a :group tag to ADD a "
+                "distfile)"
+            )
+    return found
 
+
+def _version_floor(line: str):
+    """The ``name>=floor:origin`` match on a non-comment line, or None."""
+    stripped = line.strip()
+    if stripped.startswith("#") or ">=" not in stripped or ":" not in stripped:
+        return None
+    return re.search(r"(\S+)>=([^:\s]+):(\S+)", stripped)
+
+
+def _version_floors(text: str) -> list[str]:
     # A dependency version FLOOR is a trap in a port.  FreeBSD ships exactly ONE
     # version of each port, so `py312-alembic>=1.16.5` against a tree carrying
     # 1.16.2 makes this port permanently unbuildable for everyone: the floor is
@@ -309,54 +336,75 @@ def _problems(port_dir: Path) -> list[str]:
     # meaningful in requirements.txt and meaningless-to-harmful in a port; the
     # right way to require a newer dependency is to update THAT port in the
     # tree, not to declare a bound this port cannot satisfy.
+    found: list[str] = []
     for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("#") and ">=" in stripped and ":" in stripped:
-            match = re.search(r"(\S+)>=([^:\s]+):(\S+)", stripped)
-            if match:
-                found.append(
-                    f"Makefile: dependency '{match.group(1)}' declares a version "
-                    f"floor (>={match.group(2)}); FreeBSD carries one version per "
-                    "port, so an unmet floor makes the port unbuildable -- use >0"
-                )
+        match = _version_floor(line)
+        if match:
+            found.append(
+                f"Makefile: dependency '{match.group(1)}' declares a version "
+                f"floor (>={match.group(2)}); FreeBSD carries one version per "
+                "port, so an unmet floor makes the port unbuildable -- use >0"
+            )
+    return found
 
-    if plist.is_file():
-        raw = [
-            line.strip()
-            for line in plist.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        # pkg-plist has NO comment syntax.  Every line is an entry, so a '#'
-        # line becomes a file path: check-plist reports "Missing: # ..." and
-        # pkg-create fails with "Unable to access file .../usr/local/# ...".
-        # This checker used to skip '#' lines as comments, which is what let
-        # six of them reach a real build on 2026-08-10 -- a gate that shares the
-        # bug it is meant to catch is worse than no gate.  Use @comment if a
-        # note really has to live in the plist.
-        for entry in raw:
-            if entry.startswith("#"):
-                found.append(
-                    f"pkg-plist: '{entry[:50]}' starts with '#', but pkg-plist "
-                    "has no comment syntax -- it will be treated as a file path "
-                    "(use @comment, or move the note to the Makefile)"
-                )
-        entries = [e for e in raw if not e.startswith("#")]
-        if not entries:
-            found.append("pkg-plist: empty")
-        for entry in entries:
-            # Keyword lines (@dir, @sample, @owner, ...) legitimately carry
-            # absolute paths: /var and /etc are outside ${PREFIX} and cannot be
-            # expressed any other way.  Only plain file entries are relative.
-            if entry.startswith("@"):
-                continue
-            if entry.startswith("/"):
-                found.append(
-                    f"pkg-plist: '{entry}' is absolute; entries are relative to "
-                    "${PREFIX}"
-                )
-    else:
-        found.append("pkg-plist: missing")
 
+def _plist_problems(plist: Path) -> list[str]:
+    if not plist.is_file():
+        return ["pkg-plist: missing"]
+    found: list[str] = []
+    raw = [
+        line.strip()
+        for line in plist.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    # pkg-plist has NO comment syntax.  Every line is an entry, so a '#'
+    # line becomes a file path: check-plist reports "Missing: # ..." and
+    # pkg-create fails with "Unable to access file .../usr/local/# ...".
+    # This checker used to skip '#' lines as comments, which is what let
+    # six of them reach a real build on 2026-08-10 -- a gate that shares the
+    # bug it is meant to catch is worse than no gate.  Use @comment if a
+    # note really has to live in the plist.
+    for entry in raw:
+        if entry.startswith("#"):
+            found.append(
+                f"pkg-plist: '{entry[:50]}' starts with '#', but pkg-plist "
+                "has no comment syntax -- it will be treated as a file path "
+                "(use @comment, or move the note to the Makefile)"
+            )
+    entries = [e for e in raw if not e.startswith("#")]
+    if not entries:
+        found.append("pkg-plist: empty")
+    for entry in entries:
+        # Keyword lines (@dir, @sample, @owner, ...) legitimately carry
+        # absolute paths: /var and /etc are outside ${PREFIX} and cannot be
+        # expressed any other way.  Only plain file entries are relative.
+        if entry.startswith("@"):
+            continue
+        if entry.startswith("/"):
+            found.append(
+                f"pkg-plist: '{entry}' is absolute; entries are relative to "
+                "${PREFIX}"
+            )
+    return found
+
+
+def _problems(port_dir: Path) -> list[str]:
+    makefile = port_dir / "Makefile"
+    plist = port_dir / "pkg-plist"
+
+    if not makefile.is_file():
+        return [f"{makefile}: missing"]
+    text = makefile.read_text(encoding="utf-8")
+
+    found: list[str] = []
+    found.extend(_makefile_dead_keywords(text))
+    found.extend(_files_dir_problems(port_dir, text))
+    found.extend(_required_vars_missing(text))
+    found.extend(_autoplist_problems(text))
+    found.extend(_staged_tree_problems(text))
+    found.extend(_github_redefinitions(text))
+    found.extend(_version_floors(text))
+    found.extend(_plist_problems(plist))
     found.extend(_subfiles_exist(port_dir, text))
     found.extend(_pkgjsons_drift(port_dir))
     return found

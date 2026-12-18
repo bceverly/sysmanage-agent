@@ -22,6 +22,7 @@ class TestExecuteCommandSequence:
     def setup_method(self):
         """Set up test fixtures."""
         self.mock_agent = Mock()
+        self.mock_agent.config.is_script_execution_enabled.return_value = True
         self.mock_agent.send_message = AsyncMock()
         self.mock_agent.create_message = Mock(return_value={"type": "test"})
         self.mock_agent.execute_shell_command = AsyncMock(
@@ -256,6 +257,59 @@ class TestExecuteCommandSequence:
 
         result = await self.deployment.execute_command_sequence(parameters)
 
+        # Refused before any step runs (28.2), not when the step is reached.
         assert result["success"] is False
-        assert result["completed_steps"] == 0
-        assert any("Unknown step type" in err for err in result["errors"])
+        assert "Unknown step type" in result["error"]
+
+
+class TestCommandSequenceBounds:
+    """A sequence's step count, timeouts, intervals and progress type are
+    bounded before any step runs (ROADMAP 28.2)."""
+
+    def setup_method(self):
+        """Set up test fixtures."""
+        self.mock_agent = Mock()
+        self.mock_agent.config.is_script_execution_enabled.return_value = True
+        self.mock_agent.send_message = AsyncMock()
+        self.mock_agent.create_message = Mock(return_value={"type": "test"})
+        self.mock_agent.execute_shell_command = AsyncMock(
+            return_value={"success": True, "result": {"stdout": "x"}}
+        )
+        self.deployment = GenericDeployment(self.mock_agent)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("interval", [0, -5, "soon", True])
+    async def test_a_wait_interval_that_never_advances_is_refused(self, interval):
+        steps = [
+            {"type": "shell", "command": "echo first"},
+            {"type": "wait_condition", "command": "true", "match": "no",
+             "timeout": 10, "interval": interval},
+        ]  # fmt: skip
+        result = await self.deployment.execute_command_sequence({"steps": steps})
+        assert result["success"] is False
+        self.mock_agent.execute_shell_command.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_bad_shell_timeout_is_refused_before_any_step(self):
+        steps = [{"type": "shell", "command": "true", "timeout": "forever"}]
+        result = await self.deployment.execute_command_sequence({"steps": steps})
+        assert result["success"] is False
+        self.mock_agent.execute_shell_command.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_too_many_steps_is_refused(self):
+        steps = [{"type": "shell", "command": "true"}] * 501
+        result = await self.deployment.execute_command_sequence({"steps": steps})
+        assert result["success"] is False
+        self.mock_agent.execute_shell_command.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_the_server_cannot_pick_the_progress_message_type(self):
+        await self.deployment.execute_command_sequence(
+            {
+                "steps": [{"type": "shell", "command": "true"}],
+                "progress_message_type": "host_approved",
+            }
+        )
+        types = {c.args[0] for c in self.mock_agent.create_message.call_args_list}
+        assert types == {"command_sequence_progress"}

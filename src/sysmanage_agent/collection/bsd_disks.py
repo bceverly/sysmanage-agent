@@ -37,7 +37,7 @@ from src.sysmanage_agent.core.agent_privileges import elevate
 DMESG_BOOT = "/var/run/dmesg.boot"
 # Not disks the host stores data on: optical, memory, RAM, vnode, floppy.
 _NOT_STORAGE = re.compile(r"^(cd|mcd|md|rd|vnd|fd)\d")
-_DISK_NAME = re.compile(r"^[a-z]{1,8}\d{1,3}$")
+_DISK_NAME = re.compile(r"^[a-z]{1,8}\d{1,3}\Z")
 # OpenBSD: "sd0: 476940MB, 512 bytes/sector, 976773168 sectors"
 _OPENBSD_SIZE = re.compile(r"^(\w+): .*?(\d+) bytes/sector, (\d+) sectors", re.M)
 # NetBSD: "wd0: 238 GB, 496113 cyl, 16 head, 63 sec, 512 bytes/sect x 500118192 sectors"

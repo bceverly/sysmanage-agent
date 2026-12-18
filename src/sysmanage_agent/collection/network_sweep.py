@@ -70,7 +70,7 @@ def check(cidr: Any, interfaces: List[Dict[str, Any]]) -> Dict[str, Any]:
 def clamp_rate(rate: Any) -> int:
     try:
         value = int(rate)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # Infinity (28.2 fuzz)
         return DEFAULT_RATE
     return max(MIN_RATE, min(MAX_RATE, value))
 

@@ -923,35 +923,50 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "files":
-        paths = [spec["path"] for group in groups() for spec in group["files"]]
-        cross = cross_module()
-        print("\n".join(paths + (cross.files(ROOT) if cross else [])))
-        return 0
+        return _files_command()
     if args.command == "attention":
         return _attention_command(args)
     if args.command == "plan":
-        try:
-            result = plan(ROOT, args.released)
-        except Unreachable as error:
-            print(f"pinned_python_refresh: unreachable: {error}", file=sys.stderr)
-            return EXIT_UNREACHABLE
-        except ValueError as error:
-            print(f"pinned_python_refresh: {error}", file=sys.stderr)
-            return 1
-        args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-        print(f"pr={int(result['pr'])}\nrelease={int(result['release'])}")
-        print(f"severity={result['severity']}\ntag={plan_tag(result)}")
-        return 0
+        return _plan_command(args)
     result = json.loads(args.plan.read_text(encoding="utf-8"))
     if args.command == "apply":
         apply_plan(result, args.root, args.kind)
     elif args.command == "warnings":
-        for entry in result["groups"]:
-            for line in entry.get("warnings") or ():
-                print(f"::warning::{line}")
+        _print_warnings(result)
     else:
         print(show(result, args.kind), end="")
     return 0
+
+
+def _files_command() -> int:
+    """``files``: every path this refresher rewrites, one per line."""
+    paths = [spec["path"] for group in groups() for spec in group["files"]]
+    cross = cross_module()
+    print("\n".join(paths + (cross.files(ROOT) if cross else [])))
+    return 0
+
+
+def _plan_command(args) -> int:
+    """``plan``: write the plan and print its step outputs."""
+    try:
+        result = plan(ROOT, args.released)
+    except Unreachable as error:
+        print(f"pinned_python_refresh: unreachable: {error}", file=sys.stderr)
+        return EXIT_UNREACHABLE
+    except ValueError as error:
+        print(f"pinned_python_refresh: {error}", file=sys.stderr)
+        return 1
+    args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(f"pr={int(result['pr'])}\nrelease={int(result['release'])}")
+    print(f"severity={result['severity']}\ntag={plan_tag(result)}")
+    return 0
+
+
+def _print_warnings(result) -> None:
+    """``warnings``: each group's warnings as GitHub annotations."""
+    for entry in result["groups"]:
+        for line in entry.get("warnings") or ():
+            print(f"::warning::{line}")
 
 
 if __name__ == "__main__":

@@ -358,6 +358,7 @@ def _account_facts(found: Dict[str, Any]) -> None:
         ["/usr/bin/dscl", ".", "-read", "/Users/root", "AuthenticationAuthority"]
     )
     found["root_enabled"] = code == 0 and "No such key" not in out
+    # nosemgrep: sysmanage-direct-sudo -- sudo -V prints settings, runs no program
     code, out = _run(["/usr/bin/sudo", "-V"])
     if code == 0:
         found.update(parse_sudo_defaults(out))

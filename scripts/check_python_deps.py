@@ -78,32 +78,65 @@ def _requirement_lines(path: Path, seen: Set[Path]) -> Iterable[Tuple[Path, str]
         yield path, line
 
 
+def _requirement_problem(source: Path, line: str) -> Optional[str]:
+    """Why the environment does not meet one requirement line, or None."""
+    try:
+        req = Requirement(line)
+    except InvalidRequirement:
+        return None  # a URL or local path; nothing to compare
+    if req.marker is not None and not req.marker.evaluate():
+        return None  # applies to another platform / Python version
+    try:
+        installed = metadata.version(req.name)
+    except metadata.PackageNotFoundError:
+        return f"{req.name}: not installed (wants {req}; {source.name})"
+    if req.specifier and not req.specifier.contains(installed, prereleases=True):
+        return f"{req.name}: {installed} installed, {source.name} wants {req.specifier}"
+    return None
+
+
 def stale_requirements(files: Iterable[Path]) -> List[str]:
     """Human-readable problems: requirements the environment does not meet."""
     problems: List[str] = []
     seen: Set[Path] = set()
     for path in files:
         for source, line in _requirement_lines(path, seen):
-            try:
-                req = Requirement(line)
-            except InvalidRequirement:
-                continue  # a URL or local path; nothing to compare
-            if req.marker is not None and not req.marker.evaluate():
-                continue  # applies to another platform / Python version
-            try:
-                installed = metadata.version(req.name)
-            except metadata.PackageNotFoundError:
-                problems.append(
-                    f"{req.name}: not installed (wants {req}; {source.name})"
-                )
-                continue
-            if req.specifier and not req.specifier.contains(
-                installed, prereleases=True
-            ):
-                problems.append(
-                    f"{req.name}: {installed} installed, {source.name} wants {req.specifier}"
-                )
+            problem = _requirement_problem(source, line)
+            if problem:
+                problems.append(problem)
     return problems
+
+
+def _expiry_problem(path: Path, vid: str, expires, today: _dt.date) -> Optional[str]:
+    """Why an ignore's ``expires`` makes it unusable, or None."""
+    if expires is None:
+        return None
+    if isinstance(expires, str):
+        try:
+            expires = _dt.date.fromisoformat(expires)
+        except ValueError:
+            return f"{path.name}: {vid} has an unreadable expires date"
+    if expires < today:
+        return (
+            f"{path.name}: the ignore for {vid} expired on {expires}; "
+            "re-check it and remove it or extend it with a new reason"
+        )
+    return None
+
+
+def _ignore_entry(
+    path: Path, entry, today: _dt.date
+) -> Tuple[Optional[str], Optional[str]]:
+    """``(id to ignore, problem)`` for one entry; exactly one is set."""
+    vid = str((entry or {}).get("id") or "").strip()
+    if not vid:
+        return None, f"{path.name}: an entry has no id"
+    if not str(entry.get("reason") or "").strip():
+        return None, f"{path.name}: {vid} has no reason -- every ignore must say why"
+    problem = _expiry_problem(path, vid, entry.get("expires"), today)
+    if problem:
+        return None, problem
+    return vid, None
 
 
 def load_ignores(
@@ -119,32 +152,11 @@ def load_ignores(
     ids: List[str] = []
     problems: List[str] = []
     for entry in data.get("vulnerabilities") or []:
-        vid = str((entry or {}).get("id") or "").strip()
-        if not vid:
-            problems.append(f"{path.name}: an entry has no id")
-            continue
-        if not str(entry.get("reason") or "").strip():
-            problems.append(
-                f"{path.name}: {vid} has no reason -- every ignore must say why"
-            )
-            continue
-        expires = entry.get("expires")
-        if expires is not None:
-            if isinstance(expires, str):
-                try:
-                    expires = _dt.date.fromisoformat(expires)
-                except ValueError:
-                    problems.append(
-                        f"{path.name}: {vid} has an unreadable expires date"
-                    )
-                    continue
-            if expires < today:
-                problems.append(
-                    f"{path.name}: the ignore for {vid} expired on {expires}; "
-                    "re-check it and remove it or extend it with a new reason"
-                )
-                continue
-        ids.append(vid)
+        vid, problem = _ignore_entry(path, entry, today)
+        if problem:
+            problems.append(problem)
+        else:
+            ids.append(vid)
     return ids, problems
 
 

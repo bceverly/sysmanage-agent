@@ -223,11 +223,22 @@ jobs:
           # Vendor wheels for THIS build's architecture only (the native .deb is
           # arch-specific -- no need to carry the other arch's wheels).  The
           # Launchpad source path vendors both arches separately.
-          pip3 download -r requirements-prod.txt -d vendor \
-            --python-version 3.12 \
-            --platform manylinux2014_${{ matrix.wheelarch }} \
-            --platform manylinux_2_17_${{ matrix.wheelarch }} \
-            --only-binary=:all:
+          #
+          # The package ships these wheels, not a venv (ROADMAP 28.35): its
+          # postinst builds the venv on sysmanage-agent-python (cp312) where
+          # the system's OpenSSL is older than 3.5, else on the system's
+          # python3 -- 3.13 on Debian 13, 3.14 on Ubuntu 26.04.  A Python
+          # missing here leaves that release with no agent offline, so add
+          # the next one when a supported release moves to it.
+          for py in 3.12 3.13 3.14; do
+            pip3 download -r requirements-prod.txt -d vendor \
+              --python-version "$py" \
+              --platform manylinux2014_${{ matrix.wheelarch }} \
+              --platform manylinux_2_17_${{ matrix.wheelarch }} \
+              --only-binary=:all:
+          done
+          # ensure-venv.sh upgrades pip from vendor/ before anything else.
+          pip3 download pip -d vendor --only-binary=:all:
 
           # Also download source distributions for pure Python packages
           pip3 download -r requirements-prod.txt -d vendor \
@@ -250,9 +261,12 @@ jobs:
           cd ../sysmanage-agent-"$VERSION"
 
           # One .deb for every Debian and Ubuntu release (the APT suite is
-          # "stable"), so it always carries the pinned Python with OpenSSL
-          # 3.5: post-quantum key exchange everywhere (ROADMAP 28.18).
-          SYSMANAGE_AGENT_PYTHON=bundle dpkg-buildpackage -us -uc -b
+          # "stable").  It carries wheels, not Python: the pinned Python with
+          # OpenSSL 3.5 (post-quantum key exchange, ROADMAP 28.18) is its own
+          # package, which apt installs only where the system's OpenSSL is
+          # older than 3.5 (ROADMAP 28.35).
+          SYSMANAGE_AGENT_PYTHON=install dpkg-buildpackage -us -uc -b
+          sh installer/python/build-python-deb.sh "$VERSION" "${{ matrix.arch }}" "$GITHUB_WORKSPACE"
 
           # Move built package back to workspace
           mv ../sysmanage-agent_*.deb "$GITHUB_WORKSPACE/"
@@ -280,6 +294,11 @@ jobs:
           echo "Package built: $DEB_FILE"
           echo "Size: $(du -h "$DEB_FILE" | cut -f1)"
 
+          PYTHON_DEB=$(ls sysmanage-agent-python_*.deb)
+          dpkg-deb --info "$PYTHON_DEB"
+          sha256sum "$PYTHON_DEB" > "$PYTHON_DEB.sha256"
+          echo "Package built: $PYTHON_DEB ($(du -h "$PYTHON_DEB" | cut -f1))"
+
       - name: Upload .deb as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -287,6 +306,8 @@ jobs:
           path: |
             sysmanage-agent_*.deb
             sysmanage-agent_*.deb.sha256
+            sysmanage-agent-python_*.deb
+            sysmanage-agent-python_*.deb.sha256
 
       - name: Upload SBOM as artifact
         # SBOM is architecture-independent; upload it once (amd64 leg) to avoid
@@ -2638,7 +2659,7 @@ jobs:
             main.py src/ alembic.ini requirements.txt README.md VERSION
 
           # Filter runtime requirements
-          grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit" requirements.txt > installer/flatpak/requirements-runtime.txt
+          grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit\|^hypothesis" requirements.txt > installer/flatpak/requirements-runtime.txt
 
           # Download Python dependencies
           mkdir -p installer/flatpak/pypi-dependencies
@@ -3363,6 +3384,12 @@ jobs:
           # DEB packages
           cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent_*.deb "repo/agent/deb/pool/main/$VERSION-1/" 2>/dev/null || true
           cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent_*.deb.sha256 "repo/agent/deb/pool/main/$VERSION-1/" 2>/dev/null || true
+          # The pinned Python, for releases whose OpenSSL is older than 3.5.
+          # Not fail-open: without it the amd64 / arm64 agent cannot be
+          # installed on those releases (ROADMAP 28.35).
+          cp "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-python_*_amd64.deb \
+            "$GITHUB_WORKSPACE"/release-files/sysmanage-agent-python_*_arm64.deb \
+            "repo/agent/deb/pool/main/$VERSION-1/"
 
           # RPM packages - CentOS/RHEL (from build-centos matrix job).  Artifacts
           # are sysmanage-agent-rpm-<arch> (x86_64 / aarch64), each holding
@@ -4091,6 +4118,10 @@ jobs:
           # Download and install
           wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent_${VERSION}-1_amd64.deb
           sudo apt install ./sysmanage-agent_${VERSION}-1_amd64.deb
+          # Ubuntu 22.04 / 24.04 and Debian 12 (OpenSSL older than 3.5) also
+          # need sysmanage-agent-python_${VERSION}-1_amd64.deb: download it
+          # and name both files in the one apt install.  The APT repository
+          # at https://repo.sysmanage.org/agent/deb picks this for you.
 
           # Configure and start
           sudo vim /etc/sysmanage-agent.yaml
@@ -5833,7 +5864,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [deploy-launchpad, deploy-obs, deploy-copr]
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/') }}
+    # Only when a deploy job actually ran (succeeded or failed).  When all of
+    # them were skipped or canceled -- a superseded tag, a release whose deploy
+    # jobs did not apply -- there is nothing to compare, and failing here made
+    # the run red with no real problem (sysmanage v3.16.1.9, 2026-12-17).
+    if: >-
+      ${{ always() && startsWith(github.ref, 'refs/tags/') &&
+      (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
     steps:

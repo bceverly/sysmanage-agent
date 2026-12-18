@@ -658,7 +658,7 @@ def _arc_logical(item: Dict, ctrl: int) -> Dict:
     missing = [
         k
         for k, v in fields.items()
-        if re.match(r"(Group \d+, )?Segment \d+$", k) and "missing" in v.lower()
+        if re.match(r"(Group \d+, )?Segment \d+\Z", k) and "missing" in v.lower()
     ]
     if missing:
         reasons.append(reason("failed_members", members=missing))

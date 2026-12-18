@@ -161,7 +161,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -c constraints-test.txt -r requirements.txt
-        pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio
+        pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio hypothesis
 
     - name: MITRE "Lucky 13" unforgivable vulnerabilities (Christey 2007)
       run: |
@@ -306,6 +306,8 @@ jobs:
     - name: Run Pylint
       run: |
         python -m pylint src/ --rcfile=.pylintrc
+        # Cognitive complexity at 15, as SonarQube (ROADMAP 28.34).
+        python scripts/check_cognitive_complexity.py src scripts installer main.py
 
     - name: Run Bandit security scan
       run: |
@@ -477,7 +479,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -c constraints-test.txt -r requirements.txt
-        pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio pytest-xdist
+        pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio pytest-xdist hypothesis
 
     - name: Run backend tests
       # Mirrors the test invocation in ``ci.yml`` so the per-OS

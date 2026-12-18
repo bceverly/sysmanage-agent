@@ -136,7 +136,7 @@ COUNTS = {"keep_last", "keep_daily", "keep_weekly", "keep_monthly", "keep_yearly
 MAX_COUNT = 10000
 MAX_LIST = 64
 
-_NAME = re.compile(r"^[a-z0-9_-]{1,64}$")
+_NAME = re.compile(r"^[a-z0-9_-]{1,64}\Z")
 # The hook settings the server may give for one capture (``hook_option``,
 # HOOK.KEY=VALUE), each value held to what that setting takes.  The hooks
 # run as root, so nothing that names a file or a command is accepted: only
@@ -158,10 +158,10 @@ HOOK_OPTIONS = {
     },
 }
 _HOOK_OPTION = re.compile(r"^([a-z0-9_-]{1,64})\.([a-z0-9_]{1,64})=(.*)\Z")
-_ACCOUNT = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-_REPO_DIR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
-_SNAPSHOT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$")
-_DATASET = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_./-]{0,254}$")
+_ACCOUNT = re.compile(r"^[a-z_][a-z0-9_-]{0,31}\Z")
+_REPO_DIR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\Z")
+_SNAPSHOT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}\Z")
+_DATASET = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_./-]{0,254}\Z")
 _KEY_BEGIN = "-----BEGIN PGP PUBLIC KEY BLOCK-----"
 MAX_KEY_BYTES = 65536
 
@@ -368,7 +368,7 @@ _SEAL_KEYS = {
     "zfs_snapshot": {"dataset"},
     "btrfs_snapshot": {"subvolume", "snapshot_dir"},
 }
-_SEAL_PATH = re.compile(r"^/[A-Za-z0-9_./-]*$")
+_SEAL_PATH = re.compile(r"^/[A-Za-z0-9_./-]*\Z")
 
 
 def _seal_path(value: Any, what: str) -> str:
@@ -428,12 +428,21 @@ _PQ_PUBLIC = re.compile(
 )
 
 
+def _utf8(text: str) -> bytes:
+    """``text`` as UTF-8, or too long to pass when it cannot be: JSON carries
+    lone surrogates, which raised UnicodeEncodeError here (28.2 fuzz)."""
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        return b"\0" * (MAX_KEY_BYTES + 1)
+
+
 def check_key(text: Any, what: str = "encrypt_key") -> Optional[str]:
     """An armored OpenPGP public key -- or, as ``encrypt_key``, a restate
     post-quantum public key -- or None when none was sent."""
     if text is None:
         return None
-    if not isinstance(text, str) or len(text.encode("utf-8")) > MAX_KEY_BYTES:
+    if not isinstance(text, str) or len(_utf8(text)) > MAX_KEY_BYTES:
         raise PolicyError(f"{what} must be an armored public key")
     stripped = text.strip()
     if what == "encrypt_key" and stripped.startswith("restate-"):
@@ -579,7 +588,9 @@ def check_policy(params: Any, **fs) -> Dict[str, Any]:
         raise PolicyError("parameters must be an object")
     policy_id = check_uuid(params.get("policy_id"), "policy_id")
     role = params.get("role")
-    if role not in ROLES:
+    # A list or object here raised TypeError (unhashable) out of the
+    # validator instead of a refusal (28.2 fuzz).
+    if not isinstance(role, str) or role not in ROLES:
         raise PolicyError("role must be host, storage or self")
     jobs = params.get("jobs")
     if not isinstance(jobs, dict) or not jobs:

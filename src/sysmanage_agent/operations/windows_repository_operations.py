@@ -15,7 +15,17 @@ from typing import Any, Dict, Optional
 from src.i18n import _
 
 # A source name as choco / winget list it; nothing a shell would act on.
-_SOURCE_NAME = re.compile(r"^[A-Za-z0-9._-][A-Za-z0-9._ -]{0,127}$")
+# \A ... \Z: ``$`` let a trailing newline into the command line (28.2).
+_SOURCE_NAME = re.compile(r"\A[A-Za-z0-9._][A-Za-z0-9._ -]{0,127}\Z")
+# A source location, by allow-list (28.2; it was a deny-list of cmd.exe
+# characters): an http(s) URL, a local folder (C:\packages) or a UNC share
+# (\\server\share).  Never a quote, ``%`` or ``!`` -- the only characters
+# cmd.exe still acts on inside double quotes -- nor a control character.
+_SOURCE_URL = re.compile(
+    r"\A(?:https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/:@+,;=?&-]*)?"
+    r"|[A-Za-z]:\\[A-Za-z0-9 ._\\-]*"
+    r"|\\\\[A-Za-z0-9._-]+\\[A-Za-z0-9 ._$\\-]*)\Z"
+)
 
 
 class WindowsRepositoryOperations:
@@ -152,9 +162,8 @@ class WindowsRepositoryOperations:
                 }
 
             # Both go inside double quotes in a shell command line.
-            if not _SOURCE_NAME.match(repo_name or "") or any(
-                c in url for c in '"%^&|<>\r\n'
-            ):
+            if not _SOURCE_NAME.match(repo_name or "") or not _SOURCE_URL.match(url):
+                self.logger.warning("Refused a Windows source name or URL")
                 return {
                     "success": False,
                     "error": _("Invalid source name or URL"),

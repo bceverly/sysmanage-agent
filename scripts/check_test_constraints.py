@@ -92,10 +92,8 @@ def sibling_drift(root):
     return drift
 
 
-def main(argv):
-    workflows = [Path(a) for a in argv] or sorted(
-        (ROOT / ".github" / "workflows").glob("*.yml")
-    )
+def _gather(argv, workflows):
+    """(problems, unconstrained installs, sibling drift) for these workflows."""
     problems = []
     if not argv:
         problems += constraints_problems(ROOT)
@@ -107,11 +105,11 @@ def main(argv):
             continue
         bad += [(path, n, cmd) for n, cmd in unconstrained_installs(path)]
     drift = sibling_drift(ROOT) if not argv else []
+    return problems, bad, drift
 
-    if not (problems or bad or drift):
-        print("[OK] Test toolchain is pinned (constraints-test.txt)")
-        return 0
-    print("[FAIL] The test toolchain must be pinned (constraints-test.txt).")
+
+def _print_findings(problems, bad, drift):
+    """List every problem, unconstrained install and drifted sibling."""
     for problem in problems:
         print(f"  - {problem}")
     for path, number, cmd in bad:
@@ -122,6 +120,10 @@ def main(argv):
         print(f"  - {shown}:{number}: pip install without -c: {cmd[:120]}")
     for name in drift:
         print(f"  - ../{name}/{CONSTRAINTS} differs from this repo's copy")
+
+
+def _print_fix_steps(problems, bad, drift):
+    """The numbered steps that apply to what was found."""
     print("How to fix:")
     step = 0
     if bad:
@@ -149,6 +151,20 @@ def main(argv):
             "     commit it in each repo.  To move to a newer pytest or plugin, change"
         )
         print("     the pin there, once the latest-deps canary is green.")
+
+
+def main(argv):
+    workflows = [Path(a) for a in argv] or sorted(
+        (ROOT / ".github" / "workflows").glob("*.yml")
+    )
+    problems, bad, drift = _gather(argv, workflows)
+
+    if not (problems or bad or drift):
+        print("[OK] Test toolchain is pinned (constraints-test.txt)")
+        return 0
+    print("[FAIL] The test toolchain must be pinned (constraints-test.txt).")
+    _print_findings(problems, bad, drift)
+    _print_fix_steps(problems, bad, drift)
     return 1
 
 

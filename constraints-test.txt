@@ -28,3 +28,7 @@ pytest-timeout==2.4.0
 coverage==7.17.0; python_version >= "3.11"
 coverage==7.16.2; python_version == "3.10"
 coverage==7.10.7; python_version < "3.10"
+# Property-based fuzzing (ROADMAP 28.2, tests/fuzz in sysmanage-agent).
+# hypothesis 6.177 needs Python 3.10+; sortedcontainers is its one dependency.
+hypothesis==6.177.1; python_version >= "3.10"
+sortedcontainers==2.4.0

@@ -227,6 +227,19 @@ def _cell_reasons(cell: Any) -> List[Tuple[str, Optional[str], Optional[str]]]:
     return found
 
 
+def _cell_problems(where: str, cell: Any, reasons: Dict[str, str]) -> List[str]:
+    """Problems with one cell; ``where`` is "<row id> on <platform>"."""
+    problems = []
+    for state, reason, audit in _cell_reasons(cell):
+        if state != "note" and state not in STATES:
+            problems.append(f"{where}: unknown state {state!r}")
+        if state != WORKS and not (reason and reasons.get(reason, "").strip()):
+            problems.append(f"{where}: {state} without a reason text")
+        if state == GAP and not audit:
+            problems.append(f"{where}: gap without an audit entry")
+    return problems
+
+
 def _row_problems(row: Dict[str, Any], reasons: Dict[str, str]) -> List[str]:
     problems = []
     missing = [p for p in probe.PLATFORM_KEYS if p not in row["cells"]]
@@ -235,13 +248,7 @@ def _row_problems(row: Dict[str, Any], reasons: Dict[str, str]) -> List[str]:
     if not row.get("group"):
         problems.append(f"{row['id']}: no feature group")
     for plat, cell in row["cells"].items():
-        for state, reason, audit in _cell_reasons(cell):
-            if state != "note" and state not in STATES:
-                problems.append(f"{row['id']} on {plat}: unknown state {state!r}")
-            if state != WORKS and not (reason and reasons.get(reason, "").strip()):
-                problems.append(f"{row['id']} on {plat}: {state} without a reason text")
-            if state == GAP and not audit:
-                problems.append(f"{row['id']} on {plat}: gap without an audit entry")
+        problems += _cell_problems(f"{row['id']} on {plat}", cell, reasons)
     return problems
 
 

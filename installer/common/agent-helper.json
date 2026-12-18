@@ -21,15 +21,11 @@
     "max_key_bytes": 262144
   },
   "quarantine": {
-    "comment": "Copies kept in a root-only store under the helper's state directory, restored with the original owner, mode and time.",
+    "comment": "Copies kept in a root-only store under the helper's state directory, restored with the original owner, mode and time. Only a file whose SHA-256 the scan recorded. Never /proc, /sys, /dev, /run, the agent's own files (install, state, logs, configuration, sudoers and doas rules, this helper, these rules, its store and state) or a path under deny_prefixes (more paths to protect). allow_system_paths: true lets an operator, after confirming, quarantine a file under a system location (/etc, /usr except /usr/home, /bin, /sbin, /lib*, /boot, /System, the kernel); set it together with quarantine.allow_system_paths: true in the agent's sysmanage-agent.yaml. The agent's account cannot change this file, so the agent's own setting alone is not enough.",
     "enabled": true,
     "max_bytes": 4294967296,
-    "deny_prefixes": [
-      "/proc",
-      "/sys",
-      "/dev",
-      "/run"
-    ]
+    "allow_system_paths": false,
+    "deny_prefixes": []
   },
   "repositories": {
     "comment": "Whole restate repositories on a storage host (backups of hosts that are gone). A removal always needs the server's signed command, and --even-protected only when that command says so; a listing needs the signed command naming its path, or a path under one of roots. roots: when not empty, every storage path must resolve inside one of these. grants_dir: restate-proxy's grants. max_timeout: seconds one restate repos or destroy may run.",
@@ -53,7 +49,7 @@
     ]
   },
   "plan_removals": {
-    "comment": "An rm the server's signed deployment plan runs as root, exactly as signed (-f, -r, -R; absolute paths), once per plan; never /, a top-level directory, /proc, /sys, /dev, /boot, sudoers or the helper's own rules and state, nor a path under deny_prefixes (more paths to protect).",
+    "comment": "An rm the server's signed deployment plan runs as root, exactly as signed (-f, -r, -R; absolute paths), once per plan; never /, a top-level directory, /proc, /sys, /dev, /boot, sudoers, the helper's own rules and state, or the agent's own settings, certificate store, sudo or doas rules and state (nor a directory holding them), nor a path under deny_prefixes (more paths to protect).",
     "enabled": true,
     "deny_prefixes": []
   },
@@ -69,13 +65,13 @@
     "max_timeout": 14400
   },
   "plan_steps": {
-    "comment": "A root step or file of the server's signed deployment plan (or deploy_files / command sequence), exactly as signed and once per occurrence: steps running systemd-run, find, sed, rsync, curl, chmod, chown, install, mv, useradd, snap or skopeo, which sudoers no longer grants; files written from the signed content with its mode and owner. Never a path under deny_prefixes or the helper's built-in deny list (/proc, /sys, /dev, /boot, sudoers, doas.conf, the helper's own rules and state). max_timeout: seconds one step may run.",
+    "comment": "A root step or file of the server's signed deployment plan (or deploy_files / command sequence), exactly as signed and once per occurrence: steps running systemd-run, find, sed, rsync, curl, chmod, chown, install, mv, useradd, snap or skopeo, which sudoers no longer grants; files written from the signed content with its mode and owner. Never a path under deny_prefixes or the helper's built-in deny list (/proc, /sys, /dev, /boot, sudoers, doas.conf, the helper's own rules and state, the agent's own settings, certificate store, sudo or doas rules and state); a step never names one of those either. max_timeout: seconds one step may run.",
     "enabled": true,
     "deny_prefixes": [],
     "max_timeout": 14400
   },
   "host_changes": {
-    "comment": "Narrow host changes the agent makes as root, each built by the helper from checked fields: snap install (store name or .snap file, never --dangerous/--devmode); useradd only from the server's signed create_host_user, never uid 0 or a gid-0 primary group, a shell from /etc/shells, a home under home_roots; the APT sources' release codename (only the running one); NetBSD rc.d script copied from pkgsrc's examples and <svc>=YES|NO in rc.conf; fips=1 in /etc/default/grub; ufw's forward policy, LXD's NAT block and ip_forward drop-in; a repository file the server's signed repository command names, with only lines it accounts for; SysManage's own swap line in /etc/fstab and its swap file's mode. Files are edited without following symlinks and keep their mode and owner.",
+    "comment": "Narrow host changes the agent makes as root, each built by the helper from checked fields: snap install (store name or .snap file, never --dangerous/--devmode); add-apt-repository of a PPA or a deb line with an http(s) URL and no option that turns off signature checks (remove: a PPA); useradd only from the server's signed create_host_user, never uid 0 or a gid-0 primary group, a shell from /etc/shells, a home under home_roots; the APT sources' release codename (only the running one); NetBSD rc.d script copied from pkgsrc's examples and <svc>=YES|NO in rc.conf; fips=1 in /etc/default/grub; ufw's forward policy, LXD's NAT block and ip_forward drop-in; a repository file the server's signed repository command names, with only lines it accounts for; SysManage's own swap line in /etc/fstab and its swap file's mode. Files are edited without following symlinks and keep their mode and owner.",
     "enabled": true,
     "home_roots": [
       "/home",

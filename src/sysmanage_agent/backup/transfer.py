@@ -14,7 +14,8 @@ Two halves, each checked here before anything is written:
   snapshot into place, read through that proxy client, ``as`` this host's
   own name -- so the snapshot's identity (machine-id, SSH host keys, the
   SysManage agent's database and settings) is left out and this host stays
-  itself.  The agent's own state directory is always left out too.
+  itself.  The agent's own state directory and its trust configuration
+  (settings, pins, sudo and helper rules: agent_trust) are always left out.
 
 Nothing is written to the source host; the snapshot comes back through the
 storage host's proxy only.
@@ -25,6 +26,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.backup import agent_trust
 from src.sysmanage_agent.backup import clone
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_validation as v
@@ -60,9 +62,9 @@ NETWORK_CONFIG = (
 # write a network configuration of their own at boot.
 BEYOND_KEEP_NETWORK = ("/etc/cloud/cloud.cfg.d",)
 GRANT_KEYS = frozenset({"snapshot", "once", "expires"})
-_SHA256 = re.compile(r"^[0-9a-f]{64}$")
-_TOKEN = re.compile(r"^rsp_[A-Za-z0-9_-]{20,200}$")
-_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
+_TOKEN = re.compile(r"^rsp_[A-Za-z0-9_-]{20,200}\Z")
+_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
 
 
 def client_for(run_id: str) -> str:
@@ -147,7 +149,7 @@ def render_grant(repository: str, request: Dict[str, Any], run_id: str,
         f"expires = {clone.expires_at(request['hours'])}",
         f"label = {label(run_id)}",
     ]
-    return "\n".join(lines) + "\n"
+    return proxy_access.grant_text(lines)
 
 
 # --- the restoring host's half ----------------------------------------------
@@ -214,7 +216,8 @@ def job(request: Dict[str, Any], *, policy_id: str, state_dir: str, group: str,
         keys: List[str], features: Optional[Dict[str, Any]] = None,
         system: Optional[str] = None) -> Dict[str, Any]:  # fmt: skip
     """The whole snapshot restored into place, as a copy with this host's
-    identity; the agent's own state left out, as for any restore in place,
+    identity; the agent's own state and trust configuration left out, as
+    for any restore in place,
     and this host's network settings unless the operator chose otherwise."""
     files = paths(request["run_id"])
     network = network_keys(request.get("keep_network", True), features, system)
@@ -226,7 +229,11 @@ def job(request: Dict[str, Any], *, policy_id: str, state_dir: str, group: str,
         "restore_root": "/",
         "check_first": True,
         "as": request["as"],
-        "exclude": [state_dir.rstrip("/") or "/", *network.pop("exclude")],
+        "exclude": [
+            state_dir.rstrip("/") or "/",
+            *agent_trust.restore_excludes(system),
+            *network.pop("exclude"),
+        ],
         **network,
     }
     if request["proxy"].get("ca"):

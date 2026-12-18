@@ -62,6 +62,31 @@ def _family(distro_info: Dict[str, str]) -> Optional[str]:
 # not applicable in the capability report (repository_applicability).
 _CHANGEABLE_SYSTEMS = ("Linux", "FreeBSD", "NetBSD", "Darwin", "Windows")
 
+_BATCH_REFUSED = N_(
+    "Refused: a repository in the request is not valid, so none was changed"
+)
+
+# Each entry runs one or more root commands: a request may name this many.
+MAX_REPOSITORIES = 100
+
+
+def repository_entries(parameters: Dict[str, Any]) -> list:
+    """The ``repositories`` of a delete / enable / disable request, or []
+    when it is not a list of objects of a sane length -- a non-object entry
+    raised part-way and left the rest undone (28.2)."""
+    repositories = parameters.get("repositories")
+    if not isinstance(repositories, list) or not repositories:
+        return []
+    if len(repositories) > MAX_REPOSITORIES or not all(
+        isinstance(repo, dict) for repo in repositories
+    ):
+        logging.getLogger(__name__).warning(
+            "Refused a repository request: not a list of up to %d objects",
+            MAX_REPOSITORIES,
+        )
+        return []
+    return repositories
+
 
 # pylint: disable=wrong-import-position
 # These imports are placed after constants to avoid circular imports
@@ -70,6 +95,7 @@ from .bsd_macos_repository_operations import BSDMacOSRepositoryOperations
 from .windows_repository_operations import WindowsRepositoryOperations
 from .apk_pacman_repository_operations import ApkPacmanRepositoryOperations
 from . import bsd_repository_changes
+from . import repository_batch
 
 # pylint: enable=wrong-import-position
 
@@ -281,7 +307,7 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
     ) -> Dict[str, Any]:
         """Delete third-party repositories from the system."""
         try:
-            repositories = parameters.get("repositories", [])
+            repositories = repository_entries(parameters)
 
             if not repositories:
                 return {
@@ -294,6 +320,9 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             system = platform.system()
             if system not in _CHANGEABLE_SYSTEMS:
                 return {"success": False, "error": _(_UNSUPPORTED_OS) % system}
+            refused = await self._refused_batch(system, repositories, "delete")
+            if refused:
+                return refused
 
             results = []
             for repo in repositories:
@@ -343,7 +372,7 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
     ) -> Dict[str, Any]:
         """Enable third-party repositories on the system."""
         try:
-            repositories = parameters.get("repositories", [])
+            repositories = repository_entries(parameters)
 
             if not repositories:
                 return {
@@ -356,6 +385,9 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             system = platform.system()
             if system not in _CHANGEABLE_SYSTEMS:
                 return {"success": False, "error": _(_UNSUPPORTED_OS) % system}
+            refused = await self._refused_batch(system, repositories, "enable")
+            if refused:
+                return refused
 
             results = []
             for repo in repositories:
@@ -405,7 +437,7 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
     ) -> Dict[str, Any]:
         """Disable third-party repositories on the system."""
         try:
-            repositories = parameters.get("repositories", [])
+            repositories = repository_entries(parameters)
 
             if not repositories:
                 return {
@@ -418,6 +450,9 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             system = platform.system()
             if system not in _CHANGEABLE_SYSTEMS:
                 return {"success": False, "error": _(_UNSUPPORTED_OS) % system}
+            refused = await self._refused_batch(system, repositories, "disable")
+            if refused:
+                return refused
 
             results = []
             for repo in repositories:
@@ -457,6 +492,22 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
             return await self.apk_pacman_ops.change(kind, repo_name or "", action)
         distro = distro_info.get("distro", "").lower()
         return {"success": False, "error": _(_UNSUPPORTED_DISTRO) % distro}
+
+    async def _refused_batch(
+        self, system: str, repositories: list, action: str
+    ) -> Optional[Dict[str, Any]]:
+        """The answer refusing the whole request when any entry is invalid
+        (checked before the first change, 28.2), else None."""
+        family = (
+            _family(await self._detect_linux_distro()) if system == "Linux" else None
+        )
+        problem = repository_batch.batch_problem(system, family, repositories, action)
+        if not problem:
+            return None
+        self.logger.warning(
+            "Refused a repository %s request before any change: %s", action, problem
+        )
+        return {"success": False, "error": _(_BATCH_REFUSED)}
 
     async def _change_repository(
         self, system: str, repo: Dict[str, Any], action: str

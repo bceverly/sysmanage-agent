@@ -565,6 +565,7 @@ class AntivirusCollector:
 
             # Run brew services list and check if service is started
             result = subprocess.run(
+                # nosemgrep: sysmanage-direct-sudo -- read-only, constant argv, nothing from input
                 ["sudo", brew_cmd, "services", "list"],
                 capture_output=True,
                 text=True,

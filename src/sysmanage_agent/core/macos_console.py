@@ -26,7 +26,7 @@ from typing import Callable, List, Optional, Tuple
 # macOS gives people uids from 501; below that are root and system accounts
 # (_mbsetupuser at the setup assistant, loginwindow's own).
 FIRST_PERSON_UID = 501
-_SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 
 
 def console_user(

@@ -48,7 +48,7 @@ RENEW_BEFORE = timedelta(days=30)
 # enough to ride out a certificate change in either direction.
 MAX_PINS = 3
 PINS_VERSION = 1
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 
 KEY_MODE = stat.S_IRUSR | stat.S_IWUSR  # 0600
 PUBLIC_MODE = (

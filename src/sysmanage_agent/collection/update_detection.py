@@ -38,6 +38,7 @@ from src.sysmanage_agent.collection import (
     restate_release_updates,
 )
 from src.sysmanage_agent.collection.update_detection_bsd import BSDUpdateDetector
+from src.sysmanage_agent.operations.package_name_guard import package_name_problem
 from src.sysmanage_agent.collection.update_detection_linux import LinuxUpdateDetector
 from src.sysmanage_agent.collection.update_detection_macos import MacOSUpdateDetector
 from src.sysmanage_agent.collection.update_detection_windows import (
@@ -48,6 +49,22 @@ logger = logging.getLogger(__name__)
 
 
 _MANAGER_ALIASES = {"chocolatey": "choco", "homebrew": "brew"}
+# The managers an install may name: each has an ``_install_with_<name>``.
+# The name picks a method by getattr, so it is checked against this list
+# first -- any other ``_install_with_*`` attribute is not a manager (28.2).
+INSTALL_MANAGERS = frozenset(
+    {"apk", "apt", "brew", "choco", "dnf", "pacman", "pkg", "pkg_add", "pkgin",
+     "snap", "winget", "yum", "zypper"}
+)  # fmt: skip
+
+
+def _guard_manager(package_manager: str) -> str:
+    """The manager whose name rules apply: "pkg" is FreeBSD pkg (origins
+    ``category/port`` are names) only on FreeBSD; OpenBSD runs pkg_add for
+    it, which reads a ``/`` as a path."""
+    if package_manager == "pkg" and platform.system() != "FreeBSD":
+        return "pkg_add"
+    return package_manager
 
 
 def _package_manager_health():
@@ -200,11 +217,21 @@ class UpdateDetector:
             # ("chocolatey", "pkg_add"); without this they failed instantly
             # with "Unsupported package manager".
             package_manager = _MANAGER_ALIASES.get(package_manager, package_manager)
+            # Every install path ends here: check the name against the manager
+            # that will actually run (``/`` is a path to most of them).
+            problem = package_name_problem(
+                package_name, _guard_manager(package_manager)
+            )
+            if problem:
+                logger.warning("Refusing package %r: %s", package_name, problem)
+                return {"success": False, "error": problem}
 
             # Delegate to platform-specific detector's installation methods
             # These methods should exist in the platform-specific detectors
             install_method_name = f"_install_with_{package_manager}"
-            if hasattr(self.detector, install_method_name):
+            if package_manager in INSTALL_MANAGERS and hasattr(
+                self.detector, install_method_name
+            ):
                 install_method = getattr(self.detector, install_method_name)
                 return install_method(package_name)
 

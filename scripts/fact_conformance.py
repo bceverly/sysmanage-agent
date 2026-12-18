@@ -196,6 +196,28 @@ def compare(tables):
     return results
 
 
+def _report_differ(table, row, limit):
+    """Print one disagreeing table: its counts, note and sample rows."""
+    known = KNOWN_PLATFORM_DIFFERENCES.get((fact_native.platform_name(), table))
+    if known:
+        note = " (known platform difference)"
+    elif row["privilege_sensitive"]:
+        note = " (privilege-sensitive: run both as root)"
+    else:
+        note = ""
+    print(
+        f"  DIFFER   {table}: {len(row['native_only'])} native-only, "
+        f"{len(row['osquery_only'])} osquery-only{note}"
+    )
+    if known:
+        print(f"             note: {known}")
+    for label in ("native_only", "osquery_only"):
+        for value in row[label][:limit]:
+            print(f"             {label[:-5]:8} {value}")
+        if len(row[label]) > limit:
+            print(f"             ... {len(row[label]) - limit} more")
+
+
 def report(results, skipped, limit):
     """Human-readable summary. Returns the process exit code."""
     disagreed = 0
@@ -211,24 +233,7 @@ def report(results, skipped, limit):
             )
             continue
         disagreed += 1
-        known = KNOWN_PLATFORM_DIFFERENCES.get((fact_native.platform_name(), table))
-        if known:
-            note = " (known platform difference)"
-        elif row["privilege_sensitive"]:
-            note = " (privilege-sensitive: run both as root)"
-        else:
-            note = ""
-        print(
-            f"  DIFFER   {table}: {len(row['native_only'])} native-only, "
-            f"{len(row['osquery_only'])} osquery-only{note}"
-        )
-        if known:
-            print(f"             note: {known}")
-        for label in ("native_only", "osquery_only"):
-            for value in row[label][:limit]:
-                print(f"             {label[:-5]:8} {value}")
-            if len(row[label]) > limit:
-                print(f"             ... {len(row[label]) - limit} more")
+        _report_differ(table, row, limit)
 
     for table, why in sorted(skipped.items()):
         print(f"  skipped  {table}: {why}")

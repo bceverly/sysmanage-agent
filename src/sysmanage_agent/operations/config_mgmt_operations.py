@@ -62,8 +62,13 @@ REASON_NO_EXECUTOR = "executor_missing"
 REASON_BAD_SPEC = "spec_invalid"
 REASON_EMPTY_PROFILE = "profile_empty"
 REASON_TIMEOUT = "timeout"
+REASON_BAD_TIMEOUT = "timeout_invalid"
+REASON_TOO_LARGE = "profile_too_large"
 # The root helper refused the profile (its code is in ``helper_code``).
 REASON_HELPER_REFUSED = "helper_refused"
+# This host's own configuration turned configuration management off
+# (``config_management.enabled: false``): nothing ran.
+REASON_TURNED_OFF = "config_management_off"
 
 
 def _callback_plugin_dir() -> str:
@@ -95,6 +100,40 @@ def _ansible_env() -> Dict[str, str]:
         }
     )
     return env
+
+
+def _parameter_problem(parameters: Dict[str, Any], profile: Any) -> Optional[str]:
+    """The reason code for a timeout or profile out of bounds, or None
+    (ROADMAP 28.2): ``int()`` of a non-number used to raise out of the
+    handler, and the direct paths took a profile of any size."""
+    if not spec_mod.timeout_ok(parameters.get("timeout")):
+        return REASON_BAD_TIMEOUT
+    # The playbook (ansible) or resources (DSC) as they will be written.
+    if not spec_mod.content_ok(json.dumps(profile, default=str)):
+        return REASON_TOO_LARGE
+    return None
+
+
+def config_management_enabled(agent) -> bool:
+    """Whether this host's agent configuration allows configuration profiles
+    (``config_management.enabled``, on when absent; ROADMAP 28.2).  A profile
+    is code (shell modules, RunCommandOnSet, a spec's engine argv), so the
+    host owner can switch it off; only the host's own file can, the server
+    never can.  An agent without a configuration (a test double) keeps the
+    default."""
+    try:
+        value = agent.config.is_config_management_enabled()
+    except AttributeError:
+        return True
+    return value is not False
+
+
+def turned_off_message() -> str:
+    """The error text the server sees for a refused profile."""
+    return _(
+        "Configuration management is turned off in this host's agent "
+        "configuration (config_management.enabled)."
+    )
 
 
 def _safe_cwd_and_env(env: Dict[str, str]) -> Tuple[str, Dict[str, str]]:
@@ -131,7 +170,11 @@ class ConfigMgmtOperations:
         """
         profile = parameters.get("profile") or {}
         check_mode = bool(parameters.get("check_mode"))
-        timeout = int(parameters.get("timeout") or DEFAULT_TIMEOUT_SECONDS)
+        refused = _parameter_problem(parameters, profile)
+        if refused:
+            self.logger.warning(_("Refusing an unusable config spec: %s"), refused)
+            return self._failure(refused)
+        timeout = int(float(parameters.get("timeout") or DEFAULT_TIMEOUT_SECONDS))
 
         # Echoed onto every outcome below. The server records the run from the
         # RESULT message, and nothing in that message carries the command's
@@ -155,6 +198,18 @@ class ConfigMgmtOperations:
         # encoded into the spec's argv by the server, so an engine that ran
         # from a check-mode spec did not change anything.
         echo["check_mode"] = check_mode
+
+        if not config_management_enabled(getattr(self, "agent", None)):
+            self.logger.warning(
+                _(
+                    "Refused a configuration profile: configuration management "
+                    "is turned off in this host's agent configuration"
+                )
+            )
+            return {
+                **self._failure(REASON_TURNED_OFF, error=turned_off_message()),
+                **echo,
+            }
 
         # A server-supplied SPEC takes precedence. It is how any engine beyond
         # the two the agent knows natively gets driven -- see config_mgmt_spec
@@ -311,7 +366,7 @@ class ConfigMgmtOperations:
             spawned = await self._spawn(
                 argv,
                 stdin_bytes=stdin_bytes,
-                timeout=int(spec.get("timeout") or timeout),
+                timeout=int(float(spec.get("timeout") or timeout)),
                 env=env,
                 cwd=cwd,
             )

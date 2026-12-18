@@ -365,7 +365,7 @@ def test_an_oversized_key_is_refused(helper, gpg_tool):
     assert caught.value.code == "not_public_key"
 
 
-@pytest.mark.parametrize("fpr", [None, "abc", "Z" * 40, "A" * 41])
+@pytest.mark.parametrize("fpr", [None, "abc", "Z" * 40, "A" * 41, "A" * 40 + "\n"])
 def test_a_full_fingerprint_is_required(helper, gpg_tool, fpr):
     with pytest.raises(helper.Refused) as caught:
         helper.op_gpg_remove(

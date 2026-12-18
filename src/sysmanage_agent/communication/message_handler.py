@@ -41,6 +41,7 @@ from src.sysmanage_agent.core.agent_utils import is_running_privileged
 from src.sysmanage_agent.core.logging_digest import config_digest
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
 from src.sysmanage_agent.core.version import get_agent_version
+from src.sysmanage_agent.utils import log_redaction
 
 # How many consecutive host_not_registered errors the agent tolerates (reconnecting
 # with its identity intact so the server can re-resolve it) before concluding the
@@ -66,6 +67,11 @@ def _boot_time():
         return datetime.fromtimestamp(psutil.boot_time(), tz=timezone.utc).isoformat()
     except Exception:  # pylint: disable=broad-exception-caught
         return None
+
+
+def _mapping(value: Any) -> Dict[str, Any]:
+    """``value`` when it is a mapping, else {} (a server field of the wrong type)."""
+    return value if isinstance(value, dict) else {}
 
 
 class MessageHandler(MessageHandlerQueueMixin):
@@ -170,10 +176,10 @@ class MessageHandler(MessageHandlerQueueMixin):
             )
         else:
             self.logger.debug(
-                "AGENT_DEBUG: Created message %s of type %s with data: %s",
+                "AGENT_DEBUG: Created message %s of type %s with data keys: %s",
                 message_id,
                 message_type,
-                message_data,
+                sorted(message_data, key=str),  # never values: host_token
             )
 
         return message
@@ -515,20 +521,19 @@ class MessageHandler(MessageHandlerQueueMixin):
 
         self.logger.warning(
             _(
-                "host_not_registered persisted (%(n)d strikes) -- treating this host "
-                "as genuinely gone; clearing stored host_id and re-registering."
+                "host_not_registered persisted (%(n)d strikes) -- registering this "
+                "host again; its stored identity is kept until the server's "
+                "registration reply replaces it."
             ),
             {"n": strikes},
         )
 
-        # Clear stored host_id from database
-        try:
-            await self.agent.clear_stored_host_id()
-            self.logger.info("Stored host_id cleared from database")
-        except Exception as error:
-            self.logger.error(_("Error clearing stored host_id: %s"), error)
-
-        # Clear any existing registration state and force re-registration
+        # The stored host_id and token are NOT cleared (28.2, Bryan
+        # 2026-12-17): this error arrives unsigned, so a forged one must not
+        # be able to wipe the identity.  Registration matches the host by
+        # name, and its sealed reply replaces the stored identity in one
+        # step (_store_auth_data); a host really deleted on the server gets
+        # its new identity there.
         self.agent.reset_host_not_registered_strikes()
         self.agent.registration_status = None
         self.agent.registration_confirmed = False
@@ -610,10 +615,11 @@ class MessageHandler(MessageHandlerQueueMixin):
         # Get the queue_message_id for acknowledgment (this is what the server tracks)
         queue_message_id = data.get("queue_message_id") or data.get("message_id")
 
-        # Extract command details for logging
-        command_data = data.get("data", {})
+        # Extract command details for logging (not a mapping: the processor
+        # answers it as malformed; 28.2 fuzz)
+        command_data = _mapping(data.get("data"))
         command_type = command_data.get("command_type")
-        params = command_data.get("parameters", {})
+        params = _mapping(command_data.get("parameters"))
 
         # Detailed logging for create_child_host commands
         if command_type == "create_child_host":
@@ -685,7 +691,8 @@ class MessageHandler(MessageHandlerQueueMixin):
                 if frame is None:
                     return
                 message, received_wall, received_mono = frame
-                self.logger.debug("Received: %s", message)
+                # Never the frame itself: commands carry secrets (28.2).
+                self.logger.debug("Received a frame of %d bytes", len(message))
 
                 try:
                     data = json.loads(message)
@@ -695,7 +702,10 @@ class MessageHandler(MessageHandlerQueueMixin):
                         return
 
                 except json.JSONDecodeError:
-                    self.logger.error(_("Invalid JSON received: %s"), message)
+                    self.logger.error(
+                        _("Invalid JSON received: %s"),
+                        log_redaction.one_line(log_redaction.redact_text(message), 200),
+                    )
                 except Exception as error:  # pylint: disable=broad-exception-caught
                     self.logger.error(_("Error processing message: %s"), error)
 
@@ -739,7 +749,11 @@ class MessageHandler(MessageHandlerQueueMixin):
         Returns:
             True if the message receiver loop should exit, False otherwise.
         """
-        message_type = data.get("message_type")
+        message_type = data.get("message_type") if isinstance(data, dict) else None
+        if not isinstance(message_type, str):
+            # Refused and logged, never routed (28.2 fuzz: a list here raised).
+            self.logger.warning(_("Refused a malformed message from the server"))
+            return False
 
         # Proof-of-life: any message the server only sends to a REGISTERED,
         # recognized host clears accumulated host_not_registered strikes, so a
@@ -854,7 +868,8 @@ class MessageHandler(MessageHandlerQueueMixin):
     def _on_logging_config_update(self, data: Dict[str, Any]) -> None:
         # The payload is nested under the envelope's "data" key (same as
         # command/ack messages), not at the top level.
-        self.agent.apply_logging_config(data.get("data", {}).get("logging") or {})
+        logging_config = _mapping(_mapping(data.get("data")).get("logging"))
+        self.agent.apply_logging_config(logging_config)
 
     def _host_recognized_message_types(self) -> set:
         """Message types the server only sends to a registered, recognized host.
@@ -888,7 +903,7 @@ class MessageHandler(MessageHandlerQueueMixin):
 
     def _handle_ack_message(self, data: Dict[str, Any]) -> None:
         """Handle an acknowledgment message from the server."""
-        ack_data = data.get("data", {})
+        ack_data = _mapping(data.get("data"))
         queue_id = data.get("queue_id")
         acked_msg_id = (
             ack_data.get("acked_message_id")

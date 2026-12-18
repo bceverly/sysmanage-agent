@@ -656,24 +656,6 @@ class TestConfigManager:  # pylint: disable=too-many-public-methods
         assert timeout == 300
 
     @patch("os.path.exists", return_value=True)
-    def test_get_max_concurrent_scripts(self, mock_exists):
-        """Test getting max concurrent scripts."""
-        yaml_content = yaml.dump(self.test_config_data)
-
-        with patch("builtins.open", mock_open(read_data=yaml_content)):
-            config = ConfigManager("test-config.yaml")
-            max_concurrent = config.get_max_concurrent_scripts()
-            assert max_concurrent == 5
-
-    def test_get_max_concurrent_scripts_default(self):
-        """Test getting max concurrent scripts default."""
-        config = ConfigManager.__new__(ConfigManager)
-        config.config_data = {}
-
-        max_concurrent = config.get_max_concurrent_scripts()
-        assert max_concurrent == 3
-
-    @patch("os.path.exists", return_value=True)
     def test_get_allowed_shells(self, mock_exists):
         """Test getting allowed shells."""
         yaml_content = yaml.dump(self.test_config_data)
@@ -710,78 +692,6 @@ class TestConfigManager:  # pylint: disable=too-many-public-methods
         assert max_timeout == 3600
 
     @patch("os.path.exists", return_value=True)
-    def test_is_user_switching_allowed(self, mock_exists):
-        """Test checking if user switching is allowed."""
-        yaml_content = yaml.dump(self.test_config_data)
-
-        with patch("builtins.open", mock_open(read_data=yaml_content)):
-            config = ConfigManager("test-config.yaml")
-            allowed = config.is_user_switching_allowed()
-            assert allowed is True
-
-    def test_is_user_switching_allowed_default(self):
-        """Test checking if user switching is allowed default."""
-        config = ConfigManager.__new__(ConfigManager)
-        config.config_data = {}
-
-        allowed = config.is_user_switching_allowed()
-        assert allowed is False
-
-    @patch("os.path.exists", return_value=True)
-    def test_get_allowed_users(self, mock_exists):
-        """Test getting allowed users."""
-        yaml_content = yaml.dump(self.test_config_data)
-
-        with patch("builtins.open", mock_open(read_data=yaml_content)):
-            config = ConfigManager("test-config.yaml")
-            users = config.get_allowed_users()
-            assert users == ["root", "admin"]
-
-    def test_get_allowed_users_default(self):
-        """Test getting allowed users default."""
-        config = ConfigManager.__new__(ConfigManager)
-        config.config_data = {}
-
-        users = config.get_allowed_users()
-        assert users == []
-
-    @patch("os.path.exists", return_value=True)
-    def test_get_restricted_paths(self, mock_exists):
-        """Test getting restricted paths."""
-        yaml_content = yaml.dump(self.test_config_data)
-
-        with patch("builtins.open", mock_open(read_data=yaml_content)):
-            config = ConfigManager("test-config.yaml")
-            paths = config.get_restricted_paths()
-            assert paths == ["/etc", "/var"]
-
-    def test_get_restricted_paths_default(self):
-        """Test getting restricted paths default."""
-        config = ConfigManager.__new__(ConfigManager)
-        config.config_data = {}
-
-        paths = config.get_restricted_paths()
-        assert paths == []
-
-    @patch("os.path.exists", return_value=True)
-    def test_is_audit_logging_enabled(self, mock_exists):
-        """Test checking if audit logging is enabled."""
-        yaml_content = yaml.dump(self.test_config_data)
-
-        with patch("builtins.open", mock_open(read_data=yaml_content)):
-            config = ConfigManager("test-config.yaml")
-            enabled = config.is_audit_logging_enabled()
-            assert enabled is False
-
-    def test_is_audit_logging_enabled_default(self):
-        """Test checking if audit logging is enabled default."""
-        config = ConfigManager.__new__(ConfigManager)
-        config.config_data = {}
-
-        enabled = config.is_audit_logging_enabled()
-        assert enabled is True
-
-    @patch("os.path.exists", return_value=True)
     def test_is_script_approval_required(self, mock_exists):
         """Test checking if script approval is required."""
         yaml_content = yaml.dump(self.test_config_data)
@@ -790,6 +700,22 @@ class TestConfigManager:  # pylint: disable=too-many-public-methods
             config = ConfigManager("test-config.yaml")
             required = config.is_script_approval_required()
             assert required is True
+
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [(True, True), ("yes", True), (" On ", True), (False, False),
+         ("false", False), ("enabled", False), (1, False), (None, False)],
+    )  # fmt: skip
+    def test_script_execution_is_reported_as_enforced(self, raw, expected):
+        """28.2: registration and heartbeats report what the agent enforces
+        (only a real yes), never the raw text: "enabled" is off."""
+        config = ConfigManager.__new__(ConfigManager)
+        config.config_data = {"script_execution": {"enabled": raw}}
+        assert config.is_script_execution_enabled() is expected
+        config.config_data = {
+            "script_execution": {"security": {"require_approval": raw}}
+        }
+        assert config.is_script_approval_required() is expected
 
     def test_is_script_approval_required_default(self):
         """Test checking if script approval is required default."""

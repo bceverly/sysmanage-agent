@@ -58,6 +58,10 @@ def test_a_failed_reset_never_breaks_message_handling():
         handler._forget_reports_sent_while_pending()  # does not raise
 
 
+# A real UUID: the agent refuses a registration_success naming anything else.
+HOST_ID = "61ea7160-3c1e-4b6f-9a51-0d2c8e4f7a10"
+
+
 def _registration(previous_approved_id):
     from src.sysmanage_agent.registration import registration_manager as rm
 
@@ -78,17 +82,17 @@ async def test_first_approved_registration_resends_everything():
     rm, manager = _registration(previous_approved_id=None)
     with patch.object(rm.send_on_change.gate, "reset") as reset:
         await manager.handle_registration_success(
-            {"host_id": "61ea7160", "host_token": "t", "approved": True}
+            {"host_id": HOST_ID, "host_token": "t", "approved": True}
         )
     reset.assert_called_once()
 
 
 @pytest.mark.asyncio
 async def test_an_already_approved_host_reconnecting_keeps_the_memory():
-    rm, manager = _registration(previous_approved_id="61ea7160")
+    rm, manager = _registration(previous_approved_id=HOST_ID)
     with patch.object(rm.send_on_change.gate, "reset") as reset:
         await manager.handle_registration_success(
-            {"host_id": "61ea7160", "host_token": "t", "approved": True}
+            {"host_id": HOST_ID, "host_token": "t", "approved": True}
         )
     reset.assert_not_called()
 
@@ -98,6 +102,6 @@ async def test_a_still_pending_registration_does_not_reset_here():
     rm, manager = _registration(previous_approved_id=None)
     with patch.object(rm.send_on_change.gate, "reset") as reset:
         await manager.handle_registration_success(
-            {"host_id": "61ea7160", "host_token": "t", "approved": False}
+            {"host_id": HOST_ID, "host_token": "t", "approved": False}
         )
     reset.assert_not_called()

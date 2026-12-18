@@ -246,7 +246,7 @@ class TestMacOSUserOperations:
                 user_ops, "_run_command", new_callable=AsyncMock
             ) as mock_run:
                 with patch.object(
-                    user_ops, "_get_next_macos_uid", new_callable=AsyncMock
+                    user_ops, "_free_macos_id", new_callable=AsyncMock
                 ) as mock_uid:
                     mock_dscl.return_value = {"success": True}
                     mock_run.return_value = {"success": True}
@@ -269,9 +269,12 @@ class TestMacOSUserOperations:
                 mock_dscl.return_value = {"success": True}
                 mock_run.return_value = {"success": True}
 
-                result = await user_ops._create_macos_user(
-                    {"username": "testuser", "uid": 1001}
-                )
+                with patch.object(
+                    user_ops, "_macos_ids", new_callable=AsyncMock, return_value={}
+                ):
+                    result = await user_ops._create_macos_user(
+                        {"username": "testuser", "uid": 1001}
+                    )
 
         assert result["success"] is True
 
@@ -288,7 +291,7 @@ class TestMacOSUserOperations:
                     user_ops, "_run_command_capture", new_callable=AsyncMock
                 ) as mock_capture:
                     with patch.object(
-                        user_ops, "_get_next_macos_uid", new_callable=AsyncMock
+                        user_ops, "_free_macos_id", new_callable=AsyncMock
                     ) as mock_uid:
                         mock_dscl.return_value = {"success": True}
                         mock_run.return_value = {"success": True}
@@ -317,7 +320,7 @@ class TestMacOSUserOperations:
                     user_ops, "_run_command_capture", new_callable=AsyncMock
                 ) as mock_capture:
                     with patch.object(
-                        user_ops, "_get_next_macos_uid", new_callable=AsyncMock
+                        user_ops, "_free_macos_id", new_callable=AsyncMock
                     ) as mock_uid:
                         mock_dscl.return_value = {"success": True}
                         mock_run.return_value = {"success": True}
@@ -344,7 +347,7 @@ class TestMacOSUserOperations:
                     user_ops, "_run_command_capture", new_callable=AsyncMock
                 ) as mock_capture:
                     with patch.object(
-                        user_ops, "_get_next_macos_uid", new_callable=AsyncMock
+                        user_ops, "_free_macos_id", new_callable=AsyncMock
                     ) as mock_uid:
                         mock_dscl.return_value = {"success": True}
                         mock_run.return_value = {"success": True}
@@ -369,7 +372,7 @@ class TestMacOSUserOperations:
             user_ops, "_run_dscl_command", new_callable=AsyncMock
         ) as mock_dscl:
             with patch.object(
-                user_ops, "_get_next_macos_uid", new_callable=AsyncMock
+                user_ops, "_free_macos_id", new_callable=AsyncMock
             ) as mock_uid:
                 mock_dscl.return_value = {"success": True}
                 mock_uid.return_value = 501
@@ -385,6 +388,8 @@ class TestMacOSUserOperations:
         """Test macOS user creation with exception."""
         with patch.object(
             user_ops, "_run_dscl_command", side_effect=Exception("dscl error")
+        ), patch.object(
+            user_ops, "_macos_ids", new_callable=AsyncMock, return_value={}
         ):
             result = await user_ops._create_macos_user({"username": "testuser"})
 
@@ -398,7 +403,7 @@ class TestMacOSUserOperations:
             user_ops, "_run_dscl_command", new_callable=AsyncMock
         ) as mock_dscl:
             with patch.object(
-                user_ops, "_get_next_macos_gid", new_callable=AsyncMock
+                user_ops, "_free_macos_id", new_callable=AsyncMock
             ) as mock_gid:
                 mock_dscl.return_value = {"success": True}
                 mock_gid.return_value = 1000
@@ -416,9 +421,12 @@ class TestMacOSUserOperations:
         ) as mock_dscl:
             mock_dscl.return_value = {"success": True}
 
-            result = await user_ops._create_macos_group(
-                {"group_name": "testgroup", "gid": 2000}
-            )
+            with patch.object(
+                user_ops, "_macos_ids", new_callable=AsyncMock, return_value={}
+            ):
+                result = await user_ops._create_macos_group(
+                    {"group_name": "testgroup", "gid": 2000}
+                )
 
         assert result["success"] is True
 
@@ -427,6 +435,8 @@ class TestMacOSUserOperations:
         """Test macOS group creation with exception."""
         with patch.object(
             user_ops, "_run_dscl_command", side_effect=Exception("dscl error")
+        ), patch.object(
+            user_ops, "_macos_ids", new_callable=AsyncMock, return_value={}
         ):
             result = await user_ops._create_macos_group({"group_name": "testgroup"})
 
@@ -444,7 +454,7 @@ class TestMacOSUserOperations:
                 "output": "user1 501\nuser2 502\nuser3 503",
             }
 
-            uid = await user_ops._get_next_macos_uid()
+            uid = await user_ops._free_macos_id("/Users", "UniqueID", "new", None, 501)
 
         assert uid == 504
 
@@ -459,22 +469,21 @@ class TestMacOSUserOperations:
                 "output": "user1 501\nuser2 503\nuser3 505",
             }
 
-            uid = await user_ops._get_next_macos_uid()
+            uid = await user_ops._free_macos_id("/Users", "UniqueID", "new", None, 501)
 
         # Should still return next sequential
         assert uid == 502
 
     @pytest.mark.asyncio
     async def test_get_next_macos_uid_empty(self, user_ops):
-        """Test getting next macOS UID with no users."""
+        """A listing that fails refuses the create (fail closed)."""
         with patch.object(
             user_ops, "_run_command_capture", new_callable=AsyncMock
         ) as mock_capture:
             mock_capture.return_value = {"success": False}
 
-            uid = await user_ops._get_next_macos_uid()
-
-        assert uid == 501
+            with pytest.raises(RuntimeError):
+                await user_ops._free_macos_id("/Users", "UniqueID", "new", None, 501)
 
     @pytest.mark.asyncio
     async def test_get_next_macos_uid_invalid_output(self, user_ops):
@@ -487,7 +496,7 @@ class TestMacOSUserOperations:
                 "output": "invalid output\nno uid here",
             }
 
-            uid = await user_ops._get_next_macos_uid()
+            uid = await user_ops._free_macos_id("/Users", "UniqueID", "new", None, 501)
 
         assert uid == 501
 
@@ -502,21 +511,24 @@ class TestMacOSUserOperations:
                 "output": "group1 1000\ngroup2 1001",
             }
 
-            gid = await user_ops._get_next_macos_gid()
+            gid = await user_ops._free_macos_id(
+                "/Groups", "PrimaryGroupID", "new", None, 1000
+            )
 
         assert gid == 1002
 
     @pytest.mark.asyncio
     async def test_get_next_macos_gid_empty(self, user_ops):
-        """Test getting next macOS GID with no groups."""
+        """A listing that fails refuses the create (fail closed)."""
         with patch.object(
             user_ops, "_run_command_capture", new_callable=AsyncMock
         ) as mock_capture:
             mock_capture.return_value = {"success": False}
 
-            gid = await user_ops._get_next_macos_gid()
-
-        assert gid == 1000
+            with pytest.raises(RuntimeError):
+                await user_ops._free_macos_id(
+                    "/Groups", "PrimaryGroupID", "new", None, 1000
+                )
 
     @pytest.mark.asyncio
     async def test_get_next_macos_gid_invalid_output(self, user_ops):
@@ -529,7 +541,9 @@ class TestMacOSUserOperations:
                 "output": "invalid\nno gid",
             }
 
-            gid = await user_ops._get_next_macos_gid()
+            gid = await user_ops._free_macos_id(
+                "/Groups", "PrimaryGroupID", "new", None, 1000
+            )
 
         assert gid == 1000
 

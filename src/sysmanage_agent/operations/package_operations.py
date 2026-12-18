@@ -18,11 +18,15 @@ from typing import Any, Dict, List, Tuple
 from src.sysmanage_agent.core.agent_privileges import elevate, elevate_shell
 from src.database.base import get_database_manager
 from src.database.models import InstallationRequestTracking
-from src.i18n import _
+from src.i18n import N_, _
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 from src.sysmanage_agent.operations import package_installation_helpers
 from src.sysmanage_agent.operations import package_uninstall
-from src.sysmanage_agent.operations.package_name_guard import package_name_problem
+from src.sysmanage_agent.operations.package_name_guard import (
+    package_list_problem,
+    package_name_problem,
+)
+from src.sysmanage_agent.operations.package_removal_guard import protected_package
 
 # apt runs non-interactively.  These travel in the ENVIRONMENT, kept across
 # sudo by the sudoers ``env_keep`` line, not as ``sudo VAR=value`` arguments:
@@ -31,6 +35,12 @@ from src.sysmanage_agent.operations.package_name_guard import package_name_probl
 # to set the following environment variables" (found on a fresh Ubuntu
 # 24.04 install, 2026-11-05).  A host with an older sudoers file just drops
 # the variables -- apt has no terminal and stays non-interactive anyway.
+# 28.2: fixed answers for refused requests (the reason goes to the log).
+_BAD_PACKAGE_LIST = N_("Invalid package list")
+_PROTECTED_REMOVAL = N_(
+    "%s is never removed by SysManage: the host needs it to stay reachable and managed"
+)
+
 _APT_ENV = {"DEBIAN_FRONTEND": "noninteractive", "DEBCONF_NONINTERACTIVE_SEEN": "true"}
 
 
@@ -70,6 +80,19 @@ def _create_uninstall_record(
         return False, f"Failed to store uninstall request: {str(error)}"
 
 
+def _install_outcome(result: Any) -> Tuple[bool, Any, Any]:
+    """``(success, error_message, installed_version)`` of one install."""
+    if isinstance(result, dict):
+        return result.get("success", True), result.get("error"), result.get("version")
+    if isinstance(result, str) and (
+        # Some installations return string output
+        "error" in result.lower()
+        or "failed" in result.lower()
+    ):
+        return False, result, None
+    return True, None, None
+
+
 def _validate_uninstall_packages(
     packages: List[Dict[str, Any]], logger: logging.Logger
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -82,10 +105,18 @@ def _validate_uninstall_packages(
             logger.warning(_("Skipping package with no name"))
             failed_packages.append({"package": package, "error": _("No package name")})
             continue
-        problem = package_name_problem(package_name)
+        problem = package_name_problem(package_name, package.get("package_manager"))
         if problem:
             logger.warning("Refusing package %r: %s", package_name, problem)
             failed_packages.append({"package": package, "error": problem})
+            continue
+        protected = protected_package(package_name)
+        if protected:
+            # 28.2: sudo, sshd, the kernel meta package, the agent itself.
+            logger.warning("Refusing to remove protected package %r", package_name)
+            failed_packages.append(
+                {"package": package, "error": _(_PROTECTED_REMOVAL) % protected}
+            )
             continue
         valid_packages.append(package)
     return valid_packages, failed_packages
@@ -177,6 +208,12 @@ class PackageOperations:
 
         if not package_name:
             return {"success": False, "error": _("No package name specified")}
+        # 28.2: the batch paths checked names, this one did not, so
+        # ``https://host/x.rpm`` reached dnf as root.
+        problem = package_name_problem(package_name, package_manager)
+        if problem:
+            self.logger.warning("Refusing package %r: %s", package_name, problem)
+            return {"success": False, "error": problem}
 
         self.logger.info(
             "Installing package %s (installation_id: %s, requested_by: %s)",
@@ -201,20 +238,7 @@ class PackageOperations:
                 update_detector.install_package, package_name, package_manager
             )
 
-            # Determine success based on result
-            success = True
-            error_message = None
-            installed_version = None
-
-            if isinstance(result, dict):
-                success = result.get("success", True)
-                error_message = result.get("error")
-                installed_version = result.get("version")
-            elif isinstance(result, str):
-                # Some installations return string output
-                if "error" in result.lower() or "failed" in result.lower():
-                    success = False
-                    error_message = result
+            success, error_message, installed_version = _install_outcome(result)
 
             # Send installation completion status update
             if installation_id:
@@ -279,6 +303,10 @@ class PackageOperations:
                 "success": False,
                 "error": _("No packages specified for installation"),
             }
+        problem = package_list_problem(packages)
+        if problem:
+            self.logger.warning("Refused an install request: %s", problem)
+            return {"success": False, "error": _(_BAD_PACKAGE_LIST)}
 
         self.logger.info(
             "Installing %d packages for request %s (requested_by: %s)",
@@ -390,6 +418,10 @@ class PackageOperations:
                 "success": False,
                 "error": _("No packages specified for uninstallation"),
             }
+        problem = package_list_problem(packages)
+        if problem:
+            self.logger.warning("Refused an uninstall request: %s", problem)
+            return {"success": False, "error": _(_BAD_PACKAGE_LIST)}
 
         self.logger.info(
             "Uninstalling %d packages for request %s (requested_by: %s)",
@@ -527,7 +559,7 @@ class PackageOperations:
             await update_process.communicate()
 
             # Install all packages in a single command
-            install_cmd = elevate(["apt-get", "install", "-y"] + package_names)
+            install_cmd = elevate(["apt-get", "install", "-y", "--"] + package_names)
             install_process = await asyncio.create_subprocess_exec(
                 *install_cmd,
                 stdout=asyncio.subprocess.PIPE,
@@ -570,7 +602,7 @@ class PackageOperations:
             # Uninstall all packages in a single command.  Never --autoremove:
             # it can take the last kernel known to boot (27.8); the package
             # cleanup removes what is left over, with the kernels protected.
-            uninstall_cmd = elevate(["apt-get", "remove", "-y"] + package_names)
+            uninstall_cmd = elevate(["apt-get", "remove", "-y", "--"] + package_names)
             uninstall_process = await asyncio.create_subprocess_exec(
                 *uninstall_cmd,
                 stdout=asyncio.subprocess.PIPE,

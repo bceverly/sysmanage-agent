@@ -10,13 +10,48 @@ hands it to its root helper (``repo_file_write``, signed).  Writing the file
 directly failed with "Permission denied" on FreeBSD (GAP-A14).
 """
 
+import logging
 import os
+import posixpath
+import re
 import subprocess  # nosec B404
 import tempfile
 from typing import Optional
 
+from src.i18n import N_, _
 from src.sysmanage_agent.core import root_files, root_helper
 from src.sysmanage_agent.core.agent_privileges import elevate
+
+logger = logging.getLogger(__name__)
+
+# Where a repository file may be written or removed as root -- the same
+# places the root helper allows (installer/common/agent-helper-ops
+# REPO_DIRS / REPO_FILES / REPO_FILE).  The path comes from the server
+# (``file_path``), and a root agent without the helper ran ``rm -f`` or
+# ``install -m 0644`` on whatever it named (28.2).
+REPO_DIRS = ("/etc/apt/sources.list.d", "/etc/yum.repos.d", "/etc/zypp/repos.d",
+             "/usr/local/etc/pkg/repos")  # fmt: skip
+REPO_FILES = ("/etc/pacman.conf", "/etc/apk/repositories",
+              "/usr/pkg/etc/pkgin/repositories.conf")  # fmt: skip
+_REPO_FILE = re.compile(
+    r"\A[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(?:list|sources|repo|conf)\Z"
+)
+_REFUSED = N_("Not a repository file this agent may change")
+
+
+def repository_path_problem(path: object) -> Optional[str]:
+    """None when ``path`` is a repository file the agent may change as root,
+    else the reason (for the log and the answer)."""
+    if not isinstance(path, str) or path != posixpath.normpath(path):
+        return _REFUSED
+    if path in REPO_FILES:
+        return None
+    directory, name = posixpath.split(path)
+    if directory not in REPO_DIRS or not _REPO_FILE.match(name):
+        return _REFUSED
+    if os.path.islink(path):
+        return _REFUSED
+    return None
 
 
 def read_text(path: str) -> str:
@@ -44,6 +79,10 @@ def write_root_file(
                    **root_helper.signed_fields()}  # fmt: skip
         answer = root_helper.request_sync(payload)
         return None if answer.get("ok") else root_helper.reason(answer)
+    problem = repository_path_problem(path)
+    if problem:
+        logger.warning("Refused to write %r: %s", path, problem)
+        return _("Not a repository file this agent may change")
     handle, temporary = tempfile.mkstemp(prefix="sysmanage-repo-")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
@@ -84,6 +123,10 @@ def remove_root_file(path: str, system: Optional[str] = None) -> Optional[str]:
     to_thread keeps the context)."""
     if root_files.use_helper():
         return root_files.remove_repository_file(path)
+    problem = repository_path_problem(path)
+    if problem:
+        logger.warning("Refused to remove %r: %s", path, problem)
+        return _("Not a repository file this agent may change")
     try:
         done = subprocess.run(  # nosec B603 # fixed argv
             elevate(["rm", "-f", path], system),

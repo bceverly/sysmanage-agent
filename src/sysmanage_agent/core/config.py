@@ -248,8 +248,11 @@ class ConfigManager:  # pylint: disable=too-many-public-methods
         return self.get("script_execution", {})
 
     def is_script_execution_enabled(self) -> bool:
-        """Check if script execution is enabled."""
-        enabled = self.get("script_execution.enabled", False)
+        """``script_execution.enabled``, as the agent enforces it: only a
+        real yes (``true``, or a quoted "true"/"yes"/"on"/"1") is on.  The
+        value reported to the server at registration and in heartbeats is
+        this one, never the raw text (28.2)."""
+        enabled = _real_yes(self.get("script_execution.enabled", False))
         if hasattr(self, "logger"):
             self.logger.debug("Script execution enabled: %s", enabled)
         return enabled
@@ -258,39 +261,37 @@ class ConfigManager:  # pylint: disable=too-many-public-methods
         """Get script execution timeout in seconds."""
         return self.get("script_execution.timeout", 300)
 
-    def get_max_concurrent_scripts(self) -> int:
-        """Get maximum number of concurrent script executions."""
-        return self.get("script_execution.max_concurrent", 3)
-
     def get_allowed_shells(self) -> list:
-        """Get list of allowed shells for script execution."""
+        """``script_execution.allowed_shells``: the shells the server offers
+        for this host (reported as ``enabled_shells``).  Not a limit the agent
+        enforces: it runs a script in any shell of its fixed supported list."""
         return self.get("script_execution.allowed_shells", ["bash", "sh"])
 
     def get_max_script_timeout(self) -> int:
         """Get maximum allowed script timeout in seconds."""
         return self.get("script_execution.max_timeout", 3600)
 
-    def is_user_switching_allowed(self) -> bool:
-        """Check if script execution as different users is allowed."""
-        return self.get(
-            "script_execution.user_restrictions.allow_user_switching", False
-        )
+    def is_quarantine_of_system_paths_allowed(self) -> bool:
+        """``quarantine.allow_system_paths``: this host lets an operator
+        quarantine a file under a system location (/etc, /usr, C:\\Windows
+        ...).  Read only from this file: no server message sets it."""
+        return self.get("quarantine.allow_system_paths", False) is True
 
-    def get_allowed_users(self) -> list:
-        """Get list of users that scripts are allowed to run as."""
-        return self.get("script_execution.user_restrictions.allowed_users", [])
-
-    def get_restricted_paths(self) -> list:
-        """Get list of restricted file paths for script execution."""
-        return self.get("script_execution.security.restricted_paths", [])
-
-    def is_audit_logging_enabled(self) -> bool:
-        """Check if audit logging for script execution is enabled."""
-        return self.get("script_execution.security.audit_logging", True)
+    def is_config_management_enabled(self) -> bool:
+        """``config_management.enabled``: this host applies configuration
+        profiles (Ansible playbooks, DSC documents, Puppet/Salt/Chef specs).
+        On when absent, so existing installs keep working; anything but a
+        real yes turns it off.  Read only from this file: no server message
+        sets it."""
+        value = self.get("config_management.enabled", True)
+        if isinstance(value, str):
+            return value.strip().lower() in ("true", "yes", "on", "1")
+        return value is True
 
     def is_script_approval_required(self) -> bool:
-        """Check if script execution requires manual approval."""
-        return self.get("script_execution.security.require_approval", False)
+        """``script_execution.security.require_approval``: only a real yes is
+        on.  When on, the agent refuses a script that carries no approval."""
+        return _real_yes(self.get("script_execution.security.require_approval", False))
 
     def get_auto_approve_token(self) -> Optional[str]:
         """
@@ -358,6 +359,14 @@ class ConfigManager:  # pylint: disable=too-many-public-methods
                     path,
                 )
         return token
+
+
+def _real_yes(value: Any) -> bool:
+    """True only for a real yes: ``true`` in the YAML, or a quoted
+    "true"/"yes"/"on"/"1" (what script_approval enforces)."""
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "yes", "on", "1")
+    return value is True
 
 
 def _misplaced_keys(data: Any, key: str, prefix: str = "") -> list:

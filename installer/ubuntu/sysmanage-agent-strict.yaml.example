@@ -108,6 +108,8 @@ security:
 # NOTE: The following features are DISABLED in strict confinement mode
 # as they require system modification permissions that are not available.
 # For full management features, use the classic confinement version.
+# These flags are informational only, not read by the agent; script
+# execution is script_execution.enabled (off unless set to true).
 features:
   # Automatic package updates - DISABLED (requires root access)
   auto_update: false
@@ -120,3 +122,15 @@ features:
 
   # Script execution - DISABLED (requires process-control plug)
   script_execution: false
+
+# Configuration management.  A configuration profile from SysManage (an
+# Ansible playbook, a DSC document, or a Puppet, Salt or Chef run) is code
+# that runs on this host, as root or SYSTEM where the agent has it.  It is on
+# by default, so existing installs keep working; set enabled to false to
+# switch it off on this host.  Off, the agent refuses every profile and runs
+# nothing, and SysManage shows configuration management as turned off on
+# this host.  Only this file can set it: the server never can.  This is
+# separate from script_execution.enabled, which does not cover profiles.
+# Restart the agent after changing this file.
+# config_management:
+#   enabled: true

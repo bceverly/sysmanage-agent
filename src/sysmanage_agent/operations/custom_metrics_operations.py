@@ -54,6 +54,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from src.database.base import get_database_manager
 from src.database.models import CustomMetric
 from src.i18n import _
+from src.sysmanage_agent.operations import script_approval, shell_bounds
 
 # Interpreters we are willing to run, mapped to the argv used to run a script
 # body passed on stdin/inline.  We use ``-c`` for all three: POSIX ``sh`` /
@@ -62,6 +63,17 @@ _ALLOWED_INTERPRETERS = ("sh", "bash", "python3")
 
 # Never let a single metric run wedge the scheduler.
 _RUN_TIMEOUT_SECONDS = 30
+
+# Bounds on what the server may store here (ROADMAP 28.2): at most
+# _MAX_METRICS metrics (the rest are skipped), a script of at most
+# _MAX_SCRIPT_BYTES (bigger is skipped as invalid), at most _PARALLEL running
+# at once so a large due set cannot starve the scheduler, and an error detail
+# of at most _MAX_DETAIL characters.
+_MAX_METRICS = 200
+_MAX_SCRIPT_BYTES = 64 * 1024
+_MAX_OUTPUT_BYTES = 64 * 1024
+_MAX_DETAIL = 1024
+_PARALLEL = 8
 
 # Server may send anything; clamp to a sane floor so a misconfigured metric
 # can't hammer the host.
@@ -135,8 +147,23 @@ class CustomMetricsOperations:
         """
         raw_metrics = parameters.get("metrics") or []
 
+        # A metric is a script the server sends to run here on a cadence:
+        # with script execution off (or approval required) nothing is
+        # stored and whatever was stored before is dropped (ROADMAP 28.2).
+        refused = script_approval.check_metrics(self.agent)
+        if refused:
+            await self._drop_all_metrics()
+            if raw_metrics:
+                return refused
+            return {"success": True, "metric_count": 0, "skipped": 0}
+
         normalized: Dict[str, Dict[str, Any]] = {}
         skipped = 0
+        if not isinstance(raw_metrics, list):
+            raw_metrics = []
+        if len(raw_metrics) > _MAX_METRICS:
+            skipped += len(raw_metrics) - _MAX_METRICS
+            raw_metrics = raw_metrics[:_MAX_METRICS]
         for entry in raw_metrics:
             metric = self._normalize_metric(entry)
             if metric is None:
@@ -165,6 +192,13 @@ class CustomMetricsOperations:
             "skipped": skipped,
         }
 
+    async def _drop_all_metrics(self) -> None:
+        """Forget every metric, in memory and in the local database."""
+        async with self._get_lock():
+            self._metrics = {}
+            self._last_run = {}
+        self._persist_metrics({})
+
     @staticmethod
     def _normalize_metric(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Validate + normalize one server metric entry, or None if invalid."""
@@ -175,9 +209,13 @@ class CustomMetricsOperations:
         interpreter = entry.get("interpreter")
         if not metric_id or not script or interpreter not in _ALLOWED_INTERPRETERS:
             return None
+        if not isinstance(script, str) or len(script.encode("utf-8")) > (
+            _MAX_SCRIPT_BYTES
+        ):
+            return None
         try:
             cadence = int(entry.get("cadence_seconds") or _CADENCE_FLOOR_SECONDS)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):  # Infinity (28.2 fuzz)
             cadence = _CADENCE_FLOOR_SECONDS
         cadence = max(cadence, _CADENCE_FLOOR_SECONDS)
         return {
@@ -223,8 +261,15 @@ class CustomMetricsOperations:
         """
         Load the persisted metric set into memory (called at agent startup).
 
-        Returns the number of metrics loaded.
+        Returns the number of metrics loaded.  With script execution off or
+        approval required (either may have changed since the set was
+        stored) none are loaded and the stored set is deleted.
         """
+        if script_approval.check_metrics(self.agent):
+            self._metrics = {}
+            self._last_run = {}
+            self._persist_metrics({})
+            return 0
         try:
             db_manager = get_database_manager()
             session = db_manager.get_session()
@@ -294,7 +339,7 @@ class CustomMetricsOperations:
 
         if returncode != 0:
             detail = stderr.strip() or _("script exited with code %s") % returncode
-            return self._error_sample(metric_id, collected_at, detail)
+            return self._error_sample(metric_id, collected_at, detail[:_MAX_DETAIL])
 
         value = self._parse_numeric(stdout)
         if value is None:
@@ -330,8 +375,9 @@ class CustomMetricsOperations:
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout_b, stderr_b = await asyncio.wait_for(
-                proc.communicate(), timeout=_RUN_TIMEOUT_SECONDS
+            stdout_b, stderr_b, _cut = await asyncio.wait_for(
+                shell_bounds.communicate_capped(proc, _MAX_OUTPUT_BYTES),
+                timeout=_RUN_TIMEOUT_SECONDS,
             )
         except asyncio.TimeoutError:
             proc.kill()
@@ -403,7 +449,9 @@ class CustomMetricsOperations:
                 continue
 
     async def _tick(self) -> None:
-        """Run any metrics whose cadence has elapsed and send their samples."""
+        """Run any metrics whose cadence has elapsed and send their samples.
+
+        Nothing runs while script execution is off or approval required."""
         now = asyncio.get_event_loop().time()
 
         # Snapshot the due metrics under the lock so a concurrent sync can't
@@ -418,10 +466,17 @@ class CustomMetricsOperations:
 
         if not due:
             return
+        if script_approval.check_metrics(self.agent):
+            await self._drop_all_metrics()
+            return
 
-        samples = []
-        for metric in due:
-            samples.append(await self._run_metric(metric))
+        gate = asyncio.Semaphore(_PARALLEL)
+
+        async def run_one(metric: Dict[str, Any]) -> Dict[str, Any]:
+            async with gate:
+                return await self._run_metric(metric)
+
+        samples = list(await asyncio.gather(*(run_one(m) for m in due)))
 
         if samples:
             await self._send_samples(samples)

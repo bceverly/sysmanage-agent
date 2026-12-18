@@ -1,0 +1,185 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""Keep secrets out of the agent's logs and diagnostics bundles (ROADMAP 28.2).
+
+Commands carry secrets: a new user's password, an Ubuntu Pro token, an
+armored GPG key, a script body, the contents of deployed files.  The agent
+used to log every command's full parameters at INFO, and DEBUG logged every
+raw frame; ``collect_diagnostics`` then shipped that log, and a server could
+point the log at a remote syslog host.
+
+One set of rules, used everywhere:
+
+* ``describe_parameters`` -- what the message processor logs for a command:
+  the parameter NAMES, with values only for a short allow-list of harmless
+  keys.
+* ``redact`` -- a copy of a structure with every value under a secret-looking
+  key replaced and every string passed through ``redact_text``.  Diagnostics
+  bundles go through it before they leave the host.
+* ``redact_text`` -- PEM blocks, ``Bearer`` tokens, ``secret_key: value``
+  pairs and the tail of the old full-parameter log lines.
+* ``RedactingFilter`` -- ``redact_text`` on every record a log handler emits
+  (file, console, journald, syslog, remote syslog), so a log call anywhere
+  that formats a secret-named pair cannot write it in clear.
+"""
+
+import logging
+import re
+from typing import Any
+
+REDACTED = "[REDACTED]"
+
+# Key-name fragments whose values are never logged or shipped.
+_SECRET_NAME = re.compile(
+    r"pass(?:word|wd|phrase)?|secret|token|credential|private|armored|content"
+    r"|api[_-]?key|access[_-]?key|authorization|cookie|signature"
+    r"|(?:^|[_.-])keys?(?:$|[_.-])",
+    re.IGNORECASE,
+)
+
+# Keys whose values describe WHAT a command does, never a secret.  Only
+# these values reach the log; every other parameter is logged by name.
+SAFE_VALUE_KEYS = frozenset(
+    {
+        "action",
+        "collection_id",
+        "collection_types",
+        "command_type",
+        "execution_id",
+        "execution_uuid",
+        "group_name",
+        "package_manager",
+        "package_name",
+        "plan_id",
+        "script_name",
+        "service_name",
+        "services",
+        "shell_type",
+        "target_username",
+        "timeout",
+        "username",
+    }
+)
+
+_VALUE_LIMIT = 80
+_NAME_LIMIT = 64
+
+_PEM = re.compile(
+    r"-----BEGIN [A-Z0-9 ]+-----.*?(?:-----END [A-Z0-9 ]+-----|\Z)", re.DOTALL
+)
+_BEARER = re.compile(r"\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
+# Old full-dump log lines: everything after the marker, to the end of the line.
+_DUMP_MARKER = re.compile(r"((?i:with (?:parameters|params|data):)|\bReceived:)[^\n]*")
+_SECRET_PAIR = re.compile(
+    r"""(?P<key>["']?[\w.-]*?"""
+    r"""(?:pass(?:word|wd|phrase)?|secret|token|credential|private|armored"""
+    r"""|content|api[_-]?key|access[_-]?key|authorization|cookie|_keys?\b)"""
+    r"""[\w.-]*(?:\\?["'])?)"""
+    r"""(?P<sep>\s*[:=]\s*)"""
+    r"""(?P<value>\\"(?:[^"\\\n]|\\[^"\n])*(?:\\")?"""
+    r"""|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?"""
+    r"""|\{[^{}\n]*\}?|\[[^\[\]\n]*\]?|[^\s,;&}\]]+)""",
+    re.IGNORECASE,
+)
+
+
+def is_secret_key(name: Any) -> bool:
+    """Does a key with this name hold a secret (by its name)?"""
+    return isinstance(name, str) and bool(_SECRET_NAME.search(name))
+
+
+def one_line(value: Any, limit: int = _VALUE_LIMIT) -> str:
+    """``value`` as one short printable line (no newline can forge a log line)."""
+    text = value if isinstance(value, str) else repr(value)
+    text = text.encode("unicode_escape", "replace").decode("ascii", "replace")
+    return text if len(text) <= limit else text[:limit] + "..."
+
+
+def _shown_value(key: Any, value: Any) -> bool:
+    if key not in SAFE_VALUE_KEYS or is_secret_key(key):
+        return False
+    if isinstance(value, (list, tuple)):
+        return all(isinstance(item, (str, int, float, bool)) for item in value)
+    return isinstance(value, (str, int, float, bool)) or value is None
+
+
+def _describe_one(key: Any, value: Any) -> str:
+    name = one_line(str(key), _NAME_LIMIT)
+    if _shown_value(key, value):
+        return f"{name}={one_line(value)}"
+    if isinstance(value, (list, tuple)):
+        return f"{name}[{len(value)}]"
+    if isinstance(value, dict):
+        return f"{name}{{{len(value)}}}"
+    return name
+
+
+def describe_parameters(parameters: Any) -> str:
+    """A command's parameters as they may be logged: names, plus the values
+    of ``SAFE_VALUE_KEYS`` only (lists and mappings as their size)."""
+    if not isinstance(parameters, dict) or not parameters:
+        return "no parameters"
+    return ", ".join(
+        _describe_one(key, parameters[key]) for key in sorted(parameters, key=str)
+    )
+
+
+def _redact_pair(match: "re.Match") -> str:
+    value = match.group("value")
+    quote = value[0] if value[:1] in ("'", '"') else ""
+    return f"{match.group('key')}{match.group('sep')}{quote}{REDACTED}{quote}"
+
+
+def redact_text(text: Any) -> Any:
+    """``text`` with secrets cut out; non-strings are returned unchanged."""
+    if not isinstance(text, str) or not text:
+        return text
+    text = _PEM.sub("[REDACTED PEM BLOCK]", text)
+    text = _DUMP_MARKER.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
+    text = _BEARER.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
+    return _SECRET_PAIR.sub(_redact_pair, text)
+
+
+def redact(value: Any, _depth: int = 0) -> Any:
+    """A copy of ``value`` with secret-named keys' values replaced and every
+    string run through ``redact_text``.  Very deep structures are cut off
+    rather than recursed into without bound."""
+    if _depth > 32:
+        return REDACTED
+    if isinstance(value, dict):
+        return {
+            key: (
+                REDACTED
+                if is_secret_key(key) and item not in (None, "", [], {})
+                else redact(item, _depth + 1)
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [redact(item, _depth + 1) for item in value]
+    return redact_text(value)
+
+
+class RedactingFilter(logging.Filter):  # pylint: disable=too-few-public-methods
+    """Run ``redact_text`` over each record's message before a handler
+    writes it.  Never drops a record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:  # pylint: disable=broad-exception-caught
+            return True  # the handler reports the formatting error itself
+        cleaned = redact_text(message)
+        if cleaned != message:
+            record.msg = cleaned
+            record.args = None
+        return True
+
+
+def attach_redaction(logger: logging.Logger) -> None:
+    """Put a ``RedactingFilter`` on every handler of ``logger`` (once)."""
+    for handler in logger.handlers:
+        if not any(isinstance(item, RedactingFilter) for item in handler.filters):
+            handler.addFilter(RedactingFilter())

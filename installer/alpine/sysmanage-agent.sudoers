@@ -94,7 +94,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/reboot
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/poweroff
 
 # Certificate Management.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates
+# No arguments: Debian's update-ca-certificates --hooksdir <dir> runs every program
+# in <dir> as root (ROADMAP 28.2, refresh_ca_trust).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates ""
 
 # Content Lifecycle Management (Phase 16/19) -- content-view publish, promote
 # and serving.  These three were MISSING, and their absence made the whole

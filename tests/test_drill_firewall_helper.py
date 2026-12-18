@@ -67,6 +67,8 @@ def test_more_addresses_are_added_and_none_taken_away():
     ("apply", DRILL, "0=10.0.0.5"), ("apply", DRILL, "70000=10.0.0.5"),
     ("apply", DRILL, "80=host.example"), ("apply", DRILL, "80=10.0.0.5;x"),
     ("apply", "xyz", "80=10.0.0.5"), ("apply", DRILL), ("remove",), ("flush",),
+    # 28.2: "$" let a final newline into every rule and set name.
+    ("apply", DRILL + "\n", "80=10.0.0.5"), ("apply", DRILL, "80=10.0.0.5\n"),
     ("apply", DRILL, "80=10.0.0.5", "80=10.0.0.6"),
 ])  # fmt: skip
 def test_anything_else_is_refused(args):

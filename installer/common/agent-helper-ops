@@ -17,6 +17,8 @@ builds its own argv or edits the file itself from checked fields:
     {"op": "snap_install", "name": "hello", "channel": "latest/stable",
                            "classic": false}
     {"op": "snap_install", "path": "/abs/file.snap", "classic": false}
+    {"op": "apt_repository", "action": "add" | "remove",
+                             "repository": "ppa:owner/name" | "deb ..."}
     {"op": "user_add", <signed create_host_user>}
     {"op": "sources_codename", "from": "bookworm", "to": "trixie"}
     {"op": "rc_script_install", "service": "clamd"}
@@ -41,6 +43,13 @@ WHAT EACH MAY DO
   --dangerous, --devmode or --jailmode: a local file installs only when its
   assertions were acknowledged.  Runs in the agent's mount namespace (the
   file is the agent's download).
+* apt_repository (28.2; there is no ``add-apt-repository *`` sudo rule):
+  ``add-apt-repository [--remove] -y -- REPOSITORY``, REPOSITORY checked as
+  the agent's repository_input.apt_repository_problem checks it --
+  ``ppa:owner/name`` or a ``deb`` line with an http(s) URL and no option that
+  turns off signature checks (trusted, allow-insecure, allow-weak,
+  allow-downgrade-to-insecure); remove takes a PPA only.  Runs in the host's
+  mount namespace (add-apt-repository writes /root/.launchpadlib).
 * user_add (signed create_host_user, once per command): useradd (FreeBSD:
   ``pw useradd``) built from the SIGNED parameters only -- never uid 0, never
   a primary group with gid 0, never -o, a shell listed in /etc/shells (or a
@@ -132,32 +141,44 @@ FREEBSD_REPOS = "/usr/local/etc/pkg/repos"
 # Owner of a file this part creates (a test, not root, owns its own).
 OWNER = (0, 0)
 
-SNAP_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$")
-CHANNEL = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}(?:/[a-z0-9][a-z0-9._-]{0,63}){0,2}$")
-USER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}$")
-GROUP = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_.-]{0,31}|[0-9]{1,10})$")
-CODENAME = re.compile(r"^[a-z]{2,20}$")
-SERVICE = re.compile(r"^\w[\w.-]{0,63}$", re.ASCII)
-RC_VAR = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
-REPO_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources|repo|conf)$")
-APT_SOURCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources)$")
+# \Z, not $: "$" also matches before a trailing newline -- an rc.conf name
+# "halt\n" became a line of its own that /etc/rc ran (28.2).
+SNAP_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\Z")
+CHANNEL = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}(?:/[a-z0-9][a-z0-9._-]{0,63}){0,2}\Z")
+USER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}\Z")
+GROUP = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_.-]{0,31}|[0-9]{1,10})\Z")
+# Primary groups whose members are root or read what root reads.
+PRIVILEGED_GROUPS = frozenset(("root", "wheel", "sudo", "admin", "adm", "shadow", "disk",
+                               "kmem", "operator", "docker", "lxd", "sysmanage-agent"))
+CODENAME = re.compile(r"^[a-z]{2,20}\Z")
+SERVICE = re.compile(r"^\w[\w.-]{0,63}\Z", re.ASCII)
+RC_VAR = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
+REPO_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources|repo|conf)\Z")
+APT_SOURCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:+@~-]{0,200}\.(list|sources)\Z")
 NOLOGIN = ("/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false")
 MAX_UID = 4294967294
 MAX_FILE = 4 * 1024 * 1024
 MAX_PATH = 1024
 STDERR_TAIL = 4000
 SNAP_TIMEOUT = 1800
+APT_REPOSITORY_TIMEOUT = 600
 SWAP_MOUNTS = ("/", "/var", "/home", "/usr")
 SWAP_FILE, SWAP_SUBVOLUME, SWAP_ZVOL, FREEBSD_MD = (
     "sysmanage.swap", "sysmanage-swap", "sysmanage-swap", "md99")  # fmt: skip
 SWAP_COMMENT = "# Added by SysManage for the antivirus memory floor"
-POOL = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,254}$")
-UUID_WORD = re.compile(r"^[0-9A-Fa-f-]{1,64}$")
+POOL = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,254}\Z")
+UUID_WORD = re.compile(r"^[0-9A-Fa-f-]{1,64}\Z")
 CMDLINE = re.compile(r'^(GRUB_CMDLINE_LINUX_DEFAULT=)(["\']?)(.*?)\2\s*$')
 NAT_MARK = "# LXD NAT rules"
 REPO_COMMANDS = ("add_third_party_repository", "delete_third_party_repositories",
                  "enable_third_party_repositories", "disable_third_party_repositories")
 ENABLED_LINE = re.compile(r'^enabled\s*:\s*"?(yes|no|true|false|on|off)"?\s*,?$', re.I)
+# A signed repository name or URL that may account for a line (28.2): no
+# space, comment, section, brace, quote or escape.  BARE_TOKEN: the ones that
+# may be a line on their own.
+REPO_TOKEN = re.compile(r'^[^\s#\[\]{}"\\]{1,1024}\Z')
+BARE_TOKEN = re.compile(r"^(?:@|/|[A-Za-z][A-Za-z0-9+.-]*://)")
+PACMAN_INCLUDE = re.compile(r"^/etc/pacman\.d/[A-Za-z0-9_][A-Za-z0-9._+-]*\Z")
 
 
 def _log(op, verdict, code="", **details):
@@ -411,6 +432,55 @@ def op_snap_install(rules, _state, request, _now):
     return {"ok": done["exit_code"] == 0, **done}
 
 
+# ------------------------------------------------------------ apt_repository
+# The agent's operations/repository_input.py apt_repository_problem, again
+# here as root (tests/test_agent_helper_apt_repository.py runs both over one
+# list): the agent's account cannot be trusted to have checked it.
+
+APT_PPA = re.compile(r"\Appa:[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9._+-]*\Z", re.I)
+APT_DEB = re.compile(
+    r"\Adeb(?:-src)?[ \t]+(?:\[(?P<opts>[^\]\n]*)\][ \t]+)?"
+    r"(?P<url>https?://[^\s\[\]]+)(?P<rest>(?:[ \t]+[A-Za-z0-9._/~+-]+)*)\Z"
+)
+APT_UNSAFE_OPTIONS = ("trusted", "allow-insecure", "allow-weak", "allow-downgrade-to-insecure")
+
+
+def apt_repository(value):
+    """The repository, stripped, when it is one the agent may add."""
+    if (not isinstance(value, str) or not value or len(value) > 1024
+            or any(ord(char) < 32 and char != "\t" for char in value)):  # fmt: skip
+        raise Refused("bad_field", "repository is empty, too long or more than one line")
+    text = value.strip()
+    if APT_PPA.match(text):
+        return text
+    match = APT_DEB.match(text)
+    if not match:
+        raise Refused("bad_name", "repository is neither ppa:owner/name nor a deb line "
+                                  "with an http(s) URL")  # fmt: skip
+    for option in (match.group("opts") or "").split():
+        key = option.split("=", 1)[0].rstrip("+-").lower()
+        if key in APT_UNSAFE_OPTIONS:
+            raise Refused("bad_content", f"repository option {key} turns off signature checks")
+    return text
+
+
+def op_apt_repository(rules, _state, request, _now):
+    settings(rules)
+    action = request.get("action")
+    if action not in ("add", "remove"):
+        raise Refused("bad_field", "action is add or remove")
+    repository = apt_repository(request.get("repository"))
+    if action == "remove" and not APT_PPA.match(repository):
+        raise Refused("bad_name", "only a PPA is removed this way")
+    argv = [tool(("add-apt-repository",))]
+    if action == "remove":
+        argv.append("--remove")
+    done = run(argv + ["-y", "--", repository], APT_REPOSITORY_TIMEOUT)
+    _log("apt_repository", "allowed", action=action, repository=repository,
+         exit=done["exit_code"])  # fmt: skip
+    return {"ok": done["exit_code"] == 0, **done}
+
+
 # ------------------------------------------------------------------ user_add
 
 
@@ -426,16 +496,16 @@ def _uid(value):
 def _group(value):
     if not isinstance(value, str) or not GROUP.match(value):
         raise Refused("bad_group", "not a group name")
-    gid = int(value) if value.isdigit() else None
-    if gid is None:
-        try:
-            import grp  # pylint: disable=import-outside-toplevel
+    gid, name = (int(value), None) if value.isdigit() else (None, value)
+    try:
+        import grp  # pylint: disable=import-outside-toplevel
 
-            gid = grp.getgrnam(value).gr_gid
-        except (ImportError, KeyError):
-            gid = None  # useradd says it does not exist
-    if gid == 0:
-        raise Refused("bad_group", "never a primary group with gid 0")
+        entry = grp.getgrgid(gid) if gid is not None else grp.getgrnam(name)
+        gid, name = entry.gr_gid, entry.gr_name
+    except (ImportError, KeyError, OverflowError):
+        pass  # useradd says it does not exist
+    if gid == 0 or name in PRIVILEGED_GROUPS:
+        raise Refused("bad_group", "never a primary group with gid 0 or admin power")
     return value
 
 
@@ -685,22 +755,35 @@ def repo_tokens(kind, params):
     for entry in entries:
         for key in ("repository", "name", "url"):
             value = entry.get(key)
-            if isinstance(value, str) and value.strip():
+            if isinstance(value, str) and repo_token(value.strip()):
                 tokens.add(value.strip())
         if isinstance(entry.get("file_path"), str):
             paths.add(entry["file_path"])
     for name in list(tokens):
-        if re.match(r"^[A-Za-z0-9._-]+$", name):
+        if re.match(r"^[A-Za-z0-9._-]+\Z", name):
             paths.add(f"{FREEBSD_REPOS}/{name}.conf")
     return tokens, paths, max(1, len(entries))
 
 
+def repo_token(value):
+    """Whether a signed name or URL may account for a line at all: one
+    printable word, nothing a repository file reads as structure (28.2)."""
+    return bool(REPO_TOKEN.match(value)) and value.isprintable()
+
+
 def _line_forms(tokens):
+    """The lines the signed names and URLs account for.  Only a URL, a path
+    or an apk ``@tag`` is a line on its own (apk's and pkgin's lists): a
+    bare name such as ``SigLevel=Never`` is not.  pacman may ``Include``
+    only a mirror list in /etc/pacman.d, as the agent's own check says."""
     forms = set()
+    bare = [one for one in tokens if BARE_TOKEN.match(one)]
     for one in tokens:
-        forms.update({f"[{one}]", f"Server = {one}", f"Include = {one}", one,
-                      f"{one}: {{", f'url: "{one}",'})  # fmt: skip
-        forms.update(f"{one} {two}" for two in tokens)
+        forms.update({f"[{one}]", f"Server = {one}", f"{one}: {{", f'url: "{one}",'})
+        if PACMAN_INCLUDE.match(one):
+            forms.add(f"Include = {one}")
+    forms.update(bare)
+    forms.update(f"{one} {two}" for one in bare for two in bare)
     return forms
 
 
@@ -710,11 +793,13 @@ def _bare(line):
 
 def check_content(old, new, tokens):
     """Every line ``new`` adds is a toggle of an existing line, an enabled
-    switch, structure, or a repository line form over the signed values."""
-    have = {line.strip() for line in old.splitlines()}
-    toggles = {_bare(line) for line in old.splitlines()}
+    switch, structure, or a repository line form over the signed values.
+    Lines are what the package managers read: split at newlines alone, so a
+    carriage return or other break inside one leaves it unmatched (28.2)."""
+    have = {line.strip() for line in old.split("\n")}
+    toggles = {_bare(line) for line in old.split("\n")}
     forms = _line_forms(tokens)
-    for line in new.splitlines():
+    for line in new.split("\n"):
         text = line.strip()
         if (text in have or not text or text in ("{", "}") or _bare(text) in toggles
                 or text in forms or ENABLED_LINE.match(text)):  # fmt: skip
@@ -838,6 +923,7 @@ def op_swap_file_mode(rules, _state, request, _now):
 
 OPS = {
     "snap_install": op_snap_install,
+    "apt_repository": op_apt_repository,
     "user_add": op_user_add,
     "sources_codename": op_sources_codename,
     "rc_script_install": op_rc_script_install,

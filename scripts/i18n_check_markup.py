@@ -108,38 +108,56 @@ def gather():
     found = []
     for surface in strict.SURFACES:
         if surface["kind"] == "po":
-            for lang, path in strict.po_files(surface):
-                for msgid, msgstr in strict.read_po(path).items():
-                    if not _TAG.search(msgid):
-                        continue
-                    en_sig, loc_sig = signature(msgid), signature(msgstr)
-                    if en_sig != loc_sig:
-                        found.append(
-                            (surface["name"], lang, path, msgid, msgid, en_sig, loc_sig)
-                        )
-            continue
-
-        locales = strict.json_locales(surface)
-        if strict.EN not in locales:
-            continue
-        _, english = locales[strict.EN]
-        for lang, (path, values) in sorted(locales.items()):
-            if lang == strict.EN:
-                continue
-            for key, en_value in english.items():
-                if not _TAG.search(en_value):
-                    continue
-                value = values.get(key)
-                # A gap is translate-check's problem, not ours; reporting it
-                # here would name the same string under two different faults.
-                if not isinstance(value, str) or value.startswith(strict.TODO.strip()):
-                    continue
-                en_sig, loc_sig = signature(en_value), signature(value)
-                if en_sig != loc_sig:
-                    found.append(
-                        (surface["name"], lang, path, key, en_value, en_sig, loc_sig)
-                    )
+            found.extend(_po_mismatches(surface))
+        else:
+            found.extend(_json_mismatches(surface))
     return found
+
+
+def _po_mismatches(surface):
+    """Markup mismatches in one .po surface."""
+    found = []
+    for lang, path in strict.po_files(surface):
+        for msgid, msgstr in strict.read_po(path).items():
+            if not _TAG.search(msgid):
+                continue
+            en_sig, loc_sig = signature(msgid), signature(msgstr)
+            if en_sig != loc_sig:
+                found.append(
+                    (surface["name"], lang, path, msgid, msgid, en_sig, loc_sig)
+                )
+    return found
+
+
+def _json_mismatches(surface):
+    """Markup mismatches in one JSON surface."""
+    locales = strict.json_locales(surface)
+    if strict.EN not in locales:
+        return []
+    _, english = locales[strict.EN]
+    found = []
+    for lang, (path, values) in sorted(locales.items()):
+        if lang == strict.EN:
+            continue
+        for key, en_value in english.items():
+            sigs = _json_signatures(en_value, values.get(key))
+            if sigs:
+                found.append((surface["name"], lang, path, key, en_value) + sigs)
+    return found
+
+
+def _json_signatures(en_value, value):
+    """(en_sig, loc_sig) when ``value`` lost or gained markup, else None."""
+    if not _TAG.search(en_value):
+        return None
+    # A gap is translate-check's problem, not ours; reporting it
+    # here would name the same string under two different faults.
+    if not isinstance(value, str) or value.startswith(strict.TODO.strip()):
+        return None
+    en_sig, loc_sig = signature(en_value), signature(value)
+    if en_sig != loc_sig:
+        return en_sig, loc_sig
+    return None
 
 
 def identity(violation):
@@ -193,6 +211,63 @@ def show(violations, limit):
         print(f"  ... and {len(violations) - limit} more")
 
 
+def _requeue(violations) -> int:
+    """``--requeue``: re-mark every violation for translation."""
+    if not violations:
+        print("[OK] nothing to requeue")
+        return 0
+    # Same requeue used by i18n_strict, so .po and JSON are handled
+    # identically here and there -- one implementation, one behavior.
+    items = [(s, lang, path, key, en) for s, lang, path, key, en, _, _ in violations]
+    total = strict.do_requeue(items, [])
+    print(f"requeued {total} value(s); run `make translate` to refill them,")
+    print("then `python3 scripts/i18n_check_markup.py --prune`.")
+    return 0
+
+
+def _fail_new(new, limit) -> int:
+    """Report translations that lost (or gained) markup."""
+    print(
+        f"\nFAIL: {len(new)} translation(s) do not carry the markup of "
+        "their English source.\n"
+    )
+    show(new, limit)
+    print(
+        "\nThe page still renders, which is what makes this class of bug survive:\n"
+        "a dropped <code> turns a command into prose, a dropped <strong> loses the\n"
+        "emphasis, and no other gate looks at structure.\n"
+        "\nWHAT TO DO:\n"
+        "  * If YOU just wrote the translation, put the missing tag back.\n"
+        "  * If a translation run produced it, re-translate the offenders:\n"
+        "        make i18n-markup-fix SERVICE=http://<gpu-box>:8765\n"
+        "    (requeue -> translate -> prune -> verify. Needs the GPU service,\n"
+        "     which is why it is NOT part of make lint.)\n"
+        "  * If the English changed and the tag is genuinely gone, the\n"
+        "    translations are stale: `make i18n-fix` re-translates those.\n"
+    )
+    return 1
+
+
+def _fail_fixed(fixed, limit) -> int:
+    """Report baseline entries that are now clean and must be pruned."""
+    print(
+        f"\nFAIL: {len(fixed)} baseline "
+        f"{'entry' if len(fixed) == 1 else 'entries'} are now clean -- "
+        "the ratchet must tighten.\n"
+    )
+    for surface, lang, key in sorted(fixed)[:limit]:
+        label = key if len(key) <= 70 else key[:67] + "..."
+        print(f"  [{surface}] {lang}  {label}")
+    if len(fixed) > limit:
+        print(f"  ... and {len(fixed) - limit} more")
+    print(
+        "\nWHAT TO DO: they were fixed, so retire them from the baseline:\n"
+        "  python3 scripts/i18n_check_markup.py --prune\n"
+        "(or `make i18n-markup-fix`, which prunes as its third step)\n"
+    )
+    return 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", action="store_true")
@@ -210,18 +285,7 @@ def main() -> int:
         return 0
 
     if args.requeue:
-        if not violations:
-            print("[OK] nothing to requeue")
-            return 0
-        # Same requeue used by i18n_strict, so .po and JSON are handled
-        # identically here and there -- one implementation, one behavior.
-        items = [
-            (s, lang, path, key, en) for s, lang, path, key, en, _, _ in violations
-        ]
-        total = strict.do_requeue(items, [])
-        print(f"requeued {total} value(s); run `make translate` to refill them,")
-        print("then `python3 scripts/i18n_check_markup.py --prune`.")
-        return 0
+        return _requeue(violations)
 
     known = load_baseline()
     fixed = known - current
@@ -234,43 +298,10 @@ def main() -> int:
 
     new = [v for v in violations if identity(v) not in known]
     if new:
-        print(
-            f"\nFAIL: {len(new)} translation(s) do not carry the markup of "
-            "their English source.\n"
-        )
-        show(new, args.limit)
-        print(
-            "\nThe page still renders, which is what makes this class of bug survive:\n"
-            "a dropped <code> turns a command into prose, a dropped <strong> loses the\n"
-            "emphasis, and no other gate looks at structure.\n"
-            "\nWHAT TO DO:\n"
-            "  * If YOU just wrote the translation, put the missing tag back.\n"
-            "  * If a translation run produced it, re-translate the offenders:\n"
-            "        make i18n-markup-fix SERVICE=http://<gpu-box>:8765\n"
-            "    (requeue -> translate -> prune -> verify. Needs the GPU service,\n"
-            "     which is why it is NOT part of make lint.)\n"
-            "  * If the English changed and the tag is genuinely gone, the\n"
-            "    translations are stale: `make i18n-fix` re-translates those.\n"
-        )
-        return 1
+        return _fail_new(new, args.limit)
 
     if fixed:
-        print(
-            f"\nFAIL: {len(fixed)} baseline "
-            f"{'entry' if len(fixed) == 1 else 'entries'} are now clean -- "
-            "the ratchet must tighten.\n"
-        )
-        for surface, lang, key in sorted(fixed)[: args.limit]:
-            label = key if len(key) <= 70 else key[:67] + "..."
-            print(f"  [{surface}] {lang}  {label}")
-        if len(fixed) > args.limit:
-            print(f"  ... and {len(fixed) - args.limit} more")
-        print(
-            "\nWHAT TO DO: they were fixed, so retire them from the baseline:\n"
-            "  python3 scripts/i18n_check_markup.py --prune\n"
-            "(or `make i18n-markup-fix`, which prunes as its third step)\n"
-        )
-        return 1
+        return _fail_fixed(fixed, args.limit)
 
     if known:
         print(

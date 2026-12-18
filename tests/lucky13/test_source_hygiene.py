@@ -34,6 +34,11 @@ ALLOWED = {
         "a build-time tool: loads the module it has just compiled, at a fixed "
         "path beside itself, to self-test it before a package ships it"
     ),
+    ("6", "src/sysmanage_agent/collection/quarantine_paths.py"): (
+        "quarantine TESTS a directory for group/other write bits to decide "
+        "whether a root-owned symlink in it may be followed (28.2); it never "
+        "sets a mode"
+    ),
     ("6", "src/sysmanage_agent/backup/storage_audit.py"): (
         "the read-only storage audit TESTS for write bits (mode & 0o222) on "
         "finished backup packs to report ones a host could still change; it "

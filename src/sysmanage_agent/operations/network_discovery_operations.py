@@ -63,7 +63,7 @@ def state_path() -> Path:
 def _clamp_interval(value: Any) -> int:
     try:
         seconds = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # Infinity (28.2 fuzz)
         return DEFAULT_INTERVAL_SECONDS
     return max(MIN_INTERVAL_SECONDS, min(MAX_INTERVAL_SECONDS, seconds))
 

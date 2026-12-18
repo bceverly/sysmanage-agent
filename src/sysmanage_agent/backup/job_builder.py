@@ -13,6 +13,7 @@ arbitrary path.
 import posixpath
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from src.sysmanage_agent.backup import agent_trust
 from src.sysmanage_agent.backup import job_validation as v
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_paths
@@ -305,12 +306,14 @@ def _restore_paths(
     params: Dict[str, Any], in_place: bool, state_dir: str
 ) -> Dict[str, List[str]]:
     """The restore's ``include`` / ``exclude`` keys (only those that are set);
-    in place, specific paths only and the agent's own state left out."""
+    in place, specific paths only and the agent's own state and trust
+    configuration (agent_trust) left out."""
     include = _patterns(params.get("include"), "include")
     exclude = _patterns(params.get("exclude"), "exclude")
     if in_place:
         include = _in_place_includes(include)
         exclude = exclude + [state_dir.rstrip("/") or "/"]
+        exclude += agent_trust.restore_excludes()
     out: Dict[str, List[str]] = {}
     if include:
         out["include"] = include
@@ -344,7 +347,8 @@ def build_restore_job(
     ``check_first`` refuses a damaged snapshot before anything is written;
     the paths must be specific (``_in_place_includes``) and the agent's own
     state directory is always left out, so a restore cannot put back an old
-    copy of the agent's database and host token.  Unsigned snapshots are
+    copy of the agent's database and host token, and so is its trust
+    configuration (settings, pins, sudo and helper rules: agent_trust).  Unsigned snapshots are
     restored only when the server explicitly allows it.
     """
     if not isinstance(params, dict):

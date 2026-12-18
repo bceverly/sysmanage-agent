@@ -32,6 +32,7 @@ ci:scorecard | advisory | advisory | - | advisory | P: private repository: Score
 ci:security-matrix | - | - | - | - | -
 ci:semgrep-backdoor | gating | gating | gating | gating | -
 ci:semgrep-cloud | advisory | advisory | - | - | P: private repository: no Semgrep App token in CI; D: no Semgrep App token here; the registry packs and the backdoor rules gate
+ci:semgrep-codebase | gating | gating | gating | - | D: no product code: the rules cover the server, agent and Pro+ routes and command handlers (ROADMAP 28.7)
 ci:semgrep-packs | gating | gating | gating | gating | -
 ci:snyk | advisory | advisory | - | - | S: advisory enrichment, needs SNYK_TOKEN; Safety + pip-audit + OSV + npm audit gate; A: advisory enrichment, needs SNYK_TOKEN; Safety + pip-audit + OSV gate
 ci:sonarcloud | advisory | advisory | - | - | S: advisory quality gate on push to main (public repositories only); A: advisory quality gate on push to main (public repositories only)

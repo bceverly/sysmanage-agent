@@ -605,7 +605,7 @@ class BSDUpdateDetector(
             if platform.system() == "OpenBSD":
                 cmd = elevate(["pkg_add", package_name], "OpenBSD")  # doas -n
             else:
-                cmd = elevate(["pkg", "install", "-y", package_name], "FreeBSD")
+                cmd = elevate(["pkg", "install", "-y", "--", package_name], "FreeBSD")
 
             result = subprocess.run(  # nosec B603, B607
                 cmd,

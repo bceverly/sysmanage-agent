@@ -276,7 +276,10 @@ class TestMessageHandlerReceiver:  # pylint: disable=too-many-public-methods
     async def test_message_receiver_registration_success(self):
         """Test message_receiver processing registration_success message."""
         reg_message = json.dumps(
-            {"message_type": "registration_success", "host_id": "host-456"}
+            {
+                "message_type": "registration_success",
+                "host_id": "0b3c6a5e-9f0e-4d43-a3a6-3f3d2a7c1e11",
+            }
         )
         self.mock_agent.websocket.recv = AsyncMock(side_effect=[reg_message])
         self.mock_agent.handle_registration_success = AsyncMock()

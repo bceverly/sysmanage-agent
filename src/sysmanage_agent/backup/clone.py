@@ -23,6 +23,7 @@ id, the snapshot name, the copy's name and MAC, the proxy URL (whose client
 must be this run's) and its trust, and the tokens the first boot writes.
 """
 
+import json
 import posixpath
 import re
 from datetime import datetime, timedelta, timezone
@@ -44,20 +45,22 @@ MAX_HOURS = 24
 MAX_SEED_BYTES = 8 * 1024 * 1024
 MAX_SHEET_BYTES = 4 * 1024 * 1024
 
-_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+# \Z, not $: "$" also matches before a final newline, and these values
+# land in clones.csv and the first-boot script (28.2).
+_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
 # A locally administered address in QEMU's own range: the VM's new MAC.
-_MAC = re.compile(r"^52:54:00(?::[0-9a-f]{2}){3}$")
+_MAC = re.compile(r"^52:54:00(?::[0-9a-f]{2}){3}\Z")
 # A machine's own (unicast) MAC: the one that boots the installer over PXE.
-_METAL_MAC = re.compile(r"^[0-9a-f][02468ace](?::[0-9a-f]{2}){5}$")
+_METAL_MAC = re.compile(r"^[0-9a-f][02468ace](?::[0-9a-f]{2}){5}\Z")
 TARGETS = ("vm", "metal")
 # ``new``: a copy with an identity of its own (``--as`` its name), enrolled as
 # a NEW host.  ``keep``: a dead host rebuilt as itself on other hardware -- no
 # copies file, so the restore keeps the host's identity, and the first boot
 # takes over the host's own record with a one-time re-enroll code.
 IDENTITIES = ("new", "keep")
-_TOKEN = re.compile(r"^[A-Za-z0-9_.:-]{16,256}$")
+_TOKEN = re.compile(r"^[A-Za-z0-9_.:-]{16,256}\Z")
 _SERVER_URL = re.compile(
-    r"^https?://[A-Za-z0-9.\-\[\]:]{1,300}(?:/[A-Za-z0-9._~/-]*)?$"
+    r"^https?://[A-Za-z0-9.\-\[\]:]{1,300}(?:/[A-Za-z0-9._~/-]*)?\Z"
 )
 
 
@@ -221,8 +224,10 @@ def check_request(params: Any, run_id: str) -> Dict[str, Any]:
 
 
 def _yaml_str(value: str) -> str:
-    """A YAML double-quoted scalar of a value already held to a pattern."""
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    """A YAML double-quoted scalar of a value already held to a pattern:
+    JSON's string form (a subset of YAML's), so a control character or a
+    line break is an escape, never a new line of the script (28.2)."""
+    return json.dumps(value)
 
 
 def first_boot(request: Dict[str, Any]) -> str:
@@ -313,7 +318,7 @@ def render_grant(  # pylint: disable=too-many-arguments,too-many-positional-argu
         f"expires = {expires}",
         f"label = {label(run_id)}",
     ]
-    return "\n".join(lines) + "\n"
+    return proxy_access.grant_text(lines)
 
 
 # --- the jobs ---------------------------------------------------------------

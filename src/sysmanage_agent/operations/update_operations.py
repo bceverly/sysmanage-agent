@@ -15,16 +15,19 @@ from typing import Any, Dict
 from src.database import run_ledger
 from src.i18n import _
 from src.sysmanage_agent.operations import update_disk_preflight as disk_preflight
+from src.sysmanage_agent.operations import update_scan_check
 from src.sysmanage_agent.collection import restate_release_updates
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
 from src.sysmanage_agent.communication import send_on_change
 from src.sysmanage_agent.operations.package_name_guard import (
     label_problem,
+    package_list_problem,
     package_name_problem,
 )
 
 # The agent's own package: upgraded last, on its own (2026-11-19).
 SELF_PACKAGE = "sysmanage-agent"
+MAX_UPDATE_NAMES = 2000
 
 
 class UpdateOperations:
@@ -35,6 +38,9 @@ class UpdateOperations:
         self.agent = agent_instance
         self.logger = logging.getLogger(__name__)
         self._background_update_task = None
+        # One batch at a time: a second apply_updates replaced the task of
+        # one still running, and the two ran package managers at once (28.2).
+        self._update_lock = asyncio.Lock()
 
     async def check_updates(self) -> Dict[str, Any]:
         """Check for available updates for installed packages."""
@@ -53,6 +59,7 @@ class UpdateOperations:
             # Run the blocking call in a thread so the event loop keeps
             # delivering heartbeats while updates are being detected.
             update_info = await asyncio.to_thread(update_detector.get_available_updates)
+            update_scan_check.remember(update_info)
 
             # Add hostname to update data for server processing
             system_info = self.agent.registration.get_system_info()
@@ -92,7 +99,10 @@ class UpdateOperations:
             # Old format: {"package_names": [...], "package_managers": [...]}
             # New format: {"packages": [{"package_name": "...", "bundle_id": "...", "package_manager": "..."}]}
 
-            packages_list = parameters.get("packages", [])
+            packages_list = parameters.get("packages") or []
+            problem = package_list_problem(packages_list)
+            if problem:
+                return self._refused_request(problem)
             if packages_list:
                 # New format with packages array
                 package_names = [pkg.get("package_name") for pkg in packages_list]
@@ -107,6 +117,13 @@ class UpdateOperations:
                     "success": False,
                     "error": _("No packages specified for update"),
                 }
+            if (
+                not isinstance(package_names, list)
+                or len(package_names) > MAX_UPDATE_NAMES
+            ):
+                return self._refused_request(
+                    "package_names is not a list of a sane length"
+                )
 
             # Start the update process in a background task to avoid blocking WebSocket
             # Store task reference to prevent garbage collection
@@ -124,6 +141,11 @@ class UpdateOperations:
         except Exception as error:
             self.logger.error(_("Failed to start updates: %s"), error)
             return {"success": False, "error": str(error)}
+
+    def _refused_request(self, problem: str) -> Dict[str, Any]:
+        """A malformed request (28.2): the reason to the log, a fixed answer."""
+        self.logger.warning("Refused an update request: %s", problem)
+        return {"success": False, "error": _("Invalid package list")}
 
     @staticmethod
     def _command_name(package: dict):
@@ -144,6 +166,11 @@ class UpdateOperations:
                 or package.get("bundle_id")
                 or (package.get("name"))
             )
+        if package.get("package_manager") in ("winget", "mas"):
+            # What their applicators hand the tool: the id when there is one
+            # (winget upgrade --id, mas upgrade); a "name" alone was checked
+            # while the unchecked bundle_id ran (28.2).
+            return package.get("bundle_id") or package.get("name")
         return package.get("name")
 
     def _drop_unsafe_names(self, packages: list):
@@ -156,7 +183,9 @@ class UpdateOperations:
                 # softwareupdate installs by label, a title with spaces.
                 problem = label_problem(package.get("bundle_id") or package.get("name"))
             else:
-                problem = package_name_problem(self._command_name(package))
+                problem = package_name_problem(
+                    self._command_name(package), package.get("package_manager")
+                )
             if problem:
                 self.logger.warning(
                     "Refusing package %r: %s", package.get("name"), problem
@@ -307,6 +336,7 @@ class UpdateOperations:
         fresh_update_info = await loop.run_in_executor(
             None, fresh_update_detector.get_available_updates
         )
+        update_scan_check.remember(fresh_update_info)
         fresh_update_info["hostname"] = hostname
 
         self.logger.info(
@@ -336,7 +366,17 @@ class UpdateOperations:
     async def _apply_updates_background(
         self, package_names: list, package_managers, packages_list=None
     ):
-        """Apply updates in background to avoid blocking WebSocket connection."""
+        """Apply updates in background to avoid blocking WebSocket connection;
+        a batch waits for the one before it to finish."""
+        async with self._update_lock:
+            await self._apply_updates_batch(
+                package_names, package_managers, packages_list
+            )
+
+    async def _apply_updates_batch(
+        self, package_names: list, package_managers, packages_list=None
+    ):
+        """One update batch, start to finish."""
         try:
             self.logger.info("Starting background update process")
             update_detector = UpdateDetector()
@@ -354,6 +394,12 @@ class UpdateOperations:
                 )
 
             valid_packages, refused = self._drop_unsafe_names(valid_packages)
+            # Only what this host's own scan lists (28.2): an "update" of a
+            # package that is not installed installs it on some managers.
+            valid_packages, unlisted = await update_scan_check.split(
+                valid_packages, update_detector.get_available_updates
+            )
+            refused.extend(unlisted)
             # restate from its GitHub release: Equip's upgrade, not a
             # package manager (collection/restate_release_updates.py).
             valid_packages, restate = restate_release_updates.split(valid_packages)

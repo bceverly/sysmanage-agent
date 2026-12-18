@@ -22,7 +22,8 @@ from typing import Any, Dict, Optional
 from src.sysmanage_agent.core.agent_privileges import command_tool, elevate
 from src.sysmanage_agent.core import aiofiles_compat as aiofiles
 from src.sysmanage_agent.core import root_helper
-from src.sysmanage_agent.operations import plan_steps
+from src.sysmanage_agent.operations import plan_steps, script_approval
+from src.sysmanage_agent.operations import sequence_bounds
 from src.i18n import _
 
 # ``asyncio`` is imported (used by the command-sequence handlers below) and
@@ -43,7 +44,8 @@ from src.sysmanage_agent.operations.generic_deployment_plan import (
 # this module and the plan mixin to avoid a circular import).  ``_decode_command_output``
 # is re-exported here so ``src.sysmanage_agent.wsl.capability`` can keep importing
 # it from ``generic_deployment``.
-from src.sysmanage_agent.operations.generic_deployment_helpers import (  # pylint: disable=unused-import
+# pylint: disable-next=unused-import
+from src.sysmanage_agent.operations.generic_deployment_helpers import (
     _decode_command_output,
 )
 
@@ -82,6 +84,18 @@ class GenericDeployment(GenericDeploymentPlanMixin):
         files = parameters.get("files", [])
         if not files:
             return {"success": False, "error": _("No files provided")}
+        refused = _files_refusal(files)
+        if refused:
+            self.logger.warning("Refused a deploy_files command: %s", refused)
+            # ``errors`` too: a deployment plan reports a files phase by it.
+            return {
+                "success": False,
+                "error": refused,
+                "errors": [refused],
+                "deployed_files": [],
+                "deployed_count": 0,
+                "error_count": 1,
+            }
 
         deployed_files = []
         errors = []
@@ -607,11 +621,12 @@ class GenericDeployment(GenericDeploymentPlanMixin):
             {success, completed_steps, total_steps, results[], errors[]}
         """
         steps = parameters.get("steps", [])
-        if not steps:
-            return {"success": False, "error": _("No steps provided")}
+        refused = self._sequence_refusal(steps)
+        if refused:
+            return refused
 
-        progress_type = parameters.get(
-            "progress_message_type", "command_sequence_progress"
+        progress_type = sequence_bounds.progress_type(
+            parameters.get("progress_message_type")
         )
         child_host_id = parameters.get("child_host_id")
 
@@ -711,6 +726,22 @@ class GenericDeployment(GenericDeploymentPlanMixin):
             "errors": errors if errors else [],
         }
 
+    def _sequence_refusal(self, steps: Any) -> Optional[Dict[str, Any]]:
+        """Why a command sequence may not start, or None.
+
+        Shell and wait-condition steps run server-supplied commands: with
+        script execution off the whole sequence is refused before any step
+        runs, so a deploy_file step is never half-applied (ROADMAP 28.2)."""
+        if not steps:
+            return {"success": False, "error": _("No steps provided")}
+        bad = sequence_bounds.steps_refusal(steps)
+        if bad:
+            self.logger.warning(_("Refused command sequence: %s"), bad)
+            return {"success": False, "error": bad}
+        if not _runs_commands(steps):
+            return None
+        return script_approval.check_enabled(self.agent, "execute_command_sequence")
+
     async def _execute_shell_step(self, step: Dict[str, Any]) -> Dict[str, Any]:
         """Execute a shell command step."""
         command = step.get("command", "")
@@ -753,13 +784,14 @@ class GenericDeployment(GenericDeploymentPlanMixin):
         """Execute a wait condition step, polling until match or timeout."""
         command = step.get("command", "")
         match_str = step.get("match", "")
-        timeout = step.get("timeout", 120)
-        interval = step.get("interval", 5)
+        # Both checked by sequence_bounds before the sequence started.
+        timeout = float(step.get("timeout", sequence_bounds.WAIT_TIMEOUT))
+        interval = sequence_bounds.interval_seconds(step.get("interval"))
 
         if not command:
             return {"success": False, "error": _("Empty wait_condition command")}
 
-        elapsed = 0
+        elapsed = 0.0
         last_output = ""
         while elapsed < timeout:
             result = await self.agent.execute_shell_command(
@@ -792,6 +824,65 @@ class GenericDeployment(GenericDeploymentPlanMixin):
             await self.agent.send_message(message)
         except Exception as exc:
             self.logger.warning(_("Failed to send progress message: %s"), exc)
+
+
+# One deploy_files command: at most this many files and this many bytes of
+# content in all (the root helper caps one file at 64 MiB on its path).
+MAX_DEPLOY_FILES = 256
+MAX_DEPLOY_BYTES = 64 * 1024 * 1024
+
+
+def _files_refusal(files: Any) -> Optional[str]:
+    """Why a ``files`` list is refused before anything is written, or None.
+    Checked whole first, so an oversized command never half-applies."""
+    if not isinstance(files, list) or not all(isinstance(f, dict) for f in files):
+        return _("Files must be a list of file entries")
+    if len(files) > MAX_DEPLOY_FILES:
+        return _("Too many files in one deployment (at most %d)") % MAX_DEPLOY_FILES
+    total = sum(_content_size(f.get("content")) for f in files)
+    if total > MAX_DEPLOY_BYTES:
+        return _("File contents in one deployment exceed %d bytes") % MAX_DEPLOY_BYTES
+    # Every entry, before the first is written: an entry that could only fail
+    # when reached left the ones before it deployed (28.2 fuzz).
+    for spec in files:
+        problem = sequence_bounds.file_spec_refusal(spec) or _hash_refusal(spec)
+        if problem:
+            return problem
+    return None
+
+
+def _hash_refusal(spec: Dict[str, Any]) -> Optional[str]:
+    """The pre-write SHA-256 check of ``_verify_pre_write_hash``, for the
+    whole list up front."""
+    expected = spec.get("expected_sha256")
+    if not expected:
+        return None
+    content = spec["content"]
+    if content and not content.endswith("\n"):
+        content += "\n"
+    actual = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    if actual == expected.lower():
+        return None
+    return _("The content of a file to deploy does not match its expected SHA-256")
+
+
+def _content_size(content: Any) -> int:
+    if isinstance(content, str):
+        return len(content.encode("utf-8", "surrogatepass"))
+    return len(content) if isinstance(content, bytes) else 0
+
+
+def _runs_commands(steps: Any) -> bool:
+    """Whether a command sequence has a step that runs a command; a step
+    that is not a dict, or an unknown type, counts (fail closed)."""
+    if not isinstance(steps, list):
+        return True
+    for step in steps:
+        if not isinstance(step, dict):
+            return True
+        if step.get("type", "shell") != "deploy_file":
+            return True
+    return False
 
 
 def _mode_to_permissions(mode: Any) -> str:

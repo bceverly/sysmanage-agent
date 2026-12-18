@@ -135,7 +135,7 @@ EN = "en"
 # behind green gates in the first place.  Only genuine non-prose is excluded
 # here (pure punctuation or digits, a bare URL); everything else that should
 # stay English is a deliberate, visible entry in the allow-list.
-_NOT_PROSE = re.compile(r"^[\W\d_]*$|^https?://\S*$")
+_NOT_PROSE = re.compile(r"^[\W\d_]*\Z|^https?://\S*\Z")
 
 
 # A tooling placeholder that leaked into a locale: "[MISSING:some.key]".  The
@@ -146,7 +146,7 @@ _NOT_PROSE = re.compile(r"^[\W\d_]*$|^https?://\S*$")
 # not [TODO], not English-identical, not wrong-script, and carries no markup.
 # The dotted key is the reliable part, so match on that.
 _PLACEHOLDER_VALUE = re.compile(
-    r"^\s*\[[^\]:]{1,40}:\s*[a-z0-9_]+(?:\.[a-z0-9_-]+)+\s*\]\s*$", re.I
+    r"^\s*\[[^\]:]{1,40}:\s*[a-z0-9_]+(?:\.[a-z0-9_-]+)+\s*\]\s*\Z", re.I
 )
 
 
@@ -165,7 +165,7 @@ def is_placeholder(text: str) -> bool:
 # (translate_i18n._unwrap_envelope); this is the gate that keeps one from
 # reaching a reader again if some other producer does the same thing.
 _ENVELOPE_VALUE = re.compile(
-    r"^\s*\{\s*['\"](?:original|translated)['\"]\s*:.*\}\s*$", re.S
+    r"^\s*\{\s*['\"](?:original|translated)['\"]\s*:.*\}\s*\Z", re.S
 )
 
 
@@ -309,7 +309,7 @@ class Allow:
     """
 
     _SCOPE = re.compile(
-        r"^([a-z]{2}(?:_[A-Z]{2})?(?:\s*,\s*[a-z]{2}(?:_[A-Z]{2})?)*)\s*:\s*(.+)$"
+        r"^([a-z]{2}(?:_[A-Z]{2})?(?:\s*,\s*[a-z]{2}(?:_[A-Z]{2})?)*)\s*:\s*(.+)\Z"
     )
 
     def __init__(self, path: Path):
@@ -408,43 +408,49 @@ def json_locales(surface):
     return out
 
 
-_PO_DIRECTIVE = re.compile(r'^(msgid|msgstr)\s+"(.*)"\s*$')
-_PO_CONTINUATION = re.compile(r'^"(.*)"\s*$')
+_PO_DIRECTIVE = re.compile(r'^(msgid|msgstr)\s+"(.*)"\s*\Z')
+_PO_CONTINUATION = re.compile(r'^"(.*)"\s*\Z')
 
 
 def po_unescape(text: str) -> str:
     return text.replace(r"\"", '"').replace(r"\n", "\n").replace(r"\\", "\\")
 
 
+def _po_flush(state, entries):
+    """Record the entry being read, when it is a non-empty msgstr."""
+    if state["field"] == "msgstr" and state["key"]:
+        value = po_unescape("".join(state["buf"]))
+        if value:
+            entries[state["key"]] = value
+
+
+def _po_read_line(line, state, entries):
+    """Advance the reader of ``read_po`` by one stripped line."""
+    directive = _PO_DIRECTIVE.match(line)
+    if directive:
+        name, first = directive.groups()
+        if name == "msgid":
+            _po_flush(state, entries)
+            state["field"], state["buf"] = "msgid", [first]
+        else:
+            state["key"] = po_unescape("".join(state["buf"]))
+            state["field"], state["buf"] = "msgstr", [first]
+        return
+    continuation = _PO_CONTINUATION.match(line)
+    if continuation and state["field"]:
+        state["buf"].append(continuation.group(1))
+        return
+    _po_flush(state, entries)
+    state["field"], state["buf"] = None, []
+
+
 def read_po(path: Path):
     """{msgid: msgstr} for entries with a non-empty translation."""
-    entries, key, buf, field = {}, None, [], None
-
-    def flush():
-        if field == "msgstr" and key:
-            value = po_unescape("".join(buf))
-            if value:
-                entries[key] = value
-
+    entries = {}
+    state = {"key": None, "buf": [], "field": None}
     for raw in path.read_text(encoding="utf-8").split("\n"):
-        line = raw.strip()
-        directive = _PO_DIRECTIVE.match(line)
-        if directive:
-            name, first = directive.groups()
-            if name == "msgid":
-                flush()
-                field, buf = "msgid", [first]
-            else:
-                key = po_unescape("".join(buf))
-                field, buf = "msgstr", [first]
-            continue
-        continuation = _PO_CONTINUATION.match(line)
-        if continuation and field:
-            buf.append(continuation.group(1))
-            continue
-        flush()
-        field, buf = None, []
-    flush()
+        _po_read_line(raw.strip(), state, entries)
+    _po_flush(state, entries)
     entries.pop("", None)
     return entries
 
@@ -479,44 +485,47 @@ def check_json(surface, allow, hashes):
     locales = json_locales(surface)
     if EN not in locales:
         return [], [], []
+    found = {"english": [], "stale": [], "wrong": []}
+    for lang, path, key, value, src in _json_translations(locales):
+        verdict = _json_verdict(lang, key, value, src, allow, hashes)
+        if verdict:
+            found[verdict].append((surface["name"], lang, path, key, src))
+    return found["english"], found["stale"], found["wrong"]
+
+
+def _json_translations(locales):
+    """(lang, path, key, value, English or None) for every non-English value."""
     _, en = locales[EN]
-    english, stale, wrong = [], [], []
     for lang, (path, loc) in sorted(locales.items()):
         if lang == EN:
             continue
         for key, value in loc.items():
-            src = en.get(key)
-            if src is None or value.startswith(TODO) or not value.strip():
-                continue  # absent / already queued -- the completeness gate owns these
-            # The allow-list is consulted FIRST, including for wrong-script.
-            # It has to be: a language picker legitimately renders native
-            # names ("ko - 한국어") in every locale, and with the script check
-            # ahead of it there would be no way to say so.  The safety comes
-            # from the rules being whole-value (fullmatch) and tight, not from
-            # denying the escape hatch.
-            # Script check FIRST and source-aware: "may stay English" must not
-            # mean "may be in any language at all".
-            if is_placeholder(value) and not is_placeholder(src):
-                # Same remedy as wrong-language: it is not a translation at all.
-                wrong.append((surface["name"], lang, path, key, src))
-                continue
-            if is_envelope(value) and not is_envelope(src):
-                # Likewise: a reply envelope is not a translation at all.
-                wrong.append((surface["name"], lang, path, key, src))
-                continue
-            if wrong_script(lang, value, src):
-                wrong.append((surface["name"], lang, path, key, src))
-                continue
-            if allow.allows(key, src, lang):
-                continue
-            if wrong_script(lang, value, src):
-                wrong.append((surface["name"], lang, path, key, src))
-                continue
-            if value == src and is_prose(src):
-                english.append((surface["name"], lang, path, key, src))
-            elif key in hashes and hashes[key] != digest(src):
-                stale.append((surface["name"], lang, path, key, src))
-    return english, stale, wrong
+            yield lang, path, key, value, en.get(key)
+
+
+def _json_verdict(lang, key, value, src, allow, hashes):
+    """ "wrong", "english", "stale" or None for one JSON value."""
+    if src is None or value.startswith(TODO) or not value.strip():
+        return None  # absent / already queued -- the completeness gate owns these
+    # Script check FIRST and source-aware: "may stay English" must not
+    # mean "may be in any language at all".  The allow-list is consulted
+    # only after it, so a value in the wrong script is reported even when
+    # an allow rule matches it.
+    if is_placeholder(value) and not is_placeholder(src):
+        # Same remedy as wrong-language: it is not a translation at all.
+        return "wrong"
+    if is_envelope(value) and not is_envelope(src):
+        # Likewise: a reply envelope is not a translation at all.
+        return "wrong"
+    if wrong_script(lang, value, src):
+        return "wrong"
+    if allow.allows(key, src, lang):
+        return None
+    if value == src and is_prose(src):
+        return "english"
+    if key in hashes and hashes[key] != digest(src):
+        return "stale"
+    return None
 
 
 def check_po(surface, allow):
@@ -610,28 +619,35 @@ def gather_glossary():
     out = []
     for surface in SURFACES:
         if surface["kind"] == "po":
-            for lang, path in po_files(surface):
-                for msgid, msgstr in read_po(path).items():
-                    if msgstr.startswith(TODO):
-                        continue
-                    for term, bad in glossary_hits(msgid, msgstr, lang, msgid):
-                        out.append(
-                            (surface["name"], lang, path, msgid, msgid, term, bad)
-                        )
-            continue
-        locales = json_locales(surface)
-        if EN not in locales:
-            continue
-        _, en = locales[EN]
-        for lang, (path, loc) in sorted(locales.items()):
-            if lang == EN:
+            out.extend(_po_glossary(surface))
+        else:
+            out.extend(_json_glossary(surface))
+    return out
+
+
+def _po_glossary(surface):
+    """Wrong-sense violations in one .po surface."""
+    out = []
+    for lang, path in po_files(surface):
+        for msgid, msgstr in read_po(path).items():
+            if msgstr.startswith(TODO):
                 continue
-            for key, value in loc.items():
-                src = en.get(key)
-                if src is None or value.startswith(TODO) or not value.strip():
-                    continue
-                for term, bad in glossary_hits(src, value, lang, key):
-                    out.append((surface["name"], lang, path, key, src, term, bad))
+            for term, bad in glossary_hits(msgid, msgstr, lang, msgid):
+                out.append((surface["name"], lang, path, msgid, msgid, term, bad))
+    return out
+
+
+def _json_glossary(surface):
+    """Wrong-sense violations in one JSON surface."""
+    locales = json_locales(surface)
+    if EN not in locales:
+        return []
+    out = []
+    for lang, path, key, value, src in _json_translations(locales):
+        if src is None or value.startswith(TODO) or not value.strip():
+            continue
+        for term, bad in glossary_hits(src, value, lang, key):
+            out.append((surface["name"], lang, path, key, src, term, bad))
     return out
 
 
@@ -697,55 +713,82 @@ def do_requeue(english, stale):
     total = 0
     for path, items in sorted(by_path.items()):
         if path.suffix == ".po":
-            # Key on the MSGID, not the msgstr.  Matching the msgstr only
-            # works when it happens to equal the msgid (the English-identical
-            # case) and silently does nothing for a wrong-language entry,
-            # whose msgstr is the very text being replaced -- that bug left 21
-            # Arabic entries holding Chinese while reporting "converged".
-            # Line-wise because gettext wraps long entries across
-            # continuation lines.
-            targets = {key for key, _src in items}
-            lines = path.read_text(encoding="utf-8").split("\n")
-            out, i, seen = [], 0, set()
-            while i < len(lines):
-                directive = _PO_DIRECTIVE.match(lines[i].strip())
-                if directive and directive.group(1) == "msgid":
-                    buf, j = [directive.group(2)], i + 1
-                    while j < len(lines) and _PO_CONTINUATION.match(lines[j].strip()):
-                        buf.append(_PO_CONTINUATION.match(lines[j].strip()).group(1))
-                        j += 1
-                    msgid = po_unescape("".join(buf))
-                    out.extend(lines[i:j])
-                    i = j
-                    if msgid in targets and i < len(lines):
-                        # Replace this entry's whole msgstr block with an empty
-                        # one so the completeness gate sees a gap to refill.
-                        d2 = _PO_DIRECTIVE.match(lines[i].strip())
-                        if d2 and d2.group(1) == "msgstr":
-                            k = i + 1
-                            while k < len(lines) and _PO_CONTINUATION.match(
-                                lines[k].strip()
-                            ):
-                                k += 1
-                            out.append('msgstr ""')
-                            seen.add(msgid)
-                            i = k
-                    continue
-                out.append(lines[i])
-                i += 1
-            path.write_text("\n".join(out), encoding="utf-8")
-            total += len(seen)
+            total += _requeue_po(path, items)
         else:
-            doc = json.loads(
-                path.read_text(encoding="utf-8"), object_pairs_hook=OrderedDict
-            )
-            for key, src in items:
-                _set_nested(doc, key, TODO + src)
-                total += 1
-            path.write_text(
-                json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
+            total += _requeue_json(path, items)
     return total
+
+
+def _requeue_po(path, items):
+    """Empty the msgstr of every listed msgid in one .po file; how many were."""
+    # Key on the MSGID, not the msgstr.  Matching the msgstr only works when
+    # it happens to equal the msgid (the English-identical case) and silently
+    # does nothing for a wrong-language entry, whose msgstr is the very text
+    # being replaced -- that bug left 21 Arabic entries holding Chinese while
+    # reporting "converged".  Line-wise because gettext wraps long entries
+    # across continuation lines.
+    targets = {key for key, _src in items}
+    lines = path.read_text(encoding="utf-8").split("\n")
+    out, seen = _requeue_po_lines(lines, targets)
+    path.write_text("\n".join(out), encoding="utf-8")
+    return len(seen)
+
+
+def _po_continuation_end(lines, start):
+    """Index of the first line at or after ``start`` that is not a continuation."""
+    end = start
+    while end < len(lines) and _PO_CONTINUATION.match(lines[end].strip()):
+        end += 1
+    return end
+
+
+def _blank_msgstr(lines, i, out):
+    """Index past the msgstr block at ``lines[i]``, emptied into ``out``.
+
+    None (and nothing appended) when ``lines[i]`` does not open a msgstr.
+    """
+    directive = _PO_DIRECTIVE.match(lines[i].strip())
+    if not (directive and directive.group(1) == "msgstr"):
+        return None
+    out.append('msgstr ""')
+    return _po_continuation_end(lines, i + 1)
+
+
+def _requeue_po_lines(lines, targets):
+    """(rewritten lines, msgids whose msgstr was emptied)."""
+    out, i, seen = [], 0, set()
+    while i < len(lines):
+        directive = _PO_DIRECTIVE.match(lines[i].strip())
+        if not (directive and directive.group(1) == "msgid"):
+            out.append(lines[i])
+            i += 1
+            continue
+        j = _po_continuation_end(lines, i + 1)
+        buf = [directive.group(2)] + [
+            _PO_CONTINUATION.match(line.strip()).group(1) for line in lines[i + 1 : j]
+        ]
+        msgid = po_unescape("".join(buf))
+        out.extend(lines[i:j])
+        i = j
+        if msgid in targets and i < len(lines):
+            # Replace this entry's whole msgstr block with an empty one so the
+            # completeness gate sees a gap to refill.
+            end = _blank_msgstr(lines, i, out)
+            if end is not None:
+                seen.add(msgid)
+                i = end
+    return out, seen
+
+
+def _requeue_json(path, items):
+    """Mark every listed key ``[TODO] <english>`` in one JSON file; how many."""
+    doc = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=OrderedDict)
+    for key, src in items:
+        _set_nested(doc, key, TODO + src)
+    path.write_text(
+        json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return len(items)
 
 
 GLOSS_HINT = (
@@ -759,84 +802,54 @@ OK_MESSAGE = (
 )
 
 
-def main() -> int:
+def _parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--requeue", action="store_true")
     parser.add_argument("--language-baseline", action="store_true")
     parser.add_argument("--prune-language", action="store_true")
     parser.add_argument("--limit", type=int, default=8)
-    args = parser.parse_args()
+    return parser.parse_args()
 
-    if args.baseline:
-        return do_baseline()
 
-    allow = Allow(ALLOW_FILE)
-    english, stale, wrong = gather(allow)
-    gloss = gather_glossary()
+def _requeue_until_clean(allow, english, stale, wrong, gloss) -> int:
+    """``--requeue``: re-mark violations until the gate is clean."""
+    # Loop until the gate is clean.  A single pass is NOT guaranteed to
+    # converge: re-reading a rewritten file can surface values the first
+    # gather did not report, and a requeue that silently leaves violations
+    # behind is worse than useless -- it reports success and the overnight
+    # translation run then misses them.
+    total = 0
+    for _round in range(6):
+        # ``wrong`` MUST be in both the loop condition and the call.  It was
+        # omitted from each at first, so the loop exited immediately and
+        # reported "converged; 0 queued" while 21 wrong-language entries
+        # sat untouched -- a requeue that silently does nothing is exactly
+        # the failure this loop exists to prevent.
+        # Wrong-sense rows are requeued alongside the rest: the failure
+        # hint promises it, and re-translating is the fix now that the
+        # service is handed the canonical word for every term.  Their
+        # tuples carry two extra fields, so trim to the shape do_requeue
+        # reads.
+        if not (english or stale or wrong or gloss):
+            break
+        total += do_requeue(english + wrong + [r[:5] for r in gloss], stale)
+        english, stale, wrong = gather(allow)
+        gloss = gather_glossary()
+    else:
+        print(
+            f"FAIL: still {len(english)} English / {len(stale)} stale / "
+            f"{len(wrong)} wrong-script / {len(gloss)} wrong-sense after "
+            "6 requeue rounds",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"  requeue converged; {total} value(s) queued for `make translate`")
+    return 0
 
-    known_wrong = load_lang_baseline()
-    current_wrong = {_lang_identity(r) for r in wrong}
-    if args.language_baseline:
-        save_lang_baseline(current_wrong)
-        print(f"[OK] recorded {len(current_wrong)} known wrong-language value(s)")
-        return 0
-    fixed_wrong = known_wrong - current_wrong
-    if args.prune_language:
-        save_lang_baseline(known_wrong - fixed_wrong)
-        n = len(fixed_wrong)
-        print(f"[OK] pruned {n} {'entry' if n == 1 else 'entries'} that are now clean")
-        return 0
-    # --requeue deliberately works on the FULL list, baseline included: an
-    # explicit requeue is someone choosing to re-attempt them.
-    if not args.requeue:
-        wrong = [r for r in wrong if _lang_identity(r) not in known_wrong]
-        if fixed_wrong and not (english or stale or wrong):
-            print(
-                f"\nFAIL: {len(fixed_wrong)} wrong-language baseline "
-                f"{'entry' if len(fixed_wrong) == 1 else 'entries'} are "
-                "now clean -- the ratchet must tighten.\n"
-                "  Drop them:  python3 scripts/i18n_strict.py --prune-language\n",
-                file=sys.stderr,
-            )
-            return 1
 
-    # Wrong-language content is requeued too: it is not a translation at all,
-    # so the only fix is to ask the service again.
-    if args.requeue:
-        # Loop until the gate is clean.  A single pass is NOT guaranteed to
-        # converge: re-reading a rewritten file can surface values the first
-        # gather did not report, and a requeue that silently leaves violations
-        # behind is worse than useless -- it reports success and the overnight
-        # translation run then misses them.
-        total = 0
-        for _round in range(6):
-            # ``wrong`` MUST be in both the loop condition and the call.  It was
-            # omitted from each at first, so the loop exited immediately and
-            # reported "converged; 0 queued" while 21 wrong-language entries
-            # sat untouched -- a requeue that silently does nothing is exactly
-            # the failure this loop exists to prevent.
-            # Wrong-sense rows are requeued alongside the rest: the failure
-            # hint promises it, and re-translating is the fix now that the
-            # service is handed the canonical word for every term.  Their
-            # tuples carry two extra fields, so trim to the shape do_requeue
-            # reads.
-            if not (english or stale or wrong or gloss):
-                break
-            total += do_requeue(english + wrong + [r[:5] for r in gloss], stale)
-            english, stale, wrong = gather(allow)
-            gloss = gather_glossary()
-        else:
-            print(
-                f"FAIL: still {len(english)} English / {len(stale)} stale / "
-                f"{len(wrong)} wrong-script / {len(gloss)} wrong-sense after "
-                "6 requeue rounds",
-                file=sys.stderr,
-            )
-            return 1
-        print(f"  requeue converged; {total} value(s) queued for `make translate`")
-        return 0
-
+def _print_rows(english, stale, wrong, limit) -> None:
+    """The wrong-language, English-identical and stale listings."""
     for label, rows in (
         ("WRONG LANGUAGE", wrong),
         ("ENGLISH", english),
@@ -845,49 +858,113 @@ def main() -> int:
         if not rows:
             continue
         print(f"\n{label} -- {len(rows)} value(s):", file=sys.stderr)
-        for surface, lang, _p, key, src in rows[: args.limit]:
+        for surface, lang, _p, key, src in rows[:limit]:
             print(f"  {surface:<10} {lang:<6} {key}", file=sys.stderr)
             print("      " + src[:88].replace("\n", " "), file=sys.stderr)
-        if len(rows) > args.limit:
-            print(f"  ... and {len(rows) - args.limit} more", file=sys.stderr)
+        if len(rows) > limit:
+            print(f"  ... and {len(rows) - limit} more", file=sys.stderr)
 
-    if gloss:
-        print("\nWRONG SENSE (domain glossary):", file=sys.stderr)
-        for row in gloss[: args.limit]:
-            name, lang, _path, key, _src, term, bad = row
-            print(
-                f"  {name} {lang} {key}: '{term}' rendered as '{bad}'",
-                file=sys.stderr,
-            )
-        if len(gloss) > args.limit:
-            print(f"  ... and {len(gloss) - args.limit} more", file=sys.stderr)
 
-    if english or stale or wrong or gloss:
+def _print_gloss(gloss, limit) -> None:
+    """The wrong-sense listing."""
+    if not gloss:
+        return
+    print("\nWRONG SENSE (domain glossary):", file=sys.stderr)
+    for row in gloss[:limit]:
+        name, lang, _path, key, _src, term, bad = row
         print(
-            f"\nFAIL: {len(english)} English-identical, {len(stale)} stale, "
-            f"{len(wrong)} wrong-language, {len(gloss)} wrong-sense.\n"
-            "  Queue them for translation:  python3 scripts/i18n_strict.py --requeue\n"
-            "  Then:                        make translate SERVICE=http://<gpu-box>:8765\n"
-            + (
-                # Neither --requeue nor `make translate` touches the hash
-                # sidecar, so a STALE key raised by a deliberate English edit
-                # survives both and reports stale forever.  Omitting this step
-                # from the hint cost a full requeue/translate/still-stale loop
-                # on docs roadmap.edition.community (2026-08-12).  Only shown
-                # when something is actually stale: after an English-identical
-                # or wrong-language failure, baselining is the WRONG move --
-                # it would record the untranslated value as the reference.
-                "  English edit now retranslated?  "
-                "python3 scripts/i18n_strict.py --baseline\n"
-                "      (records today's English as the staleness reference; run it\n"
-                "       ONLY once the translations above are genuinely current)\n"
-                if stale
-                else ""
-            )
-            + "  Intentionally-English value? Add a tight rule to i18n-allow.txt.\n"
-            + (GLOSS_HINT if gloss else ""),
+            f"  {name} {lang} {key}: '{term}' rendered as '{bad}'",
             file=sys.stderr,
         )
+    if len(gloss) > limit:
+        print(f"  ... and {len(gloss) - limit} more", file=sys.stderr)
+
+
+def _failure_hint(english, stale, wrong, gloss) -> str:
+    """The FAIL summary and what to do about it."""
+    return (
+        f"\nFAIL: {len(english)} English-identical, {len(stale)} stale, "
+        f"{len(wrong)} wrong-language, {len(gloss)} wrong-sense.\n"
+        "  Queue them for translation:  python3 scripts/i18n_strict.py --requeue\n"
+        "  Then:                        make translate SERVICE=http://<gpu-box>:8765\n"
+        + (
+            # Neither --requeue nor `make translate` touches the hash
+            # sidecar, so a STALE key raised by a deliberate English edit
+            # survives both and reports stale forever.  Omitting this step
+            # from the hint cost a full requeue/translate/still-stale loop
+            # on docs roadmap.edition.community (2026-08-12).  Only shown
+            # when something is actually stale: after an English-identical
+            # or wrong-language failure, baselining is the WRONG move --
+            # it would record the untranslated value as the reference.
+            "  English edit now retranslated?  "
+            "python3 scripts/i18n_strict.py --baseline\n"
+            "      (records today's English as the staleness reference; run it\n"
+            "       ONLY once the translations above are genuinely current)\n"
+            if stale
+            else ""
+        )
+        + "  Intentionally-English value? Add a tight rule to i18n-allow.txt.\n"
+        + (GLOSS_HINT if gloss else "")
+    )
+
+
+def _language_baseline_action(args, wrong):
+    """Exit status of ``--language-baseline`` / ``--prune-language``, else None.
+
+    Also returns the wrong-language baseline entries that are now clean.
+    """
+    known_wrong = load_lang_baseline()
+    current_wrong = {_lang_identity(r) for r in wrong}
+    if args.language_baseline:
+        save_lang_baseline(current_wrong)
+        print(f"[OK] recorded {len(current_wrong)} known wrong-language value(s)")
+        return 0, known_wrong, set()
+    fixed_wrong = known_wrong - current_wrong
+    if args.prune_language:
+        save_lang_baseline(known_wrong - fixed_wrong)
+        n = len(fixed_wrong)
+        print(f"[OK] pruned {n} {'entry' if n == 1 else 'entries'} that are now clean")
+        return 0, known_wrong, fixed_wrong
+    return None, known_wrong, fixed_wrong
+
+
+def main() -> int:
+    args = _parse_args()
+
+    if args.baseline:
+        return do_baseline()
+
+    allow = Allow(ALLOW_FILE)
+    english, stale, wrong = gather(allow)
+    gloss = gather_glossary()
+
+    status, known_wrong, fixed_wrong = _language_baseline_action(args, wrong)
+    if status is not None:
+        return status
+
+    # Wrong-language content is requeued too: it is not a translation at all,
+    # so the only fix is to ask the service again.
+    # --requeue deliberately works on the FULL list, baseline included: an
+    # explicit requeue is someone choosing to re-attempt them.
+    if args.requeue:
+        return _requeue_until_clean(allow, english, stale, wrong, gloss)
+
+    wrong = [r for r in wrong if _lang_identity(r) not in known_wrong]
+    if fixed_wrong and not (english or stale or wrong):
+        print(
+            f"\nFAIL: {len(fixed_wrong)} wrong-language baseline "
+            f"{'entry' if len(fixed_wrong) == 1 else 'entries'} are "
+            "now clean -- the ratchet must tighten.\n"
+            "  Drop them:  python3 scripts/i18n_strict.py --prune-language\n",
+            file=sys.stderr,
+        )
+        return 1
+
+    _print_rows(english, stale, wrong, args.limit)
+    _print_gloss(gloss, args.limit)
+
+    if english or stale or wrong or gloss:
+        print(_failure_hint(english, stale, wrong, gloss), file=sys.stderr)
         return 1
 
     print(OK_MESSAGE)

@@ -96,7 +96,7 @@ _OPENBSD_VOLUME = re.compile(
     r"(RAID\w+|CRYPTO|CONCAT)(?:\s+(\d+)% done)?"
 )
 _OPENBSD_DISK = re.compile(
-    rf"^\s*(\d+)\s+({_DISK_STATUS})\s+.+?\s+(\d+:\d+\.\d+)\s+\S+\s+<(.*)>\s*$"
+    rf"^\s*(\d+)\s+({_DISK_STATUS})\s+.+?\s+(\d+:\d+\.\d+)\s+\S+\s+<(.*)>\s*\Z"
 )
 # NetBSD ``bioctl <controller> show``:
 #   "     0 Rebuild      136G                  ld0   RAID 1    N/A  37.50% done"
@@ -106,7 +106,7 @@ _NETBSD_VOLUME = re.compile(
     r"(RAID \S+|Hot spare|Pass through)\s+\S+(?:\s+([\d.]+)% done)?"
 )
 _NETBSD_DISK = re.compile(
-    rf"^\s*(\d+):(\d+)\s+({_DISK_STATUS})\s+\S+\s+(\d+:\d+\.\d+)\s+\S+\s+<(.*)>\s*$"
+    rf"^\s*(\d+):(\d+)\s+({_DISK_STATUS})\s+\S+\s+(\d+:\d+\.\d+)\s+\S+\s+<(.*)>\s*\Z"
 )
 
 # bio(4) drivers whose kernel sensors describe RAID volumes
@@ -425,7 +425,7 @@ def add_envstat(
 
 # --- NetBSD RAIDframe -----------------------------------------------------------
 
-_RAID_COMPONENT = re.compile(r"^\s+(\S+):\s+(\w+)\s*$")
+_RAID_COMPONENT = re.compile(r"^\s+(\S+):\s+(\w+)\s*\Z")
 # rf_ds_* (sbin/raidctl/raidctl.c device_status)
 _COMPONENT_LOST = ("failed", "reconstructing")
 _COMPONENT_OK = ("optimal",)

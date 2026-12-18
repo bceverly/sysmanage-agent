@@ -149,6 +149,33 @@ def test_a_storage_grant_names_one_of_the_targets_clients():
     assert access.check_storage_proxy(_storage_proxy(enabled=False))["grants"] == []
 
 
+@pytest.mark.parametrize("over", [
+    {"target_id": TID + "\n"},
+    {"clients": [HOST + "\n"], "grants": [{"client": HOST + "\n",
+                                           "token_sha256": [HASH],
+                                           "operations": ["read"]}]},
+    {"grants": [{"client": HOST, "token_sha256": [HASH + "\n"],
+                 "operations": ["read"]}]},
+    {"grants": [{"client": HOST, "token_sha256": [HASH], "operations": ["read"],
+                 "repo_dir": "old\n"}]},
+    {"grants": [{"client": HOST, "token_sha256": [HASH], "operations": ["read"],
+                 "bandwidth": ["unlimited\n"]}]},
+])  # fmt: skip
+def test_a_trailing_newline_never_reaches_a_grant(over):
+    # 28.2: "$" matched before a final newline, so each of these reached the
+    # grant file (or its name) with a line break in it.
+    with pytest.raises(PolicyError):
+        access.check_storage_proxy(_storage_proxy(**over))
+
+
+def test_a_grant_value_is_one_line():
+    grant = {"operations": ["read"], "token_sha256": [HASH]}
+    assert "repository = /srv/b/h\n" in access.render_grant("/srv/b/h", grant, TID)
+    for repository in ("/srv/b/h\noperations = append", "/srv/b/h\rx", "/srv/\x00"):
+        with pytest.raises(PolicyError):
+            access.render_grant(repository, grant, TID)
+
+
 def test_a_token_is_what_the_protocol_says_and_its_hash_what_sha256sum_says():
     token = access.new_token()
     assert token.startswith("rsp_") and len(token) == 47

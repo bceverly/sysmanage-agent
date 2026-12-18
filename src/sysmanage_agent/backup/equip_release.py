@@ -72,7 +72,7 @@ DEB_ARCHES = {"x86_64": "amd64", "aarch64": "arm64"}
 PROXY_KINDS = (FREEBSD, DEBIAN, EL, LEAP, TUMBLEWEED, ALPINE)
 
 _VERSION = r"\d+(?:\.\d+){3}"
-_TAG = re.compile(r"/releases/tag/v(" + _VERSION + r")$")
+_TAG = re.compile(r"/releases/tag/v(" + _VERSION + r")\Z")
 _RELEASE = re.compile(r"^(\d+\.\d+)")
 
 

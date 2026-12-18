@@ -122,8 +122,6 @@ modules:
 
         script_execution:
           enabled: false
-          timeout: 300
-          max_concurrent: 3
           allowed_shells:
             - "bash"
             - "sh"

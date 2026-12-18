@@ -82,7 +82,7 @@ BATCH = 64
 SAVE_EVERY = 60.0  # seconds between ledger saves, so an interrupted run resumes
 # A locale directory can hold other JSON (sysmanage-docs kept an analysis dump
 # beside its locale files); only names shaped like a locale are translations.
-_LOCALE = re.compile(r"^[a-z]{2}(?:_[A-Z]{2})?$")
+_LOCALE = re.compile(r"^[a-z]{2}(?:_[A-Z]{2})?\Z")
 # The 13 locales the product ships (and the translation service accepts).  A
 # bundle can carry others -- the Pro+ alerting bundle held 73 leftover strings
 # each in pl, tr and a bare zh -- which no user can select; they are reported,
@@ -172,26 +172,33 @@ def _kept_english(item: Value, allow) -> bool:
 
 def translated_values(allow) -> Iterator[Value]:
     """Every value that claims to be a translation and so must be verified."""
-    sources = []
-    for surface in strict.SURFACES:
-        sources.append(
-            _po_values(surface) if surface["kind"] == "po" else _json_values(surface)
-        )
+    sources = [
+        _po_values(surface) if surface["kind"] == "po" else _json_values(surface)
+        for surface in strict.SURFACES
+    ]
     sources.append(_plugin_values())
     for stream in sources:
         for item in stream:
             if item.lang not in SUPPORTED:
                 UNSUPPORTED[(item.surface, item.lang)] += 1
                 continue
-            val = item.value
-            if isinstance(val, str):
-                if not val.strip() or val.startswith(strict.TODO):
-                    continue  # absent / queued: the completeness gate owns it
-                if not strict.is_prose(item.source):
-                    continue  # nothing translatable in the source
-                if val.strip() == item.source.strip() and _kept_english(item, allow):
-                    continue  # a reviewed decision to keep the English
+            if not _needs_verifying(item, allow):
+                continue
             yield item
+
+
+def _needs_verifying(item: Value, allow) -> bool:
+    """False for a value the verifier leaves alone."""
+    val = item.value
+    if not isinstance(val, str):
+        return True
+    if not val.strip() or val.startswith(strict.TODO):
+        return False  # absent / queued: the completeness gate owns it
+    if not strict.is_prose(item.source):
+        return False  # nothing translatable in the source
+    if val.strip() == item.source.strip() and _kept_english(item, allow):
+        return False  # a reviewed decision to keep the English
+    return True
 
 
 # --------------------------------------------------------------------------
@@ -356,30 +363,39 @@ def _run_batches(service, by_lang, total, ledger, model_failed) -> Optional[int]
                     file=sys.stderr,
                 )
                 return None
-            for item, res in zip(chunk, results):
-                if res.get("ok"):
-                    ledger[ident(item)] = "model"
-                elif res.get("retry"):
-                    # The service could not judge it this time (a timeout
-                    # under load): no verdict either way, so the next run
-                    # picks it up again.
-                    continue
-                else:
-                    model_failed[ident(item)] = res.get("reason") or "rejected"
+            _record_verdicts(chunk, results, ledger, model_failed)
             done += len(chunk)
             if time.time() - saved >= SAVE_EVERY:
                 save_ledger(ledger)
                 saved = time.time()
-            rate = done / max(time.time() - started, 1e-6)
-            left = (total - done) / rate if rate else 0
-            print(
-                f"\r  {done}/{total}  {lang:<6} {len(model_failed)} rejected"
-                f"  ~{left / 60:.0f} min left   ",
-                end="",
-                flush=True,
-            )
+            _print_progress(done, total, started, lang, len(model_failed))
     print()
     return done
+
+
+def _record_verdicts(chunk, results, ledger, model_failed) -> None:
+    """Put the service's verdicts on one batch into the ledger / rejects."""
+    for item, res in zip(chunk, results):
+        if res.get("ok"):
+            ledger[ident(item)] = "model"
+        elif res.get("retry"):
+            # The service could not judge it this time (a timeout
+            # under load): no verdict either way, so the next run
+            # picks it up again.
+            continue
+        else:
+            model_failed[ident(item)] = res.get("reason") or "rejected"
+
+
+def _print_progress(done, total, started, lang, rejected) -> None:
+    rate = done / max(time.time() - started, 1e-6)
+    left = (total - done) / rate if rate else 0
+    print(
+        f"\r  {done}/{total}  {lang:<6} {rejected} rejected"
+        f"  ~{left / 60:.0f} min left   ",
+        end="",
+        flush=True,
+    )
 
 
 def _sibling_ledgers() -> Dict[str, Dict[str, str]]:
@@ -397,6 +413,32 @@ def _sibling_ledgers() -> Dict[str, Dict[str, str]]:
     return out
 
 
+def _reuse_sibling_verdicts(unique, ledger) -> int:
+    """Take verdicts the sibling repositories already hold; how many were."""
+    reused = 0
+    for name, sibling in _sibling_ledgers().items():
+        for key in list(unique):
+            how = sibling.get(key)
+            if how and key not in ledger:
+                ledger[key] = f"{how.split(' ', 1)[0]} (verified in {name})"
+                del unique[key]
+                reused += 1
+    return reused
+
+
+def _failure_row(item: Value, reason: str) -> dict:
+    """One entry of the failures file."""
+    return {
+        "surface": item.surface,
+        "lang": item.lang,
+        "path": str(item.path),
+        "key": item.key,
+        "source": item.source,
+        "value": item.value,
+        "reason": reason,
+    }
+
+
 def do_verify(service: str, allow, limit: int) -> int:
     ledger = load_ledger()
     failed, pending = classify(allow, ledger)
@@ -409,14 +451,7 @@ def do_verify(service: str, allow, limit: int) -> int:
     # repository is the same verdict: the digest covers exactly that triple.
     # Mostly short UI labels ("Grade" -> "Cijfer"), which are precisely what
     # the embedding and the judge handle worst (2026-10-10).
-    reused = 0
-    for name, sibling in _sibling_ledgers().items():
-        for key in list(unique):
-            how = sibling.get(key)
-            if how and key not in ledger:
-                ledger[key] = f"{how.split(' ', 1)[0]} (verified in {name})"
-                del unique[key]
-                reused += 1
+    reused = _reuse_sibling_verdicts(unique, ledger)
     if reused:
         save_ledger(ledger)
         print(f"reused {reused} verdict(s) from sibling repositories")
@@ -446,32 +481,11 @@ def do_verify(service: str, allow, limit: int) -> int:
     ledger = {k: v for k, v in ledger.items() if k in live}
     save_ledger(ledger)
 
-    rows = [
-        {
-            "surface": i.surface,
-            "lang": i.lang,
-            "path": str(i.path),
-            "key": i.key,
-            "source": i.source,
-            "value": i.value,
-            "reason": why,
-        }
-        for i, why in failed
-    ]
+    rows = [_failure_row(i, why) for i, why in failed]
     for item in pending:
         reason = model_failed.get(ident(item))
         if reason:
-            rows.append(
-                {
-                    "surface": item.surface,
-                    "lang": item.lang,
-                    "path": str(item.path),
-                    "key": item.key,
-                    "source": item.source,
-                    "value": item.value,
-                    "reason": reason,
-                }
-            )
+            rows.append(_failure_row(item, reason))
     FAILURES.write_text(
         json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )

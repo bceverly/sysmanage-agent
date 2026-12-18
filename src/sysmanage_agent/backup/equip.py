@@ -74,6 +74,8 @@ from src.sysmanage_agent.backup import equip_release as release
 from src.sysmanage_agent.backup import host_mount
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import windows_backup
+from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.operations import apt_repository_root
 
 # Kept here for callers and tests that name them on this module.
 RELEASES_URL = release.RELEASES_URL
@@ -128,20 +130,21 @@ def _os_release(path: str = "/etc/os-release") -> Dict[str, str]:
     return found
 
 
-def _linux_target(info: Dict[str, str], machine: str) -> Optional[Target]:
-    ident, version = info.get("ID", ""), info.get("VERSION_ID", "")
-    arch = LINUX_ARCHES.get(machine, "")
-    major = version.split(".")[0]
-    if ident == "ubuntu" and version in UBUNTU_RELEASES:
-        return Target(UBUNTU, version, arch)
-    if not arch:
-        return None
+def _redhat_target(ident: str, version: str, major: str, arch: str) -> Optional[Target]:
+    """Fedora, the Enterprise Linux rebuilds and Amazon Linux 2023."""
     if ident == "fedora":
         return Target(FEDORA, version, arch)
     if ident in EL_IDS and major in EL_RELEASES:
         return Target(release.EL, major, arch)
     if ident == "amzn" and version == "2023":
         return Target(AMAZON, "9", arch)
+    return None
+
+
+def _other_linux_target(
+    ident: str, version: str, major: str, arch: str
+) -> Optional[Target]:
+    """openSUSE, Debian and Alpine."""
     if ident == "opensuse-tumbleweed":
         return Target(release.TUMBLEWEED, "", arch)
     if ident in SUSE_LEAP_IDS and major == "16":
@@ -151,6 +154,19 @@ def _linux_target(info: Dict[str, str], machine: str) -> Optional[Target]:
     if ident == "alpine" and release.release_of(version) in ALPINE_RELEASES:
         return Target(release.ALPINE, release.release_of(version) or "", arch)
     return None
+
+
+def _linux_target(info: Dict[str, str], machine: str) -> Optional[Target]:
+    ident, version = info.get("ID", ""), info.get("VERSION_ID", "")
+    arch = LINUX_ARCHES.get(machine, "")
+    major = version.split(".")[0]
+    if ident == "ubuntu" and version in UBUNTU_RELEASES:
+        return Target(UBUNTU, version, arch)
+    if not arch:
+        return None
+    return _redhat_target(ident, version, major, arch) or _other_linux_target(
+        ident, version, major, arch
+    )
 
 
 def target(
@@ -319,6 +335,19 @@ async def _steps(run: Callable, steps: List[List[str]], installed: str):
     return {"success": True, "installed": installed}
 
 
+async def _equip_ubuntu(run: Callable, proxy: bool):
+    """restate's PPA, then the packages.  An agent that elevates through
+    sudo adds the PPA through its root helper (op apt_repository, in the
+    host's mount namespace): sudoers grants no add-apt-repository (28.2)."""
+    steps = ubuntu_steps(proxy)
+    if root_helper.available():
+        added = await apt_repository_root.through_helper(PPA)
+        if not added["success"]:
+            return _failed("install_failed", added["result"]["stderr"])
+        steps = steps[1:]
+    return await _steps(run, steps, "ppa")
+
+
 def homebrew_argv(
     exists: Callable = os.path.exists, stat: Callable = os.stat
 ) -> Optional[List[str]]:
@@ -430,7 +459,7 @@ async def _install(  # pylint: disable=too-many-arguments,too-many-positional-ar
         result = await _equip_local(run, found.kind, proxy, system, upgrade)
         return await _restart_proxy(result, proxy, system)
     if found.kind == UBUNTU:
-        return await _steps(run, ubuntu_steps(proxy), "ppa")
+        return await _equip_ubuntu(run, proxy)
     if found.kind == FEDORA:
         return await _steps(run, fedora_steps(proxy), "copr")
     if found.kind == MACOS:

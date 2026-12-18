@@ -81,60 +81,28 @@ database:
 # SECURITY NOTICE: Script execution is disabled by default for security reasons
 # Only enable this feature if you trust the server administrators and understand the risks
 script_execution:
-  # Enable or disable script execution functionality
-  # Setting this to false (default) completely disables script execution
-  enabled: true
-  
-  # Maximum script execution timeout in seconds (default: 300 = 5 minutes)
-  # Scripts that run longer than this will be terminated
-  timeout: 300
-  
-  # Maximum number of concurrent script executions allowed
-  # This prevents resource exhaustion from multiple simultaneous scripts
-  max_concurrent: 3
-  
-  # Allowed shells for script execution
-  # Only these shells will be permitted for script execution
-  # Remove or comment out shells you don't want to allow
+  # Turn on running scripts, shell commands and script plans the server
+  # sends.  Only a real yes (true) turns it on; anything else is off, and
+  # what the agent reports to the server is the value it enforces.  Off by
+  # default: turn it on per host.  No server message can change it.
+  enabled: false
+
+  # The longest a script may run, in seconds (default 3600).  The server
+  # sends each script's own timeout; a longer one is capped at this.
+  max_timeout: 3600
+
+  # The shells the server offers for this host (reported as enabled_shells).
+  # Not a limit the agent enforces: it runs a script in any shell it
+  # supports (bash, zsh, sh, ksh, powershell, cmd).
   allowed_shells:
-    - "bash"        # Default shell on most Linux systems
-    - "sh"          # POSIX shell
-    - "zsh"         # macOS default shell and popular Linux shell
-    - "powershell"  # Windows PowerShell
-    - "cmd"         # Windows Command Prompt
-    # - "ksh"         # Korn shell (uncomment for BSD systems)
-  
-  # User execution restrictions (only applies when agent runs as root)
-  user_restrictions:
-    # Allow script execution as different users (requires agent to run as root)
-    allow_user_switching: false
-    
-    # List of users that scripts are allowed to run as
-    # Empty list means any user is allowed (if allow_user_switching is true)
-    # This is a security feature to limit which users scripts can impersonate
-    allowed_users:
-      # - "www-data"    # Web server user
-      # - "deploy"      # Deployment user
-      # - "backup"      # Backup user
-  
-  # Security restrictions
+    - "bash"
+    - "sh"
+    - "zsh"
+    - "ksh"
+
   security:
-    # Prevent scripts from accessing sensitive files/directories
-    # This is advisory - actual enforcement depends on user permissions
-    restricted_paths:
-      - "/etc/passwd"
-      - "/etc/shadow" 
-      - "/etc/ssh/"
-      - "/home/*/.ssh/"
-      - "/root/.ssh/"
-      - "*.key"
-      - "*.pem"
-    
-    # Log all script executions for audit purposes
-    audit_logging: true
-    
-    # Require explicit approval for each script execution
-    # If true, scripts will be queued for manual approval
+    # When true, the agent refuses a script that carries no approval (it
+    # does not queue it): an operator approves it in SysManage first.
     require_approval: false
 
 # Endpoint fact substrate (ROADMAP Phase 21.1)
@@ -168,3 +136,32 @@ facts:
 # server cannot make the agent install a package from a URL of its choosing.
 # agent_upgrade:
 #   repository_url: "https://mirror.example.com/sysmanage/agent"
+
+# Malware quarantine of system files.  By default the agent refuses to
+# quarantine a file under a system location (/etc, /usr except /usr/home,
+# /bin, /sbin, /lib*, /boot, /System, the kernel), even when an operator asks.
+# Set allow_system_paths to true to let an operator quarantine such a file
+# after confirming it in SysManage (a web shell in /usr/bin is still a web
+# shell, but removing a system file can stop the host from working).  Only
+# this file can allow it: the server never can.  The agent's own files
+# (install, state, logs, this file, its sudoers or doas rules, its root
+# helper and the helper's rules) and /proc, /sys, /dev and /run are never
+# quarantined.  Where the agent runs as the sysmanage-agent user, its root
+# helper moves the file and checks its own root-owned rules too: also set
+# "allow_system_paths": true in the "quarantine" section of
+# sysmanage-agent-helper.json (/etc, /usr/local/etc on FreeBSD, /usr/pkg/etc
+# on NetBSD).  Restart the agent after changing this file.
+# quarantine:
+#   allow_system_paths: false
+
+# Configuration management.  A configuration profile from SysManage (an
+# Ansible playbook, a DSC document, or a Puppet, Salt or Chef run) is code
+# that runs on this host, as root or SYSTEM where the agent has it.  It is on
+# by default, so existing installs keep working; set enabled to false to
+# switch it off on this host.  Off, the agent refuses every profile and runs
+# nothing, and SysManage shows configuration management as turned off on
+# this host.  Only this file can set it: the server never can.  This is
+# separate from script_execution.enabled, which does not cover profiles.
+# Restart the agent after changing this file.
+# config_management:
+#   enabled: true

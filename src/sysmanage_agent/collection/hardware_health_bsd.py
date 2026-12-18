@@ -195,7 +195,7 @@ def collect_geom(report: Report, run, geom: str) -> None:
 
 
 def _celsius(text: str) -> Optional[float]:
-    match = re.match(r"^\s*(-?[\d.]+)C\s*$", text)
+    match = re.match(r"^\s*(-?[\d.]+)C\s*\Z", text)
     return float(match.group(1)) if match else None
 
 
@@ -247,7 +247,7 @@ def collect_freebsd_temperatures(report: Report, run) -> None:
 
 _SENSOR = re.compile(
     r"^hw\.sensors\.([a-z]+\d+)\.([a-z]+)(\d+)=(\S+)(?:\s+(\S+))?"
-    r"(?:\s+\(([^)]*)\))?(?:,\s*(OK|WARNING|CRITICAL|UNKNOWN))?\s*$"
+    r"(?:\s+\(([^)]*)\))?(?:,\s*(OK|WARNING|CRITICAL|UNKNOWN))?\s*\Z"
 )
 _SENSOR_STATES = {"OK": OK, "WARNING": WARNING, "CRITICAL": FAILED, "UNKNOWN": UNKNOWN}
 # devices whose sensors describe a drive or a RAID volume

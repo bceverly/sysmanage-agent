@@ -56,6 +56,7 @@ every local user for the life of the run.
 """
 
 import os
+import re
 import stat
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
@@ -83,6 +84,100 @@ RESULT_FORMATS = (
 )
 
 
+# Bounds (ROADMAP 28.2), the root helper's playbook rules where it has one:
+# a timeout from 1 s to MAX_TIMEOUT, a profile or file of at most
+# MAX_CONTENT_BYTES, at most MAX_FILES files.
+MAX_TIMEOUT = 4 * 60 * 60
+MAX_CONTENT_BYTES = 1024 * 1024
+MAX_FILES = 64
+
+# Environment a spec may never set: what decides which program, library or
+# interpreter code actually runs (the loader, the shells' start-up hooks, the
+# interpreters' own search paths and option variables), so the engine the
+# agent located is the code that runs.  Compared in upper case (Windows names
+# are case-insensitive).
+_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}\Z")
+_DENIED_ENV = frozenset(
+    {
+        "PATH",
+        "PATHEXT",
+        "HOME",
+        "IFS",
+        "ENV",
+        "BASH_ENV",
+        "SHELLOPTS",
+        "BASHOPTS",
+        "PS4",
+        "PROMPT_COMMAND",
+        "CDPATH",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "GCONV_PATH",
+        "LOCPATH",
+        "NLSPATH",
+        "HOSTALIASES",
+        "RES_OPTIONS",
+        "JAVA_TOOL_OPTIONS",
+        "_JAVA_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "PSMODULEPATH",
+        "COMSPEC",
+        "SYSTEMROOT",
+        "WINDIR",
+        "ANSIBLE_CONFIG",
+    }
+)
+_DENIED_ENV_PREFIXES = ("LD_", "DYLD_", "PYTHON", "RUBY", "PERL", "GEM_", "BUNDLE_")
+
+
+def env_allowed(name: Any) -> bool:
+    """Whether a spec may set the environment variable ``name``."""
+    if not isinstance(name, str) or not _ENV_NAME.match(name):
+        return False
+    upper = name.upper()
+    if upper in _DENIED_ENV or upper.startswith(_DENIED_ENV_PREFIXES):
+        return False
+    # Every ANSIBLE_*_PLUGINS / *_PATH names a directory code is loaded from.
+    return not (upper.startswith("ANSIBLE_") and upper.endswith(("PLUGINS", "PATH")))
+
+
+def timeout_ok(value: Any) -> bool:
+    """Whether ``value`` is an allowed timeout (absent is fine)."""
+    if value in (None, ""):
+        return True
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return False
+    try:
+        seconds = float(value)
+    except ValueError:
+        return False
+    return 0 < seconds <= MAX_TIMEOUT  # also false for NaN
+
+
+def content_ok(value: Any) -> bool:
+    """Whether a profile or file body is within MAX_CONTENT_BYTES."""
+    if value is None:
+        return True
+    return len(str(value).encode("utf-8", "surrogatepass")) <= MAX_CONTENT_BYTES
+
+
+def _bounds_problem(spec: Dict[str, Any]) -> Optional[str]:
+    env = spec.get("env") or {}
+    if not isinstance(env, dict) or not all(env_allowed(k) for k in env):
+        return "spec_env_not_allowed"
+    if not timeout_ok(spec.get("timeout")):
+        return "spec_bad_timeout"
+    files = spec.get("files") or []
+    if not isinstance(files, list) or len(files) > MAX_FILES:
+        return "spec_too_many_files"
+    profile = spec.get("profile") or {}
+    bodies = [profile.get("content") if isinstance(profile, dict) else profile]
+    bodies += [f.get("content") if isinstance(f, dict) else f for f in files]
+    if not all(content_ok(body) for body in bodies):
+        return "spec_too_large"
+    return None
+
+
 class SpecError(ValueError):
     """A spec the agent cannot act on. Reported, never raised at the server."""
 
@@ -102,7 +197,7 @@ def validate(spec: Dict[str, Any]) -> Optional[str]:
     fmt = result.get("format")
     if fmt not in RESULT_FORMATS:
         return "spec_unknown_result_format"
-    return None
+    return _bounds_problem(spec)
 
 
 def materialize(
@@ -193,5 +288,6 @@ def child_env(spec: Dict[str, Any], base_env: Dict[str, str]) -> Dict[str, str]:
     """
     env = dict(base_env)
     for key, value in (spec.get("env") or {}).items():
-        env[str(key)] = str(value)
+        if env_allowed(key):  # validate() already refused the spec otherwise
+            env[key] = str(value)
     return env

@@ -559,26 +559,15 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
 
     @pytest.mark.asyncio
     async def test_handle_host_not_registered(self):
-        """When the error PERSISTS to the strike limit, clear state and re-register."""
+        """When the error PERSISTS to the strike limit, re-register -- but
+        keep the stored identity: the error is unsigned, so a forged one must
+        not wipe it (28.2).  The registration reply replaces it."""
         self.mock_agent.bump_host_not_registered_strike.return_value = 3
 
         await self.handler._handle_host_not_registered()
 
-        # Verify state was cleared
-        self.mock_agent.clear_stored_host_id.assert_called_once()
+        self.mock_agent.clear_stored_host_id.assert_not_called()
         assert self.mock_agent.registration_status is None
         assert self.mock_agent.registration_confirmed is False
-        assert self.mock_agent.needs_registration is True
-        assert self.mock_agent.running is False
-
-    @pytest.mark.asyncio
-    async def test_handle_host_not_registered_clear_error(self):
-        """Test _handle_host_not_registered when clearing host_id fails."""
-        self.mock_agent.bump_host_not_registered_strike.return_value = 3
-        self.mock_agent.clear_stored_host_id.side_effect = Exception("Database error")
-
-        await self.handler._handle_host_not_registered()
-
-        # Should continue despite error
         assert self.mock_agent.needs_registration is True
         assert self.mock_agent.running is False

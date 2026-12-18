@@ -285,9 +285,10 @@ def test_quarantine_goes_through_the_helper(sent):
 
 
 @pytest.mark.parametrize("code, reason", [
-    ("file_changed", "file_changed"), ("symlink", "not_regular_file"),
-    ("hard_linked", "not_regular_file"), ("denied_path", "permission_denied"),
-    ("bad_path", "not_found"), ("helper_failed", "permission_denied"),
+    ("file_changed", "file_changed"), ("symlink", "symlink"),
+    ("hard_linked", "hard_linked"), ("denied_path", "denied_path"),
+    ("bad_path", "bad_path"), ("missing_sha256", "missing_sha256"),
+    ("helper_failed", "permission_denied"), ("bad_store", "permission_denied"),
 ])  # fmt: skip
 def test_helper_refusals_map_to_reasons_the_server_knows(sent, code, reason):
     ops = malware_scan_operations.MalwareScanOperations.__new__(

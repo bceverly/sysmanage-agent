@@ -55,12 +55,12 @@ MINIFIED_LINE = 1000  # a line this long ...
 MINIFIED_SHARE = 0.5  # ... holding this share of the file's bytes = minified
 BASE64_RUN = 200
 BASE64_BLOCK_LINES = 8
-BASE64_LINE = re.compile(rb"^\s*[A-Za-z0-9+/]{60,}={0,2}\s*$")
+BASE64_LINE = re.compile(rb"^\s*[A-Za-z0-9+/]{60,}={0,2}\s*\Z")
 BASE64_RUN_RE = re.compile(rb"[A-Za-z0-9+/_-]{%d,}={0,2}" % BASE64_RUN)
 ENTROPY_MIN_LEN = 40
 ENTROPY_BITS = 4.9
 TOKEN_RE = re.compile(rb"[A-Za-z0-9+/=_-]{%d,}" % ENTROPY_MIN_LEN)
-HEX_RE = re.compile(rb"^[0-9a-fA-F]+$")
+HEX_RE = re.compile(rb"^[0-9a-fA-F]+\Z")
 # A token must mix all three to count: random data nearly always does, while
 # long paths, identifiers and words almost never carry digits AND both cases.
 CLASSES = (re.compile(rb"[0-9]"), re.compile(rb"[a-z]"), re.compile(rb"[A-Z]"))

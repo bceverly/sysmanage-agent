@@ -80,14 +80,18 @@ def test_system_updates_classified_for_amazon_and_sles():
 @pytest.mark.parametrize(
     "manager, system, expected",
     [
-        ("dnf", "Linux", [["dnf", "remove", "-y", "a", "b"]]),
-        ("yum", "Linux", [["yum", "remove", "-y", "a", "b"]]),
-        ("zypper", "Linux", [["zypper", "--non-interactive", "remove", "a", "b"]]),
-        ("apk", "Linux", [["apk", "del", "a", "b"]]),
-        ("pacman", "Linux", [["pacman", "-R", "--noconfirm", "a", "b"]]),
+        ("dnf", "Linux", [["dnf", "remove", "-y", "--", "a", "b"]]),
+        ("yum", "Linux", [["yum", "remove", "-y", "--", "a", "b"]]),
+        (
+            "zypper",
+            "Linux",
+            [["zypper", "--non-interactive", "remove", "--", "a", "b"]],
+        ),
+        ("apk", "Linux", [["apk", "del", "--", "a", "b"]]),
+        ("pacman", "Linux", [["pacman", "-R", "--noconfirm", "--", "a", "b"]]),
         ("snap", "Linux", [["snap", "remove", "a", "b"]]),
         ("flatpak", "Linux", [["flatpak", "uninstall", "-y", "a", "b"]]),
-        ("pkg", "FreeBSD", [["pkg", "delete", "-y", "a", "b"]]),
+        ("pkg", "FreeBSD", [["pkg", "delete", "-y", "--", "a", "b"]]),
         ("pkg", "OpenBSD", [["pkg_delete", "a", "b"]]),
         ("pkg_add", "OpenBSD", [["pkg_delete", "a", "b"]]),
         ("pkgin", "NetBSD", [["pkgin", "-y", "remove", "a", "b"]]),
@@ -134,7 +138,7 @@ def test_uninstall_runs_elevated_and_reports():
     ):
         result = package_uninstall.uninstall("dnf", ["htop"], "Linux")
     assert result["success"] is True
-    assert run.call_args[0][0] == ["sudo", "-n", "dnf", "remove", "-y", "htop"]
+    assert run.call_args[0][0] == ["sudo", "-n", "dnf", "remove", "-y", "--", "htop"]
 
 
 def test_uninstall_failure_timeout_and_unknown():
@@ -210,7 +214,7 @@ def test_install_with_apk():
     done = subprocess.CompletedProcess([], 0, stdout="OK", stderr="")
     with patch("subprocess.run", return_value=done) as run:
         assert detector._install_with_apk("htop")["success"] is True
-    assert run.call_args[0][0][-3:] == ["apk", "add", "htop"]
+    assert run.call_args[0][0][-4:] == ["apk", "add", "--", "htop"]
     error = subprocess.CalledProcessError(1, ["apk"], output="", stderr="bad")
     with patch("subprocess.run", side_effect=error):
         assert "bad" in detector._install_with_apk("htop")["error"]

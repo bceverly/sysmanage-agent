@@ -28,9 +28,12 @@ from src.sysmanage_agent.collection.commercial_antivirus_collection import (
     status_message as commercial_status_message,
 )
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
+from src.sysmanage_agent.core import service_manager
+from src.sysmanage_agent.core.async_utils import run_command_async
 from src.sysmanage_agent.operations import agent_update_source
 from src.sysmanage_agent.operations import fips_switch
 from src.sysmanage_agent.operations import package_applicability
+from src.sysmanage_agent.operations import shell_bounds
 
 # Flatpak: exit after answering; systemd restarts the unit (Restart=on-failure)
 # and its ExecStartPre updates the app first (2026-12-01).
@@ -65,13 +68,21 @@ class SystemControl:
         """Execute a shell command with optional timeout."""
         command = parameters.get("command")
         working_dir = parameters.get("working_directory")
-        timeout = parameters.get("timeout", 300)  # Default 5 minute timeout
+        # Default 5 minutes; 1 s up to a day, a number (ROADMAP 28.2).
+        timeout = shell_bounds.timeout_seconds(parameters.get("timeout"))
 
         if not command:
             return {"success": False, "error": _("No command specified")}
+        if timeout is None:
+            return {"success": False, "error": _("Invalid timeout")}
+        refused = shell_bounds.working_dir_refusal(working_dir)
+        if refused:
+            return {"success": False, "error": refused}
 
         try:
             process = await asyncio.create_subprocess_shell(
+                # The execute_shell feature; agent_utils gates it with script_approval.
+                # nosemgrep: sysmanage-subprocess-from-message -- gated: script_approval
                 command,
                 cwd=working_dir,
                 stdout=asyncio.subprocess.PIPE,
@@ -79,8 +90,8 @@ class SystemControl:
             )
 
             try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(), timeout=timeout
+                stdout, stderr, cut = await asyncio.wait_for(
+                    shell_bounds.communicate_capped(process), timeout=timeout
                 )
             except asyncio.TimeoutError:
                 # Kill the hung process
@@ -89,10 +100,10 @@ class SystemControl:
                     await process.wait()
                 except ProcessLookupError:
                     pass
+                # Never the command itself: it may carry a secret.
                 return {
                     "success": False,
-                    "error": _("Command timed out after %d seconds: %s")
-                    % (timeout, command),
+                    "error": _("Command timed out after %d seconds") % timeout,
                     "result": {
                         "stdout": "",
                         "stderr": _("Command timed out after %d seconds") % timeout,
@@ -104,11 +115,12 @@ class SystemControl:
             return {
                 "success": process.returncode == 0,
                 "result": {
-                    "stdout": stdout.decode(),
-                    "stderr": stderr.decode(),
+                    "stdout": stdout.decode(errors="replace"),
+                    "stderr": stderr.decode(errors="replace"),
                     "exit_code": process.returncode,
                 },
                 "exit_code": process.returncode,
+                **({"output_truncated": True} if cut else {}),
             }
         except Exception as error:
             return {"success": False, "error": str(error)}
@@ -240,15 +252,41 @@ class SystemControl:
             control = getattr(handler, "_process_service_control_action", None)
             if inspect.iscoroutinefunction(control):
                 return await control("restart", service_name)
-            command = shlex.join(
-                escalate_service_cmd(["systemctl", "restart", service_name])
-            )
-            return await self.execute_shell_command({"command": command})
+            return await self._restart_by_argv(service_name)
         except Exception as error:
             self.logger.error(
                 _("Failed to restart service %s: %s"), service_name, error
             )
             return {"success": False, "error": str(error)}
+
+    async def _restart_by_argv(self, service_name: Any) -> Dict[str, Any]:
+        """restart_service with no message processor to hand it to: the argv
+        core/service_manager builds (a validated name, ``--`` before a
+        systemd unit), never a shell (ROADMAP 28.2)."""
+        try:
+            argv = service_manager.build_control_cmd("restart", service_name)
+        except service_manager.InvalidServiceName:
+            self.logger.warning(_("Refused to restart invalid service name"))
+            return {"success": False, "error": _("Invalid service name")}
+        if argv is None:
+            return {
+                "success": False,
+                "error": _("No supported service manager was found on this host"),
+            }
+        if service_manager.is_windows_restart("restart"):
+            ok, error = await service_manager.windows_restart(
+                argv[0], service_name, run_command_async
+            )
+            return {"success": True} if ok else {"success": False, "error": error}
+        result = await run_command_async(escalate_service_cmd(argv), timeout=60.0)
+        if result.returncode == 0:
+            return {"success": True, "service": service_name}
+        return {
+            "success": False,
+            "error": (result.stderr or "").strip()
+            or (result.stdout or "").strip()
+            or _("Unknown error"),
+        }
 
     async def _ready_to_reboot(self) -> Dict[str, Any]:
         """collection/boot_safety.prepare_for_reboot, off the event loop: no

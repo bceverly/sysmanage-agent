@@ -108,7 +108,7 @@ def validate_packages(
             logger_instance.warning(_("Skipping package with no name"))
             failed_packages.append({"package": package, "error": _("No package name")})
             continue
-        problem = package_name_problem(package_name)
+        problem = package_name_problem(package_name, package.get("package_manager"))
         if problem:
             logger_instance.warning("Refusing package %r: %s", package_name, problem)
             failed_packages.append({"package": package, "error": problem})

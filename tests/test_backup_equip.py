@@ -103,6 +103,7 @@ HOST_NS = ["nsenter", "--mount=/proc/1/ns/mnt", "--"]
 
 
 def test_ubuntu_adds_the_ppa_then_installs(monkeypatch):
+    monkeypatch.setattr(equip.root_helper, "available", lambda exists=None: False)
     monkeypatch.setattr(equip, "_os_release", lambda path="": UBUNTU)
     monkeypatch.setattr(equip.host_mount, "systemd_running", lambda: False)
     ran, run = _runner()
@@ -116,6 +117,7 @@ def test_ubuntu_adds_the_ppa_then_installs(monkeypatch):
 def test_under_systemd_the_steps_run_in_the_hosts_mount_namespace(monkeypatch):
     """The agent's unit makes /root read-only for it, and add-apt-repository
     writes /root/.launchpadlib (production, milsurpmonitor, 2026-10-30)."""
+    monkeypatch.setattr(equip.root_helper, "available", lambda exists=None: False)
     monkeypatch.setattr(equip, "_os_release", lambda path="": UBUNTU)
     monkeypatch.setattr(equip.host_mount, "systemd_running", lambda: True)
     monkeypatch.setattr(equip.os, "geteuid", lambda: 1000)
@@ -131,10 +133,10 @@ def test_the_ubuntu_sudoers_admits_the_namespaced_steps():
                         "sysmanage-agent.sudoers")  # fmt: skip
     with open(path, encoding="utf-8") as handle:
         rules = handle.read()
-    for command in ("add-apt-repository *", "apt-get *"):
-        assert (
-            f"NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- {command}" in rules
-        )
+    assert "NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- apt-get *" in rules
+    # 28.2: restate's PPA goes through the root helper (op apt_repository);
+    # no rule grants add-apt-repository, through nsenter or not.
+    assert "-- add-apt-repository *" not in rules
 
 
 def test_a_failing_apt_step_reports_install_failed(monkeypatch):

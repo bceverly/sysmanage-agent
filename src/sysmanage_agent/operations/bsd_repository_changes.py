@@ -33,7 +33,7 @@ from urllib.parse import urlparse
 
 from src.i18n import _
 from src.sysmanage_agent.core.agent_privileges import elevate_shell
-from src.sysmanage_agent.operations import repository_files
+from src.sysmanage_agent.operations import repository_files, repository_input
 from src.sysmanage_agent.operations.apk_pacman_repository_operations import (
     apk_add,
     apk_edit,
@@ -45,8 +45,16 @@ logger = logging.getLogger(__name__)
 FREEBSD_REPOS_DIR = "/usr/local/etc/pkg/repos"
 PKGIN_REPOSITORIES = "/usr/pkg/etc/pkgin/repositories.conf"
 
-_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
-_URL_OK = re.compile(r"^(https?|ftp|file|pkg\+https?)://[^\s\"#{}]+$")
+# \A ... \Z: ``$`` let a trailing newline through into the file (28.2).
+_NAME = re.compile(r"\A[A-Za-z0-9._-]+\Z")
+# A network repository only: ``file://`` made a local, agent-writable
+# directory a root-trusted package source (28.2).  No backslash either: in
+# the UCL string ``url: "..."`` a final one escaped the closing quote, and
+# pkg could read no repository configuration at all.
+_URL_OK = re.compile(r"\A(https?|ftp|pkg\+https?)://[^\s\"#{}\\]+\Z")
+# FreeBSD's own repositories (/etc/pkg/FreeBSD.conf and its kmods / base
+# siblings): a repos/<name>.conf of that name would replace their url.
+_OFFICIAL_FREEBSD = re.compile(r"\Afreebsd(?:[-_].*)?\Z", re.IGNORECASE)
 _ENABLED = re.compile(r"(\benabled\s*:\s*)(\"?)(yes|no|true|false|on|off)\2", re.I)
 
 
@@ -89,7 +97,8 @@ async def freebsd_add(name: str, url: str) -> Dict[str, Any]:
     if not url:
         return _failed(_("Repository URL is required for FreeBSD pkg"))
     path = _freebsd_path(name)
-    if path is None or not _URL_OK.match(url):
+    if path is None or not _URL_OK.match(url) or _OFFICIAL_FREEBSD.match(name):
+        logger.warning("Refused a FreeBSD repository name or URL")
         return _failed(_("Invalid repository name or URL"))
     error = await asyncio.to_thread(
         repository_files.write_root_file, path, freebsd_config(name, url), "FreeBSD"
@@ -189,7 +198,7 @@ async def homebrew_untap(agent_instance, tap: str) -> Dict[str, Any]:
         brew_command,
     )
 
-    if "/" not in (tap or "") or not re.match(r"^[A-Za-z0-9._/-]+$", tap):
+    if repository_input.tap_problem(tap):
         return _failed(_("Invalid tap format. Use 'user/repo' format"))
     brew = brew_command()
     if brew is None:

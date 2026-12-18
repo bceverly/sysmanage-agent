@@ -50,7 +50,7 @@ TWO_STEP_PROMPT = re.compile(
 _LOG_LINE = re.compile(
     # ``(\S.*|)`` rather than ``(.*)``: the message cannot start with the
     # whitespace ``\s+`` takes, so the split is unique and matching linear.
-    r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:,\d+)? (DEBUG|INFO|WARNING|ERROR|CRITICAL)\s+(\S.*|)$"
+    r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:,\d+)? (DEBUG|INFO|WARNING|ERROR|CRITICAL)\s+(\S.*|)\Z"
 )
 _DOWNLOADED = re.compile(r"^Downloaded ")
 _PRESENT = re.compile(r" (already exists|deduplicated)$")

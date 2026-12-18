@@ -64,10 +64,10 @@ from pathlib import Path
 # all-lowercase dotted segments, no spaces.  Deliberately strict -- it must not
 # fire on real prose that happens to contain a period ("Done. Restarting.")
 # because that has a space, nor on a sentence ending in a period.
-KEY_SHAPED = re.compile(r"^[a-z0-9_]+(?:\.[a-z0-9_]+)+$")
+KEY_SHAPED = re.compile(r"^[a-z0-9_]+(?:\.[a-z0-9_]+)+\Z")
 
 # What a genuine `language=` argument looks like: "de", "pt", "zh_CN".
-LOCALE_CODE = re.compile(r"^[a-z]{2}(?:_[A-Z]{2})?$")
+LOCALE_CODE = re.compile(r"^[a-z]{2}(?:_[A-Z]{2})?\Z")
 
 TRANSLATOR_NAMES = {"_", "gettext", "ngettext"}
 
@@ -165,6 +165,84 @@ def collect_marked(root: Path) -> set[str]:
     return marked
 
 
+def _msgid_arg_problem(path: Path, node: ast.Call, arg, marked: set[str]):
+    """The problem with one msgid argument, or None when it is fine."""
+    value = _const_str(arg)
+    if value is None and isinstance(arg, ast.Name) and arg.id in marked:
+        return None  # deferred msgid, marked with N_ at its definition
+    if value is None:
+        # xgettext only extracts STRING LITERALS.  `_(SOME_CONST)`
+        # puts nothing in the .pot, so the msgid never reaches a
+        # catalog and gettext returns the constant's value verbatim
+        # -- in every language, English included.  This is how
+        # `_(OPENBAO_NOT_RUNNING_KEY)` shipped the literal
+        # "openbao.not_running" to users from 4 call sites, with
+        # every gate green: msgcmp cannot miss a msgid that was
+        # never extracted in the first place.
+        return (
+            f"{path}:{node.lineno}: msgid of {_callee(node)}() is not "
+            f"a string literal ({ast.dump(arg)[:60]}…) -- xgettext "
+            "cannot extract it, so it can never be translated"
+        )
+    if KEY_SHAPED.match(value):
+        return (
+            f"{path}:{node.lineno}: msgid is a lookup key, not English "
+            f"prose: {value!r}"
+        )
+    return None
+
+
+def _lang_arg_problem(path: Path, node: ast.Call):
+    """The problem with the call's language argument, or None."""
+    lang_idx = _lang_arg_index(node)
+    if lang_idx is None or lang_idx >= len(node.args):
+        return None
+    value = _const_str(node.args[lang_idx])
+    if value is not None and not LOCALE_CODE.match(value):
+        return (
+            f"{path}:{node.lineno}: positional arg {lang_idx} of "
+            f"{_callee(node)}() is the LANGUAGE, but got {value!r} -- "
+            "this is not an i18next-style English default"
+        )
+    return None
+
+
+def _is_checked_call(node, lines: list[str]) -> bool:
+    """A translator call this gate inspects (not internal, not suppressed)."""
+    if not isinstance(node, ast.Call) or _callee(node) not in TRANSLATOR_NAMES:
+        return False
+    if _is_gettext_internal(node):
+        return False
+    return not _suppressed(lines, node.lineno)
+
+
+def _call_problems(path: Path, node: ast.Call, marked: set[str]) -> list[str]:
+    problems: list[str] = []
+    for idx in _msgid_args(node):
+        if idx >= len(node.args):
+            continue
+        problem = _msgid_arg_problem(path, node, node.args[idx], marked)
+        if problem:
+            problems.append(problem)
+    problem = _lang_arg_problem(path, node)
+    if problem:
+        problems.append(problem)
+    return problems
+
+
+def _file_problems(path: Path, marked: set[str]) -> list[str]:
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except (OSError, SyntaxError) as exc:
+        return [f"{path}: could not parse ({exc})"]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if _is_checked_call(node, lines):
+            problems.extend(_call_problems(path, node, marked))
+    return problems
+
+
 def check_sources(root: Path) -> list[str]:
     problems: list[str] = []
     marked = collect_marked(root)
@@ -172,61 +250,14 @@ def check_sources(root: Path) -> list[str]:
         parts = path.parts
         if "__pycache__" in parts or any(p.startswith("test") for p in parts):
             continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        except (OSError, SyntaxError) as exc:
-            problems.append(f"{path}: could not parse ({exc})")
-            continue
-        lines = path.read_text(encoding="utf-8").splitlines()
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call) or _callee(node) not in TRANSLATOR_NAMES:
-                continue
-            if _is_gettext_internal(node):
-                continue
-            if _suppressed(lines, node.lineno):
-                continue
-            for idx in _msgid_args(node):
-                if idx >= len(node.args):
-                    continue
-                arg = node.args[idx]
-                value = _const_str(arg)
-                if value is None and isinstance(arg, ast.Name) and arg.id in marked:
-                    continue  # deferred msgid, marked with N_ at its definition
-                if value is None:
-                    # xgettext only extracts STRING LITERALS.  `_(SOME_CONST)`
-                    # puts nothing in the .pot, so the msgid never reaches a
-                    # catalog and gettext returns the constant's value verbatim
-                    # -- in every language, English included.  This is how
-                    # `_(OPENBAO_NOT_RUNNING_KEY)` shipped the literal
-                    # "openbao.not_running" to users from 4 call sites, with
-                    # every gate green: msgcmp cannot miss a msgid that was
-                    # never extracted in the first place.
-                    problems.append(
-                        f"{path}:{node.lineno}: msgid of {_callee(node)}() is not "
-                        f"a string literal ({ast.dump(arg)[:60]}…) -- xgettext "
-                        "cannot extract it, so it can never be translated"
-                    )
-                elif KEY_SHAPED.match(value):
-                    problems.append(
-                        f"{path}:{node.lineno}: msgid is a lookup key, not English "
-                        f"prose: {value!r}"
-                    )
-            lang_idx = _lang_arg_index(node)
-            if lang_idx is not None and lang_idx < len(node.args):
-                value = _const_str(node.args[lang_idx])
-                if value is not None and not LOCALE_CODE.match(value):
-                    problems.append(
-                        f"{path}:{node.lineno}: positional arg {lang_idx} of "
-                        f"{_callee(node)}() is the LANGUAGE, but got {value!r} -- "
-                        "this is not an i18next-style English default"
-                    )
+        problems.extend(_file_problems(path, marked))
     return problems
 
 
 def check_catalogs(locales: Path) -> list[str]:
     """Flag key-shaped msgids in the .po files (no polib dependency)."""
     problems: list[str] = []
-    msgid_line = re.compile(r'^msgid\s+"(.*)"\s*$')
+    msgid_line = re.compile(r'^msgid\s+"(.*)"\s*\Z')
     for po in sorted(locales.rglob("*.po")):
         for lineno, raw in enumerate(po.read_text(encoding="utf-8").splitlines(), 1):
             match = msgid_line.match(raw.strip())

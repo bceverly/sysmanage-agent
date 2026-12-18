@@ -21,7 +21,8 @@ Depends: ${misc:Depends}, ${shlibs:Depends},
  python3 (>= 3.10),
  adduser,
  systemd,
- sudo
+ sudo,
+ ${agent:PythonDepends}
 # The packaged venv is complete and needs nothing beyond python3 (its
 # cryptography and cffi wheels carry their own OpenSSL and libffi).  pip,
 # venv, a compiler and the -dev headers are only for ensure-venv.sh's

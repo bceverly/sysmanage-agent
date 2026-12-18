@@ -77,7 +77,16 @@ SKIP_NAME_RE = re.compile(r"^(test_|conftest\.py$)")
 # catalog" when it was sitting right there.  That is a false alarm on the one
 # check whose whole job is telling you a string is missing.
 MSGID_RE = re.compile(r'^msgid "(.*)"$', re.M)
-CONTINUATION_RE = re.compile(r'^"(.*)"$')
+CONTINUATION_RE = re.compile(r'^"(.*)"\Z')
+
+
+def _skipped_source(path: Path) -> bool:
+    """True for build output, generated files and tests."""
+    if any(part in SKIP_PARTS for part in path.parts):
+        return True
+    if SKIP_NAME_RE.match(path.name):
+        return True
+    return any(part.startswith("test") for part in path.parts)
 
 
 def _source_files(surface) -> list[Path]:
@@ -87,14 +96,11 @@ def _source_files(surface) -> list[Path]:
         if not base.is_dir():
             continue
         for pattern in surface["globs"]:
-            for path in sorted(base.rglob(pattern)):
-                if any(part in SKIP_PARTS for part in path.parts):
-                    continue
-                if SKIP_NAME_RE.match(path.name):
-                    continue
-                if any(part.startswith("test") for part in path.parts):
-                    continue
-                out.append(path)
+            out.extend(
+                path
+                for path in sorted(base.rglob(pattern))
+                if not _skipped_source(path)
+            )
     return out
 
 
@@ -132,6 +138,13 @@ def _msgids_from(paths: list[Path], keywords: list[str]) -> dict[str, str]:
     return found
 
 
+def _add_joined(pending: list[str], found: set[str]) -> None:
+    """Add the msgid assembled from ``pending`` unless it is the header's."""
+    joined = "".join(pending)
+    if joined:
+        found.add(joined)
+
+
 def _catalog_msgids(path: Path) -> set[str]:
     """Every msgid in a .po/.pot, including gettext's wrapped multi-line form."""
     if not path.exists():
@@ -144,19 +157,16 @@ def _catalog_msgids(path: Path) -> set[str]:
             match = MSGID_RE.match(line)
             pending = [match.group(1)] if match else None
             continue
-        if pending is not None:
-            continuation = CONTINUATION_RE.match(line)
-            if continuation:
-                pending.append(continuation.group(1))
-                continue
-            joined = "".join(pending)
-            if joined:
-                found.add(joined)
-            pending = None
+        if pending is None:
+            continue
+        continuation = CONTINUATION_RE.match(line)
+        if continuation:
+            pending.append(continuation.group(1))
+            continue
+        _add_joined(pending, found)
+        pending = None
     if pending:
-        joined = "".join(pending)
-        if joined:
-            found.add(joined)
+        _add_joined(pending, found)
     return found
 
 

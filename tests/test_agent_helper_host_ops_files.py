@@ -138,6 +138,34 @@ def test_a_trusted_apt_line_is_refused(env):
     assert env.refused(request) == "bad_content"
 
 
+@pytest.mark.parametrize("name, url, line", [
+    # A signed name is never a line of its own: it was (the bare form).
+    ("SigLevel=Never", "https://r.example/x", "SigLevel=Never"),
+    # pacman Includes only a mirror list in /etc/pacman.d.
+    ("extra-repo", "/tmp/mirrors", "Include = /tmp/mirrors"),
+    # A carriage return does not split a line for pacman: the whole line
+    # must be accounted for.
+    ("extra-repo", "https://r.example/x",
+     "Server = https://r.example/x\r[extra-repo]"),
+    ("extra-repo", "https://r.example/x\rXferCommand=/tmp/x",
+     "Server = https://r.example/x\rXferCommand=/tmp/x"),
+])  # fmt: skip
+def test_a_signed_value_accounts_only_for_its_own_line_forms(env, name, url, line):
+    path = write(env.part["REPO_FILES"][0], "[options]\n")
+    content = f"[options]\n[{name}]\n{line}\n"
+    request = _repo(env, path, content, repository=name, url=url)
+    assert env.refused(request) == "bad_content"
+    assert read(path) == "[options]\n"
+
+
+def test_an_include_of_a_mirror_list_is_accounted_for(env):
+    path = write(env.part["REPO_FILES"][0], "[options]\n")
+    content = "[options]\n[extra-repo]\nInclude = /etc/pacman.d/extra-mirrorlist\n"
+    request = _repo(env, path, content, repository="extra-repo",
+                    url="/etc/pacman.d/extra-mirrorlist")  # fmt: skip
+    assert env.call(request)["changed"]
+
+
 def test_an_existing_line_may_be_toggled(env):
     directory = env.part["REPO_DIRS"][0]
     path = write(
@@ -224,6 +252,8 @@ def test_btrfs_and_zvol_lines_name_our_own_swap(env):
 @pytest.mark.parametrize("request_", [
     {"action": "add", "kind": "file", "mount": "/etc"},
     {"action": "add", "kind": "zvol", "pool": "-o x"},
+    # 28.2: "$" let a final newline split our fstab line in two.
+    {"action": "add", "kind": "zvol", "pool": "rpool\n"},
     {"action": "add", "kind": "nfs", "mount": "/"},
     {"action": "edit", "kind": "file", "mount": "/"},
 ])  # fmt: skip

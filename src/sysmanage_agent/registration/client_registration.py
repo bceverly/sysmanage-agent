@@ -36,6 +36,7 @@ from src.sysmanage_agent.core.capability_probes import (
     build_excluded_from_env,
     detect_suppressed,
     host_properties,
+    host_switched_off,
     sandbox_kind,
 )
 from src.sysmanage_agent.core.version import get_agent_version
@@ -155,7 +156,10 @@ class ClientRegistration:
             # every build ships initialize_bhyve, including on Linux.
             suppressed = detect_suppressed(
                 handlers,
-                build_excluded=build_excluded_from_env(),
+                build_excluded={
+                    **build_excluded_from_env(),
+                    **host_switched_off(self.config),
+                },
                 privilege=privilege_mode(),
                 sandbox=sandbox_kind(),
             )

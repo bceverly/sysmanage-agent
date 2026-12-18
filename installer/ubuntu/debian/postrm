@@ -23,6 +23,11 @@ if [ "$1" = "purge" ]; then
 fi
 
 if [ "$1" = "remove" ]; then
+	# A venv built at install time (or rebuilt by ensure-venv.sh) is no
+	# package's file, so dpkg leaves it behind.
+	rm -rf /opt/sysmanage-agent/.venv /opt/sysmanage-agent/.venv.new
+	rmdir /opt/sysmanage-agent 2>/dev/null || true
+
 	# Disable the service (but keep config and data) using deb-systemd-invoke
 	if [ -x "/usr/bin/deb-systemd-invoke" ]; then
 		deb-systemd-invoke disable sysmanage-agent.service >/dev/null 2>&1 || true

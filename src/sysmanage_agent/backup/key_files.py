@@ -54,7 +54,7 @@ SYSTEM = platform.system()
 # with mkstemp (O_EXCL, random name), so no other user can plant the path.
 _DEV_SHM = "/dev/shm"  # NOSONAR  # nosec B108  # tmpfs; the file is made with mkstemp
 _STAGE_DIRS = (_DEV_SHM, "/run/shm")
-_KEY_NAME = re.compile(r"^[0-9a-f-]{36}-\d{1,2}\.key$")
+_KEY_NAME = re.compile(r"^[0-9a-f-]{36}-\d{1,2}\.key\Z")
 # The armor header's marker, without the dashes that make a secret scanner
 # take this check for a key.
 _ARMORED = "BEGIN PGP PRIVATE KEY BLOCK"

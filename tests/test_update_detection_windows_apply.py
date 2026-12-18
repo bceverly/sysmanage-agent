@@ -17,6 +17,7 @@ This module covers:
 # pylint: disable=protected-access,redefined-outer-name
 
 import itertools
+import os
 import subprocess
 from unittest.mock import Mock, patch
 
@@ -24,6 +25,9 @@ import pytest
 
 from src.sysmanage_agent.collection.update_detection_windows import (
     WindowsUpdateDetector,
+)
+from src.sysmanage_agent.collection import (
+    update_detection_windows_apply as windows_apply,
 )
 from src.sysmanage_agent.collection.update_detection_windows_apply import (
     WINDOWS_UPDATE_LABEL,
@@ -457,19 +461,18 @@ class TestCollectWindowsUpdatePowershellCmd:
         )
 
         assert "Identity.UpdateID" in cmd
-        assert "KB12345" in cmd
-        assert '-KBArticleID "KB12345"' in cmd
-        assert "Update not found with UpdateID 'KB12345'" in cmd
+        assert "-KBArticleID $env:SYSMANAGE_WU_VALUE" in cmd
+        assert "Update not found with UpdateID '$($env:SYSMANAGE_WU_VALUE)'" in cmd
 
     def test_command_with_a_guid_update_id(self, windows_detector):
         """Detection stores Windows Update's UpdateID GUID; it must go to
         -UpdateID (as -KBArticleID it matched nothing: x13s, 2026-12-03)."""
         guid = "547d7192-340d-4822-8f3e-b7265d53e0b4"
         cmd = windows_detector._collect_windows_update_powershell_cmd(guid, "Driver")
-        assert f'-UpdateID "{guid}"' in cmd
+        assert "-UpdateID $env:SYSMANAGE_WU_VALUE" in cmd
         assert "-KBArticleID" not in cmd
         # a no-match is reported, never a silent bare "failed"
-        assert f"ERROR: Update not found with UpdateID '{guid}'" in cmd
+        assert "ERROR: Update not found with UpdateID '$($env:" in cmd
 
     def test_command_without_update_id(self, windows_detector):
         """Test PowerShell command generation without update_id."""
@@ -477,10 +480,38 @@ class TestCollectWindowsUpdatePowershellCmd:
             None, "Windows Security Update"
         )
 
-        assert "Title" in cmd
-        assert "Windows Security Update" in cmd
-        assert '-Title "Windows Security Update"' in cmd
-        assert "Update not found with title 'Windows Security Update'" in cmd
+        assert "$update.Title -eq $env:SYSMANAGE_WU_VALUE" in cmd
+        assert "-Title $env:SYSMANAGE_WU_VALUE" in cmd
+        assert "Update not found with title '$($env:SYSMANAGE_WU_VALUE)'" in cmd
+
+    def test_the_id_and_title_never_become_script_text(self, windows_detector):
+        """28.2: they were interpolated into the -Command script inside
+        double quotes; now the script reads them from the environment."""
+        hostile = 'x"; Start-Process calc; "'
+        for update_id, title in ((hostile, "t"), (None, hostile)):
+            cmd = windows_detector._collect_windows_update_powershell_cmd(
+                update_id, title
+            )
+            assert hostile not in cmd
+            assert "calc" not in cmd
+
+    def test_the_apply_hands_the_id_over_in_the_environment(self, windows_detector):
+        results = {"updated_packages": [], "failed_packages": []}
+        done = Mock(returncode=0, stdout="SUCCESS", stderr="")
+        with patch.object(windows_apply.subprocess, "run", return_value=done) as run:
+            windows_detector._apply_windows_system_updates(
+                [{"package_name": "Driver", "update_id": "547d7192-340d"}], results
+            )
+        argv = run.call_args.args[0]
+        assert "547d7192-340d" not in " ".join(argv)
+        assert run.call_args.kwargs["env"][windows_apply.WU_VALUE_ENV] == (
+            "547d7192-340d"
+        )
+
+    def test_the_value_travels_in_the_environment(self):
+        env = windows_apply.windows_update_env("KB5034441")
+        assert env[windows_apply.WU_VALUE_ENV] == "KB5034441"
+        assert env.get("PATH") == os.environ.get("PATH")
 
     def test_command_contains_pswindowsupdate_check(self, windows_detector):
         """Test that command checks for PSWindowsUpdate module."""

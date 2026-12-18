@@ -304,6 +304,18 @@ def test_malformed_requests_are_refused(bad):
         _check(_params(**bad))
 
 
+@pytest.mark.parametrize("check, value", [
+    (v.check_snapshot, "20261128T030000Z\n"),
+    (v.check_account, "restate\n"),
+])  # fmt: skip
+def test_a_trailing_newline_is_not_part_of_a_name(check, value):
+    # 28.2: "$" matched before a final newline; these reach job and grant
+    # files and the proxy's systemd drop-in.
+    check(value.rstrip("\n"))
+    with pytest.raises(v.PolicyError):
+        check(value)
+
+
 def test_unknown_actions_are_refused():
     with pytest.raises(v.PolicyError, match="may not run"):
         _check(_params(jobs={"format_disk": {}}))
@@ -410,6 +422,33 @@ def test_a_restore_into_place_targets_the_live_tree_and_spares_the_agent():
     assert job["include"] == ["/etc/nginx", "/home/*/.config"]
     # The agent's own database and host token are never put back.
     assert "/var/lib/a" in job["exclude"]
+
+
+def test_a_restore_into_place_never_rolls_back_the_agents_trust(monkeypatch):
+    """28.2: settings, pins, sudo rules and the helper's rules are left out,
+    even when the operator names them."""
+    from src.sysmanage_agent.backup import agent_trust  # noqa: PLC0415
+
+    job = builder.build_restore_job(
+        {"run_id": RID, "policy_id": PID, "include": ["/etc"], "in_place": True},
+        repository="/r", state_dir="/var/lib/a", group="g",
+    )  # fmt: skip
+    for path in ("/etc/sysmanage-agent.yaml", "/etc/sysmanage-agent",
+                 "/etc/sudoers.d/sysmanage-agent", "/etc/sysmanage-agent-helper.json",
+                 "/usr/local/etc/sudoers.d/sysmanage-agent",
+                 "/usr/pkg/etc/sysmanage-agent-helper.json"):  # fmt: skip
+        assert path in job["exclude"], path
+    staged = builder.build_restore_job(
+        {"run_id": RID, "policy_id": PID}, repository="/r", state_dir="/s", group="g"
+    )
+    assert "exclude" not in staged  # a staging restore overwrites nothing
+    monkeypatch.setattr(agent_trust.platform, "system", lambda: "Windows")
+    monkeypatch.setenv("ProgramData", "C:\\ProgramData")
+    job = builder.build_restore_job(
+        {"run_id": RID, "policy_id": PID, "include": ["/x"], "in_place": True},
+        repository="/r", state_dir="/s", group="g",
+    )  # fmt: skip
+    assert job["exclude"] == ["/s", "C:\\ProgramData\\SysManage"]
 
 
 def test_a_preview_into_place_compares_with_the_live_tree():

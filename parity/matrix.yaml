@@ -1490,6 +1490,25 @@ rows:
     windows_arm64: works
     snap: {state: not_applicable, reason: sandboxed}
     flatpak: {state: not_applicable, reason: sandboxed}
+- id: refresh_ca_trust
+  kind: command
+  group: deployment
+  cells:
+    debian_ubuntu: works
+    rhel: works
+    fedora: works
+    amazon_linux: works
+    suse: works
+    alpine: works
+    arch: works
+    freebsd: works
+    openbsd: works
+    netbsd: works
+    macos: works
+    windows_x64: works
+    windows_arm64: works
+    snap: {state: not_applicable, reason: sandboxed}
+    flatpak: {state: not_applicable, reason: sandboxed}
 - id: remove_gpg_key
   kind: command
   group: gpg_keys

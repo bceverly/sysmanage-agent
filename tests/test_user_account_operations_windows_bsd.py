@@ -9,6 +9,7 @@ Split from test_user_account_operations.py to satisfy the 1000-line file limit.
 
 # pylint: disable=redefined-outer-name,protected-access,unused-argument
 
+import base64
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -55,11 +56,36 @@ class TestWindowsUserOperations:
             )
 
         assert result["success"] is True
-        cmd = mock_run.call_args[0][0]
-        assert "net" in cmd
-        assert "user" in cmd
-        assert "testuser" in cmd
-        assert "/add" in cmd
+        cmd = mock_run.call_args_list[0][0][0]
+        assert cmd[0] == "powershell"
+        assert "New-LocalUser -Name 'testuser'" in cmd[-1]
+        assert "Add-LocalGroupMember -SID 'S-1-5-32-545'" in cmd[-1]
+
+    @pytest.mark.asyncio
+    async def test_create_windows_user_password_never_on_command_line(self, user_ops):
+        """28.2: the password goes in on stdin, never in the argv (which any
+        process on the host can list)."""
+        with patch.object(user_ops, "_run_command", new_callable=AsyncMock) as mock_run:
+            mock_run.return_value = {"success": True}
+            await user_ops._create_windows_user(
+                {"username": "testuser", "password": "S3cret-Pw!"}
+            )
+        call = mock_run.call_args_list[0]
+        assert not any("S3cret-Pw!" in arg for arg in call[0][0])
+        assert call[1]["stdin_data"] == base64.b64encode(b"S3cret-Pw!") + b"\n"
+
+    @pytest.mark.asyncio
+    async def test_run_command_writes_stdin_data(self, user_ops):
+        """``stdin_data`` reaches the child's stdin through communicate."""
+        process = Mock(returncode=0)
+        process.communicate = AsyncMock(return_value=(b"", b""))
+        with patch(
+            "asyncio.create_subprocess_exec", new=AsyncMock(return_value=process)
+        ) as spawn:
+            result = await user_ops._run_command(["x"], "x", stdin_data=b"data\n")
+        assert result["success"] is True
+        process.communicate.assert_awaited_once_with(b"data\n")
+        assert spawn.call_args[1]["stdin"] is not None
 
     @pytest.mark.asyncio
     async def test_create_windows_user_with_full_name(self, user_ops):
@@ -76,8 +102,8 @@ class TestWindowsUserOperations:
             )
 
         assert result["success"] is True
-        cmd = mock_run.call_args[0][0]
-        assert any("/fullname:" in arg for arg in cmd)
+        cmd = mock_run.call_args_list[0][0][0]
+        assert "-FullName 'Test User'" in cmd[-1]
 
     @pytest.mark.asyncio
     async def test_create_windows_user_password_never_expires(self, user_ops):

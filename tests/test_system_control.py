@@ -10,11 +10,32 @@ Tests shell execution, reboot, shutdown, and system update operations.
 # pylint: disable=redefined-outer-name,protected-access
 # pylint: disable=missing-class-docstring,missing-function-docstring,unused-argument
 
+import tempfile
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
 from src.sysmanage_agent.operations.system_control import SystemControl
+
+TMP = tempfile.gettempdir()
+
+
+class _Reader:  # pylint: disable=too-few-public-methods
+    """A stream that yields ``data`` (the agent reads output in chunks)."""
+
+    def __init__(self, data):
+        self.data = data
+
+    async def read(self, size):
+        chunk, self.data = self.data[:size], self.data[size:]
+        return chunk
+
+
+def _streams(process, out, err):
+    """Give a mock process stdout/stderr streams holding ``out``/``err``."""
+    process.stdout = _Reader(out)
+    process.stderr = _Reader(err)
+    process.wait = AsyncMock(return_value=process.returncode)
 
 
 @pytest.fixture
@@ -68,7 +89,7 @@ class TestExecuteShellCommand:
         """Test successful shell command execution."""
         mock_process = Mock()
         mock_process.returncode = 0
-        mock_process.communicate = AsyncMock(return_value=(b"hello\n", b""))
+        _streams(mock_process, b"hello\n", b"")
 
         with patch("asyncio.create_subprocess_shell", return_value=mock_process):
             result = await system_control.execute_shell_command(
@@ -85,7 +106,7 @@ class TestExecuteShellCommand:
         """Test failed shell command execution."""
         mock_process = Mock()
         mock_process.returncode = 1
-        mock_process.communicate = AsyncMock(return_value=(b"", b"error\n"))
+        _streams(mock_process, b"", b"error\n")
 
         with patch("asyncio.create_subprocess_shell", return_value=mock_process):
             result = await system_control.execute_shell_command({"command": "false"})
@@ -106,18 +127,18 @@ class TestExecuteShellCommand:
         """Test shell command execution with working directory."""
         mock_process = Mock()
         mock_process.returncode = 0
-        mock_process.communicate = AsyncMock(return_value=(b"output\n", b""))
+        _streams(mock_process, b"output\n", b"")
 
         with patch(
             "asyncio.create_subprocess_shell", return_value=mock_process
         ) as mock_subprocess:
             result = await system_control.execute_shell_command(
-                {"command": "pwd", "working_directory": "/tmp"}
+                {"command": "pwd", "working_directory": TMP}
             )
 
         mock_subprocess.assert_called_once()
         call_kwargs = mock_subprocess.call_args[1]
-        assert call_kwargs["cwd"] == "/tmp"
+        assert call_kwargs["cwd"] == TMP
         assert result["success"] is True
 
     @pytest.mark.asyncio
@@ -261,44 +282,6 @@ class TestUpdateSystem:
 
         assert result["success"] is False
         assert "update failed" in result["error"]
-
-
-class TestRestartService:
-    """Tests for restart_service method."""
-
-    @pytest.mark.asyncio
-    async def test_restart_service_success(self, system_control):
-        """Test successful service restart."""
-        with patch.object(
-            system_control, "execute_shell_command", new_callable=AsyncMock
-        ) as mock_exec:
-            mock_exec.return_value = {"success": True, "result": "service restarted"}
-
-            result = await system_control.restart_service({"service_name": "nginx"})
-
-        assert result["success"] is True
-        mock_exec.assert_called_once()
-        call_args = mock_exec.call_args[0][0]
-        assert "systemctl restart nginx" in call_args["command"]
-
-    @pytest.mark.asyncio
-    async def test_restart_service_no_service_name(self, system_control):
-        """Test service restart without service name."""
-        result = await system_control.restart_service({})
-
-        assert result["success"] is False
-        assert "No service name specified" in result["error"]
-
-    @pytest.mark.asyncio
-    async def test_restart_service_exception(self, system_control):
-        """Test service restart with exception."""
-        with patch.object(
-            system_control, "execute_shell_command", side_effect=Exception("test error")
-        ):
-            result = await system_control.restart_service({"service_name": "nginx"})
-
-        assert result["success"] is False
-        assert "test error" in result["error"]
 
 
 class TestRebootSystem:
@@ -561,6 +544,63 @@ class TestSendCommercialAntivirusStatusUpdate:
 # ---------------------------------------------------------------------------
 # Extended coverage: timeout path, update_agent dispatcher, distro detection
 # ---------------------------------------------------------------------------
+
+
+class TestExecuteShellCommandBounds:
+    """Timeout, working directory and output are bounded (ROADMAP 28.2)."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("timeout", ["soon", -1, 0, True, 10**9, float("nan")])
+    async def test_bad_timeout_refused_before_the_shell(self, system_control, timeout):
+        with patch("asyncio.create_subprocess_shell") as shell:
+            result = await system_control.execute_shell_command(
+                {"command": "true", "timeout": timeout}
+            )
+        assert result["success"] is False
+        shell.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("cwd", ["relative/dir", "/no/such/dir/sysmanage"])
+    async def test_bad_working_directory_refused(self, system_control, cwd):
+        with patch("asyncio.create_subprocess_shell") as shell:
+            result = await system_control.execute_shell_command(
+                {"command": "true", "working_directory": cwd}
+            )
+        assert result["success"] is False
+        shell.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_output_is_capped(self, system_control):
+        proc = Mock()
+        proc.returncode = 0
+        _streams(proc, b"x" * 300, b"")
+        with (
+            patch("asyncio.create_subprocess_shell", return_value=proc),
+            patch("src.sysmanage_agent.operations.shell_bounds.MAX_OUTPUT", 100),
+        ):
+            result = await system_control.execute_shell_command({"command": "yes"})
+        assert result["result"]["stdout"] == "x" * 100
+        assert result["output_truncated"] is True
+
+    @pytest.mark.asyncio
+    async def test_timeout_error_does_not_echo_the_command(self, system_control):
+        proc = Mock()
+        proc.kill = Mock()
+        proc.wait = AsyncMock()
+        with (
+            patch(
+                "src.sysmanage_agent.operations.system_control.asyncio.create_subprocess_shell",
+                return_value=proc,
+            ),
+            patch(
+                "src.sysmanage_agent.operations.system_control.asyncio.wait_for",
+                side_effect=__import__("asyncio").TimeoutError(),
+            ),
+        ):
+            result = await system_control.execute_shell_command(
+                {"command": "curl -u admin:hunter2 x", "timeout": 1}
+            )
+        assert "hunter2" not in result["error"]
 
 
 class TestExecuteShellCommandTimeout:

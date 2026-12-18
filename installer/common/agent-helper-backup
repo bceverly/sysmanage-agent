@@ -121,24 +121,24 @@ HELPER = globals().get("HELPER") or {}
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RESTATE = "/etc/restate"
 SECRET, PUBLIC = 0o600, 0o644
-KEY_NAME = re.compile(rf"^{UUID}-\d{{1,2}}\.key$")
+KEY_NAME = re.compile(rf"^{UUID}-\d{{1,2}}\.key\Z")
 KEY_DIR = "/var/run/sysmanage-agent/backup-keys"
 # (directory, name pattern, mode): agent-helper-files' families, by mode.
 FAMILIES = (
-    (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf$"), PUBLIC),
-    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc$"), PUBLIC),
-    (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules$"), PUBLIC),
+    (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf\Z"), PUBLIC),
+    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc\Z"), PUBLIC),
+    (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules\Z"), PUBLIC),
     (RESTATE + "/tokens",
-     re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token$"), SECRET),
-    (RESTATE + "/proxy-ca", re.compile(rf"^{UUID}(\.(replica|offsite)\.{UUID})?\.pem$"),
+     re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token\Z"), SECRET),
+    (RESTATE + "/proxy-ca", re.compile(rf"^{UUID}(\.(replica|offsite)\.{UUID})?\.pem\Z"),
      PUBLIC),
-    (RESTATE + "/proxy.d", re.compile(r"^\w[\w.-]{0,63}\.conf$", re.ASCII), PUBLIC),
-    (RESTATE, re.compile(r"^proxy\.(conf|crt)$"), PUBLIC),
-    (RESTATE, re.compile(r"^proxy\.key$"), SECRET),
+    (RESTATE + "/proxy.d", re.compile(r"^\w[\w.-]{0,63}\.conf\Z", re.ASCII), PUBLIC),
+    (RESTATE, re.compile(r"^proxy\.(conf|crt)\Z"), PUBLIC),
+    (RESTATE, re.compile(r"^proxy\.key\Z"), SECRET),
     ("/run/sysmanage-agent/backup-keys", KEY_NAME, SECRET),
     (KEY_DIR, KEY_NAME, SECRET),
 )  # fmt: skip
-RUN_DIR = re.compile(rf"^{RESTATE}/(clone|transfer)/({UUID})$")
+RUN_DIR = re.compile(rf"^{RESTATE}/(clone|transfer)/({UUID})\Z")
 RUN_FILES = {
     "clone": {"token": SECRET, "proxy-ca.pem": PUBLIC, "clones.csv": PUBLIC,
               "first-boot.sh": SECRET},
@@ -158,14 +158,14 @@ SYSTEM_TREES = ("/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/li
                 "/libexec", "/opt", "/proc", "/root", "/run", "/sbin", "/sys",
                 "/tmp",  # nosec B108 - a path refused, never written
                 "/usr", "/var")  # fmt: skip
-REPO_DIR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
-ACCOUNT = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+REPO_DIR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\Z")
+ACCOUNT = re.compile(r"^[a-z_][a-z0-9_-]{0,31}\Z")
 INIT_ENTRIES = ("restate-repository", "lock", "readers", "packs", "snapshots")
 PREFLIGHT = ".sysmanage-preflight-"
 REPO_MODE = 0o770
 APPEND_ONLY_ACL = ("group@:D::deny", "owner@:d:f:allow", "owner@:d:d:allow")
 CLOUD_ROOT = "cloud-photos"
-CLOUD_ACCOUNT = re.compile(r"^icloud-[0-9a-f]{8}$")
+CLOUD_ACCOUNT = re.compile(r"^icloud-[0-9a-f]{8}\Z")
 CLOUD_MODE = 0o750
 STDERR_TAIL = 4000
 _OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
@@ -684,9 +684,9 @@ def op_cloud_account_file(rules, _state, request, _now):
     path = check_path(request.get("path"))
     parent, name = os.path.split(path)
     if name == CLOUD_ROOT:
-        real = storage_child(rules, path, re.compile(re.escape(CLOUD_ROOT) + "$"), "path")
+        real = storage_child(rules, path, re.compile(re.escape(CLOUD_ROOT) + r"\Z"), "path")
     elif CLOUD_ACCOUNT.match(name) and os.path.basename(parent) == CLOUD_ROOT:
-        storage_child(rules, parent, re.compile(re.escape(CLOUD_ROOT) + "$"), "path")
+        storage_child(rules, parent, re.compile(re.escape(CLOUD_ROOT) + r"\Z"), "path")
         real = os.path.join(os.path.realpath(parent), name)
     else:
         raise Refused("wrong_family", f"{path} is not a cloud backup directory")

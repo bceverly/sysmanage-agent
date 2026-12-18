@@ -489,6 +489,7 @@ class CloudBackupOperations:
             session = layout.session_dir(self.state_dir, parameters.get("dir_name"))
         except layout.LayoutError as error:
             return self._refusal("invalid_request", str(error))
+        # nosemgrep: sysmanage-path-from-message -- dir_name checked by layout.dir_name
         shutil.rmtree(session, ignore_errors=True)
         removed = not os.path.exists(session)
         await self._result(run_id, "remove", {

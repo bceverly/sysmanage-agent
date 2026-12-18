@@ -53,9 +53,10 @@ EXIT_OK, EXIT_REFUSED, EXIT_PARTIAL, EXIT_BUSY = 0, 2, 3, 5
 MAX_PATH = 1024
 STORAGE_ROLE = "storage"
 
-_ID = re.compile(r"^[0-9a-f]{32}$")
-_NAME = re.compile(r"^[A-Za-z0-9._-][^/\x00]{0,254}$")
-_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_ID = re.compile(r"^[0-9a-f]{32}\Z")
+# No control character: a newline in the name reached restate's argv (28.2).
+_NAME = re.compile(r"^[A-Za-z0-9._-][^/\x00-\x1f\x7f]{0,254}\Z")
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 
 # restate's listing, field by field: what is passed on and its type.
 _BOOLS = ("encrypted", "post_quantum", "protected", "append_only")
@@ -252,16 +253,26 @@ def leftover_for(listing: Dict[str, Any], repo_id: str) -> Optional[str]:
     return None
 
 
-def decide(listing: Dict[str, Any], request: Dict[str, Any]) -> Dict[str, Any]:
-    """``{"path", "resumed", "gone", "entry"}`` from a listing of the
-    repository's parent; GoneRefused when it may not go."""
-    repository, repo_id = request["repository"], request["repo_id"]
+def _resumed_leftover(
+    listing: Dict[str, Any], repository: str, repo_id: str
+) -> Optional[Dict[str, Any]]:
+    """The decision to finish a cut-off removal, when what it left is there."""
     for item in listing.get("leftovers") or []:
         if item["path"] == repository or item["id"] == repo_id:
             if item["id"] != repo_id:
                 raise GoneRefused("not_that_repository", _(
                     "That is what is left of another repository; nothing was removed."))  # fmt: skip
             return {"path": item["path"], "resumed": True, "gone": False, "entry": None}
+    return None
+
+
+def decide(listing: Dict[str, Any], request: Dict[str, Any]) -> Dict[str, Any]:
+    """``{"path", "resumed", "gone", "entry"}`` from a listing of the
+    repository's parent; GoneRefused when it may not go."""
+    repository, repo_id = request["repository"], request["repo_id"]
+    resumed = _resumed_leftover(listing, repository, repo_id)
+    if resumed is not None:
+        return resumed
     entry = next((e for e in listing["repositories"] if e["path"] == repository), None)
     if entry is None:
         if any(_within(repository, u["path"]) for u in listing.get("unreadable") or []):

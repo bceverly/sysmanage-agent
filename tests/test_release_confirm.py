@@ -68,3 +68,9 @@ def test_an_explicit_version_below_the_current_one_is_flagged(
 def test_no_terminal_and_no_yes_refuses(release, monkeypatch, capsys):
     assert _run(release, monkeypatch, [], tty=False) == 1
     assert "Pass YES=1 to release unattended." in capsys.readouterr().err
+
+
+def test_a_version_with_a_final_newline_is_refused(release):
+    """28.2: "$" also matched before a final newline."""
+    assert release.parse_version("v3.9.0.27") == (3, 9, 0, 27)
+    assert release.parse_version("3.9.0.27\n") is None

@@ -69,6 +69,12 @@ REASON_NOT_COVERED = "not_covered"
 # capped and the result says so. Truncating LOUDLY is the point: a silently
 # clipped result set is a wrong answer.
 MAX_ROWS_PER_QUERY = 10000
+# Each query is interrupted after this many seconds, and a pack holds at
+# most MAX_QUERIES queries and a watch list of at most MAX_WATCHED_PATHS
+# paths (ROADMAP 28.2): packs may be tenant-authored.
+QUERY_SECONDS = 30
+MAX_QUERIES = 200
+MAX_WATCHED_PATHS = 1000
 
 
 def _partition_tables(tables: Sequence[str], coverage):
@@ -160,7 +166,7 @@ def _run_one(store: FactStore, query: Mapping[str, Any], refused: Mapping[str, s
 
     sql = query.get("sql") or ""
     try:
-        rows = store.query(sql)
+        rows, row_count = store.query_bounded(sql, MAX_ROWS_PER_QUERY, QUERY_SECONDS)
     except sqlite3.DatabaseError as exc:
         # Includes the authorizer's refusal of a write, and the driver's
         # refusal of a second statement. Both are the guard working.
@@ -180,14 +186,34 @@ def _run_one(store: FactStore, query: Mapping[str, Any], refused: Mapping[str, s
             "rows": [],
         }
 
-    truncated = len(rows) > MAX_ROWS_PER_QUERY
     return {
         "name": name,
         "status": QUERY_STATUS_OK,
-        "rows": rows[:MAX_ROWS_PER_QUERY],
-        "row_count": len(rows),
-        "truncated": truncated,
+        "rows": rows,
+        "row_count": row_count,
+        "truncated": row_count > MAX_ROWS_PER_QUERY,
     }
+
+
+def _bounded_table_params(table_params: Any) -> Dict[str, Any]:
+    """The pack's table parameters with the file watch list capped."""
+    if not isinstance(table_params, dict):
+        return {}
+    bounded = dict(table_params)
+    file_state = bounded.get("sysmanage_file_state")
+    if isinstance(file_state, dict) and isinstance(file_state.get("paths"), list):
+        paths = file_state["paths"]
+        if len(paths) > MAX_WATCHED_PATHS:
+            logger.warning(
+                "query pack watch list of %d paths cut to %d",
+                len(paths),
+                MAX_WATCHED_PATHS,
+            )
+        bounded["sysmanage_file_state"] = {
+            **file_state,
+            "paths": paths[:MAX_WATCHED_PATHS],
+        }
+    return bounded
 
 
 def run_pack(pack: Mapping[str, Any], config: Optional[Any] = None) -> Dict[str, Any]:
@@ -205,6 +231,9 @@ def run_pack(pack: Mapping[str, Any], config: Optional[Any] = None) -> Dict[str,
     coverage = build_fact_coverage(fact_native.platform_name())
 
     queries = list(pack.get("queries") or [])
+    # Past MAX_QUERIES each query is answered as an error, never dropped.
+    over = queries[MAX_QUERIES:]
+    queries = queries[:MAX_QUERIES]
     needed: List[str] = []
     for query in queries:
         for table in query.get("required_tables") or []:
@@ -217,11 +246,22 @@ def run_pack(pack: Mapping[str, Any], config: Optional[Any] = None) -> Dict[str,
         # Parameters the SERVER holds as policy and the host cannot know --
         # currently the file watch list. Absent for every pack that does not
         # use a parameterized table, which is all of them before S7.
-        refused = _materialize(store, needed, coverage, pack.get("table_params") or {})
+        refused = _materialize(
+            store, needed, coverage, _bounded_table_params(pack.get("table_params"))
+        )
         for query in queries:
             results.append(_run_one(store, query, refused))
     finally:
         store.close()
+    for query in over:
+        results.append(
+            {
+                "name": str((query or {}).get("name") or ""),
+                "status": QUERY_STATUS_ERROR,
+                "error": f"the pack holds more than {MAX_QUERIES} queries",
+                "rows": [],
+            }
+        )
 
     # Queries the SERVER already knew this host could not answer travel in the
     # dispatch so they are recorded here rather than silently absent -- the

@@ -12,6 +12,26 @@ import os
 import re
 
 
+def _clean_file(filepath):
+    """Strip trailing whitespace from one file; True when it changed."""
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        # Remove trailing whitespace from each line
+        cleaned = re.sub(r"[ \t]+$", "", content, flags=re.MULTILINE)
+
+        if content != cleaned:
+            with open(filepath, "w", encoding="utf-8") as f:
+                f.write(cleaned)
+            print(f"Cleaned: {filepath}")
+            return True
+
+    except Exception as e:
+        print(f"Warning: Could not clean {filepath}: {e}")
+    return False
+
+
 def clean_whitespace():
     """Remove trailing whitespace from all Python files in the project."""
     files_cleaned = 0
@@ -35,24 +55,8 @@ def clean_whitespace():
         dirs[:] = [d for d in dirs if d not in skip_dirs]
 
         for file in files:
-            if file.endswith(".py"):
-                filepath = os.path.join(root, file)
-                try:
-                    with open(filepath, "r", encoding="utf-8") as f:
-                        content = f.read()
-
-                    # Remove trailing whitespace from each line
-                    cleaned = re.sub(r"[ \t]+$", "", content, flags=re.MULTILINE)
-
-                    if content != cleaned:
-                        with open(filepath, "w", encoding="utf-8") as f:
-                            f.write(cleaned)
-                        files_cleaned += 1
-                        print(f"Cleaned: {filepath}")
-
-                except Exception as e:
-                    print(f"Warning: Could not clean {filepath}: {e}")
-                    pass
+            if file.endswith(".py") and _clean_file(os.path.join(root, file)):
+                files_cleaned += 1
 
     if files_cleaned > 0:
         print(f"[OK] Cleaned trailing whitespace from {files_cleaned} Python files")

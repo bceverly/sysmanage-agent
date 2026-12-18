@@ -17,12 +17,10 @@ verdict -- never key material.
 
     {"op": "playbook", "envelope": <the server's signed command message>,
                        "announcement": <the server's signed command keys>}
-    {"op": "playbook", "path": "/abs/path/in/a/root-owned/playbook/dir.yml",
-                       "check_mode": false}
+    {"op": "playbook", "path": "/abs/path/in/a/root-owned/playbook/dir.yml", "check_mode": false}
     {"op": "gpg_import", "user": "alice" | null, "armored_key": "...",
                          "fingerprint": "40 or 64 hex digits"}
-    {"op": "gpg_remove", "user": "alice" | null, "fingerprint": "...",
-                         "has_private": false}
+    {"op": "gpg_remove", "user": "alice" | null, "fingerprint": "...", "has_private": false}
     {"op": "quarantine", "finding_id": "...", "path": "/abs", "sha256": "..."}
     {"op": "restore", "finding_id": "..."}
 The other ops (REPO_OPS ... BACKUP_OPS below) live in root-owned parts next to this file: <this
@@ -39,31 +37,25 @@ add: a package upgrade never rewrites a rules file the admin edited):
 
     playbooks.signed            playbooks only inside a server-signed command
     playbooks.directories       ...or from these root-owned directories
-    playbooks.server_identity_sha256 / pin_on_first_use
-    playbooks.max_bytes, max_timeout
+    playbooks.server_identity_sha256 / pin_on_first_use, playbooks.max_bytes, max_timeout
     gpg.named_users, gpg.host_keyring, gpg.min_uid, gpg.deny_users
-    quarantine.enabled, quarantine.store, quarantine.max_bytes,
-    quarantine.deny_prefixes
-    repositories.enabled, repositories.roots, repositories.grants_dir,
-    repositories.max_timeout
+    quarantine.enabled, .store, .max_bytes, .deny_prefixes, .allow_system_paths (see -files)
+    repositories.enabled, repositories.roots, repositories.grants_dir, repositories.max_timeout
     agent_files, repository_files, plan_removals, swap, backup_storage,
     plan_steps, host_changes, backup_files
 
 SIGNED PLAYBOOKS
 ----------------
-The playbook is taken from the server's signed command message itself
-(``apply_config_profile``, or one wrapped in ``generic_command``), never from
-a separate field.  The message is checked exactly as the agent checks it
-(src/security/signed_command.py; a test signs with that module and checks
-here): Ed25519 AND ML-DSA-87 over the same canonical bytes, a validity window,
-and a nonce this helper has not seen.  The command keys must come in a
-command-keys document signed (ML-DSA-87) by the server identity this helper
-has pinned in its own root-owned state -- set in the rules file, or pinned on
-the first verified document when ``pin_on_first_use`` is true.  Both
-algorithms are implemented here from FIPS 204 / RFC 8032 with the standard
-library only, because this file must not import code the agent's account can
-write.  ansible-playbook runs as root with ``-i localhost, -c local``, a clean
-environment, an empty ansible.cfg and a working directory of its own; the
+The playbook is taken from the server's signed command message itself (``apply_config_profile``, or
+one wrapped in ``generic_command``), never from a separate field.  The message is checked exactly
+as the agent checks it (src/security/signed_command.py; a test signs with that module and checks
+here): Ed25519 AND ML-DSA-87 over the same canonical bytes, a validity window, and a nonce this
+helper has not seen.  The command keys must come in a command-keys document signed (ML-DSA-87) by
+the server identity this helper has pinned in its own root-owned state -- set in the rules file, or
+pinned on the first verified document when ``pin_on_first_use`` is true.  Both algorithms are
+implemented here from FIPS 204 / RFC 8032 with the standard library only, because this file must
+not import code the agent's account can write.  ansible-playbook runs as root with ``-i localhost,
+-c local``, a clean environment, an empty ansible.cfg and a working directory of its own; the
 executable (and its interpreter) must be root-owned.
 
 REFUSALS (``code``)
@@ -76,7 +68,7 @@ keys: bad_user, no_such_user, user_denied, home_not_owned, bad_fingerprint, not_
 fingerprint_mismatch, no_gpg;
 quarantine: invalid_id, bad_path, denied_path, symlink, not_found, not_regular_file, hard_linked,
 too_large, file_changed, already_quarantined, no_record, path_occupied, parent_missing,
-parent_owner_changed, bad_store;
+parent_owner_changed, bad_store, missing_sha256;
 the parts' codes: see agent-helper-repos, -files, -plan, -ops, -backup.
 
 This file must stay owned by root and writable by root alone.
@@ -537,8 +529,8 @@ def op_playbook(rules, state, request):
 
 # ------------------------------------------------------------ OpenPGP keys
 
-_USER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
-_FPR = re.compile(r"^(?:[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64})$")
+_USER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,63}\Z")
+_FPR = re.compile(r"^(?:[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64})\Z")
 
 
 def key_owner(rules, user):
@@ -634,9 +626,11 @@ def op_gpg_remove(rules, request, runner=subprocess.run):
 
 # ---------------------------------------------------------- quarantine
 
-_ID = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+_ID = re.compile(r"^[0-9a-fA-F-]{8,64}\Z")
 _OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
-_DEFAULT_DENY = ("/proc", "/sys", "/dev", "/run")
+# What may be moved (28.2): the system only with quarantine.allow_system_paths, never the
+# agent's own files or /proc, /sys, /dev, /run (lists in <this name>-files, as the agent's).
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 # O_NOFOLLOW on a symlink: ELOOP (Linux, macOS), EMLINK (FreeBSD), EFTYPE (NetBSD).
 _SYMLINK_ERRNOS = {errno.ELOOP, errno.EMLINK, getattr(errno, "EFTYPE", errno.ELOOP)}
 
@@ -698,8 +692,10 @@ class Store:
             raise Refused("op_disabled", "quarantine is off in the rules")
         self.path = settings.get("store") or os.path.join(state_dir, "quarantine")
         self.max_bytes = int(settings.get("max_bytes") or 4 * 1024**3)
-        self.deny = [p for p in settings.get("deny_prefixes") or _DEFAULT_DENY if isinstance(p, str)]
-        self.deny += [self.path, state_dir]
+        self.deny = [p for p in settings.get("deny_prefixes") or () if isinstance(p, str)]
+        self.deny += [self.path, state_dir, RULES.get("path") or platform_paths()[0]]
+        self.allow_system = settings.get("allow_system_paths") is True
+        self.policy = load_part("files")
         os.makedirs(self.path, mode=0o700, exist_ok=True)
         self.fd = os.open(self.path, _OPEN_DIR)
         info = os.fstat(self.fd)
@@ -707,8 +703,8 @@ class Store:
             os.close(self.fd)
             raise Refused("bad_store", f"{self.path} is not root's alone")
 
-    def denied(self, path):
-        return any(path == p or path.startswith(p.rstrip("/") + "/") for p in self.deny)
+    def denied(self, path):  # the rules' list, store, state and rules; then the built-in lists
+        return self.policy["quarantine_denied"](path, self.allow_system, self.deny)
 
     def manifest(self, finding_id):
         try:
@@ -779,6 +775,8 @@ def op_quarantine(rules, state_dir, request):
     finding_id = _check_id(request)
     path = _check_path(request.get("path"))
     expected = str(request.get("sha256") or "").lower()
+    if not _SHA256.match(expected):
+        raise Refused("missing_sha256", "the scan's sha256 of the file is required")
     store = Store(rules, state_dir)
     old = store.manifest(finding_id)
     if old is not None:
@@ -817,7 +815,7 @@ def _store_copy(store, finding_id, src, info, canonical_path, expected):
         os.fchmod(dst, 0o400)  # neither executable nor writable; the store is 0700
     finally:
         os.close(dst)
-    if expected and actual != expected:
+    if actual != expected:
         store.remove(tmp)
         raise Refused("file_changed", "the file is not the one the scan saw")
     os.rename(tmp, f"{finding_id}.bin", src_dir_fd=store.fd, dst_dir_fd=store.fd)
@@ -888,7 +886,7 @@ PLAN_OPS = ("plan_step", "plan_file")
 # Narrow host changes the agent makes as root (28.24): <this name>-ops.
 HOST_OPS = ("snap_install", "user_add", "sources_codename", "rc_script_install",
             "rc_conf_set", "grub_fips", "ufw_forward_accept", "repo_file_write",
-            "swap_fstab", "swap_file_mode")
+            "swap_fstab", "swap_file_mode", "apt_repository")
 # Backup files and storage the agent manages as root (28.24): <this name>-backup.
 BACKUP_OPS = ("file_put", "proxy_unit_user", "proxy_key_owner", "key_dir_mode", "storage_peek",
               "storage_sweep", "storage_init_owner", "storage_protect", "cloud_account_file")

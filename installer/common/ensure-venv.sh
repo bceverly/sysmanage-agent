@@ -31,9 +31,30 @@ VENV="$APP_DIR/.venv"
 NEW="$APP_DIR/.venv.new"
 REQS="$APP_DIR/requirements-prod.txt"
 
-complete() {
-    # Every requirement installed in the venv at $1?
+# What a venv built here was built from: the requirements, the wheels the
+# package ships and the interpreter.  A venv built at install time (the
+# repo.sysmanage.org .deb ships wheels, not a venv: ROADMAP 28.35) is not a
+# packaged file, so an upgrade would otherwise keep it with the OLD wheels
+# whenever the requirement floors did not change -- a fixed cryptography
+# never installed.  A packaged venv has no stamp: dpkg / rpm replace it.
+STAMP_NAME=".sysmanage-build"
+build_id() {
+    {
+        cat "$REQS"
+        if [ -d "$APP_DIR/vendor" ]; then
+            ls -1 "$APP_DIR/vendor"
+        fi
+        "$PYTHON" -c 'import os, sys; print(os.path.realpath(sys.executable))'
+    } 2>/dev/null | cksum
+}
+
+venv_complete() {
+    # Every requirement installed in the venv at $1, and (when it was built
+    # here) built from what this package ships?
     [ -x "$1/bin/python3" ] || return 1
+    if [ -f "$1/$STAMP_NAME" ] && [ "$(cat "$1/$STAMP_NAME")" != "$(build_id)" ]; then
+        return 1
+    fi
     "$1/bin/python3" - "$REQS" <<'PY' >/dev/null 2>&1
 import importlib.metadata
 import re
@@ -48,8 +69,8 @@ for line in open(sys.argv[1], encoding="utf-8"):
 PY
 }
 
-if complete "$VENV"; then
-    echo "Python environment: the packaged one is complete; kept"
+if venv_complete "$VENV"; then
+    echo "Python environment: complete; kept"
     exit 0
 fi
 
@@ -71,7 +92,10 @@ if [ "$installed" -ne 0 ]; then
         && "$NEW/bin/pip" install --quiet -r "$REQS" \
         && installed=0
 fi
-if [ "$installed" -eq 0 ] && complete "$NEW"; then
+if [ "$installed" -eq 0 ]; then
+    build_id > "$NEW/$STAMP_NAME"
+fi
+if [ "$installed" -eq 0 ] && venv_complete "$NEW"; then
     rm -rf "$VENV"
     mv "$NEW" "$VENV"
     echo "Python environment: rebuilt"

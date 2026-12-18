@@ -17,6 +17,7 @@ This module handles applying updates on Windows systems:
 from __future__ import annotations
 
 import logging
+import os
 import platform
 import re
 import subprocess  # nosec B404
@@ -34,7 +35,15 @@ WINDOWS_UPDATE_LABEL = "Windows Update"
 
 
 # A KB article number ("KB5034441" or "5034441"), not an UpdateID GUID.
-_KB = re.compile(r"^(KB)?\d{4,8}$", re.IGNORECASE | re.ASCII)
+_KB = re.compile(r"^(KB)?\d{4,8}\Z", re.IGNORECASE | re.ASCII)
+
+# The variable the Windows Update script reads its id or title from.
+WU_VALUE_ENV = "SYSMANAGE_WU_VALUE"
+
+
+def windows_update_env(value: Any) -> Dict[str, str]:
+    """The script's environment: this process's, plus the id or title."""
+    return {**os.environ, WU_VALUE_ENV: str(value or "")}
 
 
 class WindowsUpdateApplierMixin:
@@ -152,7 +161,9 @@ class WindowsUpdateApplierMixin:
         """Apply winget updates."""
         for package in packages:
             try:
-                package_id = package.get("bundle_id", package["package_name"])
+                # The id the update scan reported, else the name -- the same
+                # value update_operations._command_name checked.
+                package_id = package.get("bundle_id") or package["package_name"]
                 logger.info(
                     "Applying winget update for package '%s' (ID: %s)",
                     package["package_name"],
@@ -280,22 +291,25 @@ class WindowsUpdateApplierMixin:
         Returns:
             str: The PowerShell script string.
         """
+        # The id or title is never written into the script (28.2): the
+        # script reads it from the environment (``windows_update_env``), so
+        # nothing in it can end a quoted string or run as PowerShell.
+        value = "$env:" + WU_VALUE_ENV
         if update_id:
             search_field = "Identity.UpdateID"
-            search_value = update_id
             # Detection stores Windows Update's own UpdateID (a GUID); only a
             # real KB number may go to -KBArticleID.  A GUID there matched
             # nothing, so Install-WindowsUpdate installed nothing, printed
             # nothing, and every update "failed" with no reason (x13s,
             # 2026-12-03).
             flag = "-KBArticleID" if _KB.match(str(update_id)) else "-UpdateID"
-            ps_module_flag = f'{flag} "{update_id}"'
-            not_found_msg = f"Update not found with UpdateID '{update_id}'"
+            ps_module_flag = f"{flag} {value}"
+            not_found_msg = f"Update not found with UpdateID '$({value})'"
         else:
             search_field = "Title"
-            search_value = package_name
-            ps_module_flag = f'-Title "{package_name}"'
-            not_found_msg = f"Update not found with title '{package_name}'"
+            ps_module_flag = f"-Title {value}"
+            not_found_msg = f"Update not found with title '$({value})'"
+        search_value = value
 
         return f"""
                     try {{
@@ -317,7 +331,7 @@ class WindowsUpdateApplierMixin:
                             $updatesToInstall = New-Object -ComObject Microsoft.Update.UpdateColl
                             $found = $false
                             foreach($update in $searchResult.Updates) {{
-                                if($update.{search_field} -eq "{search_value}") {{
+                                if($update.{search_field} -eq {search_value}) {{
                                     $updatesToInstall.Add($update) | Out-Null
                                     $found = $true
                                     break
@@ -437,6 +451,7 @@ class WindowsUpdateApplierMixin:
                     text=True,
                     timeout=1800,
                     check=False,
+                    env=windows_update_env(update_id or package_name),
                     creationflags=(
                         subprocess.CREATE_NO_WINDOW
                         if platform.system() == "Windows"

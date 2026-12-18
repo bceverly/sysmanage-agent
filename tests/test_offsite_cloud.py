@@ -314,7 +314,10 @@ def test_the_commands_are_exact():
         f"a/b@{base}",
         f"a/b@{snap}",
     ]
-    assert ds.receive("a/r") == ["zfs", "receive", "-u", "a/r"]
+    assert ds.receive("a/r") == [
+        "zfs", "receive", "-u", "-x", "mountpoint", "-x", "canmount",
+        "-x", "sharenfs", "-x", "sharesmb", "a/r",
+    ]  # fmt: skip
 
 
 def _upload_job(**over):
@@ -362,3 +365,18 @@ def test_a_restore_job_needs_a_chain_and_a_dataset():
         )
     with pytest.raises(jobs.JobError):
         jobs.validate(dict(base, action="restore", streams=[], target_dataset="tank/r"))
+
+
+@pytest.mark.parametrize("name", ["-F", "-o", "-xmountpoint/x", "1tank/x", "/tank", ""])
+def test_a_dataset_name_is_never_option_shaped(name):
+    """28.2: a server-supplied target could otherwise reach zfs receive as
+    an option (-F rolls back and destroys)."""
+    with pytest.raises(ds.DatasetError):
+        ds.receive(name)
+
+
+def test_a_received_stream_cannot_set_where_it_mounts_or_shares():
+    argv = ds.receive("tank/restored")
+    for prop in ("mountpoint", "canmount", "sharenfs", "sharesmb"):
+        assert argv[argv.index(prop) - 1] == "-x"
+    assert argv[-1] == "tank/restored"

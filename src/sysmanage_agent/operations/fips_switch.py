@@ -47,9 +47,9 @@ from src.sysmanage_agent.core.agent_privileges import elevate_shell
 RHEL_METHODS = ("rhel", "rhel-fips", "fips-mode-setup", "sles")
 GRUB_DEFAULTS = "/etc/default/grub"
 GRUB_CONFIG = "/boot/grub2/grub.cfg"
-_CMDLINE = re.compile(r'^(GRUB_CMDLINE_LINUX_DEFAULT=)(["\']?)(.*?)\2\s*$')
+_CMDLINE = re.compile(r'^(GRUB_CMDLINE_LINUX_DEFAULT=)(["\']?)(.*?)\2\s*\Z')
 _SLES_IDS = ("sles", "sled", "sle_hpc", "sles_sap", "sle-micro")
-_UUID = re.compile(r"^[0-9A-Fa-f-]+$")
+_UUID = re.compile(r"^[0-9A-Fa-f-]+\Z")
 
 Plan = Tuple[Optional[str], Optional[str]]
 
