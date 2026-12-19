@@ -77,9 +77,16 @@ class PkginUpdateMixin:
         """
         update_cmd = self._collect_pkgin_update_command()
 
-        update_result = subprocess.run(  # nosec B603, B607
-            update_cmd, capture_output=True, text=True, timeout=60, check=False
-        )
+        try:
+            update_result = subprocess.run(  # nosec B603, B607
+                update_cmd, capture_output=True, text=True, timeout=60, check=False
+            )
+        except subprocess.TimeoutExpired as error:
+            # Production netbsd, 2026-12-18: the refresh timed out and the
+            # exception ended detection, so that report said the repository
+            # offered nothing.  The last catalog is still the best answer.
+            logger.warning(_("Command failed (%s): %s"), "pkgin update", str(error))
+            return
 
         if update_result.returncode != 0:
             logger.warning(
@@ -131,8 +138,13 @@ class PkginUpdateMixin:
     # something already installed. "refresh" is a rebuild at the same version
     # and "install" is a new dependency; counting either as an available
     # update would overstate what an operator has to do.
-    _PKGIN_UPGRADE_SECTION = re.compile(r"^\d+ packages to upgrade:\s*\Z")
-    _PKGIN_SECTION = re.compile(r"^\d+ packages to \w+:\s*\Z")
+    #
+    # pkgin says "1 package to upgrade:" for exactly one (its own message
+    # catalog, pkgin 26.4.0 on NetBSD 10.1, 2026-12-19): matching only the
+    # plural reported NO update on a host with one, and the server read the
+    # repository as offering nothing.
+    _PKGIN_UPGRADE_SECTION = re.compile(r"^\d+ packages? to upgrade:\s*\Z")
+    _PKGIN_SECTION = re.compile(r"^\d+ packages? to [^:]+:\s*\Z")
 
     def _parse_pkgin_update_line(self, line):
         """Split one ``name-version`` token from pkgin's upgrade list."""

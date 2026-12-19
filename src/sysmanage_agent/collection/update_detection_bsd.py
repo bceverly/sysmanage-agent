@@ -86,6 +86,32 @@ class BSDUpdateDetector(
 ):
     """BSD-specific update detection methods."""
 
+    @staticmethod
+    def _refresh_pkg_catalog():
+        """``pkg update -q``; a failure or a timeout keeps the last catalog.
+
+        A refresh timeout used to end detection (the same defect pkgin had on
+        production netbsd, 2026-12-18), and that report said the repository
+        offered nothing -- which the vulnerability scan now reads as "no fix
+        is installable yet"."""
+        try:
+            refresh = run_privileged(
+                ["pkg", "update", "-q"],
+                "FreeBSD",
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        except subprocess.TimeoutExpired as error:
+            logger.warning(_("Command failed (%s): %s"), "pkg update -q", str(error))
+            return
+        if refresh.returncode != 0:
+            logger.warning(
+                _("Command failed (%s): %s"),
+                "pkg update -q",
+                (refresh.stderr or "").strip()[-300:],
+            )
+
     def _detect_pkg_updates(self):
         """Detect updates from FreeBSD/OpenBSD pkg."""
         try:
@@ -95,19 +121,7 @@ class BSDUpdateDetector(
             # package): unprivileged it could not write /var/db/pkg/repos, the
             # failure was ignored and every scan compared against a stale
             # catalog (ROADMAP 28.16, A6).
-            refresh = run_privileged(
-                ["pkg", "update", "-q"],
-                "FreeBSD",
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            if refresh.returncode != 0:
-                logger.warning(
-                    _("Command failed (%s): %s"),
-                    "pkg update -q",
-                    (refresh.stderr or "").strip()[-300:],
-                )
+            self._refresh_pkg_catalog()
 
             # ``-R`` compares against the REMOTE repository catalog that
             # ``pkg update`` just refreshed. Without it, pkg compares against

@@ -17,4 +17,4 @@
 # Linux/macOS only: semgrep ships a compiled OCaml core with no
 # OpenBSD/NetBSD/FreeBSD/Windows wheel, and pip would otherwise backtrack
 # through every sdist forever.  The BSDs run the rest of `make security`.
-semgrep==1.188.0 ; sys_platform == "linux" or sys_platform == "darwin"
+semgrep==1.189.0 ; sys_platform == "linux" or sys_platform == "darwin"

@@ -8,6 +8,7 @@ The same file in sysmanage-agent and sysmanage.
 """
 
 import datetime
+import gzip
 import hashlib
 import importlib.util
 import io
@@ -91,13 +92,14 @@ def test_checked_sha512_needs_the_upstream_sha256():
 
 
 def _sudo_tarball(version, news):
+    """Pinned gzip time, as _pkg_tarball: the same bytes on every call."""
     buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
         body = news.encode()
         info = tarfile.TarInfo(f"sudo-{version}/NEWS")
         info.size = len(body)
         tar.addfile(info, io.BytesIO(body))
-    return buffer.getvalue()
+    return gzip.compress(buffer.getvalue(), mtime=0)
 
 
 NEWS = """What's new in Sudo 1.9.99
@@ -323,13 +325,16 @@ Changes from 2.9.3 to 2.9.4
 
 
 def _pkg_tarball(version, news=PKG_NEWS):
+    """The same bytes on every call: gzip's header carries the time it was
+    made, so "w:gz" gave two calls a second apart different digests (CI,
+    2026-12-19)."""
     buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
         body = news.encode()
         info = tarfile.TarInfo(f"pkg-{version}/NEWS")
         info.size = len(body)
         tar.addfile(info, io.BytesIO(body))
-    return buffer.getvalue()
+    return gzip.compress(buffer.getvalue(), mtime=0)
 
 
 def _flipped(data):

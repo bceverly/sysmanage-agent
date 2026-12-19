@@ -57,7 +57,24 @@ for part in "$WORK"/usr/sbin/sysmanage-agent-helper*; do
   [ "$(basename "$part")" = sysmanage-agent-helper ] && mode=0755
   sudo install -m "$mode" -o root -g root "$part" "/usr/sbin/$(basename "$part")"
 done
-sudo visudo -c
+# The whole configuration, with ours in it.  A complaint about some other
+# file's permissions is the machine's, not the package's (GitHub's runner
+# image ships /etc/sudoers.d/runner at the wrong mode, 2026-12-19): report
+# it and go on.  Anything else -- a parse error anywhere, or any complaint
+# about our file -- fails.
+if ! whole=$(sudo visudo -c 2>&1); then
+  printf '%s\n' "$whole"
+  others=$(printf '%s\n' "$whole" | grep -v ': parsed OK$' \
+    | grep -v "^$INSTALLED:" | grep -v ': bad permissions, should be mode 0440$' || true)
+  ours=$(printf '%s\n' "$whole" | grep "^$INSTALLED:" | grep -v ': parsed OK$' || true)
+  if [ -n "$others" ] || [ -n "$ours" ]; then
+    echo "visudo refused the configuration with the package's file installed." >&2
+    exit 1
+  fi
+  echo "(only other files' permissions were reported: not the package's; going on)"
+else
+  printf '%s\n' "$whole"
+fi
 
 as_agent() { sudo -u "$AGENT" -- "$@"; }
 

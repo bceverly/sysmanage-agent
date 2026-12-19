@@ -18,8 +18,9 @@ These tests pin the two properties that matter: detection runs no mutating
 command, and the pkg check uses the REMOTE catalog.
 """
 
+import subprocess
 import sys
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -167,3 +168,75 @@ class TestPkginReportsOnlyRealUpgrades:
             assert detector._pkgin_privileged(  # pylint: disable=protected-access
                 ["-n", "upgrade"]
             ) == ["pkgin", "-n", "upgrade"]
+
+
+class TestARepositoryReportSurvivesItsEdgeCases:
+    """The server reads these reports as what the host's repository offers:
+    a vulnerability whose fix is not in it is "not in your repository yet",
+    not "update available" (2026-12-19).  A report that silently drops an
+    upgrade now hides a real fix, so these must hold."""
+
+    def test_one_upgrade_is_still_an_upgrade(self):
+        """pkgin's own catalog says "1 package to upgrade:" (pkgin 26.4.0);
+        only the plural was matched, so a single upgrade was never reported."""
+        detector = BSDUpdateDetector()
+        out = detector._parse_pkgin_upgrade_output(  # pylint: disable=protected-access
+            "calculating dependencies...done.\n\n"
+            "1 package to refresh:\n  brotli-1.2.0\n\n"
+            "1 package to upgrade:\n  chromium-157.0.8103.38\n\n"
+            "1 package to remove (superseded):\n  oldlib-1.0\n\n"
+            "0 to remove, 1 to refresh, 1 to upgrade, 0 to install\n"
+        )
+        assert [(u["package_name"], u["available_version"]) for u in out] == [
+            ("chromium", "157.0.8103.38")
+        ]
+
+    @_POSIX_ONLY
+    def test_a_refresh_timeout_does_not_end_pkgin_detection(self):
+        """Production netbsd, 2026-12-18: ``pkgin update`` timed out, the
+        exception ended detection and the report listed no upgrade."""
+        detector = BSDUpdateDetector()
+        detector.available_updates = []
+
+        def run(cmd, **_kwargs):
+            if "update" in cmd:
+                raise subprocess.TimeoutExpired(cmd, 60)
+            result = Mock(returncode=0, stderr="")
+            result.stdout = (
+                "2 packages to upgrade:\nchromium-157.0.8103.38\nrclone-1.76.0\n\n"
+                if "upgrade" in cmd
+                else "chromium-152.0.7977.82nb3 Web browser\n"
+            )
+            return result
+
+        with patch("subprocess.run", side_effect=run):
+            detector._detect_pkgin_updates()  # pylint: disable=protected-access
+        assert [u["package_name"] for u in detector.available_updates] == [
+            "chromium",
+            "rclone",
+        ]
+        assert detector.available_updates[0]["current_version"] == "152.0.7977.82nb3"
+
+    @_POSIX_ONLY
+    def test_a_refresh_timeout_does_not_end_pkg_detection(self):
+        detector = BSDUpdateDetector()
+        detector.available_updates = []
+
+        def run(cmd, **_kwargs):
+            if "update" in cmd:
+                raise subprocess.TimeoutExpired(cmd, 60)
+            return Mock(
+                returncode=0,
+                stderr="",
+                stdout="curl-8.9.0   <   needs updating (remote has 8.9.1)\n",
+            )
+
+        with patch("subprocess.run", side_effect=run), patch(
+            "src.sysmanage_agent.collection.update_detection_bsd.package_holds.pkg_locked",
+            return_value=set(),
+        ):
+            detector._detect_pkg_updates()  # pylint: disable=protected-access
+        assert [
+            (u["package_name"], u["available_version"])
+            for u in detector.available_updates
+        ] == [("curl", "8.9.1")]

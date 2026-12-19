@@ -40,7 +40,7 @@ ci:sonarcloud | advisory | advisory | - | - | S: advisory quality gate on push t
 ci:trivy | advisory | - | - | - | S: advisory filesystem scan in security.yml (main, pull requests, weekly) (OPEN: agent ships packages too)
 ci:trufflehog | gating | gating | - | gating | P: OPEN: no secret scan in CI yet (local make security-secrets grep)
 ci:workflows-lint | gating | gating | gating | gating | -
-image:semgrep | 1.188.0 | 1.188.0 | 1.188.0 | 1.188.0 | -
+image:semgrep | 1.189.0 | 1.189.0 | 1.189.0 | 1.189.0 | -
 local:bandit-config | cli | .bandit | cli | .bandit | A: skips need reasons: .bandit (subprocess-heavy agent: B603/B607); D: skips need reasons: .bandit (generated seed SQL: B608)
 local:pip-audit | gating | gating | gating | - | D: no Python application dependencies; OSV-Scanner covers its lockfiles
 local:semgrep-packs | gating | gating | gating | gating | -
@@ -49,7 +49,7 @@ pin:deptry | ==0.25.1 | ==0.25.1 | ==0.25.1 | ==0.25.1 | -
 pin:pip-audit | ==2.10.1 | ==2.10.1 | ==2.10.1 | - | D: pip-audit does not run here (see ci:pip-audit)
 pin:safety | ==3.8.1 | ==3.8.1 | ==3.8.1 | - | D: safety does not run here (see ci:safety)
 pin:safety-schemas | ==0.0.16 | ==0.0.16 | ==0.0.16 | - | D: safety does not run here (see ci:safety)
-pin:semgrep | ==1.188.0 | ==1.188.0 | ==1.188.0 | ==1.188.0 | -
+pin:semgrep | ==1.189.0 | ==1.189.0 | ==1.189.0 | ==1.189.0 | -
 pin:vulture | ==2.16 | ==2.16 | ==2.16 | ==2.16 | -
 pin:zizmor | ==1.33.1 | ==1.33.1 | ==1.33.1 | ==1.33.1 | -
 supply:continue-on-error | no | no | no | no | -

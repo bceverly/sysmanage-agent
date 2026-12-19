@@ -332,7 +332,11 @@ class TestRebootSystem:
     @pytest.mark.asyncio
     async def test_reboot_system_linux_success(self, system_control):
         """Test successful Linux reboot."""
-        with patch("platform.system", return_value="Linux"):
+        # shutdown on the PATH, whatever the CI host has (FreeBSD CI, 2026-12-19).
+        with (
+            patch("platform.system", return_value="Linux"),
+            patch("shutil.which", side_effect=lambda name: f"/sbin/{name}"),
+        ):
             with patch.object(
                 system_control, "execute_shell_command", new_callable=AsyncMock
             ) as mock_exec:
@@ -399,7 +403,11 @@ class TestShutdownSystem:
     @pytest.mark.asyncio
     async def test_shutdown_system_linux_success(self, system_control):
         """Test successful Linux shutdown."""
-        with patch("platform.system", return_value="Linux"):
+        # shutdown on the PATH, whatever the CI host has (FreeBSD CI, 2026-12-19).
+        with (
+            patch("platform.system", return_value="Linux"),
+            patch("shutil.which", side_effect=lambda name: f"/sbin/{name}"),
+        ):
             with patch.object(
                 system_control, "execute_shell_command", new_callable=AsyncMock
             ) as mock_exec:

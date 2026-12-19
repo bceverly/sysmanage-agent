@@ -805,9 +805,11 @@ def test_reboot_runs_shutdown_as_each_platform_allows(system, euid, expected):
     # pylint: disable-next=import-outside-toplevel
     from src.sysmanage_agent.operations import system_control as module
 
+    # A host with shutdown on its PATH: the CI host's own PATH decided before
+    # (FreeBSD CI, non-root: no /sbin, so the busybox branch ran, 2026-12-19).
     with patch.object(module.platform, "system", return_value=system), patch.object(
         module.os, "geteuid", return_value=euid, create=True
-    ):
+    ), patch.object(module.shutil, "which", side_effect=lambda name: f"/sbin/{name}"):
         assert (
             module._shutdown_command("-r") == expected
         )  # pylint: disable=protected-access
