@@ -263,13 +263,14 @@ jobs:
     - name: Keep the coverage for SonarCloud
       # !cancelled(): keep it when a test failed too, so SonarCloud still
       # analyzes main (it was skipped for days while a flaky test failed).
-      if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.12' }}
+      if: ${{ !cancelled() && hashFiles('coverage.xml') != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.12' }}
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
       with:
         name: sonar-coverage
         path: coverage.xml
         retention-days: 1
-        # Fail here, not in the SonarCloud job's download, when it is missing.
+        # Skipped above when a failed test left no file; the SonarCloud job
+        # then analyzes without coverage instead of failing.
         if-no-files-found: error
 
   lint-backend:
@@ -410,6 +411,8 @@ jobs:
         fetch-depth: 0  # full history for accurate SCM blame / new-code detection
 
     - name: Fetch the coverage
+      # A run whose tests failed early has none: analyze the code anyway.
+      continue-on-error: true
       uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
       with:
         name: sonar-coverage

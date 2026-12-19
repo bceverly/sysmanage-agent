@@ -39,6 +39,10 @@ ALLOWED = {
         "a build-time tool: loads the module it has just compiled, at a fixed "
         "path beside itself, to self-test it before a package ships it"
     ),
+    ("6", "src/sysmanage_agent/operations/agent_upgrade_runner.py"): (
+        "the upgrade runner REFUSES a work directory that group or others can "
+        "write (st_mode & 0o022); it tests for the bits, never sets them"
+    ),
     ("6", "src/sysmanage_agent/collection/quarantine_paths.py"): (
         "quarantine TESTS a directory for group/other write bits to decide "
         "whether a root-owned symlink in it may be followed (28.2); it never "
