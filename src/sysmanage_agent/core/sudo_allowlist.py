@@ -199,6 +199,9 @@ _LINUX_PRIVILEGED_OPS = frozenset(
 )
 _DEBIAN_ONLY = frozenset(
     {
+        # The signature refresh before each scan (2026-12-19); RHEL, SUSE
+        # and Arch have it in _NON_DEBIAN_LINUX for the antivirus deploy.
+        "/usr/bin/freshclam",
         "/snap/bin/canonical-livepatch",
         "/snap/bin/lxc",
         "/snap/bin/lxd",

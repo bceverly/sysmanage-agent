@@ -656,6 +656,13 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /opt/Symantec/symantec_antivirus/sav info -a
 # Sophos's own on-demand scan (the vendor leg): the read-only helper with its
 # two vendor kinds; paths on its standard input, as for the kinds above.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-malware-scan vendor-sophos, /usr/sbin/sysmanage-malware-scan vendor-savscan
+# Signature refresh before each scan (2026-12-19): the clamav-freshclam
+# service normally keeps the database fresh, and a running freshclam is left
+# alone; this is for a host where that service is stopped.  Exactly
+# "freshclam" with NO arguments ("" = none allowed), as on the other
+# families: an argument such as --config-file could point it at an
+# attacker's config.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/freshclam ""
 
 # KVM child hosts and clones (Pro+ virtualization_engine, 2026-11-29).  The
 # KVM plans run their shell logic as this user and put ``sudo -n`` on each
