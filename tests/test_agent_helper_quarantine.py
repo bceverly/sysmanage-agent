@@ -19,7 +19,11 @@ from tests.agent_helper_support import _helper  # noqa: F401
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the helper is POSIX only")
 
 ID = "0123abcd-0000-1111-2222-333344445555"
-BODY = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+# Joined at run time: written whole, this file (and its .pyc) is itself a
+# malware finding on every host holding a copy of the repository.
+BODY = b"".join(
+    (b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-", b"ANTIVIRUS-TEST-FILE!$H+H*")
+)
 SHA = hashlib.sha256(BODY).hexdigest()
 
 

@@ -25,8 +25,17 @@ server:
   #     verify_ssl: false
   url: "https://sysmanage.example.com"
 
-  # Verify the server's TLS certificate.  Leave this ON.
+  # Verify the server's TLS certificate.  Leave this ON.  The agent refuses
+  # verify_ssl: false unless the server's key is pinned: by the pins it stores
+  # when it enrolls, or by server_spki_sha256 below (and never together with
+  # tls_inspection: true, which turns pinning off).
   verify_ssl: true
+
+  # The SHA-256 of the server's TLS public key (SubjectPublicKeyInfo), 64 hex
+  # digits, or a list of them.  Connections to any other key are refused.
+  # Only needed to use verify_ssl: false before this host has enrolled.
+  #   openssl x509 -in server.crt -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256
+  # server_spki_sha256: "<64 hex digits>"
 
   # If your network terminates and re-signs TLS (a "TLS-inspecting" or
   # "break-and-inspect" proxy), point this at that proxy's root certificate.
@@ -163,3 +172,32 @@ script_execution:
 # Restart the agent after changing this file.
 # config_management:
 #   enabled: true
+
+# Command policy: which kinds of command this host accepts from SysManage at
+# all.  Only this file can set it: no message from the server changes it,
+# and the agent's own account cannot write this file.  A command of a class
+# this host does not accept is refused and reported to SysManage as "refused
+# by this host's command policy"; SysManage also shows those actions as
+# turned off on this host.  Restart the agent after changing this file.
+#
+#   all        everything the edition offers (the default)
+#   inventory  read-only collection SysManage needs to work: always accepted
+#   updates    packages, updates, release upgrades, package sources and keys,
+#              agent updates, Ubuntu Pro
+#   system     services, processes, reboot and shutdown, users and groups,
+#              hostname, files, certificates, deployment plans, FIPS, swap,
+#              the clock, virtual machines
+#   security   malware scans, quarantine and restore, network discovery
+#   scripts    scripts, shell commands, command sequences, configuration
+#              profiles, custom metrics (script_execution.enabled must also
+#              be true for most of them)
+#   backups    backups, restores, cloud backups, the off-site copy
+#
+# A value it cannot read makes the host accept inventory only (logged), and
+# an unknown class name in the list is ignored (logged).
+# command_policy:
+#   allow: all
+#   # Inventory only:
+#   # allow: [inventory]
+#   # Inventory and package updates:
+#   # allow: [inventory, updates]

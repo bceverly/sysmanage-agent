@@ -61,6 +61,11 @@ def _deployment():
     (["sudo", "systemd-run", "--scope", "--", "apt-mirror", "/c"], {}),
     (["sudo", "snap", "install", "lxd"], {}),
     (["sudo", "skopeo", "copy", "oci:/a:t", "containers-storage:x"], {}),
+    # 28.3: sudoers grants these in the agent's own forms only.
+    (["sudo", "apt-get", "-o", "Dpkg::Options::=--force-confold", "update"], {}),
+    (["sudo", "ln", "-sfn", "v3", "/srv/env"], {}),
+    (["sudo", "nginx", "-t"], {}),
+    (["systemctl", "daemon-reload"], {"sudo": True}),
 ])  # fmt: skip
 def test_a_narrowed_program_run_as_root_goes_to_the_helper(helper, argv, spec):
     assert plan_steps.through_helper(argv, spec)
@@ -69,7 +74,7 @@ def test_a_narrowed_program_run_as_root_goes_to_the_helper(helper, argv, spec):
 
 @pytest.mark.parametrize("argv, spec", [
     (["rsync", "-a", "/a/", "/b/"], {}),
-    (["sudo", "apt-get", "update"], {}),
+    (["sudo", "virsh", "list"], {}),
     (["sudo", "rm", "-f", "/x"], {}),
     (["mkdir", "-p", "/x"], {"sudo": True}),
     (["sh", "-c", "sudo -n rsync -a /a /b"], {}),

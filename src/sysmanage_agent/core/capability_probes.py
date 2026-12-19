@@ -53,6 +53,7 @@ from src.sysmanage_agent.operations import package_applicability
 from src.sysmanage_agent.operations import package_cleanup
 from src.sysmanage_agent.operations import release_upgrade_probe
 from src.sysmanage_agent.collection import malware_scan
+from src.sysmanage_agent.operations import command_policy
 from src.sysmanage_agent.operations import config_mgmt_locator
 
 # Reason codes.  Codes, not sentences: the SERVER owns the translation, so an
@@ -584,9 +585,12 @@ def host_switched_off(config: Any) -> Dict[str, str]:
         enabled = config.is_config_management_enabled()
     except AttributeError:
         return {}
+    # The host's command policy (command_policy.allow, 28.3) turns off every
+    # command of a class it does not accept.
+    off = command_policy.switched_off(config)
     if enabled is False:
-        return {"apply_config_profile": REASON_TURNED_OFF_ON_HOST}
-    return {}
+        off["apply_config_profile"] = REASON_TURNED_OFF_ON_HOST
+    return off
 
 
 def build_excluded_from_env() -> Dict[str, str]:

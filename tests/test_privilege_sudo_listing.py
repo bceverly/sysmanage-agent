@@ -27,7 +27,7 @@ def _check(listing):
 
 
 def test_the_packaged_ubuntu_allowlist_is_privileged():
-    assert ap._parse_sudo_listing(LISTING) == {"apt", "systemctl"}
+    assert ap._parse_sudo_listing(LISTING) == {"apt", "apt-get", "systemctl"}
     privileged, fallback = _check(LISTING)
     assert privileged is True
     fallback.assert_not_called()
@@ -80,6 +80,28 @@ def test_freebsd_and_alpine_allowlists_are_privileged():
     alpine = "    (ALL) NOPASSWD: /sbin/apk *, /sbin/rc-service * start\n"
     assert _check(freebsd)[0] is True
     assert _check(alpine)[0] is True
+
+
+def test_freebsd_regex_helper_run_is_privileged():
+    """28.3 lab proof 2026-12-18: FreeBSD's pkg goes only through the helper's
+    ``run``, granted as a regex rule (``^run -- ...$``); the probe read the
+    verb as ``^run`` and the agent reported itself unprivileged (no pin, no
+    package installs).  Recorded from a FreeBSD 15 package's ``sudo -n -l``."""
+    freebsd = (
+        "    (ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- "
+        "(/usr/sbin/)?freebsd-update [A-Za-z0-9 ./_-]+$\n"
+        "    (ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- "
+        "(/usr(/local)?/sbin/)?pkg [A-Za-z0-9 ._@,+~-]+$\n"
+        "    (ALL) NOPASSWD: /usr/sbin/service ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63} "
+        "(start|stop|restart)$\n"
+    )
+    assert "sysmanage-agent-helper run" in ap._parse_sudo_listing(freebsd)
+    assert _check(freebsd)[0] is True
+    # A rule for another verb is not ``run``.
+    assert (
+        _check("    (ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^runx$\n")[0]
+        is False
+    )
 
 
 def test_a_pkgsrc_path_is_not_a_package_manager():

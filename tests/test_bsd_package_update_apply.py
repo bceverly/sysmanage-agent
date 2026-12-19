@@ -13,6 +13,7 @@ from unittest.mock import patch
 from src.sysmanage_agent.collection import update_apply_batch
 from src.sysmanage_agent.collection import update_detection_openbsd_pkg as obsd
 from src.sysmanage_agent.collection.update_detection_bsd import BSDUpdateDetector
+from tests import sudoers_policy
 
 # t480 (OpenBSD 8.0), ``pkg_add -u -n``, 2026-11-23.
 DRY_RUN = """quirks-7.103->7.110: ok
@@ -91,8 +92,14 @@ def test_the_bsd_dispatcher_routes_pkgin_and_pkg_add():
 
 
 def test_netbsd_sudoers_lets_a_packaged_agent_run_pkgin_with_options():
-    with open("installer/netbsd/sysmanage_agent.sudoers", encoding="utf-8") as handle:
-        assert "NOPASSWD: /usr/pkg/bin/pkgin *\n" in handle.read()
+    """28.3: pkgin is granted only in the forms the agent uses (a regex),
+    with its options, never ``pkgin *``."""
+    for argv in (["update"], ["-n", "upgrade"], ["-y", "install", "curl", "nginx"],
+                 ["-y", "remove", "curl"], ["-n", "autoremove"]):  # fmt: skip
+        assert sudoers_policy.sudo_allows("netbsd", ["/usr/pkg/bin/pkgin", *argv])
+    assert not sudoers_policy.sudo_allows(
+        "netbsd", ["/usr/pkg/bin/pkgin", "-c", "/tmp/r", "-y", "install", "x"]
+    )
 
 
 def test_the_openbsd_check_never_waits_on_a_question():

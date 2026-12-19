@@ -25,6 +25,7 @@ from src.sysmanage_agent.collection import package_sources
 from src.sysmanage_agent.core import agent_privileges as ap
 from src.sysmanage_agent.diagnostics import diagnostic_commands as dc
 from src.sysmanage_agent.operations import package_manager_operations as pmo
+from tests.agent_run_policy import refusal
 from tests.sudoers_rules import allows
 
 # --- C4: NetBSD identity -----------------------------------------------------------
@@ -326,7 +327,10 @@ def test_enabling_a_package_manager_works_on_arch_and_alpine(tool, args):
             args,
         )  # pylint: disable=protected-access
     if tool == "pacman":
-        assert allows("arch", ["/usr/bin/pacman", *args, "flatpak"])
+        # 28.3: pacman goes through the root helper's run, which checks it.
+        assert (
+            refusal(["/usr/bin/pacman", *args, "flatpak"], "Linux", ("arch",)) is None
+        )
 
 
 def test_apk_pins_are_holds(tmp_path):

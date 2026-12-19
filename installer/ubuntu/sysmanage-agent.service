@@ -53,6 +53,25 @@ SyslogIdentifier=sysmanage-agent
 # than the systemd ``NoNewPrivileges`` flag.
 PrivateTmp=true
 ProtectHome=true
+# Reviewed per option (28.3).  Everything set here also binds every command
+# the agent runs through sudo, because sudo's children stay in this unit's
+# sandbox.  So, deliberately NOT set:
+#   ProtectSystem=      /usr and /etc read-only would stop apt/dnf/zypper,
+#                       service and configuration changes made through sudo.
+#   ReadWritePaths=     only means something with ProtectSystem.
+#   CapabilityBoundingSet= / NoNewPrivileges=  break every sudo elevation
+#                       (see above).
+#   SystemCallFilter=, LockPersonality=, RestrictNamespaces=, RestrictRealtime=,
+#   MemoryDenyWriteExecute=, RestrictAddressFamilies=, ProtectClock=
+#                       seccomp options: with User= set they imply
+#                       NoNewPrivileges=yes.
+#   ProtectKernelModules=, ProtectKernelTunables=, PrivateDevices=,
+#   ProtectHostname=    would stop modprobe, sysctl, disk health (smartctl,
+#                       mdadm, zfs) and hostname changes through sudo.
+#   UMask=              sudo merges it into what package tools create.
+# The agent's own files are protected by ownership instead: the
+# configuration is root:sysmanage-agent 0640 (the agent cannot change what
+# this host accepts), the database and logs 0750, the key directory 0700.
 
 # Resource limits
 LimitNOFILE=65536

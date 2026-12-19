@@ -2,7 +2,7 @@
   "comment": "Rules for sysmanage-agent-helper, the agent's narrow root helper. Default deny: an op whose section is absent or false is refused. Keep this file owned by root and writable by root alone, or the helper reads none of it. See the helper's own header for every field.",
   "version": 1,
   "playbooks": {
-    "comment": "signed: run a playbook only from inside a server-signed apply_config_profile command. directories: also allow playbooks from these root-owned directories. server_identity_sha256: the server identity to trust; empty pins the first one seen when pin_on_first_use is true.",
+    "comment": "signed: run a playbook only from inside a server-signed apply_config_profile command. directories: also allow playbooks from these root-owned directories. server_identity_sha256: the server identity to trust; empty: the agent pins it once, at enrollment (op pin_identity), when pin_on_first_use is true. A signed request never pins it. host_id (optional): this host's SysManage id; empty: recorded with the enrollment pin, or by root with 'sysmanage-agent-helper bind-host'. A signed command for another host is refused; 'sysmanage-agent-helper reset-pin' (root) clears both.",
     "signed": true,
     "pin_on_first_use": true,
     "server_identity_sha256": "",
@@ -65,10 +65,16 @@
     "max_timeout": 14400
   },
   "plan_steps": {
-    "comment": "A root step or file of the server's signed deployment plan (or deploy_files / command sequence), exactly as signed and once per occurrence: steps running systemd-run, find, sed, rsync, curl, chmod, chown, install, mv, useradd, snap or skopeo, which sudoers no longer grants; files written from the signed content with its mode and owner. Never a path under deny_prefixes or the helper's built-in deny list (/proc, /sys, /dev, /boot, sudoers, doas.conf, the helper's own rules and state, the agent's own settings, certificate store, sudo or doas rules and state); a step never names one of those either. max_timeout: seconds one step may run.",
+    "comment": "A root step or file of the server's signed deployment plan (or deploy_files / command sequence), exactly as signed and once per occurrence: steps running systemd-run, find, sed, rsync, curl, chmod, chown, install, mv, useradd, snap, skopeo, ln, nginx, apt-mirror, reposync, createrepo(_c), yum-config-manager, a package manager, systemctl, groupadd or hostname, which sudoers no longer grants with any arguments; files written from the signed content with its mode and owner. Never a path under deny_prefixes or the helper's built-in deny list (/proc, /sys, /dev, /boot, sudoers, doas.conf, the helper's own rules and state, the agent's own settings, certificate store, sudo or doas rules and state); a step never names one of those either. max_timeout: seconds one step may run.",
     "enabled": true,
     "deny_prefixes": [],
     "max_timeout": 14400
+  },
+  "package_installs": {
+    "comment": "A package file the agent downloaded (Equip's restate release package, the agent's own self-upgrade), installed only when the server's signed package_hashes command holds its SHA-256: copied into the helper's own directory, checked there, and that copy installed with the helper's own command for the system's package tool. max_bytes: the largest package file. max_timeout: seconds one install may run.",
+    "enabled": true,
+    "max_bytes": 1073741824,
+    "max_timeout": 3600
   },
   "host_changes": {
     "comment": "Narrow host changes the agent makes as root, each built by the helper from checked fields: snap install (store name or .snap file, never --dangerous/--devmode); add-apt-repository of a PPA or a deb line with an http(s) URL and no option that turns off signature checks (remove: a PPA); useradd only from the server's signed create_host_user, never uid 0 or a gid-0 primary group, a shell from /etc/shells, a home under home_roots; the APT sources' release codename (only the running one); NetBSD rc.d script copied from pkgsrc's examples and <svc>=YES|NO in rc.conf; fips=1 in /etc/default/grub; ufw's forward policy, LXD's NAT block and ip_forward drop-in; a repository file the server's signed repository command names, with only lines it accounts for; SysManage's own swap line in /etc/fstab and its swap file's mode. Files are edited without following symlinks and keep their mode and owner.",

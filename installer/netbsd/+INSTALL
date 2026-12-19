@@ -36,12 +36,18 @@ POST-INSTALL)
 	chown -R sysmanage-agent:sysmanage-agent /etc/sysmanage-agent
 	chown sysmanage-agent:sysmanage-agent /var/db/sysmanage-agent
 	chmod 750 /var/db/sysmanage-agent
+	# Its logs are its own, its key directory (client key, server pins)
+	# its alone.
+	chmod 750 /var/log/sysmanage-agent
+	chmod 700 /etc/sysmanage-agent
 
 	# Use existing config or create from example.  The agent runs as
 	# sysmanage-agent, so it must be able to read the config (it holds the
 	# enrollment token: group-readable, never world-readable).
 	if [ -f /etc/sysmanage-agent.yaml ]; then
-		chgrp sysmanage-agent /etc/sysmanage-agent.yaml
+		# Root's, never the agent's: it must not change what this host
+		# accepts (command_policy).
+		chown root:sysmanage-agent /etc/sysmanage-agent.yaml
 		chmod 640 /etc/sysmanage-agent.yaml
 		ln -sf /etc/sysmanage-agent.yaml /usr/pkg/etc/sysmanage-agent/config.yaml
 	elif [ ! -f /usr/pkg/etc/sysmanage-agent/config.yaml ]; then
@@ -100,6 +106,12 @@ POST-INSTALL)
 	if [ ! -f "$HELPER_RULES" ]; then
 		install -m 0644 -o root -g wheel \
 			${PKG_PREFIX}/share/examples/sysmanage-agent-helper.json "$HELPER_RULES"
+	fi
+	# Upgrade: the root helper obeys signed commands only for this host
+	# (28.3).  A helper pinned by an earlier version records the host id the
+	# agent registered with (its database), once; no database, nothing to do.
+	if [ -f /var/db/sysmanage-agent/agent.db ]; then
+		${PKG_PREFIX}/sbin/sysmanage-agent-helper bind-host >/dev/null 2>&1 || true
 	fi
 
 	echo ""

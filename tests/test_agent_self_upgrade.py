@@ -779,6 +779,33 @@ def test_reboot_runs_shutdown_as_each_platform_allows(system, euid, expected):
 
 
 @pytest.mark.parametrize(
+    "flag, euid, expected",
+    [
+        ("-r", 0, "reboot -d 60"),
+        ("-h", 0, "poweroff -d 60"),
+        ("-r", 1001, "sudo -n reboot -d 60"),
+    ],
+)
+def test_busybox_without_shutdown_reboots_with_a_delay(flag, euid, expected):
+    """Alpine (busybox) has no shutdown: a reboot request did nothing (28.3
+    lab, 2026-12-18)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.operations import system_control as module
+
+    found = {"reboot": "/sbin/reboot", "sudo": "/usr/bin/sudo"}
+    with patch.object(module.platform, "system", return_value="Linux"), patch.object(
+        module.os, "geteuid", return_value=euid, create=True
+    ), patch.object(module.shutil, "which", side_effect=found.get), patch(
+        "src.sysmanage_agent.core.agent_privileges.shutil.which", side_effect=found.get
+    ), patch(
+        "src.sysmanage_agent.core.agent_privileges._host_system", return_value="Linux"
+    ):
+        assert (
+            module._shutdown_command(flag) == expected
+        )  # pylint: disable=protected-access
+
+
+@pytest.mark.parametrize(
     "pattern",
     [
         "../outside-*.pkg",  # climbs out with ..

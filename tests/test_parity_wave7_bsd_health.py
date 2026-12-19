@@ -14,6 +14,7 @@ import pytest
 from src.sysmanage_agent.collection import package_manager_health as pmh
 from src.sysmanage_agent.collection import update_detection_freebsd_base as fb
 from src.sysmanage_agent.collection.update_detection_bsd import BSDUpdateDetector
+from tests.agent_run_policy import refusal
 from tests.sudoers_rules import allows
 
 pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
@@ -175,7 +176,8 @@ def test_freebsd_detection_calls_the_base_patch_check():
 def test_the_freebsd_sudoers_allows_every_freebsd_update_argv():
     for words in (["--not-running-from-cron", "fetch"], ["updatesready"],
                   ["--not-running-from-cron", "install"]):  # fmt: skip
-        assert allows("freebsd", ["/usr/sbin/freebsd-update", *words])
+        # 28.3: through the root helper's run (its own merge-free conf).
+        assert refusal(["/usr/sbin/freebsd-update", *words], "FreeBSD") is None
 
 
 # --- C20: zypper, pkg_check, pkg_admin --------------------------------------------
@@ -258,8 +260,8 @@ def test_the_netbsd_sudoers_and_openbsd_doas_allow_the_checks():
     assert allows("netbsd", ["/usr/sbin/pkg_admin", "check"])
     assert allows("netbsd", ["/usr/pkg/sbin/pkg_admin", "check"])
     assert not allows("netbsd", ["/usr/sbin/pkg_admin", "delete", "x"])
-    assert allows("suse", ["/usr/bin/zypper", "--non-interactive", "--no-refresh",
-                           "verify", "--dry-run"])  # fmt: skip
+    assert refusal(["/usr/bin/zypper", "--non-interactive", "--no-refresh",
+                    "verify", "--dry-run"], "Linux", ("suse",)) is None  # fmt: skip
     from pathlib import Path
 
     doas = (Path(__file__).resolve().parent.parent

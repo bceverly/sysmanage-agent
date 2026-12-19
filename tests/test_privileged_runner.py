@@ -82,6 +82,30 @@ def test_openbsd_uses_doas():
     assert result == ["doas", "-n", "pkg_add", "curl"]
 
 
+def test_openbsd_doas_gets_the_path_its_rule_names():
+    """doas matches ``cmd`` against the word as written: a bare ``pkg_check``
+    never matched ``cmd /usr/sbin/pkg_check`` (28.3 lab, OpenBSD 8.0,
+    2026-12-18), nor ``vmctl`` or ``pfctl`` theirs."""
+    for argv, path in (
+        (["pkg_check", "-I", "-n", "-x"], "/usr/sbin/pkg_check"),
+        (["vmctl", "status"], "/usr/sbin/vmctl"),
+        (["pfctl", "-s", "info"], "/sbin/pfctl"),
+    ):
+        result = _run(_as(1001, system="OpenBSD"), ap.elevate, argv)
+        assert result == ["doas", "-n", path, *argv[1:]]
+    # A path stays as written; Linux's sudo keeps the bare name.
+    argv = ["/sbin/pfctl", "-s", "info"]
+    assert _run(_as(1001, system="OpenBSD"), ap.elevate, argv) == ["doas", "-n", *argv]
+    assert _run(_as(1001), ap.elevate, ["userdel", "x"])[2] == "userdel"
+
+
+def test_openbsd_doas_shell_string_gets_the_path_too():
+    """child_host_reporter's ``vmctl status`` went to doas as a shell
+    string, bare, and doas refused it (28.3 lab, 2026-12-18)."""
+    result = _run(_as(1001, system="OpenBSD"), ap.elevate_shell, "vmctl status")
+    assert result == "doas -n /usr/sbin/vmctl status"
+
+
 def test_the_allowlist_is_per_os():
     """``sysctl -w`` is granted on Linux; a FreeBSD sysctl read must not be
     sent to a sudo that would refuse it."""

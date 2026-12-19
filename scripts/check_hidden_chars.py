@@ -83,7 +83,19 @@ ZERO_WIDTH = {
     "\ufeff",
 }
 VARIATION = re.compile("[\ufe00-\ufe0f\U000e0100-\U000e01ef]")
-CONTROL = re.compile("[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]")
+# C0 and C1 control characters (Unicode category Cc: U+0000-U+001F and
+# U+007F-U+009F) except tab, line feed, form feed and carriage return.
+CONTROL_OK = frozenset("\t\n\x0c\r")
+
+
+def first_control(text):
+    """The first control character in ``text`` that is not allowed, or None."""
+    for char in text:
+        if char not in CONTROL_OK and unicodedata.category(char) == "Cc":
+            return char
+    return None
+
+
 NON_ASCII = re.compile("[^\x00-\x7f]")
 SPACES = re.compile("[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]")
 DASHES = re.compile("[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]")
@@ -229,9 +241,9 @@ def line_findings(line, lineno, kind, rtl):
         out.append(("bidi-mark", f"directional mark U+{ord(marks[0]):04X}"))
     if any(0xE0000 <= ord(c) <= 0xE007F for c in line):
         out.append(("tag", "Unicode tag character (invisible ASCII)"))
-    match = CONTROL.search(line)
-    if match:
-        out.append(("control", f"control character U+{ord(match.group(0)):04X}"))
+    control = first_control(line)
+    if control:
+        out.append(("control", f"control character U+{ord(control):04X}"))
     if kind != "locale":
         out += [("zero-width", d) for d in zero_width_problems(line, lineno)]
     if kind == "code":
@@ -248,7 +260,7 @@ def findings_for(root, rel):
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return []
-    if text.isascii() and not CONTROL.search(text):
+    if text.isascii() and not first_control(text):
         return []
     kind, rtl = classify(rel)
     out = []

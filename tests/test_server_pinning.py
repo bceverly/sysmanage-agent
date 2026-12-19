@@ -141,6 +141,30 @@ def test_endpoint_context_enforces_pins(pki, tls_cert, tmp_path):
         assert _blocking_connect(endpoint.ssl_context(pin=False), server.port)
 
 
+def test_verify_ssl_false_still_enforces_pins(pki, tls_cert, tmp_path):
+    """28.4: the verify_ssl: false hatch is trust on first use, not no trust:
+    once pinned, a server without a pinned key is refused anyway."""
+    cert, key = tls_cert
+    store = CertificateStore(str(tmp_path / "certs"))
+    store.save_pins(pki.sha256, ["1" * 64])
+    with LoopbackTlsServer(cert, key, tmp_path) as server:
+        endpoint = ServerEndpoint(
+            ServerConfig({"url": f"https://localhost:{server.port}"}, verify_ssl=False),
+            store,
+        )
+        context = endpoint.ssl_context()
+        assert context.verify_mode == ssl.CERT_NONE
+        with pytest.raises(PinMismatchError):
+            _blocking_connect(context, server.port)
+    store.save_pins(pki.sha256, [spki_of(cert)])
+    with LoopbackTlsServer(cert, key, tmp_path) as server:
+        endpoint = ServerEndpoint(
+            ServerConfig({"url": f"https://localhost:{server.port}"}, verify_ssl=False),
+            store,
+        )
+        assert _blocking_connect(endpoint.ssl_context(), server.port)
+
+
 def test_no_pins_file_means_no_pin_check(pki, tls_cert, tmp_path):
     cert, key = tls_cert
     store = CertificateStore(str(tmp_path / "certs"))

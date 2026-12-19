@@ -13,6 +13,7 @@ import pytest
 
 from src.sysmanage_agent.core import agent_privileges as ap
 from src.sysmanage_agent.operations import linux_repository_operations as lro
+from tests.agent_run_policy import refusal
 from tests.sudoers_rules import allows
 
 # --- A5 / A6: FreeBSD pkg through sudo -------------------------------------
@@ -51,13 +52,16 @@ def test_the_freebsd_scan_and_apply_are_both_elevated():
 
 
 def test_the_freebsd_sudoers_allows_exactly_those_arguments():
+    """pkg goes through the root helper's run, by name only (28.3)."""
     for argv in _freebsd_calls():
-        assert allows("freebsd", argv), argv
+        assert refusal(argv, "FreeBSD") is None, argv
+        assert not allows("freebsd", argv), argv  # never sudo pkg directly
 
 
-def test_the_matcher_refuses_an_argument_a_rule_does_not_name():
-    assert allows("freebsd", ["pkg", "update"])
-    assert not allows("freebsd", ["pkg", "update", "-f"])
+def test_the_helper_refuses_a_form_it_does_not_name():
+    assert refusal(["pkg", "update"], "FreeBSD") is None
+    assert refusal(["pkg", "-o", "PKG_DBDIR=/tmp", "update"], "FreeBSD")
+    assert refusal(["pkg", "install", "-y", "/tmp/evil.pkg"], "FreeBSD")
 
 
 # --- A13: deb822 enable / disable --------------------------------------------

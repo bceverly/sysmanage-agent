@@ -18,8 +18,8 @@
 #   SUPPLY_GATING        analyzers already at zero, which now fail on a
 #                        finding: any of osv deptry vulture mypy (may be empty)
 #
-# Gating:   lint-hidden-chars, lint-opaque-content, lint-security-matrix
-#           (in `make lint`), lint-backdoor (in the semgrep security run),
+# Gating:   lint-hidden-chars, lint-opaque-content, lint-security-matrix,
+#           lint-malware-self-match (in `make lint`), lint-backdoor (in the semgrep security run),
 #           lint-workflows.
 # Advisory: analyze-osv, analyze-deptry, analyze-vulture, analyze-types --
 #           they print a finding count and exit 0 until each is worked down;
@@ -29,12 +29,12 @@ SUPPLY_TOOLS = $(SUPPLY_PY) scripts/supply_chain_tools.py
 supply_mode = $(if $(filter $(1),$(SUPPLY_GATING)),,--advisory)
 
 .PHONY: lint-supply-chain lint-hidden-chars lint-opaque-content lint-workflows \
-	lint-backdoor lint-security-matrix analyze-supply-chain analyze-osv analyze-deptry \
+	lint-backdoor lint-security-matrix lint-malware-self-match analyze-supply-chain analyze-osv analyze-deptry \
 	analyze-vulture analyze-types
 
 # Every gating supply-chain check in one go.
 lint-supply-chain: lint-hidden-chars lint-opaque-content lint-workflows lint-backdoor \
-	lint-security-matrix
+	lint-security-matrix lint-malware-self-match
 
 # Trojan Source: bidi controls, invisible characters, look-alike letters.
 # Exceptions: supply-chain-hidden-allow.txt (each with a reason).
@@ -45,6 +45,13 @@ lint-hidden-chars:
 # Exceptions: supply-chain-opaque-allow.txt (each with a reason).
 lint-opaque-content:
 	@$(SUPPLY_PY) scripts/check_opaque_content.py
+
+# No file may be a finding for the SysManage malware rule feed: every host
+# holding a copy of this repository would report it.  No allowlist: a match
+# is fixed in the file (a test sample joined at run time, a rule indicator
+# written with an escape), never excluded.
+lint-malware-self-match:
+	@$(SUPPLY_PY) scripts/check_malware_self_match.py
 
 # zizmor + actionlint over every workflow (pinned, sha256-verified tools).
 lint-workflows:

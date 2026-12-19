@@ -2,27 +2,34 @@
 # This file grants the _sysmanage user the privileges the agent needs
 # to manage the system without prompting for a password.
 #
-# Install via the port post-install: copy this file to /etc/doas.d/sysmanage-agent
-# (or append its contents to /etc/doas.conf).  OpenBSD doesn't read
-# /etc/doas.d by default -- the operator must include it from
-# /etc/doas.conf with:  permit nopass keepenv _sysmanage as root
-# or paste these lines directly.
+# To run the agent as _sysmanage, append these lines to /etc/doas.conf
+# (doas reads that one file only; it has no include).  Never grant
+# _sysmanage a blanket rule such as "permit nopass _sysmanage as root":
+# that is root for anything running as the agent's account (ROADMAP 28.3).
 #
 # Format reference: doas(5).  The user is ``_sysmanage`` per the
 # port's PLIST (@newuser _sysmanage:827).  Each line authorizes a
 # specific command argv; doas matches on the exact ``cmd`` and
 # (optionally) the leading ``args`` tokens.
 
-# Package Management (pkg_add / pkg_delete).
-permit nopass _sysmanage as root cmd /usr/sbin/pkg_add
-permit nopass _sysmanage as root cmd /usr/sbin/pkg_delete
-permit nopass _sysmanage as root cmd /usr/sbin/pkg_info
+# doas holds a command to exact words (``args ...``) or to none at all, so
+# a rule for a program the agent runs with words of its own -- package
+# names, a service, an account, a host name -- granted it with ANY
+# arguments: ``pkg_add -D unsigned /tmp/evil.tgz`` (a package of this
+# account's making, its scripts run as root), ``rcctl set <daemon> flags
+# ...``, ``sysupgrade <install URL>``, ``groupadd -o -g 0``.  ROADMAP 28.3
+# (Bryan's decision 2026-12-18): those programs -- pkg_add, pkg_delete,
+# rcctl, syspatch, sysupgrade, hostname, groupadd, groupdel, userdel, kill,
+# rdate -- go through the root helper instead.  doas grants the helper with
+# NO arguments; the agent hands it {"op": "run", "argv": [...]} on standard
+# input and the helper runs only the agent's own forms (names only, never a
+# file or an option that changes what is trusted: agent-helper-plan,
+# OPENBSD_RUN_SHAPES).  A package FILE the agent downloaded (Equip's
+# restate, the agent's self-upgrade) is installed by the helper only when the
+# server signed its SHA-256 (op package_install).
+permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-agent-helper args
 # Package manager health (C20): pkg_check, never asking, changing nothing.
 permit nopass _sysmanage as root cmd /usr/sbin/pkg_check args -I -n -x
-
-# System update via syspatch.
-permit nopass _sysmanage as root cmd /usr/sbin/syspatch
-permit nopass _sysmanage as root cmd /usr/sbin/sysupgrade
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
 # NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
@@ -33,7 +40,9 @@ permit nopass _sysmanage as root cmd /usr/sbin/sysupgrade
 # step to the root helper, which runs it only as the server's signed plan
 # holds it (installer/common/agent-helper-plan, op plan_step).
 
-# Helper utilities the mirroring/snapshot/import plans run via doas.
+# Helper utilities the mirroring/snapshot/import plans run via doas.  Still
+# any arguments (the Pro+ engines' plans make their directories with it);
+# moving such steps to signed plan steps is open (ROADMAP 28.3).
 permit nopass _sysmanage as root cmd /bin/mkdir
 # NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
 # snap install rule (server ROADMAP 28.24): with any arguments each was a way
@@ -54,14 +63,20 @@ permit nopass _sysmanage as root cmd /bin/mkdir
 
 # Generic file deployment.
 
-# Service Management (rcctl).
-permit nopass _sysmanage as root cmd /usr/sbin/rcctl
+# Service Management: rcctl goes through the helper (above).
 
-# Firewall Management (pf).
-permit nopass _sysmanage as root cmd /sbin/pfctl
+# Firewall: the agent reads pf's state and rules; a firewall plan checks and
+# loads /etc/pf.conf (``pfctl -f <file>`` of this account's choosing would
+# load any rule set).
+permit nopass _sysmanage as root cmd /sbin/pfctl args -s info
+permit nopass _sysmanage as root cmd /sbin/pfctl args -s rules
+permit nopass _sysmanage as root cmd /sbin/pfctl args -nf /etc/pf.conf
+permit nopass _sysmanage as root cmd /sbin/pfctl args -f /etc/pf.conf
 
-# System Power Management.
-permit nopass _sysmanage as root cmd /sbin/shutdown
+# System Power Management (a denial of service at worst, ROADMAP 28.3: the
+# agent's account may stop or restart the host, as an operator can).
+permit nopass _sysmanage as root cmd /sbin/shutdown args -r +1
+permit nopass _sysmanage as root cmd /sbin/shutdown args -h +1
 permit nopass _sysmanage as root cmd /sbin/reboot
 # A SysManage restore drill's sandbox (vmm, 2026-12-02): its own veb/vport,
 # dnsmasq and pf anchor sysmanage_drill/<id>, made only by the root-owned
@@ -81,12 +96,7 @@ permit nopass _sysmanage as root cmd /usr/sbin/sshd args -T
 # ROADMAP 28.16: the handlers the other packages' sudoers grant, for an agent
 # run as _sysmanage (the release package runs it as root today).
 # core/sudo_allowlist.py lists every command this file permits, and
-# tests/test_sudoers_allowlist.py holds the two together.
-permit nopass _sysmanage as root cmd /bin/hostname
+# tests/test_sudoers_allowlist.py holds the two together.  hostname,
+# userdel, groupadd, groupdel, kill and rdate go through the helper (above).
 permit nopass _sysmanage as root cmd /usr/bin/tee args /etc/myname
-permit nopass _sysmanage as root cmd /usr/sbin/userdel
-permit nopass _sysmanage as root cmd /usr/sbin/groupadd
-permit nopass _sysmanage as root cmd /usr/sbin/groupdel
-permit nopass _sysmanage as root cmd /bin/kill
-permit nopass _sysmanage as root cmd /usr/sbin/rdate
 permit nopass _sysmanage as root cmd /usr/sbin/vmctl args status

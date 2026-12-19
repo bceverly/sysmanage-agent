@@ -21,6 +21,11 @@ Removing ``server_pins.json``, ``server_pq_channel.json`` (the
 post-quantum channel's pin, ROADMAP 28.23) and ``server_command_keys.json``
 (the command-signing keys, 28.4) by hand does the same as the first
 form.
+
+Where the agent runs unprivileged, its root helper keeps its own pin of the
+server identity and this host's id (28.3), which the agent's account cannot
+change: reset those as root too, with ``sysmanage-agent-helper reset-pin``,
+before restarting the agent (installer/common/agent-helper-crypto).
 """
 
 import argparse

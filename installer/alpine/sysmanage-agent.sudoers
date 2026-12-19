@@ -10,16 +10,14 @@
 # runs the agent as the sysmanage-agent user; the packaged builds' sudoers
 # files are the ones core/sudo_allowlist.py and its test hold to account.
 
-# Package Management (APK).
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/apk update
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/apk add *
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/apk del *
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/apk upgrade *
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/apk fix *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/apk update
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/apk add *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/apk del *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/apk upgrade *
+# Package Management (APK): through the root helper's ``run`` (ROADMAP 28.3,
+# Bryan's decision 2026-12-18), the agent's forms only, from /: ``apk add *``
+# took ``--allow-untrusted <any .apk>``, ``--repository <url>`` and
+# ``--root``, and sudo kept the caller's directory, so ``apk add evil.apk``
+# read a file of this account's.  The Equip of restate's own release (a file
+# the agent downloaded) is installed by the helper only when the server signed
+# its SHA-256 (``sysmanage-agent-helper request``, op package_install).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-agent-helper run *
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
 # NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
@@ -107,9 +105,11 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates ""
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
 #            cannot write, execute or modify anything.
-#   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
-#            atomic flip that repoints an environment at a version.
-#   nginx -- validating the generated serving config before reload.
+#   ln    -- NOT here (ROADMAP 28.3): ``ln -sfn`` of any two paths let this
+#            account link a sudoers.d name to a file root writes for it.  The
+#            environment promotion (``ln -sfn v<N> <env>``) and the
+#            ``nginx -t`` check go to the root helper's plan_step (``nginx
+#            -c`` / ``-g load_module`` ran root code).
 #
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
@@ -117,8 +117,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates ""
 # placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ln, /bin/ln
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/nginx, /usr/bin/nginx
 
 # Backups with restate (server ROADMAP 25.8): Alpine has no systemd, so the
 # agent starts restate itself, detached through backup/detach.py (which runs

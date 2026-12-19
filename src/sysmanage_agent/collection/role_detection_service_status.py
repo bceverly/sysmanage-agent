@@ -8,11 +8,12 @@ Service status detection utilities for role detection.
 
 import fnmatch
 import logging
-import os
 import re
 import shutil
 import subprocess  # nosec B404 # Required for service status checking
 from typing import Optional
+
+from src.sysmanage_agent.collection.brew_as_owner import brew_argv, find_brew
 
 
 def is_valid_unix_username(username: str) -> bool:
@@ -123,13 +124,16 @@ class ServiceStatusDetector:
         return self._check_process_status(service_name)
 
     def _check_brew_services(self, service_name: str) -> str:
-        """Check service status using brew services."""
-        brew_path = self._get_command_path("brew")
+        """Check service status using brew services, run as Homebrew's
+        owner when the agent is root (brew refuses root)."""
+        brew_path = find_brew(which=self._get_command_path)
         if not brew_path:
+            return "unknown"
+        cmd = brew_argv(brew_path, ["services", "list"])
+        if cmd is None:
             return "unknown"
 
         try:
-            cmd = self._build_brew_command(brew_path)
             result = subprocess.run(  # nosec B603 B607 # brew with controlled args
                 cmd,
                 capture_output=True,
@@ -147,17 +151,6 @@ class ServiceStatusDetector:
             )
 
         return "unknown"
-
-    def _build_brew_command(self, brew_path: str) -> list:
-        """Build the brew services command, handling root user case."""
-        cmd = [brew_path, "services", "list"]
-        if os.getuid() == 0:  # Running as root
-            # Get the original user from SUDO_USER environment variable
-            # and validate it to prevent command injection
-            original_user = os.environ.get("SUDO_USER")
-            if original_user and is_valid_unix_username(original_user):
-                cmd = ["sudo", "-u", original_user] + cmd
-        return cmd
 
     def _parse_brew_services_output(self, output: str, service_name: str) -> str:
         """Parse brew services output to find service status."""

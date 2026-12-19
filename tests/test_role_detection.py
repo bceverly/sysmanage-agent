@@ -8,11 +8,13 @@ Comprehensive tests for the role detection module.
 
 # pylint: disable=protected-access,unused-argument
 
+import sys
 from unittest.mock import Mock, patch
 
 import pytest
 
 from src.sysmanage_agent.collection.role_detection import RoleDetector
+from tests.brew_owner_fixture import root_brew_owned_by
 
 
 class TestRoleDetectorInitialization:
@@ -573,32 +575,22 @@ class TestPackageManagerMethods:
 
         assert "nginx" in result
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="pwd is POSIX-only")
     @patch("subprocess.run")
     @patch(
         "src.sysmanage_agent.collection.role_detection_package_managers.PackageManagerDetector._get_command_path"
     )
-    @patch(
-        "src.sysmanage_agent.collection.role_detection_package_managers.os.getuid",
-        create=True,
-    )
-    @patch("os.environ.get")
-    def test_get_homebrew_packages_as_root(
-        self, mock_env_get, mock_getuid, mock_cmd_path, mock_run, detector
-    ):
-        """Test Homebrew package retrieval as root user."""
+    def test_get_homebrew_packages_as_root(self, mock_cmd_path, mock_run, detector):
+        """A root agent (launchd: no SUDO_USER) runs brew as its owner."""
         mock_cmd_path.return_value = "/usr/local/bin/brew"
-        mock_getuid.return_value = 0
-        mock_env_get.return_value = "testuser"
         mock_run.return_value = Mock(
             returncode=0, stdout="nginx 1.18.0\npostgresql@14 14.5\n"
         )
-
-        result = detector.package_detector._get_homebrew_packages()
+        with root_brew_owned_by("testuser"):
+            result = detector.package_detector._get_homebrew_packages()
 
         assert result == {"nginx": "1.18.0", "postgresql@14": "14.5"}
-        # Verify sudo command was used
-        call_args = mock_run.call_args[0][0]
-        assert "sudo" in call_args
+        assert mock_run.call_args[0][0][:5] == ["sudo", "-n", "-u", "testuser", "-H"]
 
     @patch("subprocess.run")
     @patch(

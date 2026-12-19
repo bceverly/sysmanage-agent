@@ -309,6 +309,21 @@ try {
     }
     Write-Stage "17" "db dir step done"
 
+    # The agent's own files: C:\ProgramData\SysManage holds its configuration
+    # (enrollment token, command_policy), its database, logs and its client
+    # key.  ProgramData lets every local user read a new folder and create
+    # files in it, so another user could read the key or put a configuration
+    # here before one exists.  SYSTEM (the service) and Administrators only;
+    # what is already inside inherits that.  Well-known SIDs, so this works
+    # in every Windows language.
+    try {
+        & icacls.exe $ConfigDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /Q | Out-Null
+        & icacls.exe (Join-Path $ConfigDir "*") /reset /T /C /Q | Out-Null
+        Write-Log "Restricted $ConfigDir to SYSTEM and Administrators"
+    } catch {
+        Write-Log "WARNING: could not restrict the permissions of ${ConfigDir}: $_"
+    }
+
     # Mark installation as successful
     $InstallSuccess = $true
     Write-Stage "18" "InstallSuccess=true"

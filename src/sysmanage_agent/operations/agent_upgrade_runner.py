@@ -19,7 +19,7 @@ import subprocess  # nosec B404  # argv lists from the agent's own plan
 import sys
 import tempfile
 import time
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 SETTLE_SECONDS = 5
 STEP_TIMEOUT = 1800
@@ -104,15 +104,33 @@ def _expand(argv: List[str], cwd: Optional[str]) -> List[str]:
     return out
 
 
+# A step whose first word is ``stdin:NAME`` runs the rest with the file NAME
+# (in the step's folder) on its standard input: the root helper's
+# package_install request, the server's signed checksum inside (ROADMAP 28.3).
+STDIN_PREFIX = "stdin:"
+
+
+def _stdin_of(argv: List[str], cwd: Optional[str]) -> Tuple[List[str], Optional[str]]:
+    """``(argv to run, its standard input)`` for a step."""
+    if not argv or not argv[0].startswith(STDIN_PREFIX):
+        return argv, None
+    if not cwd:
+        raise OSError(f"{argv[0]}: no folder to look in")
+    path = _contained(os.path.realpath(cwd), argv[0][len(STDIN_PREFIX) :])
+    with open(path, encoding="utf-8") as handle:
+        return argv[1:], handle.read(1 << 24)
+
+
 def run_steps(steps: List[List[str]], run=subprocess.run, out=sys.stdout,
               cwd=None) -> int:  # fmt: skip
     """Each step in order; the first failure's exit code, else 0."""
     for argv in steps:
         print("$ " + " ".join(argv), file=out, flush=True)
         try:
+            argv, given = _stdin_of(argv, cwd)
             argv = _expand(argv, cwd)
             done = run(argv, capture_output=True, text=True, timeout=STEP_TIMEOUT,
-                       check=False, cwd=cwd)  # fmt: skip  # nosec B603
+                       check=False, cwd=cwd, input=given)  # fmt: skip  # nosec B603
         except (OSError, subprocess.SubprocessError) as error:
             print(f"failed: {error}", file=out, flush=True)
             return 1

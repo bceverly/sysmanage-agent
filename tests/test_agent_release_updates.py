@@ -174,8 +174,17 @@ def test_freebsd_has_a_channel_and_installs_with_the_granted_command():
 def test_the_shipped_freebsd_sudoers_grants_those_commands():
     with open("installer/freebsd/sysmanage-agent.sudoers", encoding="utf-8") as handle:
         rules = handle.read()
-    assert "NOPASSWD: /usr/local/sbin/pkg install *" in rules
+    # pkg by name only through the root helper's run (28.3, 2026-12-18).
+    assert "sysmanage-agent-helper ^run -- (/usr(/local)?/sbin/)?pkg " in rules
+    assert "NOPASSWD: /usr/local/sbin/pkg install *" not in rules
     assert "NOPASSWD: /usr/sbin/service" in rules
+    # pylint: disable-next=import-outside-toplevel
+    from tests.agent_run_policy import refusal
+
+    assert (
+        refusal(["/usr/local/sbin/pkg", "install", "-y", "sysmanage-agent"], "FreeBSD")
+        is None
+    )
 
 
 @pytest.mark.asyncio

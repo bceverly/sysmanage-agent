@@ -212,7 +212,10 @@ def test_corporate_ca_is_trusted_without_weakening_verification(tmp_path):
 
 
 def test_verify_ssl_false_disables_verification():
-    ctx = endpoint({"url": "https://e.com"}, verify_ssl=False).ssl_context()
+    """Only with a pinned server key (28.4); see test_verify_ssl_requires_pin."""
+    ctx = endpoint(
+        {"url": "https://e.com", "server_spki_sha256": "ab" * 32}, verify_ssl=False
+    ).ssl_context()
     assert ctx.verify_mode == ssl.CERT_NONE
     assert ctx.check_hostname is False
 

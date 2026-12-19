@@ -161,8 +161,11 @@ def test_the_sudoers_grant_exactly_the_repair_commands():
         "NOPASSWD: /usr/bin/dpkg --configure -a\n"
         in (root / "ubuntu" / "sysmanage-agent.sudoers").read_text()
     )
-    freebsd = (root / "freebsd" / "sysmanage-agent.sudoers").read_text()
-    assert "NOPASSWD: /usr/local/sbin/pkg check -d -y\n" in freebsd
+    # FreeBSD: through the root helper's run, which names the form (28.3).
+    # pylint: disable-next=import-outside-toplevel
+    from tests.agent_run_policy import refusal
+
+    assert refusal(["/usr/local/sbin/pkg", "check", "-d", "-y"], "FreeBSD") is None
 
 
 def test_audit_refused_without_root_reads_the_status_file(tmp_path, monkeypatch):

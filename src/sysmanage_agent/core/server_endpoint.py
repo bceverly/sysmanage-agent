@@ -39,9 +39,8 @@ HOSTILE-BUT-NORMAL NETWORKS
 "Just works" has to include the networks real companies run:
 
 * **TLS-inspecting proxies** that re-sign traffic with a private CA.  Handled by
-  TRUSTING that CA (``ca_bundle``), never by turning verification off.  The
-  existing ``verify_ssl: false`` escape hatch stays for lab use, but it is the
-  wrong answer to this problem and the config template says so.
+  TRUSTING that CA (``ca_bundle``), never by turning verification off.
+  ``verify_ssl: false`` is accepted only with a pinned server key (28.4).
 * **HTTP CONNECT proxies.**  Honoured from the environment by default
   (``HTTPS_PROXY`` / ``HTTP_PROXY`` / ``NO_PROXY``), because that is where a
   managed desktop already has them, with an explicit ``server.proxy`` override
@@ -207,9 +206,11 @@ class ServerEndpoint:
         2. A corporate CA (``ca_bundle``) -- the right answer for estates that
            terminate and re-sign TLS in the middle.  Verification stays ON; we
            simply also trust the root they gave us.
-        3. ``verify_ssl: false`` -- verification off entirely.  Supported
-           because labs need it, but it is not the fix for case 2 and the
-           config template says as much.
+        3. ``verify_ssl: false`` -- certificate verification off, accepted
+           only while the server's key is pinned (``server_spki_sha256`` or
+           the pins stored at enrollment) and ``tls_inspection`` is not set;
+           otherwise the agent refuses to connect (28.4).  Not the fix for
+           case 2.
         """
         if not self.uses_tls:
             return None
@@ -237,13 +238,20 @@ class ServerEndpoint:
         context = ssl.create_default_context(cafile=ca_bundle)  # NOSONAR
         context.minimum_version = ssl.TLSVersion.TLSv1_2
 
+        from src.security import client_tls  # noqa: PLC0415
+
         if not self._config.should_verify_ssl():
             # NOSONAR - verification is disabled only when an administrator
-            # explicitly sets verify_ssl: false.
+            # explicitly sets verify_ssl: false, and only while the server is
+            # still authenticated by a pin (configured, or stored at
+            # enrollment) that client_tls.apply enforces below; otherwise
+            # the connection is refused (28.4, Bryan 2026-12-18;
+            # tests/test_verify_ssl_requires_pin.py).
+            client_tls.check_unverified_allowed(server, self._store())
+            # nosemgrep: sysmanage-unverified-tls -- admin opt-in hatch; pins still enforced
             context.check_hostname = False  # NOSONAR
+            # nosemgrep: sysmanage-unverified-tls -- admin opt-in hatch; pins still enforced
             context.verify_mode = ssl.CERT_NONE  # NOSONAR
-
-        from src.security import client_tls  # noqa: PLC0415
 
         return client_tls.apply(context, self, self._store(), server, pin=pin)
 

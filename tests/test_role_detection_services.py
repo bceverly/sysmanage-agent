@@ -9,11 +9,13 @@ Split from test_role_detection.py to satisfy the 1000-line file limit.
 
 # pylint: disable=protected-access,unused-argument
 
+import sys
 from unittest.mock import Mock, patch
 
 import pytest
 
 from src.sysmanage_agent.collection.role_detection import RoleDetector
+from tests.brew_owner_fixture import root_brew_owned_by
 
 
 class TestWindowsPackageMethods:
@@ -377,36 +379,29 @@ class TestMacOSServiceStatus:
 
         assert result == "running"
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="pwd is POSIX-only")
     @patch("subprocess.run")
     @patch(
         "src.sysmanage_agent.collection.role_detection_service_status.ServiceStatusDetector._get_command_path"
     )
-    @patch(
-        "src.sysmanage_agent.collection.role_detection_service_status.os.getuid",
-        create=True,
-    )
-    @patch("os.environ.get")
-    def test_check_brew_services_as_root(
-        self, mock_env_get, mock_getuid, mock_cmd_path, mock_run, detector
-    ):
-        """Test brew services check as root user."""
+    def test_check_brew_services_as_root(self, mock_cmd_path, mock_run, detector):
+        """A root agent (launchd: no SUDO_USER) asks brew as its owner."""
         mock_cmd_path.return_value = "/usr/local/bin/brew"
-        mock_getuid.return_value = 0
-        mock_env_get.return_value = "testuser"
         mock_run.return_value = Mock(
             returncode=0, stdout="Name  Status\nnginx started\n"
         )
-
-        result = detector.service_detector._check_brew_services("nginx")
+        with root_brew_owned_by("testuser"):
+            result = detector.service_detector._check_brew_services("nginx")
 
         assert result == "running"
+        assert mock_run.call_args[0][0][:5] == ["sudo", "-n", "-u", "testuser", "-H"]
 
     @patch("subprocess.run")
     @patch(
         "src.sysmanage_agent.collection.role_detection_service_status.ServiceStatusDetector._get_command_path"
     )
     @patch(
-        "src.sysmanage_agent.collection.role_detection_service_status.os.getuid",
+        "src.sysmanage_agent.collection.brew_as_owner.os.geteuid",
         return_value=1000,
         create=True,
     )

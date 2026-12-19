@@ -28,15 +28,24 @@ start_pre() {
 	# Ensure required directories exist
 	checkpath --directory --mode 0750 "$SYSMANAGE_DB_DIR"
 	checkpath --directory --mode 0750 "$SYSMANAGE_LOG_DIR"
+	# The agent's key directory (client key, server pins; also holds the
+	# configuration here) is root's alone: the agent runs as root on Alpine.
+	checkpath --directory --mode 0700 --owner root:root /etc/sysmanage-agent
 
 	# Create default config if it doesn't exist
 	if [ ! -f "$SYSMANAGE_CONFIG" ]; then
 		if [ -f /etc/sysmanage-agent/sysmanage-agent.yaml.example ]; then
 			cp /etc/sysmanage-agent/sysmanage-agent.yaml.example "$SYSMANAGE_CONFIG"
-			chmod 0644 "$SYSMANAGE_CONFIG"
+			chmod 0600 "$SYSMANAGE_CONFIG"
 			ewarn "Created default configuration at $SYSMANAGE_CONFIG"
 			ewarn "Please edit this file before starting the service."
 			return 1
 		fi
+	fi
+	# Root's alone (it holds the enrollment token and command_policy); it
+	# was created 0644 before, so every start corrects an existing one.
+	if [ -f "$SYSMANAGE_CONFIG" ]; then
+		chown root:root "$SYSMANAGE_CONFIG"
+		chmod 0600 "$SYSMANAGE_CONFIG"
 	fi
 }

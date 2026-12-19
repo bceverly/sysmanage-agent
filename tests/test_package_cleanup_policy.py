@@ -354,6 +354,10 @@ def test_freebsd_sudoers_grants_exactly_pkg_clean():
     sudoers = (Path(__file__).resolve().parents[1] / "installer" / "freebsd"
                / "sysmanage-agent.sudoers").read_text(encoding="utf-8")  # fmt: skip
     rules = sudoers.splitlines()
-    for pkg in ("/usr/sbin/pkg", "/usr/local/sbin/pkg"):
-        assert f"sysmanage-agent ALL=(ALL) NOPASSWD: {pkg} clean -ay" in rules
-    assert not [r for r in rules if " clean" in r and "*" in r]
+    # pkg only through the root helper's run (28.3, 2026-12-18).
+    assert not [r for r in rules if not r.startswith("#") and "/sbin/pkg " in r]
+    # pylint: disable-next=import-outside-toplevel
+    from tests.agent_run_policy import refusal
+
+    assert refusal(["pkg", "clean", "-ay"], "FreeBSD") is None
+    assert refusal(["pkg", "clean", "-ay", "/tmp"], "FreeBSD")

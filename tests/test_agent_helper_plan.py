@@ -21,7 +21,7 @@ import pytest
 
 from src.security import pq_channel
 from tests.agent_helper_support import _helper  # noqa: F401
-from tests.agent_helper_files_support import server, sign  # noqa: F401
+from tests.agent_helper_files_support import HOST, server, sign  # noqa: F401
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the helper is POSIX only")
 if not pq_channel.supported():
@@ -56,7 +56,7 @@ def env(helper, server, tmp_path, monkeypatch):
     part["run_step"] = runner
     base = tmp_path / "root"
     base.mkdir()
-    rules = {"playbooks": {"server_identity_sha256": server["pin"]},
+    rules = {"playbooks": {"server_identity_sha256": server["pin"], "host_id": HOST},
              "plan_steps": {"enabled": True, "deny_prefixes": [str(base / "deny")],
                             "max_timeout": 3600}}  # fmt: skip
     ns = SimpleNamespace(helper=helper, part=part, runner=runner, base=base, rules=rules,
@@ -134,7 +134,7 @@ def test_a_step_the_plan_runs_without_root_is_refused(env):
 @pytest.mark.parametrize("argv", [
     ["sudo", "sh", "-c", "id"],
     ["sudo", "rm", "-rf", "/var/x"],
-    ["sudo", "apt-get", "install", "x"],
+    ["sudo", "python3", "-c", "x"],
     ["sudo", "./rsync", "-a", "/a", "/b"],
     ["sudo"],
     ["sudo", "-n"],

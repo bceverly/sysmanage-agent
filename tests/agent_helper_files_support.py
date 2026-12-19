@@ -110,7 +110,7 @@ def env(helper, server, tmp_path, monkeypatch):
     _move_families(part, base)
     repos = base / "yum.repos.d"
     repos.mkdir()
-    rules = {"playbooks": {"server_identity_sha256": server["pin"]},
+    rules = {"playbooks": {"server_identity_sha256": server["pin"], "host_id": HOST},
              "agent_files": {"enabled": True},
              "repository_files": {"enabled": True, "directories": [str(repos)]},
              "plan_removals": {"enabled": True, "deny_prefixes": [str(base / "deny")]},

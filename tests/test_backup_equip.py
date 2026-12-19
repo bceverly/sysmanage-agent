@@ -14,6 +14,7 @@ import sys
 import pytest
 
 from src.sysmanage_agent.backup import equip
+from tests.agent_run_policy import refusal
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Unix-only feature")
 
@@ -133,7 +134,12 @@ def test_the_ubuntu_sudoers_admits_the_namespaced_steps():
                         "sysmanage-agent.sudoers")  # fmt: skip
     with open(path, encoding="utf-8") as handle:
         rules = handle.read()
-    assert "NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- apt-get *" in rules
+    # 28.3: the namespaced apt-get steps go through the root helper's run
+    # verb, which checks their shape; sudoers grants no apt-get * at all.
+    assert "NOPASSWD: /usr/sbin/sysmanage-agent-helper run *" in rules
+    assert "-- apt-get *" not in rules
+    for step in equip.ubuntu_steps(proxy=True)[1:]:
+        assert refusal([*HOST_NS, *step], "Linux", ("debian",)) is None, step
     # 28.2: restate's PPA goes through the root helper (op apt_repository);
     # no rule grants add-apt-repository, through nsenter or not.
     assert "-- add-apt-repository *" not in rules
@@ -218,20 +224,22 @@ def test_an_unsupported_host_is_refused_before_anything_runs(monkeypatch):
     assert result["reason"] == "unsupported" and ran == []
 
 
-def test_the_freebsd_sudoers_rule_admits_exactly_the_equip_command():
+def test_freebsd_sudoers_grants_no_pkg_add_of_a_file():
+    """ROADMAP 28.3 (decision 2026-12-18): no ``pkg add`` rule at all; the
+    release package goes to the helper's package_install, which installs it
+    only with the server's signed checksum."""
     import os  # pylint: disable=import-outside-toplevel
     import re  # pylint: disable=import-outside-toplevel
 
     path = os.path.join(os.path.dirname(__file__), "..", "installer", "freebsd",
                         "sysmanage-agent.sudoers")  # fmt: skip
     with open(path, encoding="utf-8") as handle:
-        rules = re.findall(r"/usr/sbin/pkg (\^add.*\$)$", handle.read(), re.M)
-    assert len(rules) == 1
-    good = f"add -f /var/db/sysmanage-agent/equip/{NAME}"
-    assert re.fullmatch(rules[0], good)
-    for bad in ("add -f /tmp/evil.pkg", f"add -f /var/db/sysmanage-agent/equip/{NAME} /tmp/x",
-                "add -f /var/db/sysmanage-agent/equip/../evil.pkg"):  # fmt: skip
-        assert not re.fullmatch(rules[0], bad), bad
+        text = handle.read()
+    assert not re.findall(r"^[^#].*/sbin/pkg ", text, re.M)
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.backup import equip_release
+
+    assert equip_release.HELPER_TOOLS[equip_release.FREEBSD] == "pkg-add"
 
 
 def _quiet_recorder(monkeypatch, status=0, restart=0):

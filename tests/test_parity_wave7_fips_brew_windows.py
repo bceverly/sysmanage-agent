@@ -21,6 +21,7 @@ from src.sysmanage_agent.collection.update_detection_windows import (
 from src.sysmanage_agent.operations import fips_switch as fs
 from src.sysmanage_agent.operations import homebrew_install as hb
 from src.sysmanage_agent.operations import release_upgrade_platforms as platforms
+from tests.agent_run_policy import refusal as run_refusal
 from tests.sudoers_rules import allows
 
 pytestmark = pytest.mark.usefixtures("unprivileged_sudo")
@@ -59,14 +60,31 @@ def test_fedora_without_fips_mode_setup_uses_crypto_policies_and_grubby(uuid):
     on, _refusal = fs.rhel_family_command(True, NO_TOOL, FEDORA, lambda: uuid)
     argvs = _argvs(on)
     assert argvs[0] == ["update-crypto-policies", "--set", "FIPS"]
-    expected = "fips=1 boot=UUID=1b2c-3d4e" if uuid else "fips=1"
-    assert argvs[1] == ["grubby", "--update-kernel=ALL", f"--args={expected}"]
+    # One grubby per option: the helper's run takes fips=1 or boot=UUID=<uuid>.
+    expected = ["fips=1", "boot=UUID=1b2c-3d4e"] if uuid else ["fips=1"]
+    assert [a for a in argvs[1:] if a[0] != "grubby"] == []
+    assert argvs[1:] == [
+        ["grubby", "--update-kernel=ALL", f"--args={o}"] for o in expected
+    ]
     off, _refusal = fs.rhel_family_command(False, NO_TOOL, FEDORA, lambda: uuid)
     assert _argvs(off) == [["update-crypto-policies", "--set", "DEFAULT"],
                            ["grubby", "--update-kernel=ALL", "--remove-args=fips=1"]]  # fmt: skip
     for argv in argvs + _argvs(off):
         binary = "/usr/bin/" + argv[0]
-        assert allows("rhel", [binary, *argv[1:]]), argv
+        assert run_refusal([binary, *argv[1:]], "Linux", ("rhel",)) is None, argv
+
+
+@pytest.mark.parametrize("extra", ["--args=init=/bin/sh", "--args=fips=1 init=/bin/sh",
+                                   "--args=boot=UUID=1 init=/bin/sh", "--set-default=/x"])  # fmt: skip
+def test_grubby_takes_no_other_kernel_option(extra):
+    """28.3 lab proof 2026-12-18: ``grubby --update-kernel=ALL --args=fips=1 *``
+    in sudoers let the agent's account add any kernel option (init=/bin/sh)."""
+    argv = ["/usr/sbin/grubby", "--update-kernel=ALL", "--args=fips=1", extra]
+    assert run_refusal(argv, "Linux", ("rhel",)) is not None
+    assert not allows("rhel", argv)
+    assert run_refusal(
+        ["/usr/sbin/grubby", "--update-kernel=ALL", extra], "Linux", ("rhel",)
+    )
 
 
 def test_sles_15_uses_the_pattern_grub_defaults_and_grub2_mkconfig():
@@ -95,7 +113,7 @@ def test_sles_15_uses_the_pattern_grub_defaults_and_grub2_mkconfig():
     assert argvs[2] == ["grub2-mkconfig", "-o", "/boot/grub2/grub.cfg"]
     assert command.endswith("exit $status")
     assert allows("suse", ["/usr/sbin/grub2-mkconfig", "-o", "/boot/grub2/grub.cfg"])
-    assert allows("suse", ["/usr/bin/zypper", *argvs[0][1:]])
+    assert run_refusal(["/usr/bin/zypper", *argvs[0][1:]], "Linux", ("suse",)) is None
     # No install grant (28.24): this path is a root agent's; a sudo agent's
     # root helper edits the file (grub_fips).
     assert not allows("suse", ["/usr/bin/install", *argvs[1][1:]])

@@ -269,6 +269,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/agent_release_updates.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/antivirus_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_safety.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/boot_unlock.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/brew_as_owner.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/bsd_disks.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/certificate_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/commercial_antivirus_collection.py
@@ -317,10 +318,16 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/linux_update_detectors.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_incremental.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_quarantine.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_changes.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_legs.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_lock.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_mounts.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_priority.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_rolling.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_select.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_self.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_store.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_vendors.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_shared_data.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_bpf.py
@@ -417,9 +424,12 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/capability_probes.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/config.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/fact_schema.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/fact_store.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/helper_pin.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/helper_relay.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/inflight_reconcile.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/logging_digest.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/macos_console.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/package_vouch.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/process_env.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/root_backup.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/root_files.py
@@ -463,6 +473,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/busybox_accounts.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/ca_trust.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/child_host_ops_stub.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/clock_resync.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/command_policy.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/config_mgmt_engines.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/config_mgmt_locator.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/config_mgmt_operations.py

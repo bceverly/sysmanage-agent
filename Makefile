@@ -762,7 +762,7 @@ endif
 lint-freebsd-port:
 	@$(PYTHON) scripts/check_freebsd_port.py
 
-lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-security-matrix lint-complexity lint-codebase-rules
+lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-malware-self-match lint-security-matrix lint-complexity lint-codebase-rules
 	@echo "=== Python Linting ==="
 	@echo "Running pylint..."
 ifeq ($(OS),Windows_NT)
@@ -1530,13 +1530,17 @@ installer-pkg:
 		'	echo "⚠️  Please configure /etc/sysmanage-agent.yaml before starting the service"' \
 		'fi' \
 		'' \
-		'# Create database directory' \
+		'# The agent runs as root here: its database, logs, key directory and' \
+		'# configuration are root'\''s alone (no other local user may read the' \
+		'# database or keys, or change what this host accepts: command_policy).' \
 		'mkdir -p /var/lib/sysmanage-agent' \
-		'chmod 755 /var/lib/sysmanage-agent' \
+		'chmod 700 /var/lib/sysmanage-agent' \
 		'' \
-		'# Create log directory' \
 		'mkdir -p /var/log/sysmanage-agent' \
-		'chmod 755 /var/log/sysmanage-agent' \
+		'chmod 750 /var/log/sysmanage-agent' \
+		'' \
+		'if [ -d /etc/sysmanage-agent ]; then chown root:wheel /etc/sysmanage-agent; chmod 700 /etc/sysmanage-agent; fi' \
+		'if [ -f /etc/sysmanage-agent.yaml ]; then chown root:wheel /etc/sysmanage-agent.yaml; chmod 600 /etc/sysmanage-agent.yaml; fi' \
 		'' \
 		'echo "Loading LaunchDaemon..."' \
 		'launchctl load /Library/LaunchDaemons/com.sysmanage.agent.plist 2>/dev/null || true' \

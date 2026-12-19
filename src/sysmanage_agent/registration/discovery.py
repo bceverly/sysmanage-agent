@@ -24,6 +24,11 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# The sections a discovered server's suggested configuration may fill in:
+# where the server is and how to talk to it.  Never the host owner's own
+# settings (command_policy, script_execution, security, quarantine ...).
+DISCOVERY_SECTIONS = ("server", "client", "logging", "websocket", "i18n")
+
 
 class ServerDiscoveryClient:
     """
@@ -290,11 +295,19 @@ class ServerDiscoveryClient:
         server_data = server_info.get("server_info", {})
         server_ip = server_info.get("server_ip", "localhost")
 
-        # Use provided default config if available
-        if "default_config" in server_info:
-            agent_config = server_info["default_config"].copy()
+        # Use provided default config if available -- its connection
+        # sections only.  Whoever answers a discovery broadcast is not
+        # trusted to choose what this host accepts (command_policy, 28.3),
+        # whether it runs scripts, or which server key it pins.
+        default_config = server_info.get("default_config")
+        if isinstance(default_config, dict):
+            agent_config = {
+                section: dict(default_config[section])
+                for section in DISCOVERY_SECTIONS
+                if isinstance(default_config.get(section), dict)
+            }
             # Override server hostname with discovered IP
-            agent_config["server"]["hostname"] = server_ip
+            agent_config.setdefault("server", {})["hostname"] = server_ip
             return agent_config
 
         # Create basic configuration

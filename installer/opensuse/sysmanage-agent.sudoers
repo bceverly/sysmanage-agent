@@ -8,24 +8,36 @@
 # dropped the ``requiretty`` flag entirely; non-interactive sudo is
 # the default behavior now.)
 
-# Package Management (Zypper -- the native openSUSE/SLES package manager).
-#
-# Bare-binary grant: the repository_mirroring_engine's setup_install
-# plan runs ``zypper --non-interactive install …`` -- the
-# ``--non-interactive`` option sits BEFORE the ``install`` subcommand,
-# so a positional rule like ``/usr/bin/zypper install *`` (which
-# requires ``install`` to be the first argument) never matches and
-# sudo denies the command.  Granting the bare binary matches what the
-# engine's docstring assumes and what apt-get/dnf/pkg do here too.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/zypper *
+# Package managers, services, groups and the host name (ROADMAP 28.3).  NO
+# rule grants apt, apt-get, dnf, yum, zypper, pacman, rpm, leapp, systemctl
+# start / stop / restart / enable / disable, groupadd or hostname with any
+# arguments: each was a way for this account to become root
+# (``apt-get -o APT::Update::Pre-Invoke::=sh update``, ``apt changelog`` and
+# its pager, ``dnf --setopt=pluginpath=...``, ``zypper --root`` /
+# ``--plus-repo``, ``pacman --hookdir``, ``rpm -U`` of a package it built,
+# ``systemctl enable /tmp/x.service`` or ``start debug-shell``,
+# ``groupadd -o -g <disk gid> -p ...``, ``hostname -F /etc/shadow``).  sudo
+# cannot hold them to the agent's own forms -- sudo-rs (Ubuntu 26.04) allows
+# a wildcard only as a whole trailing word -- so the root helper's ``run``
+# verb does: it runs an argv only in one of the shapes the agent builds
+# (installer/common/agent-helper-plan RUN_SHAPES, checked against the agent's
+# own call sites by tests/test_sudoers_agent_argv.py), as the root-owned
+# program of that name on a fixed PATH, from /, with a fixed environment.
+# A server plan's step running one of them goes to the helper's plan_step
+# instead (exactly as the server signed it).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-agent-helper run *
+# What the Pro+ engines' shell scripts run with ``sudo -n`` themselves (KVM
+# and LXD setup, the OpenTelemetry .deb's dependencies), exactly:
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/zypper refresh
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/zypper install -y qemu-kvm libvirt libvirt-client virt-install bridge-utils xorriso nftables
 
 # Package Management (DNF/YUM) -- available as alternatives on Tumbleweed.
 # Bare-binary grant for the same positional-matching reason.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dnf *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/yum *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rpm -i *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rpm -U *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rpm -e *
+# The air-gap repoint pins the SysManage tools repository's key: the server
+# deploys it to this exact path and imports it, then zypper refreshes
+# without --gpg-auto-import-keys (server ROADMAP 28.5).  Exact path, no
+# wildcard: no other key can be imported through this rule.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-sysmanage-tools
 
 # Firmware updates via fwupd (apply_fwupd_updates).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/fwupdmgr update *
@@ -40,8 +52,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/flatpak update -y *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/flatpak uninstall -y *
 
 # Repository Management
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dnf config-manager *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/yum-config-manager *
 # sudo 1.9.x rejects wildcards inside command arguments (only
 # end-of-argument wildcards are accepted, and not inside path
 # components).  Bare commands; the agent's own code constrains paths.
@@ -64,8 +74,12 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/yum-config-manager *
 # the server's signed command names, its swap -- goes through the root
 # helper (sysmanage-agent-helper request, installer/common/agent-helper-files).
 
-# Repository mirroring tools (Pro+ repository_mirroring_engine).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/createrepo_c, /usr/sbin/createrepo
+# Repository mirroring tools (Pro+ repository_mirroring_engine): NO
+# apt-mirror, reposync or createrepo rule (ROADMAP 28.3).  Granted with no
+# arguments, sudo let each run with any: apt-mirror reads a config naming a
+# postmirror script it runs as root, reposync takes dnf's --setopt (plugin
+# paths).  The engines' sync and metadata steps go to the root helper's
+# plan_step with the server's signed plan, as systemd-run does below.
 # No trickle (2026-12-14): it runs whatever command it is handed, so
 # ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
 # trickle as the agent, around the command it caps.
@@ -97,19 +111,17 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mkdir, /bin/mkdir
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/mount, /bin/mount
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/umount, /bin/umount
 
-# Systemd Service Management
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl start *, /bin/systemctl start *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl stop *, /bin/systemctl stop *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart *, /bin/systemctl restart *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl enable *, /bin/systemctl enable *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl disable *, /bin/systemctl disable *
+# Systemd Service Management: start / stop / restart / enable / disable go
+# through the root helper's ``run`` (above).  is-active only reads; the
+# Pro+ engines' shell scripts run the exact forms below with ``sudo -n``.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart rsyslog, /bin/systemctl restart rsyslog
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart syslog-ng, /bin/systemctl restart syslog-ng
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl enable --now snapd.socket, /bin/systemctl enable --now snapd.socket
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl enable libvirtd, /bin/systemctl enable libvirtd
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl enable libvirtd.service, /bin/systemctl enable libvirtd.service
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl start libvirtd, /bin/systemctl start libvirtd
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl is-active *, /bin/systemctl is-active *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl daemon-reload, /bin/systemctl daemon-reload
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl start *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl stop *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl enable *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl disable *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl is-active *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl daemon-reload
 
@@ -149,9 +161,12 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
 #            cannot write, execute or modify anything.
-#   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
-#            atomic flip that repoints an environment at a version.
-#   nginx -- validating the generated serving config before reload.
+#   ln    -- NOT here (ROADMAP 28.3): ``ln -sfn`` of any two paths let this
+#            account link /etc/sudoers.d/x to a file root writes for it.  The
+#            environment promotion (``ln -sfn v<N> <env>``) and the
+#            ``nginx -t`` check go to the root helper's plan_step (``nginx
+#            -c`` / ``-g load_module`` ran root code).  Only LXD setup's
+#            exact ``ln -s /var/lib/snapd/snap /snap`` stays.
 #
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
@@ -159,8 +174,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust
 # placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ln, /bin/ln
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/nginx, /usr/bin/nginx
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ln -s /var/lib/snapd/snap /snap, /bin/ln -s /var/lib/snapd/snap /snap
 
 # Hardware health reads (Phase 23.1) -- READ-ONLY, exact argument forms.
 # An unprivileged agent cannot read drive health: the NVMe log needs the
@@ -463,11 +477,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_COMPLIANCE_READ
 # restate-job@<policy>.<action> unit restate ships; the job file it runs was
 # validated by the agent and written root-owned by the root helper
 # (agent-helper-backup, file_put).
-# ``--no-block`` comes before ``start``, so the ``start *`` rule does not
-# cover it (and sudo refuses a partial wildcard like ``restate-job@*``; this
-# grants nothing ``start *`` does not).  The seal rule lets a NAS's agent
+# ``systemctl --no-block start`` goes through the root helper's ``run``.  The seal rule lets a NAS's agent
 # snapshot its backup dataset.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/systemctl --no-block start *, /bin/systemctl --no-block start *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/zfs snapshot *
 # The btrfs seal takes a read-only snapshot of the repository subvolume
 # (``btrfs subvolume snapshot -r <subvolume> <dir>/sysmanage-<run id>``); the
@@ -509,10 +520,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /
 # the directory.
 # Equip for backup: the install steps run in the host's mount namespace
 # (the agent's unit has its own, with /root read-only: add-apt-repository
-# failed writing /root/.launchpadlib).  The same commands as above, through
-# nsenter.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- zypper *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- dnf *
+# failed writing /root/.launchpadlib).  The package manager runs through the
+# root helper's ``run`` (``run -- nsenter --mount=/proc/1/ns/mnt -- <package
+# manager> ...``, ROADMAP 28.3).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume create *, /usr/sbin/btrfs subvolume create *, /sbin/btrfs subvolume create *
 # Then the repository directory is made append-only for the hosts with the
 # append-only flag (chattr +a), never the sticky bit.
@@ -644,13 +654,16 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG libvirt sysmanage-agen
 # ROADMAP 28.16: the handlers that had no rule.  core/sudo_allowlist.py lists
 # every path this file grants and tests/test_sudoers_allowlist.py holds the two
 # together, so a new privileged call needs a line there and a rule here.
-# change_hostname: the name is validated by the agent before it gets here.
+# change_hostname: the name is validated by the agent before it gets here;
+# ``hostname <name>`` goes through the root helper's ``run`` (``hostname -F
+# /etc/shadow`` printed a root file's first line).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/hostnamectl set-hostname *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/hostname *, /bin/hostname *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/hostname
 # Host user and group accounts (create/delete_host_user, create/delete_host_group).
+# groupadd goes through the root helper's ``run`` (``groupadd -o -g <gid>``
+# made a second disk or shadow group, with a password, ROADMAP 28.3).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/userdel *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/groupadd *, /usr/sbin/groupdel *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/groupdel *
 # kill_process for a process that is not the agent's own: SIGTERM or SIGKILL.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/kill -s TERM *, /usr/bin/kill -s KILL *
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill -s TERM *, /bin/kill -s KILL *

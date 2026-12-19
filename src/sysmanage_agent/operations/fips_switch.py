@@ -25,8 +25,9 @@ and the agent picks the way that release actually works:
   and supports FIPS mode only when it is chosen at installation.  openSUSE
   has no FIPS-validated modules.  Both are refused with that reason.
 
-Every step goes through the privileged runner; the sudoers rules name these
-commands with exactly these arguments.  A reboot finishes the change.
+Every step goes through the privileged runner; the sudoers rules (for grubby,
+the root helper's ``run``) name these commands with exactly these arguments.
+A reboot finishes the change.
 """
 
 from __future__ import annotations
@@ -74,6 +75,14 @@ def _fips_options(boot_uuid: Optional[str]) -> str:
     return f"fips=1 boot=UUID={boot_uuid}" if boot_uuid else "fips=1"
 
 
+def _grubby_args(boot_uuid: Optional[str]) -> List[List[str]]:
+    """One ``grubby --args=`` per option: the root helper runs grubby only
+    with ``fips=1`` or ``boot=UUID=<uuid>`` (sudoers allowed any options
+    after ``fips=1``, ``init=/bin/sh`` included; ROADMAP 28.3 lab, 2026-12-18)."""
+    options = ["fips=1"] + ([f"boot=UUID={boot_uuid}"] if boot_uuid else [])
+    return [["grubby", "--update-kernel=ALL", f"--args={option}"] for option in options]
+
+
 def _chain(*argvs: List[str]) -> str:
     """One shell line: every argv elevated on its own, joined with ``&&``."""
     return " && ".join(elevate_shell(shlex.join(argv)) for argv in argvs)
@@ -83,7 +92,7 @@ def fedora_command(enable: bool, boot_uuid: Optional[str]) -> str:
     if enable:
         return _chain(
             ["update-crypto-policies", "--set", "FIPS"],
-            ["grubby", "--update-kernel=ALL", f"--args={_fips_options(boot_uuid)}"],
+            *_grubby_args(boot_uuid),
         )
     return _chain(
         ["update-crypto-policies", "--set", "DEFAULT"],

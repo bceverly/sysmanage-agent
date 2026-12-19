@@ -45,21 +45,30 @@ the playbook op checks one) and ``announcement`` (its command keys).
 Both run where the agent runs (its own mount namespace, as sudo's children
 did): a step reads what the plan's earlier steps made in the agent's /tmp.
 
+Also here: ``run`` (an argv of the agent's own forms, RUN_SHAPES; on OpenBSD
+OPENBSD_RUN_SHAPES, from standard input) and ``package_install`` (a package
+file installed only when the server signed its SHA-256; see below).
+
 RULES: the ``plan_steps`` section (absent: rules_section_missing, false:
-op_disabled): enabled, deny_prefixes, max_timeout.
+op_disabled): enabled, deny_prefixes, max_timeout; ``package_installs``:
+enabled, max_bytes, max_timeout.
 
 REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
 not_signed, bad_option, bad_program, bad_path, denied_path, not_a_file,
-symlink, mismatch, no_backup, replayed, no_tool, timeout.
+symlink, mismatch, no_backup, replayed, no_tool, timeout, too_large,
+bad_shape, bad_unit, unknown_op, bad_request.
 """
 
 import hashlib
 import json
 import os
+import re
 import secrets
+import shutil
 import signal
 import stat
 import subprocess  # nosec B404 - argv exactly as the server signed it
+import sys
 import time
 
 try:
@@ -80,7 +89,12 @@ HELPER = globals().get("HELPER") or {}
 
 # The programs sudoers no longer grants that the server's plans run as root.
 PLAN_TOOLS = ("systemd-run", "find", "sed", "rsync", "curl", "chmod", "chown",
-              "install", "mv", "useradd", "snap", "skopeo")  # fmt: skip
+              "install", "mv", "useradd", "snap", "skopeo",
+              # 28.3: sudoers grants these in the agent's own forms only
+              # (``run`` below) or not at all; a plan's step comes here.
+              "apt-get", "apt", "dnf", "yum", "zypper", "pacman", "systemctl", "ln",
+              "nginx", "groupadd", "hostname", "yum-config-manager", "apt-mirror",
+              "reposync", "createrepo_c", "createrepo")  # fmt: skip
 ESCALATORS = ("sudo", "doas")
 STEP_COMMANDS = ("apply_deployment_plan",)
 FILE_COMMANDS = ("apply_deployment_plan", "deploy_files", "execute_command_sequence")
@@ -115,6 +129,8 @@ STDERR_TAIL = 4000
 MAX_PATH = 1024
 MAX_CONTENT = 64 * 1024 * 1024
 _OPEN_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+
+SYSTEM = sys.platform  # the shapes and package tools differ per OS
 
 # What a missing section should hold, as the refusal tells the admin.
 SECTIONS = {
@@ -162,8 +178,8 @@ def signed(rules, state, request, now, types):
     envelope = request.get("envelope")
     if not isinstance(envelope, dict):
         raise Refused("unsigned", "no signed command was passed")
-    keys = HELPER["trusted_keys"](rules, state, request.get("announcement"))
-    meta = HELPER["load_crypto"]()["verify_envelope"](envelope, keys, now)
+    announcement = request.get("announcement")
+    meta = HELPER["load_crypto"]()["verified"](rules, state, envelope, announcement, now)
     kind, params = command_of(envelope, types)
     return meta, kind, params
 
@@ -232,6 +248,8 @@ def _timeout(conf, command):
 def run_step(argv, seconds):
     """``{"exit_code", "stdout", "stderr"}`` of the signed argv."""
     env = {"PATH": HELPER["SAFE_PATH"], "LC_ALL": "C", "LANG": "C", "HOME": "/root"}
+    if os.path.basename(argv[0]) in _APT_TOOLS:
+        env.update(DEBIAN_FRONTEND="noninteractive", DEBCONF_NONINTERACTIVE_SEEN="true")
     with subprocess.Popen(  # nosec B603 - argv exactly as the server signed it
         argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         cwd="/", env=env, start_new_session=True,
@@ -301,7 +319,7 @@ def check_allowed(path, conf):
 # Steps that change a whole tree name no directory above a protected path;
 # steps that place a file into a directory never under a protected name.
 TREE_STEP_TOOLS = ("chmod", "chown", "find")
-PLACE_STEP_TOOLS = ("install", "mv", "rsync")
+PLACE_STEP_TOOLS = ("install", "mv", "rsync", "ln")
 _NOT_ARGUMENTS = ("/proc", "/sys", "/dev", "/boot")  # read as arguments (/dev/null)
 
 
@@ -503,7 +521,450 @@ def op_plan_file(rules, state, request, now):
             "sha256": hashlib.sha256(data).hexdigest()}  # fmt: skip
 
 
-OPS = {"plan_step": op_plan_step, "plan_file": op_plan_file}
+# ------------------------------------------------------------------ run
+#
+# ``sysmanage-agent-helper run [--] <argv>`` (28.3): the agent's own package-manager, systemctl,
+# groupadd and hostname calls on Linux.  sudo-rs allows a wildcard only as a whole trailing word,
+# and "any arguments" meant root: apt-get -o APT::Update::Pre-Invoke::=sh, apt changelog (a
+# pager), dnf --setopt=pluginpath=, zypper --root / --plus-repo, pacman --hookdir, systemctl
+# enable /tmp/x.service or start debug-shell, groupadd -o -g 6 -p, hostname -F /etc/shadow.
+# sudoers grants this verb; the helper runs only the shapes below (the agent's own forms, which
+# tests/test_sudoers_agent_argv.py derives from its code), as the root-owned program on the
+# fixed PATH, in the caller's mount namespace, from /, with a fixed environment.
+
+_NAME = r"[A-Za-z0-9][A-Za-z0-9+._:~=-]{0,254}"
+_NAMES = rf"{_NAME}(?: {_NAME}){{0,499}}"
+_UNIT = r"[A-Za-z0-9][A-Za-z0-9:_.@\\-]{0,254}"
+_REL = r"[0-9]{1,3}(?:\.[0-9]{1,3})?"
+_ALIAS = r"[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}"
+_URL = r"https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%\[\]-]{1,2000}"
+_APT_CONF = "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+_ZYPPER_N = r"(?:--non-interactive|-n)"
+_APK_NAME = r"[A-Za-z0-9][A-Za-z0-9+._=<>~-]{0,127}"
+_APK_NAMES = rf"{_APK_NAME}(?: {_APK_NAME}){{0,499}}"
+RUN_SHAPES = {
+    "apt-get": (r"update", r"clean", r"install -f -y", rf"install -y (?:-- )?{_NAMES}",
+                rf"install --only-upgrade -y {_NAMES}", rf"remove -y (?:-- )?{_NAMES}",
+                rf"remove --purge -y (?:-- )?{_NAMES}",
+                rf"-y {_APT_CONF} full-upgrade"),
+    "apt": (r"update", rf"install -y (?:-- )?{_NAMES}", rf"remove -y (?:-- )?{_NAMES}"),
+    "dnf": (rf"install -y (?:-- )?{_NAMES}", r"install -y dnf-command\(copr\)",
+            rf"-y install {_NAMES}",
+            r"-y copr enable bceverly/restate", rf"copr (?:enable|remove) -y -- {_ALIAS}/{_ALIAS}",
+            rf"config-manager --set-(?:enabled|disabled) -- {_ALIAS}",
+            rf"remove (?:-y|--assumeno) (?:-- )?{_NAMES}", r"autoremove --assumeno",
+            rf"upgrade -y {_NAMES}", rf"upgrade -y --releasever={_REL}", r"clean packages",
+            r"check-update", r"makecache", r"swap -y gnupg2-minimal gnupg2-full",
+            rf"system-upgrade download --releasever={_REL} -y",
+            rf"-y system-upgrade download --releasever={_REL} --allowerasing",
+            r"(?:-y )?system-upgrade reboot"),
+    "yum": (rf"install -y (?:-- )?{_NAMES}", rf"-y install {_NAMES}",
+            rf"remove -y (?:-- )?{_NAMES}"),
+    "zypper": (rf"(?:{_ZYPPER_N} )?refresh", rf"--non-interactive --releasever={_REL} refresh",
+               rf"--non-interactive --gpg-auto-import-keys --releasever={_REL} dup "
+               r"--allow-vendor-change --auto-agree-with-licenses",
+               r"--non-interactive --gpg-auto-import-keys dup --auto-agree-with-licenses",
+               r"--non-interactive migration --auto-agree-with-licenses",
+               rf"--non-interactive update (?:--auto-agree-with-licenses )?{_NAMES}",
+               r"dup -y --no-recommends", r"-n clean", r"-n packages --unneeded",
+               rf"-n remove (?:--dry-run )?{_NAMES}", rf"--non-interactive remove -- {_NAMES}",
+               rf"install -y (?:-- )?{_NAMES}", rf"--non-interactive install {_NAMES}",
+               r"--non-interactive install -t pattern fips",
+               r"--non-interactive --no-refresh verify --dry-run",
+               rf"addrepo -f -- {_URL} {_ALIAS}", rf"removerepo -- {_ALIAS}",
+               rf"modifyrepo --(?:enable|disable) -- {_ALIAS}"),
+    "pacman": (r"-Sy", r"-Sy --noconfirm --needed archlinux-keyring", r"-Su --noconfirm",
+               rf"-S --noconfirm (?:--needed )?(?:-- )?{_NAMES}",
+               rf"-Rns --noconfirm {_NAMES}", rf"-R --noconfirm -- {_NAMES}",
+               r"-U --noconfirm (?:/[A-Za-z0-9._-]{1,255}){1,32}/sysmanage-agent/"
+               r"sysmanage-agent-[0-9][A-Za-z0-9._+-]{0,200}\.pkg\.tar\.(?:zst|xz|gz)"),
+    # Alpine (its sample sudoers): names only, from / (``apk add evil.apk``
+    # read a file in the caller's directory); never --allow-untrusted.
+    "apk": (r"update", r"fix", r"fix --simulate", r"upgrade --available",
+            rf"add (?:-u |--upgrade |--no-cache )?(?:-- )?{_APK_NAMES}",
+            rf"del (?:-- )?{_APK_NAMES}"),
+    "systemctl": (rf"(?:--no-block )?(?:start|stop|restart|reload|try-restart|enable|disable)"
+                  rf"(?: --now)?(?: --)? {_UNIT}", r"daemon-reload",
+                  rf"(?:is-active|is-enabled)(?: --quiet)?(?: --)? {_UNIT}"),
+    "groupadd": (r"(?:-g [0-9]{1,10} )?[A-Za-z_][A-Za-z0-9_.-]{0,31}",),
+    "hostname": (r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}",),
+    "leapp": (r"(?:preupgrade|upgrade)(?: --target [0-9]{1,2}\.[0-9]{1,2})?",),
+    # FIPS on Fedora 42+ (fips_switch): sudoers allowed --args=fips=1 * (any kernel option).
+    "grubby": (r"--update-kernel=ALL (?:--args=fips=1|--remove-args=fips=1"
+               r"|--args=boot=UUID=[0-9A-Fa-f-]{1,36})",),
+    # FreeBSD: ``-f <the agent's merge-free conf>`` is replaced by the
+    # helper's own copy (FREEBSD_UPDATE_CONF): the agent's file is its own.
+    "freebsd-update": (r"(?:-f /[^ ]{1,1024} )?--not-running-from-cron (?:fetch|install"
+                       r"|-r [0-9]{1,3}\.[0-9]{1,2}-[A-Z0-9]{1,16} upgrade)",
+                       r"updatesready"),
+}
+# FreeBSD's pkg (28.3, Bryan's decision 2026-12-18): sudoers granted pkg install *, and pkg
+# install /path/file.pkg installs a file of the caller's making.  Package NAMES only (never a path,
+# an option-looking word or -o), from /; a downloaded file goes to package_install (signed hash).
+_FB_NAME = r"[A-Za-z0-9][A-Za-z0-9+._@,~-]{0,127}"
+_FB_NAMES = rf"{_FB_NAME}(?: {_FB_NAME}){{0,499}}"
+FREEBSD_RUN_SHAPES = {
+    "pkg": (r"update(?: -[qf])?", r"autoremove(?: -[yn])?", r"clean -ay", r"check -d -y",
+            rf"install (?:-[yfAqU]{{1,5}} )*(?:-r [A-Za-z0-9_.-]{{1,64}} )?(?:-- )?{_FB_NAMES}",
+            rf"upgrade(?: -[yfqn]{{1,4}})*(?: (?:-- )?{_FB_NAMES})?",
+            rf"delete (?:-[yfqR]{{1,4}} )*(?:-- )?{_FB_NAMES}",
+            rf"(?:un)?lock -y (?:-- )?{_FB_NAMES}",
+            # The Pro+ pkg mirror's sync, as its sudoers rule allowed (28.3).
+            r"-o ABI=FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16} -R (?:/[A-Za-z0-9_.-]+)+ fetch -Loy -a"
+            r" -o (?:/[A-Za-z0-9_.-]+)+", r"repo (?:/[A-Za-z0-9_.-]+)+"),
+}  # fmt: skip
+# NetBSD's pkg_add / pkg_delete (28.3): sudoers granted any arguments, and pkg_add takes a file
+# (sudo kept the caller's directory: a bare name could be a caller's file).  Names only, from /.
+NETBSD_RUN_SHAPES = {
+    "pkg_add": (_FB_NAMES,),
+    "pkg_delete": (rf"(?:-n )?{_FB_NAMES}",),
+}
+# OpenBSD (agent run as _sysmanage; 28.3, Bryan's decision 2026-12-18): doas holds a command to
+# exact words only, so it grants the helper with none and the agent sends {"op": "run", "argv":
+# [...]} on stdin; only these forms (not RUN_SHAPES).  Never pkg_add -D unsigned or a package file
+# (package_install), rcctl set, or sysupgrade with a caller's directory or URL.  kill never
+# signals init, userdel/groupdel never take a system account (_check_account; 28.3 lab 12-18).
+_OB_PKG = r"[A-Za-z0-9][A-Za-z0-9+._%-]{0,127}"
+_OB_PKGS = rf"{_OB_PKG}(?: {_OB_PKG}){{0,499}}"
+_OB_USER = r"[A-Za-z_][A-Za-z0-9_.-]{0,31}"
+OPENBSD_RUN_SHAPES = {
+    "pkg_add": (rf"(?:-[Iuvx] ){{0,4}}{_OB_PKGS}",),
+    "pkg_delete": (rf"(?:-[Iinvx] ){{0,4}}{_OB_PKGS}", r"(?:-[In] )?-a"),
+    "rcctl": (r"(?:enable|disable|start|stop|restart|reload|check) [A-Za-z0-9_]{1,64}",),
+    "syspatch": (r"", r"-c"),
+    "sysupgrade": (r"(?:-[ksn] ?){0,3}",),
+    "hostname": (r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}",),
+    "groupadd": (rf"(?:-g [0-9]{{1,10}} )?{_OB_USER}",),
+    "groupdel": (_OB_USER,),
+    "userdel": (rf"(?:-r )?{_OB_USER}",),
+    "kill": (r"-s (?:TERM|KILL|HUP) (?:[2-9]|[1-9][0-9]{1,9})",),
+    "rdate": (r"-ncv [A-Za-z0-9][A-Za-z0-9.:-]{0,252}",),
+}
+FREEBSD_UPDATE_CONF = "/var/db/sysmanage-agent-helper/freebsd-update.conf"
+FREEBSD_UPDATE_SOURCE = "/etc/freebsd-update.conf"
+# The host's mount namespace, as the agent's Equip installs packages there.
+HOST_NS = ("nsenter", "--mount=/proc/1/ns/mnt", "--")
+HOST_NS_TOOLS = ("apt-get", "apt", "dnf", "yum", "zypper", "pacman")
+# Units no request starts, whatever its shape: a root shell on tty9, the
+# single-user targets.  And no target, slice or other non-service unit.
+DENY_UNITS = ("debug-shell", "emergency", "rescue")
+DENY_UNIT_TYPES = (".target", ".slice", ".scope", ".swap", ".device", ".automount",
+                   ".mount", ".snapshot")
+_LOCALE = re.compile(r"[A-Za-z0-9_.@-]{1,64}")
+_APT_TOOLS = ("apt", "apt-get")
+
+
+def shapes_here():
+    """The run shapes of this OS: OpenBSD's and NetBSD's own; FreeBSD adds pkg."""
+    if SYSTEM.startswith("openbsd"):
+        return OPENBSD_RUN_SHAPES
+    if SYSTEM.startswith("freebsd"):
+        return {**RUN_SHAPES, **FREEBSD_RUN_SHAPES}
+    if SYSTEM.startswith("netbsd"):
+        return NETBSD_RUN_SHAPES
+    return RUN_SHAPES
+
+
+def _check_unit(words):
+    unit = words[-1]
+    base = unit.rsplit(".", 1)[0] if "." in unit else unit
+    if base in DENY_UNITS or unit.endswith(DENY_UNIT_TYPES):
+        raise Refused("bad_unit", f"{unit} is not a unit the agent may control")
+
+
+def check_run(argv):
+    """``(program, words after it)`` of an argv ``run`` may run; refused
+    otherwise."""
+    if not argv or len(argv) > 600:
+        raise Refused("bad_option", "no argv")
+    for word in argv:
+        if not word or len(word) > 4096 or re.search(r"[\s\x00-\x1f\x7f]", word):
+            raise Refused("bad_option", "a word is empty or holds white space")
+    program = os.path.basename(argv[0])
+    if argv[0] not in (program, "/usr/bin/" + program, "/bin/" + program,
+                       "/usr/sbin/" + program, "/sbin/" + program,
+                       "/usr/local/sbin/" + program):  # fmt: skip
+        raise Refused("bad_program", f"{argv[0]} is not a program run may start")
+    shapes = shapes_here().get(program)
+    if not shapes:
+        raise Refused("bad_program", f"{program} is not a program run may start")
+    arguments = " ".join(argv[1:])
+    if not any(re.fullmatch(shape, arguments) for shape in shapes):
+        raise Refused("bad_shape", f"{program} {arguments}"[:300])
+    if program == "systemctl" and len(argv) > 2:
+        _check_unit(argv)
+    if program in ("userdel", "groupdel"):
+        _check_account(program, argv[-1])
+    return program, list(argv[1:])
+
+
+def _check_account(program, name):
+    """Never root, wheel, nobody, the agent's own _sysmanage or another system account: an id
+    under 1000 or from 32767 (nobody), or a ``_`` name.  An unknown name is userdel's to refuse."""
+    import grp, pwd  # noqa: E401  # pylint: disable=import-outside-toplevel,multiple-imports
+    try:
+        ident = pwd.getpwnam(name).pw_uid if program == "userdel" else grp.getgrnam(name).gr_gid
+    except KeyError:
+        return
+    if name.startswith("_") or not 1000 <= ident < 32767:
+        raise Refused("bad_shape", f"{name} is a system account")
+
+
+def freebsd_update_conf(source=FREEBSD_UPDATE_SOURCE, target=FREEBSD_UPDATE_CONF):
+    """The helper's own copy of /etc/freebsd-update.conf with its
+    MergeChanges replaced by one that matches no file (a merge conflict
+    otherwise opens an editor on /dev/tty and waits forever)."""
+    with open(source, encoding="utf-8") as handle:
+        lines = [line for line in handle if not line.lstrip().startswith("MergeChanges")]
+    lines.append("MergeChanges /nonexistent-sysmanage-nomerge/\n")
+    os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+    partial = target + ".new"
+    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.writelines(lines)
+    os.replace(partial, target)
+    return target
+
+
+def _own_conf(program, rest):
+    """freebsd-update's ``-f`` names the helper's copy, never the caller's."""
+    if program == "freebsd-update" and rest[:1] == ["-f"]:
+        return ["-f", freebsd_update_conf(), *rest[2:]]
+    return rest
+
+
+def _run_env(program):
+    env = {"PATH": HELPER.get("SAFE_PATH", "/usr/bin:/bin:/usr/sbin:/sbin"), "HOME": "/root",
+           "PAGER": "cat", "SYSTEMD_PAGER": "cat", "TERM": "dumb", "EDITOR": "true",
+           "VISUAL": "true"}  # fmt: skip
+    for name in ("LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES"):
+        value = os.environ.get(name, "")
+        if _LOCALE.fullmatch(value):
+            env[name] = value
+    if program in _APT_TOOLS:
+        env.update(DEBIAN_FRONTEND="noninteractive", DEBCONF_NONINTERACTIVE_SEEN="true",
+                   APT_LISTCHANGES_FRONTEND="none", NEEDRESTART_MODE="a")  # fmt: skip
+    return env
+
+
+def run_argv(argv):
+    """``(path to exec, argv, program)`` for ``run``'s words; refused unless
+    the shape is one of RUN_SHAPES (behind the host-namespace prefix too)."""
+    words = list(argv[1:] if argv[:1] == ["--"] else argv)
+    host_ns = tuple(words[:3]) == HOST_NS
+    if host_ns:
+        words = words[3:]
+        if not words or os.path.basename(words[0]) not in HOST_NS_TOOLS:
+            raise Refused("bad_program", "only a package manager runs in the host namespace")
+    program, rest = check_run(words)
+    rest = _own_conf(program, rest)
+    found = HELPER["find_tool"]((program,))
+    if found is None:
+        raise Refused("no_tool", f"no root-owned {program} on the fixed PATH")
+    if not host_ns:
+        return found, [found, *rest], program
+    nsenter = HELPER["find_tool"](("nsenter",))
+    if nsenter is None:
+        raise Refused("no_tool", "no root-owned nsenter on the fixed PATH")
+    return nsenter, [nsenter, *HOST_NS[1:], found, *rest], program
+
+
+def run_main(argv):
+    """``run``: exec the checked argv (its output and exit status are the
+    caller's); a refusal is one line on standard error and exit 64."""
+    try:
+        path, words, program = run_argv(list(argv))
+    except Refused as error:
+        _log("run", "refused", error.code, detail=error.detail)
+        print(f"sysmanage-agent-helper: refused ({error.code}): {error.detail}",
+              file=sys.stderr)  # fmt: skip
+        return 64
+    except OSError as error:
+        _log("run", "failed", "os_error", detail=str(error))
+        print(f"sysmanage-agent-helper: {error}", file=sys.stderr)
+        return 1
+    _log("run", "allowed", program=program)
+    os.umask(0o022)
+    os.chdir("/")
+    os.execve(path, words, _run_env(program))  # nosec B606 - checked argv, fixed env
+    return 1  # not reached
+
+
+def stdin_run(request):
+    """``{"op": "run", "argv": [...]}`` on standard input: ``run`` for
+    OpenBSD's doas, which can grant the helper with no arguments but holds no
+    command to an argument pattern.  Where sudo is the escalator the ``run``
+    verb is what sudoers grants (per OS), so this form is refused there."""
+    words = request.get("argv")
+    if not SYSTEM.startswith("openbsd"):
+        raise Refused("unknown_op", "run on standard input is for doas (OpenBSD) only")
+    if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
+        raise Refused("bad_request", "run needs an argv of words")
+    return run_main(words)
+
+
+# ------------------------------------------------------- package_install
+#
+# A package FILE the agent downloaded (Equip's restate, its self-upgrade), installed as root only
+# when the server signed its SHA-256 (28.3, Bryan's decision 2026-12-18).  sudoers granted pkg add
+# -f, pkg install *, pkg_add *, apk add --allow-untrusted, pacman -U and installs of a file in the
+# agent's own directory: a package of the agent account's making (its scripts run as root).
+#
+#     {"op": "package_install", "tool": "apk", "option": null,
+#      "files": [{"path": "/abs/local/file", "name": "<the published name>"}],
+#      "envelope": <the server's signed package_hashes>, "announcement": ...}
+#
+# The server signs ``{"package_sha256": {<published name>: <sha256>}}`` in a
+# ``package_hashes`` command after reading the hash from the package's own
+# publisher itself (sysmanage backend/services/package_vouch.py).  Each file
+# is copied -- never through a symlink, never a FIFO -- into a directory only
+# root can reach, hashed AS COPIED, and the copy is what is installed, so the
+# agent cannot change the file between the check and the install.  The argv
+# is the helper's own (PACKAGE_TOOLS), never the agent's.
+
+PACKAGE_COMMANDS = ("package_hashes",)
+PACKAGE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]{0,200}\Z")
+_SHA = re.compile(r"[0-9a-f]{64}\Z")
+# tool -> (argv before the file(s), one run per file, options a request may
+# add, the systems it is for: sys.platform prefixes).
+PACKAGE_TOOLS = {
+    "apt-get": (("apt-get", "install", "-y"), False, (), ("linux",)),
+    "dnf": (("dnf", "install", "-y"), False, (), ("linux",)),
+    "zypper": (("zypper", "--non-interactive", "install", "--allow-unsigned-rpm"), False,
+               (), ("linux",)),
+    "apk": (("apk", "add", "--allow-untrusted"), False, (), ("linux",)),
+    "pacman": (("pacman", "-U", "--noconfirm"), False, (), ("linux",)),
+    "pkg-add": (("pkg", "add", "-f"), True, (), ("freebsd",)),
+    "pkg-install": (("pkg", "install", "-y"), True, (), ("freebsd",)),
+    "pkg_add": (("pkg_add", "-D", "unsigned"), True, ("-r",), ("openbsd",)),
+    "pkg_add-netbsd": (("pkg_add",), True, ("-U", "-u"), ("netbsd",)),
+}  # fmt: skip
+PACKAGE_SECTION = {"enabled": True, "max_bytes": 1 << 30, "max_timeout": 3600}
+SECTIONS["package_installs"] = PACKAGE_SECTION
+
+
+def _package_tool(request):
+    tool = PACKAGE_TOOLS.get(request.get("tool"))
+    if tool is None or not SYSTEM.startswith(tool[3]):
+        raise Refused("bad_program", f"{request.get('tool')} installs no package here")
+    option = request.get("option")
+    if option is not None and option not in tool[2]:
+        raise Refused("bad_option", f"{option!r} is not an option of {request['tool']}")
+    return tool, [option] if option else []
+
+
+def _package_files(request, signed_sums):
+    """``[(local path, local name, signed sha256)]``, refused unless every
+    file's published name has a signed hash."""
+    files = request.get("files")
+    if not isinstance(files, list) or not 1 <= len(files) <= 4:
+        raise Refused("bad_option", "one to four package files")
+    out = []
+    for entry in files:
+        entry = entry if isinstance(entry, dict) else {}
+        path, name = check_path(entry.get("path")), entry.get("name")
+        local = os.path.basename(path)
+        if not all(isinstance(n, str) and PACKAGE_NAME.match(n) for n in (name, local)):
+            raise Refused("bad_option", "a package file name is not plain")
+        expected = signed_sums.get(name)
+        if not isinstance(expected, str) or not _SHA.match(expected):
+            raise Refused("not_signed", f"the server signed no checksum for {name}")
+        out.append((path, local, expected))
+    if len({local for _path, local, _sha in out}) != len(out):
+        raise Refused("bad_option", "two package files share a name")
+    return out
+
+
+def _copy_package(path, store_fd, local, limit):
+    """``path`` copied into the store as ``local``; its sha256 AS COPIED."""
+    fd, name, canonical = HELPER["open_parent"](path)
+    try:
+        try:
+            src = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+                          dir_fd=fd)  # fmt: skip
+        except OSError as error:
+            raise Refused("not_a_file", f"{canonical}: {error.strerror}") from error
+    finally:
+        os.close(fd)
+    digest, total = hashlib.sha256(), 0
+    try:
+        if not stat.S_ISREG(os.fstat(src).st_mode):
+            raise Refused("not_a_file", f"{canonical} is not a regular file")
+        out = os.open(local, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600,
+                      dir_fd=store_fd)  # fmt: skip
+        try:
+            while chunk := os.read(src, 1 << 20):
+                total += len(chunk)
+                if total > limit:
+                    raise Refused("too_large", f"{canonical} is larger than {limit} bytes")
+                digest.update(chunk)
+                view = memoryview(chunk)
+                while view:
+                    view = view[os.write(out, view):]
+        finally:
+            os.close(out)
+    finally:
+        os.close(src)
+    return digest.hexdigest()
+
+
+def _in_host_namespace(argv):
+    """Linux: the install runs in PID 1's mount namespace (the agent's unit
+    has a private /tmp, as the Equip installs did with nsenter)."""
+    try:
+        if os.readlink("/proc/self/ns/mnt") == os.readlink("/proc/1/ns/mnt"):
+            return argv
+    except OSError:
+        return argv
+    nsenter = HELPER["find_tool"](("nsenter",))
+    if nsenter is None:
+        raise Refused("no_tool", "no root-owned nsenter on the fixed PATH")
+    return [nsenter, *HOST_NS[1:], *argv]
+
+
+def _install_copies(tool, extra, copies, seconds):
+    head = list(tool[0])
+    found = HELPER["find_tool"]((head[0],))
+    if found is None:
+        raise Refused("no_tool", f"no root-owned {head[0]} on the fixed PATH")
+    head[0] = found
+    runs = [[c] for c in copies] if tool[1] else [copies]
+    done = {"exit_code": 0, "stdout": "", "stderr": ""}
+    for files in runs:
+        argv = head + extra + files
+        done = run_step(_in_host_namespace(argv) if SYSTEM.startswith("linux") else argv,
+                        seconds)  # fmt: skip
+        if done["exit_code"]:
+            break
+    return done
+
+
+def op_package_install(rules, state, request, now):
+    conf = settings(rules, "package_installs")
+    tool, extra = _package_tool(request)
+    meta, _kind, params = signed(rules, state, request, now, PACKAGE_COMMANDS)
+    sums = params.get("package_sha256")
+    files = _package_files(request, sums if isinstance(sums, dict) else {})
+    limit = int(conf.get("max_bytes") or PACKAGE_SECTION["max_bytes"])
+    store = os.path.join(state.directory, "packages", secrets.token_hex(8))
+    os.makedirs(store, mode=0o700)
+    store_fd = os.open(store, _OPEN_DIR)
+    try:
+        for path, local, expected in files:
+            if _copy_package(path, store_fd, local, limit) != expected:
+                raise Refused("mismatch", f"{local} is not the package the server signed")
+        once(state, meta, "package_install:" + _digest(sorted(f[2] for f in files)), now)
+        copies = [os.path.join(store, local) for _path, local, _sha in files]
+        done = _install_copies(tool, extra, copies, _timeout(conf, {"timeout": 1800}))
+    finally:
+        os.close(store_fd)
+        shutil.rmtree(store, ignore_errors=True)
+    _log("package_install", "allowed", tool=request.get("tool"), exit_code=done["exit_code"])
+    return {"ok": done["exit_code"] == 0, **done}
+
+
+OPS = {"plan_step": op_plan_step, "plan_file": op_plan_file,
+       "package_install": op_package_install}  # fmt: skip
 
 
 def handle(rules, state, request):

@@ -55,6 +55,10 @@ jobs:
         if: always()
         run: make lint-opaque-content PYTHON=python3
 
+      - name: Malware rule feed self-match
+        if: always()
+        run: make lint-malware-self-match PYTHON=python3
+
       - name: Workflows (zizmor + actionlint)
         if: always()
         run: make lint-workflows PYTHON=python3

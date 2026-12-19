@@ -96,7 +96,7 @@ def env(helper, server, tmp_path, monkeypatch):
     )
     stub = Stub()
     part["run"] = stub
-    rules = {"playbooks": {"server_identity_sha256": server["pin"]},
+    rules = {"playbooks": {"server_identity_sha256": server["pin"], "host_id": HOST},
              "repositories": {"enabled": True, "roots": [], "grants_dir": str(grants)}}  # fmt: skip
     ns = SimpleNamespace(helper=helper, server=server, part=part, stub=stub,
                          root=str(root), repo=str(root / NAME), grants=grants,

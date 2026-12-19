@@ -22,16 +22,17 @@ from .update_apply_batch import run_batch
 logger = logging.getLogger(__name__)
 
 
-def _sudo_prefix() -> List[str]:
+def _sudo_prefix(tool: str = "apt-get") -> List[str]:
     """The privilege-escalation prefix for a package-manager call.
 
     The package managers below need root to take the dpkg/rpm/zypper
     transaction lock.  Kept as a prefix for these call sites; the decision is
     the privileged runner's (``elevate``): nothing as root (Alpine's OpenRC
     unit, where sudo may not even be installed), ``sudo -n`` for the
-    unprivileged packaged agent.  Every tool here is on the allowlist.
+    unprivileged packaged agent (through the root helper's ``run`` for a
+    package manager, 28.3).  Every tool here is on the allowlist.
     """
-    return elevate(["apt-get"])[:-1]
+    return elevate([tool])[:-1]
 
 
 # A release upgrade installs a whole distribution; a timeout kills it part-way.
@@ -83,7 +84,7 @@ class LinuxUpdateApplicator:
 
             result = subprocess.run(  # nosec B603, B607
                 [
-                    *_sudo_prefix(),
+                    *_sudo_prefix("apt-get"),
                     "apt-get",
                     "install",
                     "--only-upgrade",
@@ -135,7 +136,12 @@ class LinuxUpdateApplicator:
                 # Channel-aware refresh (ROADMAP 17.1): when the server targets a
                 # specific channel, pass it through so `snap refresh` can also
                 # switch tracks; otherwise refresh the currently-tracked channel.
-                argv = [*_sudo_prefix(), "snap", "refresh", package["package_name"]]
+                argv = [
+                    *_sudo_prefix("snap"),
+                    "snap",
+                    "refresh",
+                    package["package_name"],
+                ]
                 channel = package.get("channel")
                 if channel:
                     argv.append(f"--channel={channel}")
@@ -181,7 +187,7 @@ class LinuxUpdateApplicator:
             try:
                 bundle_id = package.get("bundle_id", package["package_name"])
                 result = subprocess.run(  # nosec B603, B607
-                    [*_sudo_prefix(), "flatpak", "update", "-y", bundle_id],
+                    [*_sudo_prefix("flatpak"), "flatpak", "update", "-y", bundle_id],
                     capture_output=True,
                     text=True,
                     timeout=300,
@@ -222,7 +228,7 @@ class LinuxUpdateApplicator:
             package_names = [pkg["package_name"] for pkg in packages]
 
             result = subprocess.run(  # nosec B603, B607
-                [*_sudo_prefix(), "dnf", "upgrade", "-y", *package_names],
+                [*_sudo_prefix("dnf"), "dnf", "upgrade", "-y", *package_names],
                 capture_output=True,
                 text=True,
                 timeout=600,
@@ -285,7 +291,13 @@ class LinuxUpdateApplicator:
                 logger.info("Applying firmware update for device: %s", device_id)
 
                 result = subprocess.run(  # nosec B603, B607
-                    [*_sudo_prefix(), "fwupdmgr", "update", device_id, "--assume-yes"],
+                    [
+                        *_sudo_prefix("fwupdmgr"),
+                        "fwupdmgr",
+                        "update",
+                        device_id,
+                        "--assume-yes",
+                    ],
                     capture_output=True,
                     text=True,
                     timeout=600,
@@ -349,7 +361,7 @@ class LinuxUpdateApplicator:
 
                 result = subprocess.run(  # nosec B603, B607
                     [
-                        *_sudo_prefix(),
+                        *_sudo_prefix("do-release-upgrade"),
                         "do-release-upgrade",
                         "-f",
                         "DistUpgradeViewNonInteractive",
@@ -392,7 +404,7 @@ class LinuxUpdateApplicator:
 
                 result = subprocess.run(  # nosec B603, B607
                     [
-                        *_sudo_prefix(),
+                        *_sudo_prefix("dnf"),
                         "dnf",
                         "system-upgrade",
                         "download",
@@ -408,7 +420,7 @@ class LinuxUpdateApplicator:
                 if result.returncode == 0:
                     # Start the upgrade (requires reboot)
                     subprocess.run(  # nosec B603, B607
-                        [*_sudo_prefix(), "dnf", "system-upgrade", "reboot"],
+                        [*_sudo_prefix("dnf"), "dnf", "system-upgrade", "reboot"],
                         capture_output=True,
                         text=True,
                         timeout=60,
@@ -446,7 +458,7 @@ class LinuxUpdateApplicator:
                 )
 
                 result = subprocess.run(  # nosec B603, B607
-                    [*_sudo_prefix(), "zypper", "dup", "-y", "--no-recommends"],
+                    [*_sudo_prefix("zypper"), "zypper", "dup", "-y", "--no-recommends"],
                     capture_output=True,
                     text=True,
                     timeout=_RELEASE_TIMEOUT,
@@ -491,7 +503,7 @@ class LinuxUpdateApplicator:
         names = [pkg["package_name"] for pkg in packages]
         LinuxUpdateApplicator._run_batch(
             "zypper",
-            [[*_sudo_prefix(), "zypper", "--non-interactive", "update",
+            [[*_sudo_prefix("zypper"), "zypper", "--non-interactive", "update",
               "--auto-agree-with-licenses", *names]],
             packages, results,
         )  # fmt: skip
@@ -507,9 +519,9 @@ class LinuxUpdateApplicator:
         "signature ... is unknown trust"; keyring then ``-Su``: 0 pending)."""
         LinuxUpdateApplicator._run_batch(
             "pacman",
-            [[*_sudo_prefix(), "pacman", "-Sy", "--noconfirm", "--needed",
+            [[*_sudo_prefix("pacman"), "pacman", "-Sy", "--noconfirm", "--needed",
               "archlinux-keyring"],
-             [*_sudo_prefix(), "pacman", "-Su", "--noconfirm"]],
+             [*_sudo_prefix("pacman"), "pacman", "-Su", "--noconfirm"]],
             packages, results,
             note="Arch upgrades the whole system together (partial upgrades are unsupported)",
         )  # fmt: skip
@@ -519,6 +531,6 @@ class LinuxUpdateApplicator:
         """Apply apk updates (Alpine): only the packages asked for."""
         names = [pkg["package_name"] for pkg in packages]
         LinuxUpdateApplicator._run_batch(
-            "apk", [[*_sudo_prefix(), "apk", "add", "--upgrade", *names]],
+            "apk", [[*_sudo_prefix("apk"), "apk", "add", "--upgrade", *names]],
             packages, results,
         )  # fmt: skip

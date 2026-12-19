@@ -100,10 +100,18 @@ def _main(helper, argv, stdin=b"{}", monkeypatch=None):
     return code, json.loads(out.getvalue())
 
 
-@pytest.mark.parametrize("argv", [[], ["run"], ["request", "x", "y"]])
+@pytest.mark.parametrize("argv", [["run"], ["request", "x", "y"], ["other"]])
 def test_only_the_one_word_is_accepted(helper, monkeypatch, argv):
     code, answer = _main(helper, argv, monkeypatch=monkeypatch)
     assert code == 64 and answer["code"] == "bad_request"
+
+
+def test_no_word_is_a_request_on_standard_input(helper, monkeypatch):
+    """OpenBSD's doas grants the helper with no arguments (ROADMAP 28.3):
+    no word reads the request like ``request`` does (here: not root)."""
+    monkeypatch.setattr(helper.os, "geteuid", lambda: 1000)
+    code, answer = _main(helper, [], monkeypatch=monkeypatch)
+    assert code == 64 and answer["code"] == "not_root"
 
 
 def test_it_refuses_to_run_unless_root(helper, monkeypatch):

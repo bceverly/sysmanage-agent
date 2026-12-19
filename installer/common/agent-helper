@@ -8,7 +8,9 @@ A packaged agent runs as the unprivileged ``sysmanage-agent`` user and reaches r
 checked actions only (playbooks, keys, quarantine here; the rest in the parts named below). sudoers
 (doas on OpenBSD) lets the agent run THIS file with one fixed word and nothing else:
 
-    sysmanage-agent-helper request          (the request on standard input)
+    sysmanage-agent-helper [request]        (the request on standard input; no word: OpenBSD doas)
+    sysmanage-agent-helper run -- <argv>    (an argv in one of -plan's RUN_SHAPES, 28.3; OpenBSD:
+                                             {"op": "run", "argv": [...]} on standard input)
 
 The request is one JSON object with an ``op``; the answer is one JSON object on standard output:
 ``{"ok": true, ...}``, or ``{"ok": false, "code": ..., "detail": ...}`` (exit 64 for a refusal, 1
@@ -23,9 +25,8 @@ verdict -- never key material.
     {"op": "gpg_remove", "user": "alice" | null, "fingerprint": "...", "has_private": false}
     {"op": "quarantine", "finding_id": "...", "path": "/abs", "sha256": "..."}
     {"op": "restore", "finding_id": "..."}
-The other ops (REPO_OPS ... BACKUP_OPS below) live in root-owned parts next to this file: <this
-name>-repos, -files (removals), -plan (signed plan steps and files), -ops (narrow host changes) and
--backup (backup files, storage).
+Other ops live in root-owned parts beside this file: <this name>-repos, -files (removals), -plan
+(signed plan steps and files, ``run``, package_install), -ops (host changes), -backup.
 
 THE RULES FILE (default deny)
 -----------------------------
@@ -37,7 +38,7 @@ add: a package upgrade never rewrites a rules file the admin edited):
 
     playbooks.signed            playbooks only inside a server-signed command
     playbooks.directories       ...or from these root-owned directories
-    playbooks.server_identity_sha256 / pin_on_first_use, playbooks.max_bytes, max_timeout
+    playbooks.server_identity_sha256 / pin_on_first_use, .host_id, .max_bytes, .max_timeout
     gpg.named_users, gpg.host_keyring, gpg.min_uid, gpg.deny_users
     quarantine.enabled, .store, .max_bytes, .deny_prefixes, .allow_system_paths (see -files)
     repositories.enabled, repositories.roots, repositories.grants_dir, repositories.max_timeout
@@ -52,17 +53,19 @@ as the agent checks it (src/security/signed_command.py; a test signs with that m
 here): Ed25519 AND ML-DSA-87 over the same canonical bytes, a validity window, and a nonce this
 helper has not seen.  The command keys must come in a command-keys document signed (ML-DSA-87) by
 the server identity this helper has pinned in its own root-owned state -- set in the rules file, or
-pinned on the first verified document when ``pin_on_first_use`` is true.  Both algorithms are
-implemented here from FIPS 204 / RFC 8032 with the standard library only, because this file must
-not import code the agent's account can write.  ansible-playbook runs as root with ``-i localhost,
--c local``, a clean environment, an empty ansible.cfg and a working directory of its own; the
-executable (and its interpreter) must be root-owned.
+pinned at the agent's enrollment (op ``pin_identity``, once, when ``pin_on_first_use`` is true) --
+and the message must be signed for THIS host: the host id recorded with that pin (or the rules'
+``playbooks.host_id``; root: ``sysmanage-agent-helper bind-host`` / ``reset-pin``, -crypto).
+Both algorithms are implemented from FIPS 204 / RFC 8032 with the standard library only, because
+this file must not import code the agent's account can write.  ansible-playbook runs as root with
+``-i localhost, -c local``, a clean environment, an empty ansible.cfg and a working directory of its
+own; the executable (and its interpreter) must be root-owned.
 
 REFUSALS (``code``)
 -------------------
 not_root, no_rules, bad_rules, bad_request, unknown_op, op_disabled, rules_section_missing;
 playbooks: unsigned, malformed, no_pin, bad_signature, unknown_key, expired, not_yet_valid,
-replayed, wrong_command, uses_spec, empty_playbook, too_large, remote_target, not_allowed_path,
+host_unbound, wrong_host, replayed, wrong_command, uses_spec, empty_playbook, too_large, remote_target, not_allowed_path,
 untrusted_path, no_ansible, timeout;
 keys: bad_user, no_such_user, user_denied, home_not_owned, bad_fingerprint, not_public_key,
 fingerprint_mismatch, no_gpg;
@@ -159,7 +162,7 @@ def _safe_mode(info):
 def trusted_chain(path):
     """True when ``path`` and every directory above it, as written AND as
     resolved, are owned by root and writable by root alone."""
-    for candidate in {os.path.abspath(path), os.path.realpath(path)}:
+    for candidate in sorted({os.path.abspath(path), os.path.realpath(path)}):
         current = candidate
         while True:
             try:
@@ -309,25 +312,10 @@ class State:
         os.replace(tmp, self._path(name))
 
     def lock(self):
+        # pylint: disable-next=consider-using-with  # the caller's with-block closes it
         handle = open(self._path("lock"), "a", encoding="utf-8")  # noqa: SIM115
         fcntl.flock(handle, fcntl.LOCK_EX)
         return handle
-
-
-def trusted_keys(rules, state, announcement):
-    """The command keys under the pinned identity (pinning it on first use
-    when the rules allow), as ``announced_keys`` returns them."""
-    settings = section(rules, "playbooks")
-    pin = settings.get("server_identity_sha256") or state.read("trust.json", {}).get(
-        "identity_sha256"
-    )
-    if not pin and not settings.get("pin_on_first_use"):
-        raise Refused("no_pin", "no server identity is pinned for the helper")
-    identity, keys = load_crypto()["announced_keys"](announcement, pin or None)
-    if not pin:
-        state.write("trust.json", {"identity_sha256": identity, "pinned_at": int(time.time())})
-        log("playbook", "pinned", identity=identity)
-    return keys
 
 
 def check_nonce(state, meta, now):
@@ -429,8 +417,7 @@ def signed_playbook(rules, state, request, now):
     envelope = request.get("envelope")
     if not isinstance(envelope, dict):
         raise Refused("unsigned", "no signed command was passed")
-    keys = trusted_keys(rules, state, request.get("announcement"))
-    meta = load_crypto()["verify_envelope"](envelope, keys, now)
+    meta = load_crypto()["verified"](rules, state, envelope, request.get("announcement"), now)
     params = profile_command(envelope)
     if params.get("spec"):
         raise Refused("uses_spec", "only built-in ansible profiles run through the helper")
@@ -875,24 +862,21 @@ def _put_back(store, finding_id, parent, name, manifest):
 
 # ----------------------------------------------------------------- main
 
-# Whole restate repositories on a storage host: <this name>-repos.
-REPO_OPS = ("repo_list", "repo_destroy", "repo_btrfs_cleanup", "repo_grants_remove",
-            "proxy_reload")
-# Removing what the agent manages as root (28.24): <this name>-files.
+# Whole restate repositories on a storage host (-repos); removing what the agent manages as root
+# (28.24, -files); a root step or file of the server's signed plan, a signed package (-plan).
+REPO_OPS = ("repo_list", "repo_destroy", "repo_btrfs_cleanup", "repo_grants_remove", "proxy_reload")
 FILE_OPS = ("file_remove", "run_dir_remove", "repo_file_remove", "plan_remove",
             "swap_remove", "seal_remove", "offsite_prune", "storage_retire")
-# A root step or file of the server's signed plan, as signed (28.24): <this name>-plan.
-PLAN_OPS = ("plan_step", "plan_file")
-# Narrow host changes the agent makes as root (28.24): <this name>-ops.
+PLAN_OPS = ("plan_step", "plan_file", "package_install")
+# Narrow host changes (-ops), backup files and storage (-backup) the agent makes as root (28.24).
 HOST_OPS = ("snap_install", "user_add", "sources_codename", "rc_script_install",
             "rc_conf_set", "grub_fips", "ufw_forward_accept", "repo_file_write",
             "swap_fstab", "swap_file_mode", "apt_repository")
-# Backup files and storage the agent manages as root (28.24): <this name>-backup.
 BACKUP_OPS = ("file_put", "proxy_unit_user", "proxy_key_owner", "key_dir_mode", "storage_peek",
               "storage_sweep", "storage_init_owner", "storage_protect", "cloud_account_file")
 PARTS = {**{op: "repos" for op in REPO_OPS}, **{op: "files" for op in FILE_OPS},
          **{op: "plan" for op in PLAN_OPS}, **{op: "ops" for op in HOST_OPS},
-         **{op: "backup" for op in BACKUP_OPS}}  # fmt: skip
+         **{op: "backup" for op in BACKUP_OPS}, "pin_identity": "crypto"}  # fmt: skip
 OPS = ("playbook", "gpg_import", "gpg_remove", "quarantine", "restore") + tuple(PARTS)
 
 
@@ -939,7 +923,7 @@ def parse_request(data):
 # Ops that work where the agent does, as sudo's children did: a deployment
 # plan's root step reads what the plan's earlier steps made in the agent's
 # private /tmp, and the snap client streams a file the agent downloaded.
-AGENT_NAMESPACE_OPS = ("plan_step", "plan_file", "snap_install")
+AGENT_NAMESPACE_OPS = ("plan_step", "plan_file", "snap_install", "package_install")
 
 
 def host_namespace(argv, data=b""):
@@ -968,13 +952,19 @@ def host_namespace(argv, data=b""):
 def main(argv):
     os.umask(0o077)
     request = {}
+    if argv[:1] == ["run"] and os.geteuid() == 0:
+        return load_part("plan")["run_main"](argv[1:])
+    if argv[:1] in (["bind-host"], ["reset-pin"]):  # root by hand or a package upgrade: -crypto
+        return load_crypto()["trust_main"](argv)
     try:
-        if not argv or argv[0] != "request" or len(argv) > 2:
-            raise Refused("bad_request", "usage: sysmanage-agent-helper request")
+        if argv and (argv[0] != "request" or len(argv) > 2):
+            raise Refused("bad_request", "usage: sysmanage-agent-helper [request]")
         if os.geteuid() != 0:
             raise Refused("not_root", "the helper runs only as root")
         data = sys.stdin.buffer.read(MAX_REQUEST + 1)
         request = parse_request(data)
+        if request.get("op") == "run":  # OpenBSD: doas matches no pattern (-plan)
+            return load_part("plan")["stdin_run"](request)
         if request.get("op") not in AGENT_NAMESPACE_OPS:
             relayed = host_namespace(argv, data)
             if relayed is not None:

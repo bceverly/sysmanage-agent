@@ -16,6 +16,8 @@ import pytest
 
 from src.sysmanage_agent.backup import equip
 from src.sysmanage_agent.backup import equip_release as release
+from tests import sudoers_policy
+from tests.agent_run_policy import refusal
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Unix-only feature")
 
@@ -280,32 +282,46 @@ def _rules(system):
 
 
 @pytest.mark.parametrize(
-    "system,rule",
+    "system,families,argv",
     [
-        ("centos", "NOPASSWD: /usr/bin/dnf *"),
-        ("centos", "NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- dnf *"),
-        ("opensuse", "NOPASSWD: /usr/bin/zypper *"),
-        ("opensuse", "NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- zypper *"),
-        ("alpine", "NOPASSWD: /sbin/apk add *"),
-        ("netbsd", "NOPASSWD: /usr/sbin/pkg_add *"),
+        ("Linux", ("rhel",), ["dnf", "install", "-y", "restate", "restate-proxy"]),
+        ("Linux", ("rhel",), [*HOST_NS, "dnf", "install", "-y", "restate"]),
+        ("Linux", ("rhel",), [*HOST_NS, "dnf", "-y", "copr", "enable", equip.COPR]),
+        ("Linux", ("suse",),
+         ["zypper", "--non-interactive", "install", "restate", "restate-proxy"]),
+        ("Linux", ("suse",),
+         [*HOST_NS, "zypper", "--non-interactive", "install", "restate"]),
+        ("NetBSD", ("netbsd",), ["/usr/sbin/pkg_add", "restate"]),
     ],
-)
-def test_each_systems_sudoers_admits_its_equip_commands(system, rule):
-    """Fedora and EL (centos), openSUSE, Alpine and NetBSD install with rules
-    the agent's package already grants; a narrower rule would break Equip."""
-    assert rule in _rules(system)
+)  # fmt: skip
+def test_each_systems_sudoers_admits_its_equip_commands(system, families, argv):
+    """Fedora and EL, openSUSE and NetBSD install with what the agent's
+    package already grants -- since ROADMAP 28.3 the root helper's ``run``
+    for dnf and zypper, which checks the shape itself; a narrower rule
+    would break Equip."""
+    assert refusal(argv, system, families) is None
 
 
-def test_openbsds_doas_admits_pkg_add_by_its_absolute_path():
-    import os  # pylint: disable=import-outside-toplevel
+def test_alpines_equip_commands_run_through_the_helper():
+    """Alpine's sample sudoers grants apk only through the root helper's
+    ``run`` (ROADMAP 28.3): names, never --allow-untrusted."""
+    assert sudoers_policy.sudo_allows(
+        "alpine", ["/usr/sbin/sysmanage-agent-helper", "run", "--", "apk", "update"]
+    )
+    for argv in (["apk", "update"], ["apk", "add", "restate", "restate-proxy"],
+                 ["apk", "add", "-u", "restate", "restate-proxy"]):  # fmt: skip
+        assert refusal(argv, "Linux", ("debian",)) is None, argv
+    assert refusal(["apk", "add", "--allow-untrusted", "/x.apk"], "Linux", ("debian",))
+    assert not sudoers_policy.sudo_allows("alpine", ["/sbin/apk", "add", "x"])
 
-    path = os.path.join(os.path.dirname(__file__), "..", "installer", "openbsd",
-                        "files", "sysmanage_agent.doas")  # fmt: skip
-    with open(path, encoding="utf-8") as handle:
-        assert (
-            "permit nopass _sysmanage as root cmd /usr/sbin/pkg_add\n" in handle.read()
-        )
+
+def test_openbsds_doas_grants_no_pkg_add_of_its_own():
+    """pkg_add goes through the helper (names only); a release package only
+    through its package_install, with the server's signed checksum."""
+    assert not sudoers_policy.doas_allows(["/usr/sbin/pkg_add", "-D", "unsigned", "/p"])
+    assert sudoers_policy.doas_allows(["/usr/local/sbin/sysmanage-agent-helper"])
     assert release.install_steps(release.OPENBSD, ["/p"])[0][0] == "/usr/sbin/pkg_add"
+    assert release.HELPER_TOOLS[release.OPENBSD] == "pkg_add"
 
 
 # An air-gapped site (server ROADMAP 25.9): the host's own repositories only.

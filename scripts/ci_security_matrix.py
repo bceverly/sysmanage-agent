@@ -269,6 +269,7 @@ def ci_facts(texts):
         "ci:sonarcloud": _advisory(every, "sonarqube-scan-action"),
         "ci:workflows-lint": _mode(every, r"make lint-workflows"),
         "ci:hidden-opaque": _mode(every, r"make lint-hidden-chars"),
+        "ci:malware-self-match": _mode(every, r"make lint-malware-self-match"),
         "ci:osv": _mode(every, r"make analyze-osv"),
         "ci:lucky13": _mode(every, r"lucky13"),
         "ci:security-matrix": _mode(every, r"ci_security_matrix\.py --check"),

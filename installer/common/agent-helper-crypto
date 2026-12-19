@@ -9,12 +9,20 @@ the helper).  Not executable, never imported from the agent's tree.
 Ed25519 (RFC 8032) and ML-DSA-87 (FIPS 204, pure, empty context) verification
 with the standard library only, and the server's signed-message and
 command-keys formats, byte for byte as src/security/signed_command.py builds
-them -- tests sign with that module and verify here.
+them -- tests sign with that module and verify here.  Also the helper's trust
+record (the pinned server identity and this host's id, op ``pin_identity`` and
+the root-only ``bind-host`` / ``reset-pin`` commands): see the last section.
 """
 
 import base64
 import hashlib
 import json
+import os
+import stat
+import sys
+import time
+import urllib.parse
+import uuid
 
 try:
     Refused  # noqa: B018  # pylint: disable=used-before-assignment
@@ -27,6 +35,9 @@ except NameError:  # loaded on its own (tests)
             super().__init__(detail or code)
             self.code = code
             self.detail = detail or code
+
+
+HELPER = globals().get("HELPER") or {}  # the helper's globals (its State, log, rules)
 
 
 # --------------------------------------------- Ed25519 verify (RFC 8032)
@@ -340,3 +351,213 @@ def verify_envelope(envelope, keys, now):
     if not ed25519_verify(key[0], signed, ed_sig) or not mldsa87_verify(key[1], signed, ml_sig):
         raise Refused("bad_signature", "the command signature does not verify")
     return meta
+
+
+# ------------------------------- the helper's trust: server identity and host (28.3)
+#
+# trust.json, root's alone in the helper's state directory, holds the server identity pinned at
+# the agent's enrollment and THIS host's server-assigned id.  A signed command is obeyed only when
+# the server signed it for that host: the server's database holds every host's signed commands,
+# and without this check one host's command could be replayed through another host's helper.  The
+# rules file may set both instead (playbooks.server_identity_sha256, playbooks.host_id).  Only root
+# changes them later: ``sysmanage-agent-helper bind-host`` and ``reset-pin`` (trust_main).  The
+# agent's op ``pin_identity`` records the host id only together with a pin this helper made at
+# enrollment (within BIND_WINDOW of it) -- never later, and never from a signed request, which
+# anyone who can read another host's signed commands could hand over first.
+
+BIND_WINDOW = 24 * 3600
+TRUST = "trust.json"
+UNBOUND = ("this helper has not recorded which host it is (it was pinned before host binding): "
+           "run 'sysmanage-agent-helper bind-host' as root on this host")  # fmt: skip
+RESET = (
+    "if this host was deleted and registered again, run 'sysmanage-agent-helper reset-pin' as root"
+)
+
+
+def host_id_of(value):
+    """``value`` as a lower-case UUID string, else None."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        return None
+
+
+def _playbooks(rules):
+    value = rules.get("playbooks") if isinstance(rules, dict) else None
+    return value if isinstance(value, dict) else {}
+
+
+def pinned_identity(rules, state):
+    """The rules file's server identity, else the one pinned at enrollment."""
+    pin = _playbooks(rules).get("server_identity_sha256")
+    return pin or state.read(TRUST, {}).get("identity_sha256")
+
+
+def bound_host(rules, state):
+    """The rules file's host id, else the one recorded with the pin."""
+    return host_id_of(_playbooks(rules).get("host_id") or state.read(TRUST, {}).get("host_id"))
+
+
+def trusted_keys(rules, state, announcement):
+    """The command keys under the pinned identity; never pins (op
+    ``pin_identity`` does, at the agent's enrollment)."""
+    pin = pinned_identity(rules, state)
+    if not pin:
+        raise Refused("no_pin", "no server identity is pinned (it is pinned at enrollment)")
+    return announced_keys(announcement, pin)[1]
+
+
+def verified(rules, state, envelope, announcement, now):
+    """The signature fields of a genuine command signed for THIS host."""
+    meta = verify_envelope(envelope, trusted_keys(rules, state, announcement), now)
+    bound = bound_host(rules, state)
+    if bound is None:
+        raise Refused("host_unbound", UNBOUND)
+    signed_for = host_id_of(meta["host_id"])
+    if signed_for != bound:
+        raise Refused("wrong_host", f"the command was signed for host {meta['host_id']}, "
+                      f"this helper is host {bound}; {RESET}")  # fmt: skip
+    return meta
+
+
+def _record_host(rules, trust, offered, now):
+    """Record ``offered`` with a pin made within BIND_WINDOW; the bound id."""
+    recorded = host_id_of(_playbooks(rules).get("host_id") or trust.get("host_id"))
+    offered = host_id_of(offered)
+    if recorded and offered and offered != recorded:
+        raise Refused(
+            "bound_other", f"the helper is bound to host {recorded}, not {offered}; {RESET}"
+        )
+    pinned_at = trust.get("pinned_at")
+    if recorded or not offered or not isinstance(pinned_at, int):
+        return recorded
+    if not 0 <= now - pinned_at <= BIND_WINDOW:
+        return None
+    trust.update(host_id=offered, host_bound_at=now)
+    return offered
+
+
+def op_pin_identity(rules, state, request, now):
+    """Pin the identity of the command-keys document the agent verified under
+    its own enrollment pin, once; another identity later is ``pinned_other``.
+    The agent's host id (``host_id``) is recorded with that pin (see above)."""
+    with state.lock():
+        pin = pinned_identity(rules, state)
+        identity = announced_keys(request.get("announcement"), None)[0]
+        trust = state.read(TRUST, {})
+        if pin and identity != str(pin).strip().lower():
+            raise Refused("pinned_other", "the helper already trusts another server identity")
+        if not pin:
+            if not _playbooks(rules).get("pin_on_first_use"):
+                raise Refused("no_pin", "pinning is off: set playbooks.server_identity_sha256")
+            trust = {**trust, "identity_sha256": identity, "pinned_at": now}
+        before = trust.get("host_id")
+        host = _record_host(rules, trust, request.get("host_id"), now)
+        if not pin or trust.get("host_id") != before:
+            state.write(TRUST, trust)
+            HELPER["log"]("pin_identity", "pinned", identity=identity, host_id=host)
+        return {"ok": True, "identity_sha256": identity, "pinned": not pin, "host_id": host}
+
+
+def handle(rules, state, request):
+    """The helper's dispatch for this part: op ``pin_identity``."""
+    if request.get("op") != "pin_identity":
+        raise Refused("unknown_op", str(request.get("op")))
+    return op_pin_identity(rules, state, request, int(time.time()))
+
+
+def agent_db(system=None):
+    """Where the packages keep the agent's database."""
+    if (system or sys.platform).startswith(("freebsd", "openbsd", "netbsd")):
+        return "/var/db/sysmanage-agent/agent.db"
+    return "/var/lib/sysmanage-agent/agent.db"
+
+
+def agent_host_id(path):
+    """This host's id as the agent stored it at registration, else None."""
+    try:
+        import sqlite3  # pylint: disable=import-outside-toplevel  # bind-host only
+    except ImportError:  # a Python built without it
+        return None
+    try:
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            return None
+        db = sqlite3.connect("file:" + urllib.parse.quote(path) + "?mode=ro", uri=True)
+    except (OSError, sqlite3.Error):
+        return None
+    try:
+        row = db.execute("SELECT host_id FROM host_approval WHERE host_id IS NOT NULL "
+                         "ORDER BY created_at DESC LIMIT 1").fetchone()  # fmt: skip
+    except sqlite3.Error:
+        return None
+    finally:
+        db.close()
+    return host_id_of(str(row[0])) if row else None
+
+
+def _offered(args, system=None):
+    """``(host id or None, where it came from)`` for bind-host's arguments."""
+    if not args:
+        return agent_host_id(agent_db(system)), agent_db(system)
+    if len(args) == 2 and args[0] == "--db":
+        return agent_host_id(args[1]), args[1]
+    if len(args) == 1 and not args[0].startswith("-"):
+        return host_id_of(args[0]), "the command line"
+    raise Refused("bad_request", "usage: sysmanage-agent-helper bind-host [HOST_ID | --db PATH]")
+
+
+def bind_host(rules, state, args, system=None):
+    """Record this host's id (root, by hand or from a package upgrade)."""
+    offered, source = _offered(args, system)
+    if offered is None:
+        return 1, f"no host id found in {source}: give this host's id from the SysManage server"
+    recorded = bound_host(rules, state)
+    if recorded == offered:
+        return 0, f"already bound to host {offered}"
+    if recorded:
+        return 1, (f"bound to host {recorded}, not {offered}; run 'sysmanage-agent-helper "
+                   "reset-pin' first if this host was registered again")  # fmt: skip
+    state.write(TRUST, {**state.read(TRUST, {}), "host_id": offered,
+                        "host_bound_at": int(time.time())})  # fmt: skip
+    HELPER["log"]("bind_host", "bound", host_id=offered, source=source)
+    return 0, f"bound to host {offered}"
+
+
+def reset_pin(rules, state):
+    """Forget the pinned server identity and the recorded host id (root)."""
+    try:
+        os.remove(os.path.join(state.directory, TRUST))
+        message = "removed the helper's server identity pin and host id"
+    except FileNotFoundError:
+        message = "the helper had no server identity pin or host id recorded"
+    HELPER["log"]("reset_pin", "reset")
+    kept = [name for name in ("server_identity_sha256", "host_id") if _playbooks(rules).get(name)]
+    if kept:
+        message += f"; the rules file still sets playbooks.{' and playbooks.'.join(kept)}"
+    return 0, message + "; restart the agent: it pins both again at its next start"
+
+
+def trust_main(argv):
+    """``sysmanage-agent-helper bind-host [HOST_ID | --db PATH]`` or ``reset-pin``: root only,
+    never through sudoers or doas.  Prints one line; exit 0 when done."""
+    try:
+        if os.geteuid() != 0:
+            raise Refused("not_root", "the helper runs only as root")
+        rules_path, state_dir = HELPER["platform_paths"]()
+        rules = HELPER["load_rules"](rules_path)
+        state = HELPER["State"](HELPER["section"](rules, "state").get("directory") or state_dir)
+        with state.lock():
+            if argv[:1] == ["reset-pin"] and len(argv) == 1:
+                code, message = reset_pin(rules, state)
+            elif argv[:1] == ["bind-host"]:
+                code, message = bind_host(rules, state, argv[1:])
+            else:
+                raise Refused("bad_request", "usage: sysmanage-agent-helper reset-pin")
+    except Refused as error:
+        code, message = (2 if error.code == "bad_request" else 1), error.detail
+    except OSError as error:
+        code, message = 1, str(error)
+    print(message, file=sys.stdout if code == 0 else sys.stderr)
+    return code

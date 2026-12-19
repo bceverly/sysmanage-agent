@@ -474,8 +474,8 @@ def signed_prepare(rules, state, request, now):
     envelope = request.get("envelope")
     if not isinstance(envelope, dict):
         raise Refused("unsigned", "no signed command was passed")
-    keys = HELPER["trusted_keys"](rules, state, request.get("announcement"))
-    meta = HELPER["load_crypto"]()["verify_envelope"](envelope, keys, now)
+    announcement = request.get("announcement")
+    meta = HELPER["load_crypto"]()["verified"](rules, state, envelope, announcement, now)
     data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
     if data.get("command_type") == "generic_command":
         data = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}

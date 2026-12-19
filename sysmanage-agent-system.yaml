@@ -12,8 +12,9 @@ server:
   # Use HTTP for development mode (no SSL certificates needed)
   use_https: false
   
-  # SSL verification not needed for HTTP
-  verify_ssl: false
+  # Has no effect over HTTP; kept true so switching to HTTPS verifies the
+  # server.  Trust a private CA with ca_bundle rather than turning this off.
+  verify_ssl: true
   
 # Client identification settings
 client:
@@ -154,6 +155,16 @@ facts:
 # quarantine:
 #   allow_system_paths: false
 
+# Malware scan pacing.  A big folder or share is read in full once, then
+# only new or changed files, plus a share of the unchanged ones each run so
+# every file is checked again against current signatures within
+# recheck_days.  Each run stops starting new work after time_budget_hours
+# and carries on from there next run.  Scans run at the lowest CPU and disk
+# priority.  Defaults: 6 hours and 30 days.
+# malware_scan:
+#   time_budget_hours: 6
+#   recheck_days: 30
+
 # Configuration management.  A configuration profile from SysManage (an
 # Ansible playbook, a DSC document, or a Puppet, Salt or Chef run) is code
 # that runs on this host, as root or SYSTEM where the agent has it.  It is on
@@ -165,3 +176,32 @@ facts:
 # Restart the agent after changing this file.
 # config_management:
 #   enabled: true
+
+# Command policy: which kinds of command this host accepts from SysManage at
+# all.  Only this file can set it: no message from the server changes it,
+# and the agent's own account cannot write this file.  A command of a class
+# this host does not accept is refused and reported to SysManage as "refused
+# by this host's command policy"; SysManage also shows those actions as
+# turned off on this host.  Restart the agent after changing this file.
+#
+#   all        everything the edition offers (the default)
+#   inventory  read-only collection SysManage needs to work: always accepted
+#   updates    packages, updates, release upgrades, package sources and keys,
+#              agent updates, Ubuntu Pro
+#   system     services, processes, reboot and shutdown, users and groups,
+#              hostname, files, certificates, deployment plans, FIPS, swap,
+#              the clock, virtual machines
+#   security   malware scans, quarantine and restore, network discovery
+#   scripts    scripts, shell commands, command sequences, configuration
+#              profiles, custom metrics (script_execution.enabled must also
+#              be true for most of them)
+#   backups    backups, restores, cloud backups, the off-site copy
+#
+# A value it cannot read makes the host accept inventory only (logged), and
+# an unknown class name in the list is ignored (logged).
+# command_policy:
+#   allow: all
+#   # Inventory only:
+#   # allow: [inventory]
+#   # Inventory and package updates:
+#   # allow: [inventory, updates]

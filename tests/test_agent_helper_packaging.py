@@ -115,17 +115,37 @@ def test_the_netbsd_helper_starts_on_a_root_owned_python():
     ("installer/netbsd/sysmanage_agent.sudoers", "/usr/pkg/sbin/sysmanage-agent-helper"),
 ])  # fmt: skip
 def test_sudoers_allows_exactly_the_one_word(relative, path):
+    """``request`` everywhere; ROADMAP 28.3 adds the ``run`` verb (which
+    checks its own argv) where package managers and systemctl go through
+    it, and on FreeBSD only for freebsd-update."""
     rules = [line for line in _text(relative).splitlines()
              if "sysmanage-agent-helper" in line and not line.startswith("#")]  # fmt: skip
-    assert rules == [f"sysmanage-agent ALL=(ALL) NOPASSWD: {path} request"]
+    run = {
+        "/usr/sbin/sysmanage-agent-helper": [f"{path} run *"],
+        "/usr/local/sbin/sysmanage-agent-helper": [
+            f"{path} ^run -- (/usr/sbin/)?freebsd-update [A-Za-z0-9 ./_-]+$",
+            f"{path} ^run -- (/usr(/local)?/sbin/)?pkg [A-Za-z0-9 ._@,+~-]+$",
+        ],
+        # NetBSD: pkg_add / pkg_delete by name (ROADMAP 28.3, 2026-12-18).
+        "/usr/pkg/sbin/sysmanage-agent-helper": [
+            f"{path} ^run -- (/usr/sbin/)?pkg_(add|delete) [A-Za-z0-9 ._+,~@-]+$"
+        ],
+    }.get(path, [])
+    assert sorted(rules) == sorted(
+        f"sysmanage-agent ALL=(ALL) NOPASSWD: {spec}"
+        for spec in [*run, f"{path} request"]
+    )
 
 
-def test_doas_allows_exactly_the_one_word():
+def test_doas_allows_the_helper_with_no_word_or_the_one_word():
+    """``args`` alone is no arguments at all (doas.conf(5)): the request,
+    ``run`` included, comes on standard input (ROADMAP 28.3)."""
     rules = re.findall(r"^permit .*sysmanage-agent-helper.*$",
                        _text("installer/openbsd/files/sysmanage_agent.doas"), re.M)  # fmt: skip
-    assert rules == [
-        "permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-agent-helper args request"
-    ]
+    assert sorted(rules) == sorted([
+        "permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-agent-helper args",
+        "permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-agent-helper args request",
+    ])  # fmt: skip
 
 
 @pytest.mark.parametrize("relative", [

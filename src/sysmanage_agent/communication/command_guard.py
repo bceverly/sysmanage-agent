@@ -214,6 +214,7 @@ def accept_announcement(agent, document: Any) -> bool:
     }
     text = json.dumps(record, sort_keys=True)
     _keep_document(agent, document)
+    _pin_helper(identity, document, _stored(agent, "get_stored_host_id_sync"))
     try:
         if path.exists() and path.read_text(encoding="utf-8") == text:
             return True
@@ -234,6 +235,36 @@ def accept_announcement(agent, document: Any) -> bool:
             )
         )
     return True
+
+
+def _pin_helper(identity: str, document: Any, host_id: Optional[str] = None) -> None:
+    """The root helper pins this identity now, at enrollment, and records
+    this host's id with it (28.3)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import helper_pin
+
+    try:
+        helper_pin.pin(identity, document, host_id=host_id)
+    except Exception as error:  # pylint: disable=broad-except
+        logger.warning("Root helper identity pin failed: %s", error)
+
+
+def pin_helper_for_host(agent) -> None:
+    """Hand the kept command-keys document to the root helper again, with
+    the host id the agent was just given (it may have fetched the keys, and
+    pinned the helper, before it registered).  Blocking: call it from a
+    thread."""
+    host_id = _stored(agent, "get_stored_host_id_sync")
+    document = signed_document(agent)
+    if not host_id or document is None:
+        return
+    try:
+        identity, _keys = signed_command.verify_announcement(
+            document, pq_link.pinned_key(agent)
+        )
+    except signed_command.Refused:
+        return
+    _pin_helper(identity, document, host_id)
 
 
 def request_refresh() -> None:

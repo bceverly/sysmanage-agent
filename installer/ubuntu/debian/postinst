@@ -17,11 +17,14 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
 	chown -R sysmanage-agent:sysmanage-agent /var/log/sysmanage-agent
 	chown -R sysmanage-agent:sysmanage-agent /etc/sysmanage-agent
 
-	# Set proper permissions
+	# The agent's own files, on every install AND upgrade: its database and
+	# logs are its own and no one else's (they were 0755: any local user
+	# could read the database), and its key directory (client key, server
+	# pins) is its alone.
 	chmod 755 /opt/sysmanage-agent
-	chmod 755 /var/lib/sysmanage-agent
-	chmod 755 /var/log/sysmanage-agent
-	chmod 750 /etc/sysmanage-agent
+	chmod 750 /var/lib/sysmanage-agent
+	chmod 750 /var/log/sysmanage-agent
+	chmod 700 /etc/sysmanage-agent
 
 	# The packaged venv is kept when it is complete; otherwise a new one is
 	# built beside it and swapped in only when it works.  It used to be
@@ -40,9 +43,22 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
 	if [ ! -f /etc/sysmanage-agent.yaml ]; then
 		echo "Creating default configuration file..."
 		cp /etc/sysmanage-agent/sysmanage-agent.yaml.example /etc/sysmanage-agent.yaml
-		chown sysmanage-agent:sysmanage-agent /etc/sysmanage-agent.yaml
-		chmod 640 /etc/sysmanage-agent.yaml
 		echo "Please edit /etc/sysmanage-agent.yaml to configure the agent"
+	fi
+	# The configuration is root's: the agent reads it (its group) and never
+	# writes it, so the agent's account -- or a server commanding it --
+	# cannot change what this host accepts (command_policy).  Earlier
+	# packages made it the agent's own; every upgrade corrects that.
+	if [ -f /etc/sysmanage-agent.yaml ]; then
+		chown root:sysmanage-agent /etc/sysmanage-agent.yaml
+		chmod 640 /etc/sysmanage-agent.yaml
+	fi
+
+	# Upgrade: the root helper obeys signed commands only for this host
+	# (28.3).  A helper pinned by an earlier version records the host id the
+	# agent registered with (its database), once; nothing on a fresh install.
+	if [ -n "$2" ]; then
+		/usr/sbin/sysmanage-agent-helper bind-host >/dev/null 2>&1 || true
 	fi
 
 	# Reload systemd daemon

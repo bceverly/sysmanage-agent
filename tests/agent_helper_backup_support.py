@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.agent_helper_files_support import UUID, Stub, sign
+from tests.agent_helper_files_support import HOST, UUID, Stub, sign
 
 ACCOUNT_IDS = {"restate": (4242, 4343), "rooty": (0, 0), "halfroot": (4244, 0)}
 
@@ -107,7 +107,7 @@ def env(helper, server, tmp_path, monkeypatch):
     srv = _move(part, base)
     owners = []
     _recorder(owners, monkeypatch)
-    rules = {"playbooks": {"server_identity_sha256": server["pin"]},
+    rules = {"playbooks": {"server_identity_sha256": server["pin"], "host_id": HOST},
              "backup_files": {"enabled": True},
              "backup_storage": {"enabled": True, "roots": []}}  # fmt: skip
     ns = SimpleNamespace(helper=helper, server=server, part=part, stub=stub, base=base,

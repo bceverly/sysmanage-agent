@@ -53,7 +53,7 @@ from src.sysmanage_agent.core.auth_helper import (  # noqa: F401 - re-export
     AuthenticationHelper,
 )
 from src.sysmanage_agent.core.server_endpoint import ServerEndpoint
-from src.sysmanage_agent.operations import script_approval
+from src.sysmanage_agent.operations import command_policy, script_approval
 from src.sysmanage_agent.utils import log_redaction
 from src.sysmanage_agent.core.agent_privileges import (
     escalate_service_cmd,
@@ -294,7 +294,7 @@ class MessageProcessor:
             result = {"success": False, "error": _("The command returned no result")}
 
         # Send result back to server (skip for script execution as it sends dedicated result)
-        if command_type != "execute_script":
+        if command_type != "execute_script" or command_policy.is_refusal(result):
             # Extract standard command result fields, put everything else in result field
             success = result.get("success", True)
             error = result.get("error")
@@ -583,11 +583,23 @@ class MessageProcessor:
             if isinstance(command_type, str):
                 handler = self._get_command_handlers().get(command_type)
             if handler:
-                return await handler(parameters)
+                # This host's own allow-list (28.3), after any unwrapping.
+                refused = await self._refused_by_policy(command_type, parameters)
+                return refused or await handler(parameters)
             error = _("Unknown command type: %s") % log_redaction.one_line(command_type)
         # Refused and logged (28.2): never a handler for what is not a command.
         self.logger.warning(_("Refused a command from the server: %s"), error)
         return {"success": False, "error": error}
+
+    async def _refused_by_policy(
+        self, command_type: str, parameters: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """The refusal when this host's command policy does not accept the
+        command; a refused script is also reported as the script's result."""
+        refused = command_policy.check(self.agent, command_type, parameters)
+        if refused and command_type == "execute_script":
+            await self._send_script_execution_result(parameters, refused)
+        return refused
 
     async def _send_script_execution_result(
         self, parameters: Dict[str, Any], result: Dict[str, Any]

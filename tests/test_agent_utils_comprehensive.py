@@ -388,6 +388,7 @@ class TestAuthenticationHelperGetAuthToken:
             "hostname": "secure-server",
             "port": 8443,
             "use_https": True,
+            "server_spki_sha256": "abababababababababababababababababababababababababababababababab",
         }
         self.mock_agent.config.should_verify_ssl.return_value = False
 

@@ -112,6 +112,11 @@ def current_message() -> Optional[Dict[str, Any]]:
     return _CURRENT_MESSAGE.get()
 
 
+def current_agent() -> Any:
+    """The agent handling the current message (None outside a command)."""
+    return _CURRENT_AGENT.get()
+
+
 def find_helper(exists=os.path.exists) -> Optional[str]:
     """The installed helper, or None."""
     return next((path for path in HELPER_PATHS if exists(path)), None)

@@ -15,6 +15,7 @@ import logging
 import os
 import platform
 import shlex
+import shutil
 import socket
 from typing import Any, Dict, List, Optional, Union
 
@@ -53,6 +54,10 @@ def _shutdown_command(flag: str) -> str:
     as root needs nothing, and a non-root BSD PATH has no /sbin.  The BSDs'
     doas / sudoers rules grant /sbin/shutdown by that path."""
     system = platform.system()
+    if system == "Linux" and not shutil.which("shutdown") and shutil.which("reboot"):
+        # Alpine's busybox has no shutdown: its reboot / poweroff take a
+        # delay in seconds (28.3 lab, 2026-12-18: a reboot request did nothing).
+        return elevate_shell(("reboot" if flag == "-r" else "poweroff") + " -d 60")
     binary = "shutdown" if system == "Linux" else "/sbin/shutdown"
     return elevate_shell(f"{binary} {flag} +1")
 
@@ -621,7 +626,8 @@ class SystemControl:
             if aur:
                 job = functools.partial(upgrade.upgrade_from_aur, current)
             else:
-                job = functools.partial(upgrade.upgrade, local, current, system=system)
+                job = functools.partial(upgrade.upgrade, local, current, system=system,
+                                        vouch=self._vouch_from_thread())  # fmt: skip
             outcome = await asyncio.get_running_loop().run_in_executor(None, job)
         except (upgrade.UpgradeError, OSError) as error:
             self.logger.error(_("Agent upgrade failed: %s"), error)
@@ -639,6 +645,28 @@ class SystemControl:
             "result": _("Agent upgrade to %s started; the agent restarts when it "
                         "is installed") % outcome["version"],
         }  # fmt: skip
+
+    def _vouch_from_thread(self):
+        """``vouch(kind, names, channel)`` for the upgrade's worker thread:
+        the server's signed checksum (and its command keys), asked on this
+        loop (ROADMAP 28.3: a non-root agent installs only what it signed)."""
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.core import package_vouch
+
+        loop = asyncio.get_running_loop()
+        agent = self.agent_instance
+
+        def vouch(kind, names, channel):
+            future = asyncio.run_coroutine_threadsafe(
+                package_vouch.signed_hashes(agent, kind, names, channel), loop
+            )
+            try:
+                envelope = future.result(timeout=180)
+            except Exception as error:  # pylint: disable=broad-except
+                raise package_vouch.VouchError(str(error)) from error
+            return envelope, package_vouch.announcement_of(agent)
+
+        return vouch
 
     async def _update_agent_freebsd(self) -> Dict[str, Any]:
         """Update agent on FreeBSD: with pkg where a repository carries it,

@@ -27,7 +27,7 @@ One set of rules, used everywhere:
 
 import logging
 import re
-from typing import Any
+from typing import Any, List
 
 REDACTED = "[REDACTED]"
 
@@ -82,15 +82,25 @@ _DUMP_MARKERS = (
     re.compile(r"(with (?:parameters|params|data):)[^\n]*", re.IGNORECASE),
     re.compile(r"(\bReceived:)[^\n]*"),
 )
-_SECRET_PAIR = re.compile(
-    r"""(?P<key>["']?[\w.-]*?"""
-    r"""(?:pass(?:word|wd|phrase)?|secret|token|credential|private|armored"""
-    r"""|content|api[_-]?key|access[_-]?key|authorization|cookie|_keys?\b)"""
-    r"""[\w.-]*(?:\\?["'])?)"""
-    r"""(?P<sep>\s*[:=]\s*)"""
-    r"""(?P<value>\\"(?:[^"\\\n]|\\[^"\n])*(?:\\")?"""
+# A "key: value" or "key=value" pair whose key names a secret.  Matched in
+# three linear steps rather than one pattern: a single regex with an open
+# run before the secret word ("[\\w.-]*?password[\\w.-]*") tried it from
+# every character of a long word, so one 20 KB blob in command output took
+# seconds to scrub (quadratic).  A key starts at a quote or at the start of
+# a word, never inside one, so each word is read once.
+_PAIR_KEY = re.compile(
+    r"""(?P<key>(?:["']|(?<![\w.-]))[\w.-]+(?:\\?["'])?)(?P<sep>\s*[:=]\s*)""",
+    re.IGNORECASE,
+)
+_SECRET_WORD = re.compile(
+    r"""pass(?:word|wd|phrase)?|secret|token|credential|private|armored"""
+    r"""|content|api[_-]?key|access[_-]?key|authorization|cookie|_keys?\b""",
+    re.IGNORECASE,
+)
+_PAIR_VALUE = re.compile(
+    r"""\\"(?:[^"\\\n]|\\[^"\n])*(?:\\")?"""
     r"""|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?"""
-    r"""|\{[^{}\n]*\}?|\[[^\[\]\n]*\]?|[^\s,;&}\]]+)""",
+    r"""|\{[^{}\n]*\}?|\[[^\[\]\n]*\]?|[^\s,;&}\]]+""",
     re.IGNORECASE,
 )
 
@@ -136,10 +146,27 @@ def describe_parameters(parameters: Any) -> str:
     )
 
 
-def _redact_pair(match: "re.Match") -> str:
-    value = match.group("value")
-    quote = value[0] if value[:1] in ("'", '"') else ""
-    return f"{match.group('key')}{match.group('sep')}{quote}{REDACTED}{quote}"
+def _redact_pairs(text: str) -> str:
+    """Every secret-named pair's value replaced; the key and separator kept."""
+    out: List[str] = []
+    done = 0
+    found = _PAIR_KEY.search(text)
+    while found:
+        key = found.group("key")
+        # The value is read only for a secret key: reading every key's value
+        # made "a=a=a=..." quadratic.
+        secret = _SECRET_WORD.search(key.strip("\"'\\"))
+        value = _PAIR_VALUE.match(text, found.end()) if secret else None
+        if value:
+            quote = value.group()[0] if value.group()[:1] in ("'", '"') else ""
+            out.append(text[done : found.start()])
+            out.append(f"{key}{found.group('sep')}{quote}{REDACTED}{quote}")
+            done = value.end()
+            found = _PAIR_KEY.search(text, done)
+        else:
+            found = _PAIR_KEY.search(text, found.start() + 1)
+    out.append(text[done:])
+    return "".join(out)
 
 
 def redact_text(text: Any) -> Any:
@@ -150,7 +177,7 @@ def redact_text(text: Any) -> Any:
     for marker in _DUMP_MARKERS:
         text = marker.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
     text = _BEARER.sub(lambda match: f"{match.group(1)} {REDACTED}", text)
-    return _SECRET_PAIR.sub(_redact_pair, text)
+    return _redact_pairs(text)
 
 
 def redact(value: Any, _depth: int = 0) -> Any:

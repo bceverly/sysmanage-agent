@@ -1,4 +1,9 @@
-# The agent's database and logs (systemd-tmpfiles).
-d /var/lib/sysmanage-agent 0755 sysmanage-agent sysmanage-agent -
-d /var/log/sysmanage-agent 0755 sysmanage-agent sysmanage-agent -
+# The agent's own files (systemd-tmpfiles): its database and logs are its own
+# and no one else's, its key directory (client key, server pins) is its
+# alone, and its configuration is root's -- the agent reads it (its group)
+# and never writes it, so it cannot change what this host accepts
+# (command_policy).
+d /var/lib/sysmanage-agent 0750 sysmanage-agent sysmanage-agent -
+d /var/log/sysmanage-agent 0750 sysmanage-agent sysmanage-agent -
+d /etc/sysmanage-agent 0700 sysmanage-agent sysmanage-agent -
 z /etc/sysmanage-agent.yaml 0640 root sysmanage-agent -

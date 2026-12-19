@@ -33,8 +33,9 @@ from typing import Dict, FrozenSet
 
 # Paths more than one family grants, kept once each (and so in step).
 _NTPDATE = "/usr/sbin/ntpdate"
-# ROADMAP 28.16's account, hostname and kill handlers: every Linux family,
-# NetBSD and OpenBSD's doas grant these same paths.
+# ROADMAP 28.16's account, hostname and kill handlers: every Linux family and
+# NetBSD grant these same paths (OpenBSD: tee only; the rest go through the
+# root helper's ``run``, HELPER_RUN_GRANTS).
 _ACCOUNT_OPS = frozenset(
     {
         "/bin/hostname",
@@ -85,14 +86,11 @@ _BSD_BASE = frozenset(
 _FREEBSD_NETBSD = frozenset(
     {
         "/bin/dd",
-        "/bin/ln",
         "/bin/test",
         "/sbin/mount",
         "/sbin/poweroff",
         "/sbin/umount",
-        "/usr/local/sbin/nginx",
         "/usr/local/sbin/restate",
-        "/usr/sbin/nginx",
     }
 )
 
@@ -126,7 +124,6 @@ _LINUX_COMMON = frozenset(
         "/usr/bin/cat",
         "/usr/bin/chattr",
         "/usr/bin/chkrootkit",
-        "/usr/bin/createrepo_c",
         "/usr/bin/dd",
         "/usr/bin/eject",
         "/usr/bin/firewall-cmd",
@@ -141,7 +138,6 @@ _LINUX_COMMON = frozenset(
         "/usr/bin/mkdir",
         "/usr/bin/mkisofs",
         "/usr/bin/mount",
-        "/usr/bin/nginx",
         "/usr/bin/nsenter",
         "/usr/bin/qemu-img",
         "/usr/bin/rkhunter",
@@ -161,11 +157,9 @@ _LINUX_COMMON = frozenset(
         "/usr/sbin/auditctl",
         "/usr/sbin/btrfs",
         "/usr/sbin/chkrootkit",
-        "/usr/sbin/createrepo",
         "/usr/sbin/lvs",
         "/usr/sbin/mkswap",
         "/usr/sbin/modprobe",
-        "/usr/sbin/nginx",
         "/usr/sbin/restate",
         "/usr/sbin/rkhunter",
         "/usr/sbin/shutdown",
@@ -189,7 +183,6 @@ _LINUX_COMMON = frozenset(
 _LINUX_PRIVILEGED_OPS = frozenset(
     {
         "/usr/bin/hostnamectl",
-        "/usr/bin/hostname",
         "/usr/bin/kill",
         "/usr/bin/chronyc",
         "/usr/sbin/chronyd",
@@ -208,13 +201,10 @@ _DEBIAN_ONLY = frozenset(
         "/snap/bin/lxc",
         "/snap/bin/lxd",
         "/snap/bin/snap",
-        "/usr/bin/apt",
         "/usr/bin/apt-get",
-        "/usr/bin/apt-mirror",
         "/usr/bin/do-release-upgrade",
         "/usr/bin/dpkg",
         "/usr/bin/pro",
-        "/usr/bin/reposync",
         "/usr/sbin/update-ca-certificates",
     }
 )
@@ -223,27 +213,18 @@ _RHEL_ONLY = frozenset(
         "/snap/bin/lxc",
         "/snap/bin/lxd",
         "/usr/bin/dnf",
-        "/usr/bin/reposync",
-        "/usr/bin/rpm",
-        "/usr/bin/yum",
-        "/usr/bin/yum-config-manager",
     }
 )
 _SUSE_ONLY = frozenset(
     {
-        "/usr/bin/dnf",
+        # Exactly ``rpm --import`` of the sysmanage-tools signing key.
         "/usr/bin/rpm",
-        "/usr/bin/yum",
-        "/usr/bin/yum-config-manager",
         "/usr/bin/zypper",
         "/usr/sbin/update-ca-certificates",
     }
 )
-_ARCH_ONLY = frozenset(
-    {
-        "/usr/bin/pacman",
-    }
-)
+# Arch: pacman runs through the root helper's ``run`` only (HELPER_RUN_GRANTS).
+_ARCH_ONLY: FrozenSet[str] = frozenset()
 _FREEBSD = frozenset(
     {
         "/bin/pkill",
@@ -255,7 +236,6 @@ _FREEBSD = frozenset(
         "/sbin/zfs",
         "/usr/bin/tee",
         "/usr/local/bin/chkrootkit",
-        "/usr/local/bin/createrepo_c",
         "/usr/local/bin/eject",
         "/usr/local/bin/freshclam",
         "/usr/local/bin/growisofs",
@@ -263,14 +243,11 @@ _FREEBSD = frozenset(
         "/usr/local/bin/sha256sum",
         "/usr/local/bin/xorriso",
         "/usr/local/sbin/chkrootkit",
-        "/usr/local/sbin/pkg",
         "/usr/local/sbin/rkhunter",
         "/usr/local/sbin/sysmanage-agent-helper",
         "/usr/local/sbin/sysmanage-drill-firewall",
         "/usr/local/sbin/sysmanage-malware-scan",
         "/usr/sbin/certctl",
-        "/usr/sbin/freebsd-update",
-        "/usr/sbin/pkg",
         "/usr/sbin/service",
         "/usr/sbin/sysrc",
     }
@@ -281,7 +258,6 @@ _NETBSD = frozenset(
         "/sbin/mount_tmpfs",
         "/sbin/swapctl",
         "/usr/pkg/bin/chkrootkit",
-        "/usr/pkg/bin/createrepo_c",
         "/usr/pkg/bin/eject",
         "/usr/pkg/bin/freshclam",
         "/usr/pkg/bin/growisofs",
@@ -299,8 +275,6 @@ _NETBSD = frozenset(
         # Package manager health (C20): ``pkg_admin check`` (base or pkgsrc).
         "/usr/pkg/sbin/pkg_admin",
         "/usr/sbin/pkg_admin",
-        "/usr/sbin/pkg_add",
-        "/usr/sbin/pkg_delete",
     }
 )
 
@@ -342,35 +316,29 @@ _NETBSD_PRIVILEGED_OPS = frozenset(
 # OpenBSD has no sudo: an agent run as ``_sysmanage`` (the ports copy) elevates
 # with ``doas -n`` through installer/openbsd/files/sysmanage_agent.doas.  The
 # release package runs the agent as root, so nothing consults this there.
+# doas holds a command to exact words or to none: the programs the agent runs
+# with words of its own (packages, services, accounts) go through the root
+# helper's ``run`` on standard input (HELPER_RUN_GRANTS, ROADMAP 28.3).
 _OPENBSD_DOAS = frozenset(
     {
-        "/usr/sbin/pkg_add",
-        "/usr/sbin/pkg_delete",
-        "/usr/sbin/pkg_info",
         # Package manager health (C20): ``pkg_check -I -n -x``.
         "/usr/sbin/pkg_check",
-        "/usr/sbin/syspatch",
-        "/usr/sbin/sysupgrade",
-        "/usr/sbin/rcctl",
         "/usr/local/sbin/sysmanage-drill-firewall",
         # The narrow root helper: configuration profiles, a named user's
-        # OpenPGP keyring, quarantine (installer/common/agent-helper).
+        # OpenPGP keyring, quarantine, ``run`` (installer/common/agent-helper).
         "/usr/local/sbin/sysmanage-agent-helper",
         "/sbin/halt",
-        "/usr/sbin/rdate",
         "/usr/sbin/vmctl",
     }
 )
 
 # RHEL family: ``fips-mode-setup --enable|--disable`` (EL9, AL2023), and
 # Fedora 42+'s replacement for it (G-19): ``update-crypto-policies --set
-# FIPS|DEFAULT`` and ``grubby --update-kernel=ALL --args=fips=1 ...``.
+# FIPS|DEFAULT``; its ``grubby`` runs through the helper (HELPER_RUN_GRANTS).
 _RHEL_FIPS = frozenset(
     {
         "/usr/bin/fips-mode-setup",
         "/usr/bin/update-crypto-policies",
-        "/usr/sbin/grubby",
-        "/usr/bin/grubby",
     }
 )
 # SUSE Linux Enterprise FIPS (G-20): fips-mode-setup on SLES 16, and on 15
@@ -378,9 +346,14 @@ _RHEL_FIPS = frozenset(
 # above) followed by ``grub2-mkconfig -o /boot/grub2/grub.cfg``.
 _SUSE_FIPS = frozenset({"/usr/bin/fips-mode-setup", "/usr/sbin/grub2-mkconfig"})
 # RHEL / Rocky / Alma / Oracle release upgrade (operations/release_upgrade).
-_RHEL_LEAPP = frozenset({"/usr/bin/leapp"})
+# leapp itself runs through the root helper's ``run`` (HELPER_RUN_GRANTS).
 
-_LINUX = _LINUX_COMMON | _LINUX_PRIVILEGED_OPS | _ACCOUNT_OPS
+# On Linux, hostname and groupadd run through the root helper's ``run`` too.
+_LINUX = (
+    _LINUX_COMMON
+    | _LINUX_PRIVILEGED_OPS
+    | (_ACCOUNT_OPS - {"/bin/hostname", "/usr/sbin/groupadd"})
+)
 
 # The package families, as the keys below.
 _FAMILY_DEBIAN = "debian"
@@ -393,12 +366,7 @@ _FAMILY_NETBSD = "netbsd"
 # package family -> every absolute path its sudoers file grants.
 SUDOERS_GRANTS: Dict[str, FrozenSet[str]] = {
     _FAMILY_DEBIAN: _LINUX | _EDR_CLIS | _DEBIAN_ONLY,
-    _FAMILY_RHEL: _LINUX
-    | _NON_DEBIAN_LINUX
-    | _EDR_CLIS
-    | _RHEL_ONLY
-    | _RHEL_FIPS
-    | _RHEL_LEAPP,
+    _FAMILY_RHEL: _LINUX | _NON_DEBIAN_LINUX | _EDR_CLIS | _RHEL_ONLY | _RHEL_FIPS,
     _FAMILY_SUSE: _LINUX | _NON_DEBIAN_LINUX | _EDR_CLIS | _SUSE_ONLY | _SUSE_FIPS,
     _FAMILY_ARCH: _LINUX | _NON_DEBIAN_LINUX | _ARCH_ONLY,
     _FAMILY_FREEBSD: _FREEBSD | _BSD_BASE | _FREEBSD_NETBSD | _FREEBSD_PRIVILEGED_OPS,
@@ -409,8 +377,9 @@ SUDOERS_GRANTS: Dict[str, FrozenSet[str]] = {
     | _ACCOUNT_OPS,
 }
 
-# OpenBSD's doas grants (a doas.conf fragment, not a sudoers file).
-DOAS_GRANTS: FrozenSet[str] = _OPENBSD_DOAS | _BSD_BASE | _ACCOUNT_OPS
+# OpenBSD's doas grants (a doas.conf fragment, not a sudoers file); its
+# accounts, hostname and kill go through the helper (HELPER_RUN_GRANTS).
+DOAS_GRANTS: FrozenSet[str] = _OPENBSD_DOAS | _BSD_BASE | {"/usr/bin/tee"}
 DOAS_FILE = "installer/openbsd/files/sysmanage_agent.doas"
 
 # package family -> its sudoers file, relative to the repository root.
@@ -422,6 +391,70 @@ SUDOERS_FILES: Dict[str, str] = {
     _FAMILY_FREEBSD: "installer/freebsd/sysmanage-agent.sudoers",
     _FAMILY_NETBSD: "installer/netbsd/sysmanage_agent.sudoers",
 }
+
+# Programs a packaged agent runs as root through the root helper's ``run``
+# verb (``sudo -n sysmanage-agent-helper run -- <argv>``, ROADMAP 28.3) rather
+# than a sudoers rule of their own: sudo cannot hold them to the agent's own
+# forms (sudo-rs allows a wildcard only as a whole trailing word, and "any
+# arguments" to each was a way to become root), the helper does
+# (installer/common/agent-helper-plan RUN_SHAPES).  platform.system() -> names.
+HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
+    "Linux": frozenset(
+        {
+            "apt-get",
+            "apt",
+            "dnf",
+            "yum",
+            "zypper",
+            "pacman",
+            "apk",
+            "systemctl",
+            "groupadd",
+            "hostname",
+            "leapp",
+            # FIPS on Fedora 42+: exact kernel options (sudoers took any).
+            "grubby",
+        }
+    ),
+    # freebsd-update reads the configuration ``-f`` names: the helper writes
+    # its own merge-free copy and gives it PAGER=cat.  pkg: package names
+    # only (``pkg install FILE`` installed a package of this account's own).
+    "FreeBSD": frozenset({"freebsd-update", "pkg"}),
+    # pkg_add takes a file, and sudo kept the caller's directory: names only,
+    # from / (the helper's NETBSD_RUN_SHAPES).
+    "NetBSD": frozenset({"pkg_add", "pkg_delete"}),
+    # doas cannot hold these to the agent's forms: the helper's ``run`` on
+    # standard input (core.helper_relay), its OPENBSD_RUN_SHAPES.
+    "OpenBSD": frozenset(
+        {
+            "pkg_add",
+            "pkg_delete",
+            "rcctl",
+            "syspatch",
+            "sysupgrade",
+            "hostname",
+            "groupadd",
+            "groupdel",
+            "userdel",
+            "kill",
+            "rdate",
+        }
+    ),
+}
+
+
+def doas_command(word: str) -> str:
+    """argv[0] as a doas rule names it.  doas compares a rule's ``cmd`` with
+    the command word exactly as written (no PATH lookup), so ``doas -n
+    pkg_check`` never matched ``cmd /usr/sbin/pkg_check`` and every bare-name
+    call an agent run as _sysmanage made was refused (28.3 lab, OpenBSD 8.0,
+    2026-12-18).  A word that is already a path, or a name granted at no
+    single path, is left as it is."""
+    if "/" in word:
+        return word
+    paths = [path for path in DOAS_GRANTS if tool_name(path) == word]
+    return paths[0] if len(paths) == 1 else word
+
 
 # The name NetBSD's rc.d grants go by: ``/etc/rc.d/*`` is a directory of
 # scripts, so a call such as ``/etc/rc.d/sshd restart`` is matched on it.
@@ -463,11 +496,13 @@ def tools_for(system: str) -> FrozenSet[str]:
     Per OS, not the union: ``sysctl -w`` is granted on Linux, and a FreeBSD
     ``sysctl -n`` read must not be sent to a sudo that would refuse it."""
     if system == "OpenBSD":
-        return frozenset(tool_name(path) for path in DOAS_GRANTS)
+        return HELPER_RUN_GRANTS["OpenBSD"] | frozenset(
+            tool_name(path) for path in DOAS_GRANTS
+        )
     families = _FAMILIES_BY_SYSTEM.get(system)
     if families is None:
-        return SUDO_TOOLS
-    return frozenset(
+        return SUDO_TOOLS | frozenset().union(*HELPER_RUN_GRANTS.values())
+    return HELPER_RUN_GRANTS.get(system, frozenset()) | frozenset(
         tool_name(path) for family in families for path in SUDOERS_GRANTS[family]
     )
 
@@ -480,11 +515,8 @@ def tools_for(system: str) -> FrozenSet[str]:
 # here -- anything else is a rule nothing uses.
 ENGINE_TOOLS: FrozenSet[str] = frozenset(
     {
-        "apt-mirror",
         "bunzip2",
         "certctl",
-        "createrepo",
-        "createrepo_c",
         "eject",
         "freshclam",
         "halt",
@@ -500,7 +532,6 @@ ENGINE_TOOLS: FrozenSet[str] = frozenset(
         "pkill",
         "poweroff",
         "qemu-img",
-        "reposync",
         "semanage",
         "setenforce",
         "setsebool",
@@ -513,6 +544,5 @@ ENGINE_TOOLS: FrozenSet[str] = frozenset(
         "xorriso",
         "xorrisofs",
         "xz",
-        "yum-config-manager",
     }
 )

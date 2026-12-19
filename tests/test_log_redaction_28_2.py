@@ -15,6 +15,7 @@ agent-side half of ROADMAP 28.5's "scan the logs of a full run for secrets").
 
 import json
 import logging
+import time
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
@@ -396,3 +397,25 @@ class TestDeployFilesBounds:
         deploy = GenericDeployment(Mock())
         result = await deploy.deploy_files({"files": ["/etc/passwd"]})
         assert result["success"] is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a" * 200_000,  # one long word, e.g. a blob in command output
+        "password" * 25_000,  # the secret word over and over
+        "a=a=a=" * 30_000,  # many short pairs
+        "a:" * 100_000,
+    ],
+)
+def test_redaction_stays_linear_on_hostile_text(text):
+    # A single pattern with an open run before the secret word was quadratic:
+    # 20 KB took 15 s.  Each of these is 200 KB; well under a second now.
+    started = time.monotonic()
+    log_redaction.redact_text(text)
+    assert time.monotonic() - started < 2.0
+
+
+def test_a_long_key_name_still_has_its_value_redacted():
+    text = "x" * 100_000 + "password=s3cret-value"
+    assert "s3cret-value" not in log_redaction.redact_text(text)

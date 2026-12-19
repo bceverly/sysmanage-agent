@@ -8,43 +8,32 @@
 # When the operator runs the agent as root no sudo is needed; this
 # file is only consulted under the non-root deployment.
 
-# A release upgrade (os_release_upgrade, ROADMAP 28.16) runs with PAGER=cat
-# so no step waits on a pager with nobody at the terminal; sudo keeps only
-# this one (not SETENV, which would let the caller set any variable).  Never
-# EDITOR or VISUAL (server ROADMAP 28.24): a granted tool that opens the
-# editor as root (a merge, a conflict to resolve) would run whatever program
-# this account named.  The upgrade's own freebsd-update.conf has no
-# MergeChanges, so nothing asks for an editor.
-Defaults:sysmanage-agent env_keep += "PAGER"
+# sudo keeps none of the caller's variables (ROADMAP 28.3: not PAGER either --
+# ``PAGER=/tmp/x sudo freebsd-update ...`` ran /tmp/x as root; never EDITOR or
+# VISUAL, server ROADMAP 28.24).  freebsd-update runs through the root
+# helper's ``run`` below, which gives it PAGER=cat itself.
 
-# Package Management (pkg).
-#
-# Both paths: /usr/sbin/pkg is only the bootstrap stub; once pkg is set up
-# the real binary is /usr/local/sbin/pkg, which comes first in sudo's
-# secure_path -- so "sudo pkg install ..." resolved there, matched no rule,
-# and sudo asked for a password (found on a fresh FreeBSD 14.5 host,
-# 2026-11-05).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg update
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg install *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg delete *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg upgrade *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg autoremove
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg update
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg install *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg delete *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg upgrade *
-# Release upgrade (os_release_upgrade): freebsd-update fetch / install /
-# -r <release> upgrade, always with --not-running-from-cron.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/freebsd-update *
-# Repair package manager (2026-11-13): install what packages depend on but is missing.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg check -d -y
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg check -d -y
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg autoremove
-# Package cleanup (ROADMAP 27.8, fleet cleanup policy): empty the package
-# cache, exactly this command (never after a kernel removal; the agent
-# decides that, sudo only allows the one command).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg clean -ay
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg clean -ay
+# Package Management (pkg): through the root helper's ``run`` below (ROADMAP
+# 28.3, Bryan's decision 2026-12-18).  ``pkg install *`` took a package FILE
+# (``pkg install /tmp/evil.pkg``, its scripts run as root) and ``pkg add -f``
+# of the agent's own Equip directory a file the agent's account wrote.  The
+# helper runs pkg with package names only (no path, no option-looking word,
+# no ``-o``), from /; a downloaded package (Equip's restate, the agent's own
+# self-upgrade) is installed by the helper only when the server signed its
+# SHA-256 (op package_install).
+# Release upgrade (os_release_upgrade) and base-system patches: freebsd-update
+# fetch / install / -r <release> upgrade, always with --not-running-from-cron,
+# through the root helper's ``run`` (ROADMAP 28.3): ``freebsd-update -f
+# <file>`` read a configuration this account wrote (its update server and
+# key), and ``-d <dir>`` a working directory it owned.  The helper runs only
+# those forms, with a merge-free copy of /etc/freebsd-update.conf it writes
+# itself and PAGER=cat.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- (/usr/sbin/)?freebsd-update [A-Za-z0-9 ./_-]+$
+# pkg (update, install / upgrade / delete / lock by name, autoremove,
+# ``check -d -y`` to repair, ``clean -ay`` for the fleet cleanup policy): the
+# helper checks each against its own forms (agent-helper-plan,
+# FREEBSD_RUN_SHAPES).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- (/usr(/local)?/sbin/)?pkg [A-Za-z0-9 ._@,+~-]+$
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
 # NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
@@ -70,7 +59,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/growisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/eject
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/umount
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/createrepo_c
+# NO createrepo_c rule (ROADMAP 28.3): repository metadata is a step of the
+# server's signed plan, which the root helper runs (plan_step).
 # No trickle (2026-12-14): it runs whatever command it is handed, so
 # ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
 # trickle as the agent, around the command it caps.
@@ -78,8 +68,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/createrepo_c
 # build_pkg_mirror_sync_plan): fetch every package of the mirror's own
 # repository configuration for one ABI into the mirror, then index it.  The
 # ABI comes through pkg's -o, never ``sudo env`` (env runs anything as root).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg ^-o ABI=FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16} -R (/[A-Za-z0-9_.-]+)+ fetch -Loy -a -o (/[A-Za-z0-9_.-]+)+$, /usr/local/sbin/pkg ^-o ABI=FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16} -R (/[A-Za-z0-9_.-]+)+ fetch -Loy -a -o (/[A-Za-z0-9_.-]+)+$
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg ^repo (/[A-Za-z0-9_.-]+)+$, /usr/local/sbin/pkg ^repo (/[A-Za-z0-9_.-]+)+$
+# Both run through the helper's ``run`` (pkg rule above), in exactly these
+# forms (FREEBSD_RUN_SHAPES).
 
 # mkdir creates the per-mirror tree before apt-mirror lays it out.
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir
@@ -102,13 +92,14 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir
 # the server's signed command names, its swap -- goes through the root
 # helper (sysmanage-agent-helper request, installer/common/agent-helper-files).
 
-# Service Management (rc.d / service).
-# Bare-binary grant: ``service <name> start`` places a wildcard in the MIDDLE
-# of the arguments, which sudo 1.9.x rejects -- and a single rejected line
-# invalidates the WHOLE sudoers file (agent then loses every grant).  Grant
-# the bare binary; the agent's own code constrains service + action.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/service
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysrc *
+# Service Management (rc.d / service), as regular expressions (ROADMAP 28.3):
+# a bare ``service`` took ``-E LD_PRELOAD=/tmp/x.so`` (a variable for the rc
+# script, run as root), and ``sysrc *`` set any rc.conf variable
+# (``cron_program=``, ``sshd_flags=``) or wrote any file (``-f``).  A service
+# name and one action; sysrc sets a service's _enable, the host name, the
+# restate proxy's two settings, or reads.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/service ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63} (start|stop|restart|reload|status|onestart|onestop|onerestart|onestatus)$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysrc ^([a-z][a-z0-9_]{0,63}_enable=(YES|NO)|-x [a-z][a-z0-9_]{0,63}_enable|hostname=[A-Za-z0-9][A-Za-z0-9.-]{0,252}|restate_proxy_user=[A-Za-z_][A-Za-z0-9_.-]{0,31} restate_proxy_umask=007|restate_proxy_enable=YES|firewall_type=open|-A|-n [a-z][a-z0-9_]{0,63})$
 
 # Firewall Management (pf / ipfw).
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/pfctl *
@@ -133,9 +124,11 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/certctl rehash
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
 #            cannot write, execute or modify anything.
-#   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
-#            atomic flip that repoints an environment at a version.
-#   nginx -- validating the generated serving config before reload.
+#   ln    -- NOT here (ROADMAP 28.3): ``ln -sfn`` of any two paths let this
+#            account link a sudoers.d name to a file root writes for it.  The
+#            environment promotion (``ln -sfn v<N> <env>``) and the
+#            ``nginx -t`` check go to the root helper's plan_step (``nginx
+#            -c`` / ``-g load_module`` ran root code).
 #
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
@@ -143,8 +136,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/certctl rehash
 # placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/ln
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/nginx, /usr/sbin/nginx
 
 # Antivirus deploy plan (server av_plan_builder): refresh the ClamAV signature
 # database once, before clamd first starts -- on these platforms installing
@@ -186,12 +177,10 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^init (--encrypt-to 
 # There is deliberately NO restate repos / destroy rule here: sudo's trailing
 # ``*`` matches spaces and restate's getopt permutes, so such a rule let this
 # account add --even-protected or --result FILE (written as root).
-# "Equip for backup" (backup/equip.py): pkg add a restate (or, on a proxy
-# target's storage host, restate-proxy) release package the
-# agent downloaded into its own state dir and checked against the release's
-# SHA256SUMS -- only a restate package, only from exactly there.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg ^add -f /var/db/sysmanage-agent/equip/restate(-proxy)?-[0-9]+(\.[0-9]+){3}-freebsd-[0-9]+\.[0-9]+-amd64\.pkg$
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/pkg ^add -f /var/db/sysmanage-agent/equip/restate(-proxy)?-[0-9]+(\.[0-9]+){3}-freebsd-[0-9]+\.[0-9]+-amd64\.pkg$
+# "Equip for backup" (backup/equip.py): the restate (or restate-proxy)
+# release package the agent downloaded is installed by the root helper
+# (sysmanage-agent-helper request, op package_install) only when the server
+# signed its SHA-256 -- no pkg add rule (ROADMAP 28.3).
 # "Prepare storage for this host" (Phase 24, started by an administrator from
 # the Backups page): the repository becomes its own ZFS dataset, exported to
 # no one -- reached through restate-proxy, or the storage host's own backup
@@ -280,19 +269,20 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-drill-firewall ^(a
 # ROADMAP 28.16: the handlers that had no rule.  core/sudo_allowlist.py lists
 # every path this file grants and tests/test_sudoers_allowlist.py holds the two
 # together, so a new privileged call needs a line there and a rule here.
-# change_hostname: the runtime name (sysrc writes rc.conf, granted above).
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname *
-# Host user and group accounts.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pw userdel *, /usr/sbin/pw groupadd *, /usr/sbin/pw groupdel *
+# change_hostname: the runtime name (sysrc writes rc.conf, granted above);
+# a name, never an option (``hostname -F /etc/master.passwd``, ROADMAP 28.3).
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname ^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$
+# Host user and group accounts: a name and an optional gid, never ``-o`` (a
+# second group with the gid of wheel or operator) or ``-M`` (members).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pw ^(userdel [A-Za-z_][A-Za-z0-9_.-]{0,31}( -r)?|groupadd [A-Za-z_][A-Za-z0-9_.-]{0,31}( -g [0-9]{1,10})?|groupdel [A-Za-z_][A-Za-z0-9_.-]{0,31})$
 # kill_process for a process that is not the agent's own.
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill -s TERM *, /bin/kill -s KILL *
 # resync_clock (ntpd itself restarts through service, granted above).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *, /usr/bin/sntp -sS *
 # bhyve guests for the child-host list (vm-bhyve).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/vm list
-# The update scan refreshes the catalog quietly (pkg update -q): the bare
-# ``pkg update`` rule above does not match it, so every scan read a stale one.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg update -q, /usr/local/sbin/pkg update -q
+# The update scan refreshes the catalog quietly (pkg update -q): through the
+# helper's ``run`` (pkg rule above).
 # Hardware health (C15): the NVMe health log page and each disk's SMART
 # health and attributes, read-only, in exactly the forms the collector runs
 # (collection/hardware_health_bsd.py; the USB bridge types after a plain read

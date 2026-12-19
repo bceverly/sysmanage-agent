@@ -299,6 +299,14 @@ jobs:
           sha256sum "$PYTHON_DEB" > "$PYTHON_DEB.sha256"
           echo "Package built: $PYTHON_DEB ($(du -h "$PYTHON_DEB" | cut -f1))"
 
+      # ROADMAP 28.3: the sudoers file this .deb installs, loaded into the
+      # runner's real sudo for the agent's account, refuses the known ways to
+      # become root (and the root helper's run verb refuses what it is handed).
+      - name: Check the packaged sudoers refuses escalations
+        env:
+          DEB_FILE: ${{ steps.package_info.outputs.deb_file }}
+        run: scripts/check-packaged-sudoers.sh "$DEB_FILE"
+
       - name: Upload .deb as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -686,6 +694,14 @@ jobs:
           echo "Package built: $RPM_FILE"
           echo "Size: $(du -h "$RPM_FILE" | cut -f1)"
 
+      # ROADMAP 28.3: the sudoers file this RPM installs, loaded into the
+      # runner's real sudo for the agent's account, refuses the known ways to
+      # become root.
+      - name: Check the packaged sudoers refuses escalations
+        env:
+          RPM_FILE: ${{ steps.package_info.outputs.rpm_file }}
+        run: scripts/check-packaged-sudoers.sh "$RPM_FILE"
+
       - name: Upload .rpm as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -905,6 +921,12 @@ jobs:
           echo "Package built: $RPM_FILE"
           echo "Target: $TARGET"
           echo "Size: $(du -h "$RPM_FILE" | cut -f1)"
+
+      # ROADMAP 28.3: the same check for the SUSE package's sudoers file.
+      - name: Check the packaged sudoers refuses escalations
+        env:
+          RPM_FILE: ${{ steps.package_info.outputs.rpm_file }}
+        run: scripts/check-packaged-sudoers.sh "$RPM_FILE"
 
       - name: Upload .rpm as artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -5224,7 +5246,14 @@ jobs:
           echo "Checking out OBS package home:${OBS_USERNAME}/sysmanage-agent"
           n=0; ok=0
           until [ "$n" -ge 5 ]; do
-            if osc checkout home:"${OBS_USERNAME}"/sysmanage-agent; then ok=1; break; fi
+            osc checkout home:"${OBS_USERNAME}"/sysmanage-agent 2>&1 | tee "$RUNNER_TEMP/osc.out"
+            if [ "${PIPESTATUS[0]}" -eq 0 ]; then ok=1; break; fi
+            # A refused login is not a network blip: every retry is another
+            # failed login, and OBS locks the account after a few (2026-12-18).
+            if grep -qiE "HTTP Error 401|Unauthorized|has been locked" "$RUNNER_TEMP/osc.out"; then
+              echo "::error::OBS refused the login (a wrong OBS_PASSWORD secret, or a locked account). Not retrying: each retry is another failed login."
+              exit 1
+            fi
             n=$((n+1)); echo "::warning::osc checkout attempt $n/5 failed; retrying in $((n*20))s"
             # Clean any stale/partial cache before the next attempt
             rm -rf "home:${OBS_USERNAME}"
@@ -5380,7 +5409,14 @@ jobs:
           echo "Committing to OBS..."
           n=0; ok=0
           until [ "$n" -ge 5 ]; do
-            if osc commit -m "Release version $VERSION"; then ok=1; break; fi
+            osc commit -m "Release version $VERSION" 2>&1 | tee "$RUNNER_TEMP/osc.out"
+            if [ "${PIPESTATUS[0]}" -eq 0 ]; then ok=1; break; fi
+            # A refused login is not a network blip: every retry is another
+            # failed login, and OBS locks the account after a few (2026-12-18).
+            if grep -qiE "HTTP Error 401|Unauthorized|has been locked" "$RUNNER_TEMP/osc.out"; then
+              echo "::error::OBS refused the login (a wrong OBS_PASSWORD secret, or a locked account). Not retrying: each retry is another failed login."
+              exit 1
+            fi
             n=$((n+1)); echo "::warning::osc commit attempt $n/5 failed; retrying in $((n*20))s"; sleep $((n*20))
           done
           [ "$ok" = 1 ] || { echo "::error::osc commit failed after 5 attempts"; exit 1; }

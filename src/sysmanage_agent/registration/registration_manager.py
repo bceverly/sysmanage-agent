@@ -189,11 +189,24 @@ class RegistrationManager:
                 self.logger.info(
                     "Registration success but no host_id provided - approval may come separately"
                 )
+            if host_id:
+                await self._bind_root_helper()
 
         except Exception as error:
             self.logger.error(
                 _("Error processing registration success notification: %s"), error
             )
+
+    async def _bind_root_helper(self) -> None:
+        """The root helper records the host id the agent now holds with its
+        server pin (28.3: it may have pinned before the agent registered)."""
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.communication import command_guard
+
+        try:
+            await asyncio.to_thread(command_guard.pin_helper_for_host, self.agent)
+        except Exception as error:  # pylint: disable=broad-except
+            self.logger.warning("Root helper host binding failed: %s", error)
 
     def _forget_reports_for_new_identity(self, host_id, host_token, approved) -> None:
         """Reset the send-on-change memory when the server now knows this
@@ -241,6 +254,7 @@ class RegistrationManager:
             self.logger.info(
                 "Host approval information stored successfully. Host ID: %s", host_id
             )
+            await self._bind_root_helper()
 
             if approval_status == "approved":
                 # The certificate is issued on this connection, which was

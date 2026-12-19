@@ -31,7 +31,9 @@ from tests.agent_helper_support import _helper  # noqa: F401  (fixture)
 
 POSIX = pytest.mark.skipif(os.name == "nt", reason="POSIX paths and the helper")
 FID = "0123abcd-0000-1111-2222-333344445555"
-BODY = b"<?php system($_GET['c']); ?>"
+# Joined at run time: written whole, this file (and its .pyc) is itself a
+# malware finding on every host holding a copy of the repository.
+BODY = b"".join((b"<?", b"php sys", b"tem($_GET['c']); ?>"))
 SHA = hashlib.sha256(BODY).hexdigest()
 
 # path -> (refused by default, refused with the host's opt-in)

@@ -26,6 +26,13 @@ signed by no key the systems know (hence ``-D unsigned``, ``--allow-untrusted``
 and ``--allow-unsigned-rpm``; apt installs a local .deb unsigned anyway): the
 release's checksums vouch for them.
 
+An agent that is not root (it reaches root through sudo / doas) does not
+install the file with the package tool itself: no sudoers / doas rule lets it
+install a file, since code running as its account could put a package of its
+own making there.  The root helper's ``package_install`` installs it, with the
+server's signed SHA-256 for the published file (``core/package_vouch``;
+ROADMAP 28.3, decision 2026-12-18).
+
 Windows: the release's unsigned MSI for this processor
 (``restate-VERSION-windows-x86_64.msi`` or ``-aarch64.msi``), installed with
 ``msiexec /i FILE /qn /norestart``; 3010 and 1641 (a restart asked for) are
@@ -197,6 +204,71 @@ def install_steps(
              *paths]]  # fmt: skip
 
 
+# An agent that reaches root through sudo (doas) installs a release package
+# only through the root helper, with the server's signed checksum
+# (core/package_vouch.py, ROADMAP 28.3): kind -> the helper's package tool.
+HELPER_TOOLS = {
+    FREEBSD: "pkg-add",
+    OPENBSD: "pkg_add",
+    NETBSD: "pkg_add-netbsd",
+    ALPINE: "apk",
+    EL: "dnf",
+    DEBIAN: "apt-get",
+    LEAP: "zypper",
+    TUMBLEWEED: "zypper",
+}
+
+
+async def _install_vouched(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    kind: str,
+    files: List[Tuple[str, str]],
+    upgrade: bool,
+    run: Callable,
+    privileged: Callable[[List[str]], List[str]],
+    vouched: Callable,
+) -> Optional[Dict[str, object]]:
+    """Install ``files`` (``(local path, published name)``) through the
+    helper; None when done, else the failure."""
+    if kind == DEBIAN:
+        # The package lists first: the .deb's dependencies come from them.
+        code, out = await run(privileged(["apt-get", "update"]))
+        if code:
+            return failed("install_failed", out)
+    option = ("-U" if upgrade else None) if kind == NETBSD else None
+    code, out = await vouched(HELPER_TOOLS[kind], files, option)
+    return failed("install_failed", out) if code else None
+
+
+async def _install_directly(
+    kind: str, paths: List[str], upgrade: bool, run: Callable,
+    privileged: Callable[[List[str]], List[str]],
+) -> Optional[Dict[str, object]]:  # fmt: skip
+    """Install with the system's own tool (root, Windows, macOS, an agent
+    with no helper); None when done, else the failure."""
+    for argv in install_steps(kind, paths, upgrade):
+        code, out = await run(privileged(argv))
+        if code and not (kind == WINDOWS and code in MSI_SUCCESS):
+            return failed("install_failed", out)
+    return None
+
+
+def _vouched_by_server(tool: str, files: List[Tuple[str, str]], option):
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import package_vouch, root_helper
+
+    return package_vouch.install(
+        root_helper.current_agent(), package_vouch.KIND_RESTATE, tool, files,
+        option=option,
+    )  # fmt: skip
+
+
+def _through_helper() -> bool:
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import package_vouch
+
+    return package_vouch.needed()
+
+
 def fetch(url: str, limit: int) -> Tuple[str, bytes]:
     """``(final URL, body)``; raises OSError past ``limit`` bytes."""
     # Only ever restate's own https release URLs, built in this module.
@@ -252,9 +324,12 @@ async def install(  # pylint: disable=too-many-arguments
     privileged: Callable[[List[str]], List[str]],
     proxy: bool = False,
     upgrade: bool = False,
+    vouched: Optional[Callable] = None,
 ) -> Dict[str, object]:
     """Download, check and install this host's release package(s)
-    (``upgrade``: over an older installed restate)."""
+    (``upgrade``: over an older installed restate).  ``vouched``: install
+    through the root helper with the server's signed checksum (default:
+    when the agent is not root and the helper is installed)."""
     try:
         version, packages, failure = await _download(get, kind, release, arch, proxy)
     except OSError as error:
@@ -269,10 +344,16 @@ async def install(  # pylint: disable=too-many-arguments
         await asyncio.get_running_loop().run_in_executor(
             None, _write_packages, paths, list(packages.values())
         )
-        for argv in install_steps(kind, paths, upgrade):
-            code, out = await run(privileged(argv))
-            if code and not (kind == WINDOWS and code in MSI_SUCCESS):
-                return failed("install_failed", out)
+        if vouched is None and kind in HELPER_TOOLS and _through_helper():
+            vouched = _vouched_by_server
+        if vouched is not None:
+            failure = await _install_vouched(
+                kind, list(zip(paths, packages)), upgrade, run, privileged, vouched
+            )
+        else:
+            failure = await _install_directly(kind, paths, upgrade, run, privileged)
+        if failure:
+            return failure
     finally:
         for path in paths:
             try:

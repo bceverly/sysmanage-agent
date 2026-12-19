@@ -14,6 +14,7 @@ import subprocess  # nosec B404 # Required for system package management
 from typing import Dict, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.collection.brew_as_owner import brew_argv, find_brew
 from src.sysmanage_agent.collection.dpkg_status import dpkg_installed
 
 
@@ -226,15 +227,17 @@ class PackageManagerDetector:
         return packages
 
     def _get_homebrew_packages(self) -> Dict[str, str]:
-        """Get packages from Homebrew (macOS)."""
+        """Get packages from Homebrew (macOS), run as Homebrew's owner when
+        the agent is root (brew refuses root)."""
         packages = {}
-        brew_path = self._get_command_path("brew")
+        brew_path = find_brew(which=self._get_command_path)
         if not brew_path:
+            return packages
+        cmd = brew_argv(brew_path, ["list", "--formula", "--versions"])
+        if cmd is None:
             return packages
 
         try:
-            cmd = self._build_homebrew_command(brew_path)
-
             # Get formula packages (command-line tools and libraries)
             result = subprocess.run(  # nosec B603 B607
                 cmd,  # nosemgrep: dangerous-subprocess-use-tainted-env-args
@@ -251,15 +254,6 @@ class PackageManagerDetector:
             self.logger.debug("Error getting Homebrew packages: %s", error)
 
         return packages
-
-    def _build_homebrew_command(self, brew_path: str) -> list:
-        """Build the Homebrew list command, handling root user case."""
-        cmd = [brew_path, "list", "--formula", "--versions"]
-        if os.getuid() == 0:  # Running as root
-            original_user = os.environ.get("SUDO_USER")
-            if original_user and is_valid_unix_username(original_user):
-                cmd = ["sudo", "-u", original_user] + cmd
-        return cmd
 
     @staticmethod
     def _parse_homebrew_output(stdout: str) -> Dict[str, str]:

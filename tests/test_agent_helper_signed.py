@@ -190,43 +190,106 @@ def test_the_announcement_needs_the_pinned_identity(crypto, server):
 
 
 def _rules(helper_dir, **playbooks):
-    return {"playbooks": {"signed": True, **playbooks}}
+    return {"playbooks": {"signed": True, "host_id": HOST, **playbooks}}
 
 
-def test_first_use_pins_and_then_holds(helper, server, tmp_path):
-    state = helper.State(str(tmp_path / "state"))
-    rules = _rules(tmp_path, pin_on_first_use=True)
-    request = {"envelope": signed(server), "announcement": server["document"]}
-    playbook, check_mode, _timeout, message_id = helper.signed_playbook(
-        rules, state, request, int(time.time())
-    )
-    assert (playbook, check_mode, message_id) == (PLAYBOOK, True, "m-1")
-    assert state.read("trust.json", {})["identity_sha256"] == server["pin"]
-    # Another server's document is refused from now on.
+def _impostor(server):
     other = pq_channel.modules()[1].MLDSA87PrivateKey.generate()
-    impostor = signed_command.announcement(
+    return signed_command.announcement(
         signed_command._parse_keys(  # pylint: disable=protected-access
             json.loads(server["document"]["body"])["keys"]
         ),
         other,
         int(time.time()),
     )
+
+
+def test_a_signed_request_never_pins(helper, server, tmp_path):
+    """ROADMAP 28.3 (Bryan, 2026-12-18): no pin on first use -- a helper
+    that was never pinned refuses every signed request."""
+    state = helper.State(str(tmp_path / "state"))
+    rules = _rules(tmp_path, pin_on_first_use=True)
+    request = {"envelope": signed(server), "announcement": server["document"]}
     with pytest.raises(helper.Refused) as caught:
-        helper.trusted_keys(rules, state, impostor)
+        helper.signed_playbook(rules, state, request, int(time.time()))
+    assert caught.value.code == "no_pin"
+    assert state.read("trust.json", None) is None
+
+
+def test_the_identity_is_pinned_at_enrollment_and_then_holds(helper, server, tmp_path):
+    state = helper.State(str(tmp_path / "state"))
+    rules = _rules(tmp_path, pin_on_first_use=True, host_id=None)
+    plan = helper.load_crypto()
+    now = int(time.time())
+    answer = plan["op_pin_identity"](
+        rules, state, {"announcement": server["document"], "host_id": HOST}, now
+    )
+    assert answer == {"ok": True, "identity_sha256": server["pin"], "pinned": True,
+                      "host_id": HOST}  # fmt: skip
+    assert state.read("trust.json", {})["identity_sha256"] == server["pin"]
+    assert state.read("trust.json", {})["host_id"] == HOST
+    # Again: confirmed, not re-pinned.
+    again = plan["op_pin_identity"](
+        rules, state, {"announcement": server["document"]}, now
+    )
+    assert again["pinned"] is False
+    request = {"envelope": signed(server), "announcement": server["document"]}
+    playbook, check_mode, _timeout, message_id = helper.signed_playbook(
+        rules, state, request, now
+    )
+    assert (playbook, check_mode, message_id) == (PLAYBOOK, True, "m-1")
+    # Another server's document is refused from now on, to pin and to use.
+    impostor = _impostor(server)
+    with pytest.raises(helper.Refused) as caught:
+        plan["op_pin_identity"](rules, state, {"announcement": impostor}, now)
+    assert caught.value.code == "pinned_other"
+    with pytest.raises(helper.Refused) as caught:
+        plan["trusted_keys"](rules, state, impostor)
     assert caught.value.code == "bad_signature"
+
+
+def test_pinning_needs_a_genuine_document_and_the_rules_allowing_it(
+    helper, server, tmp_path
+):
+    state = helper.State(str(tmp_path / "state"))
+    plan = helper.load_crypto()
+    now = int(time.time())
+    with pytest.raises(helper.Refused) as caught:
+        plan["op_pin_identity"](_rules(tmp_path), state, {"announcement": server["document"]},
+                                now)  # fmt: skip
+    assert caught.value.code == "no_pin"
+    tampered = copy.deepcopy(server["document"])
+    tampered["body"] = tampered["body"].replace('"v": 1', '"v": 1 ')
+    rules = _rules(tmp_path, pin_on_first_use=True)
+    for document in (tampered, "not json", None):
+        with pytest.raises(helper.Refused):
+            plan["op_pin_identity"](rules, state, {"announcement": document}, now)
+    assert state.read("trust.json", None) is None
+
+
+def test_a_configured_pin_wins_over_enrollment(helper, server, tmp_path):
+    state = helper.State(str(tmp_path / "state"))
+    rules = _rules(tmp_path, pin_on_first_use=True, server_identity_sha256="0" * 64)
+    with pytest.raises(helper.Refused) as caught:
+        helper.load_crypto()["op_pin_identity"](
+            rules, state, {"announcement": server["document"]}, int(time.time())
+        )
+    assert caught.value.code == "pinned_other"
 
 
 def test_no_pin_and_no_first_use_is_refused(helper, server, tmp_path):
     state = helper.State(str(tmp_path / "state"))
     with pytest.raises(helper.Refused) as caught:
-        helper.trusted_keys(_rules(tmp_path), state, server["document"])
+        helper.load_crypto()["trusted_keys"](
+            _rules(tmp_path), state, server["document"]
+        )
     assert caught.value.code == "no_pin"
 
 
 def test_a_configured_pin_is_used(helper, server, tmp_path):
     state = helper.State(str(tmp_path / "state"))
     rules = _rules(tmp_path, server_identity_sha256=server["pin"])
-    assert helper.trusted_keys(rules, state, server["document"])
+    assert helper.load_crypto()["trusted_keys"](rules, state, server["document"])
     assert state.read("trust.json", None) is None
 
 

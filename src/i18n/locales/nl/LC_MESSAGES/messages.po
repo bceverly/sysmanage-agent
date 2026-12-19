@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-17 20:31-0500\n"
+"POT-Creation-Date: 2026-12-18 12:45-0500\n"
 "Language: nl\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -83,21 +83,43 @@ msgstr ""
 msgid "⚠️  Cannot access {config_dir}, falling back to {fallback_dir}"
 msgstr "⚠️  Kan {config_dir} niet bereiken, terugvallen op {fallback_dir}"
 
-#: src/security/client_tls.py:90
+#: src/security/client_tls.py:94
 #, python-format
 msgid "This host's certificate expired on %s; requesting a new one"
 msgstr ""
 "Het certificaat van deze host is verlopen op %s; er wordt een nieuw "
 "aangevraagd"
 
-#: src/security/client_tls.py:101
+#: src/security/client_tls.py:105
 #, python-format
 msgid "This host's certificate could not be loaded and is not presented: %s"
 msgstr ""
 "Het certificaat van deze host kon niet worden geladen en wordt niet "
 "aangeboden: %s"
 
-#: src/security/client_tls.py:114
+#: src/security/client_tls.py:128
+msgid ""
+"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public"
+" key (64 hex digits), or a list of them."
+msgstr ""
+"server.server_spki_sha256 moet de hexadecimale SHA-256 van de openbare TLS-"
+"sleutel van de server zijn (64 hexadecimale cijfers), of een lijst daarvan."
+
+#: src/security/client_tls.py:155
+msgid ""
+"Refusing to connect: server.verify_ssl is false and the server's key is not "
+"pinned, so nothing would prove this is your SysManage server. Trust its "
+"certificate authority with server.ca_bundle and set verify_ssl back to true,"
+" or pin the server's key with server.server_spki_sha256 (and do not set "
+"server.tls_inspection)."
+msgstr ""
+"Verbinding geweigerd: server.verify_ssl is false en de sleutel van de server"
+" is niet vastgepind, dus niets zou bewijzen dat dit uw SysManage-server is. "
+"Vertrouw de certificeringsinstantie ervan met server.ca_bundle en zet "
+"verify_ssl terug op true, of pin de sleutel van de server vast met "
+"server.server_spki_sha256 (en stel server.tls_inspection niet in)."
+
+#: src/security/client_tls.py:175
 msgid ""
 "server.tls_inspection is true: the server's TLS certificate is not pinned on"
 " this host. A TLS-inspecting proxy also removes this host's client "
@@ -468,59 +490,56 @@ msgstr ""
 "doel op de server om naar restate-proxy, dan wordt het back-upbeleid opnieuw"
 " verzonden."
 
-#: src/sysmanage_agent/backup/key_files.py:101
+#: src/sysmanage_agent/backup/key_files.py:71
+#, python-format
+msgid "Could not prepare a RAM file system for the backup key: %s"
+msgstr "Kan geen RAM-bestandssysteem voorbereiden voor de back-upsleutel: %s"
+
+#: src/sysmanage_agent/backup/key_files.py:76
+#, python-format
+msgid "Could not install the backup key: %s"
+msgstr "De back-upsleutel kon niet worden geïnstalleerd: %s"
+
+#: src/sysmanage_agent/backup/key_files.py:111
 msgid "The server sent no usable keys"
 msgstr "De server heeft geen bruikbare sleutels gestuurd"
 
-#: src/sysmanage_agent/backup/key_files.py:103
+#: src/sysmanage_agent/backup/key_files.py:113
 msgid "The server sent something that is not a secret key"
 msgstr "De server heeft iets gestuurd dat geen geheime sleutel is"
 
-#: src/sysmanage_agent/backup/key_files.py:111
+#: src/sysmanage_agent/backup/key_files.py:121
 msgid "No tmpfs to stage the key on"
 msgstr "Geen tmpfs om de sleutel klaar te zetten"
 
-#: src/sysmanage_agent/backup/key_files.py:153
+#: src/sysmanage_agent/backup/key_files.py:163
+#: src/sysmanage_agent/core/package_vouch.py:56
 msgid "This host is not approved yet"
 msgstr "Deze host is nog niet goedgekeurd"
 
-#: src/sysmanage_agent/backup/key_files.py:169
+#: src/sysmanage_agent/backup/key_files.py:179
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr ""
 "De server heeft de back-upsleutel niet vrijgegeven: HTTP %(status)s, "
 "%(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:177
+#: src/sysmanage_agent/backup/key_files.py:187
+#: src/sysmanage_agent/core/package_vouch.py:79
 msgid "no reason given"
 msgstr "geen reden opgegeven"
 
-#: src/sysmanage_agent/backup/key_files.py:196
+#: src/sysmanage_agent/backup/key_files.py:206
 msgid "This operating system has no RAM file system for backup keys"
 msgstr ""
 "Dit besturingssysteem heeft geen RAM-bestandssysteem voor back-upsleutels"
 
-#: src/sysmanage_agent/backup/key_files.py:251
-#: src/sysmanage_agent/backup/key_files.py:259
-#: src/sysmanage_agent/backup/key_files.py:275
-#, python-format
-msgid "Could not prepare a RAM file system for the backup key: %s"
-msgstr "Kan geen RAM-bestandssysteem voorbereiden voor de back-upsleutel: %s"
-
-#: src/sysmanage_agent/backup/key_files.py:294
-#: src/sysmanage_agent/backup/key_files.py:316
-#: src/sysmanage_agent/backup/key_files.py:345
-#: src/sysmanage_agent/backup/key_files.py:365
-#, python-format
-msgid "Could not install the backup key: %s"
-msgstr "De back-upsleutel kon niet worden geïnstalleerd: %s"
-
-#: src/sysmanage_agent/backup/key_files.py:425
+#: src/sysmanage_agent/backup/key_files.py:420
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "Deze restate kan geen snapshot ondertekenen; werk restate bij."
 
-#: src/sysmanage_agent/backup/key_files.py:428
+#: src/sysmanage_agent/backup/key_files.py:423
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr ""
 "Deze restate kan een versleutelde repository niet ontsleutelen; werk restate"
@@ -1097,50 +1116,50 @@ msgstr "Mislukt om Ubuntu-releaseopwaarderingen te detecteren: %s"
 msgid "Failed to detect openSUSE version upgrades: %s"
 msgstr "Mislukt om openSUSE-versieopwaarderingen te detecteren: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:120
+#: src/sysmanage_agent/collection/linux_update_applicators.py:121
 #, python-format
 msgid "Failed to apply APT updates: %s"
 msgstr "Mislukt om APT updates toe te passen: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:253
+#: src/sysmanage_agent/collection/linux_update_applicators.py:259
 #, python-format
 msgid "Failed to apply DNF updates: %s"
 msgstr "Mislukt om DNF updates toe te passen: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:273
+#: src/sysmanage_agent/collection/linux_update_applicators.py:279
 #, python-format
 msgid "No device ID found for firmware package: %s"
 msgstr "Geen apparaat ID gevonden voor firmware pakket: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:279
+#: src/sysmanage_agent/collection/linux_update_applicators.py:285
 msgid "No device ID available for firmware update"
 msgstr "Geen apparaat ID beschikbaar voor firmware update"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:311
+#: src/sysmanage_agent/collection/linux_update_applicators.py:323
 msgid "Firmware update failed"
 msgstr "Firmware update mislukt"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:314
+#: src/sysmanage_agent/collection/linux_update_applicators.py:326
 #, python-format
 msgid "Failed to update firmware for %s: %s"
 msgstr "Firmware bijwerken mislukt voor %s: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:328
+#: src/sysmanage_agent/collection/linux_update_applicators.py:340
 #, python-format
 msgid "Exception during firmware update for %s: %s"
 msgstr "Uitzondering tijdens firmware update voor %s: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:379
+#: src/sysmanage_agent/collection/linux_update_applicators.py:391
 #, python-format
 msgid "Failed to apply Ubuntu release upgrade: %s"
 msgstr "Mislukt om Ubuntu release upgrade toe te passen: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:432
+#: src/sysmanage_agent/collection/linux_update_applicators.py:444
 #, python-format
 msgid "Failed to apply Fedora release upgrade: %s"
 msgstr "Mislukt om Fedora release upgrade toe te passen: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:472
+#: src/sysmanage_agent/collection/linux_update_applicators.py:484
 #, python-format
 msgid "Failed to apply openSUSE release upgrade: %s"
 msgstr "Kon openSUSE release-upgrade niet toepassen: %s"
@@ -1573,12 +1592,12 @@ msgstr "Een systeempatch werd geïnstalleerd na de laatste herstart"
 msgid "A new kernel was installed after the last restart"
 msgstr "Een nieuwe kernel werd geïnstalleerd na de laatste herstart"
 
-#: src/sysmanage_agent/collection/release_targets.py:176
+#: src/sysmanage_agent/collection/release_targets.py:204
 #, python-format
 msgid "Could not read the release index %s: %s"
 msgstr "Kan de versie-index %s niet lezen: %s"
 
-#: src/sysmanage_agent/collection/release_targets.py:203
+#: src/sysmanage_agent/collection/release_targets.py:231
 #, python-format
 msgid "Could not save the release targets: %s"
 msgstr "Kan de doelversies niet opslaan: %s"
@@ -1593,19 +1612,17 @@ msgstr "Geen pakketten gedetecteerd of niet-ondersteunde pakketbeheerder"
 msgid "Error detecting roles: %s"
 msgstr "Fout bij detecteren van rollen: %s"
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:64
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:65
 #, python-format
 msgid "Error getting installed packages: %s"
 msgstr "Fout bij ophalen van geïnstalleerde pakketten: %s"
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:310
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:304
 #, python-format
 msgid "Error getting pkgin packages: %s"
 msgstr "Fout bij ophalen van pkgin-pakketten: %s"
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:347
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:364
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:391
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:309
 #, python-format
 msgid "Error getting pkg packages: %s"
 msgstr "Fout bij ophalen van pkg-pakketten: %s"
@@ -1828,13 +1845,13 @@ msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch verstreken na 10 minuten"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:897
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:626
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:625
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "Niet-ondersteunde pakketbeheerder: %s"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:953
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:684
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:683
 #, python-format
 msgid "Failed to apply updates: %s"
 msgstr "Mislukt om updates toe te passen: %s"
@@ -1981,25 +1998,25 @@ msgstr "Kan pakket '%s' niet bijwerken: %s"
 msgid "Exception updating package '%s': %s"
 msgstr "Uitzondering tijdens het bijwerken van pakket '%s': %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:414
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:415
 msgid "Windows Update installation failed"
 msgstr "Installatie van Windows Update mislukt"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:416
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:417
 #, python-format
 msgid "Failed to install Windows Update '%s': %s"
 msgstr "Kan Windows Update '%s' niet installeren: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:468
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:467
 #, python-format
 msgid "Windows Update '%s' timed out after 30 minutes"
 msgstr "Windows Update '%s' time-out na 30 minuten"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:474
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:473
 msgid "Installation timed out after 30 minutes"
 msgstr "Installatie is na 30 minuten uitgestapt"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:479
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:478
 #, python-format
 msgid "Exception installing Windows Update '%s': %s"
 msgstr "Uitzondering tijdens het installeren van Windows Update '%s': %s"
@@ -2443,7 +2460,7 @@ msgid "Error collecting/sending antivirus status: %s"
 msgstr "Fout bij verzamelen/senden van antivirusstatus: %s"
 
 #: src/sysmanage_agent/communication/data_collector.py:400
-#: src/sysmanage_agent/operations/system_control.py:197
+#: src/sysmanage_agent/operations/system_control.py:196
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
 msgstr ""
@@ -3118,7 +3135,7 @@ msgid "In-flight journal reconciliation failed: %s"
 msgstr "In-flight dagboekreconciliatie is mislukt: %s"
 
 #: src/sysmanage_agent/core/agent_utils.py:70
-#: src/sysmanage_agent/core/service_manager.py:340
+#: src/sysmanage_agent/core/service_manager.py:352
 msgid "systemctl not found"
 msgstr "systemctl niet gevonden"
 
@@ -3177,138 +3194,136 @@ msgstr "Generieke opdracht is te diep genest"
 msgid "Generic command missing nested command_type"
 msgstr "Generieke opdracht mist geneste command_type"
 
-#: src/sysmanage_agent/core/agent_utils.py:587
+#: src/sysmanage_agent/core/agent_utils.py:589
 #, python-format
 msgid "Unknown command type: %s"
 msgstr "Onbekend opdrachttype: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:589
+#: src/sysmanage_agent/core/agent_utils.py:591
 #, python-format
 msgid "Refused a command from the server: %s"
 msgstr "Een commando van de server is geweigerd: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:648
+#: src/sysmanage_agent/core/agent_utils.py:660
 #, python-format
 msgid "Failed to queue script execution result: %s"
 msgstr "Kon scriptuitvoerresultaat niet in de wachtrij plaatsen: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:667
+#: src/sysmanage_agent/core/agent_utils.py:679
 #, python-format
 msgid "Error checking execution UUID: %s"
 msgstr "Fout bij het controleren van uitvoering UUID: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:681
+#: src/sysmanage_agent/core/agent_utils.py:693
 msgid "No execution UUID provided, cannot track"
 msgstr "Geen uitvoerings-UUID opgegeven, kan niet volgen"
 
-#: src/sysmanage_agent/core/agent_utils.py:696
+#: src/sysmanage_agent/core/agent_utils.py:708
 #, python-format
 msgid "Execution UUID %s already exists in database"
 msgstr "Uitvoerings-UUID %s bestaat al in database"
 
-#: src/sysmanage_agent/core/agent_utils.py:721
+#: src/sysmanage_agent/core/agent_utils.py:733
 #, python-format
 msgid "Error storing execution UUID: %s"
 msgstr "Fout bij het opslaan van uitvoerings UUID: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:743
+#: src/sysmanage_agent/core/agent_utils.py:755
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr "Ongeldige of ontbrekende actie. Moet een van de volgende zijn: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:748
-#: src/sysmanage_agent/core/agent_utils.py:912
+#: src/sysmanage_agent/core/agent_utils.py:760
+#: src/sysmanage_agent/core/agent_utils.py:924
 msgid "No services specified"
 msgstr "Geen services opgegeven"
 
-#: src/sysmanage_agent/core/agent_utils.py:754
+#: src/sysmanage_agent/core/agent_utils.py:766
 msgid "Invalid service list"
 msgstr "Ongeldige service-lijst"
 
-#: src/sysmanage_agent/core/agent_utils.py:764
+#: src/sysmanage_agent/core/agent_utils.py:776
 msgid "Service control requires privileged mode"
 msgstr "Servicebeheer vereist de bevoorrechte modus"
 
-#: src/sysmanage_agent/core/agent_utils.py:786
+#: src/sysmanage_agent/core/agent_utils.py:798
 #, python-format
 msgid "Service %(action)s completed for %(count)d services"
 msgstr "Serviceactie %(action)s voltooid voor %(count)d services"
 
-#: src/sysmanage_agent/core/agent_utils.py:791
+#: src/sysmanage_agent/core/agent_utils.py:803
 #, python-format
 msgid "Error in service control handler: %s"
 msgstr "Fout in service-controlafhandelaar: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:840
-#: src/sysmanage_agent/core/agent_utils.py:883
-#: src/sysmanage_agent/core/service_manager.py:195
-#: src/sysmanage_agent/operations/system_control.py:288
+#: src/sysmanage_agent/core/agent_utils.py:852
+#: src/sysmanage_agent/core/agent_utils.py:895
+#: src/sysmanage_agent/core/service_manager.py:196
+#: src/sysmanage_agent/operations/system_control.py:287
 msgid "Unknown error"
 msgstr "Onbekende fout"
 
-#: src/sysmanage_agent/core/agent_utils.py:845
+#: src/sysmanage_agent/core/agent_utils.py:857
 #, python-format
 msgid "Service %s timed out after 30 seconds"
 msgstr "Serviceactie %s is na 30 seconden verlopen"
 
-#: src/sysmanage_agent/core/agent_utils.py:847
+#: src/sysmanage_agent/core/agent_utils.py:859
 #, python-format
 msgid "Service control timeout for %s: %s"
 msgstr "Time-out bij servicebeheer voor %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:853
+#: src/sysmanage_agent/core/agent_utils.py:865
 #, python-format
 msgid "Service control error for %s: %s"
 msgstr "Servicebesturingsfout voor %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:868
-#: src/sysmanage_agent/core/service_manager.py:154
-#: src/sysmanage_agent/core/service_manager.py:334
-#: src/sysmanage_agent/core/service_manager.py:339
+#: src/sysmanage_agent/core/agent_utils.py:880
+#: src/sysmanage_agent/core/service_manager.py:66
 #, python-format
 msgid "Invalid service name: %s"
 msgstr "Ongeldige servicenaam: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:888
+#: src/sysmanage_agent/core/agent_utils.py:900
 #, python-format
 msgid "Service %s successful"
 msgstr "Serviceactie %s geslaagd"
 
-#: src/sysmanage_agent/core/agent_utils.py:891
+#: src/sysmanage_agent/core/agent_utils.py:903
 #, python-format
 msgid "Failed to %s service %s: %s"
 msgstr "%s van service %s mislukt: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:901
+#: src/sysmanage_agent/core/agent_utils.py:913
 #, python-format
 msgid "Failed to update roles after service control: %s"
 msgstr "Bijwerken van rollen na servicebeheer mislukt: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:920
+#: src/sysmanage_agent/core/agent_utils.py:932
 msgid "Service status check requires privileged mode"
 msgstr "Controle van de servicestatus vereist de bevoorrechte modus"
 
-#: src/sysmanage_agent/core/agent_utils.py:936
+#: src/sysmanage_agent/core/agent_utils.py:948
 #, python-format
 msgid "Service status check completed for %d services"
 msgstr "Statuscontrole voltooid voor %d services"
 
-#: src/sysmanage_agent/core/agent_utils.py:941
+#: src/sysmanage_agent/core/agent_utils.py:953
 #, python-format
 msgid "Error in service status handler: %s"
 msgstr "Fout in service-statusafhandelaar: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:959
-#: src/sysmanage_agent/core/agent_utils.py:976
+#: src/sysmanage_agent/core/agent_utils.py:971
+#: src/sysmanage_agent/core/agent_utils.py:988
 #, python-format
 msgid "Service status error for %s: %s"
 msgstr "Servicestatusfout voor %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:964
+#: src/sysmanage_agent/core/agent_utils.py:976
 msgid "Service status check timed out after 10 seconds"
 msgstr "Statuscontrole van de service is na 10 seconden verlopen"
 
-#: src/sysmanage_agent/core/agent_utils.py:966
+#: src/sysmanage_agent/core/agent_utils.py:978
 #, python-format
 msgid "Service status timeout for %s: %s"
 msgstr "Time-out bij servicestatus voor %s: %s"
@@ -3360,6 +3375,17 @@ msgstr ""
 "Kon synthetische command_result niet in wachtrij plaatsen voor in-flight "
 "journal: %s"
 
+#: src/sysmanage_agent/core/package_vouch.py:81
+#, python-format
+msgid "The server did not vouch for the package: %s"
+msgstr "De server heeft niet ingestaan voor het pakket: %s"
+
+#: src/sysmanage_agent/core/package_vouch.py:132
+#, python-format
+msgid "The server could not be asked for the package checksum: %s"
+msgstr ""
+"De controlesom van het pakket kon niet bij de server worden opgevraagd: %s"
+
 #: src/sysmanage_agent/core/root_helper.py:96
 #, python-format
 msgid ""
@@ -3372,7 +3398,7 @@ msgstr ""
 " dat is bewerkt). Voeg als root het volgende toe aan dat bestand en probeer "
 "het opnieuw: %(text)s"
 
-#: src/sysmanage_agent/core/service_manager.py:226
+#: src/sysmanage_agent/core/service_manager.py:227
 #, python-format
 msgid "Service %(service)s did not stop within %(seconds)d seconds"
 msgstr "Service %(service)s is niet binnen %(seconds)d seconden gestopt"
@@ -3498,7 +3524,7 @@ msgid "Refused: a system, administrative or agent group"
 msgstr "Afgewezen: een systeem-, beheerders- of agentgroep"
 
 #: src/sysmanage_agent/operations/account_protection.py:194
-#: src/sysmanage_agent/operations/account_validation.py:108
+#: src/sysmanage_agent/operations/account_validation.py:109
 #: src/sysmanage_agent/operations/user_account_operations.py:354
 msgid "Refused: not a valid primary group"
 msgstr "Afgewezen: niet een geldig primaire groepsnaam"
@@ -3511,25 +3537,25 @@ msgstr "Afgewezen: de shell staat niet in /etc/shells vermeld"
 msgid "Refused: the home directory is not under a home root"
 msgstr "Afgewezen: het thuisdirectory is niet onder een thuisroot"
 
-#: src/sysmanage_agent/operations/account_validation.py:104
-#: src/sysmanage_agent/operations/account_validation.py:129
+#: src/sysmanage_agent/operations/account_validation.py:105
+#: src/sysmanage_agent/operations/account_validation.py:130
 msgid "Refused: not a valid user name"
 msgstr "Afgewezen: niet een geldig gebruikersnaam"
 
-#: src/sysmanage_agent/operations/account_validation.py:110
+#: src/sysmanage_agent/operations/account_validation.py:111
 msgid "Refused: the full name holds characters it may not"
 msgstr "Afgewezen: de volledige naam bevat karakters die het niet mag"
 
-#: src/sysmanage_agent/operations/account_validation.py:117
-#: src/sysmanage_agent/operations/account_validation.py:128
+#: src/sysmanage_agent/operations/account_validation.py:118
+#: src/sysmanage_agent/operations/account_validation.py:129
 msgid "Refused: not a valid group name"
 msgstr "Afgewezen: niet een geldig groepsnaam"
 
-#: src/sysmanage_agent/operations/account_validation.py:134
+#: src/sysmanage_agent/operations/account_validation.py:135
 msgid "Refused: on macOS a uid or gid must be 500 or above"
 msgstr "Afgewezen: op macOS moet een uid of gid 500 of hoger zijn"
 
-#: src/sysmanage_agent/operations/account_validation.py:135
+#: src/sysmanage_agent/operations/account_validation.py:136
 msgid "Refused: a uid or gid must be a whole number above 0"
 msgstr "Afgewezen: een uid of gid moet een geheel getal boven 0 zijn"
 
@@ -3554,17 +3580,17 @@ msgstr "De repository bestaat al: %s"
 msgid "Invalid repository URL"
 msgstr "Ongeldige repository URL"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:207
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:218
 #, python-format
 msgid "Invalid repository name: %s"
 msgstr "Ongeldige repositorynaam: %s"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:235
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:246
 #, python-format
 msgid "Error listing %s repositories: %s"
 msgstr "Fout bij het weergeven van %s-repositories: %s"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:255
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:266
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:118
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:184
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
@@ -3572,7 +3598,7 @@ msgstr "Fout bij het weergeven van %s-repositories: %s"
 msgid "Repository removed successfully"
 msgstr "Repository succesvol verwijderd"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:256
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:267
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:129
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:185
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
@@ -3580,7 +3606,7 @@ msgstr "Repository succesvol verwijderd"
 msgid "Repository enabled successfully"
 msgstr "Repository succesvol ingeschakeld"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:257
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:268
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:131
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:186
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
@@ -3588,12 +3614,12 @@ msgstr "Repository succesvol ingeschakeld"
 msgid "Repository disabled successfully"
 msgstr "Repository succesvol uitgeschakeld"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:271
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:282
 #, python-format
 msgid "Invalid repository URL: %s"
 msgstr "Ongeldige repository-URL: %s"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:284
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:295
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:106
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:183
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
@@ -3808,6 +3834,41 @@ msgstr "Klok opnieuw synchroniseren: %s mislukt (%s): %s"
 msgid "Clock resync: %s succeeded"
 msgstr "Klok opnieuw synchroniseren: %s geslaagd"
 
+#: src/sysmanage_agent/operations/command_policy.py:256
+#, python-format
+msgid ""
+"command_policy.allow names an unknown command class (%s); it is ignored. "
+"Known classes: %s"
+msgstr ""
+"command_policy.allow noemt een onbekende opdrachtklasse (%s); deze wordt "
+"genegeerd. Bekende klassen: %s"
+
+#: src/sysmanage_agent/operations/command_policy.py:282
+#, python-format
+msgid ""
+"command_policy.allow in the agent configuration is not readable (%s); this "
+"host accepts inventory commands only until it is fixed"
+msgstr ""
+"command_policy.allow in de agentconfiguratie is niet leesbaar (%s); deze "
+"host accepteert alleen inventarisopdrachten totdat dit is hersteld"
+
+#: src/sysmanage_agent/operations/command_policy.py:294
+#, python-format
+msgid ""
+"Refused by this host's command policy: %s commands are not accepted here "
+"(command_policy.allow in the agent configuration file)."
+msgstr ""
+"Geweigerd door het opdrachtbeleid van deze host: opdrachten van de klasse %s"
+" worden hier niet geaccepteerd (command_policy.allow in het "
+"configuratiebestand van de agent)."
+
+#: src/sysmanage_agent/operations/command_policy.py:311
+#, python-format
+msgid "Refused %s: this host's command policy does not accept %s commands"
+msgstr ""
+"%s geweigerd: het opdrachtbeleid van deze host accepteert geen opdrachten "
+"van de klasse %s"
+
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:134
 msgid ""
 "Configuration management is turned off in this host's agent configuration "
@@ -3817,7 +3878,7 @@ msgstr ""
 " (config_management.enabled)."
 
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:175
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:346
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:349
 #, python-format
 msgid "Refusing an unusable config spec: %s"
 msgstr "Een onbruikbare configuratiespecificatie wordt geweigerd: %s"
@@ -3831,13 +3892,13 @@ msgstr ""
 " de configuratie van deze host's agent"
 
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:233
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:353
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:356
 msgid "Config profile requested but no executor is installed"
 msgstr ""
 "Er werd een configuratieprofiel aangevraagd, maar geen uitvoerder is "
 "geïnstalleerd"
 
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:267
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:270
 #, python-format
 msgid "The root helper refused the configuration profile: %s"
 msgstr "De root-helper heeft het configuratieprofiel geweigerd: %s"
@@ -3881,19 +3942,19 @@ msgstr "Fout in de scheduler voor aangepaste metriek: %s"
 msgid "Failed to send custom metric samples: %s"
 msgstr "Kan samples van aangepaste metriek niet verzenden: %s"
 
-#: src/sysmanage_agent/operations/elevated_argv.py:38
-#: src/sysmanage_agent/operations/system_control.py:106
-#: src/sysmanage_agent/operations/system_control.py:109
+#: src/sysmanage_agent/operations/elevated_argv.py:39
+#: src/sysmanage_agent/operations/system_control.py:105
+#: src/sysmanage_agent/operations/system_control.py:108
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "Opdracht verlopen na %d seconden"
 
-#: src/sysmanage_agent/operations/fips_switch.py:142
+#: src/sysmanage_agent/operations/fips_switch.py:144
 #, python-format
 msgid "Could not read %s: %s"
 msgstr "Kan %s niet lezen: %s"
 
-#: src/sysmanage_agent/operations/fips_switch.py:181
+#: src/sysmanage_agent/operations/fips_switch.py:183
 msgid ""
 "openSUSE ships no FIPS-validated modules; FIPS mode is a SUSE Linux "
 "Enterprise feature."
@@ -3901,7 +3962,7 @@ msgstr ""
 "openSUSE levert geen FIPS-gevalideerde modules; de FIPS-modus is een functie"
 " van SUSE Linux Enterprise."
 
-#: src/sysmanage_agent/operations/fips_switch.py:186
+#: src/sysmanage_agent/operations/fips_switch.py:188
 msgid ""
 "This release turns FIPS mode on only at installation (Red Hat removed fips-"
 "mode-setup in RHEL 10); it cannot be switched afterwards."
@@ -3910,14 +3971,14 @@ msgstr ""
 "heeft fips-mode-setup in RHEL 10 verwijderd); daarna kan deze niet meer "
 "worden omgeschakeld."
 
-#: src/sysmanage_agent/operations/fips_switch.py:189
+#: src/sysmanage_agent/operations/fips_switch.py:191
 #, python-format
 msgid "No way to switch FIPS mode is known for this Linux (%s)."
 msgstr ""
 "Er is geen manier bekend om de FIPS-modus om te schakelen op deze Linux "
 "(%s)."
 
-#: src/sysmanage_agent/operations/fips_switch.py:223
+#: src/sysmanage_agent/operations/fips_switch.py:225
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "Niet-ondersteunde FIPS methode: %s"
@@ -4038,7 +4099,7 @@ msgstr "Het implementatieplan heeft te veel items"
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
-#: src/sysmanage_agent/operations/system_control.py:77
+#: src/sysmanage_agent/operations/system_control.py:78
 msgid "Invalid timeout"
 msgstr "Ongeldige time-out"
 
@@ -4069,74 +4130,74 @@ msgstr ""
 msgid "%s is not a user whose keyring the agent writes"
 msgstr "%s is geen gebruiker wiens sleutelhanger de agent schrijft."
 
-#: src/sysmanage_agent/operations/gpg_operations.py:120
+#: src/sysmanage_agent/operations/gpg_operations.py:122
 #, python-format
 msgid "Could not create GNUPGHOME %s for user %s: %s"
 msgstr "Kan GNUPGHOME %s niet aanmaken voor gebruiker %s: %s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:223
+#: src/sysmanage_agent/operations/gpg_operations.py:225
 msgid "Missing required parameter 'armored_key'"
 msgstr "Verplichte parameter 'armored_key' ontbreekt"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:231
-#: src/sysmanage_agent/operations/gpg_operations.py:397
+#: src/sysmanage_agent/operations/gpg_operations.py:233
+#: src/sysmanage_agent/operations/gpg_operations.py:399
 msgid "gpg binary not found on this host"
 msgstr "gpg-binary niet gevonden op deze host"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:244
-#: src/sysmanage_agent/operations/gpg_operations.py:256
+#: src/sysmanage_agent/operations/gpg_operations.py:246
+#: src/sysmanage_agent/operations/gpg_operations.py:258
 #, python-format
 msgid "Refused GPG key import: %s"
 msgstr "Refusé GPG sleutelimport: %s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:276
+#: src/sysmanage_agent/operations/gpg_operations.py:278
 #, python-format
 msgid "gpg import failed (rc=%s): %s"
 msgstr "gpg importeer mislukt (rc=%s): %s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:288
-#: src/sysmanage_agent/operations/gpg_operations.py:485
+#: src/sysmanage_agent/operations/gpg_operations.py:290
+#: src/sysmanage_agent/operations/gpg_operations.py:487
 msgid "Key imported and verified present"
 msgstr "Sleutel geïmporteerd en geverifieerd aanwezig"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:290
+#: src/sysmanage_agent/operations/gpg_operations.py:292
 msgid "gpg import returned success but fingerprint not found"
 msgstr "gpg-import retourneerde succes maar vingerafdruk niet gevonden"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:296
+#: src/sysmanage_agent/operations/gpg_operations.py:298
 #, python-format
 msgid "fingerprint %s not present after import"
 msgstr "vingerafdruk %s aanwezig na import niet"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:314
+#: src/sysmanage_agent/operations/gpg_operations.py:316
 msgid "gpg could not read the key block"
 msgstr "gpg kon de sleutelblok niet lezen"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:389
+#: src/sysmanage_agent/operations/gpg_operations.py:391
 msgid "Missing required parameter 'fingerprint'"
 msgstr "Verplichte parameter 'fingerprint' ontbreekt"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:409
+#: src/sysmanage_agent/operations/gpg_operations.py:411
 #, python-format
 msgid "Refused GPG key removal: %s"
 msgstr "Refusé GPG sleutelverwijdering: %s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:454
-#: src/sysmanage_agent/operations/gpg_operations.py:487
+#: src/sysmanage_agent/operations/gpg_operations.py:456
+#: src/sysmanage_agent/operations/gpg_operations.py:489
 msgid "Key removed"
 msgstr "Sleutel verwijderd"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:460
+#: src/sysmanage_agent/operations/gpg_operations.py:462
 #, python-format
 msgid "gpg delete failed (rc=%s): %s"
 msgstr "gpg verwijderen mislukt (rc=%s): %s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:493
+#: src/sysmanage_agent/operations/gpg_operations.py:495
 #, python-format
 msgid "The root helper refused the key request: %s"
 msgstr "De root-helper heeft het sleutelverzoek geweigerd: %s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:521
+#: src/sysmanage_agent/operations/gpg_operations.py:523
 msgid ""
 "Running gpg as a specific Windows user is not supported by the agent; "
 "imported into the current keyring instead."
@@ -4144,17 +4205,17 @@ msgstr ""
 "Het uitvoeren van gpg als een specifieke Windows-gebruiker wordt niet "
 "ondersteund door de agent; geïmporteerd in het huidige sleutelslot."
 
-#: src/sysmanage_agent/operations/gpg_operations.py:528
+#: src/sysmanage_agent/operations/gpg_operations.py:530
 #, python-format
 msgid "target user '%s' does not exist"
 msgstr "doelgebruiker '%s' bestaat niet"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:536
+#: src/sysmanage_agent/operations/gpg_operations.py:538
 #, python-format
 msgid "could not prepare GNUPGHOME for user '%s'"
 msgstr "kon GNUPGHOME niet voor gebruiker '%s' voorbereiden"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:581
+#: src/sysmanage_agent/operations/gpg_operations.py:583
 msgid "a 40 or 64 digit hex fingerprint is required"
 msgstr "Een 40 of 64 digit hex vingerafdruk is vereist"
 
@@ -4756,36 +4817,32 @@ msgstr "Het querypakket bevat geen query's."
 msgid "Failed to run query pack: %s"
 msgstr "Mislukt om query pack uit te voeren: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:168
-#, python-format
-msgid "%s requires a target version"
-msgstr "%s vereist een doelversie"
-
-#: src/sysmanage_agent/operations/release_upgrade.py:170
-#: src/sysmanage_agent/operations/release_upgrade.py:300
-#: src/sysmanage_agent/operations/release_upgrade.py:331
+#: src/sysmanage_agent/operations/release_upgrade.py:166
 #, python-format
 msgid "Invalid target version: %s"
 msgstr "Ongeldige doelversie: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:198
-#, python-format
-msgid "Cannot tell which Debian release to upgrade to: %s"
-msgstr "Kan niet bepalen naar welke Debian-release moet worden bijgewerkt: %s"
-
-#: src/sysmanage_agent/operations/release_upgrade.py:205
-#, python-format
-msgid "No APT sources found to move to %s"
-msgstr "Geen APT-bronnen gevonden om naar %s om te zetten"
-
-#: src/sysmanage_agent/operations/release_upgrade.py:293
-#: src/sysmanage_agent/operations/release_upgrade.py:322
-#: src/sysmanage_agent/operations/release_upgrade.py:335
+#: src/sysmanage_agent/operations/release_upgrade.py:170
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "Onbekende release-upgrade methode: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:320
+#: src/sysmanage_agent/operations/release_upgrade.py:176
+#, python-format
+msgid "%s requires a target version"
+msgstr "%s vereist een doelversie"
+
+#: src/sysmanage_agent/operations/release_upgrade.py:206
+#, python-format
+msgid "Cannot tell which Debian release to upgrade to: %s"
+msgstr "Kan niet bepalen naar welke Debian-release moet worden bijgewerkt: %s"
+
+#: src/sysmanage_agent/operations/release_upgrade.py:213
+#, python-format
+msgid "No APT sources found to move to %s"
+msgstr "Geen APT-bronnen gevonden om naar %s om te zetten"
+
+#: src/sysmanage_agent/operations/release_upgrade.py:328
 msgid "Arch Linux is a rolling release; there is no release to upgrade to"
 msgstr ""
 "Arch Linux is een rolling release; er is geen release om naar bij te werken"
@@ -4837,14 +4894,12 @@ msgstr ""
 msgid "The new release's userland is installed"
 msgstr "De userland van de nieuwe release is geïnstalleerd"
 
-#: src/sysmanage_agent/operations/release_upgrade_resume.py:194
+#: src/sysmanage_agent/operations/release_upgrade_resume.py:200
 #, python-format
 msgid "The host never booted into %(target)s (running %(running)s)"
 msgstr "De host is nooit opgestart in %(target)s (draait %(running)s)"
 
 #: src/sysmanage_agent/operations/repository_files.py:39
-#: src/sysmanage_agent/operations/repository_files.py:85
-#: src/sysmanage_agent/operations/repository_files.py:129
 msgid "Not a repository file this agent may change"
 msgstr "Niet een bestand dat door deze agent kan worden gewijzigd."
 
@@ -5103,74 +5158,74 @@ msgstr ""
 msgid "This host is a container; its swap is the host machine's."
 msgstr "Deze host is een container; zijn swap is die van de hostmachine."
 
-#: src/sysmanage_agent/operations/system_control.py:75
+#: src/sysmanage_agent/operations/system_control.py:76
 msgid "No command specified"
 msgstr "Geen opdracht gespecificeerd"
 
-#: src/sysmanage_agent/operations/system_control.py:182
+#: src/sysmanage_agent/operations/system_control.py:181
 #, python-format
 msgid "Failed to collect/send antivirus status: %s"
 msgstr "Mislukt om antivirus-status op te halen/door te sturen: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:206
+#: src/sysmanage_agent/operations/system_control.py:205
 #, python-format
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "Mislukt om Graylog-status op te halen/door te sturen: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:236
+#: src/sysmanage_agent/operations/system_control.py:235
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "Mislukt om systeem bij te werken: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:244
+#: src/sysmanage_agent/operations/system_control.py:243
 msgid "No service name specified"
 msgstr "Geen servicenaam opgegeven"
 
-#: src/sysmanage_agent/operations/system_control.py:258
+#: src/sysmanage_agent/operations/system_control.py:257
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "Kan service %s niet opnieuw starten: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:269
+#: src/sysmanage_agent/operations/system_control.py:268
 msgid "Refused to restart invalid service name"
 msgstr "Niet toegestaan om ongeldige service naam opnieuw te starten"
 
-#: src/sysmanage_agent/operations/system_control.py:270
+#: src/sysmanage_agent/operations/system_control.py:269
 msgid "Invalid service name"
 msgstr "Ongeldige servicenaam"
 
-#: src/sysmanage_agent/operations/system_control.py:274
+#: src/sysmanage_agent/operations/system_control.py:273
 msgid "No supported service manager was found on this host"
 msgstr "Er is geen ondersteunde servicemanger gevonden op deze host"
 
-#: src/sysmanage_agent/operations/system_control.py:330
+#: src/sysmanage_agent/operations/system_control.py:329
 msgid "System reboot scheduled in 1 minute"
 msgstr "Systeemherstart over 1 minuut gepland"
 
-#: src/sysmanage_agent/operations/system_control.py:334
+#: src/sysmanage_agent/operations/system_control.py:333
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "Kan systeem niet opnieuw opstarten: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:354
+#: src/sysmanage_agent/operations/system_control.py:353
 msgid "System shutdown scheduled in 1 minute"
 msgstr "Systeemafsluiting over 1 minuut gepland"
 
-#: src/sysmanage_agent/operations/system_control.py:358
+#: src/sysmanage_agent/operations/system_control.py:357
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "Mislukt om systeem af te sluiten: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:433
+#: src/sysmanage_agent/operations/system_control.py:432
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "Agent bijwerken mislukt: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:477
+#: src/sysmanage_agent/operations/system_control.py:476
 msgid "The snap store updates this agent automatically"
 msgstr "De Snap Store werkt deze agent automatisch bij"
 
-#: src/sysmanage_agent/operations/system_control.py:497
+#: src/sysmanage_agent/operations/system_control.py:496
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself. On the host, run "
@@ -5181,7 +5236,7 @@ msgstr ""
 "%(command)s uit, of installeer de service van de agent met %(script)s, die "
 "de agent bij elke start bijwerkt."
 
-#: src/sysmanage_agent/operations/system_control.py:512
+#: src/sysmanage_agent/operations/system_control.py:511
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
@@ -5190,20 +5245,20 @@ msgstr ""
 "De Flatpak-sandbox kan de agent niet zelf bijwerken: de agent stopt nu, en "
 "de service voert %(command)s uit voordat de agent opnieuw wordt gestart."
 
-#: src/sysmanage_agent/operations/system_control.py:528
+#: src/sysmanage_agent/operations/system_control.py:527
 msgid "Cannot detect Linux distribution"
 msgstr "Kan Linux-distributie niet detecteren"
 
-#: src/sysmanage_agent/operations/system_control.py:556
+#: src/sysmanage_agent/operations/system_control.py:555
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "Niet-ondersteunde Linux-distributie: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:575
+#: src/sysmanage_agent/operations/system_control.py:574
 msgid "The agent is already at the latest version its repository offers"
 msgstr "De agent heeft al de nieuwste versie die zijn repository aanbiedt"
 
-#: src/sysmanage_agent/operations/system_control.py:582
+#: src/sysmanage_agent/operations/system_control.py:581
 msgid ""
 "No package repository on this host offers sysmanage-agent (it was installed "
 "from a downloaded package), so it cannot update itself. Add the SysManage "
@@ -5214,11 +5269,11 @@ msgstr ""
 "bijwerken. Voeg de SysManage-pakketrepository toe of installeer het nieuwe "
 "pakket handmatig."
 
-#: src/sysmanage_agent/operations/system_control.py:595
+#: src/sysmanage_agent/operations/system_control.py:594
 msgid "Agent updated successfully"
 msgstr "Agent succesvol bijgewerkt"
 
-#: src/sysmanage_agent/operations/system_control.py:613
+#: src/sysmanage_agent/operations/system_control.py:612
 msgid "This agent runs from a source checkout; update it there"
 msgstr "Deze agent draait vanaf een broncheckout; update deze daar"
 
@@ -5240,12 +5295,12 @@ msgstr ""
 "Agent-upgrade naar %s gestart; de agent start opnieuw wanneer deze is "
 "geïnstalleerd"
 
-#: src/sysmanage_agent/operations/system_control.py:680
+#: src/sysmanage_agent/operations/system_control.py:702
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Mislukt om antivirus status bijwerking te verzenden: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:702
+#: src/sysmanage_agent/operations/system_control.py:724
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "Mislukt om commerciële antivirus status bijwerking te verzenden: %s"
@@ -5260,87 +5315,87 @@ msgid "Applying updates in the background: %d"
 msgstr "Updates worden op de achtergrond toegepast: %d"
 
 # Ubuntu Pro functionality
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:110
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:113
 msgid "Ubuntu Pro token is required"
 msgstr "Ubuntu Pro token is vereist"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:113
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:116
 msgid "Invalid Ubuntu Pro token format"
 msgstr "Ongeldig Ubuntu Pro tokenformaat"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:134
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:137
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "Ubuntu Pro abonnement succesvol gekoppeld"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:141
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:145
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:144
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:148
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "Fout bij koppelen Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:150
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:153
 #, python-format
 msgid "Error attaching Ubuntu Pro: %s"
 msgstr "Fout bij het koppelen van Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:196
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:199
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "Ubuntu Pro abonnement succesvol ontkoppeld"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:201
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:205
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:204
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:208
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "Fout bij ontkoppelen Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:210
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:213
 #, python-format
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "Fout bij het ontkoppelen van Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:220
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:271
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:223
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:274
 msgid "Service name is required"
 msgstr "Service-naam is vereist"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:223
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:274
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:226
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:277
 msgid "Unknown Ubuntu Pro service"
 msgstr "Onbekende Ubuntu Pro service"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:241
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:244
 #, python-format
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "Ubuntu Pro-service %s succesvol ingeschakeld"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:248
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:254
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:251
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:257
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "Kan Ubuntu Pro-service %s niet inschakelen: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:263
 #, python-format
 msgid "Error enabling Ubuntu Pro service %s: %s"
 msgstr "Fout bij inschakelen Ubuntu Pro-service %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:292
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:295
 #, python-format
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "Ubuntu Pro-service %s succesvol uitgeschakeld"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:299
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:305
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:302
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:308
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "Kan Ubuntu Pro-service %s niet uitschakelen: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:311
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:314
 #, python-format
 msgid "Error disabling Ubuntu Pro service %s: %s"
 msgstr "Fout bij uitschakelen Ubuntu Pro-service %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:342
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
 #, python-format
 msgid "Failed to send OS update after Ubuntu Pro change: %s"
 msgstr "Fout bij verzenden OS-update na Ubuntu Pro wijziging: %s"
@@ -5663,24 +5718,24 @@ msgstr "Fout bij ophalen van opgeslagen host_id: %s"
 msgid "Error retrieving stored approval data: %s"
 msgstr "Fout bij het ophalen van opgeslagen goedkeurings data: %s"
 
-#: src/sysmanage_agent/registration/discovery.py:76
+#: src/sysmanage_agent/registration/discovery.py:81
 msgid "No SysManage servers discovered on the network"
 msgstr "Geen SysManage-servers ontdekt op het netwerk"
 
-#: src/sysmanage_agent/registration/discovery.py:125
+#: src/sysmanage_agent/registration/discovery.py:130
 msgid "Invalid JSON response from unknown source"
 msgstr "Ongeldige JSON-antwoord van onbekende bron"
 
-#: src/sysmanage_agent/registration/discovery.py:160
+#: src/sysmanage_agent/registration/discovery.py:165
 #, python-format
 msgid "Error during broadcast discovery: %s"
 msgstr "Fout tijdens broadcast ontdekking: %s"
 
-#: src/sysmanage_agent/registration/discovery.py:214
+#: src/sysmanage_agent/registration/discovery.py:219
 msgid "Invalid JSON announcement from unknown source"
 msgstr "Ongeldige JSON-aankondiging van onbekende bron"
 
-#: src/sysmanage_agent/registration/discovery.py:222
+#: src/sysmanage_agent/registration/discovery.py:227
 #, python-format
 msgid "Error listening for announcements: %s"
 msgstr "Fout bij luisteren naar aankondigingen: %s"

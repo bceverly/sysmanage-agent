@@ -275,8 +275,10 @@ def first_boot(request: Dict[str, Any]) -> str:
         "    sleep 20\n"
         "  done\n"
         "fi\n"
+        # Root's, read by the agent's group: the agent never writes its own
+        # configuration (28.3).
         "if getent group sysmanage-agent >/dev/null; then\n"
-        "  chown sysmanage-agent:sysmanage-agent /etc/sysmanage-agent.yaml\n"
+        "  chown root:sysmanage-agent /etc/sysmanage-agent.yaml\n"
         "  chmod 0640 /etc/sysmanage-agent.yaml\n"
         "fi\n"
         "systemctl enable sysmanage-agent\n"

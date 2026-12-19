@@ -21,6 +21,11 @@ from tests.lucky13.conftest import REPO
 
 # (check, repo-relative path) -> why this occurrence is safe.
 ALLOWED = {
+    ("9", "scripts/check_malware_self_match.py"): (
+        "the malware rule feed's web-shell pattern names str_rot13 as something "
+        "malware calls; it is a detection rule matched against files, never "
+        "crypto this code performs"
+    ),
     ("4", "src/security/pq_native.py"): (
         "loads the post-quantum C module from a fixed name beside itself in "
         "the installed package (pqnative/_pqnative*.so, compiled by the package "
@@ -43,6 +48,11 @@ ALLOWED = {
         "the read-only storage audit TESTS for write bits (mode & 0o222) on "
         "finished backup packs to report ones a host could still change; it "
         "never sets a mode or changes a file"
+    ),
+    ("6", "scripts/check-packaged-sudoers.sh"): (
+        "the package CI's sudoers check (28.3) ASKS sudo whether the agent's "
+        "account may run chmod 0666 /etc/shadow (sudo -n -l, which runs "
+        "nothing) and fails when it may; it never sets a mode"
     ),
     ("4", "scripts/translate_i18n.py"): (
         "developer translation tool loading this repository's own i18n_strict.py; "

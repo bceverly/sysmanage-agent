@@ -17,6 +17,9 @@
 #                                      dependency
 #   sysmanage-dollar-anchor-validator  a whole-value regex ending in "$",
 #                                      which lets a final newline through
+#   sysmanage-unverified-tls           TLS with certificate verification
+#                                      off, in code or in a config / command
+#                                      a plan writes for a host
 #
 # The file is identical in sysmanage, sysmanage-agent and
 # sysmanage-professional-plus except for this header; the master copy is
@@ -410,3 +413,67 @@ rules:
       - metavariable-regex:
           metavariable: $RE
           regex: ^(?!.*\(\?[a-z]*m)
+
+  # -------------------------------------------------------------------------
+  # 6. TLS with certificate verification switched off
+  # -------------------------------------------------------------------------
+  - id: sysmanage-unverified-tls
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This switches TLS certificate verification off (or writes a setting or
+      command that does, for a host).  Without it anyone in the path can
+      impersonate the server and read or change what is sent, credentials
+      included.  Trust the right CA instead (a ca_bundle / cafile / the
+      SysManage CA, or a pinned key); never fall back to unverified TLS.  A
+      deliberate exception (a loopback self-probe that only reads a public
+      key, a lab tool behind an explicit --insecure flag) carries its reason
+      on the line: # nosemgrep: sysmanage-unverified-tls -- <why>.
+    metadata:
+      category: security
+      cwe: "CWE-295: Improper Certificate Validation"
+      roadmap: "28.4"
+    # A flagged literal is reported where it is written, not again wherever
+    # the variable holding it is used.
+    options:
+      constant_propagation: false
+    paths:
+      exclude:
+        - "**/tests/**"
+        - "**/test_*.py"
+    pattern-either:
+      # The ssl module, by hand.
+      - pattern: $CTX.verify_mode = ssl.CERT_NONE
+      - pattern: $CTX.check_hostname = False
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: ssl._create_stdlib_context(...)
+      - pattern: $F(..., cert_reqs=ssl.CERT_NONE, ...)
+      - pattern: $F(..., ssl_cert_reqs=ssl.CERT_NONE, ...)
+      - pattern: $F(..., ssl_cert_reqs=None, ...)
+      - pattern: $F(..., ssl_cert_reqs="none", ...)
+      - pattern: $F(..., validate=ssl.CERT_NONE, ...)
+      # requests / httpx / aiohttp / OTLP and gRPC exporters.
+      - pattern: $F(..., verify=False, ...)
+      - pattern: $F(..., verify_ssl=False, ...)
+      - pattern: $F(..., ssl=False, ...)
+      - pattern: $F(..., insecure=True, ...)
+      - pattern: $SESSION.verify = False
+      # A config written for a host (an agent's YAML, a vault section).
+      - pattern: '{..., "verify_ssl": False, ...}'
+      - pattern: '{..., "verify": False, ...}'
+      # A command or a config file a plan writes for a host.
+      # (A string that is only a docstring or a comment-like statement is
+      # documentation, not a setting: it is left alone.)
+      - patterns:
+          - pattern: '"$STR"'
+          - pattern-either:
+              - pattern-inside: $X = ...
+              - pattern-inside: $X += ...
+              - pattern-inside: return ...
+              - pattern-inside: yield ...
+              - pattern-inside: $F(...)
+              - pattern-inside: '[...]'
+              - pattern-inside: '{...}'
+          - metavariable-regex:
+              metavariable: $STR
+              regex: (?is).*(\bcurl\b[^\n]*\s(-[a-z]*k[a-z]*|--insecure)(\s|$)|--no-check-certificate|\bverify_ssl:\s*(false|no)\b|\b(tls_skip_verify|insecure_skip_verify|insecure):\s*true\b|-SkipCertificateCheck\b|\bsslverify\s*=\s*(0|false|no)\b|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*0)

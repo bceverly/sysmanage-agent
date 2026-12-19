@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.agent_helper_files_support import sign
+from tests.agent_helper_files_support import HOST, sign
 
 PATHS = ("FSTAB", "GRUB", "UFW_DEFAULT", "UFW_BEFORE", "SYSCTL_DROP_IN", "APT_DIR",
          "OS_RELEASE", "SHELLS", "RC_D", "RC_EXAMPLES", "RC_CONF", "FREEBSD_REPOS")  # fmt: skip
@@ -72,7 +72,7 @@ def env(helper, server, tmp_path, monkeypatch):
     _move(part, base)
     homes = base / "home"
     homes.mkdir()
-    rules = {"playbooks": {"server_identity_sha256": server["pin"]},
+    rules = {"playbooks": {"server_identity_sha256": server["pin"], "host_id": HOST},
              "host_changes": {"enabled": True, "home_roots": [str(homes)]}}  # fmt: skip
     ns = SimpleNamespace(helper=helper, server=server, part=part, stub=stub, base=base,
                          homes=homes, rules=rules, tmp=tmp_path)  # fmt: skip

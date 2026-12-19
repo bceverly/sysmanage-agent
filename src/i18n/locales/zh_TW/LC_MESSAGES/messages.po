@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-17 20:31-0500\n"
+"POT-Creation-Date: 2026-12-18 12:45-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -80,17 +80,36 @@ msgstr "無法使用此代理程式的後量子身分金鑰：%s"
 msgid "⚠️  Cannot access {config_dir}, falling back to {fallback_dir}"
 msgstr "⚠️  無法存取 {config_dir}，回退到 {fallback_dir}"
 
-#: src/security/client_tls.py:90
+#: src/security/client_tls.py:94
 #, python-format
 msgid "This host's certificate expired on %s; requesting a new one"
 msgstr "此主機的憑證已於 %s 過期；正在請求新憑證"
 
-#: src/security/client_tls.py:101
+#: src/security/client_tls.py:105
 #, python-format
 msgid "This host's certificate could not be loaded and is not presented: %s"
 msgstr "無法載入此主機的憑證，因此不會出示：%s"
 
-#: src/security/client_tls.py:114
+#: src/security/client_tls.py:128
+msgid ""
+"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public"
+" key (64 hex digits), or a list of them."
+msgstr ""
+"server.server_spki_sha256 必須是伺服器 TLS 公開金鑰的十六進位 SHA-256（64 位十六進位數字），或由其組成的清單。"
+
+#: src/security/client_tls.py:155
+msgid ""
+"Refusing to connect: server.verify_ssl is false and the server's key is not "
+"pinned, so nothing would prove this is your SysManage server. Trust its "
+"certificate authority with server.ca_bundle and set verify_ssl back to true,"
+" or pin the server's key with server.server_spki_sha256 (and do not set "
+"server.tls_inspection)."
+msgstr ""
+"拒絕連線：server.verify_ssl 為 false 且伺服器金鑰未固定，因此無法證明這是你的 SysManage 伺服器。請透過 "
+"server.ca_bundle 信任其憑證授權單位並將 verify_ssl 改回 true，或透過 "
+"server.server_spki_sha256 固定伺服器金鑰（並且不要設定 server.tls_inspection）。"
+
+#: src/security/client_tls.py:175
 msgid ""
 "server.tls_inspection is true: the server's TLS certificate is not pinned on"
 " this host. A TLS-inspecting proxy also removes this host's client "
@@ -405,56 +424,53 @@ msgid ""
 " target to restate-proxy on the server, and the backup policy is sent again."
 msgstr "此備份目標使用 NFS，而此代理程式已不再支援 NFS。請在伺服器上將該目標切換為 restate-proxy，之後備份策略會重新傳送。"
 
-#: src/sysmanage_agent/backup/key_files.py:101
-msgid "The server sent no usable keys"
-msgstr "伺服器未傳送可用的金鑰"
-
-#: src/sysmanage_agent/backup/key_files.py:103
-msgid "The server sent something that is not a secret key"
-msgstr "伺服器傳送的內容不是私密金鑰"
-
-#: src/sysmanage_agent/backup/key_files.py:111
-msgid "No tmpfs to stage the key on"
-msgstr "沒有可用於暫存金鑰的 tmpfs"
-
-#: src/sysmanage_agent/backup/key_files.py:153
-msgid "This host is not approved yet"
-msgstr "此主機尚未獲得核准"
-
-#: src/sysmanage_agent/backup/key_files.py:169
-#, python-format
-msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
-msgstr "伺服器未發放備份金鑰：HTTP %(status)s，%(detail)s"
-
-#: src/sysmanage_agent/backup/key_files.py:177
-msgid "no reason given"
-msgstr "未說明原因"
-
-#: src/sysmanage_agent/backup/key_files.py:196
-msgid "This operating system has no RAM file system for backup keys"
-msgstr "此作業系統沒有可用於備份金鑰的 RAM 檔案系統"
-
-#: src/sysmanage_agent/backup/key_files.py:251
-#: src/sysmanage_agent/backup/key_files.py:259
-#: src/sysmanage_agent/backup/key_files.py:275
+#: src/sysmanage_agent/backup/key_files.py:71
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "無法為備份金鑰準備 RAM 檔案系統：%s"
 
-#: src/sysmanage_agent/backup/key_files.py:294
-#: src/sysmanage_agent/backup/key_files.py:316
-#: src/sysmanage_agent/backup/key_files.py:345
-#: src/sysmanage_agent/backup/key_files.py:365
+#: src/sysmanage_agent/backup/key_files.py:76
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "無法安裝備份金鑰：%s"
 
-#: src/sysmanage_agent/backup/key_files.py:425
+#: src/sysmanage_agent/backup/key_files.py:111
+msgid "The server sent no usable keys"
+msgstr "伺服器未傳送可用的金鑰"
+
+#: src/sysmanage_agent/backup/key_files.py:113
+msgid "The server sent something that is not a secret key"
+msgstr "伺服器傳送的內容不是私密金鑰"
+
+#: src/sysmanage_agent/backup/key_files.py:121
+msgid "No tmpfs to stage the key on"
+msgstr "沒有可用於暫存金鑰的 tmpfs"
+
+#: src/sysmanage_agent/backup/key_files.py:163
+#: src/sysmanage_agent/core/package_vouch.py:56
+msgid "This host is not approved yet"
+msgstr "此主機尚未獲得核准"
+
+#: src/sysmanage_agent/backup/key_files.py:179
+#, python-format
+msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
+msgstr "伺服器未發放備份金鑰：HTTP %(status)s，%(detail)s"
+
+#: src/sysmanage_agent/backup/key_files.py:187
+#: src/sysmanage_agent/core/package_vouch.py:79
+msgid "no reason given"
+msgstr "未說明原因"
+
+#: src/sysmanage_agent/backup/key_files.py:206
+msgid "This operating system has no RAM file system for backup keys"
+msgstr "此作業系統沒有可用於備份金鑰的 RAM 檔案系統"
+
+#: src/sysmanage_agent/backup/key_files.py:420
 #: src/sysmanage_agent/backup/keys_mixin.py:64
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "此 restate 無法為快照簽章；請升級 restate。"
 
-#: src/sysmanage_agent/backup/key_files.py:428
+#: src/sysmanage_agent/backup/key_files.py:423
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "此 restate 無法解密加密的存放庫；請升級 restate。"
 
@@ -993,50 +1009,50 @@ msgstr "無法檢測 Ubuntu 發行版升級：%s"
 msgid "Failed to detect openSUSE version upgrades: %s"
 msgstr "無法檢測 openSUSE 版本升級：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:120
+#: src/sysmanage_agent/collection/linux_update_applicators.py:121
 #, python-format
 msgid "Failed to apply APT updates: %s"
 msgstr "無法應用 APT 更新：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:253
+#: src/sysmanage_agent/collection/linux_update_applicators.py:259
 #, python-format
 msgid "Failed to apply DNF updates: %s"
 msgstr "無法應用 DNF 更新：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:273
+#: src/sysmanage_agent/collection/linux_update_applicators.py:279
 #, python-format
 msgid "No device ID found for firmware package: %s"
 msgstr "韌體套件未找到裝置ID：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:279
+#: src/sysmanage_agent/collection/linux_update_applicators.py:285
 msgid "No device ID available for firmware update"
 msgstr "韌體更新沒有可用的裝置ID"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:311
+#: src/sysmanage_agent/collection/linux_update_applicators.py:323
 msgid "Firmware update failed"
 msgstr "韌體更新失敗"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:314
+#: src/sysmanage_agent/collection/linux_update_applicators.py:326
 #, python-format
 msgid "Failed to update firmware for %s: %s"
 msgstr "更新%s韌體失敗：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:328
+#: src/sysmanage_agent/collection/linux_update_applicators.py:340
 #, python-format
 msgid "Exception during firmware update for %s: %s"
 msgstr "在更新 %s 的固件期間發生異常：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:379
+#: src/sysmanage_agent/collection/linux_update_applicators.py:391
 #, python-format
 msgid "Failed to apply Ubuntu release upgrade: %s"
 msgstr "無法應用 Ubuntu 發行版升級：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:432
+#: src/sysmanage_agent/collection/linux_update_applicators.py:444
 #, python-format
 msgid "Failed to apply Fedora release upgrade: %s"
 msgstr "無法應用 Fedora 發行版升級：%s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:472
+#: src/sysmanage_agent/collection/linux_update_applicators.py:484
 #, python-format
 msgid "Failed to apply openSUSE release upgrade: %s"
 msgstr "傳送初始資料更新失敗：%s"
@@ -1460,12 +1476,12 @@ msgstr "上次重新啟動後已安裝系統修補程式"
 msgid "A new kernel was installed after the last restart"
 msgstr "上次重新啟動後已安裝新的核心"
 
-#: src/sysmanage_agent/collection/release_targets.py:176
+#: src/sysmanage_agent/collection/release_targets.py:204
 #, python-format
 msgid "Could not read the release index %s: %s"
 msgstr "無法讀取發行版索引 %s：%s"
 
-#: src/sysmanage_agent/collection/release_targets.py:203
+#: src/sysmanage_agent/collection/release_targets.py:231
 #, python-format
 msgid "Could not save the release targets: %s"
 msgstr "無法儲存發行版目標：%s"
@@ -1480,19 +1496,17 @@ msgstr "未檢測到任何套件或不支援的套件管理器"
 msgid "Error detecting roles: %s"
 msgstr "檢測角色時發生錯誤：%s"
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:64
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:65
 #, python-format
 msgid "Error getting installed packages: %s"
 msgstr "取得已安裝的包時發生錯誤：%s"
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:310
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:304
 #, python-format
 msgid "Error getting pkgin packages: %s"
 msgstr "取得pkgin包時發生錯誤：%s"
 
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:347
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:364
-#: src/sysmanage_agent/collection/role_detection_package_managers.py:391
+#: src/sysmanage_agent/collection/role_detection_package_managers.py:309
 #, python-format
 msgid "Error getting pkg packages: %s"
 msgstr "取得pkg包時發生錯誤：%s"
@@ -1715,13 +1729,13 @@ msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch 超時，超過 10 分鐘"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:897
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:626
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:625
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "不支援的套件管理器: %s"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:953
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:684
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:683
 #, python-format
 msgid "Failed to apply updates: %s"
 msgstr "無法應用更新：%s"
@@ -1863,25 +1877,25 @@ msgstr "更新套件 '%s' 失敗：%s"
 msgid "Exception updating package '%s': %s"
 msgstr "更新套件 '%s' 時發生異常：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:414
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:415
 msgid "Windows Update installation failed"
 msgstr "Windows Update 安裝失敗"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:416
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:417
 #, python-format
 msgid "Failed to install Windows Update '%s': %s"
 msgstr "安裝 Windows Update '%s' 失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:468
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:467
 #, python-format
 msgid "Windows Update '%s' timed out after 30 minutes"
 msgstr "Windows Update '%s' 在 30 分鐘後逾時"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:474
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:473
 msgid "Installation timed out after 30 minutes"
 msgstr "安裝超時，超過 30 分鐘"
 
-#: src/sysmanage_agent/collection/update_detection_windows_apply.py:479
+#: src/sysmanage_agent/collection/update_detection_windows_apply.py:478
 #, python-format
 msgid "Exception installing Windows Update '%s': %s"
 msgstr "安裝 Windows 更新 '%s' 時發生異常：%s"
@@ -2315,7 +2329,7 @@ msgid "Error collecting/sending antivirus status: %s"
 msgstr "收集/發送防病毒軟件狀態時發生錯誤：%s"
 
 #: src/sysmanage_agent/communication/data_collector.py:400
-#: src/sysmanage_agent/operations/system_control.py:197
+#: src/sysmanage_agent/operations/system_control.py:196
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
 msgstr "收集/傳送商業防毒軟體狀態失敗：%s"
@@ -2925,7 +2939,7 @@ msgid "In-flight journal reconciliation failed: %s"
 msgstr "飛行日誌對帳失敗：%s"
 
 #: src/sysmanage_agent/core/agent_utils.py:70
-#: src/sysmanage_agent/core/service_manager.py:340
+#: src/sysmanage_agent/core/service_manager.py:352
 msgid "systemctl not found"
 msgstr "找不到 systemctl"
 
@@ -2984,138 +2998,136 @@ msgstr "通用命令巢狀層級過深"
 msgid "Generic command missing nested command_type"
 msgstr "通用命令缺少巢狀的 command_type"
 
-#: src/sysmanage_agent/core/agent_utils.py:587
+#: src/sysmanage_agent/core/agent_utils.py:589
 #, python-format
 msgid "Unknown command type: %s"
 msgstr "未知的命令類型：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:589
+#: src/sysmanage_agent/core/agent_utils.py:591
 #, python-format
 msgid "Refused a command from the server: %s"
 msgstr "拒絕從服務器傳來的命令：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:648
+#: src/sysmanage_agent/core/agent_utils.py:660
 #, python-format
 msgid "Failed to queue script execution result: %s"
 msgstr "無法將腳本執行結果排隊：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:667
+#: src/sysmanage_agent/core/agent_utils.py:679
 #, python-format
 msgid "Error checking execution UUID: %s"
 msgstr "檢查執行 UUID 時出錯：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:681
+#: src/sysmanage_agent/core/agent_utils.py:693
 msgid "No execution UUID provided, cannot track"
 msgstr "未提供執行 UUID，無法追蹤"
 
-#: src/sysmanage_agent/core/agent_utils.py:696
+#: src/sysmanage_agent/core/agent_utils.py:708
 #, python-format
 msgid "Execution UUID %s already exists in database"
 msgstr "執行 UUID %s 已存在於資料庫中"
 
-#: src/sysmanage_agent/core/agent_utils.py:721
+#: src/sysmanage_agent/core/agent_utils.py:733
 #, python-format
 msgid "Error storing execution UUID: %s"
 msgstr "存儲執行 UUID 時發生錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:743
+#: src/sysmanage_agent/core/agent_utils.py:755
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr "動作無效或缺少。必須是下列其中之一：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:748
-#: src/sysmanage_agent/core/agent_utils.py:912
+#: src/sysmanage_agent/core/agent_utils.py:760
+#: src/sysmanage_agent/core/agent_utils.py:924
 msgid "No services specified"
 msgstr "未指定服務"
 
-#: src/sysmanage_agent/core/agent_utils.py:754
+#: src/sysmanage_agent/core/agent_utils.py:766
 msgid "Invalid service list"
 msgstr "無效的服務列表"
 
-#: src/sysmanage_agent/core/agent_utils.py:764
+#: src/sysmanage_agent/core/agent_utils.py:776
 msgid "Service control requires privileged mode"
 msgstr "服務控制需要特權模式"
 
-#: src/sysmanage_agent/core/agent_utils.py:786
+#: src/sysmanage_agent/core/agent_utils.py:798
 #, python-format
 msgid "Service %(action)s completed for %(count)d services"
 msgstr "已對 %(count)d 個服務完成服務動作 %(action)s"
 
-#: src/sysmanage_agent/core/agent_utils.py:791
+#: src/sysmanage_agent/core/agent_utils.py:803
 #, python-format
 msgid "Error in service control handler: %s"
 msgstr "服務控制處理程序錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:840
-#: src/sysmanage_agent/core/agent_utils.py:883
-#: src/sysmanage_agent/core/service_manager.py:195
-#: src/sysmanage_agent/operations/system_control.py:288
+#: src/sysmanage_agent/core/agent_utils.py:852
+#: src/sysmanage_agent/core/agent_utils.py:895
+#: src/sysmanage_agent/core/service_manager.py:196
+#: src/sysmanage_agent/operations/system_control.py:287
 msgid "Unknown error"
 msgstr "未知錯誤"
 
-#: src/sysmanage_agent/core/agent_utils.py:845
+#: src/sysmanage_agent/core/agent_utils.py:857
 #, python-format
 msgid "Service %s timed out after 30 seconds"
 msgstr "服務動作 %s 在 30 秒後逾時"
 
-#: src/sysmanage_agent/core/agent_utils.py:847
+#: src/sysmanage_agent/core/agent_utils.py:859
 #, python-format
 msgid "Service control timeout for %s: %s"
 msgstr "%s 的服務控制逾時:%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:853
+#: src/sysmanage_agent/core/agent_utils.py:865
 #, python-format
 msgid "Service control error for %s: %s"
 msgstr "%s 的服務控制錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:868
-#: src/sysmanage_agent/core/service_manager.py:154
-#: src/sysmanage_agent/core/service_manager.py:334
-#: src/sysmanage_agent/core/service_manager.py:339
+#: src/sysmanage_agent/core/agent_utils.py:880
+#: src/sysmanage_agent/core/service_manager.py:66
 #, python-format
 msgid "Invalid service name: %s"
 msgstr "無效的服務名稱：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:888
+#: src/sysmanage_agent/core/agent_utils.py:900
 #, python-format
 msgid "Service %s successful"
 msgstr "服務動作 %s 成功"
 
-#: src/sysmanage_agent/core/agent_utils.py:891
+#: src/sysmanage_agent/core/agent_utils.py:903
 #, python-format
 msgid "Failed to %s service %s: %s"
 msgstr "對服務 %s 執行 %s 失敗：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:901
+#: src/sysmanage_agent/core/agent_utils.py:913
 #, python-format
 msgid "Failed to update roles after service control: %s"
 msgstr "服務控制後更新角色失敗:%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:920
+#: src/sysmanage_agent/core/agent_utils.py:932
 msgid "Service status check requires privileged mode"
 msgstr "服務狀態檢查需要特權模式"
 
-#: src/sysmanage_agent/core/agent_utils.py:936
+#: src/sysmanage_agent/core/agent_utils.py:948
 #, python-format
 msgid "Service status check completed for %d services"
 msgstr "已完成 %d 個服務的狀態檢查"
 
-#: src/sysmanage_agent/core/agent_utils.py:941
+#: src/sysmanage_agent/core/agent_utils.py:953
 #, python-format
 msgid "Error in service status handler: %s"
 msgstr "服務狀態處理程序錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:959
-#: src/sysmanage_agent/core/agent_utils.py:976
+#: src/sysmanage_agent/core/agent_utils.py:971
+#: src/sysmanage_agent/core/agent_utils.py:988
 #, python-format
 msgid "Service status error for %s: %s"
 msgstr "%s 的服務狀態錯誤:%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:964
+#: src/sysmanage_agent/core/agent_utils.py:976
 msgid "Service status check timed out after 10 seconds"
 msgstr "服務狀態檢查在 10 秒後逾時"
 
-#: src/sysmanage_agent/core/agent_utils.py:966
+#: src/sysmanage_agent/core/agent_utils.py:978
 #, python-format
 msgid "Service status timeout for %s: %s"
 msgstr "%s 的服務狀態逾時:%s"
@@ -3163,6 +3175,16 @@ msgstr "位於 '%s' 的 enrollment_token 已被忽略；它必須位於最上層
 msgid "Failed to queue synthetic command_result for in-flight journal: %s"
 msgstr "無法將合成的 command_result 加入執行中日誌佇列：%s"
 
+#: src/sysmanage_agent/core/package_vouch.py:81
+#, python-format
+msgid "The server did not vouch for the package: %s"
+msgstr "伺服器未為該套件擔保：%s"
+
+#: src/sysmanage_agent/core/package_vouch.py:132
+#, python-format
+msgid "The server could not be asked for the package checksum: %s"
+msgstr "無法向伺服器請求套件校驗和：%s"
+
 #: src/sysmanage_agent/core/root_helper.py:96
 #, python-format
 msgid ""
@@ -3173,7 +3195,7 @@ msgstr ""
 "root 協助程式拒絕了此操作，因為其規則檔案 %(file)s 中沒有 \"%(section)s\" "
 "區段（套件升級絕不會變更已編輯過的規則檔案）。請以 root 身分將以下內容加入該檔案，然後再試一次：%(text)s"
 
-#: src/sysmanage_agent/core/service_manager.py:226
+#: src/sysmanage_agent/core/service_manager.py:227
 #, python-format
 msgid "Service %(service)s did not stop within %(seconds)d seconds"
 msgstr "服務 %(service)s 未在 %(seconds)d 秒內停止"
@@ -3296,7 +3318,7 @@ msgid "Refused: a system, administrative or agent group"
 msgstr "拒絕: 系統、管理或代理群組"
 
 #: src/sysmanage_agent/operations/account_protection.py:194
-#: src/sysmanage_agent/operations/account_validation.py:108
+#: src/sysmanage_agent/operations/account_validation.py:109
 #: src/sysmanage_agent/operations/user_account_operations.py:354
 msgid "Refused: not a valid primary group"
 msgstr "拒絕: 不是有效的主群組"
@@ -3309,25 +3331,25 @@ msgstr "拒絕: 殼不列在 /etc/shells 中"
 msgid "Refused: the home directory is not under a home root"
 msgstr "拒絕: 家目錄不在家根目錄下"
 
-#: src/sysmanage_agent/operations/account_validation.py:104
-#: src/sysmanage_agent/operations/account_validation.py:129
+#: src/sysmanage_agent/operations/account_validation.py:105
+#: src/sysmanage_agent/operations/account_validation.py:130
 msgid "Refused: not a valid user name"
 msgstr "拒絕: 不是有效的用戶名稱"
 
-#: src/sysmanage_agent/operations/account_validation.py:110
+#: src/sysmanage_agent/operations/account_validation.py:111
 msgid "Refused: the full name holds characters it may not"
 msgstr "拒絕: 完整名稱包含不可允許的字符"
 
-#: src/sysmanage_agent/operations/account_validation.py:117
-#: src/sysmanage_agent/operations/account_validation.py:128
+#: src/sysmanage_agent/operations/account_validation.py:118
+#: src/sysmanage_agent/operations/account_validation.py:129
 msgid "Refused: not a valid group name"
 msgstr "拒絕: 不是有效的群組名稱"
 
-#: src/sysmanage_agent/operations/account_validation.py:134
+#: src/sysmanage_agent/operations/account_validation.py:135
 msgid "Refused: on macOS a uid or gid must be 500 or above"
 msgstr "拒絕: 在 macOS 上，uid 或 gid 必須大於或等於 500"
 
-#: src/sysmanage_agent/operations/account_validation.py:135
+#: src/sysmanage_agent/operations/account_validation.py:136
 msgid "Refused: a uid or gid must be a whole number above 0"
 msgstr "拒絕: uid 或 gid 必須是大于 0 的整數"
 
@@ -3352,17 +3374,17 @@ msgstr "儲存庫已存在：%s"
 msgid "Invalid repository URL"
 msgstr "無效的存儲庫 URL"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:207
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:218
 #, python-format
 msgid "Invalid repository name: %s"
 msgstr "無效的儲存庫名稱：%s"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:235
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:246
 #, python-format
 msgid "Error listing %s repositories: %s"
 msgstr "列出 %s 儲存庫時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:255
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:266
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:118
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:184
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
@@ -3370,7 +3392,7 @@ msgstr "列出 %s 儲存庫時發生錯誤：%s"
 msgid "Repository removed successfully"
 msgstr "存儲庫已成功移除"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:256
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:267
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:129
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:185
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
@@ -3378,7 +3400,7 @@ msgstr "存儲庫已成功移除"
 msgid "Repository enabled successfully"
 msgstr "存儲庫已成功啟用"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:257
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:268
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:131
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:186
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
@@ -3386,12 +3408,12 @@ msgstr "存儲庫已成功啟用"
 msgid "Repository disabled successfully"
 msgstr "存儲庫已成功禁用"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:271
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:282
 #, python-format
 msgid "Invalid repository URL: %s"
 msgstr "無效的儲存庫 URL：%s"
 
-#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:284
+#: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:295
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:106
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:183
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
@@ -3597,6 +3619,32 @@ msgstr "時鐘重新同步：%s 失敗 (%s)：%s"
 msgid "Clock resync: %s succeeded"
 msgstr "時鐘重新同步：%s 成功"
 
+#: src/sysmanage_agent/operations/command_policy.py:256
+#, python-format
+msgid ""
+"command_policy.allow names an unknown command class (%s); it is ignored. "
+"Known classes: %s"
+msgstr "command_policy.allow 指定了未知的命令類別 (%s)；已忽略。已知類別：%s"
+
+#: src/sysmanage_agent/operations/command_policy.py:282
+#, python-format
+msgid ""
+"command_policy.allow in the agent configuration is not readable (%s); this "
+"host accepts inventory commands only until it is fixed"
+msgstr "無法讀取代理程式設定中的 command_policy.allow (%s)；在修正之前，此主機只接受清單類命令"
+
+#: src/sysmanage_agent/operations/command_policy.py:294
+#, python-format
+msgid ""
+"Refused by this host's command policy: %s commands are not accepted here "
+"(command_policy.allow in the agent configuration file)."
+msgstr "已被此主機的命令策略拒絕：此處不接受 %s 類命令（代理程式設定檔中的 command_policy.allow）。"
+
+#: src/sysmanage_agent/operations/command_policy.py:311
+#, python-format
+msgid "Refused %s: this host's command policy does not accept %s commands"
+msgstr "已拒絕 %s：此主機的命令策略不接受 %s 類命令"
+
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:134
 msgid ""
 "Configuration management is turned off in this host's agent configuration "
@@ -3604,7 +3652,7 @@ msgid ""
 msgstr "此主機代理配置中沒有啟用配置管理（config_management.enabled）"
 
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:175
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:346
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:349
 #, python-format
 msgid "Refusing an unusable config spec: %s"
 msgstr "拒絕一個不可用的配置規格: %s"
@@ -3616,11 +3664,11 @@ msgid ""
 msgstr "拒絕配置資料夾：配置管理已關閉此主機的代理配置中"
 
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:233
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:353
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:356
 msgid "Config profile requested but no executor is installed"
 msgstr "要求配置資料夾，但沒有安裝執行者"
 
-#: src/sysmanage_agent/operations/config_mgmt_operations.py:267
+#: src/sysmanage_agent/operations/config_mgmt_operations.py:270
 #, python-format
 msgid "The root helper refused the configuration profile: %s"
 msgstr "root 協助程式拒絕了設定檔：%s"
@@ -3664,36 +3712,36 @@ msgstr "自定義指標排程錯誤：%s"
 msgid "Failed to send custom metric samples: %s"
 msgstr "無法發送自定義指標樣本：%s"
 
-#: src/sysmanage_agent/operations/elevated_argv.py:38
-#: src/sysmanage_agent/operations/system_control.py:106
-#: src/sysmanage_agent/operations/system_control.py:109
+#: src/sysmanage_agent/operations/elevated_argv.py:39
+#: src/sysmanage_agent/operations/system_control.py:105
+#: src/sysmanage_agent/operations/system_control.py:108
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "命令在 %d 秒後逾時"
 
-#: src/sysmanage_agent/operations/fips_switch.py:142
+#: src/sysmanage_agent/operations/fips_switch.py:144
 #, python-format
 msgid "Could not read %s: %s"
 msgstr "無法讀取 %s：%s"
 
-#: src/sysmanage_agent/operations/fips_switch.py:181
+#: src/sysmanage_agent/operations/fips_switch.py:183
 msgid ""
 "openSUSE ships no FIPS-validated modules; FIPS mode is a SUSE Linux "
 "Enterprise feature."
 msgstr "openSUSE 不提供經過 FIPS 驗證的模組；FIPS 模式是 SUSE Linux Enterprise 的功能。"
 
-#: src/sysmanage_agent/operations/fips_switch.py:186
+#: src/sysmanage_agent/operations/fips_switch.py:188
 msgid ""
 "This release turns FIPS mode on only at installation (Red Hat removed fips-"
 "mode-setup in RHEL 10); it cannot be switched afterwards."
 msgstr "此版本僅在安裝時啟用 FIPS 模式（Red Hat 已在 RHEL 10 中移除 fips-mode-setup）；之後無法切換。"
 
-#: src/sysmanage_agent/operations/fips_switch.py:189
+#: src/sysmanage_agent/operations/fips_switch.py:191
 #, python-format
 msgid "No way to switch FIPS mode is known for this Linux (%s)."
 msgstr "目前沒有已知方法可在此 Linux (%s) 上切換 FIPS 模式。"
 
-#: src/sysmanage_agent/operations/fips_switch.py:223
+#: src/sysmanage_agent/operations/fips_switch.py:225
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "不支援的 FIPS 方法：%s"
@@ -3812,7 +3860,7 @@ msgstr "部署計劃項目過多"
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
-#: src/sysmanage_agent/operations/system_control.py:77
+#: src/sysmanage_agent/operations/system_control.py:78
 msgid "Invalid timeout"
 msgstr "無效的超時時間"
 
@@ -3842,90 +3890,90 @@ msgstr "這個密鑰的指紋與指定的並不相符"
 msgid "%s is not a user whose keyring the agent writes"
 msgstr "%s 不是代理寫入密鑰環中的使用者"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:120
+#: src/sysmanage_agent/operations/gpg_operations.py:122
 #, python-format
 msgid "Could not create GNUPGHOME %s for user %s: %s"
 msgstr "無法為使用者 %s 創建 GNUPGHOME %s：%s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:223
+#: src/sysmanage_agent/operations/gpg_operations.py:225
 msgid "Missing required parameter 'armored_key'"
 msgstr "缺少必要的參數 'armored_key'"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:231
-#: src/sysmanage_agent/operations/gpg_operations.py:397
+#: src/sysmanage_agent/operations/gpg_operations.py:233
+#: src/sysmanage_agent/operations/gpg_operations.py:399
 msgid "gpg binary not found on this host"
 msgstr "此主機上未找到 gpg 二進制文件"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:244
-#: src/sysmanage_agent/operations/gpg_operations.py:256
+#: src/sysmanage_agent/operations/gpg_operations.py:246
+#: src/sysmanage_agent/operations/gpg_operations.py:258
 #, python-format
 msgid "Refused GPG key import: %s"
 msgstr "已拒絕匯入 GPG 金鑰：%s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:276
+#: src/sysmanage_agent/operations/gpg_operations.py:278
 #, python-format
 msgid "gpg import failed (rc=%s): %s"
 msgstr "gpg 引入失敗 (rc=%s)：%s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:288
-#: src/sysmanage_agent/operations/gpg_operations.py:485
+#: src/sysmanage_agent/operations/gpg_operations.py:290
+#: src/sysmanage_agent/operations/gpg_operations.py:487
 msgid "Key imported and verified present"
 msgstr "密鑰已進口並驗證通過"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:290
+#: src/sysmanage_agent/operations/gpg_operations.py:292
 msgid "gpg import returned success but fingerprint not found"
 msgstr "gpg 導入成功返回但未找到指紋"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:296
+#: src/sysmanage_agent/operations/gpg_operations.py:298
 #, python-format
 msgid "fingerprint %s not present after import"
 msgstr "指紋 %s 在導入後不存在"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:314
+#: src/sysmanage_agent/operations/gpg_operations.py:316
 msgid "gpg could not read the key block"
 msgstr "gpg 無法讀取密鑰區塊"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:389
+#: src/sysmanage_agent/operations/gpg_operations.py:391
 msgid "Missing required parameter 'fingerprint'"
 msgstr "缺少必要的參數 'fingerprint'"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:409
+#: src/sysmanage_agent/operations/gpg_operations.py:411
 #, python-format
 msgid "Refused GPG key removal: %s"
 msgstr "拒絕 GPG 密鑰移除：%s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:454
-#: src/sysmanage_agent/operations/gpg_operations.py:487
+#: src/sysmanage_agent/operations/gpg_operations.py:456
+#: src/sysmanage_agent/operations/gpg_operations.py:489
 msgid "Key removed"
 msgstr "金鑰已被移除"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:460
+#: src/sysmanage_agent/operations/gpg_operations.py:462
 #, python-format
 msgid "gpg delete failed (rc=%s): %s"
 msgstr "gpg 刪除失敗 (rc=%s)：%s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:493
+#: src/sysmanage_agent/operations/gpg_operations.py:495
 #, python-format
 msgid "The root helper refused the key request: %s"
 msgstr "root 協助程式拒絕了金鑰要求：%s"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:521
+#: src/sysmanage_agent/operations/gpg_operations.py:523
 msgid ""
 "Running gpg as a specific Windows user is not supported by the agent; "
 "imported into the current keyring instead."
 msgstr "代理不支援在 Windows 上以特定用戶身份運行 gpg；金鑰將被導入當前的金鑰環中"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:528
+#: src/sysmanage_agent/operations/gpg_operations.py:530
 #, python-format
 msgid "target user '%s' does not exist"
 msgstr "目標使用者 '%s' 不存在"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:536
+#: src/sysmanage_agent/operations/gpg_operations.py:538
 #, python-format
 msgid "could not prepare GNUPGHOME for user '%s'"
 msgstr "無法為用戶 '%s' 設置 GNUPGHOME"
 
-#: src/sysmanage_agent/operations/gpg_operations.py:581
+#: src/sysmanage_agent/operations/gpg_operations.py:583
 msgid "a 40 or 64 digit hex fingerprint is required"
 msgstr "需要 40 或 64 位十六進制指紋"
 
@@ -4514,36 +4562,32 @@ msgstr "查詢包中沒有查詢"
 msgid "Failed to run query pack: %s"
 msgstr "執行查詢包失敗：%s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:168
-#, python-format
-msgid "%s requires a target version"
-msgstr "%s 需要目標版本"
-
-#: src/sysmanage_agent/operations/release_upgrade.py:170
-#: src/sysmanage_agent/operations/release_upgrade.py:300
-#: src/sysmanage_agent/operations/release_upgrade.py:331
+#: src/sysmanage_agent/operations/release_upgrade.py:166
 #, python-format
 msgid "Invalid target version: %s"
 msgstr "無效的目標版本：%s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:198
-#, python-format
-msgid "Cannot tell which Debian release to upgrade to: %s"
-msgstr "無法判斷要升級到哪個 Debian 版本：%s"
-
-#: src/sysmanage_agent/operations/release_upgrade.py:205
-#, python-format
-msgid "No APT sources found to move to %s"
-msgstr "找不到可切換到 %s 的 APT 來源"
-
-#: src/sysmanage_agent/operations/release_upgrade.py:293
-#: src/sysmanage_agent/operations/release_upgrade.py:322
-#: src/sysmanage_agent/operations/release_upgrade.py:335
+#: src/sysmanage_agent/operations/release_upgrade.py:170
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "未知的版本升級方法：%s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:320
+#: src/sysmanage_agent/operations/release_upgrade.py:176
+#, python-format
+msgid "%s requires a target version"
+msgstr "%s 需要目標版本"
+
+#: src/sysmanage_agent/operations/release_upgrade.py:206
+#, python-format
+msgid "Cannot tell which Debian release to upgrade to: %s"
+msgstr "無法判斷要升級到哪個 Debian 版本：%s"
+
+#: src/sysmanage_agent/operations/release_upgrade.py:213
+#, python-format
+msgid "No APT sources found to move to %s"
+msgstr "找不到可切換到 %s 的 APT 來源"
+
+#: src/sysmanage_agent/operations/release_upgrade.py:328
 msgid "Arch Linux is a rolling release; there is no release to upgrade to"
 msgstr "Arch Linux 是滾動發行版，沒有可升級到的版本"
 
@@ -4586,14 +4630,12 @@ msgstr "Windows Server 沒有功能更新；就地升級需要安裝媒體"
 msgid "The new release's userland is installed"
 msgstr "新版本的使用者空間已安裝"
 
-#: src/sysmanage_agent/operations/release_upgrade_resume.py:194
+#: src/sysmanage_agent/operations/release_upgrade_resume.py:200
 #, python-format
 msgid "The host never booted into %(target)s (running %(running)s)"
 msgstr "主機從未開機進入 %(target)s（目前執行 %(running)s）"
 
 #: src/sysmanage_agent/operations/repository_files.py:39
-#: src/sysmanage_agent/operations/repository_files.py:85
-#: src/sysmanage_agent/operations/repository_files.py:129
 msgid "Not a repository file this agent may change"
 msgstr "不是代理可以修改的存儲庫文件"
 
@@ -4827,74 +4869,74 @@ msgstr "在 OpenBSD 上，只能由以 root 身份運行的代理程式添加交
 msgid "This host is a container; its swap is the host machine's."
 msgstr "此主機是容器；它的交換記憶體是主機的。"
 
-#: src/sysmanage_agent/operations/system_control.py:75
+#: src/sysmanage_agent/operations/system_control.py:76
 msgid "No command specified"
 msgstr "未指定命令"
 
-#: src/sysmanage_agent/operations/system_control.py:182
+#: src/sysmanage_agent/operations/system_control.py:181
 #, python-format
 msgid "Failed to collect/send antivirus status: %s"
 msgstr "收集/傳送防毒軟體狀態失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:206
+#: src/sysmanage_agent/operations/system_control.py:205
 #, python-format
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "收集/傳送 Graylog 狀態失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:236
+#: src/sysmanage_agent/operations/system_control.py:235
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "更新系統失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:244
+#: src/sysmanage_agent/operations/system_control.py:243
 msgid "No service name specified"
 msgstr "未指定服務名稱"
 
-#: src/sysmanage_agent/operations/system_control.py:258
+#: src/sysmanage_agent/operations/system_control.py:257
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "重新啟動服務 %s 失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:269
+#: src/sysmanage_agent/operations/system_control.py:268
 msgid "Refused to restart invalid service name"
 msgstr "拒絕重啟無效服務名稱"
 
-#: src/sysmanage_agent/operations/system_control.py:270
+#: src/sysmanage_agent/operations/system_control.py:269
 msgid "Invalid service name"
 msgstr "無效的服務名稱"
 
-#: src/sysmanage_agent/operations/system_control.py:274
+#: src/sysmanage_agent/operations/system_control.py:273
 msgid "No supported service manager was found on this host"
 msgstr "此主機上未找到支援的服務管理器"
 
-#: src/sysmanage_agent/operations/system_control.py:330
+#: src/sysmanage_agent/operations/system_control.py:329
 msgid "System reboot scheduled in 1 minute"
 msgstr "系統將在 1 分鐘後重新啟動"
 
-#: src/sysmanage_agent/operations/system_control.py:334
+#: src/sysmanage_agent/operations/system_control.py:333
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "重新啟動系統失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:354
+#: src/sysmanage_agent/operations/system_control.py:353
 msgid "System shutdown scheduled in 1 minute"
 msgstr "系統將在 1 分鐘後關閉"
 
-#: src/sysmanage_agent/operations/system_control.py:358
+#: src/sysmanage_agent/operations/system_control.py:357
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "關閉系統失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:433
+#: src/sysmanage_agent/operations/system_control.py:432
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "更新代理失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:477
+#: src/sysmanage_agent/operations/system_control.py:476
 msgid "The snap store updates this agent automatically"
 msgstr "Snap 商店會自動更新此代理"
 
-#: src/sysmanage_agent/operations/system_control.py:497
+#: src/sysmanage_agent/operations/system_control.py:496
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself. On the host, run "
@@ -4904,27 +4946,27 @@ msgstr ""
 "Flatpak 沙箱無法自行更新代理。請在主機上執行 %(command)s，或使用 %(script)s "
 "安裝代理的服務，該服務會在每次啟動時更新代理。"
 
-#: src/sysmanage_agent/operations/system_control.py:512
+#: src/sysmanage_agent/operations/system_control.py:511
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
 " its service runs %(command)s before starting it again."
 msgstr "Flatpak 沙箱無法自行更新代理：代理現在停止，其服務會在重新啟動它之前執行 %(command)s。"
 
-#: src/sysmanage_agent/operations/system_control.py:528
+#: src/sysmanage_agent/operations/system_control.py:527
 msgid "Cannot detect Linux distribution"
 msgstr "無法偵測 Linux 發行版"
 
-#: src/sysmanage_agent/operations/system_control.py:556
+#: src/sysmanage_agent/operations/system_control.py:555
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "不支援的 Linux 發行版：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:575
+#: src/sysmanage_agent/operations/system_control.py:574
 msgid "The agent is already at the latest version its repository offers"
 msgstr "代理已經是其儲存庫提供的最新版本"
 
-#: src/sysmanage_agent/operations/system_control.py:582
+#: src/sysmanage_agent/operations/system_control.py:581
 msgid ""
 "No package repository on this host offers sysmanage-agent (it was installed "
 "from a downloaded package), so it cannot update itself. Add the SysManage "
@@ -4933,11 +4975,11 @@ msgstr ""
 "此主機上沒有任何套件儲存庫提供 sysmanage-agent（它是從下載的套件安裝的），因此無法自行更新。請新增 SysManage "
 "套件儲存庫，或手動安裝新套件。"
 
-#: src/sysmanage_agent/operations/system_control.py:595
+#: src/sysmanage_agent/operations/system_control.py:594
 msgid "Agent updated successfully"
 msgstr "代理更新成功"
 
-#: src/sysmanage_agent/operations/system_control.py:613
+#: src/sysmanage_agent/operations/system_control.py:612
 msgid "This agent runs from a source checkout; update it there"
 msgstr "此代理從原始碼簽出目錄執行；請在那裡更新它"
 
@@ -4957,12 +4999,12 @@ msgstr "代理已經是最新版本（%s）"
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "已開始將代理升級至 %s；安裝完成後代理會重新啟動"
 
-#: src/sysmanage_agent/operations/system_control.py:680
+#: src/sysmanage_agent/operations/system_control.py:702
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "傳送防毒狀態更新失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:702
+#: src/sysmanage_agent/operations/system_control.py:724
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "傳送商業防毒狀態更新失敗：%s"
@@ -4977,87 +5019,87 @@ msgid "Applying updates in the background: %d"
 msgstr "正在背景套用更新：%d"
 
 # Ubuntu Pro functionality
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:110
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:113
 msgid "Ubuntu Pro token is required"
 msgstr "需要 Ubuntu Pro 權杖"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:113
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:116
 msgid "Invalid Ubuntu Pro token format"
 msgstr "Ubuntu Pro 令牌格式無效"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:134
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:137
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "Ubuntu Pro 訂閱附加成功"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:141
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:145
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:144
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:148
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "附加 Ubuntu Pro 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:150
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:153
 #, python-format
 msgid "Error attaching Ubuntu Pro: %s"
 msgstr "附加 Ubuntu Pro 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:196
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:199
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "Ubuntu Pro 訂閱分離成功"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:201
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:205
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:204
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:208
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "分離 Ubuntu Pro 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:210
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:213
 #, python-format
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "分離 Ubuntu Pro 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:220
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:271
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:223
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:274
 msgid "Service name is required"
 msgstr "服務名稱是必需的"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:223
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:274
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:226
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:277
 msgid "Unknown Ubuntu Pro service"
 msgstr "未知 Ubuntu Pro 服務"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:241
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:244
 #, python-format
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "Ubuntu Pro 服務 %s 已成功啟用"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:248
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:254
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:251
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:257
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "啟用 Ubuntu Pro 服務 %s 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:263
 #, python-format
 msgid "Error enabling Ubuntu Pro service %s: %s"
 msgstr "啟用 Ubuntu Pro 服務 %s 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:292
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:295
 #, python-format
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "Ubuntu Pro 服務 %s 已成功停用"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:299
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:305
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:302
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:308
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "停用 Ubuntu Pro 服務 %s 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:311
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:314
 #, python-format
 msgid "Error disabling Ubuntu Pro service %s: %s"
 msgstr "停用 Ubuntu Pro 服務 %s 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:342
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
 #, python-format
 msgid "Failed to send OS update after Ubuntu Pro change: %s"
 msgstr "Ubuntu Pro 變更後傳送作業系統更新失敗：%s"
@@ -5375,24 +5417,24 @@ msgstr "取得存儲的host_id時發生錯誤：%s"
 msgid "Error retrieving stored approval data: %s"
 msgstr "獲取已存儲的批准數據時發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/discovery.py:76
+#: src/sysmanage_agent/registration/discovery.py:81
 msgid "No SysManage servers discovered on the network"
 msgstr "在網路上未發現 SysManage 伺服器"
 
-#: src/sysmanage_agent/registration/discovery.py:125
+#: src/sysmanage_agent/registration/discovery.py:130
 msgid "Invalid JSON response from unknown source"
 msgstr "來自未知來源的 JSON 回應無效"
 
-#: src/sysmanage_agent/registration/discovery.py:160
+#: src/sysmanage_agent/registration/discovery.py:165
 #, python-format
 msgid "Error during broadcast discovery: %s"
 msgstr "廣播發現期間發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/discovery.py:214
+#: src/sysmanage_agent/registration/discovery.py:219
 msgid "Invalid JSON announcement from unknown source"
 msgstr "來自未知來源的無效 JSON 公告"
 
-#: src/sysmanage_agent/registration/discovery.py:222
+#: src/sysmanage_agent/registration/discovery.py:227
 #, python-format
 msgid "Error listening for announcements: %s"
 msgstr "監聽公告期間發生錯誤：%s"

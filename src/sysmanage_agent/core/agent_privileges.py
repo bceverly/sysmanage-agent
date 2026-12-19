@@ -19,9 +19,14 @@ import shlex
 import shutil
 import subprocess  # nosec B404 # Required for sync shell execution
 import sys
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, FrozenSet, List, Optional, Sequence
 
-from src.sysmanage_agent.core.sudo_allowlist import tool_name, tools_for
+from src.sysmanage_agent.core.sudo_allowlist import (
+    HELPER_RUN_GRANTS,
+    doas_command,
+    tool_name,
+    tools_for,
+)
 
 # Cache the privilege check.  ``is_running_privileged`` is called from
 # every heartbeat / basic-info / data-collection cycle (see
@@ -134,6 +139,10 @@ def _compute_privilege_mode() -> str:
         # a sudoers file on disk says.
         if shutil.which(_escalator()[0]) is None:
             return PRIV_NONE
+        if _escalator() == _DOAS:
+            # OpenBSD's _sysmanage: doas grants the root helper (with no
+            # arguments) and the helper the rest (ROADMAP 28.3).
+            return PRIV_SUDO if _doas_helper_answers() else PRIV_NONE
 
         # Check if running as sysmanage-agent user with sudoers privileges
         try:
@@ -158,6 +167,27 @@ def _compute_privilege_mode() -> str:
     except Exception:
         # If we can't determine privilege level, assume non-privileged for security
         return PRIV_NONE
+
+
+def _doas_helper_answers(run=subprocess.run) -> bool:
+    """Does ``doas -n sysmanage-agent-helper`` reach the helper?  A request
+    for no op is refused by the helper itself (JSON, ``unknown_op``) when doas
+    let it run, and by doas (no JSON) when doas.conf does not grant it."""
+    # pylint: disable-next=import-outside-toplevel,cyclic-import
+    from src.sysmanage_agent.core import root_helper
+
+    helper = root_helper.find_helper()
+    if helper is None:
+        return False
+    try:
+        done = run(  # nosec B603 # fixed argv, a request for no op
+            [*_DOAS, helper], input=b'{"op": "probe"}', capture_output=True,
+            timeout=15, check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return False
+    answer = root_helper.parse_answer(done.stdout, done.returncode)
+    return answer.get("code") == "unknown_op"
 
 
 def _check_sudoers_privileges(username: str) -> bool:
@@ -278,8 +308,12 @@ def _parse_sudoers_line(line: str, username: str, required_commands: list) -> se
 _SERVICE_TOOLS = ("systemctl", "service", "rcctl", "rc-service")
 # A grant on the rc.d scripts themselves (NetBSD: ``/etc/rc.d/* start``).
 _RC_SCRIPTS = "rc.d"
-_PACKAGE_MANAGERS = ("apt", "yum", "dnf", "zypper", "apk", "pkg", "pkgin", "pkg_add")
-_REQUIRED_COMMANDS = _SERVICE_TOOLS + (_RC_SCRIPTS,) + _PACKAGE_MANAGERS
+_PACKAGE_MANAGERS = ("apt", "apt-get", "yum", "dnf", "zypper", "pacman", "apk", "pkg",
+                     "pkgin", "pkg_add")  # fmt: skip
+# The root helper's ``run`` verb (Linux, ROADMAP 28.3): package managers and
+# systemctl in the agent's own forms, so both halves at once.
+_HELPER_RUN = "sysmanage-agent-helper run"
+_REQUIRED_COMMANDS = _SERVICE_TOOLS + (_RC_SCRIPTS, _HELPER_RUN) + _PACKAGE_MANAGERS
 _FULL_SUDO = "ALL"
 
 
@@ -292,12 +326,19 @@ def _grant_name(spec: str) -> str:
         return _FULL_SUDO
     if command.startswith("/etc/rc.d/"):
         return _RC_SCRIPTS
-    return command.rsplit("/", 1)[-1]
+    name = command.rsplit("/", 1)[-1]
+    # A regex rule (FreeBSD, NetBSD: ``helper ^run -- pkg ...$``) grants
+    # ``run`` too; read as ``^run`` it left a FreeBSD agent, whose ``pkg``
+    # goes only through the helper, reporting itself unprivileged (28.3 lab
+    # proof, 2026-12-18).
+    if " ".join([name, *(word.lstrip("^") for word in words[1:2])]) == _HELPER_RUN:
+        return _HELPER_RUN
+    return name
 
 
 def _grants_suffice(granted_commands: set) -> bool:
     """Privileged = service control and a package manager (or full sudo)."""
-    if _FULL_SUDO in granted_commands:
+    if _FULL_SUDO in granted_commands or _HELPER_RUN in granted_commands:
         return True
     controls = any(tool in granted_commands for tool in _SERVICE_TOOLS + (_RC_SCRIPTS,))
     return controls and any(cmd in granted_commands for cmd in _PACKAGE_MANAGERS)
@@ -421,6 +462,71 @@ def needs_elevation(argv: Sequence[str], system: Optional[str] = None) -> bool:
     return command_tool(argv) in tools_for(system or _host_system())
 
 
+# Programs sudo cannot hold to the agent's own argument forms: sudo-rs
+# (Ubuntu 26.04) allows a wildcard only as a whole trailing word, and "any
+# arguments" to a package manager, systemctl, groupadd or hostname is a way
+# to become root (apt-get -o APT::Update::Pre-Invoke::=sh, dnf --setopt,
+# zypper --root, pacman --hookdir, systemctl enable /tmp/x.service, groupadd
+# -o -g <disk>, hostname -F /etc/shadow).  sudoers grants the root helper's
+# ``run`` verb instead, and the helper runs only the shapes the agent builds
+# (installer/common/agent-helper-plan RUN_SHAPES, ROADMAP 28.3); the names
+# per OS are core.sudo_allowlist.HELPER_RUN_GRANTS.
+# ``nsenter --mount=/proc/1/ns/mnt -- <package manager> ...`` (Equip).
+HOST_NAMESPACE_PREFIX = ("nsenter", "--mount=/proc/1/ns/mnt", "--")
+HELPER_HOST_NAMESPACE_TOOLS = frozenset(
+    {"apt-get", "apt", "dnf", "yum", "zypper", "pacman"}
+)
+
+
+def _helper_run_words(words: List[str], tools: FrozenSet[str]) -> Optional[List[str]]:
+    """The argv the helper's ``run`` is given, or None when this argv is not
+    one of its programs (nor one with leading ``VAR=value`` words: the helper
+    sets its own environment)."""
+    if not words or _ENV_ASSIGNMENT.match(words[0]):
+        return None
+    tool = tool_name(words[0])
+    if tool == "nsenter":
+        inner = words[len(HOST_NAMESPACE_PREFIX) :]
+        if (tuple([tool, *words[1:3]]) != HOST_NAMESPACE_PREFIX or not inner
+                or tool_name(inner[0]) not in HELPER_HOST_NAMESPACE_TOOLS):  # fmt: skip
+            return None
+        return words
+    return words if tool in tools else None
+
+
+# OpenBSD's doas holds a command to exact words only: its ``run`` goes to the
+# helper on standard input through this relay (core/helper_relay.py).
+HELPER_RELAY = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "helper_relay.py"
+)
+
+
+def helper_run(
+    argv: Sequence[str], system: Optional[str] = None
+) -> Optional[List[str]]:
+    """``[helper, "run", "--", *argv]`` for an argv that goes through
+    the root helper's ``run`` (on OpenBSD the relay that hands it to the
+    helper on standard input, ``[python, -I, relay, "--", *argv]``); None
+    when it does not (another OS or program, or no helper installed: the
+    argv then goes to sudo / doas as it is)."""
+    system = system or _host_system()
+    tools = HELPER_RUN_GRANTS.get(system)
+    if not tools:
+        return None
+    words = _helper_run_words([str(w) for w in argv], tools)
+    if words is None:
+        return None
+    # pylint: disable-next=import-outside-toplevel,cyclic-import
+    from src.sysmanage_agent.core import root_helper  # it imports this module
+
+    helper = root_helper.find_helper()
+    if helper is None:
+        return None
+    if system == "OpenBSD":
+        return [sys.executable, "-I", HELPER_RELAY, "--", *words]
+    return [helper, "run", "--", *words]
+
+
 def elevate(argv: Sequence[str], system: Optional[str] = None) -> List[str]:
     """``argv`` as it must be run to have root.
 
@@ -437,7 +543,12 @@ def elevate(argv: Sequence[str], system: Optional[str] = None) -> List[str]:
     # doas is in OpenBSD's base system; sudo is a package that may be absent.
     if prefix == _SUDO and not _sudo_installed():
         return argv
-    return [*prefix, *argv]
+    through_helper = helper_run(argv, system)
+    if prefix == _DOAS:
+        if through_helper is not None:
+            return through_helper  # the relay calls doas itself
+        return [*prefix, doas_command(argv[0]), *argv[1:]]
+    return [*prefix, *(through_helper or argv)]
 
 
 def _sudo_installed() -> bool:
@@ -455,7 +566,12 @@ def elevate_shell(command: str) -> str:
     elevated = elevate(words)
     if len(elevated) == len(words):
         return command
-    return " ".join(elevated[: len(elevated) - len(words)]) + " " + command
+    head = elevated[: len(elevated) - len(words)]
+    # doas wants the program by the path its rule names (doas_command).
+    first, stripped = elevated[len(head)], command.lstrip()
+    if first != words[0] and stripped.startswith(words[0]):
+        command = first + stripped[len(words[0]) :]
+    return " ".join(head) + " " + command
 
 
 def run_privileged(

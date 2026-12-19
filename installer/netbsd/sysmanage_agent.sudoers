@@ -13,28 +13,37 @@
 # web compromise inherit every grant below.
 # When the operator runs the agent as root no sudo is needed.
 
-# A release upgrade (os_release_upgrade, ROADMAP 28.16) runs with PAGER=cat
-# so no step waits on a pager with nobody at the terminal; sudo keeps only
-# this one (not SETENV, which would let the caller set any variable).  Never
-# EDITOR or VISUAL (server ROADMAP 28.24): a granted tool that opens the
-# editor as root (a merge, a conflict to resolve) would run whatever program
-# this account named.
-Defaults:sysmanage-agent env_keep += "PAGER"
+# sudo keeps none of the caller's variables (ROADMAP 28.3: not PAGER either --
+# ``PAGER=/tmp/x sudo <tool>`` ran /tmp/x as root wherever the tool pages;
+# never EDITOR or VISUAL, server ROADMAP 28.24).  A pager whose output is not
+# a terminal copies it through, so nothing waits on one.
 
 # Package Management (pkgin / pkg_add).
 #
-# pkgin is granted as a bare binary, as apt-get is on Ubuntu: sudo matches
+# pkgin used to be granted as a bare binary: sudo matches
 # arguments POSITIONALLY, and the agent runs ``pkgin -y install ...`` and
 # ``pkgin -n upgrade`` -- an option before the command -- which the old
 # per-command rules (``pkgin install *``) never matched, so a packaged
 # (non-root) agent could neither detect nor install pkgin updates
 # (2026-11-23; the lab's agent ran as root and never showed it).  The agent's
-# own code decides the arguments; "install *" was already root-equivalent.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/pkgin *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg_add *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/pkg_delete *
-# Release upgrade (os_release_upgrade): pkgsrc sysupgrade auto <sets URL>.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sysupgrade *
+# own code decides the arguments.  ROADMAP 28.3: as a regular expression,
+# the agent's forms only -- ``pkgin *`` took ``-c <dir>`` (a chroot of this
+# account's making) and any repository option.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/pkgin ^(update|-n (upgrade|autoremove)|-y (install|remove) [A-Za-z0-9][A-Za-z0-9+._,-]{0,127}( [A-Za-z0-9][A-Za-z0-9+._,-]{0,127})*)$
+# pkg_add / pkg_delete through the root helper's ``run`` (ROADMAP 28.3,
+# Bryan's decision 2026-12-18): ``pkg_add *`` took a package FILE (its
+# scripts run as root), and sudo kept the caller's directory, so even a bare
+# name could be one of this account's files.  The helper runs them with
+# package names only, from / (agent-helper-plan, NETBSD_RUN_SHAPES); a
+# downloaded package (Equip's restate, the agent's own self-upgrade) is
+# installed by the helper only when the server signed its SHA-256 (op
+# package_install, through ``sysmanage-agent-helper request`` below).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-agent-helper ^run -- (/usr/sbin/)?pkg_(add|delete) [A-Za-z0-9 ._+,~@-]+$
+# Release upgrade (os_release_upgrade): pkgsrc sysupgrade auto <sets URL>,
+# exactly the agent's form and the release sets on cdn.netbsd.org
+# (ROADMAP 28.3: ``-o RELEASEDIR=`` or a sets URL of this account's choosing
+# installed its own base system).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sysupgrade ^-o ETCUPDATE=no -o POSTINSTALL_AUTOFIX=yes auto https://cdn\.netbsd\.org/pub/NetBSD/NetBSD-[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?/[a-z0-9_]{1,16}$
 
 # Repository mirroring tools (Pro+ repository_mirroring_engine).
 # NO systemd-run, rsync, curl or mv rule (server ROADMAP 28.24): granted with
@@ -61,7 +70,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/growisofs
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/eject
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/umount
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/createrepo_c
+# NO createrepo_c rule (ROADMAP 28.3): repository metadata is a step of the
+# server's signed plan, which the root helper runs (plan_step).
 # No trickle (2026-12-14): it runs whatever command it is handed, so
 # ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
 # trickle as the agent, around the command it caps.
@@ -113,9 +123,11 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/poweroff
 #
 #   test  -- existence guard at the head of every plan.  A pure predicate: it
 #            cannot write, execute or modify anything.
-#   ln    -- the environment promotion ITSELF (``ln -sfn v<N> <env>``), the
-#            atomic flip that repoints an environment at a version.
-#   nginx -- validating the generated serving config before reload.
+#   ln    -- NOT here (ROADMAP 28.3): ``ln -sfn`` of any two paths let this
+#            account link a sudoers.d name to a file root writes for it.  The
+#            environment promotion (``ln -sfn v<N> <env>``) and the
+#            ``nginx -t`` check go to the root helper's plan_step (``nginx
+#            -c`` / ``-g load_module`` ran root code).
 #
 # NOTE there is deliberately NO ``sh`` here.  ``sudo sh -c`` is arbitrary root
 # execution and would defeat the bare-binary policy this file exists to
@@ -123,8 +135,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/poweroff
 # placed by a signed plan step instead.
 
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/ln
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/nginx, /usr/sbin/nginx
 
 # Antivirus deploy plan (server av_plan_builder): refresh the ClamAV signature
 # database once, before clamd first starts -- on these platforms installing
@@ -186,11 +196,14 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee ^/var/run/sysmanage-agent/backu
 # ROADMAP 28.16: the handlers that had no rule.  core/sudo_allowlist.py lists
 # every path this file grants and tests/test_sudoers_allowlist.py holds the two
 # together, so a new privileged call needs a line there and a rule here.
-# change_hostname: the runtime name and /etc/myname.
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname *
+# change_hostname: the runtime name and /etc/myname; a name, never an option
+# (``hostname -F`` read any file, ROADMAP 28.3).
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname ^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/myname
-# Host user and group accounts.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/userdel *, /usr/sbin/groupadd *, /usr/sbin/groupdel *
+# Host user and group accounts: groupadd takes a name and an optional gid,
+# never ``-o`` (a second group with wheel's or operator's gid, ROADMAP 28.3).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/userdel *, /usr/sbin/groupdel *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/groupadd ^(-g [0-9]{1,10} )?[A-Za-z_][A-Za-z0-9_.-]{0,31}$
 # kill_process for a process that is not the agent's own.
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill -s TERM *, /bin/kill -s KILL *
 # resync_clock (ntpd itself restarts through /etc/rc.d/ntpd, granted above).

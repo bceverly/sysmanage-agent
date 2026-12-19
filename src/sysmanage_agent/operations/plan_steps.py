@@ -41,6 +41,24 @@ PLAN_TOOLS = frozenset(
         "useradd",
         "snap",
         "skopeo",
+        # 28.3: sudoers grants these in the agent's own forms only (the
+        # helper's ``run``) or not at all; a plan's step goes to plan_step.
+        "apt-get",
+        "apt",
+        "dnf",
+        "yum",
+        "zypper",
+        "pacman",
+        "systemctl",
+        "ln",
+        "nginx",
+        "groupadd",
+        "hostname",
+        "yum-config-manager",
+        "apt-mirror",
+        "reposync",
+        "createrepo_c",
+        "createrepo",
     }
 )
 ESCALATORS = ("sudo", "doas")

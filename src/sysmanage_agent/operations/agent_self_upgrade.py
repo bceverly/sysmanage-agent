@@ -31,8 +31,12 @@ agent -- every installer stops the agent it replaces:
   refuses root), ``pacman -U``, then a restart; the unit's KillMode=process
   lets the runner outlive the agent it restarts.
 
-Privilege: only the tools the packages already grant (``pkg_add``, ``rcctl``,
-``/etc/rc.d/* restart``) through ``sudo -n`` / ``doas -n``; never a shell.
+Privilege: never a shell.  The restart goes through what the packages grant
+(``sudo -n`` / ``doas -n``, OpenBSD's rcctl through the root helper).  An
+agent that is not root installs the package itself only through the root
+helper's ``package_install`` with the server's signed SHA-256 for it (FreeBSD,
+OpenBSD, NetBSD, Alpine; ROADMAP 28.3, decision 2026-12-18): the runner hands
+the saved request to the helper on standard input (a ``stdin:`` step).
 """
 
 import hashlib
@@ -296,6 +300,14 @@ def _download_with_legacy(base: str, chan: str, asset: str, version: str,
         return download(base, chan, legacy, version, into, fetch)
 
 
+def _asset_used(asset: str, package: str) -> str:
+    """The asset ``_download_with_legacy`` saved as ``package``: ``asset``,
+    or its legacy name when the repository carried only that."""
+    if os.path.basename(package) == asset.rsplit("/", 1)[-1]:
+        return asset
+    return legacy_asset(asset) or asset
+
+
 def as_declared(package: str) -> str:
     """Rename a BSD package file to the ``@name`` its ``+CONTENTS`` declares.
 
@@ -367,6 +379,40 @@ def install_steps(system: str, package: str) -> List[List[str]]:
             _elevated(["/sbin/rc-service", "sysmanage-agent", "restart"], system),
         ]
     raise UpgradeError(f"no installer for {system}")
+
+
+# Through the root helper (an agent that is not root, ROADMAP 28.3): the
+# package goes to package_install with the server's signed checksum, never to
+# the package tool directly.  system -> (the helper's tool, its option).
+HELPER_INSTALL = {
+    "openbsd": ("pkg_add", "-r"),
+    "freebsd": ("pkg-install", None),
+    "netbsd": ("pkg_add-netbsd", "-u"),
+    "alpine": ("apk", None),
+}
+
+
+def helper_steps(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    system: str, package: str, name: str, chan: str, workdir: str, vouch
+) -> List[List[str]]:
+    """``install_steps`` through the root helper: the request (the server's
+    signed checksum for ``name``, the published file) saved in ``workdir``
+    for the runner's ``stdin:`` step, then the restart as before."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import package_vouch, root_helper
+
+    tool, option = HELPER_INSTALL[system]
+    # ``name``: the asset under its channel (OpenBSD's ``8.0/arm64/...``), as
+    # the server finds its checksum; the helper knows the file's own name.
+    envelope, announcement = vouch(package_vouch.KIND_AGENT, [name], chan)
+    published = name.rsplit("/", 1)[-1]
+    request = package_vouch.payload(tool, [(package, published)], envelope, announcement,
+                                    option)  # fmt: skip
+    stdin = package_vouch.write_request(workdir, request)
+    helper = root_helper.find_helper()
+    steps = install_steps(system, package)
+    install = ["stdin:" + stdin, *_elevated([str(helper), root_helper.VERB], system)]
+    return [install, *steps[1:]]
 
 
 def _agent_root() -> str:
@@ -585,8 +631,11 @@ def upgrade_from_aur(current: Optional[str], fetch=_fetch,
 
 def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
             fetch=_fetch, run=subprocess.run, popen=subprocess.Popen,
-            system: Optional[str] = None) -> Dict[str, Any]:  # fmt: skip
+            system: Optional[str] = None, vouch=None) -> Dict[str, Any]:  # fmt: skip
     """Start upgrading this agent; the new one reports in when it is up.
+    ``vouch(kind, names, channel)``: ``(the server's signed checksum, its
+    command keys)`` (blocking), used when the install goes through the root
+    helper (not root).
 
     Raises ``UpgradeError`` with the reason it cannot."""
     system = (system or platform.system()).lower()
@@ -602,7 +651,28 @@ def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
     if system == "windows":
         windows_task(workdir, package, run)
     else:
+        name = _asset_used(template.format(v=version), package)
         if system in ("openbsd", "netbsd"):
             package = as_declared(package)
-        start_runner(workdir, install_steps(system, package), popen)
+        start_runner(
+            workdir, _steps(system, package, name, chan, workdir, vouch), popen
+        )
     return {"started": True, "version": version, "log": workdir}
+
+
+def _steps(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    system: str, package: str, name: str, chan: str, workdir: str, vouch
+) -> List[List[str]]:
+    """The runner's steps: through the root helper where the agent is not
+    root (refused without the server's checksum), else as before."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import package_vouch
+
+    if system not in HELPER_INSTALL or not package_vouch.needed():
+        return install_steps(system, package)
+    if vouch is None:
+        raise UpgradeError("the server's checksum for the package was not asked for")
+    try:
+        return helper_steps(system, package, name, chan, workdir, vouch)
+    except package_vouch.VouchError as error:
+        raise UpgradeError(str(error)) from error

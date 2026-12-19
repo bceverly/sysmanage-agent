@@ -30,15 +30,28 @@ HELPER_RULES=/usr/local/etc/sysmanage-agent-helper.json
 if [ ! -f "$HELPER_RULES" ]; then
     install -o root -g wheel -m 0644 "$HELPER_RULES.sample" "$HELPER_RULES"
 fi
+# Upgrade: the root helper obeys signed commands only for this host (28.3).
+# A helper pinned by an earlier version records the host id the agent
+# registered with (its database), once; no database, nothing to do.
+if [ -f /var/db/sysmanage-agent/agent.db ]; then
+    /usr/local/sbin/sysmanage-agent-helper bind-host >/dev/null 2>&1 || true
+fi
 
 CONF=/usr/local/etc/sysmanage-agent/config.yaml
 if [ -f /etc/sysmanage-agent.yaml ]; then
     ln -sf /etc/sysmanage-agent.yaml "$CONF"
 elif [ ! -f "$CONF" ]; then
     cp /usr/local/etc/sysmanage-agent/config.yaml.example "$CONF"
-    chown root:sysmanage-agent "$CONF"
-    chmod 0640 "$CONF"
 fi
+# The configuration is root's: the agent reads it (its group) and never
+# writes it, so it cannot change what this host accepts (command_policy).
+# On every install and upgrade, for whichever file is the real one.
+for f in /etc/sysmanage-agent.yaml "$CONF"; do
+    if [ -f "$f" ] && [ ! -L "$f" ]; then
+        chown root:sysmanage-agent "$f"
+        chmod 0640 "$f"
+    fi
+done
 
 echo "SysManage Agent installed."
 echo "  1. Set the server URL in $CONF"

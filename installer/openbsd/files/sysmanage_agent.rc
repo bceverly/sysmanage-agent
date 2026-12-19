@@ -21,10 +21,16 @@ SYSMANAGE_DB_PATH=/var/db/sysmanage-agent/agent.db
 SYSMANAGE_LOG_DIR=/var/log/sysmanage-agent
 
 rc_pre() {
-	# Ensure required directories exist with correct permissions
-	# Running as root for testing (user _sysmanage not registered)
-	install -d -m 0750 $(dirname ${SYSMANAGE_DB_PATH})
-	install -d -m 0750 ${SYSMANAGE_LOG_DIR}
+	# The account the agent runs as: root (the package's default) or the
+	# one ``rcctl set sysmanage_agent user _sysmanage`` names.  Its own
+	# database, logs and certificate directory belong to it; before
+	# 2026-12-18 they stayed root's, and an agent run as _sysmanage could
+	# neither read its configuration nor keep its certificates (28.3 lab).
+	_owner=${daemon_user:-root}
+	_group=$(id -gn ${_owner})
+	install -d -o ${_owner} -g ${_group} -m 0750 $(dirname ${SYSMANAGE_DB_PATH})
+	install -d -o ${_owner} -g ${_group} -m 0750 ${SYSMANAGE_LOG_DIR}
+	install -d -o ${_owner} -g ${_group} -m 0700 /etc/sysmanage-agent
 
 	# Bring the database along from where agents before 3.16.0.17 kept it.
 	# Until then rc_start lost SYSMANAGE_DB_PATH (see below), so the agent
@@ -46,10 +52,24 @@ rc_pre() {
 	# Copy example config if no config exists
 	if [ ! -f ${SYSMANAGE_CONFIG} ] && [ -f /usr/local/share/examples/sysmanage-agent/sysmanage-agent-system.yaml ]; then
 		cp /usr/local/share/examples/sysmanage-agent/sysmanage-agent-system.yaml ${SYSMANAGE_CONFIG}
-		chmod 0644 ${SYSMANAGE_CONFIG}
+		chmod 0600 ${SYSMANAGE_CONFIG}
 		echo "Created default configuration at ${SYSMANAGE_CONFIG}"
 		echo "Please edit this file before starting the service."
 		return 1
+	fi
+	# Root's alone when the agent runs as root (the file holds the
+	# enrollment token and command_policy); readable, never writable, by
+	# the agent's own group when it runs as another account, so it cannot
+	# widen its own command_policy.  It was created 0644 before, so every
+	# start corrects an existing one.
+	if [ -f ${SYSMANAGE_CONFIG} ] && [ ! -L ${SYSMANAGE_CONFIG} ]; then
+		if [ "${_owner}" = root ]; then
+			chown root:wheel ${SYSMANAGE_CONFIG}
+			chmod 0600 ${SYSMANAGE_CONFIG}
+		else
+			chown root:${_group} ${SYSMANAGE_CONFIG}
+			chmod 0640 ${SYSMANAGE_CONFIG}
+		fi
 	fi
 }
 
