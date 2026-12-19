@@ -39,14 +39,32 @@ def plan_path(given: str, temp_root: Optional[str] = None) -> Optional[str]:
     directly under the temporary directory; else None."""
     root = os.path.realpath(temp_root or tempfile.gettempdir())
     path = os.path.realpath(given)
+    if not path.startswith(os.path.join(root, WORKDIR_PREFIX)):
+        return None
     workdir = os.path.dirname(path)
     if (
         os.path.basename(path) != PLAN_NAME
         or os.path.dirname(workdir) != root
         or not os.path.basename(workdir).startswith(WORKDIR_PREFIX)
+        or not _private(workdir)
     ):
         return None
     return path
+
+
+def _private(workdir: str) -> bool:
+    """True when ``workdir`` is this account's own and no one else can
+    write in it (as ``tempfile.mkdtemp`` makes it), so no other local
+    account can have planted the plan.  Not checked where there are no
+    POSIX owners (Windows)."""
+    getuid = getattr(os, "getuid", None)
+    if getuid is None:
+        return True
+    try:
+        info = os.lstat(workdir)
+    except OSError:
+        return False
+    return info.st_uid == getuid() and not info.st_mode & 0o022
 
 
 def plan_cwd(plan: dict, workdir: str) -> Optional[str]:
@@ -79,13 +97,13 @@ def _contained(root: str, pattern: str) -> str:
     # pattern itself can never reach outside root (a symlinked folder in it
     # included); the match is checked again below.
     joined = os.path.realpath(os.path.join(root, pattern))
-    if not joined.startswith(os.path.join(root, "")):
+    if not joined.startswith(root + os.sep):
         raise OSError(f"{pattern} is outside {root}")
     found = sorted(glob.glob(joined))
     if len(found) != 1:
         raise OSError(f"{pattern} matched {len(found)} files, not one")
     path = os.path.realpath(found[0])
-    if not _within(root, path):
+    if not path.startswith(root + os.sep) or not _within(root, path):
         raise OSError(f"{pattern} is outside {root}")
     return path
 

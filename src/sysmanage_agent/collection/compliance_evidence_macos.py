@@ -251,7 +251,7 @@ def parse_pmset(text: str) -> Dict[str, int]:
     """``pmset -g custom``: the highest powernap / womp over every source."""
     found: Dict[str, int] = {}
     for name in ("powernap", "womp"):
-        values = [int(v) for v in re.findall(rf"^\s*{name}\s+(\d+)", text, re.M)]
+        values = [int(v) for v in re.findall(rf"^[^\S\n]*+{name}\s++(\d+)", text, re.M)]
         if values:
             found["pmset_" + name] = max(values)
     return found
@@ -259,10 +259,10 @@ def parse_pmset(text: str) -> Dict[str, int]:
 
 def parse_sudo_defaults(text: str) -> Dict[str, Any]:
     found: Dict[str, Any] = {}
-    m = re.search(r"Authentication timestamp timeout:\s*(-?[\d.]+)\s*minutes", text)
+    m = re.search(r"Authentication timestamp timeout:\s*+(-?[\d.]++)\s*+minutes", text)
     if m:
         found["sudo_timestamp_timeout_minutes"] = float(m.group(1))
-    m = re.search(r"Type of authentication timestamp record:\s*(\S+)", text)
+    m = re.search(r"Type of authentication timestamp record:\s*+(\S+)", text)
     if m:
         found["sudo_timestamp_type"] = m.group(1).lower()
     return found

@@ -278,8 +278,9 @@ def job_paths(job):
 
 
 def load_index(output):
+    """The run's index under ``output`` (empty when there is none yet)."""
     try:
-        with open(os.path.join(output, INDEX), encoding="utf-8") as handle:
+        with open(within(output, INDEX), encoding="utf-8") as handle:
             index = json.load(handle)
     except (OSError, ValueError):
         index = {}
@@ -291,7 +292,7 @@ def load_index(output):
 
 
 def save_index(output, index):
-    path = os.path.join(output, INDEX)
+    path = within(output, INDEX)
     with open(path + ".tmp", "w", encoding="utf-8") as handle:
         json.dump(index, handle, sort_keys=True, indent=1)
     os.replace(path + ".tmp", path)

@@ -65,6 +65,19 @@ def test_as_user_runs_in_the_login_session_from_root():
 # --- parsers -------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("listing", ["null", "5", '{"name": "x"}', '"text"'])
+def test_a_json_listing_that_is_no_list_has_no_guests(listing):
+    assert chd.parse_prlctl(listing) == []
+    assert chd.parse_podman_machines(listing) == []
+
+
+def test_a_null_state_is_unknown():
+    row = chd.parse_prlctl(json.dumps([{"name": "Win11", "status": None}]))
+    assert row == [
+        {"child_name": "Win11", "child_type": "parallels", "status": "unknown"}
+    ]
+
+
 def test_parsers():
     assert chd.parse_prlctl(json.dumps([{"name": "Win11", "status": "running"},
                                         {"name": "Ubuntu", "status": "stopped"}])) == [

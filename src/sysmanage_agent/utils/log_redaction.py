@@ -87,9 +87,11 @@ _DUMP_MARKERS = (
 # run before the secret word ("[\\w.-]*?password[\\w.-]*") tried it from
 # every character of a long word, so one 20 KB blob in command output took
 # seconds to scrub (quadratic).  A key starts at a quote or at the start of
-# a word, never inside one, so each word is read once.
+# a word, never inside one, so each word is read once.  The runs are
+# possessive (``++``, ``*+``): what follows each can never be part of it, so
+# giving characters back could never help and is not tried.
 _PAIR_KEY = re.compile(
-    r"""(?P<key>(?:["']|(?<![\w.-]))[\w.-]+(?:\\?["'])?)(?P<sep>\s*[:=]\s*)""",
+    r"""(?P<key>(?:["']|(?<![\w.-]))[\w.-]++(?:\\?["'])?)(?P<sep>\s*+[:=]\s*+)""",
     re.IGNORECASE,
 )
 _SECRET_WORD = re.compile(

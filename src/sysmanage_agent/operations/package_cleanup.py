@@ -55,7 +55,7 @@ _SIM_LINE = re.compile(r"^(?:Remv|Purg) (\S+)")
 # Runs of version characters, in which the "major.minor.patch-abi" a kernel
 # package carries in its name is looked for (one character class, so the
 # scan stays linear; the shape is checked in plain code, _abi_at).
-_VERSION_RUN = re.compile(r"\d[\d.-]*", re.ASCII)
+_VERSION_RUN = re.compile(r"\d[\d.-]*+", re.ASCII)
 TIMEOUT = 1800
 
 

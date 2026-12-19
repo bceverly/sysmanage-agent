@@ -587,6 +587,13 @@ def test_the_export_refuses_a_path_through_a_link_out(tmp_path):
     assert not list(tmp_path.glob("x*"))
 
 
+@pytest.mark.parametrize("output", ["relative/out", "/x/../etc", "../out"])
+def test_the_export_helper_refuses_an_output_that_is_not_plain_absolute(output, capsys):
+    argv = ["--database", "d", "--container", "c", "--output", output]
+    assert notes_export_helper.main(argv) == 2
+    assert "--output" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("name", ["..", ".", "a/b", "a\x00b", "/abs", "", None])
 def test_a_safe_name_is_one_plain_component(name):
     text = notes_export_helper.safe(name)

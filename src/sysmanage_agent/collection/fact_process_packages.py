@@ -58,6 +58,14 @@ def build_process_packages() -> List[Dict[str, object]]:
     """One row per running process that has an executable."""
     import psutil  # noqa: PLC0415
 
+    procs = _running_executables(psutil)
+    owners, manager = resolve_owners({p for _, p in procs if p})
+    return [_process_row(pid, path, owners, manager) for pid, path in procs]
+
+
+def _running_executables(psutil) -> List[Tuple[int, Optional[str]]]:
+    """(pid, executable) per process; None where it cannot be read, and
+    kernel threads (no executable) and processes gone meanwhile left out."""
     procs: List[Tuple[int, Optional[str]]] = []
     for proc in psutil.process_iter(["pid"]):
         try:
@@ -69,18 +77,16 @@ def build_process_packages() -> List[Dict[str, object]]:
             continue
         if exe:  # kernel threads have no executable; they are not rows
             procs.append((proc.info["pid"], exe))
+    return procs
 
-    owners, manager = resolve_owners({p for _, p in procs if p})
-    rows = []
-    for pid, path in procs:
-        if path is None:
-            rows.append(_row(pid, None, None, UNREADABLE))
-        elif manager is None:
-            rows.append(_row(pid, path, None, UNRESOLVED))
-        else:
-            owner = owners.get(path)
-            rows.append(_row(pid, path, owner, OWNED if owner else UNOWNED))
-    return rows
+
+def _process_row(pid, path, owners: Dict[str, Owner], manager) -> Dict[str, object]:
+    if path is None:
+        return _row(pid, None, None, UNREADABLE)
+    if manager is None:
+        return _row(pid, path, None, UNRESOLVED)
+    owner = owners.get(path)
+    return _row(pid, path, owner, OWNED if owner else UNOWNED)
 
 
 def _row(pid, path, owner: Optional[Owner], state: str) -> Dict[str, object]:
@@ -164,18 +170,26 @@ def _dpkg_owners(paths: set) -> Dict[str, Owner]:
         if not name.endswith(".list"):
             continue
         package = name[: -len(".list")].split(":", 1)[0]  # drop ":amd64"
-        try:
-            with open(
-                os.path.join(_DPKG_INFO, name), encoding="utf-8", errors="replace"
-            ) as fh:
-                for line in fh:
-                    path = wanted.get(line.rstrip("\n"))
-                    if path and path not in found:
-                        found[path] = package
-        except OSError:
-            continue
+        _dpkg_list_owners(name, package, wanted, found)
     versions = _dpkg_versions(set(found.values()))
     return {path: (pkg, versions.get(pkg), "dpkg") for path, pkg in found.items()}
+
+
+def _dpkg_list_owners(
+    name: str, package: str, wanted: Dict[str, str], found: Dict[str, str]
+) -> None:
+    """The wanted paths one package's ``.list`` names, into ``found`` (the
+    first package to claim a path keeps it); an unreadable list is skipped."""
+    try:
+        with open(
+            os.path.join(_DPKG_INFO, name), encoding="utf-8", errors="replace"
+        ) as fh:
+            for line in fh:
+                path = wanted.get(line.rstrip("\n"))
+                if path and path not in found:
+                    found[path] = package
+    except OSError:
+        pass
 
 
 def _dpkg_versions(packages: set) -> Dict[str, str]:
@@ -208,24 +222,28 @@ def _apk_owners(paths: set, db: str = _APK_DB) -> Dict[str, Owner]:
     """Alpine's installed database: ``P:`` package, ``V:`` version, ``F:``
     a directory, ``R:`` a file in it (paths without the leading slash)."""
     owners: Dict[str, Owner] = {}
-    package = version = folder = None
+    # The package, version and folder the lines so far describe.
+    entry: Dict[str, Optional[str]] = {"P:": None, "V:": None, "F:": None}
     try:
         with open(db, encoding="utf-8", errors="replace") as fh:
             for line in fh:
-                key, value = line[:2], line[2:].rstrip("\n")
-                if key == "P:":
-                    package, version, folder = value, None, None
-                elif key == "V:":
-                    version = value
-                elif key == "F:":
-                    folder = value
-                elif key == "R:" and package:
-                    path = "/" + posixpath.join(folder or "", value)
-                    if path in paths and path not in owners:
-                        owners[path] = (package, version, "apk")
+                _apk_line(line[:2], line[2:].rstrip("\n"), entry, paths, owners)
     except OSError:
         pass
     return owners
+
+
+def _apk_line(key, value, entry, paths: set, owners: Dict[str, Owner]) -> None:
+    """One line of the apk database: a new package (``P:``) starts afresh,
+    ``V:`` / ``F:`` are remembered, an ``R:`` file wanted is recorded."""
+    if key == "P:":
+        entry.update({"P:": value, "V:": None, "F:": None})
+    elif key in ("V:", "F:"):
+        entry[key] = value
+    elif key == "R:" and entry["P:"]:
+        path = "/" + posixpath.join(entry["F:"] or "", value)
+        if path in paths and path not in owners:
+            owners[path] = (entry["P:"], entry["V:"], "apk")
 
 
 def _pacman_owners(paths: set) -> Dict[str, Owner]:

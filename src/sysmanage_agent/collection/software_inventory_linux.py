@@ -362,9 +362,9 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
         repository = parts[0].strip()
         if not repository or repository == _OCI_NONE:
             return None
-        tag = parts[1].strip() if len(parts) > 1 else ""
-        digest = parts[2].strip() if len(parts) > 2 else ""
-        image_id = parts[3].strip() if len(parts) > 3 else ""
+        tag, digest, image_id = (
+            (parts[i].strip() if len(parts) > i else "") for i in (1, 2, 3)
+        )
 
         package = {
             "package_name": repository,
@@ -386,11 +386,10 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
         """Collect container images from the local OCI runtime (podman/docker/
         nerdctl).  All three share the same ``images --digests --format``
         template."""
-        runtime = None
-        for candidate in ("podman", "docker", "nerdctl"):
-            if self._command_exists(candidate):
-                runtime = candidate
-                break
+        runtime = next(
+            (c for c in ("podman", "docker", "nerdctl") if self._command_exists(c)),
+            None,
+        )
         if runtime is None:
             return
         try:
@@ -409,13 +408,18 @@ class LinuxSoftwareInventoryCollector(SoftwareInventoryCollectorBase):
                 check=False,
             )
             if result.returncode == 0:
-                for line in result.stdout.strip().split("\n"):
-                    if line:
-                        package = self._parse_oci_image_line(line.split("\t"), runtime)
-                        if package:
-                            self.collected_packages.append(package)
+                self._add_oci_images(result.stdout, runtime)
         except Exception as error:
             logger.exception(_("Failed to collect container images: %s"), str(error))
+
+    def _add_oci_images(self, output, runtime):
+        """Each image row of ``<runtime> images`` added as a package."""
+        for line in output.strip().split("\n"):
+            package = (
+                self._parse_oci_image_line(line.split("\t"), runtime) if line else None
+            )
+            if package:
+                self.collected_packages.append(package)
 
     def _parse_flatpak_package_line(self, parts):
         """Parse a single flatpak list output line into a package dict.

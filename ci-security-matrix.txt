@@ -9,9 +9,9 @@
 fact | S | A | P | D | declared
 action:SonarSource/sonarqube-scan-action | 70bad232163b | 70bad232163b | - | - | -
 action:aquasecurity/trivy-action | ed142fd0673e | - | - | - | -
-action:github/codeql-action/analyze | 915412ff23e8 | 915412ff23e8 | - | 915412ff23e8 | -
-action:github/codeql-action/init | 915412ff23e8 | 915412ff23e8 | - | 915412ff23e8 | -
-action:github/codeql-action/upload-sarif | 915412ff23e8 | 915412ff23e8 | - | 915412ff23e8 | -
+action:github/codeql-action/analyze | 819595899d1c | 819595899d1c | - | 819595899d1c | -
+action:github/codeql-action/init | 819595899d1c | 819595899d1c | - | 819595899d1c | -
+action:github/codeql-action/upload-sarif | 819595899d1c | 819595899d1c | - | 819595899d1c | -
 action:gitleaks/gitleaks-action | ff98106e4c7b | - | - | - | -
 action:ossf/scorecard-action | 23f22cd43608 | 23f22cd43608 | - | 23f22cd43608 | -
 action:snyk/actions/node | 9adf32b11215 | - | - | - | -

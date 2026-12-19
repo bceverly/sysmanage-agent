@@ -317,19 +317,30 @@ def in_use(policies: Dict[str, Any], repository: str) -> Optional[str]:
     for entry in policies.values():
         if not isinstance(entry, dict):
             continue
-        paths = [(entry.get("previous") or {}).get("repository")]
-        if not (
-            entry.get("role") == STORAGE_ROLE and entry.get("repository") == repository
-        ):
-            paths.append(entry.get("repository"))
-        for path in paths:
-            if (
-                isinstance(path, str)
-                and path.startswith("/")
-                and (_within(repository, path) or _within(path, repository))
-            ):
+        for path in _policy_paths(entry, repository):
+            if _overlaps(path, repository):
                 return path
     return None
+
+
+def _policy_paths(entry: Dict[str, Any], repository: str) -> List[Any]:
+    """The repositories a policy uses: its previous one, and its own unless
+    it is a storage policy naming exactly ``repository``."""
+    paths = [(entry.get("previous") or {}).get("repository")]
+    if not (
+        entry.get("role") == STORAGE_ROLE and entry.get("repository") == repository
+    ):
+        paths.append(entry.get("repository"))
+    return paths
+
+
+def _overlaps(path: Any, repository: str) -> bool:
+    """True for an absolute path inside or around ``repository``."""
+    return (
+        isinstance(path, str)
+        and path.startswith("/")
+        and (_within(repository, path) or _within(path, repository))
+    )
 
 
 def naming(policies: Dict[str, Any], repository: str) -> List[str]:

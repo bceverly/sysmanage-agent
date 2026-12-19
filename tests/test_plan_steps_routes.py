@@ -67,9 +67,9 @@ def _deployment():
     (["sudo", "nginx", "-t"], {}),
     (["systemctl", "daemon-reload"], {"sudo": True}),
 ])  # fmt: skip
-def test_a_narrowed_program_run_as_root_goes_to_the_helper(helper, argv, spec):
+@pytest.mark.usefixtures("helper")
+def test_a_narrowed_program_run_as_root_goes_to_the_helper(argv, spec):
     assert plan_steps.through_helper(argv, spec)
-    del helper
 
 
 @pytest.mark.parametrize("argv, spec", [
@@ -79,9 +79,9 @@ def test_a_narrowed_program_run_as_root_goes_to_the_helper(helper, argv, spec):
     (["mkdir", "-p", "/x"], {"sudo": True}),
     (["sh", "-c", "sudo -n rsync -a /a /b"], {}),
 ])  # fmt: skip
-def test_anything_else_keeps_its_own_path(helper, argv, spec):
+@pytest.mark.usefixtures("helper")
+def test_anything_else_keeps_its_own_path(argv, spec):
     assert not plan_steps.through_helper(argv, spec)
-    del helper
 
 
 def test_a_root_agent_or_one_without_the_helper_keeps_its_own_path(monkeypatch):
@@ -157,7 +157,7 @@ async def test_the_plan_runner_keeps_other_steps(helper):
 
 
 @pytest.mark.asyncio
-async def test_a_file_the_agent_cannot_write_is_written_by_the_helper(helper, tmp_path):
+async def test_a_file_the_agent_cannot_write_is_written_by_the_helper(helper):
     deployment = _deployment()
     with patch.object(deployment, "_run_sudo", new=AsyncMock()) as sudo:
         await deployment._write_via_sudo(
@@ -167,7 +167,6 @@ async def test_a_file_the_agent_cannot_write_is_written_by_the_helper(helper, tm
     assert helper.requests == [{"op": "plan_file", "path": "/etc/app.conf",
                                 "action": "write", "envelope": {"m": 1},
                                 "announcement": "doc"}]  # fmt: skip
-    del tmp_path
 
 
 @pytest.mark.asyncio

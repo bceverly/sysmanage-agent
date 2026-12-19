@@ -61,11 +61,11 @@ DEFAULT_REPOSITORY = "https://repo.sysmanage.org/agent"
 MAX_PACKAGE_BYTES = 512 * 1024 * 1024
 TASK_NAME = "SysManageAgentUpgrade"
 USER_AGENT = "sysmanage-agent-upgrade/1"
-_VERSION = re.compile(r"\d+(\.\d+){1,4}")
-_LEADING_VERSION = re.compile(r"\d+(?:\.\d+)*")
+_VERSION = re.compile(r"\d+(\.\d+){1,4}", re.ASCII)
+_LEADING_VERSION = re.compile(r"\d+(?:\.\d+)*", re.ASCII)
 # A mirror URL ends up in argv and a task command line: no quoting games.
-_URL = re.compile(r"https?://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~\-/]*)?")
-_HEX64 = re.compile(r"[0-9a-fA-F]{64}")
+_URL = re.compile(r"https?://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~\-/]*)?", re.ASCII)
+_HEX64 = re.compile(r"[0-9a-fA-F]{64}")  # NOSONAR - ASCII only on purpose
 # The OpenBSD package's own name: the release job builds with REVISION = 0.
 OPENBSD_NAME = "sysmanage-agent-{v}p0.tgz"
 # Each BSD's own name for a processor, as its packages carry it (FreeBSD's
@@ -268,7 +268,9 @@ def download(base: str, chan: str, asset: str, version: str, into: str,
 
 # The one per-major asset that also exists under the plain legacy name.
 _FREEBSD_LEGACY = ("-freebsd14.pkg", ".pkg")
-_OPENBSD_DIR = re.compile(r"(\d+)\.(\d+)/(?:([a-z0-9]+)/)?sysmanage-agent-(.+)p0\.tgz")
+_OPENBSD_DIR = re.compile(
+    r"(\d+)\.(\d+)/(?:([a-z0-9]+)/)?sysmanage-agent-(.+)p0\.tgz", re.ASCII
+)
 
 
 def legacy_asset(asset: str) -> Optional[str]:
@@ -325,7 +327,7 @@ def as_declared(package: str) -> str:
         line[6:].strip() for line in text.splitlines() if line.startswith("@name ")
     ]
     if not names or not re.fullmatch(
-        r"sysmanage-agent-\d[A-Za-z0-9.]*", names[0], re.ASCII
+        r"sysmanage-agent-\d[A-Za-z0-9.]*", names[0], re.ASCII  # NOSONAR - ASCII only
     ):
         raise UpgradeError(
             f"{os.path.basename(package)} is not a sysmanage-agent package"
@@ -527,7 +529,7 @@ def _workdir(system: str) -> str:
 
 AUR_INFO = "https://aur.archlinux.org/rpc/v5/info?arg[]=sysmanage-agent"
 AUR_SNAPSHOT = "https://aur.archlinux.org/cgit/aur.git/snapshot/sysmanage-agent.tar.gz"
-_AUR_VERSION = re.compile(r"\d+(\.\d+){1,4}-\d+")
+_AUR_VERSION = re.compile(r"\d+(\.\d+){1,4}-\d+", re.ASCII)
 
 
 def aur_latest(fetch=_fetch) -> str:
@@ -540,6 +542,16 @@ def aur_latest(fetch=_fetch) -> str:
     if not isinstance(version, str) or not _AUR_VERSION.fullmatch(version):
         raise UpgradeError(f"the AUR's version is unreadable: {version!r}")
     return version
+
+
+# Caps for the AUR snapshot (a few kilobytes of PKGBUILD and scripts): far
+# above any real one, low enough that a hostile archive cannot fill the disk.
+_UNPACK_MAX_MEMBERS = 1000
+_UNPACK_MAX_BYTES = 64 * 1024 * 1024
+
+
+def _refuse(member: tarfile.TarInfo) -> UpgradeError:
+    return UpgradeError(f"unexpected entry in the AUR snapshot: {member.name}")
 
 
 def _member_target(root: str, member: tarfile.TarInfo) -> str:
@@ -556,41 +568,60 @@ def _member_target(root: str, member: tarfile.TarInfo) -> str:
         or ".." in parts
         or "\0" in name
     ):
-        raise UpgradeError(f"unexpected entry in the AUR snapshot: {member.name}")
+        raise _refuse(member)
+    if hasattr(tarfile, "data_filter"):
+        # Python's own check as well (3.11.4+): it refuses the same entries.
+        try:
+            tarfile.data_filter(member, root)
+        except tarfile.FilterError as error:
+            raise _refuse(member) from error
     target = os.path.realpath(os.path.join(root, *parts))
     if target != root and not target.startswith(root + os.sep):
-        raise UpgradeError(f"unexpected entry in the AUR snapshot: {member.name}")
+        raise _refuse(member)
     return target
 
 
-def _extract_by_hand(tar: tarfile.TarFile, checked) -> None:
-    """Pythons without tarfile's ``data`` filter (before 3.10.12 / 3.11.4):
-    each checked member written by hand, never ``extractall``."""
-    for member, target in checked:
-        if member.isdir():
-            os.makedirs(target, mode=0o755, exist_ok=True)
-            continue
-        os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
-        source = tar.extractfile(member)
-        with source, open(target, "wb") as handle:
-            handle.write(source.read())
-        os.chmod(target, 0o755 if member.mode & 0o111 else 0o644)
+def _write_member(tar: tarfile.TarFile, member: tarfile.TarInfo, root: str) -> None:
+    """One checked member written under ``root`` by hand (never
+    ``extract``/``extractall``): a directory made, a file's bytes copied,
+    mode 0755 or 0644 -- no owner, link or device is ever taken from the
+    archive."""
+    target = os.path.realpath(_member_target(root, member))
+    if not target.startswith(root + os.sep):
+        raise _refuse(member)
+    if member.isdir():
+        os.makedirs(target, mode=0o755, exist_ok=True)
+        return
+    os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
+    source = tar.extractfile(member)
+    if source is None:
+        raise _refuse(member)
+    with source, open(target, "wb") as handle:
+        handle.write(source.read(member.size))
+    os.chmod(target, 0o755 if member.mode & 0o111 else 0o644)
 
 
 def _unpack(archive: str, into: str) -> str:
     """The snapshot's PKGBUILD directory; nothing may land outside ``into``.
 
-    Every member is checked first (``_member_target``); then tarfile's
-    ``data`` filter extracts them where this Python has it, which checks
-    each again, and they are written by hand where it does not."""
+    Every member is checked before anything is written (``_member_target``,
+    with tarfile's ``data`` filter where this Python has it), the archive's
+    size and count are capped, and each is checked again as it is written
+    by hand."""
     root = os.path.realpath(into)
     with tarfile.open(archive, "r:gz") as tar:
         members = tar.getmembers()
-        checked = [(member, _member_target(root, member)) for member in members]
-        if hasattr(tarfile, "data_filter"):
-            tar.extractall(root, members=members, filter="data")
-        else:
-            _extract_by_hand(tar, checked)
+        if len(members) > _UNPACK_MAX_MEMBERS:
+            raise UpgradeError("the AUR snapshot has too many entries")
+        for member in members:
+            _member_target(root, member)
+        if (
+            sum(member.size for member in members if member.isfile())
+            > _UNPACK_MAX_BYTES
+        ):
+            raise UpgradeError("the AUR snapshot is too large")
+        for member in members:
+            _write_member(tar, member, root)
     folder = os.path.join(root, "sysmanage-agent")
     if not os.path.isfile(os.path.join(folder, "PKGBUILD")):
         raise UpgradeError("the AUR snapshot has no PKGBUILD")
@@ -617,8 +648,8 @@ def upgrade_from_aur(current: Optional[str], fetch=_fetch,
         )
     version = aur_latest(fetch)
     # pkgrel counts too: 3.15.0.28-2 replaces 3.15.0.28-1.
-    have = [int(n) for n in re.findall(r"\d+", current or "")]
-    if have and [int(n) for n in re.findall(r"\d+", version)] <= have:
+    have = [int(n) for n in re.findall(r"\d+", current or "", re.ASCII)]
+    if have and [int(n) for n in re.findall(r"\d+", version, re.ASCII)] <= have:
         return {"started": False, "version": version}
     workdir = _workdir("linux")
     archive = os.path.join(workdir, "sysmanage-agent.tar.gz")

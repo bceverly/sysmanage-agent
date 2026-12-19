@@ -115,14 +115,14 @@ def windows(run: Callable = _run) -> Dict[str, Any]:
     if out is None:
         return _result(None)
     kinds = [m.group(1).strip().lower()
-             for m in re.finditer(r"^ {4}(\S[^:\n]*):\s*$", out, re.M)]  # fmt: skip
+             for m in re.finditer(r"^ {4}(\S[^:\n]*+):[^\S\n]*+$", out, re.M)]  # fmt: skip
     asks = any(kind in _ASKING_PROTECTORS for kind in kinds)
     return _result(asks, "bitlocker" if asks else None, [drive] if asks else [])
 
 
 # ``name = "YES"`` in loader.conf: the name is a whole word, matched from
 # its start (``\b``) so a long run of word characters is tried once.
-_LOADER_YES = re.compile(r"\b(\w+)\s*=\s*\"?YES", re.I)
+_LOADER_YES = re.compile(r"\b(\w++)\s*+=\s*+\"?YES", re.I)
 
 
 def _flags_of(block: str) -> Optional[str]:
@@ -181,7 +181,7 @@ def openbsd(run: Callable = _run) -> Dict[str, Any]:
 
 def netbsd(read: Callable = _read) -> Dict[str, Any]:
     rc_conf = read("/etc/rc.conf") or ""
-    if not re.search(r"^\s*cgd\s*=\s*[\"']?YES", rc_conf, re.M | re.I):
+    if not re.search(r"^[^\S\n]*+cgd\s*+=\s*+[\"']?YES", rc_conf, re.M | re.I):
         return _result(False)
     conf = read("/etc/cgd/cgd.conf") or ""
     devices = [line.split()[0] for line in conf.splitlines()

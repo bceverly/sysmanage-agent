@@ -234,7 +234,8 @@ async def _install_vouched(  # pylint: disable=too-many-arguments,too-many-posit
         code, out = await run(privileged(["apt-get", "update"]))
         if code:
             return failed("install_failed", out)
-    option = ("-U" if upgrade else None) if kind == NETBSD else None
+    # pkg_add -U replaces an installed package (NetBSD only).
+    option = "-U" if upgrade and kind == NETBSD else None
     code, out = await vouched(HELPER_TOOLS[kind], files, option)
     return failed("install_failed", out) if code else None
 

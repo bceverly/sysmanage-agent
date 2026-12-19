@@ -261,7 +261,9 @@ jobs:
     # It lived in multi-os-ci.yml until that workflow's ubuntu leg was
     # dropped as a duplicate of this job (ROADMAP 28.31 fix wave 2).
     - name: Keep the coverage for SonarCloud
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.12'
+      # !cancelled(): keep it when a test failed too, so SonarCloud still
+      # analyzes main (it was skipped for days while a flaky test failed).
+      if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.12' }}
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
       with:
         name: sonar-coverage
@@ -393,8 +395,12 @@ jobs:
     name: SonarCloud Code Analysis
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [test-backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [reuse, test-backend]
+    # !cancelled(): analyze main even when a test job failed.  Skipping on
+    # any failure left SonarCloud showing issues fixed days earlier.  It
+    # needs reuse itself, so a status function never runs it when a release
+    # reuses the push run.
+    if: ${{ !cancelled() && needs.reuse.outputs.tested != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
     steps:
     - name: Checkout code

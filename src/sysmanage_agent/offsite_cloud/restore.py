@@ -27,7 +27,7 @@ import datetime
 import hashlib
 import os
 import time
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.sysmanage_agent.offsite_cloud import crypto
 from src.sysmanage_agent.offsite_cloud import datasets as ds
@@ -139,6 +139,7 @@ class Restore:  # pylint: disable=too-many-instance-attributes
 
     def _receive_stream(self, stream: Dict[str, Any], spool: str) -> None:
         proc = self.zfs.stream_in(ds.receive(self.target))
+        finished: Optional[Tuple[str, int]] = None
         try:
             for part in sorted(stream["parts"], key=lambda p: p["index"]):
                 self._fetch(part, spool)
@@ -152,16 +153,18 @@ class Restore:  # pylint: disable=too-many-instance-attributes
                     "receiving", snapshot=stream["snapshot"], part=part["index"]
                 )
         except BrokenPipeError as error:
-            err, code = _finish_receive(proc)
+            finished = err, code = _finish_receive(proc)
             if code != 0:
                 # zfs receive stopped reading: its own message is the reason,
                 # never "Broken pipe" (pool-dies drill, 2026-12-01).
                 raise ZfsError(f"zfs receive: {err or code}") from error
             raise
-        except BaseException:
-            _finish_receive(proc)  # stop zfs receive, which then discards
-            raise
-        err, code = _finish_receive(proc)
+        finally:
+            # Always ended; on any other error that stops zfs receive, which
+            # then discards what it had.
+            if finished is None:
+                finished = _finish_receive(proc)
+        err, code = finished
         if code != 0:
             raise ZfsError(f"zfs receive: {err or code}")
 

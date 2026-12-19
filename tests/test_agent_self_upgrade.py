@@ -427,8 +427,26 @@ def _upgrade_workdir(tmp_path, monkeypatch):
     directory of the test's own."""
     monkeypatch.setattr(runner.tempfile, "gettempdir", lambda: str(tmp_path))
     workdir = tmp_path / (runner.WORKDIR_PREFIX + "abc")
-    workdir.mkdir()
+    workdir.mkdir(mode=0o700)
     return workdir
+
+
+@pytest.mark.skipif(not hasattr(os, "getuid"), reason="POSIX owners only")
+def test_the_runner_refuses_a_plan_in_a_workdir_others_can_write(tmp_path, monkeypatch):
+    workdir = _upgrade_workdir(tmp_path, monkeypatch)
+    plan = workdir / "plan.json"
+    plan.write_text(json.dumps({"steps": [["id"]]}), encoding="utf-8")
+    assert runner.plan_path(str(plan)) == os.path.realpath(plan)
+    # A deliberately world-writable workdir: the runner must refuse it.
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
+    os.chmod(workdir, 0o777)
+    assert runner.plan_path(str(plan)) is None
+    # Back to owner only (as mkdtemp makes it) for the next check.
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
+    os.chmod(workdir, 0o700)
+    someone_else = os.getuid() + 1
+    monkeypatch.setattr(runner.os, "getuid", lambda: someone_else)
+    assert runner.plan_path(str(plan)) is None
 
 
 def test_the_runner_refuses_an_unreadable_plan(tmp_path, monkeypatch):
@@ -655,6 +673,23 @@ def test_a_good_snapshot_unpacks_with_or_without_the_data_filter(
     assert folder == os.path.join(os.path.realpath(tmp_path / "w"), "sysmanage-agent")
     assert (tmp_path / "w/sysmanage-agent/sub/file.install").read_bytes() == b"y"
     assert (tmp_path / "w/sysmanage-agent/PKGBUILD").is_file()
+
+
+def test_a_snapshot_with_too_many_or_too_large_entries_is_refused(
+    tmp_path, monkeypatch
+):
+    archive = tmp_path / "s.tar.gz"
+    archive.write_bytes(
+        _snapshot([("sysmanage-agent/a", b"1"), ("sysmanage-agent/b", b"2")])
+    )
+    monkeypatch.setattr(up, "_UNPACK_MAX_MEMBERS", 2)
+    with pytest.raises(up.UpgradeError, match="too many"):
+        up._unpack(str(archive), str(tmp_path))  # pylint: disable=protected-access
+    monkeypatch.setattr(up, "_UNPACK_MAX_MEMBERS", 10)
+    monkeypatch.setattr(up, "_UNPACK_MAX_BYTES", 10)
+    with pytest.raises(up.UpgradeError, match="too large"):
+        up._unpack(str(archive), str(tmp_path))  # pylint: disable=protected-access
+    assert not (tmp_path / "sysmanage-agent").exists()  # nothing written
 
 
 def test_the_runner_finds_the_built_package_and_works_in_its_folder(tmp_path):
@@ -891,3 +926,15 @@ def test_the_release_publishes_openbsd_where_the_agent_looks():
     assert 'cp "$PKG" "$DIR/$NAME.tgz"' in workflow
     assert 'sha256sum "$NAME.tgz" > "$NAME.tgz.sha256"' in workflow
     assert '"$NAME" != "sysmanage-agent-${VERSION}p0"' in workflow
+
+
+def test_version_and_url_checks_take_ascii_digits_only():
+    arabic_indic = "٣"  # a Unicode digit "3" that \d alone would match
+    with pytest.raises(up.UpgradeError):
+        up.repository({"repository_url": f"https://example.com:{arabic_indic}443"})
+    assert up.repository({"repository_url": "https://example.com:8443/x"}) == (
+        "https://example.com:8443/x"
+    )
+    answer = json.dumps({"results": [{"Version": f"{arabic_indic}.15.0.29-1"}]})
+    with pytest.raises(up.UpgradeError, match="unreadable"):
+        up.aur_latest(lambda _url, _limit: answer.encode())

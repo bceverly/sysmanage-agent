@@ -42,8 +42,8 @@ _SC_NOT_ACTIVE = 1062  # ERROR_SERVICE_NOT_ACTIVE: a stop of a stopped service
 _SC_ALREADY_RUNNING = 1056  # ERROR_SERVICE_ALREADY_RUNNING
 # How long a Windows restart waits for the service to reach STOPPED.
 WINDOWS_STOP_WAIT_SECONDS = 30
-_SC_STATE = re.compile(r"STATE\s*:\s*\d+\s+(\w+)")
-_OPENRC_STATE = re.compile(r"status:\s*(\w+)")
+_SC_STATE = re.compile(r"STATE\s*+:\s*+\d++\s++(\w+)")
+_OPENRC_STATE = re.compile(r"status:\s*+(\w+)")
 
 # What a service name may be, per manager (28.2).  The name comes from the
 # server and lands in a root command: ``systemctl enable /abs/x.service``

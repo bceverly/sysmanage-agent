@@ -330,6 +330,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_self.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_store.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_scan_vendors.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_shared_data.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/malware_signature_update.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_bpf.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_discovery_collection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/network_names.py

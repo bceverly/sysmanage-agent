@@ -183,19 +183,25 @@ def target(
     if system in ("FreeBSD", "OpenBSD", "NetBSD") and machine in BSD_MACHINES:
         found = release.release_of(release_text or platform.release()) or ""
         return Target(system.lower(), found, "amd64")
-    if system == "Darwin" and exists(release.PKG_RECEIPT):
-        # Installed from the release package: upgraded the same way, even
-        # where Homebrew is present (it has no restate to upgrade).
-        return Target(release.MACOS_PKG, "", machine)
-    if system == "Darwin" and any(exists(path) for path in HOMEBREW):
-        return Target(MACOS, "", machine)
     if system == "Darwin":
-        # No Homebrew: restate's own release package (D10), which the root
-        # LaunchDaemon agent installs with installer(8).
-        return Target(release.MACOS_PKG, "", machine)
+        return _macos_target(machine, exists)
     if system == "Windows" and machine in WINDOWS_ARCHES:
         return Target(release.WINDOWS, "", WINDOWS_ARCHES[machine])
     return None
+
+
+def _macos_target(machine: str, exists: Callable) -> Target:
+    """A Mac's target: restate's own release package, unless only Homebrew
+    can upgrade it."""
+    if exists(release.PKG_RECEIPT):
+        # Installed from the release package: upgraded the same way, even
+        # where Homebrew is present (it has no restate to upgrade).
+        return Target(release.MACOS_PKG, "", machine)
+    if any(exists(path) for path in HOMEBREW):
+        return Target(MACOS, "", machine)
+    # No Homebrew: restate's own release package (D10), which the root
+    # LaunchDaemon agent installs with installer(8).
+    return Target(release.MACOS_PKG, "", machine)
 
 
 def unavailable_reason(

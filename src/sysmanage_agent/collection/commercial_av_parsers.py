@@ -250,6 +250,10 @@ def parse_mfetpcli_oas(text: str) -> Optional[bool]:
 # ---------------------------------------------------------------------------
 
 
+# The status.sh section headings: daemons are listed under the first.
+_SYMANTEC_SECTIONS = ("daemon status", "module status")
+
+
 def parse_symantec_status(text: str) -> Dict[str, object]:
     """Symantec Agent for Linux ``status.sh``: ``{"version", "daemons"}``
     (daemon -> running?)."""
@@ -260,12 +264,10 @@ def parse_symantec_status(text: str) -> Dict[str, object]:
         line = raw.strip()
         lower = line.lower()
         if "endpoint protection" in lower and out["version"] is None:
-            match = _VERSION.search(line)
-            out["version"] = match.group(1) if match else None
-        elif lower.startswith("daemon status"):
-            section = "daemons"
-        elif lower.startswith("module status"):
-            section = None
+            out["version"] = _version_in(line)
+            continue
+        if lower.startswith(_SYMANTEC_SECTIONS):
+            section = "daemons" if lower.startswith("daemon status") else None
         elif section == "daemons" and len(line.split()) == 2:
             name, state = line.split()
             daemons[name] = _bool(state)

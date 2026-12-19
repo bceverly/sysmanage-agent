@@ -31,7 +31,7 @@ def _handler(confirmed=False):
 async def test_a_refusal_asks_again_until_registered():
     handler = _handler()
     with patch.object(mh, "REFUSAL_RETRY_SECONDS", (0,)):
-        await handler._dispatch_server_error("host_credential_required", "refused")
+        handler._dispatch_server_error("host_credential_required", "refused")
         await handler.refusal_task
     handler.send_message.assert_awaited_once_with({"message_type": "system_info"})
 
@@ -42,7 +42,7 @@ async def test_no_resend_once_registered_or_disconnected():
         handler = _handler(confirmed)
         handler.agent.connected = connected
         with patch.object(mh, "REFUSAL_RETRY_SECONDS", (0,)):
-            await handler._dispatch_server_error("host_credential_required", "x")
+            handler._dispatch_server_error("host_credential_required", "x")
             await handler.refusal_task
         handler.send_message.assert_not_awaited()
 
@@ -67,7 +67,7 @@ async def test_one_retry_at_a_time_and_it_backs_off():
 @pytest.mark.asyncio
 async def test_other_errors_do_not_retry():
     handler = _handler()
-    await handler._dispatch_server_error("queue_error", "x")
+    handler._dispatch_server_error("queue_error", "x")
     assert handler.refusal_task is None
     await asyncio.sleep(0)
 

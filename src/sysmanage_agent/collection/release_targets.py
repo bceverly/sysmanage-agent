@@ -49,6 +49,8 @@ ALPINE_REPOSITORIES = "/etc/apk/repositories"
 FREEBSD_INDEX = "https://download.freebsd.org/releases/{arch}/"
 NETBSD_INDEX = "https://cdn.netbsd.org/pub/NetBSD/"
 _ALPINE_BRANCH = re.compile(r"v(\d+\.\d+)")
+# One stripped line of /etc/apk/repositories naming a branch's main repo.
+_ALPINE_MAIN = re.compile(r"(https?://\S+?)/v\d+\.\d+/main")
 _FREEBSD_RELEASE_MARK = "-RELEASE/"
 
 # The release-upgrade method names (operations/release_upgrade.METHODS).
@@ -148,8 +150,13 @@ def netbsd_versions(text: str) -> List[str]:
 def alpine_mirror(repositories: str) -> str:
     """The mirror the host's own ``/etc/apk/repositories`` names (an air-
     gapped host's local one), else the public CDN."""
-    match = re.search(r"^\s*(https?://\S+?)/v\d+\.\d+/main\s*$", repositories, re.M)
-    return match.group(1) if match else ALPINE_MIRROR
+    for line in repositories.split("\n"):
+        # Line by line, stripped: a multi-line ``^\s*...\s*$`` backtracked
+        # over long runs of blanks.  Same first match as before.
+        match = _ALPINE_MAIN.fullmatch(line.strip())
+        if match:
+            return match.group(1)
+    return ALPINE_MIRROR
 
 
 def _read(path: str) -> str:

@@ -413,15 +413,15 @@ ENGINE_SHELL_FORMS = {
         "apt-get install -y snapd",
         "apt-get install -f -y",
         "apt-get install -y qemu-system-x86 qemu-utils libvirt-daemon-system "
-        "libvirt-clients bridge-utils virtinst xorriso nftables",
+        + "libvirt-clients bridge-utils virtinst xorriso nftables",
         "apt-get install -y qemu-system-arm qemu-efi-aarch64 qemu-utils "
-        "libvirt-daemon-system libvirt-clients bridge-utils virtinst xorriso nftables",
+        + "libvirt-daemon-system libvirt-clients bridge-utils virtinst xorriso nftables",
     ],
     "rhel": [
         "dnf install -y snapd",
         "dnf makecache",
         "dnf install -y qemu-kvm libvirt libvirt-daemon-kvm virt-install bridge-utils "
-        "xorriso nftables",
+        + "xorriso nftables",
         "dnf install -y qemu-kvm libvirt virt-install bridge-utils xorriso nftables",
         "dnf install -y qemu-kvm libvirt virt-install bridge-utils xorriso",
         "ln -s /var/lib/snapd/snap /snap",
@@ -429,7 +429,7 @@ ENGINE_SHELL_FORMS = {
     "suse": [
         "zypper refresh",
         "zypper install -y qemu-kvm libvirt libvirt-client virt-install bridge-utils "
-        "xorriso nftables",
+        + "xorriso nftables",
     ],
 }
 _ENGINE_SYSTEMCTL = [

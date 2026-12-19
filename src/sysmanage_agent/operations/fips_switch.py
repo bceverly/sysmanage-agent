@@ -48,6 +48,8 @@ from src.sysmanage_agent.core.agent_privileges import elevate_shell
 RHEL_METHODS = ("rhel", "rhel-fips", "fips-mode-setup", "sles")
 GRUB_DEFAULTS = "/etc/default/grub"
 GRUB_CONFIG = "/boot/grub2/grub.cfg"
+# The kernel option that turns FIPS mode on.
+FIPS_OPTION = "fips=1"
 _CMDLINE = re.compile(r'^(GRUB_CMDLINE_LINUX_DEFAULT=)(["\']?)(.*?)\2\s*\Z')
 _SLES_IDS = ("sles", "sled", "sle_hpc", "sles_sap", "sle-micro")
 _UUID = re.compile(r"^[0-9A-Fa-f-]+\Z")
@@ -72,14 +74,14 @@ def _boot_uuid(run: Optional[Callable] = None) -> Optional[str]:
 
 
 def _fips_options(boot_uuid: Optional[str]) -> str:
-    return f"fips=1 boot=UUID={boot_uuid}" if boot_uuid else "fips=1"
+    return f"{FIPS_OPTION} boot=UUID={boot_uuid}" if boot_uuid else FIPS_OPTION
 
 
 def _grubby_args(boot_uuid: Optional[str]) -> List[List[str]]:
     """One ``grubby --args=`` per option: the root helper runs grubby only
     with ``fips=1`` or ``boot=UUID=<uuid>`` (sudoers allowed any options
     after ``fips=1``, ``init=/bin/sh`` included; ROADMAP 28.3 lab, 2026-12-18)."""
-    options = ["fips=1"] + ([f"boot=UUID={boot_uuid}"] if boot_uuid else [])
+    options = [FIPS_OPTION] + ([f"boot=UUID={boot_uuid}"] if boot_uuid else [])
     return [["grubby", "--update-kernel=ALL", f"--args={option}"] for option in options]
 
 
@@ -111,7 +113,7 @@ def grub_defaults_with(text: str, enable: bool, boot_uuid: Optional[str]) -> str
             continue
         found = True
         words = [w for w in match.group(3).split()
-                 if w != "fips=1" and not w.startswith("boot=")]  # fmt: skip
+                 if w != FIPS_OPTION and not w.startswith("boot=")]  # fmt: skip
         if enable:
             words += _fips_options(boot_uuid).split()
         lines.append(f'{match.group(1)}"{" ".join(words)}"')

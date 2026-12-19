@@ -124,7 +124,8 @@ def augmented_policy(text: str):
 def _writable_dir():
     for path in STATE_DIRS:
         try:
-            os.makedirs(path, mode=0o755, exist_ok=True)
+            # Holds only this agent's own openssl.cnf: owner only.
+            os.makedirs(path, mode=0o700, exist_ok=True)
             if os.access(path, os.W_OK):
                 return path
         except OSError:
@@ -134,9 +135,12 @@ def _writable_dir():
 
 def _write(path: str, text: str) -> None:
     fresh = f"{path}.new"
-    with open(fresh, "w", encoding="utf-8") as handle:
+    # Created 0600, never wider even for a moment: read by this agent alone
+    # (children never see it).
+    descriptor = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(text)
-    os.chmod(fresh, 0o600)  # read by this agent alone (children never see it)
+    os.chmod(fresh, 0o600)  # an older file of that name kept its own mode
     os.replace(fresh, path)
 
 

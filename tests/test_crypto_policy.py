@@ -4,6 +4,7 @@
 
 """ML-KEM for the agent's own connections under a crypto policy (28.18)."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -172,3 +173,15 @@ def test_the_reexecuted_agent_loads_it_and_hides_it_from_children(host):
     again = dict(environ)
     assert crypto_policy.apply(again) == "augmented"
     assert "OPENSSL_CONF" not in again and crypto_policy.MARKER not in again
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX modes only")
+def test_the_written_config_is_owner_only_even_over_an_older_wider_file(tmp_path):
+    target = tmp_path / "openssl.cnf"
+    (tmp_path / "openssl.cnf.new").write_text("old", encoding="utf-8")
+    os.chmod(tmp_path / "openssl.cnf.new", 0o644)
+    crypto_policy._write(
+        str(target), "groups = x\n"
+    )  # pylint: disable=protected-access
+    assert target.read_text(encoding="utf-8") == "groups = x\n"
+    assert target.stat().st_mode & 0o777 == 0o600

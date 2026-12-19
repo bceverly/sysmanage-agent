@@ -42,6 +42,8 @@ from src.sysmanage_agent.offsite_cloud import runfiles
 from src.sysmanage_agent.offsite_cloud import s3
 
 FORMAT = "sysmanage-offsite-manifest"
+# A stream's parts are named with six digits (``000000``..``999999``).
+MAX_PARTS = 1_000_000
 OK, PARTIAL, FAILED, INTERRUPTED = "ok", "partial", "failed", "interrupted"
 
 
@@ -209,7 +211,11 @@ class Upload:  # pylint: disable=too-many-instance-attributes
     def _skip_done(self, source: crypto.ChunkSource, entry: Dict[str, Any]) -> None:
         """Read past the parts already uploaded, proving they are the same."""
         limit = int(self.job["part_bytes"])
-        for part in entry["parts"]:
+        parts = entry["parts"]
+        # Part names have six digits: no stream has more parts than that.
+        if not isinstance(parts, list) or len(parts) > MAX_PARTS:
+            raise ZfsError("the resume state names an impossible part count")
+        for part in parts:
             digest = hashlib.sha256()
             size = int(part["plain_bytes"])
             # The state file says how far to read: never past one part.

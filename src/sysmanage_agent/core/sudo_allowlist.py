@@ -33,14 +33,16 @@ from typing import Dict, FrozenSet
 
 # Paths more than one family grants, kept once each (and so in step).
 _NTPDATE = "/usr/sbin/ntpdate"
+_HOSTNAME = "/bin/hostname"
+_TEE = "/usr/bin/tee"
 # ROADMAP 28.16's account, hostname and kill handlers: every Linux family and
 # NetBSD grant these same paths (OpenBSD: tee only; the rest go through the
 # root helper's ``run``, HELPER_RUN_GRANTS).
 _ACCOUNT_OPS = frozenset(
     {
-        "/bin/hostname",
+        _HOSTNAME,
         "/bin/kill",
-        "/usr/bin/tee",
+        _TEE,
         "/usr/sbin/groupadd",
         "/usr/sbin/groupdel",
         "/usr/sbin/userdel",
@@ -234,7 +236,7 @@ _FREEBSD = frozenset(
         "/sbin/swapoff",
         "/sbin/swapon",
         "/sbin/zfs",
-        "/usr/bin/tee",
+        _TEE,
         "/usr/local/bin/chkrootkit",
         "/usr/local/bin/eject",
         "/usr/local/bin/freshclam",
@@ -281,7 +283,7 @@ _NETBSD = frozenset(
 # FreeBSD and NetBSD: the same 28.16 handlers, at their BSD paths.
 _FREEBSD_PRIVILEGED_OPS = frozenset(
     {
-        "/bin/hostname",
+        _HOSTNAME,
         "/usr/sbin/pw",
         "/bin/kill",
         _NTPDATE,
@@ -352,7 +354,7 @@ _SUSE_FIPS = frozenset({"/usr/bin/fips-mode-setup", "/usr/sbin/grub2-mkconfig"})
 _LINUX = (
     _LINUX_COMMON
     | _LINUX_PRIVILEGED_OPS
-    | (_ACCOUNT_OPS - {"/bin/hostname", "/usr/sbin/groupadd"})
+    | (_ACCOUNT_OPS - {_HOSTNAME, "/usr/sbin/groupadd"})
 )
 
 # The package families, as the keys below.
@@ -379,7 +381,7 @@ SUDOERS_GRANTS: Dict[str, FrozenSet[str]] = {
 
 # OpenBSD's doas grants (a doas.conf fragment, not a sudoers file); its
 # accounts, hostname and kill go through the helper (HELPER_RUN_GRANTS).
-DOAS_GRANTS: FrozenSet[str] = _OPENBSD_DOAS | _BSD_BASE | {"/usr/bin/tee"}
+DOAS_GRANTS: FrozenSet[str] = _OPENBSD_DOAS | _BSD_BASE | {_TEE}
 DOAS_FILE = "installer/openbsd/files/sysmanage_agent.doas"
 
 # package family -> its sudoers file, relative to the repository root.

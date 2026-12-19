@@ -164,7 +164,7 @@ def parse_sysrc(text: str) -> Dict[str, str]:
     found = {}
     for line in text.splitlines():
         name, sep, value = line.partition(": ")
-        if sep and re.fullmatch(r"[A-Za-z_]\w*", name):
+        if sep and re.fullmatch(r"[A-Za-z_]\w*", name, re.ASCII):
             found[name] = value.strip()
     return found
 
@@ -209,7 +209,7 @@ def _sysctls(system: str, found: Dict[str, Any]) -> None:
         value = out.strip()
         if code == 0 and value:
             found["sysctl:" + name] = (
-                int(value) if re.fullmatch(r"-?\d+", value) else value
+                int(value) if re.fullmatch(r"-?\d+", value, re.ASCII) else value
             )
 
 

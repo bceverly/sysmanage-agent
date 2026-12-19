@@ -81,7 +81,9 @@ class Backend:
         self.run = run
         self.system = system
 
-    async def unneeded(self) -> List[str]:
+    async def unneeded(  # NOSONAR - async required by caller interface
+        self,
+    ) -> List[str]:
         raise NotImplementedError
 
     async def kernel_packages(  # NOSONAR - async required by caller interface
@@ -89,7 +91,9 @@ class Backend:
     ) -> List[str]:
         return []
 
-    async def simulate(self, names: List[str]) -> Tuple[Optional[List[str]], str]:
+    async def simulate(  # NOSONAR - async required by caller interface
+        self, names: List[str]
+    ) -> Tuple[Optional[List[str]], str]:
         """``(what removing names would remove, "")``, or ``(None, error)``."""
         raise NotImplementedError
 
@@ -322,7 +326,9 @@ class Brew(Backend):
             else [l.strip() for l in lines[start + 1 :] if l.strip()]
         )
 
-    async def simulate(self, names: List[str]) -> Tuple[Optional[List[str]], str]:
+    async def simulate(  # NOSONAR - async required by caller interface
+        self, names: List[str]
+    ) -> Tuple[Optional[List[str]], str]:
         # brew uninstall refuses a formula another one needs, and removes only
         # what it is given.
         return list(names), ""
@@ -350,7 +356,9 @@ class WindowsComponentStore(Backend):
         found = re.search(r"Component Store Cleanup Recommended\s*:\s*(\w+)", out)
         return [COMPONENT_STORE] if found and found.group(1).lower() == "yes" else []
 
-    async def simulate(self, names: List[str]) -> Tuple[Optional[List[str]], str]:
+    async def simulate(  # NOSONAR - async required by caller interface
+        self, names: List[str]
+    ) -> Tuple[Optional[List[str]], str]:
         return [n for n in names if n == COMPONENT_STORE], ""
 
     def remove_argv(self, names: List[str]) -> List[str]:

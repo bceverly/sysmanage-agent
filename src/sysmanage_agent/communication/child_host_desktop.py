@@ -68,8 +68,9 @@ _RUNNING = ("running", "up", "started")
 _STOPPED = ("stopped", "exited", "shut", "off", "halted", "created", "dead")
 
 
-def _status(state: str) -> str:
-    word = (state or "").strip().lower().split(" ")[0]
+def _status(state: Optional[str]) -> str:
+    """``state`` (None when a JSON listing has ``null``) in the server's words."""
+    word = str(state or "").strip().lower().split(" ")[0]
     if word in _RUNNING:
         return "running"
     if word in _STOPPED:
@@ -77,7 +78,7 @@ def _status(state: str) -> str:
     return word or "unknown"
 
 
-def _row(name: str, kind: str, state: str) -> Row:
+def _row(name: str, kind: str, state: Optional[str]) -> Row:
     return {"child_name": name, "child_type": kind, "status": _status(state)}
 
 
@@ -100,6 +101,8 @@ def parse_prlctl(text: str) -> List[Row]:
         machines = json.loads(text or "[]")
     except ValueError:
         return []
+    if not isinstance(machines, list):
+        return []  # ``null``, a number or an object is no listing
     return [_row(m["name"], "parallels", m.get("status", ""))
             for m in machines if isinstance(m, dict) and m.get("name")]  # fmt: skip
 
@@ -152,10 +155,12 @@ def parse_podman_machines(text: str) -> List[Row]:
         machines = json.loads(text or "[]")
     except ValueError:
         return []
+    if not isinstance(machines, list):
+        return []  # ``null``, a number or an object is no listing
     return [
         _row(str(m["Name"]).rstrip("*"), "podman",
              "running" if m.get("Running") else "stopped")
-        for m in machines or [] if isinstance(m, dict) and m.get("Name")
+        for m in machines if isinstance(m, dict) and m.get("Name")
     ]  # fmt: skip
 
 

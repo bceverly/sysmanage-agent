@@ -60,7 +60,10 @@ def markdown(note):
     return "\n".join(lines)
 
 
-def _write_if_changed(path, text):
+def _write_if_changed(folder, name, text):
+    """``text`` written to ``name`` in ``folder`` unless it already holds
+    exactly that; True when it was written."""
+    path = inside(folder, name)
     try:
         with open(path, encoding="utf-8") as handle:
             if handle.read() == text:
@@ -107,12 +110,18 @@ def export(parser, output, container):
         os.makedirs(folder, mode=0o700, exist_ok=True)
         folders.add(folder)
         stem = f"{safe(note.title)} ({safe(note.note_id, 'note')})"
-        if _write_if_changed(inside(folder, f"{stem}.md"), markdown(note)):
+        if _write_if_changed(folder, f"{stem}.md", markdown(note)):
             summary["written"] += 1
         summary["notes"] += 1
         _attachments(note, folder, stem, container, summary)
     summary["folders"] = len(folders)
     return summary
+
+
+def _plain_absolute(path):
+    """True for an absolute path with no ``..`` part: the agent always
+    hands over the account's own notes folder, never a relative one."""
+    return os.path.isabs(path) and ".." not in path.replace("\\", "/").split("/")
 
 
 def main(argv=None):
@@ -121,6 +130,9 @@ def main(argv=None):
     options.add_argument("--container", required=True)
     options.add_argument("--output", required=True)
     args = options.parse_args(argv)
+    if not _plain_absolute(args.output):
+        print("--output must be an absolute path with no '..'", file=sys.stderr)
+        return 2
     # pylint: disable=import-outside-toplevel
     from apple_notes_parser import AppleNotesParser  # the pinned venv's
 

@@ -143,7 +143,7 @@ class TestHandleServerError:
             called["n"] += 1
 
         agent._handle_host_not_registered = _handler
-        await agent._handle_server_error(
+        agent._handle_server_error(
             {
                 "error_type": "host_not_registered",
                 "timestamp": "2020-01-01T00:00:00Z",
@@ -161,7 +161,7 @@ class TestHandleServerError:
             called["n"] += 1
 
         agent._handle_host_not_registered = _handler
-        await agent._handle_server_error({"error_type": "host_not_registered"})
+        agent._handle_server_error({"error_type": "host_not_registered"})
         assert called["n"] == 1
 
     @pytest.mark.asyncio
@@ -169,21 +169,21 @@ class TestHandleServerError:
         agent = _agent()
         agent.last_registration_time = None
         # No exception → branch handled.
-        await agent._handle_server_error({"error_type": "host_not_approved"})
+        agent._handle_server_error({"error_type": "host_not_approved"})
         agent.logger.warning.assert_called()
 
     @pytest.mark.asyncio
     async def test_missing_hostname_logs_error(self):
         agent = _agent()
         agent.last_registration_time = None
-        await agent._handle_server_error({"error_type": "missing_hostname"})
+        agent._handle_server_error({"error_type": "missing_hostname"})
         agent.logger.error.assert_called()
 
     @pytest.mark.asyncio
     async def test_queue_error_logs_error(self):
         agent = _agent()
         agent.last_registration_time = None
-        await agent._handle_server_error(
+        agent._handle_server_error(
             {"error_type": "queue_error", "message": "queue down"}
         )
         agent.logger.error.assert_called()
@@ -193,7 +193,7 @@ class TestHandleServerError:
         agent = _agent()
         agent.last_registration_time = None
         # Doesn't dispatch anywhere -- just logs the top-level "Server error" line.
-        await agent._handle_server_error(
+        agent._handle_server_error(
             {"error_type": "completely_new_code", "message": "?"}
         )
 

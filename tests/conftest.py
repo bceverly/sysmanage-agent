@@ -409,6 +409,21 @@ def _no_release_index_network(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _no_signature_refresh(monkeypatch):
+    """A malware scan refreshes ClamAV's signatures first (runs freshclam,
+    which reaches the internet, and writes the agent's state directory).
+    Tests of the scan operations must do neither: the refresh does nothing
+    unless a test calls ``refresh_all`` itself."""
+    from src.sysmanage_agent.collection import (  # pylint: disable=import-outside-toplevel
+        malware_signature_update,
+    )
+
+    monkeypatch.setattr(
+        malware_signature_update, "refresh", lambda *_args, **_kwargs: {}
+    )
+
+
+@pytest.fixture(autouse=True)
 def cleanup_temp_files():
     """Automatically clean up any temporary files created during tests."""
     yield

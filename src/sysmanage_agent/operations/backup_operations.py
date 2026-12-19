@@ -538,19 +538,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
         replica_state = await self._apply_replicas(policy)
         # A backed-up host's off-site copies and its read tokens (27.3).
         replica_state.update(await self._apply_offsite(policy))
-        jobs = job_builder.build_jobs(
-            policy,
-            state_dir=self.state_dir,
-            group=_agent_group(),
-            key_installed=bool(policy["encrypt_key"]),
-            can_create=contract.supports(features, "create"),
-            network_rules=network_rules,
-            include_mounts=(network or {}).get("kept") if not network_rules else None,
-            scratch=scratch,
-        )
-        for action in contract.GATED_COMMANDS & set(jobs):
-            if not contract.supports_command(features, action):
-                del jobs[action]  # this restate cannot run it: no job file
+        jobs = self._jobs_for(policy, features, scratch, network_rules, network)
         remote_jobs = _through_proxy(jobs, policy, proxy_state, features)
         if platform.system() == "Windows":
             vss = windows_backup.vss_available(features)
@@ -583,15 +571,35 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             "restate_version": features.get("version"),
             **proxy_state,
         }
-        if policy.get("replicas") is not None:
-            # Off-site copies (27.3): only the hashes of the copy tokens.
-            reply["copy_tokens"] = replica_state["copy_tokens"]
-        if policy.get("offsite") is not None:
-            # A backed-up host's off-site read tokens: only their hashes.
-            reply["offsite_tokens"] = replica_state["offsite_tokens"]
+        reply.update(_token_hashes(policy, replica_state))
         return await self._configure_reply(
             policy, policies[policy_id], reply, network, self_points
         )
+
+    # pylint: disable-next=too-many-arguments,too-many-positional-arguments
+    def _jobs_for(
+        self,
+        policy: Dict[str, Any],
+        features: Dict[str, Any],
+        scratch: List[str],
+        network_rules: Any,
+        network: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """The policy's job files, less those this restate cannot run."""
+        jobs = job_builder.build_jobs(
+            policy,
+            state_dir=self.state_dir,
+            group=_agent_group(),
+            key_installed=bool(policy["encrypt_key"]),
+            can_create=contract.supports(features, "create"),
+            network_rules=network_rules,
+            include_mounts=(network or {}).get("kept") if not network_rules else None,
+            scratch=scratch,
+        )
+        for action in contract.GATED_COMMANDS & set(jobs):
+            if not contract.supports_command(features, action):
+                del jobs[action]  # this restate cannot run it: no job file
+        return jobs
 
     def _cannot_encrypt(self, policy: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """The refusal for a capturing host that is sent a key but has no
@@ -886,3 +894,17 @@ def _saved_policy(  # pylint: disable=too-many-arguments,too-many-positional-arg
         # The configured jobs that go through the proxy.
         "remote_jobs": remote_jobs,
     }
+
+
+def _token_hashes(
+    policy: Dict[str, Any], replica_state: Dict[str, Any]
+) -> Dict[str, Any]:
+    """The token hashes a configure reply carries: the copy tokens of
+    off-site copies (27.3) and a backed-up host's off-site read tokens --
+    only their hashes, and only when the policy has them."""
+    found = {}
+    if policy.get("replicas") is not None:
+        found["copy_tokens"] = replica_state["copy_tokens"]
+    if policy.get("offsite") is not None:
+        found["offsite_tokens"] = replica_state["offsite_tokens"]
+    return found

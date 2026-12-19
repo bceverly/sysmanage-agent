@@ -373,7 +373,7 @@ def test_websocket_refusal_requests_a_certificate(store, pki, code):
         handler = MessageHandler.__new__(MessageHandler)
         handler.agent = agent
         handler.logger = MagicMock()
-        await handler._dispatch_server_error(code, "refused")
+        handler._dispatch_server_error(code, "refused")
         await asyncio.gather(*list(manager._tasks))
 
     with patch.object(host_certificate.aiohttp, "ClientSession", return_value=session):

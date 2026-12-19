@@ -118,6 +118,17 @@ def _label(data: bytes, offset: int, length: int, total: int) -> Tuple[str, int]
     return label.decode("utf-8", "replace"), total
 
 
+def _length_at(data: bytes, offset: int) -> int:
+    """The length byte at ``offset`` (a label's, or a pointer's marker);
+    _Malformed past the packet or for a reserved label type."""
+    if offset >= len(data):
+        raise _Malformed("name runs past the packet")
+    length = data[offset]
+    if length & 0xC0 and length & 0xC0 != 0xC0:
+        raise _Malformed("reserved label type")
+    return length
+
+
 def _read_name(data: bytes, offset: int) -> Tuple[str, int]:
     """``(name, offset after it)``; follows compression pointers, bounded."""
     labels: List[str] = []
@@ -125,17 +136,13 @@ def _read_name(data: bytes, offset: int) -> Tuple[str, int]:
     jumps = 0
     total = 0
     while True:
-        if offset >= len(data):
-            raise _Malformed("name runs past the packet")
-        length = data[offset]
+        length = _length_at(data, offset)
         if length & 0xC0 == 0xC0:
             jumps += 1
             if end is None:
                 end = offset + 2
             offset = _pointer_target(data, offset, jumps)
             continue
-        if length & 0xC0:
-            raise _Malformed("reserved label type")
         if length == 0:
             return ".".join(labels), (end if end is not None else offset + 1)
         label, total = _label(data, offset, length, total)
@@ -251,10 +258,16 @@ def _mdns_record(found, payload, src, response, addresses, record) -> None:
             target, _end = _read_name(payload, offset)
             _add(found, target)
     elif rtype == _TYPE_SRV and response and len(rdata) > 6:
-        target, _end = _read_name(payload, offset + 6)
-        elsewhere = addresses.get(target.lower(), set())
-        if _is_host_name(target) and all(_same(a, src) for a in elsewhere):
-            _add(found, target)
+        _mdns_srv(found, payload, src, addresses, offset)
+
+
+def _mdns_srv(found, payload, src, addresses, offset) -> None:
+    """An SRV answer's target, when it is a host name and every address
+    the packet gives it is the sender's."""
+    target, _end = _read_name(payload, offset + 6)
+    elsewhere = addresses.get(target.lower(), set())
+    if _is_host_name(target) and all(_same(a, src) for a in elsewhere):
+        _add(found, target)
 
 
 # TXT keys that name a device's MODEL (ROADMAP 26.10): Apple's _device-info
@@ -285,16 +298,20 @@ def mdns_models(payload: bytes) -> List[str]:
         return []
     found: List[str] = []
     for _section, _name, rtype, _offset, rdata in records:
-        if rtype != _TYPE_TXT:
-            continue
-        for entry in _txt_strings(rdata):
-            key, _, value = entry.partition("=")
-            value = "".join(c for c in value if c.isprintable())[:MAX_MODEL].strip()
-            if f"{key.lower()}=" in _MODEL_KEYS and value:
-                item = f"{key}={value}"
-                if item not in found:
-                    found.append(item)
+        if rtype == _TYPE_TXT:
+            _txt_models(rdata, found)
     return found[:MAX_NAMES_PER_PACKET]
+
+
+def _txt_models(rdata: bytes, found: List[str]) -> None:
+    """The model entries of one TXT record, printable and bounded, added to
+    ``found`` once each."""
+    for entry in _txt_strings(rdata):
+        key, _, value = entry.partition("=")
+        value = "".join(c for c in value if c.isprintable())[:MAX_MODEL].strip()
+        item = f"{key}={value}"
+        if f"{key.lower()}=" in _MODEL_KEYS and value and item not in found:
+            found.append(item)
 
 
 MAX_INSTANCE = 64
@@ -409,17 +426,24 @@ def netbios_names(payload: bytes, src: str) -> List[str]:
         return []  # only the registrant's own request; no queries, no replies
     found: List[str] = []
     for _section, name, rtype, _offset, rdata in records:
-        if rtype != _TYPE_NB or len(rdata) < 6:
-            continue
-        decoded = _netbios_decode(name)
-        if decoded is None or decoded[1] not in _NETBIOS_HOST_SUFFIXES:
-            continue
-        nb_flags = struct.unpack("!H", rdata[:2])[0]
-        if nb_flags & 0x8000:
-            continue  # a group name: a workgroup or domain, not a host
-        if _same(socket.inet_ntoa(rdata[2:6]), src):
-            _add(found, decoded[0])
+        host = _netbios_host(name, rtype, rdata)
+        if host is not None and _same(socket.inet_ntoa(rdata[2:6]), src):
+            _add(found, host)
     return found[:MAX_NAMES_PER_PACKET]
+
+
+def _netbios_host(name: str, rtype: int, rdata: bytes) -> Optional[str]:
+    """The unique host name an NB record registers, else None (another
+    record type, a short one, a service suffix or a group name)."""
+    if rtype != _TYPE_NB or len(rdata) < 6:
+        return None
+    decoded = _netbios_decode(name)
+    if decoded is None or decoded[1] not in _NETBIOS_HOST_SUFFIXES:
+        return None
+    nb_flags = struct.unpack("!H", rdata[:2])[0]
+    if nb_flags & 0x8000:
+        return None  # a group name: a workgroup or domain, not a host
+    return decoded[0]
 
 
 # ---------------------------------------------------------------------------
@@ -604,20 +628,33 @@ class ReverseNames:
         found: Dict[str, str] = {}
         asked = 0
         for ip in ips:
-            hit = self._cache.get(ip)
-            if hit is not None and self.clock() - hit[0] < PTR_CACHE_SECONDS:
-                if hit[1]:
-                    found[ip] = hit[1]
-                continue
-            if asked >= PTR_MAX_PER_REPORT or self.clock() - start > PTR_BUDGET_SECONDS:
+            hit = self._cached(ip)
+            if hit is not None:
+                name = hit[1]
+            elif (
+                asked >= PTR_MAX_PER_REPORT or self.clock() - start > PTR_BUDGET_SECONDS
+            ):
                 break
-            if asked:
-                self.sleeper(1.0 / PTR_RATE_PER_SECOND)
-            asked += 1
-            name = clean_name(_bounded(self.resolver, ip, PTR_TIMEOUT_SECONDS))
-            self._cache[ip] = (self.clock(), name)
+            else:
+                name = self._ask(ip, asked)
+                asked += 1
             if name:
                 found[ip] = name
         if len(self._cache) > PTR_CACHE_MAX:
             self._cache.clear()  # bounded; refilled at the next reports
         return found
+
+    def _cached(self, ip: str) -> Optional[Tuple[float, Optional[str]]]:
+        """The remembered answer for ``ip`` while it is fresh, else None."""
+        hit = self._cache.get(ip)
+        if hit is not None and self.clock() - hit[0] < PTR_CACHE_SECONDS:
+            return hit
+        return None
+
+    def _ask(self, ip: str, asked: int) -> Optional[str]:
+        """``ip``'s PTR name (rate-limited after the first ask), remembered."""
+        if asked:
+            self.sleeper(1.0 / PTR_RATE_PER_SECOND)
+        name = clean_name(_bounded(self.resolver, ip, PTR_TIMEOUT_SECONDS))
+        self._cache[ip] = (self.clock(), name)
+        return name

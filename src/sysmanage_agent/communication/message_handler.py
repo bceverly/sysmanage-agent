@@ -332,7 +332,7 @@ class MessageHandler(MessageHandlerQueueMixin):
         self.logger.error(_("Server error [%s]: %s"), error_code, error_message)
 
         # Handle specific error codes from server
-        await self._dispatch_server_error(error_code, error_message)
+        self._dispatch_server_error(error_code, error_message)
 
     def _is_stale_error_message(self, data: Dict[str, Any], error_code: str) -> bool:
         """Check if an error message is stale (older than our last registration).
@@ -427,7 +427,7 @@ class MessageHandler(MessageHandlerQueueMixin):
         except Exception as error:  # pylint: disable=broad-except
             self.logger.debug("Could not reset the report memory: %s", error)
 
-    async def _dispatch_server_error(self, error_code: str, error_message: str) -> None:
+    def _dispatch_server_error(self, error_code: str, error_message: str) -> None:
         """Dispatch handling for specific server error codes."""
         if error_code == "host_not_registered":
             self._handle_host_not_registered()

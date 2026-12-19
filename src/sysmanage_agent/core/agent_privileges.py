@@ -487,7 +487,7 @@ def _helper_run_words(words: List[str], tools: FrozenSet[str]) -> Optional[List[
     tool = tool_name(words[0])
     if tool == "nsenter":
         inner = words[len(HOST_NAMESPACE_PREFIX) :]
-        if (tuple([tool, *words[1:3]]) != HOST_NAMESPACE_PREFIX or not inner
+        if ((tool, *words[1:3]) != HOST_NAMESPACE_PREFIX or not inner
                 or tool_name(inner[0]) not in HELPER_HOST_NAMESPACE_TOOLS):  # fmt: skip
             return None
         return words

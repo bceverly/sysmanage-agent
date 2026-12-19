@@ -43,7 +43,7 @@ jobs:
         persist-credentials: false
 
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         languages: python
         # ONE suite across the repositories (security-and-quality, the same
@@ -54,7 +54,7 @@ jobs:
     # files that no longer exist; a false positive is dismissed in the
     # Security tab or excluded in the config file, with its reason.
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         category: "/language:python"
 
@@ -124,7 +124,7 @@ jobs:
         fi
 
     - name: Upload SARIF to GitHub Security
-      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       if: always() && steps.check_sarif.outputs.exists == 'true'
       with:
         sarif_file: semgrep.sarif
@@ -264,7 +264,7 @@ jobs:
         fi
 
     - name: Upload Snyk results to GitHub Code Scanning
-      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       if: steps.check_sarif.outputs.exists == 'true'
       with:
         sarif_file: snyk.sarif

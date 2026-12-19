@@ -633,7 +633,7 @@ class SysManageAgent(
         """Clear the strike count -- the server has proven it recognizes this host."""
         self.host_not_registered_strikes = 0
 
-    async def _handle_server_error(self, data: Dict[str, Any]) -> None:
+    def _handle_server_error(self, data: Dict[str, Any]) -> None:
         """Handle error messages from server."""
         error_code = data.get("error_type", "unknown")
         error_message = data.get("message", "No error message provided")

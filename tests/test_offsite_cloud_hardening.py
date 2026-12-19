@@ -68,6 +68,47 @@ def test_a_resume_never_reads_past_one_part():
         upload._skip_done(None, entry)  # pylint: disable=protected-access
 
 
+def test_a_resume_refuses_an_impossible_part_count(monkeypatch):
+    from src.sysmanage_agent.offsite_cloud import (  # pylint: disable=import-outside-toplevel
+        upload as up,
+    )
+
+    upload = up.Upload.__new__(up.Upload)
+    upload.job = {"part_bytes": 16 << 20}
+    monkeypatch.setattr(up, "MAX_PARTS", 2)
+    part = {"plain_bytes": 1, "plain_sha256": "0" * 64}
+    with pytest.raises(up.ZfsError, match="part count"):
+        upload._skip_done(
+            None, {"parts": [part] * 3}
+        )  # pylint: disable=protected-access
+    with pytest.raises(up.ZfsError, match="part count"):
+        upload._skip_done(
+            None, {"parts": "not a list"}
+        )  # pylint: disable=protected-access
+
+
+def test_run_files_are_only_the_known_ones_and_never_symlinks(tmp_path):
+    directory = _run_dir(tmp_path)
+    with pytest.raises(runfiles.RunDirError):
+        runfiles.write_json(os.path.join(directory, "other.json"), {})
+    outside = tmp_path / "outside.json"
+    outside.write_text('{"x": 1}', encoding="utf-8")
+    os.symlink(outside, os.path.join(directory, runfiles.STATE))
+    assert runfiles.read_json(os.path.join(directory, runfiles.STATE)) is None
+    with pytest.raises(runfiles.RunDirError):
+        runfiles.write_json(os.path.join(directory, runfiles.STATE), {"y": 2})
+    assert outside.read_text(encoding="utf-8") == '{"x": 1}'
+    runfiles.write_json(os.path.join(directory, runfiles.JOB), {"a": 1})
+    assert runfiles.read_json(os.path.join(directory, runfiles.JOB)) == {"a": 1}
+
+
+def test_the_lock_cannot_be_a_symlink_out(tmp_path):
+    directory = _run_dir(tmp_path)
+    os.symlink(tmp_path / "elsewhere", os.path.join(directory, runfiles.LOCK))
+    with pytest.raises(runfiles.RunDirError):
+        runfiles.take_lock(directory)
+
+
 def test_dataset_sizes_are_read_from_zfs_list():
     from src.sysmanage_agent.offsite_cloud import (  # pylint: disable=import-outside-toplevel
         datasets as ds,

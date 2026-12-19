@@ -230,7 +230,7 @@ def test_the_local_name_is_kept_for_the_tool(env):
     assert argv[-1].endswith("/restate-5.4.0.1.tgz")
 
 
-def test_a_symlink_a_fifo_or_a_directory_is_never_read(env, tmp_path):
+def test_a_symlink_a_fifo_or_a_directory_is_never_read(env):
     link = env.downloads / "link.pkg"
     link.symlink_to(env.package)
     fifo = env.downloads / "fifo.pkg"
@@ -240,7 +240,6 @@ def test_a_symlink_a_fifo_or_a_directory_is_never_read(env, tmp_path):
     for path in (link, fifo, folder):
         files = [{"path": str(path), "name": NAME}]
         assert env.refused(env.request(files=files)) == "not_a_file", path
-    del tmp_path
 
 
 @pytest.mark.parametrize("files", [

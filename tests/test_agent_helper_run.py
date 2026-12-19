@@ -32,6 +32,9 @@ class Exec:
 @pytest.fixture
 def part(helper, monkeypatch):
     plan = helper.load_part("plan")
+    # The shapes differ per OS (a NetBSD helper refuses apt-get): pin the one
+    # these tests exercise instead of the runner's.
+    plan["SYSTEM"] = "linux"
     plan["HELPER"]["find_tool"] = lambda names, path=None: "/usr/bin/" + names[0]
     done = Exec()
     monkeypatch.setattr(os, "execve", done)
@@ -107,7 +110,16 @@ def test_no_root_owned_program_is_a_refusal(part, capsys):
     assert "no_tool" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("system", ["netbsd10", "openbsd7"])
+def test_a_bsd_helper_refuses_a_linux_package_manager(part, capsys, system):
+    part["SYSTEM"] = system
+    assert part["run_main"](["apt-get", "update"]) == 64
+    assert "bad_program" in capsys.readouterr().err
+    assert not part["executed"].calls
+
+
 def test_freebsd_update_gets_the_helpers_own_merge_free_conf(part, tmp_path):
+    part["SYSTEM"] = "freebsd14"
     source = tmp_path / "freebsd-update.conf"
     source.write_text(
         "ServerName update.FreeBSD.org\nMergeChanges /etc/ /boot/device.hints\n"
@@ -130,6 +142,7 @@ def test_a_conf_that_cannot_be_written_is_a_failure_not_a_traceback(part, capsys
     def broken():
         raise OSError("read-only file system")
 
+    part["SYSTEM"] = "freebsd14"
     part["freebsd_update_conf"] = broken
     argv = ["freebsd-update", "-f", "/x", "--not-running-from-cron", "fetch"]
     assert part["run_main"](argv) == 1

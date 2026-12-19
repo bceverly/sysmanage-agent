@@ -66,9 +66,29 @@ def ensure(directory: str) -> str:
     return directory
 
 
+# The JSON files a run directory holds; nothing else is read or written
+# through ``read_json`` / ``write_json``.
+JSON_FILES = frozenset({JOB, STATE, STATUS, RESULT})
+
+
+def run_file(path: str) -> str:
+    """``path`` resolved, when it names one of a run directory's JSON files
+    and is no symlink (one planted in the directory would point the agent at
+    any file); else RunDirError."""
+    name = os.path.basename(path)
+    if name not in JSON_FILES:
+        raise RunDirError("not a run file: " + path)
+    directory = os.path.realpath(os.path.dirname(path))
+    resolved = os.path.realpath(os.path.join(directory, name))
+    if resolved != os.path.join(directory, name):
+        raise RunDirError("not a run file: " + path)
+    return resolved
+
+
 def read_json(path: str) -> Optional[Dict[str, Any]]:
+    """A run file's object; None when it is missing, unreadable or not one."""
     try:
-        with open(path, "r", encoding="utf-8") as handle:
+        with open(run_file(path), "r", encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError):
         return None
@@ -77,6 +97,7 @@ def read_json(path: str) -> Optional[Dict[str, Any]]:
 
 def write_json(path: str, data: Dict[str, Any]) -> None:
     """Atomically (a temporary file renamed over it), 0600."""
+    path = run_file(path)
     directory = os.path.dirname(path)
     handle, temporary = tempfile.mkstemp(dir=directory, prefix=".tmp-")
     try:
@@ -97,13 +118,23 @@ def remove(path: str) -> None:
         pass
 
 
+def _lock_path(directory: str) -> str:
+    """The run's lock file, resolved inside ``directory`` (never through a
+    symlink out of it)."""
+    base = os.path.realpath(directory)
+    path = os.path.realpath(os.path.join(base, LOCK))
+    if not path.startswith(base + os.sep):
+        raise RunDirError("the lock is outside its run directory: " + directory)
+    return path
+
+
 def take_lock(directory: str):
     """The run's lock, held by the returned file; None when another run holds
     it."""
     import fcntl  # pylint: disable=import-outside-toplevel  # Unix only
 
     # pylint: disable-next=consider-using-with
-    handle = open(os.path.join(directory, LOCK), "a+", encoding="utf-8")
+    handle = open(_lock_path(directory), "a+", encoding="utf-8")
     try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as error:

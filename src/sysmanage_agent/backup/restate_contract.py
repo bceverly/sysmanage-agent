@@ -244,10 +244,9 @@ def supports_job_command(features: Optional[Dict[str, Any]], command: str) -> bo
     return command in set((features or {}).get("job_commands") or [])
 
 
-def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
-    """What a backed-up host's restate can do beyond the 2.0 contract that
-    the server offers in the UI: browse a snapshot, show what changed, and
-    report its write cache."""
+def _job_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
+    """The abilities ``host_abilities`` reads from restate's job contract
+    (commands, result members and keys), in its order."""
     found = [c for c in ("list", "status") if supports_job_command(features, c)]
     if "capture.cache" in set((features or {}).get("result_members") or []):
         found.append("cache")
@@ -264,6 +263,14 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
     if supports(features, "packages"):
         # A restore puts the snapshot's packages back first (Pro+ 24.6).
         found.append("packages")
+    return found
+
+
+def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
+    """What a backed-up host's restate can do beyond the 2.0 contract that
+    the server offers in the UI: browse a snapshot, show what changed, and
+    report its write cache."""
+    found = _job_abilities(features)
     if supports(features, "hook_option"):
         # A hook's setting for one capture (restate 3.0.0.0): the server's own
         # policy keeps its PostgreSQL running (25.9).  Reported by this agent

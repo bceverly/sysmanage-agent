@@ -134,11 +134,11 @@ class MacOSApplyMixin:
             return labels
         label: Optional[str] = None
         for line in out.splitlines():
-            found = re.match(r"\s*\*\s+Label:\s+(.+)", line)
+            found = re.match(r"\s*+\*\s++Label:\s(.+)", line)
             if found:
                 label = found.group(1).strip()
                 continue
-            title = re.match(r"\s*Title:\s+([^,]+)", line)
+            title = re.match(r"\s*+Title:\s([^,]+)", line)
             if title and label:
                 labels[title.group(1).strip()] = label
                 label = None

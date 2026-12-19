@@ -38,7 +38,7 @@ async def test_a_registration_pending_reply_forgets_what_was_sent():
 async def test_a_host_not_approved_error_forgets_too():
     handler = _handler()
     with patch.object(mh.send_on_change.gate, "reset") as reset:
-        await handler._dispatch_server_error("host_not_approved", "pending")
+        handler._dispatch_server_error("host_not_approved", "pending")
     reset.assert_called_once()
 
 
@@ -46,7 +46,7 @@ async def test_a_host_not_approved_error_forgets_too():
 async def test_other_server_errors_keep_the_memory():
     handler = _handler()
     with patch.object(mh.send_on_change.gate, "reset") as reset:
-        await handler._dispatch_server_error("missing_hostname", "x")
+        handler._dispatch_server_error("missing_hostname", "x")
     reset.assert_not_called()
 
 
