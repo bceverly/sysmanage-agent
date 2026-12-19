@@ -76,7 +76,8 @@ def test_service_and_job_containers_are_not_on_docker_hub():
     assert not bad, (
         "These containers start before any step, so harden-docker cannot "
         "mirror them; name a copy that is not on Docker Hub "
-        "(public.ecr.aws/docker/library/NAME:TAG for an official image, "
+        "(mirror.gcr.io/library/NAME:TAG for an official image -- not public.ecr.aws, "
+        "whose anonymous data limit GitHub's shared runners exhausted on 2026-12-19 -- "
         "mirror.gcr.io/OWNER/NAME@sha256:... otherwise):\n" + "\n".join(bad)
     )
 

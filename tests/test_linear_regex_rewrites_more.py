@@ -46,8 +46,10 @@ def test_bitlocker_protector_kinds():
     for text in _corpus(
         [" ", "    ", "\n", "\r", ":", "TPM", "Password", "\t", "x"],
         [
-            "Volume C: [OS]\nAll Key Protectors\n\n    TPM And PIN:\n"
-            "      ID: {1}\n\n    Numerical Password:\n      ID: {2}\n",
+            (
+                "Volume C: [OS]\nAll Key Protectors\n\n    TPM And PIN:\n"
+                "      ID: {1}\n\n    Numerical Password:\n      ID: {2}\n"
+            ),
             "    TPM:\r\n    Password:  \n   \n    Recovery: x\n",
         ],
         length=40,
@@ -154,9 +156,11 @@ def test_softwareupdate_labels():
     for out in _corpus(
         ["* Label: ", "Title: ", " ", "\t", "\n", ",", "macOS", "x", "*", ":"],
         [
-            "Software Update Tool\n\nFinding available software\n"
-            "* Label: macOS Sequoia 15.6-24G84\n"
-            "\tTitle: macOS Sequoia 15.6, Version: 15.6, Size: 1G, Recommended: YES,\n",
+            (
+                "Software Update Tool\n\nFinding available software\n"
+                "* Label: macOS Sequoia 15.6-24G84\n"
+                "\tTitle: macOS Sequoia 15.6, Version: 15.6, Size: 1G, Recommended: YES,\n"
+            ),
             "* Label:  \n Title:   , x\n",
         ],
         length=16,
@@ -213,8 +217,10 @@ def test_alpine_mirror():
         ["http://m", "https://", "/v3.21", "/v3", ".21", "/main", "/community",
          " ", "\t", "\n", "\r", "#", "x", "/"],  # fmt: skip
         [
-            "https://dl-cdn.alpinelinux.org/alpine/v3.21/main\n"
-            "https://dl-cdn.alpinelinux.org/alpine/v3.21/community\n",
+            (
+                "https://dl-cdn.alpinelinux.org/alpine/v3.21/main\n"
+                "https://dl-cdn.alpinelinux.org/alpine/v3.21/community\n"
+            ),
             "  \n\n   http://mirror.local/alpine/v3.20/main   \r\n",
             "#http://x/v3.1/main\nhttp://a b/v3.1/main\n",
             "http://x/v1.2/v3.4/main",

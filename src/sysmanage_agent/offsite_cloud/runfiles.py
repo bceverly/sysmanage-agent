@@ -20,6 +20,7 @@ The secrets never touch these files: the agent writes them to the run's
 standard input, and the run keeps them in memory only.
 """
 
+import contextlib
 import errno
 import json
 import os
@@ -112,10 +113,9 @@ def write_json(path: str, data: Dict[str, Any]) -> None:
 
 
 def remove(path: str) -> None:
-    try:
+    # Already gone is the goal.
+    with contextlib.suppress(FileNotFoundError):
         os.unlink(path)
-    except FileNotFoundError:
-        pass
 
 
 def _lock_path(directory: str) -> str:

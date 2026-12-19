@@ -35,7 +35,7 @@ outputs:
 #
 #   Service and job containers are pulled before any step runs, so they
 #   cannot use this: the workflows name a non-Docker Hub copy for those
-#   (public.ecr.aws/docker/library/..., mirror.gcr.io/...).
+#   (mirror.gcr.io/library/..., mirror.gcr.io/OWNER/...).
 #
 #   Self-hosted runners are left alone: reloading a shared daemon belongs to
 #   whoever runs the machine, and they do not carry GitHub's login.

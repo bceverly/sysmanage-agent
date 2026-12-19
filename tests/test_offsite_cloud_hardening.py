@@ -69,9 +69,9 @@ def test_a_resume_never_reads_past_one_part():
 
 
 def test_a_resume_refuses_an_impossible_part_count(monkeypatch):
-    from src.sysmanage_agent.offsite_cloud import (  # pylint: disable=import-outside-toplevel
+    from src.sysmanage_agent.offsite_cloud import (
         upload as up,
-    )
+    )  # pylint: disable=import-outside-toplevel
 
     upload = up.Upload.__new__(up.Upload)
     upload.job = {"part_bytes": 16 << 20}
@@ -106,13 +106,14 @@ def test_the_lock_cannot_be_a_symlink_out(tmp_path):
     directory = _run_dir(tmp_path)
     os.symlink(tmp_path / "elsewhere", os.path.join(directory, runfiles.LOCK))
     with pytest.raises(runfiles.RunDirError):
-        runfiles.take_lock(directory)
+        with runfiles.take_lock(directory):
+            pass  # never reached: the symlink is refused first
 
 
 def test_dataset_sizes_are_read_from_zfs_list():
-    from src.sysmanage_agent.offsite_cloud import (  # pylint: disable=import-outside-toplevel
+    from src.sysmanage_agent.offsite_cloud import (
         datasets as ds,
-    )
+    )  # pylint: disable=import-outside-toplevel
 
     listing = (
         "zfs-pool/backups/restate\t1170000000000\t1000\t/srv/backups/restate\n"
@@ -128,10 +129,10 @@ def test_dataset_sizes_are_read_from_zfs_list():
 
 def test_a_check_carries_the_dataset_sizes(monkeypatch):
     import asyncio  # pylint: disable=import-outside-toplevel
-    from unittest.mock import (
+    from unittest.mock import (  # pylint: disable=import-outside-toplevel
         AsyncMock,
         MagicMock,
-    )  # pylint: disable=import-outside-toplevel
+    )
 
     agent = MagicMock()
     agent.create_message = lambda kind, data: {"type": kind, "data": data}

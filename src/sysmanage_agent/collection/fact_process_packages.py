@@ -25,6 +25,7 @@ executable is known but this host has no package manager we can ask). A rule
 must never read "unreadable" as "unowned".
 """
 
+import contextlib
 import logging
 import os
 import platform
@@ -180,7 +181,7 @@ def _dpkg_list_owners(
 ) -> None:
     """The wanted paths one package's ``.list`` names, into ``found`` (the
     first package to claim a path keeps it); an unreadable list is skipped."""
-    try:
+    with contextlib.suppress(OSError):  # an unreadable list is skipped
         with open(
             os.path.join(_DPKG_INFO, name), encoding="utf-8", errors="replace"
         ) as fh:
@@ -188,8 +189,6 @@ def _dpkg_list_owners(
                 path = wanted.get(line.rstrip("\n"))
                 if path and path not in found:
                     found[path] = package
-    except OSError:
-        pass
 
 
 def _dpkg_versions(packages: set) -> Dict[str, str]:
@@ -224,12 +223,10 @@ def _apk_owners(paths: set, db: str = _APK_DB) -> Dict[str, Owner]:
     owners: Dict[str, Owner] = {}
     # The package, version and folder the lines so far describe.
     entry: Dict[str, Optional[str]] = {"P:": None, "V:": None, "F:": None}
-    try:
+    with contextlib.suppress(OSError):  # no database: nothing is owned
         with open(db, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 _apk_line(line[:2], line[2:].rstrip("\n"), entry, paths, owners)
-    except OSError:
-        pass
     return owners
 
 
