@@ -40,7 +40,6 @@ from src.sysmanage_agent.operations import (
     clock_resync,
     fips_switch,
     package_cleanup_snaps,
-    release_upgrade_probe,
     script_operations,
     swap_cow,
 )
@@ -111,7 +110,6 @@ def test_values_that_reach_argv_files_and_paths():
         is None
     )
     assert restate_contract.present_hooks({"hooks": ["pre_backup\n"]}) == []
-    assert release_upgrade_probe._openbsd_next("7.9\n") == []
     assert equip_release.version_from_url("/releases/tag/v1.2.3.4\n") is None
     for module in (role_detection_package_managers, role_detection_service_status):
         assert module.is_valid_unix_username("bryan")

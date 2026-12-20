@@ -536,6 +536,41 @@ class TestPlatformInfoCollection:
         assert os_info["windows_display_version"] == "24H2"
         assert os_info["windows_installation_type"] == "Client"
         assert "windows_release_id" not in os_info  # absent values are skipped
+        assert "windows_insider_channel" not in os_info  # not an Insider host
+
+    def test_windows_build_facts_report_the_insider_channel(self):
+        """An Insider host reports its channel; the build facts still come
+        when one key is readable and the other is not."""
+
+        def open_key(_hive, path):
+            if "CurrentVersion" in path:
+                raise OSError("denied")
+            handle = Mock()
+            handle.__enter__ = Mock(return_value="selfhost")
+            handle.__exit__ = Mock(return_value=False)
+            return handle
+
+        found = {
+            "BranchName": "Beta",
+            "ManagePreviewBuilds": 1,
+            "ManagePreviewBuildsPolicyValue": 1,
+        }
+
+        def query(_key, name):
+            if name not in found:
+                raise OSError(name)
+            return found[name], 1
+
+        winreg = Mock()
+        winreg.OpenKey.side_effect = open_key
+        winreg.QueryValueEx.side_effect = query
+        with patch.dict("sys.modules", {"winreg": winreg}):
+            facts = self.collector._windows_build_facts()
+        assert facts == {
+            "windows_insider_channel": "Beta",
+            "windows_manage_preview_builds": 1,
+            "windows_preview_builds_policy": 1,
+        }
 
     def test_windows_build_facts_survive_a_registry_error(self):
         winreg = Mock()

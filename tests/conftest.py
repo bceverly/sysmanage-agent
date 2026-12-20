@@ -673,3 +673,15 @@ def _no_host_snapd(monkeypatch):
     )
 
     monkeypatch.setattr(package_cleanup_snaps, "has_snapd", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_bsd_verify_cache():
+    """package_manager_health keeps pkg_check / pkg_admin answers for a day:
+    never across tests."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.collection import package_manager_health
+
+    package_manager_health._verified.clear()  # pylint: disable=protected-access
+    yield
+    package_manager_health._verified.clear()  # pylint: disable=protected-access

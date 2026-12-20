@@ -49,6 +49,7 @@ import platform
 import re
 import shutil
 import subprocess  # nosec B404
+import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.sysmanage_agent.core import root_files
@@ -249,8 +250,38 @@ def _zypper_problem(run: Run, _listdir: Callable) -> Optional[str]:
     return _first_line(out) if code != 0 and out.strip() else None
 
 
-def _bsd_problem(run: Run, argv: List[str]) -> Optional[str]:
-    """The first line pkg_check / pkg_admin print about a damaged package."""
+# pkg_check / pkg_admin check read every installed file's checksum: on t480
+# (OpenBSD) about 11 minutes, and it ran inside every hourly update check, so
+# each update report reached the server 11 minutes late (2026-12-20).  Their
+# answer is kept for a day, and asked again at once when the package
+# database changes (an install, upgrade or removal).
+VERIFY_CACHE_SECONDS = 24 * 3600
+_PKG_DBS = {"pkg_check": "/var/db/pkg", "pkg_admin": "/usr/pkg/pkgdb"}
+_verified: Dict[str, Tuple[float, float, Optional[str]]] = {}
+
+
+def _db_stamp(tool: str) -> float:
+    try:
+        return os.stat(_PKG_DBS.get(tool, "/nonexistent")).st_mtime
+    except OSError:
+        return 0.0
+
+
+def _bsd_problem(
+    run: Run, argv: List[str], now: Callable[[], float] = time.monotonic
+) -> Optional[str]:
+    """The first line pkg_check / pkg_admin print about a damaged package
+    (kept for VERIFY_CACHE_SECONDS while the package database is unchanged)."""
+    tool, stamp = argv[0], _db_stamp(argv[0])
+    kept = _verified.get(tool)
+    if kept and kept[1] == stamp and now() - kept[0] < VERIFY_CACHE_SECONDS:
+        return kept[2]
+    reason = _bsd_verify(run, argv)
+    _verified[tool] = (now(), stamp, reason)
+    return reason
+
+
+def _bsd_verify(run: Run, argv: List[str]) -> Optional[str]:
     code, out = run(elevate(argv), VERIFY_SECONDS)
     for line in out.splitlines():
         if _BSD_PROBLEM.search(line):

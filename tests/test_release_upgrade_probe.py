@@ -116,6 +116,33 @@ def test_ubuntu_reads_the_upgrader_announcement():
     assert block["needs_target"] is False
 
 
+def _ubuntu_files(announced, prompt_line):
+    files = {
+        probe.UBUNTU_ANNOUNCEMENT: f"New release '{announced}' available.\n",
+        "/etc/update-manager/release-upgrades": f"[DEFAULT]\n{prompt_line}\n",
+    }
+    return lambda path: files.get(path, "")
+
+
+@pytest.mark.parametrize("current, announced, prompt_line, expected", [
+    ("26.04", "26.10", "Prompt=lts", []),         # LTS only: no interim release
+    ("26.04", "26.10", "Prompt=normal", ["26.10"]),
+    ("24.04", "26.04", "Prompt=lts", ["26.04"]),  # LTS to LTS
+    ("26.04", "26.04", "Prompt=normal", []),      # never the running release
+    ("26.04", "24.04", "Prompt=normal", []),      # never a downgrade
+    ("24.04", "26.04", "Prompt=never", []),
+])  # fmt: skip
+def test_ubuntu_targets_follow_the_hosts_upgrade_policy(
+    current, announced, prompt_line, expected
+):
+    block = _linux(
+        _ident("debian", "ubuntu", "debian", current),
+        _has("do-release-upgrade"),
+        _ubuntu_files(announced, prompt_line),
+    )
+    assert block["targets"] == expected
+
+
 def test_ubuntu_without_the_upgrader_names_the_package():
     block = _linux(_ident("debian", "ubuntu", "debian", "24.04"))
     assert block["reason"] == "missing_tool"
@@ -183,12 +210,25 @@ def test_alpine_arch_and_unknown():
     assert gentoo["reason"] == "unsupported_os" and not gentoo["supported"]
 
 
-@pytest.mark.parametrize(
-    "release, target", [("7.9", ["8.0"]), ("7.8", ["7.9"]), ("snapshot", [])]
-)
-def test_openbsd_next_release(release, target):
-    block = probe.report(system="OpenBSD", release=release, lookup=_has())
-    assert block["method"] == ru.OPENBSD and block["targets"] == target
+def test_openbsd_targets_are_what_the_update_scan_found(tmp_path):
+    # Never guessed from the version: 8.0 + 1 named an 8.1 that did not
+    # exist yet (t480, 2026-12-20).
+    from src.sysmanage_agent.collection import release_targets as rt  # noqa: PLC0415
+
+    block = probe.report(
+        system="OpenBSD", release="8.0", lookup=_has(), state_dir=str(tmp_path)
+    )
+    assert block["method"] == ru.OPENBSD and block["targets"] == []
+    rt.save({"method": rt.OPENBSD, "current": "7.9", "targets": ["8.0"]}, str(tmp_path))
+    block = probe.report(
+        system="OpenBSD", release="7.9", lookup=_has(), state_dir=str(tmp_path)
+    )
+    assert block["targets"] == ["8.0"]
+    # After the upgrade the saved answer is stale.
+    block = probe.report(
+        system="OpenBSD", release="8.0", lookup=_has(), state_dir=str(tmp_path)
+    )
+    assert block["targets"] == []
 
 
 def test_netbsd_needs_pkgsrc_sysupgrade():

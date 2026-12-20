@@ -10,6 +10,18 @@
   added, and a new one starts with a full instead of breaking a recursive
   incremental.  The operator may leave datasets out, and add others the
   storage host keeps (``include``).
+* With ``data_pools`` (servers from 2026-12-20 on), so is every dataset and
+  volume of every DATA pool: a pool other than the one ``/`` is on.  The
+  storage host's own backup leaves exactly those out (``backup.self_backup``:
+  "its data pools"), so without the cloud copy they are backed up nowhere.
+  A dataset whose mountpoint is ``legacy`` or ``none`` is still a dataset,
+  and a volume is sent like one.
+* Streams are sent compressed (``zfs send -c``): blocks compressed on disk
+  stay compressed, which the encryption after it could never undo.  An old
+  uncompressed full and a new compressed incremental receive together.
+  ``-L`` (large blocks) is NOT used: an incremental may not switch block
+  sizes from the full it builds on, and the existing chains were sent
+  without it.
 * The copy keeps its own snapshots, ``<dataset>@sysmanage-offsite-<UTC
   time>``, as incremental bases -- never sanoid's or the seal's, which are
   pruned on their own schedules and would break the chain.  After a good
@@ -51,7 +63,8 @@ def snapshot_name(moment: Optional[datetime.datetime] = None) -> str:
 
 
 def filesystems(listing: str) -> Dict[str, str]:
-    """``zfs list -H -t filesystem -o name,mountpoint`` -> {name: mountpoint}."""
+    """``zfs list -H -t filesystem,volume -o name,mountpoint`` -> {name:
+    mountpoint} (``-`` for a volume)."""
     found: Dict[str, str] = {}
     for line in listing.splitlines():
         parts = line.split("\t")
@@ -63,21 +76,66 @@ def filesystems(listing: str) -> Dict[str, str]:
 MAX_LISTED = 500
 
 
+def _size_row(parts: List[str]) -> Optional[Dict[str, object]]:
+    """One line of ``list_sizes`` (six fields), or of the four-field listing
+    agents sent before 2026-12-20."""
+    if len(parts) == 6:
+        name, used, logical, physical, point, kind = parts
+    elif len(parts) == 4:
+        (name, used, logical, point), physical, kind = parts, "", "filesystem"
+    else:
+        return None
+    if not (_DATASET.fullmatch(name) and used.isdigit() and logical.isdigit()):
+        return None
+    row: Dict[str, object] = {
+        "name": name, "used": int(used), "send_bytes": int(logical),
+        "mountpoint": point, "pool": pool_of(name), "type": kind,
+    }  # fmt: skip
+    if physical.isdigit():
+        row["compressed_bytes"] = int(physical)
+    return row
+
+
 def sizes(listing: str) -> List[Dict[str, object]]:
-    """``zfs list -H -p -o name,used,logicalreferenced,mountpoint`` -> the
-    storage host's datasets with their sizes in bytes: what the server shows
-    (with a monthly cost) before an operator adds one to the copy.
-    ``logicalreferenced`` is about what a full ``zfs send`` of it carries."""
+    """``list_sizes()`` output -> the storage host's datasets with their
+    sizes in bytes: what the server shows (with a monthly cost) before an
+    operator adds one to the copy, and what it plans the nightly fulls with.
+    ``send_bytes`` (``logicalreferenced``) is what an uncompressed full
+    carries, ``compressed_bytes`` (``referenced``) about what a compressed
+    one does.  Each row says its ``pool`` and whether it is a ``data_pool``
+    (see ``data_pools``)."""
     found: List[Dict[str, object]] = []
     for line in listing.splitlines():
-        parts = line.split("\t")
-        if (len(parts) == 4 and _DATASET.fullmatch(parts[0])
-                and parts[1].isdigit() and parts[2].isdigit()):  # fmt: skip
-            found.append({"name": parts[0], "used": int(parts[1]),
-                          "send_bytes": int(parts[2]), "mountpoint": parts[3]})  # fmt: skip
+        row = _size_row(line.split("\t"))
+        if row is not None:
+            found.append(row)
         if len(found) >= MAX_LISTED:
             break
+    points = {str(r["name"]): str(r["mountpoint"]) for r in found}
+    data = set(data_pools(points))
+    for row in found:
+        row["data_pool"] = row["pool"] in data
     return found
+
+
+def pool_of(name: str) -> str:
+    return name.split("/", 1)[0]
+
+
+def root_pool(found: Dict[str, str]) -> Optional[str]:
+    """The pool ``/`` is on: the pool of a dataset whose mountpoint is ``/``
+    (every boot environment's is; they share one pool).  None when the
+    operating system is not on ZFS (nas: ext4)."""
+    return next(
+        (pool_of(name) for name, point in sorted(found.items()) if point == "/"), None
+    )
+
+
+def data_pools(found: Dict[str, str]) -> List[str]:
+    """Every pool but the one ``/`` is on: the pools the storage host's own
+    backup leaves out (``backup.self_backup.leave_out``)."""
+    root = root_pool(found)
+    return sorted({pool_of(name) for name in found} - {root})
 
 
 def storage_dataset(found: Dict[str, str], storage_path: str) -> Optional[str]:
@@ -90,11 +148,11 @@ def storage_dataset(found: Dict[str, str], storage_path: str) -> Optional[str]:
 
 def chosen(
     found: Dict[str, str], root: Optional[str], exclude: Iterable[str],
-    include: Iterable[str],
+    include: Iterable[str], pools: Iterable[str] = (),
 ) -> List[str]:  # fmt: skip
     """The datasets to send, in a stable order: ``root`` and everything under
-    it, minus ``exclude`` (and whatever is under an excluded one), plus
-    ``include`` -- only datasets that exist."""
+    it, and every dataset of ``pools``, minus ``exclude`` (and whatever is
+    under an excluded one), plus ``include`` -- only datasets that exist."""
     left_out = {valid_dataset(d) for d in exclude}
 
     def excluded(name: str) -> bool:
@@ -103,6 +161,8 @@ def chosen(
     picked: Set[str] = set()
     if root:
         picked = {n for n in found if n == root or n.startswith(root + "/")}
+    wanted = set(pools)
+    picked |= {n for n in found if pool_of(n) in wanted}
     picked |= {valid_dataset(d) for d in include if d in found}
     return sorted(n for n in picked if not excluded(n))
 
@@ -128,13 +188,16 @@ def to_remove(have: Iterable[str], keep: Iterable[Optional[str]]) -> List[str]:
 # --- argv (the caller adds sudo and the zfs path) ---------------------------------
 
 
+KINDS = "filesystem,volume"
+
+
 def list_filesystems() -> List[str]:
-    return ["zfs", "list", "-H", "-t", "filesystem", "-o", "name,mountpoint"]
+    return ["zfs", "list", "-H", "-t", KINDS, "-o", "name,mountpoint"]
 
 
 def list_sizes() -> List[str]:
-    return ["zfs", "list", "-H", "-p", "-t", "filesystem",
-            "-o", "name,used,logicalreferenced,mountpoint"]  # fmt: skip
+    return ["zfs", "list", "-H", "-p", "-t", KINDS,
+            "-o", "name,used,logicalreferenced,referenced,mountpoint,type"]  # fmt: skip
 
 
 def list_snapshots(dataset: str) -> List[str]:
@@ -148,11 +211,17 @@ def take_snapshots(datasets: Iterable[str], snapshot: str) -> List[str]:
     return ["zfs", "snapshot"] + [f"{valid_dataset(d)}@{snapshot}" for d in datasets]
 
 
-def send(dataset: str, snapshot: str, base: Optional[str] = None) -> List[str]:
+def send(
+    dataset: str, snapshot: str, base: Optional[str] = None, compressed: bool = False
+) -> List[str]:
+    """``zfs send [-c] [-i BASE] DATASET@SNAPSHOT``.  A stream started
+    uncompressed is resumed uncompressed: a resume proves the parts it skips
+    are the same bytes."""
     target = f"{valid_dataset(dataset)}@{valid_snapshot(snapshot)}"
+    argv = ["zfs", "send"] + (["-c"] if compressed else [])
     if base:
-        return ["zfs", "send", "-i", f"{dataset}@{valid_snapshot(base)}", target]
-    return ["zfs", "send", target]
+        return argv + ["-i", f"{dataset}@{valid_snapshot(base)}", target]
+    return argv + [target]
 
 
 def destroy(dataset: str, snapshot: str) -> List[str]:

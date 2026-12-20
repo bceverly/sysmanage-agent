@@ -14,6 +14,7 @@ import logging
 import subprocess  # nosec B404
 from typing import Dict, List
 
+from src.sysmanage_agent.backup import reboot_hold
 from src.sysmanage_agent.core.agent_privileges import elevate
 from src.i18n import _
 
@@ -418,7 +419,9 @@ class LinuxUpdateApplicator:
                 )
 
                 if result.returncode == 0:
-                    # Start the upgrade (requires reboot)
+                    # Start the upgrade (requires reboot) -- not under a
+                    # running backup job (backup/reboot_hold).
+                    reboot_hold.wait_until_idle_sync(reboot_hold.OS_UPGRADE)
                     subprocess.run(  # nosec B603, B607
                         [*_sudo_prefix("dnf"), "dnf", "system-upgrade", "reboot"],
                         capture_output=True,

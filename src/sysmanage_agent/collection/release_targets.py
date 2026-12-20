@@ -58,6 +58,9 @@ FEDORA = "dnf-system-upgrade"
 ALPINE = "apk-branch"
 FREEBSD = "freebsd-update"
 NETBSD = "netbsd-sysupgrade"
+# OpenBSD's newest release is read from openbsd.org by the update scan
+# (update_detection_bsd), which saves it here for the capability report.
+OPENBSD = "openbsd-sysupgrade"
 
 # FreeBSD's download tree nests arm64 under its MACHINE_ARCH.
 _FREEBSD_ARCH = {"arm64": "arm64/aarch64", "aarch64": "arm64/aarch64"}
@@ -255,13 +258,32 @@ def cached(method: str, current: str, state_dir: Optional[str] = None) -> List[s
     return [str(t) for t in data.get("targets") or [] if isinstance(t, str)]
 
 
+# Systems whose branches get point releases that supersede the last one.
+_BRANCHED = (FREEBSD, NETBSD)
+
+
+def row_target(found: Dict[str, Any]) -> str:
+    """The release the update-scan row names: on FreeBSD and NetBSD the
+    newest point release of the host's own branch when there is one (it
+    supersedes the host's release, and software is built for it -- restate
+    5.6.0.10 was built for NetBSD 10.2 and 11.1, not 10.1; production
+    2026-12-20), else the newest release.  The target picker offers all."""
+    targets = found["targets"]
+    if found.get("method") in _BRANCHED:
+        branch = str(found.get("current", "")).split(".", 1)[0]
+        same = [t for t in targets if str(t).split(".", 1)[0] == branch]
+        if same:
+            return same[-1]
+    return targets[-1]
+
+
 def row(found: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The update-scan row for the newest target, in the shape the server
     counts as an OS upgrade (backend/api/updates/constants.py); None when
     nothing is newer."""
     if not found.get("targets"):
         return None
-    target = found["targets"][-1]
+    target = row_target(found)
     if found["method"] == FEDORA:
         name, manager, shown = (
             "Fedora Release Upgrade",

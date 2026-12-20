@@ -20,6 +20,7 @@ from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
+from src.sysmanage_agent.backup import reboot_hold
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import restate_probe
 from src.sysmanage_agent.backup import stay_awake
@@ -77,8 +78,50 @@ def _job_facts(policy: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     }
 
 
+def _boot_time() -> Optional[float]:
+    """When this host last booted (epoch seconds), or None."""
+    try:
+        import psutil  # pylint: disable=import-outside-toplevel
+
+        return float(psutil.boot_time())
+    except Exception:  # pylint: disable=broad-exception-caught
+        return None
+
+
+def _iso_utc(when: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(when))
+
+
+def _restarted(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The report for a run the host's own restart cut short, or None.
+
+    restate is killed with everything else when its host reboots, and what
+    it last logged is whatever it was doing then -- on macbookair, a
+    verification killed by an update's reboot ended with "could not resolve
+    host" (the network was going down), which read as a storage failure
+    (production, 2026-12-19)."""
+    started = float(record.get("started") or 0)
+    booted = _boot_time()
+    if started <= 0 or booted is None or booted <= started:
+        return None
+    message = _(
+        "This host restarted while the job ran (started %(started)s, host "
+        "booted %(booted)s), so restate was stopped before it finished. "
+        "Nothing was found wrong with the backup repository."
+    )
+    times = {"started": _iso_utc(started), "booted": _iso_utc(booted)}
+    out: Dict[str, Any] = {"message": message % times, "interrupted": "host_restarted"}
+    tail = job_runner.log_tail(record["log"]) if record.get("log") else None
+    if tail:
+        out["log"] = tail  # what restate said last, kept for the curious
+    return out
+
+
 def _no_result(record: Dict[str, Any], code: Optional[int]) -> Dict[str, Any]:
     """Why a run ended with no result file, as well as it can be told."""
+    restarted = _restarted(record)
+    if restarted:
+        return restarted
     if record.get("log"):
         # No result file: what restate said is the only clue to why.
         tail = job_runner.log_tail(record["log"])
@@ -312,6 +355,8 @@ class BackupJobLifecycleMixin:
             ):
                 self._spawn(self._watch(run_id, record, resumed=True))
         storage_reaudit.schedule(self.reaudit_storage)
+        # A reboot the last agent deferred for a backup job still waits.
+        reboot_hold.resume(lambda: self.agent.reboot_system({"force": True}))
 
     def _new_progress(
         self, record: Dict[str, Any], offset: int

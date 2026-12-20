@@ -10,7 +10,7 @@ This is a facade class that delegates to specialized operation classes.
 """
 
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from src.sysmanage_agent.operations.generic_deployment import GenericDeployment
 from src.sysmanage_agent.operations.gpg_operations import GpgOperations
@@ -64,9 +64,11 @@ class SystemOperations:  # pylint: disable=too-many-instance-attributes
         """Restart a system service."""
         return await self.system_control.restart_service(parameters)
 
-    async def reboot_system(self) -> Dict[str, Any]:
-        """Reboot the system."""
-        return await self.system_control.reboot_system()
+    async def reboot_system(
+        self, parameters: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """Reboot the system (``force``: without waiting for backup jobs)."""
+        return await self.system_control.reboot_system(parameters)
 
     async def shutdown_system(self) -> Dict[str, Any]:
         """Shutdown the system."""

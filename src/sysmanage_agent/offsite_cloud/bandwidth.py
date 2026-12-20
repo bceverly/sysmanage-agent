@@ -90,6 +90,24 @@ def cap_at(schedule: Dict[str, Any], moment: datetime.datetime) -> int:
     return schedule["default_kbps"] * 1000 // 8
 
 
+def window_end(
+    schedule: Dict[str, Any], start: datetime.datetime, max_minutes: int
+) -> datetime.datetime:
+    """When the night's window for FULL copies ends (local time): the first
+    minute after ``start`` whose cap is tighter than the one at ``start`` --
+    business hours beginning -- or ``start + max_minutes``, whichever comes
+    first.  Incrementals are not bound by it; fulls are paused at it and go
+    on the next night (server ROADMAP 28.x, rolling fulls).  The same rule
+    as the Pro+ engine's ``offsite_window_minutes``."""
+    first = cap_at(schedule, start)
+    for minute in range(1, max(0, int(max_minutes)) + 1):
+        moment = start + datetime.timedelta(minutes=minute)
+        rate = cap_at(schedule, moment)
+        if rate > 0 and (first == 0 or rate < first):
+            return moment
+    return start + datetime.timedelta(minutes=max(0, int(max_minutes)))
+
+
 class Throttle:
     """A token bucket whose rate follows the schedule."""
 

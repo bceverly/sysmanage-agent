@@ -47,6 +47,7 @@ except ImportError:
     pwd = None  # Windows
 
 from src.i18n import _
+from src.sysmanage_agent.backup import reboot_hold
 from src.sysmanage_agent.collection import reboot_state
 
 logger = logging.getLogger(__name__)
@@ -495,6 +496,9 @@ class MacOSUpdateDetector(MacOSApplyMixin, UpdateDetectorBase):
             logger.info("Applying macOS upgrade: %s", available_version)
 
             try:
+                # It restarts the Mac: not under a running backup job
+                # (backup/reboot_hold).
+                reboot_hold.wait_until_idle_sync(reboot_hold.OS_UPGRADE)
                 # Install the macOS upgrade
                 upgrade_cmd = [
                     "softwareupdate",

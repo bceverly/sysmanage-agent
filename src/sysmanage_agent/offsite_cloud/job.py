@@ -92,6 +92,29 @@ def _bases(value: Any) -> Dict[str, str]:
         raise JobError(str(error)) from error
 
 
+MAX_WINDOW_MINUTES = 48 * 60
+
+
+def _rolling(params: Dict[str, Any], job: Dict[str, Any]) -> None:
+    """The rolling-fulls plan (servers from 2026-12-20 on): ``planned``
+    means only the datasets in ``bases`` or ``fulls`` are sent (the rest
+    wait for their turn); ``fulls`` is the order fulls are started in, none
+    after ``full_window_minutes``; ``yearly`` the fulls kept as the year's;
+    ``data_pools`` adds the data pools' datasets to the copy."""
+    job["planned"] = bool(params.get("planned", False))
+    job["data_pools"] = bool(params.get("data_pools", False))
+    job["fulls"] = _dataset_list(params.get("fulls"), "fulls")
+    job["yearly"] = _dataset_list(params.get("yearly"), "yearly")
+    window = params.get("full_window_minutes")
+    job["full_window_minutes"] = (
+        None if window is None
+        else _int(window, "full_window_minutes", 0, MAX_WINDOW_MINUTES)
+    )  # fmt: skip
+    yearly_days = (params.get("retention") or {}).get("yearly_days")
+    if yearly_days is not None:
+        job["retention"]["yearly_days"] = _int(yearly_days, "yearly_days", 1, 36500)
+
+
 def _common(params: Dict[str, Any]) -> Dict[str, Any]:
     action = params.get("action")
     if action not in ACTIONS:
@@ -142,6 +165,7 @@ def _upload(params: Dict[str, Any], job: Dict[str, Any]) -> None:
         "bandwidth": params.get("bandwidth") or None,
     })  # fmt: skip
     job["_schedule"] = schedule
+    _rolling(params, job)
 
 
 def _part(value: Any) -> Dict[str, Any]:

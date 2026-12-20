@@ -394,7 +394,7 @@ class MessageProcessor:
             "uninstall_packages": self.agent.uninstall_packages,  # New UUID-based uninstall handler
             "update_system": lambda params: self.agent.update_system(),
             "restart_service": self.agent.restart_service,
-            "reboot_system": lambda params: self.agent.reboot_system(),
+            "reboot_system": self.agent.reboot_system,
             "shutdown_system": lambda params: self.agent.shutdown_system(),
             "os_release_upgrade": self.agent.release_upgrade,
             "fips_enable": self.agent.fips_enable,

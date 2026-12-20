@@ -30,6 +30,7 @@ from src.sysmanage_agent.collection.commercial_antivirus_collection import (
     status_message as commercial_status_message,
 )
 from src.sysmanage_agent.collection.update_detection import UpdateDetector
+from src.sysmanage_agent.backup import reboot_hold
 from src.sysmanage_agent.core import service_manager
 from src.sysmanage_agent.core.async_utils import run_command_async
 from src.sysmanage_agent.operations import agent_update_source
@@ -303,8 +304,39 @@ class SystemControl:
             None, boot_safety.prepare_for_reboot
         )
 
-    async def reboot_system(self) -> Dict[str, Any]:
-        """Reboot the system -- unless it would not come back."""
+    async def reboot_system(
+        self, parameters: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """Reboot the system -- after the backup jobs running on it finish
+        (backup/reboot_hold; ``force`` reboots now anyway), and never when it
+        would not come back."""
+        if (parameters or {}).get("force"):
+            if reboot_hold.release() and reboot_hold.deferred_reboot():
+                # The waiting reboot goes ahead now, in its own task.
+                return {
+                    "success": True,
+                    "result": _("System reboot starting within a minute"),
+                }
+            return await self._reboot_now()
+        waiting = reboot_hold.defer_reboot(self._reboot_now)
+        if waiting is None:
+            return await self._reboot_now()
+        job = (waiting.get("job") or {}).get("action") or ""
+        self.logger.info("Reboot deferred until backup job %s finishes", job)
+        return {
+            "success": True,
+            "deferred": True,
+            "waiting_for": waiting.get("job"),
+            "deadline": waiting.get("deadline"),
+            "result": _(
+                "Reboot deferred: it waits for the running backup job (%(job)s) "
+                "to finish, at most until %(deadline)s."
+            )
+            % {"job": job, "deadline": waiting.get("deadline")},
+        }
+
+    async def _reboot_now(self) -> Dict[str, Any]:
+        """Reboot the system now -- unless it would not come back."""
         try:
             if platform.system().lower() != "windows":
                 ready = await self._ready_to_reboot()
@@ -406,6 +438,8 @@ class SystemControl:
             method,
             to_version,
         )
+        # It reboots the host at its end: not under a running backup job.
+        await reboot_hold.wait_until_idle(reboot_hold.RELEASE_UPGRADE)
         if method == release_upgrade.FREEBSD:
             # The userland goes in after the reboot (release_upgrade_resume).
             release_upgrade_resume.write_marker(

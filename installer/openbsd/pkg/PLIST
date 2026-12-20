@@ -223,6 +223,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/offsite.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_access.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_service.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/reboot_hold.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/replica_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/replicas.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/repository_choice.py
@@ -366,6 +367,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/software_inventory_macos.
 libexec/sysmanage-agent/src/sysmanage_agent/collection/software_inventory_windows.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/time_service.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/time_service_config.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/ubuntu_release_policy.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_apply_batch.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_base.py

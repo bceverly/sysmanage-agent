@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-18 12:45-0500\n"
+"POT-Creation-Date: 2026-12-20 08:23-0500\n"
 "Language: ar\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -123,35 +123,35 @@ msgstr ""
 "على هذا المضيف. يزيل خادم البروكسي الذي يفحص TLS أيضًا شهادة العميل الخاصة "
 "بهذا المضيف، لذا يجب أن يقبل الخادم هذا المضيف بدونها."
 
-#: src/security/pin_reset.py:36
+#: src/security/pin_reset.py:41
 msgid "Forget the server identity this agent has pinned."
 msgstr "نسيان هوية الخادم التي ثبّتها هذا الوكيل."
 
-#: src/security/pin_reset.py:41
+#: src/security/pin_reset.py:46
 msgid "also remove this host's certificate, its key and the CA"
 msgstr "إزالة شهادة هذا المضيف ومفتاحها وشهادة CA أيضًا"
 
-#: src/security/pin_reset.py:49
+#: src/security/pin_reset.py:54
 #, python-format
 msgid "Removed the server pins and this host's certificate from %s"
 msgstr "تمت إزالة تثبيتات الخادم وشهادة هذا المضيف من %s"
 
-#: src/security/pin_reset.py:53
+#: src/security/pin_reset.py:58
 #, python-format
 msgid "Removed the server pins: %s"
 msgstr "تمت إزالة تثبيتات الخادم: %s"
 
-#: src/security/pin_reset.py:55
+#: src/security/pin_reset.py:60
 #, python-format
 msgid "No server pins to remove: %s"
 msgstr "لا توجد تثبيتات للخادم لإزالتها: %s"
 
-#: src/security/pin_reset.py:57
+#: src/security/pin_reset.py:62
 #, python-format
 msgid "Could not remove the files: %s"
 msgstr "تعذّرت إزالة الملفات: %s"
 
-#: src/security/pin_reset.py:59
+#: src/security/pin_reset.py:64
 msgid "Restart the agent; it pins the server again on its next connection."
 msgstr "أعد تشغيل الوكيل؛ سيثبّت الخادم مجددًا عند الاتصال التالي."
 
@@ -400,7 +400,7 @@ msgstr "تعذّر سرد مستودعات النسخ الاحتياطي تحت 
 msgid "Could not remove the backup repository %s: %s"
 msgstr "تعذّرت إزالة مستودع النسخ الاحتياطي %s: %s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:47
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:48
 msgid ""
 "This host's restate cannot back up through restate-proxy. Upgrade restate on"
 " this host, and the backup policy is sent again."
@@ -408,7 +408,18 @@ msgstr ""
 "لا يستطيع restate على هذا المضيف النسخ الاحتياطي عبر restate-proxy. حدّث "
 "restate على هذا المضيف، وستُرسل سياسة النسخ الاحتياطي مرة أخرى."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:91
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:108
+#, python-format
+msgid ""
+"This host restarted while the job ran (started %(started)s, host booted "
+"%(booted)s), so restate was stopped before it finished. Nothing was found "
+"wrong with the backup repository."
+msgstr ""
+"أُعيد تشغيل هذا المضيف أثناء تنفيذ المهمة (بدأت في %(started)s، وأقلع المضيف"
+" في %(booted)s)، لذا أُوقف restate قبل أن ينتهي. لم يُعثر على أي خلل في "
+"مستودع النسخ الاحتياطي."
+
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:134
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
@@ -417,7 +428,7 @@ msgstr ""
 "توقف restate (رمز الخروج %(code)s) قبل أن يكتب نتيجة، وسجله %(log)s فارغ: "
 "أُوقف، أو أُعيد تشغيل الجهاز، أثناء عمله"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:99
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:142
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
@@ -426,25 +437,25 @@ msgstr ""
 "توقف restate (رمز الخروج %(code)s) قبل كتابة نتيجة؛ راجع journalctl -u "
 "%(unit)s على هذا المضيف"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:116
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:159
 #, python-format
 msgid "Backup policy %s refused: %s"
 msgstr "رُفضت سياسة النسخ الاحتياطي %s: %s"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:204
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:227
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:247
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:270
 msgid "restate is not installed on this host."
 msgstr "restate غير مثبت على هذا المضيف."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:267
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:310
 msgid "That backup job is already running."
 msgstr "مهمة النسخ الاحتياطي هذه قيد التشغيل بالفعل."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:275
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:318
 msgid "The backup job could not be started."
 msgstr "تعذر بدء مهمة النسخ الاحتياطي."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:450
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:495
 msgid "Could not queue the backup report"
 msgstr "تعذر إدراج تقرير النسخ الاحتياطي في قائمة الانتظار"
 
@@ -533,7 +544,7 @@ msgstr ""
 "restate."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:647
+#: src/sysmanage_agent/operations/backup_operations.py:655
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "إصدار restate هذا لا يدعم: %s"
@@ -1040,80 +1051,80 @@ msgstr "لا يوجد مصدر مباشر لأحداث الأجهزة على %s"
 msgid "Hardware health collection failed: %s"
 msgstr "فشل جمع حالة صحة الأجهزة: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:92
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:93
 #, python-format
 msgid "Failed to detect Debian system updates: %s"
 msgstr "فشل في اكتشاف تحديثات نظام Debian: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:129
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:130
 #, python-format
 msgid "Failed to detect Red Hat system updates: %s"
 msgstr "فشل في اكتشاف تحديثات نظام Red Hat: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:166
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:167
 #, python-format
 msgid "Failed to detect Arch system updates: %s"
 msgstr "فشل في اكتشاف تحديثات نظام Arch: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:202
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:203
 #, python-format
 msgid "Failed to detect SUSE system updates: %s"
 msgstr "فشل في اكتشاف تحديثات نظام SUSE: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:259
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:272
 #, python-format
 msgid "Failed to detect Ubuntu release upgrades: %s"
 msgstr "فشل في اكتشاف ترقية إصدار Ubuntu: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:296
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:309
 #, python-format
 msgid "Failed to detect openSUSE version upgrades: %s"
 msgstr "فشل في اكتشاف ترقية إصدار openSUSE: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:121
+#: src/sysmanage_agent/collection/linux_update_applicators.py:122
 #, python-format
 msgid "Failed to apply APT updates: %s"
 msgstr "فشل في تطبيق تحديثات APT: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:259
+#: src/sysmanage_agent/collection/linux_update_applicators.py:260
 #, python-format
 msgid "Failed to apply DNF updates: %s"
 msgstr "فشل في تطبيق تحديثات DNF: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:279
+#: src/sysmanage_agent/collection/linux_update_applicators.py:280
 #, python-format
 msgid "No device ID found for firmware package: %s"
 msgstr "لم يتم العثور على معرف الجهاز لحزمة البرامج الثابتة: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:285
+#: src/sysmanage_agent/collection/linux_update_applicators.py:286
 msgid "No device ID available for firmware update"
 msgstr "لا يوجد معرف جهاز متاح لتحديث البرامج الثابتة"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:323
+#: src/sysmanage_agent/collection/linux_update_applicators.py:324
 msgid "Firmware update failed"
 msgstr "فشل تحديث البرامج الثابتة"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:326
+#: src/sysmanage_agent/collection/linux_update_applicators.py:327
 #, python-format
 msgid "Failed to update firmware for %s: %s"
 msgstr "فشل في تحديث البرامج الثابتة لـ %s: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:340
+#: src/sysmanage_agent/collection/linux_update_applicators.py:341
 #, python-format
 msgid "Exception during firmware update for %s: %s"
 msgstr "استثناء أثناء تحديث البرامج الثابتة لـ %s: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:391
+#: src/sysmanage_agent/collection/linux_update_applicators.py:392
 #, python-format
 msgid "Failed to apply Ubuntu release upgrade: %s"
 msgstr "فشل في تطبيق تحديث الإصدار Ubuntu: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:444
+#: src/sysmanage_agent/collection/linux_update_applicators.py:447
 #, python-format
 msgid "Failed to apply Fedora release upgrade: %s"
 msgstr "فشل في تطبيق تحديث الإصدار Fedora: %s"
 
-#: src/sysmanage_agent/collection/linux_update_applicators.py:484
+#: src/sysmanage_agent/collection/linux_update_applicators.py:487
 #, python-format
 msgid "Failed to apply openSUSE release upgrade: %s"
 msgstr "فشل تطبيق ترقية إصدار openSUSE: %s"
@@ -1440,26 +1451,26 @@ msgstr "خطأ في جمع حزم Chocolatey عبر API: %s"
 msgid "No packages collected from Chocolatey community repository"
 msgstr "لم يتم جمع حزم من مستودع Chocolatey المجتمعي"
 
-#: src/sysmanage_agent/collection/package_manager_health.py:154
+#: src/sysmanage_agent/collection/package_manager_health.py:155
 msgid "dpkg was interrupted"
 msgstr "تمت مقاطعة dpkg"
 
-#: src/sysmanage_agent/collection/package_manager_health.py:164
+#: src/sysmanage_agent/collection/package_manager_health.py:165
 #, python-format
 msgid "Packages not fully installed: %s"
 msgstr "حزم غير مثبتة بالكامل: %s"
 
-#: src/sysmanage_agent/collection/package_manager_health.py:221
+#: src/sysmanage_agent/collection/package_manager_health.py:222
 msgid ""
 "pacman's lock file was left behind by a pacman that is no longer running"
 msgstr "ترك ملف قفل pacman برنامج pacman لم يعد قيد التشغيل"
 
-#: src/sysmanage_agent/collection/package_manager_health.py:231
+#: src/sysmanage_agent/collection/package_manager_health.py:232
 #, python-format
 msgid "Packages need fixing: %s"
 msgstr "حزم تحتاج إلى إصلاح: %s"
 
-#: src/sysmanage_agent/collection/package_manager_health.py:248
+#: src/sysmanage_agent/collection/package_manager_health.py:249
 msgid "Installed packages have unmet dependencies"
 msgstr "للحزم المثبتة تبعيات غير مستوفاة"
 
@@ -1540,12 +1551,12 @@ msgstr "تم تثبيت تصحيح للنظام بعد إعادة التشغيل
 msgid "A new kernel was installed after the last restart"
 msgstr "تم تثبيت نواة جديدة بعد إعادة التشغيل الأخيرة"
 
-#: src/sysmanage_agent/collection/release_targets.py:204
+#: src/sysmanage_agent/collection/release_targets.py:214
 #, python-format
 msgid "Could not read the release index %s: %s"
 msgstr "تعذرت قراءة فهرس الإصدارات %s: %s"
 
-#: src/sysmanage_agent/collection/release_targets.py:231
+#: src/sysmanage_agent/collection/release_targets.py:241
 #, python-format
 msgid "Could not save the release targets: %s"
 msgstr "تعذر حفظ الإصدارات المستهدفة: %s"
@@ -1610,37 +1621,37 @@ msgstr "فشل في جمع حزم apt: %s"
 msgid "Failed to collect snap packages: %s"
 msgstr "فشل في جمع حزم snap: %s"
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:418
+#: src/sysmanage_agent/collection/software_inventory_linux.py:413
 #, python-format
 msgid "Failed to collect container images: %s"
 msgstr "فشل في جمع صور الحاويات: %s"
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:480
+#: src/sysmanage_agent/collection/software_inventory_linux.py:484
 #, python-format
 msgid "Failed to collect flatpak packages: %s"
 msgstr "فشل في جمع حزم flatpak: %s"
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:494
+#: src/sysmanage_agent/collection/software_inventory_linux.py:498
 #, python-format
 msgid "Failed to collect YUM packages: %s"
 msgstr "فشل في جمع حزم YUM: %s"
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:575
+#: src/sysmanage_agent/collection/software_inventory_linux.py:579
 #, python-format
 msgid "Failed to collect DNF packages: %s"
 msgstr "فشل في جمع حزم DNF: %s"
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:625
+#: src/sysmanage_agent/collection/software_inventory_linux.py:629
 #, python-format
 msgid "Failed to collect Pacman packages: %s"
 msgstr "فشل في جمع حزم Pacman: %s"
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:701
+#: src/sysmanage_agent/collection/software_inventory_linux.py:705
 #, python-format
 msgid "Failed to collect Zypper packages: %s"
 msgstr "فشل في جمع حزم Zypper: %s"
 
-#: src/sysmanage_agent/collection/software_inventory_linux.py:786
+#: src/sysmanage_agent/collection/software_inventory_linux.py:790
 #, python-format
 msgid "Failed to collect APK packages: %s"
 msgstr "فشل في جمع حزم APK: %s"
@@ -1703,102 +1714,104 @@ msgstr "فشل في اكتشاف التحديثات المتاحة: %s"
 msgid "Failed to install package %s: %s"
 msgstr "فشل تثبيت الحزمة %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:107
+#: src/sysmanage_agent/collection/update_detection_bsd.py:106
+#: src/sysmanage_agent/collection/update_detection_bsd.py:110
 #: src/sysmanage_agent/collection/update_detection_freebsd_base.py:127
+#: src/sysmanage_agent/collection/update_detection_pkgin.py:88
 #: src/sysmanage_agent/operations/user_account_operations.py:859
 #: src/sysmanage_agent/operations/user_account_operations.py:887
 #, python-format
 msgid "Command failed (%s): %s"
 msgstr "فشل الأمر (%s): %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:157
+#: src/sysmanage_agent/collection/update_detection_bsd.py:171
 #, python-format
 msgid "Failed to detect pkg updates: %s"
 msgstr "فشل في اكتشاف تحديثات pkg: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:196
+#: src/sysmanage_agent/collection/update_detection_bsd.py:210
 #, python-format
 msgid "Failed to apply pkg updates: %s"
 msgstr "فشل في تطبيق تحديثات الحزم: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:244
+#: src/sysmanage_agent/collection/update_detection_bsd.py:258
 msgid "OpenBSD upgrade failed"
 msgstr "فشلت ترقية OpenBSD"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:259
+#: src/sysmanage_agent/collection/update_detection_bsd.py:273
 msgid "OpenBSD upgrade timed out after 30 minutes"
 msgstr "تعدّدت عملية الترقية في OpenBSD بعد 30 دقيقة"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:364
+#: src/sysmanage_agent/collection/update_detection_bsd.py:378
 msgid "FreeBSD upgrade failed"
 msgstr "فشل تحديث FreeBSD"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:370
+#: src/sysmanage_agent/collection/update_detection_bsd.py:384
 msgid "FreeBSD upgrade timed out"
 msgstr "انتهت صلاحية تحديث FreeBSD"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:436
+#: src/sysmanage_agent/collection/update_detection_bsd.py:450
 #, python-format
 msgid "syspatch command failed with exit code %d"
 msgstr "فشل أمر syspatch برمز الخروج %d"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:439
+#: src/sysmanage_agent/collection/update_detection_bsd.py:453
 #, python-format
 msgid "syspatch stderr: %s"
 msgstr " syspatch(stderr): %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:442
+#: src/sysmanage_agent/collection/update_detection_bsd.py:456
 msgid "OpenBSD system update detection timed out"
 msgstr "تعدّدت عملية الكشف عن تحديث النظام OpenBSD بعد 30 دقيقة"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:447
+#: src/sysmanage_agent/collection/update_detection_bsd.py:461
 #, python-format
 msgid "Failed to detect OpenBSD system updates: %s"
 msgstr "فشل في اكتشاف تحديثات نظام OpenBSD: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:464
+#: src/sysmanage_agent/collection/update_detection_bsd.py:478
 msgid "Failed to get current OpenBSD version"
 msgstr "فشل في الحصول على إصدار OpenBSD الحالي"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:518
+#: src/sysmanage_agent/collection/update_detection_bsd.py:539
 msgid "Could not parse OpenBSD version from website"
 msgstr "تعذر تحليل إصدار OpenBSD من الموقع"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:522
+#: src/sysmanage_agent/collection/update_detection_bsd.py:543
 #, python-format
 msgid "Failed to check OpenBSD website for updates: %s"
 msgstr "فشل في فحص موقع OpenBSD للتحديثات: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:528
+#: src/sysmanage_agent/collection/update_detection_bsd.py:549
 #, python-format
 msgid "Failed to detect OpenBSD version upgrades: %s"
 msgstr "فشل في اكتشاف ترقية إصدار OpenBSD: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:727
+#: src/sysmanage_agent/collection/update_detection_bsd.py:748
 msgid "syspatch command failed"
 msgstr "فشل أمر syspatch"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:729
 #: src/sysmanage_agent/collection/update_detection_bsd.py:750
+#: src/sysmanage_agent/collection/update_detection_bsd.py:771
 #, python-format
 msgid "Failed to apply syspatch updates: %s"
 msgstr "فشل في تطبيق تحديثات syspatch: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:740
+#: src/sysmanage_agent/collection/update_detection_bsd.py:761
 msgid "syspatch command timed out"
 msgstr "تجاوز الأمر syspatch الوقت المحدّد"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:746
+#: src/sysmanage_agent/collection/update_detection_bsd.py:767
 msgid "syspatch timed out after 10 minutes"
 msgstr "syspatch تجاوز الوقت المحدّد بعد 10 دقائق"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:897
+#: src/sysmanage_agent/collection/update_detection_bsd.py:918
 #: src/sysmanage_agent/collection/update_detection_windows_apply.py:625
 #, python-format
 msgid "Unsupported package manager: %s"
 msgstr "مدير حزم غير مدعوم: %s"
 
-#: src/sysmanage_agent/collection/update_detection_bsd.py:953
+#: src/sysmanage_agent/collection/update_detection_bsd.py:974
 #: src/sysmanage_agent/collection/update_detection_windows_apply.py:683
 #, python-format
 msgid "Failed to apply updates: %s"
@@ -1849,44 +1862,44 @@ msgstr "فشل في اكتشاف ترقية إصدار Linux: %s"
 msgid "Unsupported package manager for apply: %s"
 msgstr "مدير الحزم غير مدعوم للاستعراض: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:171
+#: src/sysmanage_agent/collection/update_detection_macos.py:172
 #, python-format
 msgid "Homebrew update failed: %s"
 msgstr "فشل تحديث Homebrew: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:219
+#: src/sysmanage_agent/collection/update_detection_macos.py:220
 msgid "Failed to parse Homebrew JSON output"
 msgstr "فشل في تحليل مخرجات JSON لـ Homebrew"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:222
+#: src/sysmanage_agent/collection/update_detection_macos.py:223
 #, python-format
 msgid "Failed to detect Homebrew updates: %s"
 msgstr "فشل في اكتشاف تحديثات Homebrew: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:389
+#: src/sysmanage_agent/collection/update_detection_macos.py:390
 #, python-format
 msgid "Failed to detect Mac App Store updates: %s"
 msgstr "فشل في اكتشاف تحديثات Mac App Store: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:420
+#: src/sysmanage_agent/collection/update_detection_macos.py:421
 #, python-format
 msgid "Failed to detect MacPorts updates: %s"
 msgstr "فشل في اكتشاف تحديثات MacPorts: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:476
+#: src/sysmanage_agent/collection/update_detection_macos.py:477
 #, python-format
 msgid "Failed to update package %s: %s"
 msgstr "فشل تحديث الحزمة %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:532
+#: src/sysmanage_agent/collection/update_detection_macos.py:536
 msgid "macOS upgrade failed"
 msgstr "فشل تحديث macOS"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:547
+#: src/sysmanage_agent/collection/update_detection_macos.py:551
 msgid "macOS upgrade timed out after 2 hours"
 msgstr "تعدّد macOS تجاوز الوقت المحدد بعد ساعتين"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:647
+#: src/sysmanage_agent/collection/update_detection_macos.py:651
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "فشل في اكتشاف ترقية إصدار macOS: %s"
@@ -1913,17 +1926,17 @@ msgstr "لم يعد تحديث البرمجيات يعرض هذا التحديث
 msgid "Failed to detect OpenBSD package updates: %s"
 msgstr "فشل في الكشف عن تحديثات حزم OpenBSD: %s"
 
-#: src/sysmanage_agent/collection/update_detection_pkgin.py:86
+#: src/sysmanage_agent/collection/update_detection_pkgin.py:93
 #, python-format
 msgid "pkgin update failed (code %d): %s"
 msgstr "فشل تحديث pkgin (الرمز %d): %s"
 
-#: src/sysmanage_agent/collection/update_detection_pkgin.py:207
+#: src/sysmanage_agent/collection/update_detection_pkgin.py:219
 #, python-format
 msgid "pkgin -n upgrade failed (code %d): %s"
 msgstr "pkgin -n  فشل في الترقية (رمز %d): %s"
 
-#: src/sysmanage_agent/collection/update_detection_pkgin.py:225
+#: src/sysmanage_agent/collection/update_detection_pkgin.py:237
 #, python-format
 msgid "Failed to detect pkgin updates: %s"
 msgstr "فشل في اكتشاف تحديثات pkgin: %s"
@@ -2231,7 +2244,7 @@ msgid "it is not a well-formed message"
 msgstr "ليست رسالة ذات شكل جيد"
 
 #: src/sysmanage_agent/communication/command_guard.py:144
-#: src/sysmanage_agent/communication/command_guard.py:227
+#: src/sysmanage_agent/communication/command_guard.py:228
 #, python-format
 msgid "Could not save the server's command keys: %s"
 msgstr "تعذر حفظ مفاتيح الأوامر الخاصة بالخادم: %s"
@@ -2246,7 +2259,7 @@ msgstr "مفاتيح الأوامر في %s غير صالحة للاستخدام
 msgid "Ignoring the server's command keys: %s"
 msgstr "يتم تجاهل مفاتيح الأوامر الخاصة بالخادم: %s"
 
-#: src/sysmanage_agent/communication/command_guard.py:232
+#: src/sysmanage_agent/communication/command_guard.py:233
 msgid ""
 "Received the server's command-signing keys; from now on this agent obeys "
 "only commands signed with them"
@@ -2254,7 +2267,7 @@ msgstr ""
 "تم استلام مفاتيح توقيع الأوامر من الخادم؛ من الآن فصاعدا لا ينفذ هذا الوكيل "
 "إلا الأوامر الموقعة بها"
 
-#: src/sysmanage_agent/communication/command_guard.py:318
+#: src/sysmanage_agent/communication/command_guard.py:349
 #, python-format
 msgid ""
 "Obeying a %s message that this agent cannot check: the server does not sign "
@@ -2401,7 +2414,7 @@ msgid "Error collecting/sending antivirus status: %s"
 msgstr "خطأ في جمع/إرسال حالة برنامج الحماية من الفيروسات: %s"
 
 #: src/sysmanage_agent/communication/data_collector.py:400
-#: src/sysmanage_agent/operations/system_control.py:196
+#: src/sysmanage_agent/operations/system_control.py:202
 #, python-format
 msgid "Failed to collect/send commercial antivirus status: %s"
 msgstr "فشل في جمع/إرسال حالة برنامج مضاد للفيروسات التجاري: %s"
@@ -2791,87 +2804,87 @@ msgstr "خطأ مرسل الرسالة: %s"
 msgid "Error closing message handler: %s"
 msgstr "خطأ في إغلاق معالج الرسائل: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:199
+#: src/sysmanage_agent/communication/message_handler_queue.py:205
 #, python-format
 msgid "Failed to create task from queue_outbound_message: %s"
 msgstr "فشل في إنشاء مهمة من طابور الصادرات queue_outbound_message: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:267
+#: src/sysmanage_agent/communication/message_handler_queue.py:273
 #, python-format
 msgid "Error in inbound queue processor: %s"
 msgstr "خطأ في معالج طابور الواردات: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:342
+#: src/sysmanage_agent/communication/message_handler_queue.py:348
 #, python-format
 msgid "Error in express queue processor: %s"
 msgstr "خطأ في معالج الطابور السريع: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:351
+#: src/sysmanage_agent/communication/message_handler_queue.py:357
 #, python-format
 msgid "Could not mark inbound message %s as processing"
 msgstr "تعذر وضع علامة على رسالة الوارد %s كقيد المعالجة"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:385
+#: src/sysmanage_agent/communication/message_handler_queue.py:391
 #, python-format
 msgid "Error processing inbound message %s: %s"
 msgstr "خطأ في معالجة الرسالة الواردة %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:439
+#: src/sysmanage_agent/communication/message_handler_queue.py:451
 msgid "Cannot send message: not connected to server"
 msgstr "لا يمكن إرسال الرسالة: غير متصل بالخادم"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:452
+#: src/sysmanage_agent/communication/message_handler_queue.py:464
 #, python-format
 msgid "Failed to send message directly: %s"
 msgstr "فشل في إرسال الرسالة مباشرة: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:484
+#: src/sysmanage_agent/communication/message_handler_queue.py:496
 #, python-format
 msgid "Error in queue processor: %s"
 msgstr "خطأ في معالج الطوابير: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:563
+#: src/sysmanage_agent/communication/message_handler_queue.py:575
 #, python-format
 msgid "Error processing queued message %s: %s"
 msgstr "خطأ في معالجة الرسالة المجدولة %s: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:581
+#: src/sysmanage_agent/communication/message_handler_queue.py:593
 #, python-format
 msgid "The server did not confirm %d message(s); sending them again"
 msgstr "لم يؤكد الخادم استلام %d رسالة؛ ستُرسل مرة أخرى"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:585
-#: src/sysmanage_agent/communication/message_handler_queue.py:613
+#: src/sysmanage_agent/communication/message_handler_queue.py:597
+#: src/sysmanage_agent/communication/message_handler_queue.py:625
 #, python-format
 msgid "Error requeuing unconfirmed messages: %s"
 msgstr "خطأ في إعادة الرسائل غير المؤكدة إلى قائمة الانتظار: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:594
+#: src/sysmanage_agent/communication/message_handler_queue.py:606
 #, python-format
 msgid "The server refused message %s; it will not be sent again"
 msgstr "رفض الخادم الرسالة %s؛ لن تُرسل مرة أخرى"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:639
+#: src/sysmanage_agent/communication/message_handler_queue.py:651
 #, python-format
 msgid "Error recovering stuck messages: %s"
 msgstr "خطأ استعادة الرسائل العالقة: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:686
+#: src/sysmanage_agent/communication/message_handler_queue.py:698
 #, python-format
 msgid "Failed to create outbound queue processing task: %s"
 msgstr "فشل في إنشاء مهمة معالجة طابور الصادرات: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:704
+#: src/sysmanage_agent/communication/message_handler_queue.py:716
 #, python-format
 msgid "Failed to create express queue processing task: %s"
 msgstr "فشل في إنشاء مهمة معالجة الطابور السريع: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:723
+#: src/sysmanage_agent/communication/message_handler_queue.py:735
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
 msgstr "فشل في إنشاء مهمة معالجة طابور الواردات: %s"
 
-#: src/sysmanage_agent/communication/message_handler_queue.py:814
+#: src/sysmanage_agent/communication/message_handler_queue.py:826
 #, python-format
 msgid "Error pruning completed queue messages: %s"
 msgstr "خطأ في حذف رسائل قائمة الانتظار المكتملة: %s"
@@ -3173,7 +3186,7 @@ msgstr "خطأ في معالج التحكم بالخدمة: %s"
 #: src/sysmanage_agent/core/agent_utils.py:852
 #: src/sysmanage_agent/core/agent_utils.py:895
 #: src/sysmanage_agent/core/service_manager.py:196
-#: src/sysmanage_agent/operations/system_control.py:287
+#: src/sysmanage_agent/operations/system_control.py:293
 msgid "Unknown error"
 msgstr "خطأ غير معروف"
 
@@ -3559,7 +3572,7 @@ msgstr "لا يمكن استخدام restate على هذا المضيف: %s"
 msgid "Could not install the backup jobs: %s"
 msgstr "تعذر تثبيت مهام النسخ الاحتياطي: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:609
+#: src/sysmanage_agent/operations/backup_operations.py:617
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
@@ -3567,7 +3580,7 @@ msgstr ""
 "لا يستطيع هذا المضيف تشفير نسخه الاحتياطية: لا يعثر restate على gpg. ثبّت "
 "GnuPG، وستُرسل سياسة النسخ الاحتياطي مرة أخرى."
 
-#: src/sysmanage_agent/operations/backup_operations.py:779
+#: src/sysmanage_agent/operations/backup_operations.py:787
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "لا يستطيع restate هذا تشغيل %s كمهمة؛ حدّث restate."
@@ -3842,18 +3855,18 @@ msgid "Failed to send custom metric samples: %s"
 msgstr "فشل في إرسال عينات المؤشرات الخاصة: %s"
 
 #: src/sysmanage_agent/operations/elevated_argv.py:39
-#: src/sysmanage_agent/operations/system_control.py:105
-#: src/sysmanage_agent/operations/system_control.py:108
+#: src/sysmanage_agent/operations/system_control.py:111
+#: src/sysmanage_agent/operations/system_control.py:114
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "انتهت مهلة الأمر بعد %d ثانية"
 
-#: src/sysmanage_agent/operations/fips_switch.py:144
+#: src/sysmanage_agent/operations/fips_switch.py:155
 #, python-format
 msgid "Could not read %s: %s"
 msgstr "تعذّرت قراءة %s: %s"
 
-#: src/sysmanage_agent/operations/fips_switch.py:183
+#: src/sysmanage_agent/operations/fips_switch.py:194
 msgid ""
 "openSUSE ships no FIPS-validated modules; FIPS mode is a SUSE Linux "
 "Enterprise feature."
@@ -3861,7 +3874,7 @@ msgstr ""
 "لا يوفر openSUSE وحدات معتمدة وفق FIPS؛ وضع FIPS ميزة في SUSE Linux "
 "Enterprise."
 
-#: src/sysmanage_agent/operations/fips_switch.py:188
+#: src/sysmanage_agent/operations/fips_switch.py:199
 msgid ""
 "This release turns FIPS mode on only at installation (Red Hat removed fips-"
 "mode-setup in RHEL 10); it cannot be switched afterwards."
@@ -3869,12 +3882,12 @@ msgstr ""
 "يُفعِّل هذا الإصدار وضع FIPS عند التثبيت فقط (أزالت Red Hat الأداة fips-"
 "mode-setup في RHEL 10)؛ ولا يمكن تبديله بعد ذلك."
 
-#: src/sysmanage_agent/operations/fips_switch.py:191
+#: src/sysmanage_agent/operations/fips_switch.py:202
 #, python-format
 msgid "No way to switch FIPS mode is known for this Linux (%s)."
 msgstr "لا توجد طريقة معروفة لتبديل وضع FIPS على نظام Linux هذا (%s)."
 
-#: src/sysmanage_agent/operations/fips_switch.py:225
+#: src/sysmanage_agent/operations/fips_switch.py:236
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "طريقة FIPS غير مدعومة: %s"
@@ -3993,7 +4006,7 @@ msgstr "خطة النشر تحتوي على الكثير من العناصر"
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
-#: src/sysmanage_agent/operations/system_control.py:78
+#: src/sysmanage_agent/operations/system_control.py:84
 msgid "Invalid timeout"
 msgstr "توقيت غير صالح"
 
@@ -4334,35 +4347,34 @@ msgstr "لا يمكن الحفاظ على إعداد نقل IP: %s"
 msgid "UFW rule failed: %s - %s"
 msgstr "فشل قاعدة UFW: %s - %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:64
+#: src/sysmanage_agent/operations/malware_scan_operations.py:72
 #, python-format
 msgid "Malware scan failed: %s"
 msgstr "فشل فحص البرامج الضارة: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:84
+#: src/sysmanage_agent/operations/malware_scan_operations.py:93
 msgid "The scan request has no run id."
 msgstr "لا يحتوي طلب الفحص على معرّف تشغيل."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:89
-#: src/sysmanage_agent/operations/malware_scan_operations.py:180
-msgid "A malware scan is already running on this host."
-msgstr "يوجد فحص للبرامج الضارة قيد التشغيل بالفعل على هذا المضيف."
-
-#: src/sysmanage_agent/operations/malware_scan_operations.py:157
+#: src/sysmanage_agent/operations/malware_scan_operations.py:178
 msgid "The malware scan did not finish in time."
 msgstr "لم يكتمل فحص البرامج الضارة في الوقت المحدد."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:295
+#: src/sysmanage_agent/operations/malware_scan_operations.py:241
+msgid "A malware scan is already running on this host."
+msgstr "يوجد فحص للبرامج الضارة قيد التشغيل بالفعل على هذا المضيف."
+
+#: src/sysmanage_agent/operations/malware_scan_operations.py:398
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "تم رفض عزل %s: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:312
+#: src/sysmanage_agent/operations/malware_scan_operations.py:415
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "تم رفض استعادة %s: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:327
+#: src/sysmanage_agent/operations/malware_scan_operations.py:430
 #, python-format
 msgid "Quarantine request %s refused by the root helper: %s"
 msgstr "رفض المساعد الجذري طلب العزل %s: %s"
@@ -5026,74 +5038,87 @@ msgid "This host is a container; its swap is the host machine's."
 msgstr ""
 "هذا المضيف هو حاوية؛ يتم استخدام ذاكرة التبادل الذاكري للمضيف الرئيسي."
 
-#: src/sysmanage_agent/operations/system_control.py:76
+#: src/sysmanage_agent/operations/system_control.py:82
 msgid "No command specified"
 msgstr "لم يتم تحديد أي أمر"
 
-#: src/sysmanage_agent/operations/system_control.py:181
+#: src/sysmanage_agent/operations/system_control.py:187
 #, python-format
 msgid "Failed to collect/send antivirus status: %s"
 msgstr "فشل في جمع/إرسال حالة برنامج مضاد للفيروسات: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:205
+#: src/sysmanage_agent/operations/system_control.py:211
 #, python-format
 msgid "Failed to collect/send Graylog status: %s"
 msgstr "فشل في جمع/إرسال حالة Graylog: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:235
+#: src/sysmanage_agent/operations/system_control.py:241
 #, python-format
 msgid "Failed to update system: %s"
 msgstr "فشل في تحديث النظام: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:243
+#: src/sysmanage_agent/operations/system_control.py:249
 msgid "No service name specified"
 msgstr "لم يتم تحديد اسم الخدمة"
 
-#: src/sysmanage_agent/operations/system_control.py:257
+#: src/sysmanage_agent/operations/system_control.py:263
 #, python-format
 msgid "Failed to restart service %s: %s"
 msgstr "فشل إعادة تشغيل الخدمة %s: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:268
+#: src/sysmanage_agent/operations/system_control.py:274
 msgid "Refused to restart invalid service name"
 msgstr "تم رفض إعادة تشغيل اسم الخدمة غير الصحيح"
 
-#: src/sysmanage_agent/operations/system_control.py:269
+#: src/sysmanage_agent/operations/system_control.py:275
 msgid "Invalid service name"
 msgstr "اسم الخدمة غير صالح"
 
-#: src/sysmanage_agent/operations/system_control.py:273
+#: src/sysmanage_agent/operations/system_control.py:279
 msgid "No supported service manager was found on this host"
 msgstr "لم يتم العثور على مدير خدمات مدعوم على هذا المضيف"
 
-#: src/sysmanage_agent/operations/system_control.py:329
+#: src/sysmanage_agent/operations/system_control.py:318
+msgid "System reboot starting within a minute"
+msgstr "ستبدأ إعادة تشغيل النظام خلال دقيقة"
+
+#: src/sysmanage_agent/operations/system_control.py:332
+#, python-format
+msgid ""
+"Reboot deferred: it waits for the running backup job (%(job)s) to finish, at"
+" most until %(deadline)s."
+msgstr ""
+"تم تأجيل إعادة التشغيل: ستنتظر انتهاء مهمة النسخ الاحتياطي الجارية "
+"(%(job)s)، حتى %(deadline)s كحد أقصى."
+
+#: src/sysmanage_agent/operations/system_control.py:366
 msgid "System reboot scheduled in 1 minute"
 msgstr "تمت جدولة إعادة تشغيل النظام بعد دقيقة واحدة"
 
-#: src/sysmanage_agent/operations/system_control.py:333
+#: src/sysmanage_agent/operations/system_control.py:370
 #, python-format
 msgid "Failed to reboot system: %s"
 msgstr "فشل إعادة تشغيل النظام: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:353
+#: src/sysmanage_agent/operations/system_control.py:390
 msgid "System shutdown scheduled in 1 minute"
 msgstr "تم جدولة إيقاف تشغيل النظام بعد دقيقة واحدة"
 
-#: src/sysmanage_agent/operations/system_control.py:357
+#: src/sysmanage_agent/operations/system_control.py:394
 #, python-format
 msgid "Failed to shutdown system: %s"
 msgstr "فشل في إيقاف تشغيل النظام: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:432
+#: src/sysmanage_agent/operations/system_control.py:471
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "فشل في تحديث الوكيل: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:476
+#: src/sysmanage_agent/operations/system_control.py:515
 msgid "The snap store updates this agent automatically"
 msgstr "يقوم متجر Snap بتحديث هذا الوكيل تلقائيًا"
 
-#: src/sysmanage_agent/operations/system_control.py:496
+#: src/sysmanage_agent/operations/system_control.py:535
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself. On the host, run "
@@ -5104,7 +5129,7 @@ msgstr ""
 "%(command)s، أو ثبّت خدمة الوكيل باستخدام %(script)s، التي تحدّث الوكيل في "
 "كل مرة يبدأ فيها."
 
-#: src/sysmanage_agent/operations/system_control.py:511
+#: src/sysmanage_agent/operations/system_control.py:550
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
@@ -5113,20 +5138,20 @@ msgstr ""
 "لا يمكن لبيئة Flatpak المعزولة تحديث الوكيل بنفسها: يتوقف الوكيل الآن، "
 "وتشغّل خدمته %(command)s قبل بدئه من جديد."
 
-#: src/sysmanage_agent/operations/system_control.py:527
+#: src/sysmanage_agent/operations/system_control.py:566
 msgid "Cannot detect Linux distribution"
 msgstr "لا يمكن اكتشاف توزيعة Linux"
 
-#: src/sysmanage_agent/operations/system_control.py:555
+#: src/sysmanage_agent/operations/system_control.py:594
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "توزيعة Linux غير مدعومة: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:574
+#: src/sysmanage_agent/operations/system_control.py:613
 msgid "The agent is already at the latest version its repository offers"
 msgstr "الوكيل بالفعل في أحدث إصدار يوفره مستودعه"
 
-#: src/sysmanage_agent/operations/system_control.py:581
+#: src/sysmanage_agent/operations/system_control.py:620
 msgid ""
 "No package repository on this host offers sysmanage-agent (it was installed "
 "from a downloaded package), so it cannot update itself. Add the SysManage "
@@ -5136,36 +5161,36 @@ msgstr ""
 "تنزيلها)، لذلك لا يمكنه تحديث نفسه. أضف مستودع حزم SysManage، أو ثبّت الحزمة"
 " الجديدة يدويًا."
 
-#: src/sysmanage_agent/operations/system_control.py:594
+#: src/sysmanage_agent/operations/system_control.py:633
 msgid "Agent updated successfully"
 msgstr "تم تحديث الوكيل بنجاح"
 
-#: src/sysmanage_agent/operations/system_control.py:612
+#: src/sysmanage_agent/operations/system_control.py:651
 msgid "This agent runs from a source checkout; update it there"
 msgstr "يُشغّل هذا الوكيل من عملية استنساخ المصدر؛ قم بتحديثه هناك"
 
-#: src/sysmanage_agent/operations/system_control.py:628
-#: src/sysmanage_agent/operations/system_control.py:629
+#: src/sysmanage_agent/operations/system_control.py:667
+#: src/sysmanage_agent/operations/system_control.py:668
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "فشل ترقية الوكيل: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:633
+#: src/sysmanage_agent/operations/system_control.py:672
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "الوكيل بالفعل في أحدث إصدار (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:640
+#: src/sysmanage_agent/operations/system_control.py:679
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "بدأت ترقية الوكيل إلى %s؛ سيُعيد الوكيل تشغيل نفسه عند تثبيته"
 
-#: src/sysmanage_agent/operations/system_control.py:702
+#: src/sysmanage_agent/operations/system_control.py:741
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "فشل في إرسال تحديث حالة برنامج مكافحة الفيروسات: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:724
+#: src/sysmanage_agent/operations/system_control.py:763
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "فشل في إرسال تحديث حالة برنامج مكافحة الفيروسات التجاري: %s"
@@ -5682,60 +5707,60 @@ msgstr "لم يُصدر الخادم شهادة: HTTP %s, %s"
 msgid "Ignored a registration_success with a host id that is not valid"
 msgstr "تم تجاهل نجاح التسجيل مع معرف مضيف غير صالح"
 
-#: src/sysmanage_agent/registration/registration_manager.py:195
+#: src/sysmanage_agent/registration/registration_manager.py:197
 #, python-format
 msgid "Error processing registration success notification: %s"
 msgstr "خطأ في معالجة إشعار نجاح التسجيل: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:224
+#: src/sysmanage_agent/registration/registration_manager.py:237
 msgid "Ignored a host_approved with invalid fields"
 msgstr "تم تجاهل موافقة المضيف مع حقول غير صالحة"
 
-#: src/sysmanage_agent/registration/registration_manager.py:262
+#: src/sysmanage_agent/registration/registration_manager.py:276
 #, python-format
 msgid "Error processing host approval notification: %s"
 msgstr "خطأ في معالجة إشعار الموافقة على المستضيفة: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:283
-#: src/sysmanage_agent/registration/registration_manager.py:558
+#: src/sysmanage_agent/registration/registration_manager.py:297
+#: src/sysmanage_agent/registration/registration_manager.py:572
 #, python-format
 msgid "Error clearing host approval records: %s"
 msgstr "خطأ في إزالة سجلات الموافقة للمضيف: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:301
+#: src/sysmanage_agent/registration/registration_manager.py:315
 msgid "Error retrieving stored credentials"
 msgstr "خطأ في استرداد بيانات الاعتماد المخزنة"
 
-#: src/sysmanage_agent/registration/registration_manager.py:357
+#: src/sysmanage_agent/registration/registration_manager.py:371
 #, python-format
 msgid "Error storing host approval in database: %s"
 msgstr "خطأ في تخزين موافقة المضيف في قاعدة البيانات: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:395
+#: src/sysmanage_agent/registration/registration_manager.py:409
 #, python-format
 msgid "Error retrieving stored host_id: %s"
 msgstr "خطأ في استرداد معرف المستضيفة المخزن: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:454
+#: src/sysmanage_agent/registration/registration_manager.py:468
 #, python-format
 msgid "Error retrieving stored host_id synchronously: %s"
 msgstr "خطأ في استرداد host_id المخزن بشكل متزامن: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:506
+#: src/sysmanage_agent/registration/registration_manager.py:520
 #, python-format
 msgid "Error retrieving host approval: %s"
 msgstr "خطأ في استرداد موافقة المستضيفة: %s"
 
-#: src/sysmanage_agent/registration/registration_manager.py:560
+#: src/sysmanage_agent/registration/registration_manager.py:574
 msgid "Continuing despite cleanup error..."
 msgstr "المتابعة على الرغم من خطأ التنظيف..."
 
-#: src/sysmanage_agent/registration/registration_manager.py:581
+#: src/sysmanage_agent/registration/registration_manager.py:595
 #, python-format
 msgid "Found %d corrupt entries in host_approval table, cleaning up..."
 msgstr "تم العثور على %d إدخالات تالفة في جدول host_approval، جارٍ التنظيف..."
 
-#: src/sysmanage_agent/registration/registration_manager.py:595
+#: src/sysmanage_agent/registration/registration_manager.py:609
 #, python-format
 msgid "Error during database cleanup: %s"
 msgstr "خطأ أثناء تنظيف قاعدة البيانات: %s"

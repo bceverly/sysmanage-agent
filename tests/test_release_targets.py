@@ -90,7 +90,7 @@ def test_fedora_discovery_and_its_row():
     assert rt.target_of(row["available_version"]) == "43"
 
 
-def test_freebsd_row_names_the_newest_release():
+def test_freebsd_row_names_the_newest_release_of_its_own_branch():
     with patch.object(
         rt.platform, "release", return_value="14.2-RELEASE-p3"
     ), patch.object(rt.platform, "machine", return_value="arm64"):
@@ -99,7 +99,8 @@ def test_freebsd_row_names_the_newest_release():
     assert seen[0][0] == "https://download.freebsd.org/releases/arm64/aarch64/"
     assert found["current"] == "14.2" and found["targets"] == ["14.3", "15.0"]
     assert rt.row(found)["package_manager"] == "freebsd-upgrade"
-    assert rt.row(found)["available_version"] == "15.0"
+    # 14.3 supersedes 14.2; 15.0 stays in the target picker.
+    assert rt.row(found)["available_version"] == "14.3"
 
 
 def test_alpine_and_netbsd_rows(tmp_path):
@@ -114,6 +115,21 @@ def test_alpine_and_netbsd_rows(tmp_path):
     assert [r["package_manager"] for r in rows] == ["netbsd-upgrade"]
     assert rows[0]["available_version"] == "10.1"
     assert rt.cached(rt.NETBSD, "9.4", str(tmp_path)) == ["10.1"]
+
+
+def test_a_netbsd_row_names_its_branchs_point_release_first():
+    # netbsd on 10.1 (production, 2026-12-20): 10.2 supersedes it, so the
+    # row names 10.2, not 11.1; with no newer 10.x it names the newest.
+    found = {
+        "method": rt.NETBSD,
+        "current": "10.1",
+        "targets": ["10.2", "11.0", "11.1"],
+    }
+    assert rt.row(found)["available_version"] == "10.2"
+    found = {"method": rt.NETBSD, "current": "10.2", "targets": ["11.0", "11.1"]}
+    assert rt.row(found)["available_version"] == "11.1"
+    fedora = {"method": rt.FEDORA, "current": "42", "targets": ["43", "44"]}
+    assert rt.target_of(rt.row(fedora)["available_version"]) == "44"
 
 
 def test_an_unreachable_index_keeps_the_last_answer(tmp_path):

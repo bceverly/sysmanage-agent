@@ -267,3 +267,37 @@ def test_the_netbsd_sudoers_and_openbsd_doas_allow_the_checks():
     doas = (Path(__file__).resolve().parent.parent
             / "installer/openbsd/files/sysmanage_agent.doas").read_text()  # fmt: skip
     assert "cmd /usr/sbin/pkg_check args -I -n -x" in doas
+
+
+def test_a_slow_bsd_verify_is_kept_until_the_package_database_changes():
+    # t480, 2026-12-20: pkg_check took 11 minutes inside every hourly check.
+    calls = []
+
+    def run(argv, _timeout):
+        calls.append(argv)
+        return 0, ""
+
+    later = 30.0 + pmh.VERIFY_CACHE_SECONDS
+    clock = iter([0.0, 10.0, 20.0, later, later])
+    stamps = iter([1.0, 1.0, 2.0, 2.0])
+
+    def tick():
+        return next(clock)
+
+    with patch.object(pmh, "_db_stamp", side_effect=lambda _t: next(stamps)):
+        argv = ["pkg_check", "-I", "-n", "-x"]
+        assert (
+            pmh._bsd_problem(run, argv, tick) is None
+        )  # pylint: disable=protected-access
+        assert (
+            pmh._bsd_problem(run, argv, tick) is None
+        )  # kept  # pylint: disable=protected-access
+        assert len(calls) == 1
+        assert (
+            pmh._bsd_problem(run, argv, tick) is None
+        )  # database changed  # pylint: disable=protected-access
+        assert len(calls) == 2
+        assert (
+            pmh._bsd_problem(run, argv, tick) is None
+        )  # a day later  # pylint: disable=protected-access
+        assert len(calls) == 3

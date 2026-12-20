@@ -15,6 +15,7 @@ import re
 import subprocess  # nosec B404
 
 from src.i18n import _
+from src.sysmanage_agent.collection import ubuntu_release_policy
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +243,18 @@ class LinuxSystemUpdateDetector:
                         )
                     except Exception:
                         current_version = "Unknown"
+
+                    policy = ubuntu_release_policy.prompt()
+                    if not ubuntu_release_policy.allowed(
+                        current_version, new_version, policy
+                    ):
+                        logger.info(
+                            "Ubuntu %s not offered on %s (Prompt=%s)",
+                            new_version,
+                            current_version,
+                            policy,
+                        )
+                        return updates
 
                     update = {
                         "package_name": "Ubuntu Release Upgrade",

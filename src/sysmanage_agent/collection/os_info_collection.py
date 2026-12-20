@@ -933,25 +933,43 @@ class OSInfoCollector:
         "EditionID": "windows_edition_id",
     }
 
+    # The Windows Insider channel ("Dev", "Beta", "Canary", ...), present only
+    # on a host enrolled in the Insider program, and the "Manage preview
+    # builds" policy (value 1: leave the program at the next public release).
+    # MSRC publishes no fixes for Insider builds; the server says so.
+    _WINDOWS_FACT_KEYS = (
+        (r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", _WINDOWS_BUILD_VALUES),
+        (
+            r"SOFTWARE\Microsoft\WindowsSelfHost\Applicability",
+            {"BranchName": "windows_insider_channel"},
+        ),
+        (
+            r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate",
+            {
+                "ManagePreviewBuilds": "windows_manage_preview_builds",
+                "ManagePreviewBuildsPolicyValue": "windows_preview_builds_policy",
+            },
+        ),
+    )
+
     def _windows_build_facts(self) -> Dict[str, Any]:
-        """The ``_WINDOWS_BUILD_VALUES`` present on this host ({} elsewhere)."""
+        """The registry facts of ``_WINDOWS_FACT_KEYS`` present on this host
+        ({} elsewhere); a key or value that is absent is skipped."""
         try:
             import winreg  # pylint: disable=import-outside-toplevel,import-error
         except ImportError:
             return {}
         facts: Dict[str, Any] = {}
-        try:
-            with winreg.OpenKey(
-                winreg.HKEY_LOCAL_MACHINE,
-                r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-            ) as key:
-                for value, field in self._WINDOWS_BUILD_VALUES.items():
-                    try:
-                        facts[field] = winreg.QueryValueEx(key, value)[0]
-                    except OSError:
-                        continue  # absent on this release (e.g. no UBR before 1607)
-        except OSError as error:
-            self.logger.debug("Windows build facts unavailable: %s", error)
+        for path, values in self._WINDOWS_FACT_KEYS:
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
+                    for value, field in values.items():
+                        try:
+                            facts[field] = winreg.QueryValueEx(key, value)[0]
+                        except OSError:
+                            continue  # absent on this release (e.g. no UBR before 1607)
+            except OSError as error:  # e.g. no Applicability key: not an Insider host
+                self.logger.debug("Windows registry facts unavailable: %s", error)
         return facts
 
     def _collect_freebsd_info(self, system_release: str) -> tuple:

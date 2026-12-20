@@ -73,6 +73,7 @@ from src.sysmanage_agent.operations.network_discovery_operations import (
 )
 from src.sysmanage_agent.operations.malware_scan_operations import MalwareScanOperations
 from src.sysmanage_agent.operations.backup_operations import BackupOperations
+from src.sysmanage_agent.backup import reboot_hold
 from src.sysmanage_agent.operations.query_pack_operations import (
     QueryPackOperations,
 )
@@ -218,6 +219,8 @@ class SysManageAgent(
         self.query_pack_ops = QueryPackOperations(self)
         self.malware_scan_ops = MalwareScanOperations(self)
         self.backup_ops = BackupOperations(self)
+        # Reboots wait for its running jobs (backup/reboot_hold).
+        reboot_hold.configure(self.backup_ops.state_dir)
 
         # Initialize diagnostic collector
         self.diagnostic_collector = DiagnosticCollector(self)

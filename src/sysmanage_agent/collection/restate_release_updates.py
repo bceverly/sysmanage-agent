@@ -17,6 +17,12 @@ restate's newest release and lists what is behind as ``restate-release``
 updates, and applying one runs Equip's upgrade -- the same as "Repair or
 upgrade restate", from the same checked release.  The newest release is
 looked up at most every ``LATEST_TTL``.
+
+An update is listed only when that release has a package for this host: a
+release built for other OS releases is not offered, since applying it could
+only fail (production, netbsd on NetBSD 10.1, 2026-12-20: restate 5.6.0.10
+was built for NetBSD 10.2 and 11.1 only, and "Update" failed with
+no_release three days running).
 """
 
 import logging
@@ -35,6 +41,8 @@ LATEST_TTL = 6 * 3600
 TOOLS = (("restate", "restate"), ("restate-proxy", "restate_proxy"))
 
 _latest: Dict[str, Any] = {"version": None, "at": 0.0}
+# The newest release's SHA256SUMS, by version: {version: {file: sha256}}.
+_sums: Dict[str, Dict[str, str]] = {}
 
 
 def _key(version: str) -> Tuple[int, ...]:
@@ -80,37 +88,74 @@ def _from_release(system: Optional[str]) -> bool:
     )
 
 
-def available(
+def _release_sums(version: str, fetch: Callable = release.fetch) -> Dict[str, str]:
+    """The release's ``{file: sha256}``, fetched once per version."""
+    if version not in _sums:
+        url = f"{release.RELEASES_URL}/download/v{version}/SHA256SUMS"
+        _, body = fetch(url, release.MAX_SUMS_BYTES)
+        _sums.clear()  # only the newest release is ever asked about
+        _sums[version] = release.parse_sums(body.decode("utf-8", "replace"))
+    return _sums[version]
+
+
+def has_package(
+    version: str,
+    proxy: bool,
+    system: Optional[str] = None,
+    sums: Callable = _release_sums,
+) -> bool:
+    """The release ``version`` has this host's package(s).  True when that
+    cannot be told (the release unreachable): an update is then listed, as
+    before, rather than hidden."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.backup import equip  # noqa: PLC0415
+
+    found = equip.target(system or platform.system())
+    if found is None:
+        return False
+    kind = release.EL if found.kind == equip.AMAZON else found.kind
+    try:
+        listed = sums(version)
+    except OSError as error:
+        logger.debug("restate %s's package list not read: %s", version, error)
+        return True
+    names = release.asset_names(kind, version, found.release, found.arch, listed, proxy)
+    if not names:
+        logger.info("restate %s has no package for this system (%s %s %s): not offered",
+                    version, kind, found.release, found.arch)  # fmt: skip
+    return bool(names)
+
+
+def available(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     system: Optional[str] = None,
     versions: Callable = restate_probe.tool_versions,
     latest: Callable = latest_version,
     from_release: Callable = _from_release,
+    installable: Callable = has_package,
 ) -> List[Dict[str, Any]]:
     """The update entries for this host (an empty list where none apply)."""
     try:
         if not from_release(system):
             return []
         installed = versions()
-        newest = None
-        found = []
-        for name, key in TOOLS:
-            current = installed.get(key)
-            if not current:
-                continue
-            newest = newest or latest()
-            if newer(newest, current):
-                found.append({
-                    "package_name": name,
-                    "current_version": current,
-                    "available_version": newest,
-                    "package_manager": MANAGER,
-                    "source": "github.com/bceverly/restate",
-                    "is_security_update": False,
-                    "is_system_update": False,
-                    "requires_reboot": False,
-                    "update_size": 0,
-                })  # fmt: skip
-        return found
+        current = {
+            name: installed.get(key) for name, key in TOOLS if installed.get(key)
+        }
+        newest = latest() if current else None
+        behind = {name: old for name, old in current.items() if newer(newest, old)}
+        if not behind or not installable(newest, "restate-proxy" in current, system):
+            return []
+        return [{
+            "package_name": name,
+            "current_version": old,
+            "available_version": newest,
+            "package_manager": MANAGER,
+            "source": "github.com/bceverly/restate",
+            "is_security_update": False,
+            "is_system_update": False,
+            "requires_reboot": False,
+            "update_size": 0,
+        } for name, old in behind.items()]  # fmt: skip
     except Exception as error:  # pylint: disable=broad-except
         logger.warning("restate release updates not checked: %s", error)
         return []

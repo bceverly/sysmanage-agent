@@ -218,13 +218,13 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/setfacl ^-a 0 (group@:D::deny|owner@:d:
 # as the agent's account, never through sudo.)
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^create [A-Za-z0-9_.:/-]+/cloud-photos(/icloud-[0-9a-f]{8})?$
 # The off-site cloud copy (server ROADMAP 27.3): the storage host sends each
-# dataset under its storage path to S3 itself.  Exactly ``zfs send`` of one
+# dataset under its storage path to S3 itself.  Exactly ``zfs send`` (``-c``: compressed) of one
 # of the copy's own snapshots (``-i`` from another for an incremental) and
 # the Community restore's ``zfs receive -u -x mountpoint -x canmount -x
 # sharenfs -x sharesmb <dataset>`` (the agent refuses an existing one; the
 # -x list keeps a stream from setting where it mounts or how it is shared).  Its old snapshots go through the root helper (op
 # offsite_prune, never one of the two newest).
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^send( -i [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z)? [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z$
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^send( -c)?( -i [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z)? [A-Za-z0-9_.:/-]+@sysmanage-offsite-[0-9]{8}T[0-9]{6}Z$
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/zfs ^receive -u -x mountpoint -x canmount -x sharenfs -x sharesmb [A-Za-z][A-Za-z0-9_.:/-]*$
 # A restore onto a pool created again (its parents are gone): exactly
 # ``zfs create -p <dataset>`` -- creates, never destroys or changes one.

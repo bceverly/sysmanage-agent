@@ -18,8 +18,10 @@ URL = rru.release.RELEASES_URL
 @pytest.fixture(autouse=True)
 def _fresh_cache():
     rru._latest.update(version=None, at=0.0)  # pylint: disable=protected-access
+    rru._sums.clear()  # pylint: disable=protected-access
     yield
     rru._latest.update(version=None, at=0.0)  # pylint: disable=protected-access
+    rru._sums.clear()  # pylint: disable=protected-access
 
 
 def test_versions_compare_by_number_ignoring_suffixes():
@@ -52,11 +54,12 @@ def test_a_failed_lookup_keeps_what_was_known():
     assert rru.latest_version(down) == "4.1.0.4"
 
 
-def _available(installed, from_release=True, newest="4.1.0.5"):
+def _available(installed, from_release=True, newest="4.1.0.5", installable=True):
     return rru.available(
         versions=lambda: installed,
         latest=lambda: newest,
         from_release=lambda _system: from_release,
+        installable=lambda _version, _proxy, _system: installable,
     )
 
 
@@ -73,6 +76,55 @@ def test_nothing_where_current_absent_or_a_package_manager_reports_it():
     assert _available({"restate": None, "restate_proxy": None}) == []
     assert _available({"restate": "4.1.0.4"}, from_release=False) == []
     assert _available({"restate": "4.1.0.4"}, newest=None) == []
+
+
+def test_a_release_without_this_hosts_package_is_not_offered():
+    # netbsd on NetBSD 10.1 (production, 2026-12-20): restate 5.6.0.10 was
+    # built for 10.2 and 11.1 only, and "Update" could only fail.
+    assert _available({"restate": "4.1.0.4"}, installable=False) == []
+
+
+SUMS = ("0" * 64 + "  restate-5.6.0.10-netbsd-10.2-amd64.tgz\n"
+        + "1" * 64 + "  restate-5.6.0.10-netbsd-11.1-amd64.tgz\n")  # fmt: skip
+
+
+@pytest.mark.parametrize("release,proxy,expected", [
+    ("10.1", False, False),   # no 10.1 package in the release
+    ("10.2", False, True),
+    ("11.1", True, True),     # NetBSD gets no restate-proxy package to need
+])  # fmt: skip
+def test_has_package_reads_the_releases_checksum_list(release, proxy, expected):
+    fetched = []
+
+    def sums(version):
+        fetched.append(version)
+        return rru.release.parse_sums(SUMS)
+
+    with patch("platform.release", return_value=release), \
+            patch("platform.machine", return_value="amd64"):  # fmt: skip
+        assert rru.has_package("5.6.0.10", proxy, "NetBSD", sums=sums) is expected
+    assert fetched == ["5.6.0.10"]
+
+
+def test_has_package_lists_the_update_when_the_release_cannot_be_read():
+    def down(_version):
+        raise OSError("network is unreachable")
+
+    with patch("platform.machine", return_value="amd64"):
+        assert rru.has_package("5.6.0.10", False, "NetBSD", sums=down) is True
+
+
+def test_the_checksum_list_is_fetched_once_per_version():
+    calls = []
+
+    def fetch(url, _limit):
+        calls.append(url)
+        return url, SUMS.encode()
+
+    first = rru._release_sums("5.6.0.10", fetch)  # pylint: disable=protected-access
+    again = rru._release_sums("5.6.0.10", fetch)  # pylint: disable=protected-access
+    assert first == again and len(first) == 2
+    assert calls == [f"{URL}/download/v5.6.0.10/SHA256SUMS"]
 
 
 def test_a_failing_check_lists_nothing():

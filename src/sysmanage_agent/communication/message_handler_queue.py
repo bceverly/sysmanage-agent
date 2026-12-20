@@ -24,6 +24,7 @@ from typing import Any, Dict, List
 
 from src.database.models import Priority, QueueDirection, QueueStatus
 from src.i18n import _
+from src.sysmanage_agent.backup import reboot_hold
 from src.sysmanage_agent.communication import delivery_confirmation as delivery
 from src.sysmanage_agent.communication import send_on_change
 
@@ -71,6 +72,11 @@ def is_express(message: Dict[str, Any]) -> bool:
     # A list here raised TypeError (unhashable) out of the dispatcher (28.2 fuzz).
     if isinstance(kind, str) and kind in EXPRESS_COMMANDS:
         return True
+    # "Reboot now anyway" (backup/reboot_hold): it must reach a host whose
+    # main lane is held by a release upgrade waiting for a backup job.
+    params = data.get("parameters")
+    if kind == "reboot_system" and isinstance(params, dict):
+        return params.get("force") is True
     # A deployment plan the server marks express: short, and safe beside any
     # other (a canceled clone's teardown must not wait two hours behind the
     # install it ends, 2026-12-04).
@@ -420,10 +426,16 @@ class MessageHandlerQueueMixin:
                 waiting.append(entry)
         except Exception:  # pylint: disable=broad-except
             waiting = []
-        return {
+        out = {
             "running": (main or running or [None])[0],
             "waiting": waiting,
         }
+        # A reboot (or a job that reboots) waiting for a backup job to
+        # finish (backup/reboot_hold): the host's page says so (2026-12-20).
+        deferred = reboot_hold.view()
+        if deferred is not None:
+            out["reboot_deferred"] = deferred
+        return out
 
     async def send_message_direct(self, message: Dict[str, Any]) -> bool:
         """

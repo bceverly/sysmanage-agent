@@ -39,7 +39,11 @@ import re
 import shutil
 from typing import Any, Callable, Dict, List, Optional
 
-from src.sysmanage_agent.collection import distro_family, release_targets
+from src.sysmanage_agent.collection import (
+    distro_family,
+    release_targets,
+    ubuntu_release_policy,
+)
 from src.sysmanage_agent.operations import release_upgrade as ru
 from src.sysmanage_agent.operations import release_upgrade_platforms as platforms
 from src.sysmanage_agent.operations import release_upgrade_resume as resume
@@ -94,9 +98,17 @@ def _major(version: str) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
-def _ubuntu_targets(read: Callable[[str], str]) -> List[str]:
+def _ubuntu_targets(read: Callable[[str], str], current: str = "") -> List[str]:
+    """The release Ubuntu announced, when the host's own policy allows it
+    (``Prompt=lts`` never offers an interim release) and it is newer."""
     match = re.search(r"'(\d+\.\d+)", read(UBUNTU_ANNOUNCEMENT))
-    return [match.group(1)] if match else []
+    if not match:
+        return []
+    target = match.group(1)
+    policy = ubuntu_release_policy.prompt(read)
+    if current and not ubuntu_release_policy.allowed(current, target, policy):
+        return []
+    return [target]
 
 
 def _debian_targets(version: str) -> List[str]:
@@ -141,7 +153,7 @@ def _linux(
         if not lookup("do-release-upgrade"):
             return _block(method, REASON_MISSING_TOOL,
                           "ubuntu-release-upgrader-core", version)  # fmt: skip
-        return _block(method, current=version, targets=_ubuntu_targets(read))
+        return _block(method, current=version, targets=_ubuntu_targets(read, version))
     if method == ru.DEBIAN:
         return _block(method, current=version, targets=_debian_targets(version))
     if method == ru.SLES and not lookup("SUSEConnect"):
@@ -155,20 +167,15 @@ def _linux(
     return _block(method, current=version)
 
 
-def _openbsd_next(release: str) -> List[str]:
-    match = re.match(r"^(\d+)\.(\d)\Z", release)
-    if not match:
-        return []
-    major, minor = int(match.group(1)), int(match.group(2))
-    return [f"{major + 1}.0" if minor == 9 else f"{major}.{minor + 1}"]
-
-
 def _bsd(
     system: str, release: str, lookup: Lookup, state_dir: Optional[str]
 ) -> Dict[str, Any]:
     current = release.split("-p")[0] if system == "FreeBSD" else release
     if system == "OpenBSD":
-        return _block(ru.OPENBSD, current=current, targets=_openbsd_next(release))
+        # The release openbsd.org names, saved by the update scan -- never
+        # guessed: 8.0 + 1 named an 8.1 that did not exist (t480, 2026-12-20).
+        targets = release_targets.cached(ru.OPENBSD, current, state_dir)
+        return _block(ru.OPENBSD, current=current, targets=targets)
     if system == "FreeBSD":
         if not (lookup("freebsd-update") or os.path.exists(FREEBSD_UPDATE)):
             return _block(ru.FREEBSD, REASON_MISSING_TOOL, "freebsd-update", current)

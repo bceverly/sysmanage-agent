@@ -55,6 +55,9 @@ class FakeProc:
     def wait(self):
         return self._code
 
+    def terminate(self):
+        self.terminated = True
+
 
 class FakeZfs:
     def __init__(self):
@@ -67,7 +70,10 @@ class FakeZfs:
 
     def run(self, argv, privileged=True):
         self.commands.append((list(argv), privileged))
-        if argv[:2] == ["zfs", "list"] and "filesystem" in argv:
+        if argv[:2] == ["zfs", "list"] and "-p" in argv:
+            return "".join(f"{k}\t1000\t2000\t900\t{v}\tfilesystem\n"
+                           for k, v in self.filesystems.items())  # fmt: skip
+        if argv[:2] == ["zfs", "list"] and "filesystem,volume" in argv:
             return "".join(f"{k}\t{v}\n" for k, v in self.filesystems.items())
         if argv[:2] == ["zfs", "list"]:
             name = argv[-1]
@@ -100,7 +106,8 @@ class FakeZfs:
         self.commands.append((list(argv), True))
         target = argv[-1]
         name, snap = target.split("@")
-        base = argv[3].split("@")[1] if "-i" in argv else None
+        base = argv[argv.index("-i") + 1].split("@")[1] if "-i" in argv else None
+        self.sent_flags = [a for a in argv if a in ("-c", "-L")]
         if name in self.fail_send:
             return FakeProc(
                 stream_bytes(name, snap, base)[: 5 * MIB], 1, b"broken pipe"
@@ -237,7 +244,7 @@ def test_an_interrupted_upload_resumes_from_the_parts_in_the_bucket(tmp_path):
     assert first["status"] == "interrupted"
     assert len(client.objects) == 1
     state = runfiles.read_json(str(tmp_path / "copy" / runfiles.STATE))
-    entry = state["datasets"]["tank/backups/web-1a2b3c4d"]
+    entry = state["fulls"]["tank/backups/web-1a2b3c4d"]
     assert len(entry["parts"]) == 1
     client.fail_after = None
     later = NOW + datetime.timedelta(hours=8)
@@ -258,9 +265,7 @@ def test_a_resume_whose_stream_changed_starts_that_stream_again(tmp_path):
     client.fail_after = None
     path = str(tmp_path / "copy" / runfiles.STATE)
     state = runfiles.read_json(path)
-    state["datasets"]["tank/backups/web-1a2b3c4d"]["parts"][0]["plain_sha256"] = (
-        "0" * 64
-    )
+    state["fulls"]["tank/backups/web-1a2b3c4d"]["parts"][0]["plain_sha256"] = "0" * 64
     runfiles.write_json(path, state)
     result = _upload(tmp_path, zfs, client, storage_path=WEB)
     assert result["status"] == "partial"

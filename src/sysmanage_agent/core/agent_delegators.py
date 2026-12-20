@@ -13,7 +13,7 @@ Extracted from main.py to reduce file size while maintaining API compatibility.
 """
 
 import asyncio
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from src.sysmanage_agent.operations import ca_trust
 from src.sysmanage_agent.operations import clock_resync
@@ -51,9 +51,11 @@ class SystemOperationsDelegator:
         """Restart a system service."""
         return await self.system_ops.restart_service(parameters)
 
-    async def reboot_system(self) -> Dict[str, Any]:
-        """Reboot the system."""
-        return await self.system_ops.reboot_system()
+    async def reboot_system(
+        self, parameters: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """Reboot the system (``force``: without waiting for backup jobs)."""
+        return await self.system_ops.reboot_system(parameters)
 
     async def shutdown_system(self) -> Dict[str, Any]:
         """Shutdown the system."""

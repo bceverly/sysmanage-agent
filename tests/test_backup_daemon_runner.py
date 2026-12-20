@@ -229,6 +229,53 @@ async def test_a_stopped_run_that_said_nothing_names_its_log_not_journalctl(
 
 
 @pytest.mark.asyncio
+async def test_a_run_the_hosts_restart_cut_short_says_so(
+    bsd, agent, job_files, monkeypatch
+):
+    # macbookair, 2026-12-19: an update's reboot killed an 8-hour verification
+    # whose last log line was "could not resolve host" (the network going
+    # down), and the failure read as the storage host's fault.
+    from src.sysmanage_agent.backup import job_lifecycle_mixin as lifecycle
+
+    monkeypatch.setattr(ops_module, "START_GRACE_SECONDS", -1)
+    await bsd.backup_configure(_prune_policy())
+    _touch_jobs(job_files, "prune")
+    await bsd.backup_run({"run_id": RID, "policy_id": PID, "action": "prune"})
+    log = job_runner.logfile(bsd.state_dir, contract.job_name(PID, "prune"))
+    _write(log, "restate: warning: could not resolve host backup.example\n")
+    started = bsd._load("inflight.json")[RID]["started"]
+    monkeypatch.setattr(lifecycle, "_boot_time", lambda: started + 3600)
+    await _drain(bsd)
+    report = _sent(agent, "backup_result")[0]
+    assert report["status"] == "failed"
+    result = report["result"]
+    assert result["interrupted"] == "host_restarted"
+    assert "restarted" in result["message"] and "resolve" not in result["message"]
+    assert result["log"] == "restate: warning: could not resolve host backup.example"
+
+
+def test_a_host_that_booted_before_the_run_did_not_cut_it_short(monkeypatch):
+    from src.sysmanage_agent.backup import job_lifecycle_mixin as lifecycle
+
+    monkeypatch.setattr(lifecycle, "_boot_time", lambda: 100.0)
+    assert lifecycle._restarted({"started": 200.0}) is None
+    assert lifecycle._restarted({"started": 0}) is None  # unknown start
+    monkeypatch.setattr(lifecycle, "_boot_time", lambda: None)
+    assert lifecycle._restarted({"started": 200.0}) is None
+
+
+def test_boot_time_is_read_or_none(monkeypatch):
+    from src.sysmanage_agent.backup import job_lifecycle_mixin as lifecycle
+
+    booted = lifecycle._boot_time()
+    assert booted is None or booted > 0
+    import psutil
+
+    monkeypatch.setattr(psutil, "boot_time", lambda: (_ for _ in ()).throw(OSError()))
+    assert lifecycle._boot_time() is None
+
+
+@pytest.mark.asyncio
 async def test_a_daemon_that_will_not_start_is_reported(bsd, job_files):
     await bsd.backup_configure(_prune_policy())
     _touch_jobs(job_files, "prune")

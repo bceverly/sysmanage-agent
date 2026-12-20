@@ -506,7 +506,14 @@ class BSDUpdateDetector(
 
                     # Only ever offer a NEWER release: a page that mentions an
                     # older one first must not suggest a "downgrade".
-                    if _release_tuple(latest_version) > _release_tuple(current_version):
+                    newer = _release_tuple(latest_version) > _release_tuple(
+                        current_version
+                    )
+                    release_targets.save({
+                        "method": release_targets.OPENBSD, "current": current_version,
+                        "targets": [latest_version] if newer else [],
+                    })  # fmt: skip
+                    if newer:
                         logger.info(
                             "OpenBSD upgrade available: %s -> %s",
                             current_version,
