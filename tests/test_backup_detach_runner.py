@@ -108,8 +108,14 @@ def test_the_pidfile_names_the_command(tmp_path):
 
 
 def test_a_second_start_while_one_runs_is_refused(tmp_path):
-    _detach(tmp_path, "exec sleep 1")
+    # The first run lasts until the test releases it, not for a fixed time:
+    # on a loaded CI VM starting the second Python can take longer than any
+    # sleep, and the first run would already have ended (the lock freed).
+    release = tmp_path / "release"
+    _detach(tmp_path, f"i=0; while [ ! -e {release} ] && [ $i -lt 600 ]; "
+                      "do sleep 0.1; i=$((i+1)); done")  # fmt: skip
     again, pid, _log, _took = _detach(tmp_path, "echo second", name="y.prune")
+    release.touch()
     assert again.returncode == 3 and "already running" in again.stderr
     assert _wait_unlocked(pid)
 
