@@ -20,6 +20,7 @@ sbin/sysmanage-agent-helper-crypto
 sbin/sysmanage-agent-helper-repos
 sbin/sysmanage-agent-helper-files
 sbin/sysmanage-agent-helper-plan
+sbin/sysmanage-agent-helper-run
 sbin/sysmanage-agent-helper-ops
 sbin/sysmanage-agent-helper-backup
 libexec/sysmanage-agent/alembic.ini
@@ -496,6 +497,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/generic_deployment_plan.p
 libexec/sysmanage-agent/src/sysmanage_agent/operations/gpg_checks.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/gpg_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/homebrew_install.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/host_grants.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/hostname_operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/inflight_journal.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/linux_repository_operations.py

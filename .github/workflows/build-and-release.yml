@@ -586,7 +586,7 @@ jobs:
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
           cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
           cp "installer/common/drill-firewall" "$TAR_DIR/installer/common/"
-          cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$TAR_DIR/installer/common/"
+          cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-run" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$TAR_DIR/installer/common/"
           cp installer/centos/*.sudoers "$TAR_DIR/installer/centos/"
           cp installer/centos/*.example "$TAR_DIR/installer/centos/"
           cp installer/centos/sysmanage-agent.spec "$TAR_DIR/installer/centos/"
@@ -809,7 +809,7 @@ jobs:
           cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
           cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
           cp "installer/common/drill-firewall" "$TAR_DIR/installer/common/"
-          cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$TAR_DIR/installer/common/"
+          cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-run" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$TAR_DIR/installer/common/"
           cp installer/opensuse/*.sudoers "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/*.example "$TAR_DIR/installer/opensuse/" || true
           cp installer/opensuse/sysmanage-agent.spec "$TAR_DIR/installer/opensuse/"
@@ -1993,6 +1993,7 @@ jobs:
           install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-repos usr/local/sbin/sysmanage-agent-helper-repos
           install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-files usr/local/sbin/sysmanage-agent-helper-files
           install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-plan usr/local/sbin/sysmanage-agent-helper-plan
+          install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-run usr/local/sbin/sysmanage-agent-helper-run
           install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-ops usr/local/sbin/sysmanage-agent-helper-ops
           install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-backup usr/local/sbin/sysmanage-agent-helper-backup
           cp "$GITHUB_WORKSPACE"/installer/common/agent-helper.json usr/local/etc/sysmanage-agent-helper.json.sample
@@ -2943,6 +2944,7 @@ jobs:
           cp /workspace/installer/alpine/sysmanage-agent.initd /home/builder/aports/sysutils/sysmanage-agent/
           cp /workspace/installer/alpine/sysmanage-agent.confd /home/builder/aports/sysutils/sysmanage-agent/
           cp /workspace/installer/alpine/sysmanage-agent.post-install /home/builder/aports/sysutils/sysmanage-agent/
+          cp /workspace/installer/alpine/sysmanage-agent.post-upgrade /home/builder/aports/sysutils/sysmanage-agent/
 
           # Update version in APKBUILD
           cd /home/builder/aports/sysutils/sysmanage-agent
@@ -5308,7 +5310,7 @@ jobs:
           cp "$WORKSPACE"/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
           cp "$WORKSPACE"/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
           cp "$WORKSPACE"/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
-          cp "$WORKSPACE"/installer/common/agent-helper "$WORKSPACE"/installer/common/agent-helper-crypto "$WORKSPACE"/installer/common/agent-helper-repos "$WORKSPACE"/installer/common/agent-helper-files "$WORKSPACE"/installer/common/agent-helper-plan "$WORKSPACE"/installer/common/agent-helper-ops "$WORKSPACE"/installer/common/agent-helper-backup "$WORKSPACE"/installer/common/agent-helper.json "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/agent-helper "$WORKSPACE"/installer/common/agent-helper-crypto "$WORKSPACE"/installer/common/agent-helper-repos "$WORKSPACE"/installer/common/agent-helper-files "$WORKSPACE"/installer/common/agent-helper-plan "$WORKSPACE"/installer/common/agent-helper-run "$WORKSPACE"/installer/common/agent-helper-ops "$WORKSPACE"/installer/common/agent-helper-backup "$WORKSPACE"/installer/common/agent-helper.json "/tmp/$TAR_NAME/installer/common/"
           cp "$WORKSPACE"/installer/opensuse/*.sudoers /tmp/"$TAR_NAME"/installer/opensuse/ || true
           cp "$WORKSPACE"/installer/opensuse/*.example /tmp/"$TAR_NAME"/installer/opensuse/ || true
           mkdir -p "/tmp/$TAR_NAME/installer/python"
@@ -5657,7 +5659,7 @@ jobs:
           cp "$WORKSPACE"/installer/common/ensure-venv.sh "/tmp/$TAR_NAME/installer/common/"
           cp "$WORKSPACE"/installer/common/malware-scan "/tmp/$TAR_NAME/installer/common/"
           cp "$WORKSPACE"/installer/common/drill-firewall "/tmp/$TAR_NAME/installer/common/"
-          cp "$WORKSPACE"/installer/common/agent-helper "$WORKSPACE"/installer/common/agent-helper-crypto "$WORKSPACE"/installer/common/agent-helper-repos "$WORKSPACE"/installer/common/agent-helper-files "$WORKSPACE"/installer/common/agent-helper-plan "$WORKSPACE"/installer/common/agent-helper-ops "$WORKSPACE"/installer/common/agent-helper-backup "$WORKSPACE"/installer/common/agent-helper.json "/tmp/$TAR_NAME/installer/common/"
+          cp "$WORKSPACE"/installer/common/agent-helper "$WORKSPACE"/installer/common/agent-helper-crypto "$WORKSPACE"/installer/common/agent-helper-repos "$WORKSPACE"/installer/common/agent-helper-files "$WORKSPACE"/installer/common/agent-helper-plan "$WORKSPACE"/installer/common/agent-helper-run "$WORKSPACE"/installer/common/agent-helper-ops "$WORKSPACE"/installer/common/agent-helper-backup "$WORKSPACE"/installer/common/agent-helper.json "/tmp/$TAR_NAME/installer/common/"
           cp "$WORKSPACE"/installer/centos/*.sudoers /tmp/"$TAR_NAME"/installer/centos/
           cp "$WORKSPACE"/installer/centos/*.example /tmp/"$TAR_NAME"/installer/centos/
           mkdir -p "/tmp/$TAR_NAME/installer/python"
@@ -6747,6 +6749,7 @@ jobs:
           # Render PKGBUILD into a staging dir.
           STAGE=$(mktemp -d /tmp/aur-stage.XXXXXX)
           cp packaging/aur/PKGBUILD "$STAGE/PKGBUILD"
+          cp packaging/aur/sysmanage-agent.install "$STAGE/sysmanage-agent.install"
           sed -i \
             -e "s/^pkgver=.*/pkgver=${VERSION}/" \
             -e "s/^sha256sums=.*/sha256sums=('${TARBALL_SHA}')/" \
@@ -6901,11 +6904,12 @@ jobs:
 
           cp "$STAGE/PKGBUILD" "$AUR_DIR/PKGBUILD"
           cp "$STAGE/.SRCINFO" "$AUR_DIR/.SRCINFO"
+          cp "$STAGE/sysmanage-agent.install" "$AUR_DIR/sysmanage-agent.install"
 
           cd "$AUR_DIR"
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add PKGBUILD .SRCINFO
+          git add PKGBUILD .SRCINFO sysmanage-agent.install
           if git diff --cached --quiet; then
             echo "No PKGBUILD changes for v${VERSION}; nothing to commit."
             exit 0

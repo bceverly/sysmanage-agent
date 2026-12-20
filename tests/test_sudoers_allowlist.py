@@ -48,10 +48,10 @@ _ALLOWED_DIRS = {
 # Base-system programs whose BSD location is fixed (a rule at the Linux path
 # would never match there).
 _BSD_BASE = {
-    "freebsd": {"hostname": "/bin/hostname", "kill": "/bin/kill", "pw": "/usr/sbin/pw",
+    "freebsd": {"hostname": "/bin/hostname", "kill": "/bin/kill",
                 "ntpdate": "/usr/sbin/ntpdate", "service": "/usr/sbin/service",
                 "sysrc": "/usr/sbin/sysrc", "pfctl": "/sbin/pfctl", "ipfw": "/sbin/ipfw"},
-    "netbsd": {"hostname": "/bin/hostname", "kill": "/bin/kill", "userdel": "/usr/sbin/userdel",
+    "netbsd": {"hostname": "/bin/hostname", "kill": "/bin/kill",
                "groupadd": "/usr/sbin/groupadd", "tee": "/usr/bin/tee",
                "ntpdate": "/usr/sbin/ntpdate", "npfctl": "/usr/sbin/npfctl"},
 }  # fmt: skip

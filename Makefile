@@ -1379,6 +1379,7 @@ installer-pkg:
 	install -m 0644 installer/common/agent-helper-repos "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-repos"; \
 	install -m 0644 installer/common/agent-helper-files "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-files"; \
 	install -m 0644 installer/common/agent-helper-plan "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-plan"; \
+	install -m 0644 installer/common/agent-helper-run "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-run"; \
 	install -m 0644 installer/common/agent-helper-ops "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-ops"; \
 	install -m 0644 installer/common/agent-helper-backup "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-backup"; \
 	install -m 0644 installer/common/agent-helper.json "$$PAYLOAD_DIR/private/etc/sysmanage-agent-helper.json"; \
@@ -1817,7 +1818,7 @@ installer-deb:
 	mkdir -p "$$BUILD_DIR/installer/common"; \
 	cp "installer/common/ensure-venv.sh" "$$BUILD_DIR/installer/common/"; \
 	cp "installer/common/drill-firewall" "$$BUILD_DIR/installer/common/"; \
-	cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$$BUILD_DIR/installer/common/"; \
+	cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-run" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$$BUILD_DIR/installer/common/"; \
 	cp "installer/common/malware-scan" "$$BUILD_DIR/installer/common/"; \
 	cp installer/ubuntu/*.sudoers "$$BUILD_DIR/installer/ubuntu/"; \
 	cp installer/ubuntu/*.example "$$BUILD_DIR/installer/ubuntu/"; \
@@ -2272,6 +2273,7 @@ installer-freebsd:
 	install -m 0644 installer/common/agent-helper-repos "$$STAGE/usr/local/sbin/sysmanage-agent-helper-repos"; \
 	install -m 0644 installer/common/agent-helper-files "$$STAGE/usr/local/sbin/sysmanage-agent-helper-files"; \
 	install -m 0644 installer/common/agent-helper-plan "$$STAGE/usr/local/sbin/sysmanage-agent-helper-plan"; \
+	install -m 0644 installer/common/agent-helper-run "$$STAGE/usr/local/sbin/sysmanage-agent-helper-run"; \
 	install -m 0644 installer/common/agent-helper-ops "$$STAGE/usr/local/sbin/sysmanage-agent-helper-ops"; \
 	install -m 0644 installer/common/agent-helper-backup "$$STAGE/usr/local/sbin/sysmanage-agent-helper-backup"; \
 	cp installer/common/agent-helper.json "$$STAGE/usr/local/etc/sysmanage-agent-helper.json.sample"; \
@@ -3869,7 +3871,7 @@ deploy-copr:
 	cp "$$WORKSPACE/LICENSE" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/LICENSE"; \
 	mkdir -p "/tmp/$$TAR_NAME/installer/centos" "/tmp/$$TAR_NAME/installer/common" "/tmp/$$TAR_NAME/installer/python"; \
 	cp "$$WORKSPACE/installer/centos/"*.service "$$WORKSPACE/installer/centos/"*.sudoers "$$WORKSPACE/installer/centos/"*.example "/tmp/$$TAR_NAME/installer/centos/"; \
-	cp "$$WORKSPACE/installer/common/ensure-venv.sh" "$$WORKSPACE/installer/common/malware-scan" "$$WORKSPACE/installer/common/drill-firewall" "$$WORKSPACE/installer/common/agent-helper" "$$WORKSPACE/installer/common/agent-helper-crypto" "$$WORKSPACE/installer/common/agent-helper-repos" "$$WORKSPACE/installer/common/agent-helper-files" "$$WORKSPACE/installer/common/agent-helper-plan" "$$WORKSPACE/installer/common/agent-helper-ops" "$$WORKSPACE/installer/common/agent-helper-backup" "$$WORKSPACE/installer/common/agent-helper.json" "/tmp/$$TAR_NAME/installer/common/"; \
+	cp "$$WORKSPACE/installer/common/ensure-venv.sh" "$$WORKSPACE/installer/common/malware-scan" "$$WORKSPACE/installer/common/drill-firewall" "$$WORKSPACE/installer/common/agent-helper" "$$WORKSPACE/installer/common/agent-helper-crypto" "$$WORKSPACE/installer/common/agent-helper-repos" "$$WORKSPACE/installer/common/agent-helper-files" "$$WORKSPACE/installer/common/agent-helper-plan" "$$WORKSPACE/installer/common/agent-helper-run" "$$WORKSPACE/installer/common/agent-helper-ops" "$$WORKSPACE/installer/common/agent-helper-backup" "$$WORKSPACE/installer/common/agent-helper.json" "/tmp/$$TAR_NAME/installer/common/"; \
 	cp "$$WORKSPACE/installer/python/pinned_python.py" "$$WORKSPACE/installer/python/venv-python.sh" "/tmp/$$TAR_NAME/installer/python/"; \
 	cd /tmp; \
 	tar czf "sysmanage-agent-$$VERSION.tar.gz" "$$TAR_NAME/"; \

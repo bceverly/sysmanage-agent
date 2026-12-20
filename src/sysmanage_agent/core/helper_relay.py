@@ -16,7 +16,7 @@ arguments, and ``core.agent_privileges.elevate`` turns such an argv into::
 which runs as the agent (it has no privilege of its own): it hands
 ``{"op": "run", "argv": [...]}`` to ``doas -n sysmanage-agent-helper`` on
 standard input, and the helper runs the argv only when it has one of the
-agent's own forms (installer/common/agent-helper-plan OPENBSD_RUN_SHAPES).
+agent's own forms (installer/common/agent-helper-run OPENBSD_RUN_SHAPES).
 The program's output and exit status come back as they are, so a caller
 sees what it would have seen from ``doas -n <argv>``.
 

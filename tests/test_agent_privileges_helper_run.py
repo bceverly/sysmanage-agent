@@ -34,6 +34,11 @@ def unprivileged(monkeypatch):
     ["leapp", "preupgrade"],
     ["nsenter", "--mount=/proc/1/ns/mnt", "--", "zypper", "--non-interactive",
      "install", "restate"],
+    # 28.3 (2026-12-20): zfs create (in the host's namespace too), snapshot
+    # and restate init went to the helper's run.
+    ["nsenter", "--mount=/proc/1/ns/mnt", "--", "/usr/sbin/zfs", "create", "p/x"],
+    ["/usr/sbin/zfs", "snapshot", "-r", "tank/b@sysmanage-1"],
+    ["/usr/sbin/restate", "init", "/srv/r/h-12345678"],
 ])  # fmt: skip
 def test_linux_tools_go_through_the_helper(
     unprivileged, argv
@@ -43,7 +48,7 @@ def test_linux_tools_go_through_the_helper(
 
 @pytest.mark.parametrize("argv", [
     ["ufw", "reload"],
-    ["nsenter", "--mount=/proc/1/ns/mnt", "--", "/usr/sbin/zfs", "create", "p/x"],
+    ["nsenter", "--mount=/proc/1/ns/mnt", "--", "/usr/sbin/zfs", "destroy", "p/x"],
     ["nsenter", "--mount=/proc/1/ns/mnt", "--"],
     ["nsenter", "--target", "1", "--", "apt-get", "update"],
     ["DEBIAN_FRONTEND=noninteractive", "apt-get", "update"],

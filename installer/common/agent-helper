@@ -9,7 +9,7 @@ checked actions only (playbooks, keys, quarantine here; the rest in the parts na
 (doas on OpenBSD) lets the agent run THIS file with one fixed word and nothing else:
 
     sysmanage-agent-helper [request]        (the request on standard input; no word: OpenBSD doas)
-    sysmanage-agent-helper run -- <argv>    (an argv in one of -plan's RUN_SHAPES, 28.3; OpenBSD:
+    sysmanage-agent-helper run -- <argv>    (an argv in one of -run's RUN_SHAPES, 28.3; OpenBSD:
                                              {"op": "run", "argv": [...]} on standard input)
 
 The request is one JSON object with an ``op``; the answer is one JSON object on standard output:
@@ -26,7 +26,7 @@ verdict -- never key material.
     {"op": "quarantine", "finding_id": "...", "path": "/abs", "sha256": "..."}
     {"op": "restore", "finding_id": "..."}
 Other ops live in root-owned parts beside this file: <this name>-repos, -files (removals), -plan
-(signed plan steps and files, ``run``, package_install), -ops (host changes), -backup.
+(signed plan steps and files, package_install), -run (``run``), -ops (host changes), -backup.
 
 THE RULES FILE (default deny)
 -----------------------------
@@ -72,7 +72,7 @@ fingerprint_mismatch, no_gpg;
 quarantine: invalid_id, bad_path, denied_path, symlink, not_found, not_regular_file, hard_linked,
 too_large, file_changed, already_quarantined, no_record, path_occupied, parent_missing,
 parent_owner_changed, bad_store, missing_sha256;
-the parts' codes: see agent-helper-repos, -files, -plan, -ops, -backup.
+the parts' codes: see agent-helper-repos, -files, -plan, -run, -ops, -backup.
 
 This file must stay owned by root and writable by root alone.
 """
@@ -867,7 +867,7 @@ def _put_back(store, finding_id, parent, name, manifest):
 REPO_OPS = ("repo_list", "repo_destroy", "repo_btrfs_cleanup", "repo_grants_remove", "proxy_reload")
 FILE_OPS = ("file_remove", "run_dir_remove", "repo_file_remove", "plan_remove",
             "swap_remove", "seal_remove", "offsite_prune", "storage_retire")
-PLAN_OPS = ("plan_step", "plan_file", "package_install")
+PLAN_OPS = ("plan_step", "plan_file", "package_install", "grant")
 # Narrow host changes (-ops), backup files and storage (-backup) the agent makes as root (28.24).
 HOST_OPS = ("snap_install", "user_add", "sources_codename", "rc_script_install",
             "rc_conf_set", "grub_fips", "ufw_forward_accept", "repo_file_write",
@@ -953,9 +953,11 @@ def main(argv):
     os.umask(0o077)
     request = {}
     if argv[:1] == ["run"] and os.geteuid() == 0:
-        return load_part("plan")["run_main"](argv[1:])
+        return load_part("run")["run_main"](argv[1:])
     if argv[:1] in (["bind-host"], ["reset-pin"]):  # root by hand or a package upgrade: -crypto
         return load_crypto()["trust_main"](argv)
+    if argv[:1] == ["grant-migrate"] and os.geteuid() == 0:  # a package upgrade (-plan)
+        return load_part("plan")["grant_migrate_main"](argv[1:])
     try:
         if argv and (argv[0] != "request" or len(argv) > 2):
             raise Refused("bad_request", "usage: sysmanage-agent-helper [request]")
@@ -963,8 +965,8 @@ def main(argv):
             raise Refused("not_root", "the helper runs only as root")
         data = sys.stdin.buffer.read(MAX_REQUEST + 1)
         request = parse_request(data)
-        if request.get("op") == "run":  # OpenBSD: doas matches no pattern (-plan)
-            return load_part("plan")["stdin_run"](request)
+        if request.get("op") == "run":  # OpenBSD: doas matches no pattern (-run)
+            return load_part("run")["stdin_run"](request)
         if request.get("op") not in AGENT_NAMESPACE_OPS:
             relayed = host_namespace(argv, data)
             if relayed is not None:

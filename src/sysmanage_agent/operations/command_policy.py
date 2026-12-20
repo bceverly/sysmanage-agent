@@ -80,6 +80,9 @@ COMMAND_CLASSES: Dict[str, FrozenSet[str]] = {
             "check_virtualization_support",
             "list_child_hosts",
             "list_kvm_networks",
+            # 28.4: renews the agent's own client certificate with this
+            # server; changes nothing else on the host.
+            "request_host_certificate",
         }
     ),
     "updates": frozenset(

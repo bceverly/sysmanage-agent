@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.sysmanage_agent.backup import storage_prepare as p
+from tests import agent_run_policy
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Unix-only feature")
 PID = "3f2a0000-0000-4000-8000-0000000000c1"
@@ -76,20 +77,13 @@ def test_freebsd_zfs_creates_a_child_dataset_exported_to_no_one():
     assert "export_file" not in steps and "reload" not in steps
 
 
-def test_freebsd_sudoers_regex_accepts_exactly_the_planned_command():
+def test_freebsd_runs_exactly_the_planned_command_through_the_helper():
+    """No ``zfs create`` regular expressions in FreeBSD's sudoers since 28.3
+    (2026-12-20): the root helper's run holds create to the agent's forms
+    (and its inherited mount point off the system's trees)."""
     with open(SUDOERS, encoding="utf-8") as handle:
         rules = handle.read()
-    patterns = re.findall(r"/sbin/zfs (\^\S.*\$)$", rules, re.M)
-    patterns = [
-        rx
-        for rx in patterns
-        if rx.startswith(("^create", "^set"))
-        and "cloud-photos" not in rx
-        and "sysmanage-swap" not in rx
-        and not rx.startswith("^create -p ")
-    ]  # 24.12's own rule: test_cloud_backup; the cloud restore's parents below;
-    # the swap zvol's rule: test_parity_wave7_swap
-    assert len(patterns) == 1  # no sharenfs rules any more (28.10)
+    assert not re.findall(r"/sbin/zfs \^create", rules)
     # lab, 2026-12-05: refused by sudo for a packaged agent.
     proxied = p.plan(
         dict(POLICY, repository="/srv/backups/proxylab/lab3-53fd8725-enc",
@@ -98,16 +92,16 @@ def test_freebsd_sudoers_regex_accepts_exactly_the_planned_command():
         datasets={"/srv/backups/proxylab": "tank/proxylab"},
         is_subvolume=lambda _p: False, listdir=_missing,
     )  # fmt: skip
-    line = " ".join(proxied["commands"][0][1:])
-    assert line == "create tank/proxylab/lab3-53fd8725-enc"
-    assert any(re.fullmatch(rx, line) for rx in patterns), line
+    argv = proxied["commands"][0]
+    assert " ".join(argv[1:]) == "create tank/proxylab/lab3-53fd8725-enc"
+    assert agent_run_policy.refusal(argv, "FreeBSD") is None, argv
     for bad in (
         "set mountpoint=/ tank/x",
         "create tank/usr/local",
         "create -o mountpoint=/ tank/x-53fd8725",
         "create -o sharenfs=-mapall=restate:restate 10.0.0.9 tank/x-53fd8725",
     ):
-        assert not any(re.fullmatch(rx, bad) for rx in patterns), bad
+        assert agent_run_policy.refusal(["zfs", *bad.split()], "FreeBSD"), bad
 
 
 def test_an_existing_dataset_is_only_re_protected():
@@ -146,17 +140,26 @@ def test_zfs_runs_in_the_hosts_mount_namespace_under_systemd_on_linux():
     assert p.in_host_namespace(argv, "FreeBSD", True) == argv
 
 
-def test_linux_sudoers_allow_the_host_namespace_zfs_create_only():
+def test_linux_runs_the_host_namespace_zfs_create_through_the_helper_only():
+    """No nsenter rule at all since 28.3 (2026-12-20): ``nsenter ... zfs create
+    *`` took ``-o mountpoint=/etc``; the root helper's run takes the agent's
+    own forms, in the host's namespace too (its HOST_NS_FORMS)."""
     for system in ("ubuntu", "centos", "opensuse", "arch"):
         with open(
             f"installer/{system}/sysmanage-agent.sudoers", encoding="utf-8"
         ) as handle:
-            rules = handle.read()
-        prefix = "NOPASSWD: /usr/bin/nsenter --mount=/proc/1/ns/mnt -- /usr/sbin/zfs"
-        assert f"{prefix} create *" in rules, system
-        assert f"{prefix} mount *" not in rules, system
+            rules = "\n".join(
+                l for l in handle.read().splitlines() if not l.startswith("#")
+            )
+        assert "nsenter" not in rules and "/zfs" not in rules, system
         for gone in ("exportfs", "systemd-mount", "systemd-umount"):
             assert gone not in rules, (system, gone)
+    host = ["nsenter", "--mount=/proc/1/ns/mnt", "--", "/usr/sbin/zfs"]
+    assert agent_run_policy.refusal([*host, "create", "tank/backups/t14-0a1b2c3d"],
+                                    "Linux") is None  # fmt: skip
+    for bad in (["create", "-o", "mountpoint=/etc", "tank/x"], ["mount", "tank/x"],
+                ["destroy", "-r", "tank"]):  # fmt: skip
+        assert agent_run_policy.refusal([*host, *bad], "Linux"), bad
 
 
 def test_btrfs_creates_a_subvolume_and_plain_creates_a_directory():
@@ -241,20 +244,25 @@ def test_linux_sudoers_let_prepare_set_the_append_only_flag(flavor):
                         "sysmanage-agent.sudoers")  # fmt: skip
     with open(path, encoding="utf-8") as handle:
         rules = handle.read()
-    for flag in ("+a", "-a"):
-        assert f"/usr/bin/chattr {flag} *" in rules
+    # No chattr rule (28.3, 2026-12-20): ``chattr -a -i -R /`` cleared every
+    # immutable flag on the host.  prepare sets the flag through the root
+    # helper's storage_protect, which takes only the storage path.
+    assert "/chattr" not in "\n".join(
+        line for line in rules.splitlines() if not line.startswith("#")
+    )
     assert not any(argv[1:2] == ["1770"] for argv in PROTECT)
 
 
 def test_freebsd_lets_a_cloud_restore_create_only_parents():
-    # Pool-dies drill (2026-12-01): exactly ``zfs create -p <dataset>``.
-    with open(SUDOERS, encoding="utf-8") as handle:
-        rules = handle.read()
-    (rule,) = re.findall(r"/sbin/zfs (\^create -p \S+\$)$", rules, re.M)
-    assert re.fullmatch(rule, "create -p tank/backups")
+    # Pool-dies drill (2026-12-01): exactly ``zfs create -p <dataset>``, now
+    # through the root helper's run (28.3, 2026-12-20).
+    assert (
+        agent_run_policy.refusal(["zfs", "create", "-p", "tank/backups"], "FreeBSD")
+        is None
+    )
     for line in ("create -p tank/a; rm -rf /", "create -o mountpoint=/ tank/x",
                  "destroy -r tank", "create -p -o mountpoint=/etc tank/x"):  # fmt: skip
-        assert not re.fullmatch(rule, line), line
+        assert agent_run_policy.refusal(["zfs", *line.split()], "FreeBSD"), line
 
 
 # --- a repository under a pool root the agent may not enter (restate-proxy) ---

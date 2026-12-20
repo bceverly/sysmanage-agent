@@ -2,7 +2,7 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-"""The root helper's ``run`` verb (installer/common/agent-helper-plan,
+"""The root helper's ``run`` verb (installer/common/agent-helper-run,
 ROADMAP 28.3): how it runs an argv it accepts -- the root-owned program,
 from /, with a fixed environment, in the host's mount namespace when asked,
 freebsd-update with the helper's own configuration -- and how it says no.
@@ -31,7 +31,7 @@ class Exec:
 
 @pytest.fixture
 def part(helper, monkeypatch):
-    plan = helper.load_part("plan")
+    plan = helper.load_part("run")
     # The shapes differ per OS (a NetBSD helper refuses apt-get): pin the one
     # these tests exercise instead of the runner's.
     plan["SYSTEM"] = "linux"
@@ -164,8 +164,11 @@ def test_main_hands_the_verb_to_the_plan_part(helper, monkeypatch):
     assert seen == [["--", "apt-get", "update"]]
 
 
-def test_plan_steps_with_apt_get_get_its_non_interactive_environment(part, monkeypatch):
+def test_plan_steps_with_apt_get_get_its_non_interactive_environment(
+    helper, monkeypatch
+):
     seen = {}
+    plan = helper.load_part("plan")  # plan steps stay in -plan (run moved out, 28.3)
 
     class Proc:  # pylint: disable=too-few-public-methods
         returncode = 0
@@ -183,6 +186,6 @@ def test_plan_steps_with_apt_get_get_its_non_interactive_environment(part, monke
         def communicate(self, timeout=None):  # pylint: disable=unused-argument
             return b"", b""
 
-    monkeypatch.setattr(part["subprocess"], "Popen", Proc)
-    part["run_step"](["/usr/bin/apt-get", "update"], 5)
+    monkeypatch.setattr(plan["subprocess"], "Popen", Proc)
+    plan["run_step"](["/usr/bin/apt-get", "update"], 5)
     assert seen["DEBIAN_FRONTEND"] == "noninteractive"

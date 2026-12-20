@@ -11,7 +11,7 @@ feature.  The argvs come from the agent's own code (tests/agent_elevated_argvs
 reads every privileged call site in src/), and each goes where the agent
 sends it -- ``elevate`` decides: a sudoers rule of that OS's package
 (tests/sudoers_policy reads them as sudo does), or the root helper's ``run``
-verb, whose shapes (installer/common/agent-helper-plan RUN_SHAPES) must take
+verb, whose shapes (installer/common/agent-helper-run RUN_SHAPES) must take
 it.  A word the code computes is filled from SAMPLES, keyed by the call
 site's file and literal words, with real values; a call site only one OS or
 package family reaches is named in ONLY.  The builders that make argvs from
@@ -51,6 +51,11 @@ def _key(path: str, *words: str) -> Tuple[str, str]:
 # Real values for the words a call site computes: (file, its literal words
 # with <?> / <*> for the computed ones) -> the argvs it builds.
 SAMPLES: Dict[Tuple[str, str], List[List[str]]] = {
+    # resync_clock's one chronyd directive (the helper's run allows exactly it).
+    _key("src/sysmanage_agent/operations/clock_resync.py", "chronyd", "-q", "<?>"): [
+        ["chronyd", "-q", "server pool.ntp.org iburst"],
+        ["chronyd", "-q", "server 192.0.2.7 iburst"],
+    ],
     _key("src/sysmanage_agent/backup/key_files.py", "tee", "<?>"): [["tee", _KEY]],
     _key("src/sysmanage_agent/backup/proxy_mixin.py", "systemctl", "<?>", "<?>"): [
         ["systemctl", "start", "restate-proxy.service"],

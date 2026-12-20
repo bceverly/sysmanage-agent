@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 08:23-0500\n"
+"POT-Creation-Date: 2026-12-20 14:40-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -2993,153 +2993,153 @@ msgstr "命令未返回任何結果"
 msgid "Failed to build capability report: %s"
 msgstr "建立能力報告失敗：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:538
+#: src/sysmanage_agent/core/agent_utils.py:542
 #, python-format
 msgid "Script execution UUID %s already processed, skipping duplicate"
 msgstr "指令碼執行 UUID %s 已處理，跳過重複"
 
-#: src/sysmanage_agent/core/agent_utils.py:543
+#: src/sysmanage_agent/core/agent_utils.py:547
 msgid "Already processed"
 msgstr "已處理"
 
-#: src/sysmanage_agent/core/agent_utils.py:569
+#: src/sysmanage_agent/core/agent_utils.py:573
 msgid "Generic command nested too deeply"
 msgstr "通用命令巢狀層級過深"
 
-#: src/sysmanage_agent/core/agent_utils.py:580
+#: src/sysmanage_agent/core/agent_utils.py:584
 msgid "Generic command missing nested command_type"
 msgstr "通用命令缺少巢狀的 command_type"
 
-#: src/sysmanage_agent/core/agent_utils.py:589
+#: src/sysmanage_agent/core/agent_utils.py:593
 #, python-format
 msgid "Unknown command type: %s"
 msgstr "未知的命令類型：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:591
+#: src/sysmanage_agent/core/agent_utils.py:595
 #, python-format
 msgid "Refused a command from the server: %s"
 msgstr "拒絕從服務器傳來的命令：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:660
+#: src/sysmanage_agent/core/agent_utils.py:664
 #, python-format
 msgid "Failed to queue script execution result: %s"
 msgstr "無法將腳本執行結果排隊：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:679
+#: src/sysmanage_agent/core/agent_utils.py:683
 #, python-format
 msgid "Error checking execution UUID: %s"
 msgstr "檢查執行 UUID 時出錯：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:693
+#: src/sysmanage_agent/core/agent_utils.py:697
 msgid "No execution UUID provided, cannot track"
 msgstr "未提供執行 UUID，無法追蹤"
 
-#: src/sysmanage_agent/core/agent_utils.py:708
+#: src/sysmanage_agent/core/agent_utils.py:712
 #, python-format
 msgid "Execution UUID %s already exists in database"
 msgstr "執行 UUID %s 已存在於資料庫中"
 
-#: src/sysmanage_agent/core/agent_utils.py:733
+#: src/sysmanage_agent/core/agent_utils.py:737
 #, python-format
 msgid "Error storing execution UUID: %s"
 msgstr "存儲執行 UUID 時發生錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:755
+#: src/sysmanage_agent/core/agent_utils.py:759
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr "動作無效或缺少。必須是下列其中之一：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:760
-#: src/sysmanage_agent/core/agent_utils.py:924
+#: src/sysmanage_agent/core/agent_utils.py:764
+#: src/sysmanage_agent/core/agent_utils.py:928
 msgid "No services specified"
 msgstr "未指定服務"
 
-#: src/sysmanage_agent/core/agent_utils.py:766
+#: src/sysmanage_agent/core/agent_utils.py:770
 msgid "Invalid service list"
 msgstr "無效的服務列表"
 
-#: src/sysmanage_agent/core/agent_utils.py:776
+#: src/sysmanage_agent/core/agent_utils.py:780
 msgid "Service control requires privileged mode"
 msgstr "服務控制需要特權模式"
 
-#: src/sysmanage_agent/core/agent_utils.py:798
+#: src/sysmanage_agent/core/agent_utils.py:802
 #, python-format
 msgid "Service %(action)s completed for %(count)d services"
 msgstr "已對 %(count)d 個服務完成服務動作 %(action)s"
 
-#: src/sysmanage_agent/core/agent_utils.py:803
+#: src/sysmanage_agent/core/agent_utils.py:807
 #, python-format
 msgid "Error in service control handler: %s"
 msgstr "服務控制處理程序錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:852
-#: src/sysmanage_agent/core/agent_utils.py:895
+#: src/sysmanage_agent/core/agent_utils.py:856
+#: src/sysmanage_agent/core/agent_utils.py:899
 #: src/sysmanage_agent/core/service_manager.py:196
 #: src/sysmanage_agent/operations/system_control.py:293
 msgid "Unknown error"
 msgstr "未知錯誤"
 
-#: src/sysmanage_agent/core/agent_utils.py:857
+#: src/sysmanage_agent/core/agent_utils.py:861
 #, python-format
 msgid "Service %s timed out after 30 seconds"
 msgstr "服務動作 %s 在 30 秒後逾時"
 
-#: src/sysmanage_agent/core/agent_utils.py:859
+#: src/sysmanage_agent/core/agent_utils.py:863
 #, python-format
 msgid "Service control timeout for %s: %s"
 msgstr "%s 的服務控制逾時:%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:865
+#: src/sysmanage_agent/core/agent_utils.py:869
 #, python-format
 msgid "Service control error for %s: %s"
 msgstr "%s 的服務控制錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:880
+#: src/sysmanage_agent/core/agent_utils.py:884
 #: src/sysmanage_agent/core/service_manager.py:66
 #, python-format
 msgid "Invalid service name: %s"
 msgstr "無效的服務名稱：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:900
+#: src/sysmanage_agent/core/agent_utils.py:904
 #, python-format
 msgid "Service %s successful"
 msgstr "服務動作 %s 成功"
 
-#: src/sysmanage_agent/core/agent_utils.py:903
+#: src/sysmanage_agent/core/agent_utils.py:907
 #, python-format
 msgid "Failed to %s service %s: %s"
 msgstr "對服務 %s 執行 %s 失敗：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:913
+#: src/sysmanage_agent/core/agent_utils.py:917
 #, python-format
 msgid "Failed to update roles after service control: %s"
 msgstr "服務控制後更新角色失敗:%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:932
+#: src/sysmanage_agent/core/agent_utils.py:936
 msgid "Service status check requires privileged mode"
 msgstr "服務狀態檢查需要特權模式"
 
-#: src/sysmanage_agent/core/agent_utils.py:948
+#: src/sysmanage_agent/core/agent_utils.py:952
 #, python-format
 msgid "Service status check completed for %d services"
 msgstr "已完成 %d 個服務的狀態檢查"
 
-#: src/sysmanage_agent/core/agent_utils.py:953
+#: src/sysmanage_agent/core/agent_utils.py:957
 #, python-format
 msgid "Error in service status handler: %s"
 msgstr "服務狀態處理程序錯誤：%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:971
-#: src/sysmanage_agent/core/agent_utils.py:988
+#: src/sysmanage_agent/core/agent_utils.py:975
+#: src/sysmanage_agent/core/agent_utils.py:992
 #, python-format
 msgid "Service status error for %s: %s"
 msgstr "%s 的服務狀態錯誤:%s"
 
-#: src/sysmanage_agent/core/agent_utils.py:976
+#: src/sysmanage_agent/core/agent_utils.py:980
 msgid "Service status check timed out after 10 seconds"
 msgstr "服務狀態檢查在 10 秒後逾時"
 
-#: src/sysmanage_agent/core/agent_utils.py:978
+#: src/sysmanage_agent/core/agent_utils.py:982
 #, python-format
 msgid "Service status timeout for %s: %s"
 msgstr "%s 的服務狀態逾時:%s"
@@ -3631,28 +3631,28 @@ msgstr "時鐘重新同步：%s 失敗 (%s)：%s"
 msgid "Clock resync: %s succeeded"
 msgstr "時鐘重新同步：%s 成功"
 
-#: src/sysmanage_agent/operations/command_policy.py:256
+#: src/sysmanage_agent/operations/command_policy.py:259
 #, python-format
 msgid ""
 "command_policy.allow names an unknown command class (%s); it is ignored. "
 "Known classes: %s"
 msgstr "command_policy.allow 指定了未知的命令類別 (%s)；已忽略。已知類別：%s"
 
-#: src/sysmanage_agent/operations/command_policy.py:282
+#: src/sysmanage_agent/operations/command_policy.py:285
 #, python-format
 msgid ""
 "command_policy.allow in the agent configuration is not readable (%s); this "
 "host accepts inventory commands only until it is fixed"
 msgstr "無法讀取代理程式設定中的 command_policy.allow (%s)；在修正之前，此主機只接受清單類命令"
 
-#: src/sysmanage_agent/operations/command_policy.py:294
+#: src/sysmanage_agent/operations/command_policy.py:297
 #, python-format
 msgid ""
 "Refused by this host's command policy: %s commands are not accepted here "
 "(command_policy.allow in the agent configuration file)."
 msgstr "已被此主機的命令策略拒絕：此處不接受 %s 類命令（代理程式設定檔中的 command_policy.allow）。"
 
-#: src/sysmanage_agent/operations/command_policy.py:311
+#: src/sysmanage_agent/operations/command_policy.py:314
 #, python-format
 msgid "Refused %s: this host's command policy does not accept %s commands"
 msgstr "已拒絕 %s：此主機的命令策略不接受 %s 類命令"
@@ -3842,33 +3842,33 @@ msgstr "部署中的檔案內容超過 %d 字節"
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr "部署文件內容與預期 SHA-256 不匹配"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:159
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:162
 #, python-format
 msgid "Refused deployment plan: %s"
 msgstr "部署計劃被拒絕: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:397
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:422
 msgid "no argv"
 msgstr "無 argv"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:457
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:482
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr "FileNotFoundError：%s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:629
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:654
 msgid "timeout"
 msgstr "逾時"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:734
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:773
 msgid "The deployment plan is not an object"
 msgstr "部署計劃不是對象"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:738
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:777
 msgid "The deployment plan has too many entries"
 msgstr "部署計劃項目過多"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:742
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:781
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4020,6 +4020,20 @@ msgstr "安裝失敗"
 #: src/sysmanage_agent/operations/homebrew_install.py:167
 msgid "Homebrew installed successfully"
 msgstr "Homebrew 安裝成功"
+
+#: src/sysmanage_agent/operations/host_grants.py:47
+msgid "This host has no SysManage root helper to change its sudo grants."
+msgstr "此主機沒有 SysManage root 助手來變更其 sudo 權限。"
+
+#: src/sysmanage_agent/operations/host_grants.py:54
+#, python-format
+msgid "The virtualization grant could not be put in place: %s"
+msgstr "無法授予虛擬化權限：%s"
+
+#: src/sysmanage_agent/operations/host_grants.py:56
+#, python-format
+msgid "The virtualization grant could not be removed: %s"
+msgstr "無法移除虛擬化權限：%s"
 
 #: src/sysmanage_agent/operations/hostname_operations.py:22
 #, python-format
@@ -5461,7 +5475,7 @@ msgstr "來自未知來源的無效 JSON 公告"
 msgid "Error listening for announcements: %s"
 msgstr "監聽公告期間發生錯誤：%s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:170
+#: src/sysmanage_agent/registration/host_certificate.py:178
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
@@ -5469,51 +5483,52 @@ msgid ""
 " host on the server."
 msgstr "伺服器拒絕了此主機的憑證，認為它對此主機無效（%s）。代理不會自行更換它；管理員應在伺服器上檢查此主機。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:180
+#: src/sysmanage_agent/registration/host_certificate.py:188
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
 "without one (%s); requesting a certificate now."
 msgstr "伺服器要求此主機提供憑證，並拒絕了沒有憑證的連線（%s）；現在正在請求憑證。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:188
+#: src/sysmanage_agent/registration/host_certificate.py:196
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
 "requesting a new certificate now."
 msgstr "伺服器拒絕了此主機的憑證，因為它已過期（%s）；現在正在請求新憑證。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:202
+#: src/sysmanage_agent/registration/host_certificate.py:218
+#: src/sysmanage_agent/registration/host_certificate.py:248
 #, python-format
 msgid "Certificate check failed: %s"
 msgstr "憑證檢查失敗：%s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:273
+#: src/sysmanage_agent/registration/host_certificate.py:333
 msgid "The server's certificate response is not usable"
 msgstr "伺服器的憑證回應無法使用"
 
-#: src/sysmanage_agent/registration/host_certificate.py:278
+#: src/sysmanage_agent/registration/host_certificate.py:338
 msgid "The server issued a certificate for a different key"
 msgstr "伺服器為另一個金鑰簽發了憑證"
 
-#: src/sysmanage_agent/registration/host_certificate.py:285
+#: src/sysmanage_agent/registration/host_certificate.py:345
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
 "changed server TLS certificate will not be accepted until the pins are reset"
 " deliberately."
 msgstr "新的主機憑證由已固定 CA 以外的 CA 簽發。在刻意重設固定資訊之前，不會接受已變更的伺服器 TLS 憑證。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:294
+#: src/sysmanage_agent/registration/host_certificate.py:354
 #, python-format
 msgid "This host's certificate was issued; it is valid until %s"
 msgstr "已簽發此主機的憑證；有效期至 %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:309
+#: src/sysmanage_agent/registration/host_certificate.py:370
 #, python-format
 msgid "No certificate yet: this host is not approved (%s)"
 msgstr "尚無憑證：此主機未獲核准（%s）"
 
-#: src/sysmanage_agent/registration/host_certificate.py:314
+#: src/sysmanage_agent/registration/host_certificate.py:375
 #, python-format
 msgid ""
 "The server says this host's certificate is still current but did not receive"
@@ -5521,7 +5536,7 @@ msgid ""
 " agent keeps the certificate and asks again later."
 msgstr "伺服器表示此主機的憑證仍然有效，但未收到該憑證（%s）。代理與伺服器之間可能有東西正在移除它；代理會保留該憑證，稍後再次請求。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:323
+#: src/sysmanage_agent/registration/host_certificate.py:384
 #, python-format
 msgid "The server did not issue a certificate: HTTP %s, %s"
 msgstr "伺服器未簽發憑證：HTTP %s, %s"

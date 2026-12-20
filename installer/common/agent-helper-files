@@ -151,8 +151,9 @@ AGENT_TRUST += ["/var/lib/sysmanage-agent-helper", "/var/db/sysmanage-agent-help
                 "/var/snap/sysmanage-agent/common", "/var/snap/sysmanage-agent-strict/common"]
 AGENT_TRUST += [f"{d}/sysmanage-agent-helper{part}"
                 for d in ("/usr/sbin", "/usr/local/sbin", "/usr/pkg/sbin")
-                for part in ("", "-crypto", "-repos", "-files", "-plan", "-ops", "-backup")]
-AGENT_TRUST += ["/var/lib/sysmanage-agent", "/var/db/sysmanage-agent"]  # fmt: skip
+                for part in ("", "-crypto", "-repos", "-files", "-plan", "-run", "-ops", "-backup")]
+AGENT_TRUST += ["/var/lib/sysmanage-agent", "/var/db/sysmanage-agent",
+                "/var/lib/sysmanage-agent-grants"]  # fmt: skip
 RM_NAMES = ("rm", "/bin/rm", "/usr/bin/rm")
 RM_OPTION = re.compile(r"^-[frR]+\Z")
 SWAP_MOUNTS = ("/", "/var", "/home", "/usr")

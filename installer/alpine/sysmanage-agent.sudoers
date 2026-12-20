@@ -33,26 +33,19 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-agent-helper run *
 # ``sudo sha256sum``.  Bare-binary grants; without them the run dies at
 # BUILDING_ISO with a sudo password prompt.  (Needs the xorriso + coreutils
 # apk packages; busybox sha256sum path included as a fallback.)
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xorriso
+# The ISO build itself (``sudo xorriso``, a top-level plan step) goes to the
+# root helper's plan_step, exactly as signed (28.3, 2026-12-20).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum, /bin/sha256sum
-# Optical-disc burn (build_iso_plan with a burn_device set): ``sudo
-# growisofs`` writes the ISO, ``sudo eject`` ejects the disc.  The
-# Bare-binary grants.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/growisofs
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/eject
-# Air-gap repository ingestion (Pro+ airgap_repository_engine): loop-mount
-# the transferred ISO / optical media read-only then unmount.  busybox +
-# util-linux paths.
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mount, /usr/bin/mount
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/umount, /usr/bin/umount
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/createrepo_c
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/reposync
+# NO growisofs, eject, mount, umount, mkdir, createrepo_c or reposync rule
+# (28.3, 2026-12-20): with any arguments each was root (growisofs -Z
+# /dev/sda=<image>, mount --bind over /etc, mkdir -m 777, createrepo_c -o /etc
+# and reposync -p writing anywhere).  A server plan's step running one goes to
+# the root helper's plan_step (exactly as signed); the agent's own mkdir and a
+# disc image's loop mount go to the helper's ``run`` (agent-helper-run).
 # No trickle (2026-12-14): it runs whatever command it is handed, so
 # ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
 # trickle as the agent, around the command it caps.
 
-# mkdir creates the per-mirror tree before apt-mirror lays it out.
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir, /usr/bin/mkdir
 # NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
 # snap install rule (server ROADMAP 28.24): with any arguments each was a way
 # to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
@@ -72,18 +65,17 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir, /usr/bin/mkdir
 # the server's signed command names, its swap -- goes through the root
 # helper (sysmanage-agent-helper request, installer/common/agent-helper-files).
 
-# Service Management (OpenRC).
-# Bare-binary grant: ``rc-service <name> start`` places a wildcard in the
-# MIDDLE of the arguments, which sudo 1.9.x rejects -- and a single rejected
-# line invalidates the WHOLE sudoers file (agent then loses every grant).
-# Grant the bare binary; the agent's own code constrains service + action.
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/rc-service
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/rc-update add *
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/rc-update del *
+# Service Management (OpenRC): a service NAME and an action, as regular
+# expressions (sudo 1.9.10+).  28.3 (2026-12-20): the bare rc-service grant
+# took a script by path (``rc-service /tmp/evil start`` ran it as root) and
+# any option; ``rc-update add *`` the same.
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/rc-service ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63} (start|stop|restart|reload|status|zap)$
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/rc-update ^(add|del) [A-Za-z0-9][A-Za-z0-9_.-]{0,63}( (default|boot|sysinit))?$
 
-# Firewall Management (iptables / nftables).
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/iptables *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/nft *
+# Firewall status (iptables / nftables): the agent's reads only.  28.3:
+# ``iptables *`` took ``--modprobe=/tmp/x``, which iptables runs as root.
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/iptables -L -n, /sbin/iptables -L INPUT -n --line-numbers
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/nft list ruleset
 
 # System Power Management.
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/shutdown -r *
@@ -135,7 +127,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate ^run /etc/restate/jobs\.d/
 # (the policy's PUBLIC key, which restate seals the chunk key to), an absolute path with no
 # component starting with a dot (so no ``..``).  restate init only ever makes
 # a new repository in an empty or missing directory; it refuses anything else.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate ^init (--encrypt-to /etc/restate/keys/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.asc )?/[A-Za-z0-9_-]+(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$
+# Through the root helper's ``run`` since 28.3 (2026-12-20): this form, held
+# to no system tree too (a repository in a directory such as
+# /etc/systemd/system/<unit>.d is a file root's services read).
 # Backups of hosts that are gone (server ROADMAP 28.24): listing a storage
 # path's repositories (restate repos), removing one (restate destroy, its ZFS
 # dataset or emptied btrfs subvolume), its restate-proxy grant and the proxy
@@ -176,15 +170,23 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-malware-scan clamd, /usr
 # KVM plans run their shell logic as this user and put ``sudo -n`` on each
 # root command -- there is still NO ``sh`` here.  Before this every KVM plan
 # step was ``sudo sh -c``, so no packaged agent could create, clone or enable
-# a KVM virtual machine.  virt-install, virsh and qemu-img are bare-binary
-# grants, the same policy as the mirroring tools (the engine decides the
-# argv); mv places a finished download; genisoimage / mkisofs / xorrisofs
-# build cloud-init seed discs (whichever the host has; xorriso is above); xz,
-# gunzip and bunzip2 unpack cloud images.  modprobe and usermod are exact
-# forms: the KVM module loaded with nested virtualization or unloaded, and
-# this account added to the libvirt and kvm groups.  Both /usr/bin and /bin
-# (and /usr/sbin and /sbin) forms: distributions differ.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/virt-install, /usr/bin/virsh, /usr/bin/qemu-img
+# a KVM virtual machine.  virt-install, virsh, qemu-img and the seed-disc
+# builders (genisoimage / mkisofs / xorrisofs / xorriso) are the
+# virtualization grant's (below), not this file's.
+# No xz, gunzip or bunzip2 (28.3, 2026-12-20): the agent unpacks cloud images
+# as itself, and ``xz -c /etc/shadow`` read any file.  modprobe is exact
+# forms: the KVM module loaded with nested virtualization or unloaded.  Both
+# /usr/sbin and /sbin forms: distributions differ.
+# NO virt-install, virsh, qemu-img, xorriso, xorrisofs, genisoimage, mkisofs or
+# ``usermod -aG libvirt|kvm|lxd`` rule (28.3, Bryan's decision 2026-12-20): with
+# the arguments the KVM and LXD plans hand them each could make this account
+# root (virsh defines a domain over the host's disk, qemu-img and xorriso write
+# any file).  A host has them only while it is a virtualization host: the KVM
+# and LXD set-up plans the server signs carry ``"grants": {"virtualization":
+# true}``, and the root helper (agent-helper-plan, op grant) then puts its own
+# copy of those rules in /etc/sudoers.d/sysmanage-agent-virtualization; turning
+# KVM off takes it away.  A host that already ran VMs keeps it on upgrade
+# (sysmanage-agent-helper grant-migrate, from the package's upgrade script).
 
 # A SysManage restore drill's sandbox VM may reach only the storage host's
 # restate-proxy, the package mirror and the SysManage server: the allow-list
@@ -192,8 +194,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/virt-install, /usr/bin/virsh, /usr/
 # every argument (a drill id, PORT=address groups, IPv4 and IPv6, no
 # loopback, link-local or multicast) and builds the rules itself -- nft is never granted directly.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-drill-firewall apply *, /usr/sbin/sysmanage-drill-firewall add *, /usr/sbin/sysmanage-drill-firewall remove *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/genisoimage, /usr/bin/mkisofs, /usr/bin/xorrisofs
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xz, /bin/xz, /usr/bin/gunzip, /bin/gunzip, /usr/bin/bunzip2, /bin/bunzip2
 Cmnd_Alias SYSMANAGE_KVM_MODULES = /usr/sbin/modprobe kvm_intel nested\=1, \
     /usr/sbin/modprobe kvm_amd nested\=1, \
     /usr/sbin/modprobe -r kvm_intel, \
@@ -205,7 +205,6 @@ Cmnd_Alias SYSMANAGE_KVM_MODULES = /usr/sbin/modprobe kvm_intel nested\=1, \
     /sbin/modprobe -r kvm_amd, \
     /sbin/modprobe -r kvm
 sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_KVM_MODULES
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG libvirt sysmanage-agent, /usr/sbin/usermod -aG kvm sysmanage-agent
 
 # The narrow root helper (installer/common/agent-helper): configuration
 # profiles, a named user's OpenPGP keyring, quarantine of another user's file.

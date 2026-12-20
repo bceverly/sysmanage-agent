@@ -34,11 +34,11 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/pkgin ^(update|-n (upgrade|auto
 # Bryan's decision 2026-12-18): ``pkg_add *`` took a package FILE (its
 # scripts run as root), and sudo kept the caller's directory, so even a bare
 # name could be one of this account's files.  The helper runs them with
-# package names only, from / (agent-helper-plan, NETBSD_RUN_SHAPES); a
+# package names only, from / (agent-helper-run, NETBSD_RUN_SHAPES); a
 # downloaded package (Equip's restate, the agent's own self-upgrade) is
 # installed by the helper only when the server signed its SHA-256 (op
 # package_install, through ``sysmanage-agent-helper request`` below).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-agent-helper ^run -- (/usr/sbin/)?pkg_(add|delete) [A-Za-z0-9 ._+,~@-]+$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-agent-helper ^run -- (/usr/sbin/)?(pkg_add|pkg_delete|userdel|groupdel) [A-Za-z0-9 ._+,~@-]+$
 # Release upgrade (os_release_upgrade): pkgsrc sysupgrade auto <sets URL>,
 # exactly the agent's form and the release sets on cdn.netbsd.org
 # (ROADMAP 28.3: ``-o RELEASEDIR=`` or a sets URL of this account's choosing
@@ -57,27 +57,25 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sysupgrade ^-o ETCUPDATE=no -o 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
 # ``sudo sha256sum``.  Bare-binary grants; without them the run dies at
-# BUILDING_ISO with a sudo password prompt.  NOTE: NetBSD base has no
+# BUILDING_ISO with a sudo password prompt (the ISO build itself is now a
+# signed plan step, below).  NOTE: NetBSD base has no
 # ``sha256sum``; a NetBSD collector needs the pkgsrc ``coreutils`` pkg,
 # which installs /usr/pkg/bin/sha256sum (and xorriso via the xorriso pkg).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/xorriso
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sha256sum
-# Optical-disc burn (build_iso_plan with a burn_device): ``sudo
-# growisofs`` writes the ISO, ``sudo eject`` (pkgsrc sysutils/eject)
-# ejects it. 
-# Repository ingestion loop-mounts media read-only.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/growisofs
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/eject
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/umount
+# NO growisofs, eject, xorriso, mount, umount or bare mkdir rule (28.3,
+# 2026-12-20): with any arguments each was root (growisofs -Z /dev/wd0=<image>,
+# xorriso -osirrox writing any file, mount -t null over /etc, mkdir -m 777).
+# A server plan's step running one goes to the root helper's plan_step
+# (exactly as signed).
 # NO createrepo_c rule (ROADMAP 28.3): repository metadata is a step of the
 # server's signed plan, which the root helper runs (plan_step).
 # No trickle (2026-12-14): it runs whatever command it is handed, so
 # ``sudo trickle sh`` was a root shell.  The engines' bandwidth cap runs
 # trickle as the agent, around the command it caps.
 
-# mkdir creates the per-mirror tree before apt-mirror lays it out.
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir
+# mkdir: only the backup-key directory (key_files; the helper's key_dir op
+# where the helper is installed).
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/mkdir ^-p -m 0755 /var/run/sysmanage-agent/backup-keys$
 # NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
 # snap install rule (server ROADMAP 28.24): with any arguments each was a way
 # to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
@@ -103,9 +101,11 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /etc/rc.d/* stop
 sysmanage-agent ALL=(ALL) NOPASSWD: /etc/rc.d/* restart
 sysmanage-agent ALL=(ALL) NOPASSWD: /etc/rc.d/* status
 
-# Firewall Management (npf / pf).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/npfctl *
-sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/pfctl *
+# Firewall status (npf / pf): the agent's reads.  The server's firewall plans
+# change the rules through the root helper's plan_step (28.3, 2026-12-20:
+# ``pfctl *`` / ``npfctl *`` loaded or flushed any ruleset).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/npfctl show
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/pfctl ^-s (info|rules)$
 
 # System Power Management.
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/shutdown -r *
@@ -202,10 +202,12 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname ^[A-Za-z0-9][A-Za-z0-9.-]{0,25
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/myname
 # Host user and group accounts: groupadd takes a name and an optional gid,
 # never ``-o`` (a second group with wheel's or operator's gid, ROADMAP 28.3).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/userdel *, /usr/sbin/groupdel *
+# userdel / groupdel go through the root helper's ``run`` (above): never a
+# system account (``userdel root`` went through ``userdel *``, 28.3).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/groupadd ^(-g [0-9]{1,10} )?[A-Za-z_][A-Za-z0-9_.-]{0,31}$
-# kill_process for a process that is not the agent's own.
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill -s TERM *, /bin/kill -s KILL *
+# kill_process for a process that is not the agent's own: one process id,
+# never 1 (init) or -1 (every process, which ``kill -s KILL *`` allowed).
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill ^-s (TERM|KILL) ([2-9]|[1-9][0-9]{1,9})$
 # resync_clock (ntpd itself restarts through /etc/rc.d/ntpd, granted above).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *, /usr/sbin/sntp -sS *
 # Storage inventory: one disk's partitions, read only -- exactly

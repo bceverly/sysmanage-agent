@@ -95,6 +95,7 @@ def generate_plist():
     plist_lines.append("sbin/sysmanage-agent-helper-repos")
     plist_lines.append("sbin/sysmanage-agent-helper-files")
     plist_lines.append("sbin/sysmanage-agent-helper-plan")
+    plist_lines.append("sbin/sysmanage-agent-helper-run")
     plist_lines.append("sbin/sysmanage-agent-helper-ops")
     plist_lines.append("sbin/sysmanage-agent-helper-backup")
 

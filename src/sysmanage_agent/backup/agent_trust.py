@@ -29,7 +29,7 @@ from typing import List, Mapping, Optional
 from src.sysmanage_agent.backup import restate_paths
 
 # The helper and the separate parts it loads, beside it (installer/common).
-_HELPER_PARTS = ("", "-crypto", "-repos", "-files", "-plan", "-ops", "-backup")
+_HELPER_PARTS = ("", "-crypto", "-repos", "-files", "-plan", "-run", "-ops", "-backup")
 _HELPER_DIRS = ("/usr/sbin", "/usr/local/sbin", "/usr/pkg/sbin")
 _ETC_DIRS = ("/etc", "/private/etc", "/usr/local/etc", "/usr/pkg/etc")
 
@@ -70,7 +70,12 @@ UNIX_PATHS = tuple(_unix_paths())
 # config_management.enabled, security.require_signed_commands) back on.  The
 # root helper keeps a copy of this list (installer/common/agent-helper-plan
 # and -files, AGENT_TRUST); a test holds the copies equal.
-STATE_DIRS = ("/var/lib/sysmanage-agent", "/var/db/sysmanage-agent")
+# And the markers of the role grants the root helper puts in place (28.3).
+STATE_DIRS = (
+    "/var/lib/sysmanage-agent",
+    "/var/db/sysmanage-agent",
+    "/var/lib/sysmanage-agent-grants",
+)
 DEPLOY_PROTECTED_UNIX = UNIX_PATHS + STATE_DIRS
 # Windows keeps settings and the certificate store as files directly in
 # %ProgramData%\SysManage (beside files a deployment may write, such as

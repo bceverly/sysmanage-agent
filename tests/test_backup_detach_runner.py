@@ -43,8 +43,14 @@ def _fake_restate(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir(exist_ok=True)
     fake = bindir / "restate"
-    fake.write_text('#!/bin/sh\nexec /bin/sh "$2"\n', encoding="utf-8")
-    fake.chmod(0o755)
+    if not fake.exists():
+        # Written once and atomically: rewriting it for a second start while
+        # the first run's child was about to exec it let that child read an
+        # empty script, end at once and free the lock (OpenBSD CI, 2026-12-20).
+        partial = bindir / "restate.partial"
+        partial.write_text('#!/bin/sh\nexec /bin/sh "$2"\n', encoding="utf-8")
+        partial.chmod(0o755)
+        os.replace(partial, fake)
     return str(fake)
 
 
@@ -112,8 +118,15 @@ def test_a_second_start_while_one_runs_is_refused(tmp_path):
     # on a loaded CI VM starting the second Python can take longer than any
     # sleep, and the first run would already have ended (the lock freed).
     release = tmp_path / "release"
-    _detach(tmp_path, f"i=0; while [ ! -e {release} ] && [ $i -lt 600 ]; "
-                      "do sleep 0.1; i=$((i+1)); done")  # fmt: skip
+    started = tmp_path / "started"
+    _first, pid, _log, _took = _detach(
+        tmp_path, f"touch {started}; i=0; while [ ! -e {release} ] && [ $i -lt 600 ]; "
+                  "do sleep 0.1; i=$((i+1)); done")  # fmt: skip
+    # Only once the first run's command is really running (it holds the lock).
+    deadline = time.monotonic() + 30
+    while not started.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert started.exists() and job_runner.pidfile_locked(pid)
     again, pid, _log, _took = _detach(tmp_path, "echo second", name="y.prune")
     release.touch()
     assert again.returncode == 3 and "already running" in again.stderr

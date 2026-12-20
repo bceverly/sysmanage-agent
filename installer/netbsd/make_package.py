@@ -134,7 +134,7 @@ def stage(root: Path, runtime: Path) -> None:
     helper = root / "sbin" / "sysmanage-agent-helper"
     helper.write_text(netbsd_helper(), encoding="utf-8")
     helper.chmod(0o755)
-    for part in ("crypto", "repos", "files", "plan", "ops", "backup"):
+    for part in ("crypto", "repos", "files", "plan", "run", "ops", "backup"):
         shutil.copy2(
             REPO / "installer" / "common" / f"agent-helper-{part}",
             root / "sbin" / f"sysmanage-agent-helper-{part}",

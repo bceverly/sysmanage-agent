@@ -59,6 +59,27 @@ PLAN_TOOLS = frozenset(
         "reposync",
         "createrepo_c",
         "createrepo",
+        # 28.3 (2026-12-20): sudoers took any arguments to these (mount
+        # --bind over /etc, mkdir -m 777, dpkg -i of the agent's own package,
+        # growisofs -Z /dev/sda=..., firewall-cmd / pfctl / npfctl / ipfw
+        # loading any rules); the plans that run them as root come here.
+        "mkdir",
+        "mount",
+        "umount",
+        "dpkg",
+        "growisofs",
+        "eject",
+        # The air-gap collector's ISO build (a top-level step); the KVM plans'
+        # seed discs still run xorriso by name inside their shells on Linux.
+        "xorriso",
+        "firewall-cmd",
+        "pfctl",
+        "npfctl",
+        "ipfw",
+        # A bhyve VM's zvol, ``zfs create -V`` / ``zfs destroy`` as top-level
+        # steps (Pro+ virtualization_engine): no sudoers rule ever took those
+        # forms (28.3, 2026-12-20, found with the zfs review).
+        "zfs",
     }
 )
 ESCALATORS = ("sudo", "doas")

@@ -56,6 +56,7 @@ makedepends=('gettext')
 # Pure Python: nothing to strip, no debug package.
 options=('!strip' '!debug')
 backup=('etc/sysmanage-agent.yaml' 'etc/sysmanage-agent-helper.json')
+install=sysmanage-agent.install
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
@@ -121,6 +122,8 @@ LAUNCH_EOF
         "${pkgdir}/usr/bin/sysmanage-agent-helper-files"
     install -Dm 0644 installer/common/agent-helper-plan \
         "${pkgdir}/usr/bin/sysmanage-agent-helper-plan"
+    install -Dm 0644 installer/common/agent-helper-run \
+        "${pkgdir}/usr/bin/sysmanage-agent-helper-run"
     install -Dm 0644 installer/common/agent-helper-ops \
         "${pkgdir}/usr/bin/sysmanage-agent-helper-ops"
     install -Dm 0644 installer/common/agent-helper-backup \

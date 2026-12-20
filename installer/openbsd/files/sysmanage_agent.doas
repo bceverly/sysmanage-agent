@@ -23,7 +23,7 @@
 # rdate -- go through the root helper instead.  doas grants the helper with
 # NO arguments; the agent hands it {"op": "run", "argv": [...]} on standard
 # input and the helper runs only the agent's own forms (names only, never a
-# file or an option that changes what is trusted: agent-helper-plan,
+# file or an option that changes what is trusted: agent-helper-run,
 # OPENBSD_RUN_SHAPES).  A package FILE the agent downloaded (Equip's
 # restate, the agent's self-upgrade) is installed by the helper only when the
 # server signed its SHA-256 (op package_install).
@@ -40,10 +40,12 @@ permit nopass _sysmanage as root cmd /usr/sbin/pkg_check args -I -n -x
 # step to the root helper, which runs it only as the server's signed plan
 # holds it (installer/common/agent-helper-plan, op plan_step).
 
-# Helper utilities the mirroring/snapshot/import plans run via doas.  Still
-# any arguments (the Pro+ engines' plans make their directories with it);
-# moving such steps to signed plan steps is open (ROADMAP 28.3).
-permit nopass _sysmanage as root cmd /bin/mkdir
+# mkdir: only the backup-key directory (key_files; the helper's key_dir op
+# where the helper answers).  The Pro+ engines' plans make their directories
+# as signed plan steps through the helper (plan_step); ``cmd /bin/mkdir``
+# with any arguments made a world-writable directory anywhere (28.3,
+# 2026-12-20).
+permit nopass _sysmanage as root cmd /bin/mkdir args -p -m 0755 /var/run/sysmanage-agent/backup-keys
 # NO find, sed, chmod, chown, install, useradd (FreeBSD: pw useradd) or
 # snap install rule (server ROADMAP 28.24): with any arguments each was a way
 # to become root (find -exec, GNU sed's e command, chmod u+s, chown or install
@@ -82,7 +84,6 @@ permit nopass _sysmanage as root cmd /sbin/reboot
 # dnsmasq and pf anchor sysmanage_drill/<id>, made only by the root-owned
 # helper, which checks every argument and builds the pf rules itself.
 permit nopass _sysmanage as root cmd /usr/local/sbin/sysmanage-drill-firewall
-permit nopass _sysmanage as root cmd /sbin/halt
 # The narrow root helper: configuration profiles, a named user's OpenPGP
 # keyring, quarantine.  One fixed word; it checks each request (standard
 # input) against its own root-owned rules file.

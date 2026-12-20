@@ -119,6 +119,7 @@ groups:
   custom_metrics_samples: Custom metric samples
   network_discovery_reports: Network discovery reports
   hardware_events: Hardware events
+  host_certificate: Agent client certificate
 docs_rows:
   actions: [inventory, packages, os_updates, os_upgrade, repositories, gpg_keys, package_cleanup, package_manager_repair,
     agent_update, services, power, processes, shell, scripts, deployment, config_management, query_packs,
@@ -135,6 +136,8 @@ docs_hidden:
     child_host_reports row.
   child_hosts: Older commands replaced by the server's virtualization plans.
   agent_core: Plumbing (the wrapper that carries other commands), not a feature.
+  host_certificate: The agent's own client certificate for its connection, asked for by the server; part
+    of the channel, not a feature.
 reasons:
   apk_nothing_to_clean: Alpine keeps no old kernels or leftover dependencies to remove.
   dnf_no_auto_repair: 'dnf has no safe automatic repair: which package to keep is the operator''s decision.'
@@ -1566,6 +1569,25 @@ rows:
     windows_arm64: {state: not_applicable, reason: no_package_database}
     snap: {state: not_applicable, reason: sandboxed}
     flatpak: {state: not_applicable, reason: sandboxed}
+- id: request_host_certificate
+  kind: command
+  group: host_certificate
+  cells:
+    debian_ubuntu: works
+    rhel: works
+    fedora: works
+    amazon_linux: works
+    suse: works
+    alpine: works
+    arch: works
+    freebsd: works
+    openbsd: works
+    netbsd: works
+    macos: works
+    windows_x64: works
+    windows_arm64: works
+    snap: works
+    flatpak: works
 - id: restart_child_host
   kind: command
   group: child_hosts

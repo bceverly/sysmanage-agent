@@ -37,15 +37,14 @@ _HOSTNAME = "/bin/hostname"
 _TEE = "/usr/bin/tee"
 # ROADMAP 28.16's account, hostname and kill handlers: every Linux family and
 # NetBSD grant these same paths (OpenBSD: tee only; the rest go through the
-# root helper's ``run``, HELPER_RUN_GRANTS).
+# root helper's ``run``, HELPER_RUN_GRANTS).  userdel and groupdel went to the
+# helper too (28.3, 2026-12-20: ``userdel *`` deleted root), and on Linux kill.
 _ACCOUNT_OPS = frozenset(
     {
         _HOSTNAME,
         "/bin/kill",
         _TEE,
         "/usr/sbin/groupadd",
-        "/usr/sbin/groupdel",
-        "/usr/sbin/userdel",
     }
 )
 # The EDR vendors' control CLIs (Debian, RHEL and SUSE families).
@@ -58,7 +57,9 @@ _EDR_CLIS = frozenset(
         "/opt/sophos-spl/bin/sophosctl",
     }
 )
-# firewalld, ClamAV, SELinux and power control on RHEL, SUSE and Arch.
+# firewalld, ClamAV, SELinux reads and power control on RHEL, SUSE and Arch.
+# No semanage / setenforce / setsebool (28.3, 2026-12-20): nothing runs them,
+# and ``setenforce 0`` turned SELinux off for the agent's account.
 _NON_DEBIAN_LINUX = frozenset(
     {
         "/bin/firewall-cmd",
@@ -69,15 +70,11 @@ _NON_DEBIAN_LINUX = frozenset(
         "/usr/sbin/getsebool",
         "/usr/sbin/poweroff",
         "/usr/sbin/reboot",
-        "/usr/sbin/semanage",
-        "/usr/sbin/setenforce",
-        "/usr/sbin/setsebool",
     }
 )
 # Base-system paths FreeBSD, NetBSD and OpenBSD (doas) all grant.
 _BSD_BASE = frozenset(
     {
-        "/bin/mkdir",
         "/sbin/pfctl",
         "/sbin/reboot",
         "/sbin/shutdown",
@@ -88,31 +85,27 @@ _BSD_BASE = frozenset(
 _FREEBSD_NETBSD = frozenset(
     {
         "/bin/dd",
+        # Only ``mkdir -p -m 0755 /var/run/sysmanage-agent/backup-keys``.
+        "/bin/mkdir",
         "/bin/test",
-        "/sbin/mount",
         "/sbin/poweroff",
-        "/sbin/umount",
         "/usr/local/sbin/restate",
     }
 )
 
 # Shared by every packaged Linux build (deb, rpm, SUSE, Arch).  No ``rm`` on
 # any family, nor ``zfs destroy`` / ``btrfs subvolume delete`` rules (server
-# ROADMAP 28.24): removals go through the root helper (core.root_files).
+# ROADMAP 28.24): removals go through the root helper (core.root_files).  No
+# zfs, restate or nsenter at all since 28.3 (2026-12-20): their subcommands
+# go through the helper's ``run`` (HELPER_RUN_SUBCOMMANDS); nor the
+# virtualization tools, which only a virtualization host has (GRANT_TOOLS).
 _LINUX_COMMON = frozenset(
     {
-        "/bin/bunzip2",
         "/bin/cat",
-        "/bin/chattr",
         "/bin/dd",
-        "/bin/gunzip",
         "/bin/ln",
-        "/bin/mkdir",
-        "/bin/mount",
         "/bin/systemctl",
         "/bin/test",
-        "/bin/umount",
-        "/bin/xz",
         "/sbin/auditctl",
         "/sbin/btrfs",
         "/sbin/mkswap",
@@ -122,47 +115,28 @@ _LINUX_COMMON = frozenset(
         "/sbin/swapoff",
         "/sbin/swapon",
         "/usr/bin/btrfs",
-        "/usr/bin/bunzip2",
         "/usr/bin/cat",
-        "/usr/bin/chattr",
         "/usr/bin/chkrootkit",
         "/usr/bin/dd",
-        "/usr/bin/eject",
         "/usr/bin/firewall-cmd",
         "/usr/bin/flatpak",
         "/usr/bin/fwupdmgr",
-        "/usr/bin/genisoimage",
-        "/usr/bin/growisofs",
-        "/usr/bin/gunzip",
         "/usr/bin/ipmitool",
         "/usr/bin/ln",
         "/usr/bin/lvs",
-        "/usr/bin/mkdir",
-        "/usr/bin/mkisofs",
-        "/usr/bin/mount",
-        "/usr/bin/nsenter",
-        "/usr/bin/qemu-img",
         "/usr/bin/rkhunter",
         "/usr/bin/sha256sum",
         "/usr/bin/smartctl",
         "/usr/bin/snap",
         "/usr/bin/systemctl",
         "/usr/bin/test",
-        "/usr/bin/umount",
         "/usr/bin/update-ca-trust",
-        "/usr/bin/virsh",
-        "/usr/bin/virt-install",
-        "/usr/bin/xorriso",
-        "/usr/bin/xorrisofs",
-        "/usr/bin/xz",
-        "/usr/local/sbin/restate",
         "/usr/sbin/auditctl",
         "/usr/sbin/btrfs",
         "/usr/sbin/chkrootkit",
         "/usr/sbin/lvs",
         "/usr/sbin/mkswap",
         "/usr/sbin/modprobe",
-        "/usr/sbin/restate",
         "/usr/sbin/rkhunter",
         "/usr/sbin/shutdown",
         "/usr/sbin/smartctl",
@@ -172,8 +146,6 @@ _LINUX_COMMON = frozenset(
         "/usr/sbin/sysmanage-agent-helper",
         "/usr/sbin/sysmanage-drill-firewall",
         "/usr/sbin/sysmanage-malware-scan",
-        "/usr/sbin/usermod",
-        "/usr/sbin/zfs",
     }
 )
 
@@ -185,9 +157,7 @@ _LINUX_COMMON = frozenset(
 _LINUX_PRIVILEGED_OPS = frozenset(
     {
         "/usr/bin/hostnamectl",
-        "/usr/bin/kill",
         "/usr/bin/chronyc",
-        "/usr/sbin/chronyd",
         _NTPDATE,
         "/usr/bin/sntp",
         "/usr/sbin/iptables",
@@ -232,6 +202,8 @@ _SUSE_ONLY = frozenset(
 _ARCH_ONLY: FrozenSet[str] = frozenset()
 _FREEBSD = frozenset(
     {
+        # Exactly the backup-key tmpfs (key_files.ramfs_mount_argvs).
+        "/sbin/mount",
         "/bin/pkill",
         "/bin/setfacl",
         "/sbin/ipfw",
@@ -241,12 +213,9 @@ _FREEBSD = frozenset(
         "/sbin/zfs",
         _TEE,
         "/usr/local/bin/chkrootkit",
-        "/usr/local/bin/eject",
         "/usr/local/bin/freshclam",
-        "/usr/local/bin/growisofs",
         "/usr/local/bin/rkhunter",
         "/usr/local/bin/sha256sum",
-        "/usr/local/bin/xorriso",
         "/usr/local/sbin/chkrootkit",
         "/usr/local/sbin/rkhunter",
         "/usr/local/sbin/sysmanage-agent-helper",
@@ -263,14 +232,11 @@ _NETBSD = frozenset(
         "/sbin/mount_tmpfs",
         "/sbin/swapctl",
         "/usr/pkg/bin/chkrootkit",
-        "/usr/pkg/bin/eject",
         "/usr/pkg/bin/freshclam",
-        "/usr/pkg/bin/growisofs",
         "/usr/pkg/bin/pkgin",
         "/usr/pkg/bin/rkhunter",
         "/usr/pkg/bin/sha256sum",
         "/usr/pkg/bin/sysupgrade",
-        "/usr/pkg/bin/xorriso",
         "/usr/pkg/sbin/chkrootkit",
         "/usr/pkg/sbin/restate",
         "/usr/pkg/sbin/rkhunter",
@@ -287,7 +253,6 @@ _NETBSD = frozenset(
 _FREEBSD_PRIVILEGED_OPS = frozenset(
     {
         _HOSTNAME,
-        "/usr/sbin/pw",
         "/bin/kill",
         _NTPDATE,
         "/usr/bin/sntp",
@@ -329,10 +294,11 @@ _OPENBSD_DOAS = frozenset(
         # Package manager health (C20): ``pkg_check -I -n -x``.
         "/usr/sbin/pkg_check",
         "/usr/local/sbin/sysmanage-drill-firewall",
+        # Only ``mkdir -p -m 0755 /var/run/sysmanage-agent/backup-keys``.
+        "/bin/mkdir",
         # The narrow root helper: configuration profiles, a named user's
         # OpenPGP keyring, quarantine, ``run`` (installer/common/agent-helper).
         "/usr/local/sbin/sysmanage-agent-helper",
-        "/sbin/halt",
         "/usr/sbin/vmctl",
     }
 )
@@ -353,11 +319,11 @@ _SUSE_FIPS = frozenset({"/usr/bin/fips-mode-setup", "/usr/sbin/grub2-mkconfig"})
 # RHEL / Rocky / Alma / Oracle release upgrade (operations/release_upgrade).
 # leapp itself runs through the root helper's ``run`` (HELPER_RUN_GRANTS).
 
-# On Linux, hostname and groupadd run through the root helper's ``run`` too.
+# On Linux, hostname, groupadd and kill run through the root helper's ``run`` too.
 _LINUX = (
     _LINUX_COMMON
     | _LINUX_PRIVILEGED_OPS
-    | (_ACCOUNT_OPS - {_HOSTNAME, "/usr/sbin/groupadd"})
+    | (_ACCOUNT_OPS - {_HOSTNAME, "/usr/sbin/groupadd", "/bin/kill"})
 )
 
 # The package families, as the keys below.
@@ -402,7 +368,7 @@ SUDOERS_FILES: Dict[str, str] = {
 # than a sudoers rule of their own: sudo cannot hold them to the agent's own
 # forms (sudo-rs allows a wildcard only as a whole trailing word, and "any
 # arguments" to each was a way to become root), the helper does
-# (installer/common/agent-helper-plan RUN_SHAPES).  platform.system() -> names.
+# (installer/common/agent-helper-run RUN_SHAPES).  platform.system() -> names.
 HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
     "Linux": frozenset(
         {
@@ -419,15 +385,34 @@ HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
             "leapp",
             # FIPS on Fedora 42+: exact kernel options (sudoers took any).
             "grubby",
+            # 28.3 (2026-12-20): sudoers took any arguments (mkdir -m 777
+            # anywhere, userdel root, kill -s KILL -1, chronyd -q 'driftfile
+            # /etc/...', mount --bind over /etc).
+            "mkdir",
+            "userdel",
+            "groupdel",
+            "kill",
+            "chronyd",
+            "mount",
+            "umount",
+            # 28.3 (2026-12-20): ``zfs snapshot *`` / ``zfs create *`` and
+            # ``restate init *`` (HELPER_RUN_SUBCOMMANDS), in the host's
+            # namespace through nsenter for Prepare's and iCloud's create.
+            "zfs",
+            "restate",
+            "nsenter",
         }
     ),
     # freebsd-update reads the configuration ``-f`` names: the helper writes
     # its own merge-free copy and gives it PAGER=cat.  pkg: package names
     # only (``pkg install FILE`` installed a package of this account's own).
-    "FreeBSD": frozenset({"freebsd-update", "pkg"}),
+    # pw: never ``pw userdel root`` (28.3).
+    # zfs snapshot / create, restate init (HELPER_RUN_SUBCOMMANDS; 28.3).
+    "FreeBSD": frozenset({"freebsd-update", "pkg", "pw", "zfs", "restate"}),
     # pkg_add takes a file, and sudo kept the caller's directory: names only,
-    # from / (the helper's NETBSD_RUN_SHAPES).
-    "NetBSD": frozenset({"pkg_add", "pkg_delete"}),
+    # from / (the helper's NETBSD_RUN_SHAPES); userdel / groupdel never a
+    # system account.
+    "NetBSD": frozenset({"pkg_add", "pkg_delete", "userdel", "groupdel"}),
     # doas cannot hold these to the agent's forms: the helper's ``run`` on
     # standard input (core.helper_relay), its OPENBSD_RUN_SHAPES.
     "OpenBSD": frozenset(
@@ -443,6 +428,59 @@ HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
             "userdel",
             "kill",
             "rdate",
+        }
+    ),
+}
+
+
+# Programs whose OTHER subcommands stay sudoers rules: only these go to the
+# helper's ``run``.  zfs send / receive (28.3, 2026-12-20): sudo-rs has no
+# regular expressions, and ``zfs send *`` sent any dataset (``-R`` the root
+# pool); the helper holds them to FreeBSD's sudoers forms.
+# zfs snapshot / create and restate init too (28.3, 2026-12-20): ``snapshot
+# *`` took the root pool (-r keeps every block deleted after it), ``create *``
+# took ``-o mountpoint=/etc``, ``init *`` made a repository in a systemd
+# drop-in directory.  FreeBSD keeps its zfs send / receive and restate run
+# regular expressions.
+HELPER_RUN_SUBCOMMANDS: Dict[str, Dict[str, FrozenSet[str]]] = {
+    "Linux": {
+        "zfs": frozenset({"send", "receive", "snapshot", "create"}),
+        "restate": frozenset({"init"}),
+    },
+    "FreeBSD": {
+        "zfs": frozenset({"snapshot", "create"}),
+        "restate": frozenset({"init"}),
+    },
+}
+
+# Roles whose tools a host's sudo grants only while it has the role (28.3,
+# Bryan's decision 2026-12-20).  virsh, virt-install, qemu-img, the ISO
+# builders and ``usermod -aG libvirt|kvm|lxd`` take whatever arguments the
+# KVM and LXD plans hand them, so the agent's account could become root
+# through any of them: no base sudoers file grants them.  A signed plan with
+# ``"grants": {"virtualization": true}`` has the root helper put its own copy
+# of the rules (installer/common/agent-helper-plan, VIRTUALIZATION_SUDOERS)
+# in the drop-in below; ``false`` takes it away (operations/host_grants.py).
+# Linux only: no BSD file ever granted them.
+GRANT_DROPINS: Dict[str, str] = {
+    "virtualization": "/etc/sudoers.d/sysmanage-agent-virtualization",
+}
+# ... and where the agent sees it is in place: RHEL's and Arch's
+# /etc/sudoers.d is root's alone (0750), so the helper keeps a public marker.
+GRANT_MARKERS: Dict[str, str] = {
+    "virtualization": "/var/lib/sysmanage-agent-grants/virtualization",
+}
+GRANT_PATHS: Dict[str, FrozenSet[str]] = {
+    "virtualization": frozenset(
+        {
+            "/usr/bin/virt-install",
+            "/usr/bin/virsh",
+            "/usr/bin/qemu-img",
+            "/usr/bin/xorriso",
+            "/usr/bin/xorrisofs",
+            "/usr/bin/genisoimage",
+            "/usr/bin/mkisofs",
+            "/usr/sbin/usermod",
         }
     ),
 }
@@ -483,6 +521,12 @@ SUDO_TOOLS: FrozenSet[str] = frozenset(
     for path in paths
 )
 
+# grant -> the program names its drop-in lets the agent run through sudo.
+GRANT_TOOLS: Dict[str, FrozenSet[str]] = {
+    grant: frozenset(tool_name(path) for path in paths)
+    for grant, paths in GRANT_PATHS.items()
+}
+
 # platform.system() -> the package families whose files a host of that OS
 # installs.  OpenBSD has its doas list; any other OS (macOS, Windows) runs
 # the agent as root, so the runner never consults this there and the union
@@ -520,34 +564,17 @@ def tools_for(system: str) -> FrozenSet[str]:
 # here -- anything else is a rule nothing uses.
 ENGINE_TOOLS: FrozenSet[str] = frozenset(
     {
-        "bunzip2",
         "certctl",
-        "eject",
         "freshclam",
-        "halt",
-        "genisoimage",
         "getenforce",
         "getsebool",
-        "growisofs",
-        "gunzip",
         "ln",
         "lxc",
         "lxd",
-        "mkisofs",
         "pkill",
         "poweroff",
-        "qemu-img",
-        "semanage",
-        "setenforce",
-        "setsebool",
         "sysmanage-drill-firewall",
-        "umount",
         "update-ca-certificates",
         "update-ca-trust",
-        "usermod",
-        "virt-install",
-        "xorriso",
-        "xorrisofs",
-        "xz",
     }
 )

@@ -59,9 +59,11 @@ class Installer:
 @pytest.fixture
 def env(helper, server, tmp_path, monkeypatch):
     part = helper.load_part("plan")
+    run = helper.load_part("run")  # ``run`` is its own part since 28.3
     real = helper.load_part
+    parts = {"plan": part, "run": run}
     monkeypatch.setattr(helper, "load_part",
-                        lambda name: part if name == "plan" else real(name))  # fmt: skip
+                        lambda name: parts[name] if name in parts else real(name))  # fmt: skip
     monkeypatch.setattr(helper, "find_tool",
                         lambda names, path=None: "/fake/" + names[0])  # fmt: skip
     part["run_step"] = Installer()
@@ -74,7 +76,7 @@ def env(helper, server, tmp_path, monkeypatch):
     downloads.mkdir()
     package = downloads / NAME
     package.write_bytes(BODY)
-    ns = SimpleNamespace(helper=helper, part=part, rules=rules, package=package,
+    ns = SimpleNamespace(helper=helper, part=part, run=run, rules=rules, package=package,
                          state=tmp_path / "state", downloads=downloads)  # fmt: skip
 
     def call(request):
@@ -298,8 +300,8 @@ def _main(helper, monkeypatch, request, argv=None):
 
 def test_run_on_standard_input_runs_an_openbsd_form(env, monkeypatch):
     ran = []
-    env.part["SYSTEM"] = "openbsd8"
-    env.part["run_main"] = lambda words: ran.append(words) or 0
+    env.run["SYSTEM"] = "openbsd8"
+    env.run["run_main"] = lambda words: ran.append(words) or 0
     code, _out = _main(
         env.helper, monkeypatch, {"op": "run", "argv": ["rcctl", "start", "x"]}
     )
@@ -307,7 +309,7 @@ def test_run_on_standard_input_runs_an_openbsd_form(env, monkeypatch):
 
 
 def test_run_on_standard_input_is_for_doas_only(env, monkeypatch):
-    env.part["SYSTEM"] = "linux"
+    env.run["SYSTEM"] = "linux"
     code, out = _main(
         env.helper, monkeypatch, {"op": "run", "argv": ["apt-get", "update"]}
     )
@@ -315,7 +317,7 @@ def test_run_on_standard_input_is_for_doas_only(env, monkeypatch):
 
 
 def test_run_on_standard_input_needs_an_argv_of_words(env, monkeypatch):
-    env.part["SYSTEM"] = "openbsd8"
+    env.run["SYSTEM"] = "openbsd8"
     code, out = _main(env.helper, monkeypatch, {"op": "run", "argv": "rcctl start x"})
     assert code == 64 and json.loads(out)["code"] == "bad_request"
 
@@ -339,8 +341,8 @@ def test_run_on_standard_input_needs_an_argv_of_words(env, monkeypatch):
     ["rdate", "-ncv", "pool.ntp.org"],
 ])  # fmt: skip
 def test_the_openbsd_forms_the_agent_uses_run(env, argv):
-    env.part["SYSTEM"] = "openbsd8"
-    _path, words, _program = env.part["run_argv"](argv)
+    env.run["SYSTEM"] = "openbsd8"
+    _path, words, _program = env.run["run_argv"](argv)
     assert words[1:] == argv[1:]
 
 
@@ -365,9 +367,9 @@ def test_the_openbsd_forms_the_agent_uses_run(env, argv):
     ["/tmp/pkg_add", "curl"],
 ])  # fmt: skip
 def test_the_ways_to_root_through_doas_are_refused(env, argv):
-    env.part["SYSTEM"] = "openbsd8"
+    env.run["SYSTEM"] = "openbsd8"
     with pytest.raises(env.helper.Refused):
-        env.part["run_argv"](argv)
+        env.run["run_argv"](argv)
 
 
 @pytest.mark.parametrize("argv,ok", [
@@ -398,15 +400,15 @@ def test_no_system_account_is_deleted_and_init_is_never_signaled(env, argv, ok):
 
         return get
 
-    env.part["SYSTEM"] = "openbsd8"
+    env.run["SYSTEM"] = "openbsd8"
     with patch.object(pwd, "getpwnam", lookup(users, "pw_uid")), patch.object(
         grp, "getgrnam", lookup(groups, "gr_gid")
     ):
         if ok:
-            assert env.part["run_argv"](argv)[1][1:] == argv[1:]
+            assert env.run["run_argv"](argv)[1][1:] == argv[1:]
         else:
             with pytest.raises(env.helper.Refused):
-                env.part["run_argv"](argv)
+                env.run["run_argv"](argv)
 
 
 @pytest.mark.parametrize("argv,ok", [
@@ -422,15 +424,15 @@ def test_no_system_account_is_deleted_and_init_is_never_signaled(env, argv, ok):
     (["pkg", "install", "-y", "-r", "evil/../x", "nginx"], False),
 ])  # fmt: skip
 def test_freebsd_pkg_runs_by_name_only(env, argv, ok):
-    env.part["SYSTEM"] = "freebsd14"
+    env.run["SYSTEM"] = "freebsd14"
     if ok:
-        env.part["run_argv"](argv)
+        env.run["run_argv"](argv)
     else:
         with pytest.raises(env.helper.Refused):
-            env.part["run_argv"](argv)
-    env.part["SYSTEM"] = "linux"
+            env.run["run_argv"](argv)
+    env.run["SYSTEM"] = "linux"
     with pytest.raises(env.helper.Refused):
-        env.part["run_argv"](["pkg", "update", "-q"])  # pkg is FreeBSD's only
+        env.run["run_argv"](["pkg", "update", "-q"])  # pkg is FreeBSD's only
 
 
 @pytest.mark.parametrize("argv,ok", [
@@ -441,9 +443,9 @@ def test_freebsd_pkg_runs_by_name_only(env, argv, ok):
     (["pkg_add", "-K", "/tmp/db", "x"], False),
 ])  # fmt: skip
 def test_netbsd_pkg_add_runs_by_name_only(env, argv, ok):
-    env.part["SYSTEM"] = "netbsd10"
+    env.run["SYSTEM"] = "netbsd10"
     if ok:
-        env.part["run_argv"](argv)
+        env.run["run_argv"](argv)
     else:
         with pytest.raises(env.helper.Refused):
-            env.part["run_argv"](argv)
+            env.run["run_argv"](argv)

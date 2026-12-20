@@ -45,9 +45,10 @@ the playbook op checks one) and ``announcement`` (its command keys).
 Both run where the agent runs (its own mount namespace, as sudo's children
 did): a step reads what the plan's earlier steps made in the agent's /tmp.
 
-Also here: ``run`` (an argv of the agent's own forms, RUN_SHAPES; on OpenBSD
-OPENBSD_RUN_SHAPES, from standard input) and ``package_install`` (a package
-file installed only when the server signed its SHA-256; see below).
+Also here: ``package_install`` (a package
+file installed only when the server signed its SHA-256; see below), and
+``grant`` (a role's sudoers drop-in, put in place or taken away only as the
+server's signed plan says; see below).
 
 RULES: the ``plan_steps`` section (absent: rules_section_missing, false:
 op_disabled): enabled, deny_prefixes, max_timeout; ``package_installs``:
@@ -56,7 +57,7 @@ enabled, max_bytes, max_timeout.
 REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
 not_signed, bad_option, bad_program, bad_path, denied_path, not_a_file,
 symlink, mismatch, no_backup, replayed, no_tool, timeout, too_large,
-bad_shape, bad_unit, unknown_op, bad_request.
+unknown_op, bad_request.
 """
 
 import hashlib
@@ -94,7 +95,13 @@ PLAN_TOOLS = ("systemd-run", "find", "sed", "rsync", "curl", "chmod", "chown",
               # (``run`` below) or not at all; a plan's step comes here.
               "apt-get", "apt", "dnf", "yum", "zypper", "pacman", "systemctl", "ln",
               "nginx", "groupadd", "hostname", "yum-config-manager", "apt-mirror",
-              "reposync", "createrepo_c", "createrepo")  # fmt: skip
+              "reposync", "createrepo_c", "createrepo",
+              # 28.3 (2026-12-20): sudoers took any arguments to these.
+              "mkdir", "mount", "umount", "dpkg", "growisofs", "eject", "xorriso", "firewall-cmd",
+              "pfctl", "npfctl", "ipfw",
+              # A bhyve VM's zvol (create -V / destroy, Pro+ virtualization_engine): no sudoers
+              # rule ever took those forms (28.3, 2026-12-20, found with the zfs review).
+              "zfs")  # fmt: skip
 ESCALATORS = ("sudo", "doas")
 STEP_COMMANDS = ("apply_deployment_plan",)
 FILE_COMMANDS = ("apply_deployment_plan", "deploy_files", "execute_command_sequence")
@@ -119,8 +126,9 @@ AGENT_TRUST += ["/var/lib/sysmanage-agent-helper", "/var/db/sysmanage-agent-help
                 "/var/snap/sysmanage-agent/common", "/var/snap/sysmanage-agent-strict/common"]
 AGENT_TRUST += [f"{d}/sysmanage-agent-helper{part}"
                 for d in ("/usr/sbin", "/usr/local/sbin", "/usr/pkg/sbin")
-                for part in ("", "-crypto", "-repos", "-files", "-plan", "-ops", "-backup")]
-AGENT_TRUST += ["/var/lib/sysmanage-agent", "/var/db/sysmanage-agent"]  # fmt: skip
+                for part in ("", "-crypto", "-repos", "-files", "-plan", "-run", "-ops", "-backup")]
+AGENT_TRUST += ["/var/lib/sysmanage-agent", "/var/db/sysmanage-agent",
+                "/var/lib/sysmanage-agent-grants"]  # fmt: skip
 BACKUP_SUFFIX = ".sysmanage.bak"
 DEFAULT_TIMEOUT = 60
 MAX_TIMEOUT = 4 * 3600
@@ -521,286 +529,10 @@ def op_plan_file(rules, state, request, now):
             "sha256": hashlib.sha256(data).hexdigest()}  # fmt: skip
 
 
-# ------------------------------------------------------------------ run
-#
-# ``sysmanage-agent-helper run [--] <argv>`` (28.3): the agent's own package-manager, systemctl,
-# groupadd and hostname calls on Linux.  sudo-rs allows a wildcard only as a whole trailing word,
-# and "any arguments" meant root: apt-get -o APT::Update::Pre-Invoke::=sh, apt changelog (a
-# pager), dnf --setopt=pluginpath=, zypper --root / --plus-repo, pacman --hookdir, systemctl
-# enable /tmp/x.service or start debug-shell, groupadd -o -g 6 -p, hostname -F /etc/shadow.
-# sudoers grants this verb; the helper runs only the shapes below (the agent's own forms, which
-# tests/test_sudoers_agent_argv.py derives from its code), as the root-owned program on the
-# fixed PATH, in the caller's mount namespace, from /, with a fixed environment.
-
-_NAME = r"[A-Za-z0-9][A-Za-z0-9+._:~=-]{0,254}"
-_NAMES = rf"{_NAME}(?: {_NAME}){{0,499}}"
-_UNIT = r"[A-Za-z0-9][A-Za-z0-9:_.@\\-]{0,254}"
-_REL = r"[0-9]{1,3}(?:\.[0-9]{1,3})?"
-_ALIAS = r"[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}"
-_URL = r"https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%\[\]-]{1,2000}"
-_APT_CONF = "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-_ZYPPER_N = r"(?:--non-interactive|-n)"
-_APK_NAME = r"[A-Za-z0-9][A-Za-z0-9+._=<>~-]{0,127}"
-_APK_NAMES = rf"{_APK_NAME}(?: {_APK_NAME}){{0,499}}"
-RUN_SHAPES = {
-    "apt-get": (r"update", r"clean", r"install -f -y", rf"install -y (?:-- )?{_NAMES}",
-                rf"install --only-upgrade -y {_NAMES}", rf"remove -y (?:-- )?{_NAMES}",
-                rf"remove --purge -y (?:-- )?{_NAMES}",
-                rf"-y {_APT_CONF} full-upgrade"),
-    "apt": (r"update", rf"install -y (?:-- )?{_NAMES}", rf"remove -y (?:-- )?{_NAMES}"),
-    "dnf": (rf"install -y (?:-- )?{_NAMES}", r"install -y dnf-command\(copr\)",
-            rf"-y install {_NAMES}",
-            r"-y copr enable bceverly/restate", rf"copr (?:enable|remove) -y -- {_ALIAS}/{_ALIAS}",
-            rf"config-manager --set-(?:enabled|disabled) -- {_ALIAS}",
-            rf"remove (?:-y|--assumeno) (?:-- )?{_NAMES}", r"autoremove --assumeno",
-            rf"upgrade -y {_NAMES}", rf"upgrade -y --releasever={_REL}", r"clean packages",
-            r"check-update", r"makecache", r"swap -y gnupg2-minimal gnupg2-full",
-            rf"system-upgrade download --releasever={_REL} -y",
-            rf"-y system-upgrade download --releasever={_REL} --allowerasing",
-            r"(?:-y )?system-upgrade reboot"),
-    "yum": (rf"install -y (?:-- )?{_NAMES}", rf"-y install {_NAMES}",
-            rf"remove -y (?:-- )?{_NAMES}"),
-    "zypper": (rf"(?:{_ZYPPER_N} )?refresh", rf"--non-interactive --releasever={_REL} refresh",
-               rf"--non-interactive --gpg-auto-import-keys --releasever={_REL} dup "
-               r"--allow-vendor-change --auto-agree-with-licenses",
-               r"--non-interactive --gpg-auto-import-keys dup --auto-agree-with-licenses",
-               r"--non-interactive migration --auto-agree-with-licenses",
-               rf"--non-interactive update (?:--auto-agree-with-licenses )?{_NAMES}",
-               r"dup -y --no-recommends", r"-n clean", r"-n packages --unneeded",
-               rf"-n remove (?:--dry-run )?{_NAMES}", rf"--non-interactive remove -- {_NAMES}",
-               rf"install -y (?:-- )?{_NAMES}", rf"--non-interactive install {_NAMES}",
-               r"--non-interactive install -t pattern fips",
-               r"--non-interactive --no-refresh verify --dry-run",
-               rf"addrepo -f -- {_URL} {_ALIAS}", rf"removerepo -- {_ALIAS}",
-               rf"modifyrepo --(?:enable|disable) -- {_ALIAS}"),
-    "pacman": (r"-Sy", r"-Sy --noconfirm --needed archlinux-keyring", r"-Su --noconfirm",
-               rf"-S --noconfirm (?:--needed )?(?:-- )?{_NAMES}",
-               rf"-Rns --noconfirm {_NAMES}", rf"-R --noconfirm -- {_NAMES}",
-               r"-U --noconfirm (?:/[A-Za-z0-9._-]{1,255}){1,32}/sysmanage-agent/"
-               r"sysmanage-agent-[0-9][A-Za-z0-9._+-]{0,200}\.pkg\.tar\.(?:zst|xz|gz)"),
-    # Alpine (its sample sudoers): names only, from / (``apk add evil.apk``
-    # read a file in the caller's directory); never --allow-untrusted.
-    "apk": (r"update", r"fix", r"fix --simulate", r"upgrade --available",
-            rf"add (?:-u |--upgrade |--no-cache )?(?:-- )?{_APK_NAMES}",
-            rf"del (?:-- )?{_APK_NAMES}"),
-    "systemctl": (rf"(?:--no-block )?(?:start|stop|restart|reload|try-restart|enable|disable)"
-                  rf"(?: --now)?(?: --)? {_UNIT}", r"daemon-reload",
-                  rf"(?:is-active|is-enabled)(?: --quiet)?(?: --)? {_UNIT}"),
-    "groupadd": (r"(?:-g [0-9]{1,10} )?[A-Za-z_][A-Za-z0-9_.-]{0,31}",),
-    "hostname": (r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}",),
-    "leapp": (r"(?:preupgrade|upgrade)(?: --target [0-9]{1,2}\.[0-9]{1,2})?",),
-    # FIPS on Fedora 42+ (fips_switch): sudoers allowed --args=fips=1 * (any kernel option).
-    "grubby": (r"--update-kernel=ALL (?:--args=fips=1|--remove-args=fips=1"
-               r"|--args=boot=UUID=[0-9A-Fa-f-]{1,36})",),
-    # FreeBSD: ``-f <the agent's merge-free conf>`` is replaced by the
-    # helper's own copy (FREEBSD_UPDATE_CONF): the agent's file is its own.
-    "freebsd-update": (r"(?:-f /[^ ]{1,1024} )?--not-running-from-cron (?:fetch|install"
-                       r"|-r [0-9]{1,3}\.[0-9]{1,2}-[A-Z0-9]{1,16} upgrade)",
-                       r"updatesready"),
-}
-# FreeBSD's pkg (28.3, Bryan's decision 2026-12-18): sudoers granted pkg install *, and pkg
-# install /path/file.pkg installs a file of the caller's making.  Package NAMES only (never a path,
-# an option-looking word or -o), from /; a downloaded file goes to package_install (signed hash).
-_FB_NAME = r"[A-Za-z0-9][A-Za-z0-9+._@,~-]{0,127}"
-_FB_NAMES = rf"{_FB_NAME}(?: {_FB_NAME}){{0,499}}"
-FREEBSD_RUN_SHAPES = {
-    "pkg": (r"update(?: -[qf])?", r"autoremove(?: -[yn])?", r"clean -ay", r"check -d -y",
-            rf"install (?:-[yfAqU]{{1,5}} )*(?:-r [A-Za-z0-9_.-]{{1,64}} )?(?:-- )?{_FB_NAMES}",
-            rf"upgrade(?: -[yfqn]{{1,4}})*(?: (?:-- )?{_FB_NAMES})?",
-            rf"delete (?:-[yfqR]{{1,4}} )*(?:-- )?{_FB_NAMES}",
-            rf"(?:un)?lock -y (?:-- )?{_FB_NAMES}",
-            # The Pro+ pkg mirror's sync, as its sudoers rule allowed (28.3).
-            r"-o ABI=FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16} -R (?:/[A-Za-z0-9_.-]+)+ fetch -Loy -a"
-            r" -o (?:/[A-Za-z0-9_.-]+)+", r"repo (?:/[A-Za-z0-9_.-]+)+"),
-}  # fmt: skip
-# NetBSD's pkg_add / pkg_delete (28.3): sudoers granted any arguments, and pkg_add takes a file
-# (sudo kept the caller's directory: a bare name could be a caller's file).  Names only, from /.
-NETBSD_RUN_SHAPES = {
-    "pkg_add": (_FB_NAMES,),
-    "pkg_delete": (rf"(?:-n )?{_FB_NAMES}",),
-}
-# OpenBSD (agent run as _sysmanage; 28.3, Bryan's decision 2026-12-18): doas holds a command to
-# exact words only, so it grants the helper with none and the agent sends {"op": "run", "argv":
-# [...]} on stdin; only these forms (not RUN_SHAPES).  Never pkg_add -D unsigned or a package file
-# (package_install), rcctl set, or sysupgrade with a caller's directory or URL.  kill never
-# signals init, userdel/groupdel never take a system account (_check_account; 28.3 lab 12-18).
-_OB_PKG = r"[A-Za-z0-9][A-Za-z0-9+._%-]{0,127}"
-_OB_PKGS = rf"{_OB_PKG}(?: {_OB_PKG}){{0,499}}"
-_OB_USER = r"[A-Za-z_][A-Za-z0-9_.-]{0,31}"
-OPENBSD_RUN_SHAPES = {
-    "pkg_add": (rf"(?:-[Iuvx] ){{0,4}}{_OB_PKGS}",),
-    "pkg_delete": (rf"(?:-[Iinvx] ){{0,4}}{_OB_PKGS}", r"(?:-[In] )?-a"),
-    "rcctl": (r"(?:enable|disable|start|stop|restart|reload|check) [A-Za-z0-9_]{1,64}",),
-    "syspatch": (r"", r"-c"),
-    "sysupgrade": (r"(?:-[ksn] ?){0,3}",),
-    "hostname": (r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}",),
-    "groupadd": (rf"(?:-g [0-9]{{1,10}} )?{_OB_USER}",),
-    "groupdel": (_OB_USER,),
-    "userdel": (rf"(?:-r )?{_OB_USER}",),
-    "kill": (r"-s (?:TERM|KILL|HUP) (?:[2-9]|[1-9][0-9]{1,9})",),
-    "rdate": (r"-ncv [A-Za-z0-9][A-Za-z0-9.:-]{0,252}",),
-}
-FREEBSD_UPDATE_CONF = "/var/db/sysmanage-agent-helper/freebsd-update.conf"
-FREEBSD_UPDATE_SOURCE = "/etc/freebsd-update.conf"
+# (``run``, the agent's own argv forms, is in the -run part since 28.3.)
 # The host's mount namespace, as the agent's Equip installs packages there.
 HOST_NS = ("nsenter", "--mount=/proc/1/ns/mnt", "--")
-HOST_NS_TOOLS = ("apt-get", "apt", "dnf", "yum", "zypper", "pacman")
-# Units no request starts, whatever its shape: a root shell on tty9, the
-# single-user targets.  And no target, slice or other non-service unit.
-DENY_UNITS = ("debug-shell", "emergency", "rescue")
-DENY_UNIT_TYPES = (".target", ".slice", ".scope", ".swap", ".device", ".automount",
-                   ".mount", ".snapshot")
-_LOCALE = re.compile(r"[A-Za-z0-9_.@-]{1,64}")
 _APT_TOOLS = ("apt", "apt-get")
-
-
-def shapes_here():
-    """The run shapes of this OS: OpenBSD's and NetBSD's own; FreeBSD adds pkg."""
-    if SYSTEM.startswith("openbsd"):
-        return OPENBSD_RUN_SHAPES
-    if SYSTEM.startswith("freebsd"):
-        return {**RUN_SHAPES, **FREEBSD_RUN_SHAPES}
-    if SYSTEM.startswith("netbsd"):
-        return NETBSD_RUN_SHAPES
-    return RUN_SHAPES
-
-
-def _check_unit(words):
-    unit = words[-1]
-    base = unit.rsplit(".", 1)[0] if "." in unit else unit
-    if base in DENY_UNITS or unit.endswith(DENY_UNIT_TYPES):
-        raise Refused("bad_unit", f"{unit} is not a unit the agent may control")
-
-
-def check_run(argv):
-    """``(program, words after it)`` of an argv ``run`` may run; refused
-    otherwise."""
-    if not argv or len(argv) > 600:
-        raise Refused("bad_option", "no argv")
-    for word in argv:
-        if not word or len(word) > 4096 or re.search(r"[\s\x00-\x1f\x7f]", word):
-            raise Refused("bad_option", "a word is empty or holds white space")
-    program = os.path.basename(argv[0])
-    if argv[0] not in (program, "/usr/bin/" + program, "/bin/" + program,
-                       "/usr/sbin/" + program, "/sbin/" + program,
-                       "/usr/local/sbin/" + program):  # fmt: skip
-        raise Refused("bad_program", f"{argv[0]} is not a program run may start")
-    shapes = shapes_here().get(program)
-    if not shapes:
-        raise Refused("bad_program", f"{program} is not a program run may start")
-    arguments = " ".join(argv[1:])
-    if not any(re.fullmatch(shape, arguments) for shape in shapes):
-        raise Refused("bad_shape", f"{program} {arguments}"[:300])
-    if program == "systemctl" and len(argv) > 2:
-        _check_unit(argv)
-    if program in ("userdel", "groupdel"):
-        _check_account(program, argv[-1])
-    return program, list(argv[1:])
-
-
-def _check_account(program, name):
-    """Never root, wheel, nobody, the agent's own _sysmanage or another system account: an id
-    under 1000 or from 32767 (nobody), or a ``_`` name.  An unknown name is userdel's to refuse."""
-    import grp, pwd  # noqa: E401  # pylint: disable=import-outside-toplevel,multiple-imports
-    try:
-        ident = pwd.getpwnam(name).pw_uid if program == "userdel" else grp.getgrnam(name).gr_gid
-    except KeyError:
-        return
-    if name.startswith("_") or not 1000 <= ident < 32767:
-        raise Refused("bad_shape", f"{name} is a system account")
-
-
-def freebsd_update_conf(source=FREEBSD_UPDATE_SOURCE, target=FREEBSD_UPDATE_CONF):
-    """The helper's own copy of /etc/freebsd-update.conf with its
-    MergeChanges replaced by one that matches no file (a merge conflict
-    otherwise opens an editor on /dev/tty and waits forever)."""
-    with open(source, encoding="utf-8") as handle:
-        lines = [line for line in handle if not line.lstrip().startswith("MergeChanges")]
-    lines.append("MergeChanges /nonexistent-sysmanage-nomerge/\n")
-    os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
-    partial = target + ".new"
-    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.writelines(lines)
-    os.replace(partial, target)
-    return target
-
-
-def _own_conf(program, rest):
-    """freebsd-update's ``-f`` names the helper's copy, never the caller's."""
-    if program == "freebsd-update" and rest[:1] == ["-f"]:
-        return ["-f", freebsd_update_conf(), *rest[2:]]
-    return rest
-
-
-def _run_env(program):
-    env = {"PATH": HELPER.get("SAFE_PATH", "/usr/bin:/bin:/usr/sbin:/sbin"), "HOME": "/root",
-           "PAGER": "cat", "SYSTEMD_PAGER": "cat", "TERM": "dumb", "EDITOR": "true",
-           "VISUAL": "true"}  # fmt: skip
-    for name in ("LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES"):
-        value = os.environ.get(name, "")
-        if _LOCALE.fullmatch(value):
-            env[name] = value
-    if program in _APT_TOOLS:
-        env.update(DEBIAN_FRONTEND="noninteractive", DEBCONF_NONINTERACTIVE_SEEN="true",
-                   APT_LISTCHANGES_FRONTEND="none", NEEDRESTART_MODE="a")  # fmt: skip
-    return env
-
-
-def run_argv(argv):
-    """``(path to exec, argv, program)`` for ``run``'s words; refused unless
-    the shape is one of RUN_SHAPES (behind the host-namespace prefix too)."""
-    words = list(argv[1:] if argv[:1] == ["--"] else argv)
-    host_ns = tuple(words[:3]) == HOST_NS
-    if host_ns:
-        words = words[3:]
-        if not words or os.path.basename(words[0]) not in HOST_NS_TOOLS:
-            raise Refused("bad_program", "only a package manager runs in the host namespace")
-    program, rest = check_run(words)
-    rest = _own_conf(program, rest)
-    found = HELPER["find_tool"]((program,))
-    if found is None:
-        raise Refused("no_tool", f"no root-owned {program} on the fixed PATH")
-    if not host_ns:
-        return found, [found, *rest], program
-    nsenter = HELPER["find_tool"](("nsenter",))
-    if nsenter is None:
-        raise Refused("no_tool", "no root-owned nsenter on the fixed PATH")
-    return nsenter, [nsenter, *HOST_NS[1:], found, *rest], program
-
-
-def run_main(argv):
-    """``run``: exec the checked argv (its output and exit status are the
-    caller's); a refusal is one line on standard error and exit 64."""
-    try:
-        path, words, program = run_argv(list(argv))
-    except Refused as error:
-        _log("run", "refused", error.code, detail=error.detail)
-        print(f"sysmanage-agent-helper: refused ({error.code}): {error.detail}",
-              file=sys.stderr)  # fmt: skip
-        return 64
-    except OSError as error:
-        _log("run", "failed", "os_error", detail=str(error))
-        print(f"sysmanage-agent-helper: {error}", file=sys.stderr)
-        return 1
-    _log("run", "allowed", program=program)
-    os.umask(0o022)
-    os.chdir("/")
-    os.execve(path, words, _run_env(program))  # nosec B606 - checked argv, fixed env
-    return 1  # not reached
-
-
-def stdin_run(request):
-    """``{"op": "run", "argv": [...]}`` on standard input: ``run`` for
-    OpenBSD's doas, which can grant the helper with no arguments but holds no
-    command to an argument pattern.  Where sudo is the escalator the ``run``
-    verb is what sudoers grants (per OS), so this form is refused there."""
-    words = request.get("argv")
-    if not SYSTEM.startswith("openbsd"):
-        raise Refused("unknown_op", "run on standard input is for doas (OpenBSD) only")
-    if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
-        raise Refused("bad_request", "run needs an argv of words")
-    return run_main(words)
 
 
 # ------------------------------------------------------- package_install
@@ -963,8 +695,201 @@ def op_package_install(rules, state, request, now):
     return {"ok": done["exit_code"] == 0, **done}
 
 
+# ------------------------------------------------------------------ grant
+
+# Grants a host gets only when the server's signed command gives it the role (28.3, Bryan's
+# decision 2026-12-20).  virsh, virt-install, qemu-img, the ISO builders and ``usermod -aG
+# libvirt|kvm|lxd`` each take any arguments the KVM and LXD plans hand them (``virsh`` defines
+# a domain that mounts the host's disk; ``qemu-img`` / ``xorriso`` write any file), so the
+# agent's account could become root through them: they are not in the base sudoers, and a host
+# has them only while it is a virtualization host.  A signed apply_deployment_plan holding
+# ``"grants": {"virtualization": true}`` (the KVM / LXD set-up plans) puts the drop-in in place
+# before its steps; ``false`` (KVM disabled) takes it away after them.  Never from anything
+# the agent hands over: the content is here, in the root-owned helper.
+SUDOERS_D = "/etc/sudoers.d"
+VIRTUALIZATION_SUDOERS = """\
+# SysManage: this host is a virtualization host.  Put here by the agent's root
+# helper from the server's signed command; removed when the role is.  Do not edit.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/virt-install, /usr/bin/virsh, /usr/bin/qemu-img
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/xorriso, /usr/bin/xorrisofs, /usr/bin/genisoimage, /usr/bin/mkisofs
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG libvirt sysmanage-agent, /usr/sbin/usermod -aG kvm sysmanage-agent
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/usermod -aG lxd sysmanage-agent
+"""
+# grant -> (file in /etc/sudoers.d: no dot, which sudo would skip; its content).
+GRANTS = {"virtualization": ("sysmanage-agent-virtualization", VIRTUALIZATION_SUDOERS)}
+GRANT_MARKER = "grants-migrated"
+GRANT_OWNER = (0, 0)  # root:root (wheel on the BSDs, which have no grant)
+# Where the agent (and the server's capability probe) can see a grant is in place: RHEL's and
+# Arch's /etc/sudoers.d is root's alone (0750), so the agent cannot look there.  Root's.
+GRANT_STATE_DIR = "/var/lib/sysmanage-agent-grants"
+
+
+def _sudoers_dir():
+    """/etc/sudoers.d, opened without following a symlink: root's, and only root's to change."""
+    fd = os.open(SUDOERS_D, _OPEN_DIR)
+    info = os.fstat(fd)
+    if info.st_uid != GRANT_OWNER[0] or info.st_mode & 0o022:
+        os.close(fd)
+        raise Refused("denied_path", f"{SUDOERS_D} is not root's alone")
+    return fd
+
+
+def _visudo_ok(path):
+    """visudo's check of one sudoers file (sudo-rs ships its own visudo); True without one."""
+    visudo = HELPER["find_tool"](("visudo",))
+    if visudo is None:
+        return True
+    done = subprocess.run(  # nosec B603 - fixed argv, a file of the helper's own writing
+        [visudo, "-c", "-q", "-f", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, check=False, timeout=60,
+    )  # fmt: skip
+    return done.returncode == 0
+
+
+def grant_installed(name):
+    return os.path.exists(os.path.join(SUDOERS_D, GRANTS[name][0]))
+
+
+def install_grant(name):
+    """The grant's drop-in in place (root, 0440), checked by visudo first; False when it was."""
+    filename, content = GRANTS[name]
+    fd = _sudoers_dir()
+    try:
+        temp = "." + filename + ".new"  # sudo reads no name with a dot in it
+        try:
+            os.unlink(temp, dir_fd=fd)
+        except FileNotFoundError:
+            pass
+        out = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400, dir_fd=fd)
+        try:
+            os.write(out, content.encode("utf-8"))
+            os.fchown(out, *GRANT_OWNER)
+            os.fchmod(out, 0o440)
+            os.fsync(out)
+        finally:
+            os.close(out)
+        if not _visudo_ok(os.path.join(SUDOERS_D, temp)):
+            os.unlink(temp, dir_fd=fd)
+            raise Refused("bad_grant", f"visudo refused the {name} grant")
+        had = grant_installed(name)
+        os.rename(temp, filename, src_dir_fd=fd, dst_dir_fd=fd)
+    finally:
+        os.close(fd)
+    _mark(name, True)
+    return not had
+
+
+def _mark(name, present):
+    """The grant's public marker (GRANT_STATE_DIR/<grant>) put there or taken away."""
+    if present:
+        os.makedirs(GRANT_STATE_DIR, mode=0o755, exist_ok=True)
+    fd = os.open(GRANT_STATE_DIR, _OPEN_DIR) if os.path.isdir(GRANT_STATE_DIR) else None
+    if fd is None:
+        return
+    try:
+        info = os.fstat(fd)
+        if info.st_uid != GRANT_OWNER[0] or info.st_mode & 0o022:
+            raise Refused("denied_path", f"{GRANT_STATE_DIR} is not root's alone")
+        # The helper runs under umask 077: the agent must be able to look (found on lab28-vg).
+        os.fchmod(fd, 0o755)
+        if not present:
+            try:
+                os.unlink(name, dir_fd=fd)
+            except FileNotFoundError:
+                pass
+            return
+        out = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644,
+                      dir_fd=fd)  # fmt: skip
+        try:
+            os.fchmod(out, 0o644)
+            os.write(out, b"on\n")
+        finally:
+            os.close(out)
+    finally:
+        os.close(fd)
+
+
+def remove_grant(name):
+    """The grant's drop-in gone; False when it was not there."""
+    fd = _sudoers_dir()
+    try:
+        os.unlink(GRANTS[name][0], dir_fd=fd)
+        removed = True
+    except FileNotFoundError:
+        removed = False
+    finally:
+        os.close(fd)
+    _mark(name, False)
+    return removed
+
+
+def op_grant(rules, state, request, now):
+    """``{"op": "grant", "grant": "virtualization", "state": "on" | "off", <signed>}``: only
+    when the server's signed plan holds ``"grants": {<grant>: true | false}``, once."""
+    settings(rules, "plan_steps")
+    name, wanted = request.get("grant"), request.get("state")
+    if name not in GRANTS or wanted not in ("on", "off"):
+        raise Refused("bad_request", "grant needs a known grant and on or off")
+    if not SYSTEM.startswith("linux"):
+        raise Refused("bad_request", f"no {name} grant on {SYSTEM}: its tools are not sudo's")
+    meta, _kind, params = signed(rules, state, request, now, STEP_COMMANDS)
+    grants = _plan(params).get("grants")
+    if not isinstance(grants, dict) or grants.get(name) is not (wanted == "on"):
+        raise Refused("not_signed", f"the server's plan does not turn the {name} grant {wanted}")
+    once(state, meta, f"grant:{name}:{wanted}", now)
+    changed = install_grant(name) if wanted == "on" else remove_grant(name)
+    _log("grant", "allowed", grant=name, state=wanted, changed=changed)
+    return {"ok": True, "grant": name, "state": wanted, "changed": changed}
+
+
+AGENT_ACCOUNT = "sysmanage-agent"
+
+
+def _libvirt_host(account=AGENT_ACCOUNT):
+    """Before the grant (an upgrade): the agent's account was put in the libvirt group (the KVM
+    set-up did that) or libvirt holds a domain."""
+    import grp  # noqa: PLC0415  # pylint: disable=import-outside-toplevel
+    try:
+        if account in grp.getgrnam("libvirt").gr_mem:
+            return True
+    except KeyError:
+        pass
+    virsh = HELPER["find_tool"](("virsh",))
+    if virsh is None:
+        return False
+    try:
+        done = subprocess.run(  # nosec B603 - fixed argv
+            [virsh, "-c", "qemu:///system", "list", "--all", "--name"], capture_output=True,
+            text=True, check=False, timeout=60, stdin=subprocess.DEVNULL,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0 and any(line.strip() for line in done.stdout.splitlines())
+
+
+def grant_migrate_main(_argv):
+    """``sysmanage-agent-helper grant-migrate`` (root, from the package's upgrade script; sudoers
+    grants the agent no such verb): once per host, a host that already ran VMs before the
+    virtualization tools left the base sudoers keeps them -- the grant is put in place there.
+    """
+    # Root only.  ``sudo apt upgrade`` hands SUDO_USER down to the package scripts, so only the
+    # agent's own account is turned away by it (sudoers never grants it this verb anyway).
+    if not SYSTEM.startswith("linux") or os.geteuid() != 0 or os.environ.get("SUDO_USER") == AGENT_ACCOUNT:
+        return 0
+    marker = os.path.join(HELPER["platform_paths"]()[1], GRANT_MARKER)
+    if os.path.exists(marker):
+        return 0
+    if _libvirt_host():
+        install_grant("virtualization")
+        print("sysmanage-agent-helper: this host runs VMs; the virtualization grant is kept")
+    os.makedirs(os.path.dirname(marker), mode=0o700, exist_ok=True)
+    with open(marker, "w", encoding="utf-8") as handle:
+        handle.write("virtualization\n")
+    return 0
+
+
 OPS = {"plan_step": op_plan_step, "plan_file": op_plan_file,
-       "package_install": op_package_install}  # fmt: skip
+       "package_install": op_package_install, "grant": op_grant}  # fmt: skip
 
 
 def handle(rules, state, request):

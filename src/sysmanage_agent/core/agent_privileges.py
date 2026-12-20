@@ -22,7 +22,10 @@ import sys
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence
 
 from src.sysmanage_agent.core.sudo_allowlist import (
+    GRANT_MARKERS,
+    GRANT_TOOLS,
     HELPER_RUN_GRANTS,
+    HELPER_RUN_SUBCOMMANDS,
     doas_command,
     tool_name,
     tools_for,
@@ -459,7 +462,23 @@ def needs_elevation(argv: Sequence[str], system: Optional[str] = None) -> bool:
     """Would ``elevate`` add a prefix to this argv?"""
     if not argv or is_root():
         return False
-    return command_tool(argv) in tools_for(system or _host_system())
+    system = system or _host_system()
+    tool = command_tool(argv)
+    return tool in tools_for(system) or granted(tool, system)
+
+
+def granted(tool: str, system: Optional[str] = None) -> bool:
+    """A role's tool (virsh, qemu-img, ...) this host's sudo grants now: its
+    drop-in is in place, as the root helper's marker says (28.3: only while
+    the host has the role).  Without
+    it the call runs as the agent's own account, rather than asking a sudo
+    that would refuse it (and log the refusal) on every listing."""
+    if (system or _host_system()) != "Linux":
+        return False
+    return any(
+        tool in names and os.path.exists(GRANT_MARKERS[grant])
+        for grant, names in GRANT_TOOLS.items()
+    )
 
 
 # Programs sudo cannot hold to the agent's own argument forms: sudo-rs
@@ -469,29 +488,44 @@ def needs_elevation(argv: Sequence[str], system: Optional[str] = None) -> bool:
 # zypper --root, pacman --hookdir, systemctl enable /tmp/x.service, groupadd
 # -o -g <disk>, hostname -F /etc/shadow).  sudoers grants the root helper's
 # ``run`` verb instead, and the helper runs only the shapes the agent builds
-# (installer/common/agent-helper-plan RUN_SHAPES, ROADMAP 28.3); the names
+# (installer/common/agent-helper-run RUN_SHAPES, ROADMAP 28.3); the names
 # per OS are core.sudo_allowlist.HELPER_RUN_GRANTS.
 # ``nsenter --mount=/proc/1/ns/mnt -- <package manager> ...`` (Equip).
 HOST_NAMESPACE_PREFIX = ("nsenter", "--mount=/proc/1/ns/mnt", "--")
 HELPER_HOST_NAMESPACE_TOOLS = frozenset(
     {"apt-get", "apt", "dnf", "yum", "zypper", "pacman"}
 )
+# ... and Prepare's / iCloud's ``zfs create`` (28.3: the helper's HOST_NS_FORMS).
+HELPER_HOST_NAMESPACE_FORMS: Dict[str, FrozenSet[str]] = {"zfs": frozenset({"create"})}
 
 
-def _helper_run_words(words: List[str], tools: FrozenSet[str]) -> Optional[List[str]]:
+def _helper_run_words(
+    words: List[str],
+    tools: FrozenSet[str],
+    subcommands: Optional[Dict[str, FrozenSet[str]]] = None,
+) -> Optional[List[str]]:
     """The argv the helper's ``run`` is given, or None when this argv is not
     one of its programs (nor one with leading ``VAR=value`` words: the helper
-    sets its own environment)."""
+    sets its own environment).  ``subcommands``: programs of which only these
+    subcommands go to the helper (zfs send / receive)."""
     if not words or _ENV_ASSIGNMENT.match(words[0]):
         return None
     tool = tool_name(words[0])
+    if subcommands and tool in subcommands:
+        return words if words[1:2] and words[1] in subcommands[tool] else None
     if tool == "nsenter":
-        inner = words[len(HOST_NAMESPACE_PREFIX) :]
-        if ((tool, *words[1:3]) != HOST_NAMESPACE_PREFIX or not inner
-                or tool_name(inner[0]) not in HELPER_HOST_NAMESPACE_TOOLS):  # fmt: skip
-            return None
-        return words
+        return words if _host_namespace_form(words) else None
     return words if tool in tools else None
+
+
+def _host_namespace_form(words: List[str]) -> bool:
+    """``nsenter --mount=/proc/1/ns/mnt -- <package manager | zfs create> ...``."""
+    inner = words[len(HOST_NAMESPACE_PREFIX) :]
+    if (tool_name(words[0]), *words[1:3]) != HOST_NAMESPACE_PREFIX or not inner:
+        return False
+    name = tool_name(inner[0])
+    forms = HELPER_HOST_NAMESPACE_FORMS.get(name, frozenset())
+    return name in HELPER_HOST_NAMESPACE_TOOLS or (len(inner) > 1 and inner[1] in forms)
 
 
 # OpenBSD's doas holds a command to exact words only: its ``run`` goes to the
@@ -513,7 +547,9 @@ def helper_run(
     tools = HELPER_RUN_GRANTS.get(system)
     if not tools:
         return None
-    words = _helper_run_words([str(w) for w in argv], tools)
+    words = _helper_run_words(
+        [str(w) for w in argv], tools, HELPER_RUN_SUBCOMMANDS.get(system)
+    )
     if words is None:
         return None
     # pylint: disable-next=import-outside-toplevel,cyclic-import

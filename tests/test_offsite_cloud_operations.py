@@ -29,6 +29,7 @@ import pytest
 from src.sysmanage_agent.offsite_cloud import datasets as ds
 from src.sysmanage_agent.offsite_cloud import operations as ops
 from src.sysmanage_agent.offsite_cloud import runfiles
+from tests import agent_run_policy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SECRETS = {"access_key": "AKIDLAB", "secret_key": "s3cr3t-value", "key": "A" * 43 + "="}
@@ -253,23 +254,31 @@ def _admits(rule, args):
 def test_linux_sudoers_admit_the_copys_commands(path):
     rules = _rules(path, "/usr/sbin/zfs")
     for argv in COMMANDS:
-        assert any(_admits(r, " ".join(argv[1:])) for r in rules), argv
-    assert not any("@sysmanage-offsite-*" in r for r in rules)  # sudo-rs refuses it
-    # An old snapshot goes through the root helper (offsite_prune), never
-    # a zfs destroy through sudo (28.24).
-    assert not any(r.startswith(("destroy", "^destroy")) for r in rules)
+        # 28.3 (2026-12-20): send / receive, then snapshot too, through the
+        # root helper's run, never sudoers (``zfs send *`` sent any dataset,
+        # -R the root pool; ``zfs snapshot -r`` kept every block of it).
+        assert not any(_admits(r, " ".join(argv[1:])) for r in rules), argv
+        assert agent_run_policy.refusal(argv, "Linux") is None, argv
+    for bad in ("send -R tank@" + SNAP, "send tank@autosnap_2026",
+                "receive -F tank/x", "send -c -c tank@" + SNAP,
+                "snapshot -r tank@" + SNAP, "snapshot tank@autosnap_2026"):  # fmt: skip
+        assert agent_run_policy.refusal(["zfs", *bad.split()], "Linux"), bad
+    assert not rules  # no zfs rule at all on Linux since 28.3
 
 
 def test_freebsd_sudoers_admit_exactly_the_copys_commands():
     rules = _rules("installer/freebsd/sysmanage-agent.sudoers", "/sbin/zfs")
     for argv in COMMANDS:
+        if argv[1] == "snapshot":
+            # Through the root helper's run since 28.3 (2026-12-20).
+            assert not any(_admits(r, " ".join(argv[1:])) for r in rules), argv
+            assert agent_run_policy.refusal(argv, "FreeBSD") is None, argv
+            continue
         assert any(_admits(r, " ".join(argv[1:])) for r in rules), argv
     assert not any(
         _admits(r, " ".join(ds.destroy("tank/backups", BASE)[1:])) for r in rules
     )
     for bad in ("send -R tank@" + SNAP, "send tank@autosnap_2026", "destroy tank/backups",
                 "destroy tank@autosnap_2026-11-01", "receive -F tank/x",
-                "send tank@" + SNAP + " -o x"):  # fmt: skip
-        assert not any(
-            _admits(r, bad) for r in rules if not r.startswith("snapshot")
-        ), bad
+                "send tank@" + SNAP + " -o x", "snapshot -r tank@" + SNAP):  # fmt: skip
+        assert not any(_admits(r, bad) for r in rules), bad

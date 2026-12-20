@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sysmanage-agent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 08:23-0500\n"
+"POT-Creation-Date: 2026-12-20 14:40-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2968,153 +2968,153 @@ msgstr ""
 msgid "Failed to build capability report: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:538
+#: src/sysmanage_agent/core/agent_utils.py:542
 #, python-format
 msgid "Script execution UUID %s already processed, skipping duplicate"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:543
+#: src/sysmanage_agent/core/agent_utils.py:547
 msgid "Already processed"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:569
+#: src/sysmanage_agent/core/agent_utils.py:573
 msgid "Generic command nested too deeply"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:580
+#: src/sysmanage_agent/core/agent_utils.py:584
 msgid "Generic command missing nested command_type"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:589
+#: src/sysmanage_agent/core/agent_utils.py:593
 #, python-format
 msgid "Unknown command type: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:591
+#: src/sysmanage_agent/core/agent_utils.py:595
 #, python-format
 msgid "Refused a command from the server: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:660
+#: src/sysmanage_agent/core/agent_utils.py:664
 #, python-format
 msgid "Failed to queue script execution result: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:679
+#: src/sysmanage_agent/core/agent_utils.py:683
 #, python-format
 msgid "Error checking execution UUID: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:693
+#: src/sysmanage_agent/core/agent_utils.py:697
 msgid "No execution UUID provided, cannot track"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:708
+#: src/sysmanage_agent/core/agent_utils.py:712
 #, python-format
 msgid "Execution UUID %s already exists in database"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:733
+#: src/sysmanage_agent/core/agent_utils.py:737
 #, python-format
 msgid "Error storing execution UUID: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:755
+#: src/sysmanage_agent/core/agent_utils.py:759
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:760
-#: src/sysmanage_agent/core/agent_utils.py:924
+#: src/sysmanage_agent/core/agent_utils.py:764
+#: src/sysmanage_agent/core/agent_utils.py:928
 msgid "No services specified"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:766
+#: src/sysmanage_agent/core/agent_utils.py:770
 msgid "Invalid service list"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:776
+#: src/sysmanage_agent/core/agent_utils.py:780
 msgid "Service control requires privileged mode"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:798
+#: src/sysmanage_agent/core/agent_utils.py:802
 #, python-format
 msgid "Service %(action)s completed for %(count)d services"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:803
+#: src/sysmanage_agent/core/agent_utils.py:807
 #, python-format
 msgid "Error in service control handler: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:852
-#: src/sysmanage_agent/core/agent_utils.py:895
+#: src/sysmanage_agent/core/agent_utils.py:856
+#: src/sysmanage_agent/core/agent_utils.py:899
 #: src/sysmanage_agent/core/service_manager.py:196
 #: src/sysmanage_agent/operations/system_control.py:293
 msgid "Unknown error"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:857
+#: src/sysmanage_agent/core/agent_utils.py:861
 #, python-format
 msgid "Service %s timed out after 30 seconds"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:859
+#: src/sysmanage_agent/core/agent_utils.py:863
 #, python-format
 msgid "Service control timeout for %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:865
+#: src/sysmanage_agent/core/agent_utils.py:869
 #, python-format
 msgid "Service control error for %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:880
+#: src/sysmanage_agent/core/agent_utils.py:884
 #: src/sysmanage_agent/core/service_manager.py:66
 #, python-format
 msgid "Invalid service name: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:900
+#: src/sysmanage_agent/core/agent_utils.py:904
 #, python-format
 msgid "Service %s successful"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:903
+#: src/sysmanage_agent/core/agent_utils.py:907
 #, python-format
 msgid "Failed to %s service %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:913
+#: src/sysmanage_agent/core/agent_utils.py:917
 #, python-format
 msgid "Failed to update roles after service control: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:932
+#: src/sysmanage_agent/core/agent_utils.py:936
 msgid "Service status check requires privileged mode"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:948
+#: src/sysmanage_agent/core/agent_utils.py:952
 #, python-format
 msgid "Service status check completed for %d services"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:953
+#: src/sysmanage_agent/core/agent_utils.py:957
 #, python-format
 msgid "Error in service status handler: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:971
-#: src/sysmanage_agent/core/agent_utils.py:988
+#: src/sysmanage_agent/core/agent_utils.py:975
+#: src/sysmanage_agent/core/agent_utils.py:992
 #, python-format
 msgid "Service status error for %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:976
+#: src/sysmanage_agent/core/agent_utils.py:980
 msgid "Service status check timed out after 10 seconds"
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_utils.py:978
+#: src/sysmanage_agent/core/agent_utils.py:982
 #, python-format
 msgid "Service status timeout for %s: %s"
 msgstr ""
@@ -3599,28 +3599,28 @@ msgstr ""
 msgid "Clock resync: %s succeeded"
 msgstr ""
 
-#: src/sysmanage_agent/operations/command_policy.py:256
+#: src/sysmanage_agent/operations/command_policy.py:259
 #, python-format
 msgid ""
 "command_policy.allow names an unknown command class (%s); it is ignored. "
 "Known classes: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/command_policy.py:282
+#: src/sysmanage_agent/operations/command_policy.py:285
 #, python-format
 msgid ""
 "command_policy.allow in the agent configuration is not readable (%s); "
 "this host accepts inventory commands only until it is fixed"
 msgstr ""
 
-#: src/sysmanage_agent/operations/command_policy.py:294
+#: src/sysmanage_agent/operations/command_policy.py:297
 #, python-format
 msgid ""
 "Refused by this host's command policy: %s commands are not accepted here "
 "(command_policy.allow in the agent configuration file)."
 msgstr ""
 
-#: src/sysmanage_agent/operations/command_policy.py:311
+#: src/sysmanage_agent/operations/command_policy.py:314
 #, python-format
 msgid "Refused %s: this host's command policy does not accept %s commands"
 msgstr ""
@@ -3810,33 +3810,33 @@ msgstr ""
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr ""
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:159
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:162
 #, python-format
 msgid "Refused deployment plan: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:397
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:422
 msgid "no argv"
 msgstr ""
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:457
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:482
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:629
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:654
 msgid "timeout"
 msgstr ""
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:734
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:773
 msgid "The deployment plan is not an object"
 msgstr ""
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:738
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:777
 msgid "The deployment plan has too many entries"
 msgstr ""
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:742
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:781
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -3987,6 +3987,20 @@ msgstr ""
 
 #: src/sysmanage_agent/operations/homebrew_install.py:167
 msgid "Homebrew installed successfully"
+msgstr ""
+
+#: src/sysmanage_agent/operations/host_grants.py:47
+msgid "This host has no SysManage root helper to change its sudo grants."
+msgstr ""
+
+#: src/sysmanage_agent/operations/host_grants.py:54
+#, python-format
+msgid "The virtualization grant could not be put in place: %s"
+msgstr ""
+
+#: src/sysmanage_agent/operations/host_grants.py:56
+#, python-format
+msgid "The virtualization grant could not be removed: %s"
 msgstr ""
 
 #: src/sysmanage_agent/operations/hostname_operations.py:22
@@ -5418,7 +5432,7 @@ msgstr ""
 msgid "Error listening for announcements: %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:170
+#: src/sysmanage_agent/registration/host_certificate.py:178
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host "
@@ -5426,51 +5440,52 @@ msgid ""
 "check this host on the server."
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:180
+#: src/sysmanage_agent/registration/host_certificate.py:188
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the "
 "connection without one (%s); requesting a certificate now."
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:188
+#: src/sysmanage_agent/registration/host_certificate.py:196
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
 "requesting a new certificate now."
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:202
+#: src/sysmanage_agent/registration/host_certificate.py:218
+#: src/sysmanage_agent/registration/host_certificate.py:248
 #, python-format
 msgid "Certificate check failed: %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:273
+#: src/sysmanage_agent/registration/host_certificate.py:333
 msgid "The server's certificate response is not usable"
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:278
+#: src/sysmanage_agent/registration/host_certificate.py:338
 msgid "The server issued a certificate for a different key"
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:285
+#: src/sysmanage_agent/registration/host_certificate.py:345
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
 "changed server TLS certificate will not be accepted until the pins are "
 "reset deliberately."
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:294
+#: src/sysmanage_agent/registration/host_certificate.py:354
 #, python-format
 msgid "This host's certificate was issued; it is valid until %s"
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:309
+#: src/sysmanage_agent/registration/host_certificate.py:370
 #, python-format
 msgid "No certificate yet: this host is not approved (%s)"
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:314
+#: src/sysmanage_agent/registration/host_certificate.py:375
 #, python-format
 msgid ""
 "The server says this host's certificate is still current but did not "
@@ -5478,7 +5493,7 @@ msgid ""
 "removing it; the agent keeps the certificate and asks again later."
 msgstr ""
 
-#: src/sysmanage_agent/registration/host_certificate.py:323
+#: src/sysmanage_agent/registration/host_certificate.py:384
 #, python-format
 msgid "The server did not issue a certificate: HTTP %s, %s"
 msgstr ""

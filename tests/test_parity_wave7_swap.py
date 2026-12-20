@@ -11,6 +11,7 @@ import pytest
 from src.sysmanage_agent.operations import swap_cow as cow
 from src.sysmanage_agent.operations import swap_file as sw
 from tests.sudoers_rules import allows
+from tests import agent_run_policy
 
 GB = 1024
 LINUX_FAMILIES = ("debian", "rhel", "suse", "arch")
@@ -73,7 +74,9 @@ def test_every_btrfs_command_is_in_sudoers(family, mount, size):
 def test_every_linux_zvol_command_is_in_sudoers(family, pool):
     device = cow.zvol_device(pool)
     create = cow.zvol_create("Linux", pool, 2 * GB)
-    assert allows(family, ["/usr/sbin/zfs", *create[1:]])
+    # Through the root helper's run since 28.3 (2026-12-20), never sudoers.
+    assert not allows(family, ["/usr/sbin/zfs", *create[1:]])
+    assert agent_run_policy.refusal(["/usr/sbin/zfs", *create[1:]], "Linux") is None
     for argv in (["/usr/sbin/mkswap", "-f", device], ["/sbin/swapon", device],
                  ["/usr/sbin/swapoff", device]):  # fmt: skip
         assert allows(family, argv), (family, argv)
@@ -85,7 +88,8 @@ def test_every_linux_zvol_command_is_in_sudoers(family, pool):
 @pytest.mark.parametrize("size", [1, 8])
 def test_every_freebsd_zvol_command_is_in_sudoers(size):
     create = cow.zvol_create("FreeBSD", "zroot", size * GB)
-    assert allows("freebsd", ["/sbin/zfs", *create[1:]])
+    assert not allows("freebsd", ["/sbin/zfs", *create[1:]])  # the helper's (28.3)
+    assert agent_run_policy.refusal(["/sbin/zfs", *create[1:]], "FreeBSD") is None
     device = cow.zvol_device("zroot")
     assert allows("freebsd", ["/sbin/swapon", device])
     assert allows("freebsd", ["/sbin/swapoff", device])

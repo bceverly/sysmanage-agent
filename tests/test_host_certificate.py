@@ -416,3 +416,109 @@ def test_rest_refusal_reaches_the_manager(store):
     with patch.object(manager, "_kick_threadsafe") as kick:
         client_tls.notify_refusal("host_certificate_expired", "old")
     kick.assert_called_once_with("refused", force=True, reconnect=True)
+
+
+# -- the server's "Request certificate" (28.4) --------------------------------
+
+
+def _request_now(manager, session):
+    async def scenario():
+        result = await manager.request_now({})
+        await asyncio.sleep(0)
+        return result
+
+    with patch.object(host_certificate.aiohttp, "ClientSession", return_value=session):
+        with patch.object(host_certificate.server_identity, "first_pin"):
+            return asyncio.run(scenario())
+
+
+def test_request_now_asks_even_when_the_certificate_is_current(store, pki):
+    _put(store, pki, not_after=NOW + timedelta(days=200))
+    store.save_pins(pki.sha256, ["a" * 64])
+    session = _Session(_issuing(pki))
+    result = _request_now(HostCertificateManager(_agent(store)), session)
+    assert result == {"success": True, "issued": True}
+    assert len(session.posts) == 1
+
+
+def test_request_now_reconnects_to_present_the_new_certificate(store, pki):
+    agent = _agent(store)
+    agent.websocket = object()
+    manager = HostCertificateManager(agent)
+    session = _Session(_issuing(pki))
+    with patch.object(host_certificate, "RECONNECT_DELAY_SECONDS", 0):
+
+        async def scenario():
+            result = await manager.request_now({})
+            await asyncio.sleep(0.01)
+            return result
+
+        with patch.object(
+            host_certificate.aiohttp, "ClientSession", return_value=session
+        ), patch.object(host_certificate.server_identity, "first_pin"):
+            result = asyncio.run(scenario())
+    assert result["success"] is True
+    assert agent.running is False
+
+
+def test_request_now_reports_why_nothing_was_issued(store, pki):
+    session = _Session(
+        lambda _b: (409, {"detail": {"code": "certificate_current", "message": "m"}})
+    )
+    result = _request_now(HostCertificateManager(_agent(store)), session)
+    assert result == {"success": False, "error": "certificate_current"}
+
+
+def test_request_now_before_approval_says_so(store, pki):
+    session = _Session(_issuing(pki))
+    result = _request_now(
+        HostCertificateManager(_agent(store, approved=False)), session
+    )
+    assert result == {"success": False, "error": "host_not_approved"}
+    assert not session.posts
+
+
+def _safe_check(manager, session):
+    with patch.object(host_certificate.aiohttp, "ClientSession", return_value=session):
+        with patch.object(host_certificate.server_identity, "first_pin"):
+            asyncio.run(manager._safe_check())
+
+
+def test_the_first_certificate_reconnects_to_be_presented(store, pki):
+    """28.4: the connection was opened without a certificate; on a new
+    installation (enforced) it would stay not presenting until a reconnect."""
+    agent = _agent(store)
+    agent.websocket = object()
+    _safe_check(HostCertificateManager(agent), _Session(_issuing(pki)))
+    assert store.has_certificates()
+    assert agent.running is False
+
+
+def test_a_scheduled_renewal_does_not_reconnect(store, pki):
+    _put(store, pki, not_after=NOW + timedelta(days=5))
+    store.save_pins(pki.sha256, ["a" * 64])
+    agent = _agent(store)
+    agent.websocket = object()
+    session = _Session(_issuing(pki))
+    _safe_check(HostCertificateManager(agent), session)
+    assert len(session.posts) == 1  # it did renew
+    assert agent.running is True
+
+
+def test_a_first_certificate_before_the_connection_reconnects_it_once_up(store, pki):
+    """At start-up the WebSocket may be opening while the certificate is
+    stored, with a TLS context built before it: reconnect once it is up."""
+    agent = _agent(store)
+    manager = HostCertificateManager(agent)
+    session = _Session(_issuing(pki))
+
+    async def scenario():
+        with patch.object(host_certificate, "FIRST_CONNECT_GRACE_SECONDS", 0.01):
+            await manager._safe_check()
+        agent.websocket = object()  # the connection came up meanwhile
+        await asyncio.sleep(0.05)
+
+    with patch.object(host_certificate.aiohttp, "ClientSession", return_value=session):
+        with patch.object(host_certificate.server_identity, "first_pin"):
+            asyncio.run(scenario())
+    assert agent.running is False

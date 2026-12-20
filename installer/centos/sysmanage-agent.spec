@@ -175,6 +175,7 @@ install -m 644 -D installer/common/agent-helper-crypto %{buildroot}/usr/sbin/sys
 install -m 644 -D installer/common/agent-helper-repos %{buildroot}/usr/sbin/sysmanage-agent-helper-repos
 install -m 644 -D installer/common/agent-helper-files %{buildroot}/usr/sbin/sysmanage-agent-helper-files
 install -m 644 -D installer/common/agent-helper-plan %{buildroot}/usr/sbin/sysmanage-agent-helper-plan
+install -m 644 -D installer/common/agent-helper-run %{buildroot}/usr/sbin/sysmanage-agent-helper-run
 install -m 644 -D installer/common/agent-helper-ops %{buildroot}/usr/sbin/sysmanage-agent-helper-ops
 install -m 644 -D installer/common/agent-helper-backup %{buildroot}/usr/sbin/sysmanage-agent-helper-backup
 install -m 644 -D installer/common/agent-helper.json %{buildroot}/etc/sysmanage-agent-helper.json
@@ -239,6 +240,12 @@ fi
 # registered with (its database), once; nothing to do on a fresh install.
 if [ "$1" -ge 2 ]; then
     /usr/sbin/sysmanage-agent-helper bind-host >/dev/null 2>&1 || :
+fi
+
+# Upgrade: the virtualization tools left the sudoers file (28.3); a host that
+# already runs VMs keeps them, once (the root helper's own copy).
+if [ "$1" -ge 2 ]; then
+    /usr/sbin/sysmanage-agent-helper grant-migrate >/dev/null 2>&1 || :
 fi
 
 # Enable and start the service
@@ -314,6 +321,7 @@ fi
 %attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-repos
 %attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-files
 %attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-plan
+%attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-run
 %attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-ops
 %attr(0644,root,root) /usr/sbin/sysmanage-agent-helper-backup
 %config(noreplace) %attr(0644,root,root) /etc/sysmanage-agent-helper.json

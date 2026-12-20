@@ -29,6 +29,7 @@ def load_helper(where=None):
             "agent-helper-repos",
             "agent-helper-files",
             "agent-helper-plan",
+            "agent-helper-run",
             "agent-helper-ops",
             "agent-helper-backup",
         ):

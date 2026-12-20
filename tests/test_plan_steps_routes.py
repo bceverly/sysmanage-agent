@@ -76,7 +76,7 @@ def test_a_narrowed_program_run_as_root_goes_to_the_helper(argv, spec):
     (["rsync", "-a", "/a/", "/b/"], {}),
     (["sudo", "virsh", "list"], {}),
     (["sudo", "rm", "-f", "/x"], {}),
-    (["mkdir", "-p", "/x"], {"sudo": True}),
+    (["qemu-img", "info", "/x"], {"sudo": True}),
     (["sh", "-c", "sudo -n rsync -a /a /b"], {}),
 ])  # fmt: skip
 @pytest.mark.usefixtures("helper")
@@ -144,12 +144,17 @@ async def test_the_plan_runner_hands_a_narrowed_root_step_to_the_helper(helper):
 @pytest.mark.asyncio
 async def test_the_plan_runner_keeps_other_steps(helper):
     deployment = _deployment()
-    spec = {"argv": ["mkdir", "-p", "/var/mirror"], "sudo": True}
+    spec = {
+        "argv": ["qemu-img", "info", "/var/lib/libvirt/images/a.qcow2"],
+        "sudo": True,
+    }
     with patch.object(
         deployment, "_exec_plan_command", new=AsyncMock(return_value=({}, None, False))
     ) as direct:
         await deployment._run_one_plan_command(spec)
-    assert direct.await_args.args[1] == ["sudo", "-n", "mkdir", "-p", "/var/mirror"]
+    assert direct.await_args.args[1] == [
+        "sudo", "-n", "qemu-img", "info", "/var/lib/libvirt/images/a.qcow2"
+    ]  # fmt: skip
     assert not helper.requests
 
 

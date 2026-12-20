@@ -13,8 +13,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 # The parts added for server ROADMAP 28.24: a signed plan's steps and files,
-# narrow host changes, and backup files and storage.
-NEW_PARTS = ("plan", "ops", "backup")
+# narrow host changes, and backup files and storage; the agent's own argv forms (run,
+# split out of the plan part for 28.3).
+NEW_PARTS = ("plan", "run", "ops", "backup")
 
 
 def _text(relative):
@@ -76,7 +77,7 @@ def test_the_bsd_and_macos_builds_install_it():
         assert f"usr/local/sbin/sysmanage-agent-helper-{part}" in workflow, part
     netbsd = _text("installer/netbsd/make_package.py")
     assert "sysmanage-agent-helper-{part}" in netbsd and "netbsd_helper()" in netbsd
-    assert '("crypto", "repos", "files", "plan", "ops", "backup")' in netbsd
+    assert '("crypto", "repos", "files", "plan", "run", "ops", "backup")' in netbsd
     assert "sysmanage-agent-helper.json" in _text("installer/netbsd/+INSTALL")
     plist = _text("installer/openbsd/pkg/PLIST")
     assert "sbin/sysmanage-agent-helper\n" in plist
@@ -125,10 +126,19 @@ def test_sudoers_allows_exactly_the_one_word(relative, path):
         "/usr/local/sbin/sysmanage-agent-helper": [
             f"{path} ^run -- (/usr/sbin/)?freebsd-update [A-Za-z0-9 ./_-]+$",
             f"{path} ^run -- (/usr(/local)?/sbin/)?pkg [A-Za-z0-9 ._@,+~-]+$",
+            # pw through the helper, never a system account (28.3, 2026-12-20).
+            f"{path} ^run -- (/usr/sbin/)?pw (userdel [A-Za-z_][A-Za-z0-9_.-]{{0,31}}"
+            "( -r)?|groupadd [A-Za-z_][A-Za-z0-9_.-]{0,31}( -g [0-9]{1,10})?"
+            "|groupdel [A-Za-z_][A-Za-z0-9_.-]{0,31})$",
+            # zfs snapshot / create through the helper (28.3, 2026-12-20).
+            f"{path} ^run -- (/sbin/)?zfs (snapshot|create) [A-Za-z0-9 ._:/@=-]+$",
+            f"{path} ^run -- (/usr/local/sbin/)?restate init [A-Za-z0-9 ._/-]+$",
         ],
-        # NetBSD: pkg_add / pkg_delete by name (ROADMAP 28.3, 2026-12-18).
+        # NetBSD: pkg_add / pkg_delete by name (ROADMAP 28.3, 2026-12-18);
+        # userdel / groupdel too, never a system account (2026-12-20).
         "/usr/pkg/sbin/sysmanage-agent-helper": [
-            f"{path} ^run -- (/usr/sbin/)?pkg_(add|delete) [A-Za-z0-9 ._+,~@-]+$"
+            f"{path} ^run -- (/usr/sbin/)?(pkg_add|pkg_delete|userdel|groupdel)"
+            " [A-Za-z0-9 ._+,~@-]+$"
         ],
     }.get(path, [])
     assert sorted(rules) == sorted(

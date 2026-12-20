@@ -183,6 +183,7 @@ groups:
   custom_metrics_samples: Custom metric samples
   network_discovery_reports: Network discovery reports
   hardware_events: Hardware events
+  host_certificate: Agent client certificate
 
 # The docs platform page: one row per entry, in this order; a row is
 # "works" when any of its commands works on the platform.  Groups left out
@@ -207,6 +208,7 @@ docs_hidden:
   virtualization: Older commands replaced by the server's virtualization plans; the plans' reach is the child_host_reports row.
   child_hosts: Older commands replaced by the server's virtualization plans.
   agent_core: Plumbing (the wrapper that carries other commands), not a feature.
+  host_certificate: The agent's own client certificate for its connection, asked for by the server; part of the channel, not a feature.
 
 collectors:
   _send_software_inventory_update: {id: software_inventory}

@@ -27,7 +27,7 @@ from typing import Any, Dict, Optional
 
 from src.sysmanage_agent.core.agent_privileges import is_root
 from src.i18n import _
-from src.sysmanage_agent.operations import inflight_journal
+from src.sysmanage_agent.operations import host_grants, inflight_journal
 from src.sysmanage_agent.operations import plan_removal, plan_steps
 from src.sysmanage_agent.operations import protected_paths
 from src.sysmanage_agent.operations import script_approval, shell_bounds
@@ -145,6 +145,9 @@ class GenericDeploymentPlanMixin:
                     - description: str              (for logs)
                 service_actions    : list of {service, action}
                 packages_to_remove : same shape as packages
+                grants             : {role: true | false} -- a role's sudo
+                                     grant put in place before the steps,
+                                     or taken away after them (host_grants)
 
         Returns:
             {success, results: {packages, files, commands, service_actions,
@@ -173,11 +176,13 @@ class GenericDeploymentPlanMixin:
         # None to continue.  Sequenced this way so the dispatcher itself
         # stays trivially flat (Sonar cognitive complexity).
         phases = (
+            self._phase_grants_on,
             self._phase_install_packages,
             self._phase_deploy_files,
             self._phase_run_commands,
             self._phase_service_actions,
             self._phase_remove_packages,
+            self._phase_grants_off,
         )
         try:
             for phase in phases:
@@ -195,6 +200,26 @@ class GenericDeploymentPlanMixin:
                 inflight_journal.journal_clear(message_id)
             self._current_plan_message_id = None
             _PLAN_MESSAGE_ID.reset(plan_token)
+
+    async def _phase_grants_on(
+        self,
+        plan: Dict[str, Any],
+        results: Dict[str, Any],
+        errors: list,
+        warnings: list,
+    ) -> Optional[str]:
+        """A role's sudo grant the plan's steps need, first (28.3)."""
+        return await _grant_phase(plan, True, results, errors)
+
+    async def _phase_grants_off(
+        self,
+        plan: Dict[str, Any],
+        results: Dict[str, Any],
+        errors: list,
+        warnings: list,
+    ) -> Optional[str]:
+        """A role's sudo grant the plan takes away, once its steps succeeded."""
+        return await _grant_phase(plan, False, results, errors)
 
     async def _phase_install_packages(
         self,
@@ -725,6 +750,22 @@ class GenericDeploymentPlanMixin:
 # before the first phase, so a bad plan never half-applies; ``int()`` of a
 # non-number timeout used to raise out of the handler mid-plan.
 MAX_PLAN_ENTRIES = 1000
+
+
+async def _grant_phase(
+    plan: Dict[str, Any], state: bool, results: Dict[str, Any], errors: list
+) -> Optional[str]:
+    names = host_grants.wanted(plan, state)
+    if not names:
+        return None
+    error = await host_grants.apply(plan, state)
+    results.setdefault("grants", {}).update({n: state for n in names})
+    if error:
+        errors.append(error)
+        return "grants"
+    return None
+
+
 _PLAN_LISTS = ("packages", "files", "commands", "service_actions", "packages_to_remove")
 
 

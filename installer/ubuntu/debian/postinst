@@ -61,6 +61,12 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
 		/usr/sbin/sysmanage-agent-helper bind-host >/dev/null 2>&1 || true
 	fi
 
+	# Upgrade: the virtualization tools left the sudoers file (28.3); a host
+	# that already runs VMs keeps them, once (the root helper's own copy).
+	if [ -n "$2" ]; then
+		/usr/sbin/sysmanage-agent-helper grant-migrate >/dev/null 2>&1 || true
+	fi
+
 	# Reload systemd daemon
 	if [ -d /run/systemd/system ]; then
 		systemctl --system daemon-reload >/dev/null 2>&1 || true

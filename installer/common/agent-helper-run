@@ -1,0 +1,601 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+"""sysmanage-agent-helper-run -- ``run``: an argv of the agent's own forms,
+run as root, for the agent's root helper (installer/common/agent-helper),
+which reads this file through a root-owned path and runs it in a namespace
+of its own: ``Refused`` and ``HELPER`` (the helper's own globals) come from
+it.  Not executable, never imported from the agent's tree.
+
+    sysmanage-agent-helper run [--] <argv>          (sudoers grants this verb)
+    {"op": "run", "argv": [...]}  on standard input  (OpenBSD: doas)
+
+The argv runs only in one of this OS's shapes (RUN_SHAPES; FreeBSD adds
+FREEBSD_RUN_SHAPES, NetBSD and OpenBSD have their own), as the root-owned
+program on the helper's fixed PATH, in the caller's mount namespace, from /,
+with a fixed environment.  Some programs get a check beyond their shape:
+systemctl never a single-user target or the debug shell, userdel / groupdel
+never a system account, mkdir never under the agent's own trust files,
+mount only an image file read-only onto an empty directory of the caller's
+own (pinned, so it cannot be swapped for /etc), umount only such a mount.
+
+Moved out of -plan (28.3, 2026-12-20), which was at the line limit.
+
+REFUSALS (exit 64, one line on standard error): bad_option, bad_program,
+bad_shape, bad_unit, bad_path, denied_path, not_a_file, no_tool, unknown_op,
+bad_request.
+"""
+
+import os
+import re
+import stat
+import sys
+
+try:
+    Refused  # noqa: B018  # pylint: disable=used-before-assignment
+except NameError:  # loaded on its own (never in use)
+
+    class Refused(Exception):  # pylint: disable=function-redefined
+        """A request that must not be obeyed."""
+
+        def __init__(self, code, detail="", **extra):
+            super().__init__(detail or code)
+            self.code = code
+            self.detail = detail or code
+            self.extra = extra
+
+
+HELPER = globals().get("HELPER") or {}
+SYSTEM = sys.platform  # the shapes differ per OS
+
+
+def _log(op, verdict, code="", **details):
+    if HELPER.get("log"):
+        HELPER["log"](op, verdict, code, **details)
+
+
+# ``sysmanage-agent-helper run [--] <argv>`` (28.3): the agent's own package-manager, systemctl,
+# groupadd and hostname calls on Linux.  sudo-rs allows a wildcard only as a whole trailing word,
+# and "any arguments" meant root: apt-get -o APT::Update::Pre-Invoke::=sh, apt changelog (a
+# pager), dnf --setopt=pluginpath=, zypper --root / --plus-repo, pacman --hookdir, systemctl
+# enable /tmp/x.service or start debug-shell, groupadd -o -g 6 -p, hostname -F /etc/shadow.
+# sudoers grants this verb; the helper runs only the shapes below (the agent's own forms, which
+# tests/test_sudoers_agent_argv.py derives from its code), as the root-owned program on the
+# fixed PATH, in the caller's mount namespace, from /, with a fixed environment.
+
+_NAME = r"[A-Za-z0-9][A-Za-z0-9+._:~=-]{0,254}"
+_NAMES = rf"{_NAME}(?: {_NAME}){{0,499}}"
+_UNIT = r"[A-Za-z0-9][A-Za-z0-9:_.@\\-]{0,254}"
+_REL = r"[0-9]{1,3}(?:\.[0-9]{1,3})?"
+_ALIAS = r"[A-Za-z0-9][A-Za-z0-9_.:+-]{0,127}"
+_URL = r"https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%\[\]-]{1,2000}"
+_APT_CONF = "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+_ZYPPER_N = r"(?:--non-interactive|-n)"
+_APK_NAME = r"[A-Za-z0-9][A-Za-z0-9+._=<>~-]{0,127}"
+_APK_NAMES = rf"{_APK_NAME}(?: {_APK_NAME}){{0,499}}"
+_USER = r"[A-Za-z_][A-Za-z0-9_.-]{0,31}"
+_HOST = r"[A-Za-z0-9][A-Za-z0-9.:-]{0,252}"
+# An absolute path of plain names (normalized and checked again in _check_extra).
+_PATH = r"(?:/[A-Za-z0-9_.@+,:=~-]{1,255}){1,64}"
+# A ZFS dataset (starts with a letter: never an option) and the off-site copy's snapshot name.
+_DATASET = r"[A-Za-z][A-Za-z0-9_.:-]{0,254}(?:/[A-Za-z0-9_.:-]{1,255}){0,32}"
+_OFFSITE = r"sysmanage-offsite-[0-9]{8}T[0-9]{6}Z"
+# A mode no one but the owner may write (mkdir -m).
+_SAFE_MODE = r"0?[0-7][0145][0145]"
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_POOL = r"[A-Za-z][A-Za-z0-9_.:-]{0,254}"
+# A storage host's seal (backup_operations.seal_argv: the target dataset, recursively, named for
+# the run) and the off-site copy's one atomic snapshot of its datasets (one name for them all).
+ZFS_SNAPSHOT = (rf"snapshot -r {_DATASET}@sysmanage-{_UUID}",
+                rf"snapshot {_DATASET}@(?P<at>{_OFFSITE})(?: {_DATASET}@(?P=at)){{0,255}}")
+# Prepare's repository dataset (<host>-<8 hex>[-enc], storage_prepare), the iCloud places
+# (cloud_backup), and the off-site restore's parents (``-p``).  No option, so the mount point is
+# inherited: _check_zfs refuses one that would land on a system tree or hide a directory.
+ZFS_CREATE = (rf"create {_DATASET}/[A-Za-z0-9_.-]{{1,200}}-[0-9a-f]{{8}}(?:-[a-z]{{1,16}})?",
+              rf"create {_DATASET}/cloud-photos(?:/icloud-[0-9a-f]{{8}})?",
+              rf"create -p {_DATASET}")
+RUN_SHAPES = {
+    "apt-get": (r"update", r"clean", r"install -f -y", rf"install -y (?:-- )?{_NAMES}",
+                rf"install --only-upgrade -y {_NAMES}", rf"remove -y (?:-- )?{_NAMES}",
+                rf"remove --purge -y (?:-- )?{_NAMES}",
+                rf"-y {_APT_CONF} full-upgrade"),
+    "apt": (r"update", rf"install -y (?:-- )?{_NAMES}", rf"remove -y (?:-- )?{_NAMES}"),
+    "dnf": (rf"install -y (?:-- )?{_NAMES}", r"install -y dnf-command\(copr\)",
+            rf"-y install {_NAMES}",
+            r"-y copr enable bceverly/restate", rf"copr (?:enable|remove) -y -- {_ALIAS}/{_ALIAS}",
+            rf"config-manager --set-(?:enabled|disabled) -- {_ALIAS}",
+            rf"remove (?:-y|--assumeno) (?:-- )?{_NAMES}", r"autoremove --assumeno",
+            rf"upgrade -y {_NAMES}", rf"upgrade -y --releasever={_REL}", r"clean packages",
+            r"check-update", r"makecache", r"swap -y gnupg2-minimal gnupg2-full",
+            rf"system-upgrade download --releasever={_REL} -y",
+            rf"-y system-upgrade download --releasever={_REL} --allowerasing",
+            r"(?:-y )?system-upgrade reboot"),
+    "yum": (rf"install -y (?:-- )?{_NAMES}", rf"-y install {_NAMES}",
+            rf"remove -y (?:-- )?{_NAMES}"),
+    "zypper": (rf"(?:{_ZYPPER_N} )?refresh", rf"--non-interactive --releasever={_REL} refresh",
+               rf"--non-interactive --gpg-auto-import-keys --releasever={_REL} dup "
+               r"--allow-vendor-change --auto-agree-with-licenses",
+               r"--non-interactive --gpg-auto-import-keys dup --auto-agree-with-licenses",
+               r"--non-interactive migration --auto-agree-with-licenses",
+               rf"--non-interactive update (?:--auto-agree-with-licenses )?{_NAMES}",
+               r"dup -y --no-recommends", r"-n clean", r"-n packages --unneeded",
+               rf"-n remove (?:--dry-run )?{_NAMES}", rf"--non-interactive remove -- {_NAMES}",
+               rf"install -y (?:-- )?{_NAMES}", rf"--non-interactive install {_NAMES}",
+               r"--non-interactive install -t pattern fips",
+               r"--non-interactive --no-refresh verify --dry-run",
+               rf"addrepo -f -- {_URL} {_ALIAS}", rf"removerepo -- {_ALIAS}",
+               rf"modifyrepo --(?:enable|disable) -- {_ALIAS}"),
+    "pacman": (r"-Sy", r"-Sy --noconfirm --needed archlinux-keyring", r"-Su --noconfirm",
+               rf"-S --noconfirm (?:--needed )?(?:-- )?{_NAMES}",
+               rf"-Rns --noconfirm {_NAMES}", rf"-R --noconfirm -- {_NAMES}",
+               r"-U --noconfirm (?:/[A-Za-z0-9._-]{1,255}){1,32}/sysmanage-agent/"
+               r"sysmanage-agent-[0-9][A-Za-z0-9._+-]{0,200}\.pkg\.tar\.(?:zst|xz|gz)"),
+    # Alpine (its sample sudoers): names only, from / (``apk add evil.apk``
+    # read a file in the caller's directory); never --allow-untrusted.
+    "apk": (r"update", r"fix", r"fix --simulate", r"upgrade --available",
+            rf"add (?:-u |--upgrade |--no-cache )?(?:-- )?{_APK_NAMES}",
+            rf"del (?:-- )?{_APK_NAMES}"),
+    "systemctl": (rf"(?:--no-block )?(?:start|stop|restart|reload|try-restart|enable|disable)"
+                  rf"(?: --now)?(?: --)? {_UNIT}", r"daemon-reload",
+                  rf"(?:is-active|is-enabled)(?: --quiet)?(?: --)? {_UNIT}"),
+    "groupadd": (r"(?:-g [0-9]{1,10} )?[A-Za-z_][A-Za-z0-9_.-]{0,31}",),
+    "hostname": (r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}",),
+    "leapp": (r"(?:preupgrade|upgrade)(?: --target [0-9]{1,2}\.[0-9]{1,2})?",),
+    # FIPS on Fedora 42+ (fips_switch): sudoers allowed --args=fips=1 * (any kernel option).
+    "grubby": (r"--update-kernel=ALL (?:--args=fips=1|--remove-args=fips=1"
+               r"|--args=boot=UUID=[0-9A-Fa-f-]{1,36})",),
+    # FreeBSD: ``-f <the agent's merge-free conf>`` is replaced by the
+    # helper's own copy (FREEBSD_UPDATE_CONF): the agent's file is its own.
+    "freebsd-update": (r"(?:-f /[^ ]{1,1024} )?--not-running-from-cron (?:fetch|install"
+                       r"|-r [0-9]{1,3}\.[0-9]{1,2}-[A-Z0-9]{1,16} upgrade)",
+                       r"updatesready"),
+    # 28.3 (2026-12-20): sudoers took any arguments to each of these.  mkdir -m 777 anywhere,
+    # mount --bind over /etc, kill -s KILL -1 (every process) or 1, userdel root, and chronyd
+    # -q 'driftfile /etc/...' (a root-written file of the caller's choosing).  The agent's own
+    # forms only, plus the checks in _check_extra (paths, accounts, pinned mounts).
+    "mkdir": (rf"(?:-p )?(?:-m {_SAFE_MODE} )?(?:-p )?(?:-- )?{_PATH}(?: {_PATH}){{0,15}}",),
+    "userdel": (_USER,),
+    "groupdel": (_USER,),
+    "kill": (r"-s (?:TERM|KILL) (?:[2-9]|[1-9][0-9]{1,9})",),
+    "chronyd": (rf"-q server {_HOST} iburst",),
+    # A disc image (the Pro+ Windows media remaster) read-only, never setuid or device files,
+    # onto an empty directory of the caller's own; and only such a mount comes off again.
+    "mount": (rf"-o loop,ro,nosuid,nodev -t (?:udf|iso9660) {_PATH} {_PATH}",),
+    "umount": (rf"(?:-l )?{_PATH}",),
+    # The off-site cloud copy (offsite_cloud/datasets.py), FreeBSD's sudoers forms: one of the
+    # copy's own snapshots (``-i`` from another of the SAME dataset), never -R / -p / -I; and the
+    # Community restore's receive, its four properties inherited.  sudoers took ``zfs send *``.
+    # Then ``zfs snapshot`` / ``zfs create`` (28.3, Bryan's decision 2026-12-20: sudoers took
+    # ``snapshot *`` and ``create *``, so -o mountpoint=/etc, or a recursive snapshot of the root
+    # pool that keeps every deleted block): ZFS_SNAPSHOT and ZFS_CREATE, with _check_zfs.
+    "zfs": (rf"send(?: -c)?(?: -i (?P<base>{_DATASET})@{_OFFSITE})? (?(base)(?P=base)|{_DATASET})"
+            rf"@{_OFFSITE}",
+            rf"receive -u -x mountpoint -x canmount -x sharenfs -x sharesmb {_DATASET}",
+            *ZFS_SNAPSHOT, *ZFS_CREATE,
+            rf"create -V [1-8]G -b (?:4096|8192|16384|65536) -o compression=zle -o logbias="
+            rf"throughput -o sync=always -o primarycache=metadata -o secondarycache=none -o "
+            rf"com\.sun:auto-snapshot=false {_POOL}/sysmanage-swap"),
+    # A restate-proxy repository on a storage host (storage_prepare.init_argv), FreeBSD's
+    # sudoers form: sudoers took ``restate init *``.  Never under a system tree (_check_extra).
+    "restate": (rf"init (?:--encrypt-to /etc/restate/keys/{_UUID}\.asc )?"
+                r"/[A-Za-z0-9_-]{1,255}(?:/[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}){1,63}",),
+}
+# FreeBSD's pkg (28.3, Bryan's decision 2026-12-18): sudoers granted pkg install *, and pkg
+# install /path/file.pkg installs a file of the caller's making.  Package NAMES only (never a path,
+# an option-looking word or -o), from /; a downloaded file goes to package_install (signed hash).
+_FB_NAME = r"[A-Za-z0-9][A-Za-z0-9+._@,~-]{0,127}"
+_FB_NAMES = rf"{_FB_NAME}(?: {_FB_NAME}){{0,499}}"
+FREEBSD_RUN_SHAPES = {
+    "pkg": (r"update(?: -[qf])?", r"autoremove(?: -[yn])?", r"clean -ay", r"check -d -y",
+            rf"install (?:-[yfAqU]{{1,5}} )*(?:-r [A-Za-z0-9_.-]{{1,64}} )?(?:-- )?{_FB_NAMES}",
+            rf"upgrade(?: -[yfqn]{{1,4}})*(?: (?:-- )?{_FB_NAMES})?",
+            rf"delete (?:-[yfqR]{{1,4}} )*(?:-- )?{_FB_NAMES}",
+            rf"(?:un)?lock -y (?:-- )?{_FB_NAMES}",
+            # The Pro+ pkg mirror's sync, as its sudoers rule allowed (28.3).
+            r"-o ABI=FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16} -R (?:/[A-Za-z0-9_.-]+)+ fetch -Loy -a"
+            r" -o (?:/[A-Za-z0-9_.-]+)+", r"repo (?:/[A-Za-z0-9_.-]+)+"),
+    # 28.3 (2026-12-20): sudoers allowed ``pw userdel root``; never a system account here.
+    "pw": (rf"userdel {_USER}(?: -r)?", rf"groupdel {_USER}",
+           rf"groupadd {_USER}(?: -g [0-9]{{1,10}})?"),
+    # 28.3 (2026-12-20): sudoers took ``zfs snapshot *`` (and ``create -p`` of any dataset);
+    # send / receive stay sudoers regular expressions there.  The ZFS-root swap volume (G-21).
+    "zfs": (*ZFS_SNAPSHOT, *ZFS_CREATE,
+            r"create -V [1-8]G -o org\.freebsd:swap=on -o checksum=off -o compression=off "
+            rf"-o dedup=off -o sync=disabled -o primarycache=none {_POOL}/sysmanage-swap"),
+}  # fmt: skip
+# NetBSD's pkg_add / pkg_delete (28.3): sudoers granted any arguments, and pkg_add takes a file
+# (sudo kept the caller's directory: a bare name could be a caller's file).  Names only, from /.
+NETBSD_RUN_SHAPES = {
+    "pkg_add": (_FB_NAMES,),
+    "pkg_delete": (rf"(?:-n )?{_FB_NAMES}",),
+    # 28.3 (2026-12-20): sudoers took ``userdel *`` / ``groupdel *`` (root, wheel too).
+    "userdel": (_USER,),
+    "groupdel": (_USER,),
+}
+# OpenBSD (agent run as _sysmanage; 28.3, Bryan's decision 2026-12-18): doas holds a command to
+# exact words only, so it grants the helper with none and the agent sends {"op": "run", "argv":
+# [...]} on stdin; only these forms (not RUN_SHAPES).  Never pkg_add -D unsigned or a package file
+# (package_install), rcctl set, or sysupgrade with a caller's directory or URL.  kill never
+# signals init, userdel/groupdel never take a system account (_check_account; 28.3 lab 12-18).
+_OB_PKG = r"[A-Za-z0-9][A-Za-z0-9+._%-]{0,127}"
+_OB_PKGS = rf"{_OB_PKG}(?: {_OB_PKG}){{0,499}}"
+_OB_USER = r"[A-Za-z_][A-Za-z0-9_.-]{0,31}"
+OPENBSD_RUN_SHAPES = {
+    "pkg_add": (rf"(?:-[Iuvx] ){{0,4}}{_OB_PKGS}",),
+    "pkg_delete": (rf"(?:-[Iinvx] ){{0,4}}{_OB_PKGS}", r"(?:-[In] )?-a"),
+    "rcctl": (r"(?:enable|disable|start|stop|restart|reload|check) [A-Za-z0-9_]{1,64}",),
+    "syspatch": (r"", r"-c"),
+    "sysupgrade": (r"(?:-[ksn] ?){0,3}",),
+    "hostname": (r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}",),
+    "groupadd": (rf"(?:-g [0-9]{{1,10}} )?{_OB_USER}",),
+    "groupdel": (_OB_USER,),
+    "userdel": (rf"(?:-r )?{_OB_USER}",),
+    "kill": (r"-s (?:TERM|KILL|HUP) (?:[2-9]|[1-9][0-9]{1,9})",),
+    "rdate": (r"-ncv [A-Za-z0-9][A-Za-z0-9.:-]{0,252}",),
+}
+FREEBSD_UPDATE_CONF = "/var/db/sysmanage-agent-helper/freebsd-update.conf"
+FREEBSD_UPDATE_SOURCE = "/etc/freebsd-update.conf"
+# The host's mount namespace, as the agent's Equip installs packages there.
+HOST_NS = ("nsenter", "--mount=/proc/1/ns/mnt", "--")
+HOST_NS_TOOLS = ("apt-get", "apt", "dnf", "yum", "zypper", "pacman")
+# ... and Prepare's / the iCloud places' ``zfs create`` (a dataset mounted in the agent's
+# namespace alone is not where restate-proxy looks): only that subcommand.
+HOST_NS_FORMS = {"zfs": ("create",)}
+# Units no request starts, whatever its shape: a root shell on tty9, the
+# single-user targets.  And no target, slice or other non-service unit.
+DENY_UNITS = ("debug-shell", "emergency", "rescue")
+DENY_UNIT_TYPES = (".target", ".slice", ".scope", ".swap", ".device", ".automount",
+                   ".mount", ".snapshot")
+_LOCALE = re.compile(r"[A-Za-z0-9_.@-]{1,64}")
+_APT_TOOLS = ("apt", "apt-get")
+
+
+def shapes_here():
+    """The run shapes of this OS: OpenBSD's and NetBSD's own; FreeBSD adds pkg."""
+    if SYSTEM.startswith("openbsd"):
+        return OPENBSD_RUN_SHAPES
+    if SYSTEM.startswith("freebsd"):
+        return {**RUN_SHAPES, **FREEBSD_RUN_SHAPES}
+    if SYSTEM.startswith("netbsd"):
+        return NETBSD_RUN_SHAPES
+    return RUN_SHAPES
+
+
+def _check_unit(words):
+    unit = words[-1]
+    base = unit.rsplit(".", 1)[0] if "." in unit else unit
+    if base in DENY_UNITS or unit.endswith(DENY_UNIT_TYPES):
+        raise Refused("bad_unit", f"{unit} is not a unit the agent may control")
+
+
+def check_run(argv):
+    """``(program, words after it)`` of an argv ``run`` may run; refused
+    otherwise."""
+    if not argv or len(argv) > 600:
+        raise Refused("bad_option", "no argv")
+    for index, word in enumerate(argv):
+        if not word or len(word) > 4096 or re.search(r"[\x00-\x1f\x7f]", word):
+            raise Refused("bad_option", "a word is empty or holds a control character")
+        if re.search(r"\s", word) and not _spaced(argv, index):
+            raise Refused("bad_option", "a word is empty or holds white space")
+    program = os.path.basename(argv[0])
+    if argv[0] not in (program, "/usr/bin/" + program, "/bin/" + program,
+                       "/usr/sbin/" + program, "/sbin/" + program,
+                       "/usr/local/sbin/" + program):  # fmt: skip
+        raise Refused("bad_program", f"{argv[0]} is not a program run may start")
+    shapes = shapes_here().get(program)
+    if not shapes:
+        raise Refused("bad_program", f"{program} is not a program run may start")
+    arguments = " ".join(argv[1:])
+    if not any(re.fullmatch(shape, arguments) for shape in shapes):
+        raise Refused("bad_shape", f"{program} {arguments}"[:300])
+    _check_extra(program, argv)
+    return program, list(argv[1:])
+
+
+def _spaced(argv, index):
+    """chronyd's one directive word (``server <host> iburst``) is the only
+    word with spaces in it that ``run`` takes."""
+    return (os.path.basename(argv[0]) == "chronyd" and index == 2
+            and re.fullmatch(rf"server {_HOST} iburst", argv[index]) is not None)  # fmt: skip
+
+
+def _check_extra(program, argv):
+    """The checks a shape cannot make: units, accounts, paths, mounts."""
+    if program == "systemctl" and len(argv) > 2:
+        _check_unit(argv)
+    elif program in ("userdel", "groupdel"):
+        _check_account(program, argv[-1])
+    elif program == "pw" and argv[1] in ("userdel", "groupdel"):
+        _check_account(argv[1], argv[2])
+    elif program == "mkdir":
+        _check_mkdir(argv[1:])
+    elif program == "umount":
+        _check_umount(argv[-1])
+    elif program == "restate":
+        _check_place(_plain(argv[-1]), "made")
+    elif program == "zfs" and argv[1] in ("snapshot", "create"):
+        _check_zfs(argv[1:])
+
+
+def _plain(path):
+    """An absolute, normalized path that is not ``/`` itself."""
+    if path == "/" or path.startswith("//") or os.path.normpath(path) != path:
+        raise Refused("bad_path", f"{path} is not a plain absolute path")
+    return path
+
+
+def _within(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+# Where a directory is never the agent's data (a storage path, a seal) and its mere existence can
+# change what the system does: a directory named /etc/nologin locks out every other login,
+# /etc/systemd/system/<unit>.d is where drop-ins go, /.autorelabel relabels at boot (28.3 lab,
+# 2026-12-20: ``run -- mkdir -p /etc/systemd/system/sysmanage-agent.service.d`` went through).
+MKDIR_SYSTEM = ("/etc", "/private/etc", "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64",
+                "/libx32", "/root", "/run", "/var/run", "/var/lib/dpkg", "/var/lib/rpm",
+                "/var/lib/pacman", "/var/db/pkg", "/var/spool/cron", "/var/cron", "/System",
+                "/Library")  # fmt: skip
+MKDIR_TOP = ("forcefsck", "fastboot", ".autorelabel", "nologin", "etc", "usr", "bin", "sbin",
+             "lib", "lib32", "lib64", "libx32", "root", "run", "proc", "sys", "dev", "boot")
+
+
+def _check_place(path, what="made"):
+    """Never in the places a plan may not write (-plan's DENY and AGENT_TRUST: sudoers, the
+    helper's rules and state, the agent's settings) or in the system's own trees (MKDIR_SYSTEM,
+    MKDIR_TOP), named or reached through a symlink."""
+    plan = HELPER["load_part"]("plan")
+    deny = list(plan["DENY"]) + list(plan["AGENT_TRUST"]) + list(MKDIR_SYSTEM)
+    for candidate in (path, os.path.realpath(path)):
+        hit = next((d for d in deny if _within(candidate, d)), None)
+        if hit:
+            raise Refused("denied_path", f"{hit} may not be changed through run")
+        if candidate == "/" or (
+            os.path.dirname(candidate) == "/" and os.path.basename(candidate) in MKDIR_TOP
+        ):
+            raise Refused("denied_path", f"{candidate} may not be {what} through run")
+
+
+def _check_mkdir(words):
+    """Every directory a place _check_place allows."""
+    for word in words:
+        if word.startswith("/"):
+            _check_place(_plain(word))
+
+
+# Mount points a snapshot or a new dataset never touches beyond _check_place's: the system's
+# own filesystems (a recursive snapshot of the root pool keeps every block deleted after it).
+ZFS_SYSTEM_POINTS = ("/", "/var", "/home", "/boot", "/tmp", "/var/log", "/var/lib", "/var/tmp",
+                     "/var/cache", "/var/spool", "/var/mail", "/usr/local", "/usr/home")
+
+
+def _zfs_points():
+    """{dataset: its mount point property} of every filesystem, from the root-owned zfs."""
+    import subprocess  # noqa: PLC0415  # pylint: disable=import-outside-toplevel
+    zfs = HELPER["find_tool"](("zfs",))
+    if zfs is None:
+        raise Refused("no_tool", "no root-owned zfs on the fixed PATH")
+    try:
+        done = subprocess.run(  # nosec B603 - fixed argv
+            [zfs, "list", "-H", "-t", "filesystem", "-o", "name,mountpoint"],
+            capture_output=True, text=True, check=False, timeout=120, stdin=subprocess.DEVNULL,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError) as error:
+        raise Refused("no_tool", f"zfs list could not run: {error}") from error
+    if done.returncode != 0:
+        raise Refused("bad_path", "zfs list failed: " + (done.stderr or "").strip()[:200])
+    rows = (line.split("\t") for line in done.stdout.splitlines())
+    return {row[0]: row[1] for row in rows if len(row) == 2}
+
+
+def _point(path):
+    """An absolute path normalized; never POSIX's kept ``//`` (a pool mounted on ``/`` made
+    ``//var/log``, which slipped past ZFS_SYSTEM_POINTS: found on lab28-vg, 2026-12-20)."""
+    return "/" + os.path.normpath(path).lstrip("/")
+
+
+def _system_point(point):
+    """A mount point of the system's own, or one in a place _check_place refuses."""
+    if not point.startswith("/"):
+        return False  # legacy, none, -: zfs mounts it nowhere
+    point = _point(point)
+    if point in ZFS_SYSTEM_POINTS:
+        return True
+    try:
+        _check_place(point)
+    except Refused:
+        return True
+    return False
+
+
+def _check_zfs(words):
+    """A snapshot never of a dataset mounted on a system tree (with -r, nor of an ancestor of
+    one); a new dataset never inheriting a mount point on a system tree, or one where a
+    directory with something in it already is (it would hide it)."""
+    points = _zfs_points()
+    system = [name for name, point in points.items() if _system_point(point)]
+    if words[0] == "snapshot":
+        recursive = words[1] == "-r"
+        for target in (w.split("@", 1)[0] for w in words[1:] if "@" in w):
+            if target in system or (recursive and any(s.startswith(target + "/") for s in system)):
+                raise Refused("denied_path", f"{target} holds a system filesystem")
+        return
+    if words[1] == "-V":
+        return  # the swap volume: a device, mounted nowhere
+    parts = words[-1].split("/")
+    depth = next((d for d in range(len(parts), 0, -1) if "/".join(parts[:d]) in points), 0)
+    above = "/".join(parts[:depth])
+    if depth in (0, len(parts)) or not points[above].startswith("/"):
+        return  # no such pool or there already (zfs refuses either), or mounted nowhere
+    for extra in range(depth + 1, len(parts) + 1):
+        point = _point("/".join([points[above], *parts[depth:extra]]))
+        if _system_point(point):
+            raise Refused("denied_path", f"{'/'.join(parts[:extra])} would mount on {point}")
+        if extra == len(parts) and os.path.isdir(point) and os.listdir(point):
+            raise Refused("denied_path", f"{point} is not empty: a dataset there would hide it")
+
+
+def _caller_uid():
+    """The account sudo ran this for (root when root ran it by hand)."""
+    try:
+        return int(os.environ.get("SUDO_UID") or os.getuid())
+    except ValueError as error:
+        raise Refused("bad_option", "SUDO_UID is not a number") from error
+
+
+def _pin_mount(rest):
+    """mount's source and target opened here (never through a final symlink)
+    and handed to mount as /proc/self/fd paths, so neither can be swapped
+    after the check: the image a regular file the caller may read, the
+    mount point an empty directory of the caller's own."""
+    source, target = _plain(rest[-2]), _plain(rest[-1])
+    src = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0))
+    info = os.fstat(src)
+    mine = info.st_uid == _caller_uid()
+    if not stat.S_ISREG(info.st_mode) or not (mine or info.st_mode & stat.S_IROTH):
+        os.close(src)
+        raise Refused("not_a_file", f"{source} is not an image file the caller may read")
+    dst = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_DIRECTORY", 0))
+    info = os.fstat(dst)
+    if info.st_uid != _caller_uid() or os.listdir(dst):
+        os.close(src)
+        os.close(dst)
+        raise Refused("bad_path", f"{target} is not an empty directory of the caller's own")
+    for fd in (src, dst):
+        os.set_inheritable(fd, True)
+    return ["--no-canonicalize", *rest[:-2], f"/proc/self/fd/{src}", f"/proc/self/fd/{dst}"]
+
+
+def mount_entry(path, mountinfo="/proc/self/mountinfo"):
+    """``(fstype, source, per-mount options)`` of the top mount on ``path``."""
+    found = None
+    with open(mountinfo, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            left, _sep, right = line.partition(" - ")
+            fields, tail = left.split(), right.split()
+            if len(fields) > 5 and len(tail) > 1 and fields[4] == path:
+                found = (tail[0], tail[1], set(fields[5].split(",")))
+    return found
+
+
+def _check_umount(path):
+    """Only a disc image mounted as _pin_mount mounts one."""
+    entry = mount_entry(_plain(path))
+    if entry is None:
+        raise Refused("bad_path", f"{path} is not a mount point")
+    fstype, source, options = entry
+    image = fstype in ("udf", "iso9660") and re.fullmatch(r"/dev/loop[0-9]{1,4}", source)
+    if not image or not {"ro", "nosuid", "nodev"} <= options:
+        raise Refused("bad_path", f"{path} is not a disc image the agent mounted")
+
+
+def _check_account(program, name):
+    """Never root, wheel, nobody, the agent's own _sysmanage or another system account: an id
+    under 1000 or from 32767 (nobody), or a ``_`` name.  An unknown name is userdel's to refuse."""
+    import grp, pwd  # noqa: E401  # pylint: disable=import-outside-toplevel,multiple-imports
+    try:
+        ident = pwd.getpwnam(name).pw_uid if program == "userdel" else grp.getgrnam(name).gr_gid
+    except KeyError:
+        return
+    if name.startswith("_") or not 1000 <= ident < 32767:
+        raise Refused("bad_shape", f"{name} is a system account")
+
+
+def freebsd_update_conf(source=FREEBSD_UPDATE_SOURCE, target=FREEBSD_UPDATE_CONF):
+    """The helper's own copy of /etc/freebsd-update.conf with its
+    MergeChanges replaced by one that matches no file (a merge conflict
+    otherwise opens an editor on /dev/tty and waits forever)."""
+    with open(source, encoding="utf-8") as handle:
+        lines = [line for line in handle if not line.lstrip().startswith("MergeChanges")]
+    lines.append("MergeChanges /nonexistent-sysmanage-nomerge/\n")
+    os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+    partial = target + ".new"
+    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.writelines(lines)
+    os.replace(partial, target)
+    return target
+
+
+def _own_conf(program, rest):
+    """freebsd-update's ``-f`` names the helper's copy, never the caller's."""
+    if program == "freebsd-update" and rest[:1] == ["-f"]:
+        return ["-f", freebsd_update_conf(), *rest[2:]]
+    return rest
+
+
+def _run_env(program):
+    env = {"PATH": HELPER.get("SAFE_PATH", "/usr/bin:/bin:/usr/sbin:/sbin"), "HOME": "/root",
+           "PAGER": "cat", "SYSTEMD_PAGER": "cat", "TERM": "dumb", "EDITOR": "true",
+           "VISUAL": "true"}  # fmt: skip
+    for name in ("LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES"):
+        value = os.environ.get(name, "")
+        if _LOCALE.fullmatch(value):
+            env[name] = value
+    if program in _APT_TOOLS:
+        env.update(DEBIAN_FRONTEND="noninteractive", DEBCONF_NONINTERACTIVE_SEEN="true",
+                   APT_LISTCHANGES_FRONTEND="none", NEEDRESTART_MODE="a")  # fmt: skip
+    return env
+
+
+def run_argv(argv):
+    """``(path to exec, argv, program)`` for ``run``'s words; refused unless
+    the shape is one of RUN_SHAPES (behind the host-namespace prefix too)."""
+    words = list(argv[1:] if argv[:1] == ["--"] else argv)
+    host_ns = tuple(words[:3]) == HOST_NS
+    if host_ns:
+        words = words[3:]
+        name = os.path.basename(words[0]) if words else ""
+        forms = HOST_NS_FORMS.get(name, ())
+        if name not in HOST_NS_TOOLS and not (words[1:2] and words[1] in forms):
+            raise Refused("bad_program", "only a package manager or zfs create runs in the host "
+                                         "namespace")
+    program, rest = check_run(words)
+    rest = _own_conf(program, rest)
+    if program == "mount":
+        rest = _pin_mount(rest)
+    found = HELPER["find_tool"]((program,))
+    if found is None:
+        raise Refused("no_tool", f"no root-owned {program} on the fixed PATH")
+    if not host_ns:
+        return found, [found, *rest], program
+    nsenter = HELPER["find_tool"](("nsenter",))
+    if nsenter is None:
+        raise Refused("no_tool", "no root-owned nsenter on the fixed PATH")
+    return nsenter, [nsenter, *HOST_NS[1:], found, *rest], program
+
+
+def run_main(argv):
+    """``run``: exec the checked argv (its output and exit status are the
+    caller's); a refusal is one line on standard error and exit 64."""
+    try:
+        path, words, program = run_argv(list(argv))
+    except Refused as error:
+        _log("run", "refused", error.code, detail=error.detail)
+        print(f"sysmanage-agent-helper: refused ({error.code}): {error.detail}",
+              file=sys.stderr)  # fmt: skip
+        return 64
+    except OSError as error:
+        _log("run", "failed", "os_error", detail=str(error))
+        print(f"sysmanage-agent-helper: {error}", file=sys.stderr)
+        return 1
+    _log("run", "allowed", program=program)
+    os.umask(0o022)
+    os.chdir("/")
+    os.execve(path, words, _run_env(program))  # nosec B606 - checked argv, fixed env
+    return 1  # not reached
+
+
+def stdin_run(request):
+    """``{"op": "run", "argv": [...]}`` on standard input: ``run`` for
+    OpenBSD's doas, which can grant the helper with no arguments but holds no
+    command to an argument pattern.  Where sudo is the escalator the ``run``
+    verb is what sudoers grants (per OS), so this form is refused there."""
+    words = request.get("argv")
+    if not SYSTEM.startswith("openbsd"):
+        raise Refused("unknown_op", "run on standard input is for doas (OpenBSD) only")
+    if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
+        raise Refused("bad_request", "run needs an argv of words")
+    return run_main(words)
+

@@ -92,6 +92,8 @@ do-install:
 		${PREFIX}/sbin/sysmanage-agent-helper-files
 	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-plan \
 		${PREFIX}/sbin/sysmanage-agent-helper-plan
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-run \
+		${PREFIX}/sbin/sysmanage-agent-helper-run
 	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-ops \
 		${PREFIX}/sbin/sysmanage-agent-helper-ops
 	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-backup \

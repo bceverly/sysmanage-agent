@@ -17,7 +17,9 @@ WHEN IT ASKS
   approved, so a newly approved host does not wait a day;
 * right after the server refuses it with ``host_certificate_required`` or
   ``host_certificate_expired`` (WebSocket or REST), and when the stored
-  certificate is found expired while building a TLS context.
+  certificate is found expired while building a TLS context;
+* when the server sends ``request_host_certificate`` (its Agent certificates
+  card, for hosts not presenting one yet), then it reconnects to present it.
 
 A scheduled check asks only when there is no certificate, it has expired, or
 it is inside its last 30 days.  A refusal asks regardless: the server has just
@@ -48,6 +50,10 @@ RENEWAL_CHECK_SECONDS = 24 * 3600
 # A refusal or an expired certificate asks for a new one at most this often,
 # so a server that keeps refusing is not asked on every reconnect.
 TRIGGER_INTERVAL_SECONDS = 300.0
+# After a requested certificate arrives, how long before reconnecting.
+RECONNECT_DELAY_SECONDS = 5.0
+# After a first certificate stored while no connection was up yet.
+FIRST_CONNECT_GRACE_SECONDS = 15.0
 _SPKI = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
 
 
@@ -101,6 +107,8 @@ class HostCertificateManager:
         self._periodic: Optional[asyncio.Task] = None
         self._tasks = set()
         self._last_trigger: Dict[str, float] = {}
+        # Why the last request was not answered with a certificate.
+        self._last_refusal = ""
         client_tls.set_listener(self)
 
     @property
@@ -193,19 +201,69 @@ class HostCertificateManager:
         if not self._kick_threadsafe("refused", force=True, reconnect=True):
             self.logger.debug("Certificate request already made recently")
 
+    # -- the server's "Request certificate" (28.4) -------------------------
+
+    async def request_now(self, _parameters: Any = None) -> Dict[str, Any]:
+        """Answer the ``request_host_certificate`` command: ask for a new
+        certificate now, whatever is stored, then reconnect so it is presented.
+
+        Sent from the server's Agent certificates card for hosts that do not
+        present one yet, so an existing fleet moves to mutual TLS without
+        waiting for the daily check.  The request goes through the same
+        ``check`` as every other one (same credentials, same pinning)."""
+        self._last_refusal = ""
+        try:
+            issued = await self.check(force=True)
+        except Exception as error:  # pylint: disable=broad-except
+            self.logger.error(_("Certificate check failed: %s"), error)
+            return {"success": False, "error": str(error)}
+        if not issued:
+            return {
+                "success": False,
+                "error": self._last_refusal or "not_issued",
+            }
+        if getattr(self.agent, "websocket", None):
+            # Reconnect a moment later so this answer is sent first; the new
+            # connection presents the new certificate.
+            asyncio.get_running_loop().call_later(
+                RECONNECT_DELAY_SECONDS, self._reconnect
+            )
+        return {"success": True, "issued": True}
+
+    def _reconnect(self) -> None:
+        self.logger.info("Reconnecting to present the new host certificate")
+        self.agent.running = False
+
     # -- the check --------------------------------------------------------
 
     async def _safe_check(self, force: bool = False, reconnect: bool = False):
+        # A host's FIRST certificate reconnects too (28.4): the connection it
+        # has was opened without one, and on a new installation, where
+        # certificates are enforced, it would stay "not presenting" until the
+        # next reconnect, whenever that came (lab, 2026-12-20).
+        first = self.store.presentable_paths() is None
         try:
             issued = await self.check(force)
         except Exception as error:  # pylint: disable=broad-except
             self.logger.error(_("Certificate check failed: %s"), error)
             return
-        if issued and reconnect and getattr(self.agent, "websocket", None):
-            # The refused connection was made without the new certificate;
-            # reconnect so it is presented (as _handle_host_not_registered).
-            self.logger.info("Reconnecting to present the new host certificate")
-            self.agent.running = False
+        if not issued or not (reconnect or first):
+            return
+        if getattr(self.agent, "websocket", None):
+            # The connection was made without the new certificate; reconnect
+            # so it is presented (as _handle_host_not_registered).
+            self._reconnect()
+        elif first:
+            # At start-up the connection is often being opened right now, its
+            # TLS context built before the certificate was stored (lab,
+            # 2026-12-20): look again shortly and reconnect it once.
+            asyncio.get_running_loop().call_later(
+                FIRST_CONNECT_GRACE_SECONDS, self._reconnect_if_connected
+            )
+
+    def _reconnect_if_connected(self) -> None:
+        if getattr(self.agent, "websocket", None):
+            self._reconnect()
 
     async def check(self, force: bool = False) -> bool:
         """Request a certificate if one is due (or ``force``); pin if needed.
@@ -218,10 +276,12 @@ class HostCertificateManager:
             endpoint = self._endpoint()
             if not endpoint.uses_tls:
                 self.logger.debug("Plain HTTP to the server: no host certificate")
+                self._last_refusal = "plain_http"
                 return False
             credentials = await self._credentials()
             if credentials is None:
                 self.logger.debug("Host not approved yet: no certificate requested")
+                self._last_refusal = "host_not_approved"
                 return False
             issued = False
             if force or self.store.needs_renewal():
@@ -298,6 +358,7 @@ class HostCertificateManager:
 
     def _log_refused(self, status: int, body: Any) -> None:
         code, message = _detail_code(body)
+        self._last_refusal = code or f"http_{status}"
         if status == 401:
             self.agent.auth_helper.invalidate_auth_token()
         if status == 404:

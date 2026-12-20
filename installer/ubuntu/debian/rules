@@ -115,6 +115,7 @@ endif
 	install -D -m 644 installer/common/agent-helper-repos debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-repos
 	install -D -m 644 installer/common/agent-helper-files debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-files
 	install -D -m 644 installer/common/agent-helper-plan debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-plan
+	install -D -m 644 installer/common/agent-helper-run debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-run
 	install -D -m 644 installer/common/agent-helper-ops debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-ops
 	install -D -m 644 installer/common/agent-helper-backup debian/sysmanage-agent/usr/sbin/sysmanage-agent-helper-backup
 	install -D -m 644 installer/common/agent-helper.json debian/sysmanage-agent/etc/sysmanage-agent-helper.json

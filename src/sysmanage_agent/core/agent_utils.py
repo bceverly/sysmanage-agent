@@ -453,6 +453,10 @@ class MessageProcessor:
             "run_query_pack": self.agent.run_query_pack,
             "run_malware_scan": self.agent.run_malware_scan,
             "resync_clock": self.agent.resync_clock,
+            # 28.4: the server's "Request certificate" for hosts not on mTLS.
+            "request_host_certificate": (
+                self.agent.registration_manager.certificates.request_now
+            ),
             "collect_compliance_evidence": self.agent.collect_compliance_evidence,
             "quarantine_file": self.agent.quarantine_file,
             "restore_file": self.agent.restore_file,

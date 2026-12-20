@@ -46,7 +46,7 @@ else
 	options="!check"  # No test suite in package
 	makedepends=""
 fi
-install="$pkgname.post-install"
+install="$pkgname.post-install $pkgname.post-upgrade"
 source="
 	$pkgname-$pkgver.tar.gz::https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v$pkgver.tar.gz
 	sysmanage-agent.initd
@@ -76,6 +76,7 @@ package() {
 	install -D -m 644 installer/common/agent-helper-repos "$pkgdir"/usr/sbin/sysmanage-agent-helper-repos
 	install -D -m 644 installer/common/agent-helper-files "$pkgdir"/usr/sbin/sysmanage-agent-helper-files
 	install -D -m 644 installer/common/agent-helper-plan "$pkgdir"/usr/sbin/sysmanage-agent-helper-plan
+	install -D -m 644 installer/common/agent-helper-run "$pkgdir"/usr/sbin/sysmanage-agent-helper-run
 	install -D -m 644 installer/common/agent-helper-ops "$pkgdir"/usr/sbin/sysmanage-agent-helper-ops
 	install -D -m 644 installer/common/agent-helper-backup "$pkgdir"/usr/sbin/sysmanage-agent-helper-backup
 	install -D -m 644 installer/common/agent-helper.json "$pkgdir"/etc/sysmanage-agent-helper.json

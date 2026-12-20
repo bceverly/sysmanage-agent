@@ -25,6 +25,7 @@ import pytest
 from src.sysmanage_agent.backup import self_backup
 from src.sysmanage_agent.cloud_backup import layout, operations, runner, tool
 from src.sysmanage_agent.core import capabilities, capability_probes
+from tests import agent_run_policy
 
 # icloudpd is offered only on Linux and FreeBSD storage hosts; these tests run a
 # shebang script as the tool and check POSIX modes and paths.
@@ -822,19 +823,22 @@ def test_the_self_backup_leaves_the_sessions_out():
     assert "/var/lib/sysmanage-agent/cloud_backup/sessions" in points
 
 
-def test_the_freebsd_sudoers_rule_admits_exactly_the_cloud_datasets():
+def test_the_helper_admits_exactly_the_cloud_datasets():
+    """No zfs create regular expression in FreeBSD's sudoers since 28.3
+    (2026-12-20): the root helper's run takes exactly these on both OSes."""
     with open(SUDOERS, encoding="utf-8") as handle:
         rules = handle.read()
-    patterns = [rx for rx in re.findall(r"/sbin/zfs (\^\S.*\$)$", rules, re.M)
-                if "cloud-photos" in rx]  # fmt: skip
-    assert len(patterns) == 1
-    rx = patterns[0]
-    assert re.fullmatch(rx, "create tank/backups/cloud-photos")
-    assert re.fullmatch(rx, "create tank/backups/cloud-photos/icloud-0000abcd")
-    for bad in ("create -o mountpoint=/ tank/backups/cloud-photos",
-                "create tank/backups/x", "destroy tank/backups/cloud-photos",
-                "create tank/backups/cloud-photos/icloud-zz"):  # fmt: skip
-        assert not re.fullmatch(rx, bad), bad
+    assert not re.findall(r"/sbin/zfs \^create", rules)
+    for system in ("FreeBSD", "Linux"):
+        for good in ("create tank/backups/cloud-photos",
+                     "create tank/backups/cloud-photos/icloud-0000abcd"):  # fmt: skip
+            assert (
+                agent_run_policy.refusal(["zfs", *good.split()], system) is None
+            ), good
+        for bad in ("create -o mountpoint=/ tank/backups/cloud-photos",
+                    "create tank/backups/x", "destroy tank/backups/cloud-photos",
+                    "create tank/backups/cloud-photos/icloud-zz"):  # fmt: skip
+            assert agent_run_policy.refusal(["zfs", *bad.split()], system), bad
 
 
 # --- the handlers ----------------------------------------------------------------------

@@ -21,6 +21,7 @@ from typing import Dict, List, Optional, Sequence
 from src.sysmanage_agent.core import agent_privileges
 from src.sysmanage_agent.core.sudo_allowlist import (
     HELPER_RUN_GRANTS,
+    HELPER_RUN_SUBCOMMANDS,
     SUDOERS_GRANTS,
     tool_name,
     tools_for,
@@ -41,14 +42,17 @@ FAMILIES: Dict[str, Sequence[str]] = {
 
 @lru_cache(maxsize=None)
 def run_part():
-    """The helper's plan part, where ``run`` lives (find_tool answering for
+    """The helper's run part (find_tool answering for
     every program, freebsd-update's own configuration not written)."""
     where = Path(tempfile.mkdtemp(prefix="agent-run-policy-")) / "helper"
     helper = load_helper(where)
     helper.TRUSTED_UID = os.getuid()
-    part = helper.load_part("plan")
+    part = helper.load_part("run")
     part["HELPER"]["find_tool"] = lambda names, path=None: "/usr/bin/" + names[0]
     part["freebsd_update_conf"] = lambda *args: "/var/db/sysmanage-agent-helper/f.conf"
+    # No pool on the machine running the tests: zfs snapshot / create are
+    # held to their shapes here (test_sudoers_escalations_28_3 checks the rest).
+    part["_zfs_points"] = dict
     return part
 
 
@@ -60,7 +64,9 @@ def refusal(
     if tool not in tools_for(system):
         return None  # not elevated: runs as the agent
     routed = agent_privileges._helper_run_words(  # pylint: disable=protected-access
-        list(argv), HELPER_RUN_GRANTS.get(system, frozenset())
+        list(argv),
+        HELPER_RUN_GRANTS.get(system, frozenset()),
+        HELPER_RUN_SUBCOMMANDS.get(system),
     )
     if routed is not None:
         part = run_part()
@@ -76,5 +82,9 @@ def refusal(
         return None if sudoers_policy.doas_allows(argv) else "doas.conf refuses it"
     wanted = families or FAMILIES[system]
     grants = [f for f in wanted if any(tool_name(p) == tool for p in SUDOERS_GRANTS[f])]
+    if not grants:
+        # Elevated (a helper program in a form the helper's run is not given,
+        # such as ``nsenter ... systemctl``), and no sudoers file grants it.
+        return "no sudoers file grants it"
     refusing = [f for f in grants if not sudoers_policy.sudo_allows(f, argv)]
     return f"sudoers refuses it on {', '.join(refusing)}" if refusing else None
