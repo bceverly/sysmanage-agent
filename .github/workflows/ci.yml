@@ -149,7 +149,7 @@ jobs:
     # it builds and publishes nothing (build-and-release.yml does, and does
     # not restore this cache), so a poisoned cache could only fail a test.
     - name: Cache pip packages
-      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5 # zizmor: ignore[cache-poisoning]
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5 # zizmor: ignore[cache-poisoning]
       with:
         path: ~/.cache/pip
         key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('**/requirements.txt') }}
@@ -429,7 +429,7 @@ jobs:
         path: .
 
     - name: Cache SonarCloud packages
-      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5 # zizmor: ignore[cache-poisoning]
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5 # zizmor: ignore[cache-poisoning]
       with:
         path: ~/.sonar/cache
         key: ${{ runner.os }}-sonar
@@ -482,7 +482,7 @@ jobs:
         python-version: '3.12'
 
     - name: Cache pip packages
-      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
       with:
         # ``~/.cache/pip`` is the Linux/macOS pip cache; on Windows
         # this misses (cache lives under AppData) but the build still
