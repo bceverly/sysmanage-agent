@@ -6,7 +6,7 @@
 # CI version skew silently produces diffs that only surface in CI.
 # Floors at the releases that fix the advisories code scanning reported
 # (2026-11-10).
-pytest>=9.0.3
+pytest>=9.2.0
 pytest-cov
 pytest-asyncio
 # Fuzz tests (tests/fuzz); pinned in constraints-test.txt.
