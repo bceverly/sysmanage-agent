@@ -206,6 +206,7 @@ class TestCertificateStoreError:
             if os.geteuid() != 0:  # root writes anyway
                 with pytest.raises(PermissionError):
                     cert_store.store_issued("CERT", b"KEY", "CA")
+            # Restores 0o700 (owner only) on the test directory for cleanup.
             # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
             os.chmod(read_only_dir, 0o700)  # nosec B103
         finally:

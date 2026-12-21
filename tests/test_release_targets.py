@@ -149,7 +149,7 @@ def test_cached_targets_go_stale_after_the_upgrade(tmp_path):
 
 
 def test_other_hosts_are_not_asked():
-    assert rt.plan("Linux", {"id": "ubuntu", "version": "24.04"}) is None
+    assert rt.plan("Linux", {"id": "debian", "version": "12"}) is None
     assert rt.plan("OpenBSD", {}) is None
     assert rt.refresh("Darwin", {}, _opener("")) == []
 

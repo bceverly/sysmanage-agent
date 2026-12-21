@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 14:40-0500\n"
+"POT-Creation-Date: 2026-12-20 16:52-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -739,64 +739,59 @@ msgstr "從以下位置擷取憑證資訊逾時：%s"
 msgid "OpenSSL/LibreSSL not found, skipping certificate: %s"
 msgstr "找不到 OpenSSL/LibreSSL，跳過憑證：%s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:107
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:113
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:98
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:104
 #, python-format
 msgid "Error detecting commercial antivirus: %s"
 msgstr "檢測商業防病毒軟件時發生錯誤：%s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:164
-#, python-format
-msgid "Failed to get Microsoft Defender status: %s"
-msgstr "無法取得Microsoft Defender狀態：%s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:232
-#, python-format
-msgid "Failed to parse Microsoft Defender status JSON: %s"
-msgstr "解析Microsoft Defender狀態JSON失敗：%s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:236
-msgid "Timeout while querying Microsoft Defender status"
-msgstr "查詢 Microsoft Defender 狀態逾時"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:240
-#, python-format
-msgid "Error detecting Microsoft Defender: %s"
-msgstr "檢測 Microsoft Defender 時發生錯誤：%s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:276
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:118
 #, python-format
 msgid "Could not parse datetime string: %s"
 msgstr "無法解析日期時間字符串：%s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:282
-#, python-format
-msgid "Error parsing datetime %s: %s"
-msgstr "解析 datetime %s 時發生錯誤：%s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:341
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:177
 #, python-format
 msgid "Failed to get Microsoft Defender health status: %s"
 msgstr "無法取得Microsoft Defender健康狀態：%s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:403
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:240
 msgid "Timeout while querying Microsoft Defender status on macOS"
 msgstr "在 macOS 上查詢 Microsoft Defender 狀態逾時"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:408
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:245
 #, python-format
 msgid "Error detecting Microsoft Defender on macOS: %s"
 msgstr "在 macOS 上檢測 Microsoft Defender 時發生錯誤：%s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:448
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:285
 #, python-format
 msgid "Could not parse macOS datetime string: %s"
 msgstr "無法解析 macOS 日期時間字符串：%s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:454
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:291
 #, python-format
 msgid "Error parsing macOS datetime %s: %s"
 msgstr "解析 macOS datetime %s 時發生錯誤：%s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:182
+#, python-format
+msgid "Failed to get Microsoft Defender status: %s"
+msgstr "無法取得Microsoft Defender狀態：%s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:197
+#, python-format
+msgid "Failed to parse Microsoft Defender status JSON: %s"
+msgstr "解析Microsoft Defender狀態JSON失敗：%s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:199
+msgid "Timeout while querying Microsoft Defender status"
+msgstr "查詢 Microsoft Defender 狀態逾時"
+
+#: src/sysmanage_agent/collection/defender_windows.py:201
+#, python-format
+msgid "Error detecting Microsoft Defender: %s"
+msgstr "檢測 Microsoft Defender 時發生錯誤：%s"
 
 #: src/sysmanage_agent/collection/graylog_collector.py:65
 #, python-format
@@ -1009,12 +1004,12 @@ msgstr "檢測 Arch 系統更新失敗：%s"
 msgid "Failed to detect SUSE system updates: %s"
 msgstr "無法檢測 SUSE 系統更新：%s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:272
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:275
 #, python-format
 msgid "Failed to detect Ubuntu release upgrades: %s"
 msgstr "無法檢測 Ubuntu 發行版升級：%s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:309
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:312
 #, python-format
 msgid "Failed to detect openSUSE version upgrades: %s"
 msgstr "無法檢測 openSUSE 版本升級：%s"
@@ -1131,12 +1126,12 @@ msgstr "未知裝置"
 msgid "Network discovery capture stopped: %s"
 msgstr "網路探索：擷取已停止：%s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:572
+#: src/sysmanage_agent/collection/network_discovery_collection.py:573
 #, python-format
 msgid "Network discovery raw capture unavailable: %s"
 msgstr "網路探索：無法進行原始擷取：%s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:598
+#: src/sysmanage_agent/collection/network_discovery_collection.py:599
 #, python-format
 msgid ""
 "Network discovery saw more than %d devices in one window; the rest were not "
@@ -1455,43 +1450,43 @@ msgstr "沒有傳送過程名稱，因此無法確認該過程"
 msgid "its name cannot be read, so it cannot be confirmed"
 msgstr "它的名稱無法讀取，因此無法確認"
 
-#: src/sysmanage_agent/collection/reboot_state.py:90
+#: src/sysmanage_agent/collection/reboot_state.py:99
 msgid "Installed Windows updates are waiting for a restart"
 msgstr "已安裝的 Windows 更新正在等待重新啟動"
 
-#: src/sysmanage_agent/collection/reboot_state.py:99
+#: src/sysmanage_agent/collection/reboot_state.py:108
 msgid "Files are waiting to be replaced at the next restart"
 msgstr "有檔案正在等待於下次重新啟動時取代"
 
-#: src/sysmanage_agent/collection/reboot_state.py:108
+#: src/sysmanage_agent/collection/reboot_state.py:129
 #, python-format
 msgid "An update that needs a restart is waiting: %s"
 msgstr "有需要重新啟動的更新正在等待：%s"
 
-#: src/sysmanage_agent/collection/reboot_state.py:117
+#: src/sysmanage_agent/collection/reboot_state.py:138
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
 msgstr "已安裝核心 %(installed)s；正在執行 %(running)s"
 
-#: src/sysmanage_agent/collection/reboot_state.py:126
+#: src/sysmanage_agent/collection/reboot_state.py:147
 msgid "An upgrade is waiting for a restart"
 msgstr "升級正在等待重新啟動"
 
-#: src/sysmanage_agent/collection/reboot_state.py:133
+#: src/sysmanage_agent/collection/reboot_state.py:154
 msgid "A system patch was installed after the last restart"
 msgstr "上次重新啟動後已安裝系統修補程式"
 
-#: src/sysmanage_agent/collection/reboot_state.py:139
+#: src/sysmanage_agent/collection/reboot_state.py:160
 msgid "A new kernel was installed after the last restart"
 msgstr "上次重新啟動後已安裝新的核心"
 
-#: src/sysmanage_agent/collection/release_targets.py:214
+#: src/sysmanage_agent/collection/release_targets.py:255
 #, python-format
 msgid "Could not read the release index %s: %s"
 msgstr "無法讀取發行版索引 %s：%s"
 
-#: src/sysmanage_agent/collection/release_targets.py:241
+#: src/sysmanage_agent/collection/release_targets.py:283
 #, python-format
 msgid "Could not save the release targets: %s"
 msgstr "無法儲存發行版目標：%s"
@@ -1626,8 +1621,8 @@ msgid "Failed to collect winget packages: %s"
 msgstr "收集 winget 套件失敗：%s"
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
-#: src/sysmanage_agent/collection/update_detection_linux.py:340
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:218
+#: src/sysmanage_agent/collection/update_detection_linux.py:343
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:260
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "套用 %s 更新失敗：%s"
@@ -1780,17 +1775,17 @@ msgstr "freebsd-update 逾時"
 msgid "freebsd-update install failed"
 msgstr "freebsd-update install 失敗"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:245
+#: src/sysmanage_agent/collection/update_detection_linux.py:248
 #, python-format
 msgid "Failed to detect Linux system updates: %s"
 msgstr "無法檢測 Linux 系統更新：%s"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:273
+#: src/sysmanage_agent/collection/update_detection_linux.py:276
 #, python-format
 msgid "Failed to detect Linux version upgrades: %s"
 msgstr "無法檢測 Linux 版本升級：%s"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:393
+#: src/sysmanage_agent/collection/update_detection_linux.py:396
 #, python-format
 msgid "Unsupported package manager for apply: %s"
 msgstr "不支援的包管理器用於應用：%s"
@@ -1824,31 +1819,34 @@ msgstr "無法檢測 MacPorts 更新：%s"
 msgid "Failed to update package %s: %s"
 msgstr "更新套件 %s 失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:536
+#: src/sysmanage_agent/collection/update_detection_macos.py:540
 msgid "macOS upgrade failed"
 msgstr "macOS 升級失敗"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:551
+#: src/sysmanage_agent/collection/update_detection_macos.py:555
 msgid "macOS upgrade timed out after 2 hours"
 msgstr "macOS 升級超時，超過 2 小時"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:651
+#: src/sysmanage_agent/collection/update_detection_macos.py:655
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "無法檢測 macOS 版本升級：%s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:68
 msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Install "
-"it from System Settings > General > Software Update on the Mac."
-msgstr "此 Mac 需要卷宗擁有者的密碼才能安裝 macOS 更新。請在這台 Mac 上透過「系統設定」>「一般」>「軟體更新」進行安裝。"
+"This Mac needs a volume owner's password to install macOS updates. Set it on"
+" the host's page in SysManage (Set volume owner password), or install the "
+"update from System Settings > General > Software Update on the Mac."
+msgstr ""
+"這台 Mac 需要卷宗擁有者的密碼才能安裝 macOS 更新。請在 SysManage 的主機頁面上設定 (設定卷宗擁有者密碼)，或在 Mac "
+"上透過「系統設定」>「一般」>「軟體更新」安裝更新。"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:139
 #, python-format
 msgid "Failed to detect App Store updates: %s"
 msgstr "無法偵測 App Store 更新：%s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:158
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:174
 msgid "Software Update no longer lists this update."
 msgstr "軟體更新不再顯示此更新。"
 
@@ -1951,26 +1949,26 @@ msgstr "無法偵測winget更新：%s"
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr "檢測 Chocolatey 更新失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:41
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr "Windows 更新檢測失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:47
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
 msgid "Windows Update detection timed out"
 msgstr "Windows 更新檢測超時"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:50
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr "無法檢測 Windows 系统更新：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:136
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr "解析Windows Update輸出失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:251
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr "無法檢測 Windows 版本升級：%s"
@@ -2086,7 +2084,7 @@ msgid "Failed to shutdown WSL: %s"
 msgstr "關閉 WSL 失敗：%s"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:255
-#: src/sysmanage_agent/communication/child_host_reporter.py:475
+#: src/sysmanage_agent/communication/child_host_reporter.py:493
 #, python-format
 msgid "Child host heartbeat error: %s"
 msgstr "子主機心跳錯誤：%s"
@@ -2104,12 +2102,12 @@ msgid "Had to kill keep-alive process for WSL instance: %s"
 msgstr "必須終止 WSL 實例的 keep-alive 进程：%s"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:470
-#: src/sysmanage_agent/communication/child_host_reporter.py:444
+#: src/sysmanage_agent/communication/child_host_reporter.py:462
 msgid "Failed to send child hosts data"
 msgstr "發送子主機數據失敗"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:477
-#: src/sysmanage_agent/communication/child_host_reporter.py:446
+#: src/sysmanage_agent/communication/child_host_reporter.py:464
 #: src/sysmanage_agent/communication/data_collector.py:433
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
@@ -3366,8 +3364,8 @@ msgid "Refused: a uid or gid must be a whole number above 0"
 msgstr "拒絕: uid 或 gid 必須是大于 0 的整數"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:53
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:113
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:117
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:180
 #, python-format
 msgid "Repository not found: %s"
 msgstr "找不到儲存庫：%s"
@@ -3377,7 +3375,7 @@ msgid "Repository URL is required"
 msgstr "需要儲存庫 URL"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:55
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:172
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
 #, python-format
 msgid "Repository already exists: %s"
 msgstr "儲存庫已存在：%s"
@@ -3397,24 +3395,24 @@ msgid "Error listing %s repositories: %s"
 msgstr "列出 %s 儲存庫時發生錯誤：%s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:266
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:118
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:184
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:122
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:188
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
 #: src/sysmanage_agent/operations/windows_repository_operations.py:238
 msgid "Repository removed successfully"
 msgstr "存儲庫已成功移除"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:267
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:129
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:185
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:133
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:189
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
 #: src/sysmanage_agent/operations/windows_repository_operations.py:239
 msgid "Repository enabled successfully"
 msgstr "存儲庫已成功啟用"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:268
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:131
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:186
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:135
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:190
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
 #: src/sysmanage_agent/operations/windows_repository_operations.py:240
 msgid "Repository disabled successfully"
@@ -3426,8 +3424,8 @@ msgid "Invalid repository URL: %s"
 msgstr "無效的儲存庫 URL：%s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:295
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:183
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:110
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:187
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
 #: src/sysmanage_agent/operations/windows_repository_operations.py:187
 msgid "Repository added successfully"
@@ -3468,7 +3466,7 @@ msgstr "此 restate 無法將 %s 作為工作執行；請升級 restate。"
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:75
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:121
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:205
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:209
 msgid "Homebrew is not installed"
 msgstr "未安裝 Homebrew"
 
@@ -3478,7 +3476,7 @@ msgid "Error listing Homebrew taps: %s"
 msgstr "列出 Homebrew taps 時發生錯誤：%s"
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:116
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:202
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:206
 msgid "Invalid tap format. Use 'user/repo' format"
 msgstr "無效的 tap 格式。使用 'user/repo' 格式"
 
@@ -3528,19 +3526,19 @@ msgstr "列出 NetBSD 存儲庫時發生錯誤：%s"
 msgid "Error adding NetBSD repository: %s"
 msgstr "添加 NetBSD 存放庫時出錯：%s"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:98
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
 msgid "Repository URL is required for FreeBSD pkg"
 msgstr "FreeBSD pkg 需要儲存庫 URL"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
 msgid "Invalid repository name or URL"
 msgstr "無效的儲存庫名稱或 URL"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:169
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:173
 msgid "Repository URL is required for NetBSD pkgin"
 msgstr "NetBSD pkgin 需要儲存庫 URL"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:210
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:214
 msgid "Tap removed successfully"
 msgstr "Tap 移除成功"
 
@@ -3860,15 +3858,15 @@ msgstr "FileNotFoundError：%s"
 msgid "timeout"
 msgstr "逾時"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:773
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:775
 msgid "The deployment plan is not an object"
 msgstr "部署計劃不是對象"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:777
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:779
 msgid "The deployment plan has too many entries"
 msgstr "部署計劃項目過多"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:781
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:783
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4021,16 +4019,16 @@ msgstr "安裝失敗"
 msgid "Homebrew installed successfully"
 msgstr "Homebrew 安裝成功"
 
-#: src/sysmanage_agent/operations/host_grants.py:47
+#: src/sysmanage_agent/operations/host_grants.py:49
 msgid "This host has no SysManage root helper to change its sudo grants."
 msgstr "此主機沒有 SysManage root 助手來變更其 sudo 權限。"
 
-#: src/sysmanage_agent/operations/host_grants.py:54
+#: src/sysmanage_agent/operations/host_grants.py:56
 #, python-format
 msgid "The virtualization grant could not be put in place: %s"
 msgstr "無法授予虛擬化權限：%s"
 
-#: src/sysmanage_agent/operations/host_grants.py:56
+#: src/sysmanage_agent/operations/host_grants.py:58
 #, python-format
 msgid "The virtualization grant could not be removed: %s"
 msgstr "無法移除虛擬化權限：%s"
@@ -4222,6 +4220,54 @@ msgstr "無法保存 IP 轉發設置：%s"
 #, python-format
 msgid "UFW rule failed: %s - %s"
 msgstr "UFW 規則失敗：%s - %s"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:72
+msgid ""
+"The server holds a volume owner password for this Mac but did not send it: "
+"this host has no current client certificate to encrypt it to"
+msgstr "伺服器保存了這台 Mac 的卷宗擁有者密碼，但沒有傳送：此主機沒有可用於加密的有效用戶端憑證"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:77
+msgid ""
+"The volume owner password could not be opened with this host's key (its "
+"certificate changed after the command was queued); try again"
+msgstr "無法用此主機的金鑰開啟卷宗擁有者密碼 (指令排入佇列後其憑證已變更)；請再試一次"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:81
+msgid "The server could not read the volume owner password from OpenBAO"
+msgstr "伺服器無法從 OpenBAO 讀取卷宗擁有者密碼"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:82
+msgid "The volume owner password in the command could not be read"
+msgstr "無法讀取指令中的卷宗擁有者密碼"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:86
+msgid "The volume owner password was refused; set it again"
+msgstr "卷宗擁有者密碼遭到拒絕；請重新設定"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:91
+#, python-format
+msgid ""
+"%s is not a volume owner of this Mac; set the password of an account that is"
+msgstr "%s 不是這台 Mac 的卷宗擁有者；請設定一個卷宗擁有者帳號的密碼"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:144
+#, python-format
+msgid "Timed out after %d seconds"
+msgstr "%d 秒後逾時"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:208
+#, python-format
+msgid "The installer exited with status %d"
+msgstr "安裝程式以狀態 %d 結束"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:255
+msgid "softwareupdate could not download the installer"
+msgstr "softwareupdate 無法下載安裝程式"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:279
+msgid "No macOS installer was found in /Applications"
+msgstr "在 /Applications 中找不到 macOS 安裝程式"
 
 #: src/sysmanage_agent/operations/malware_scan_operations.py:72
 #, python-format
@@ -4448,7 +4494,7 @@ msgid "Scoop installed successfully"
 msgstr "Scoop 安裝成功"
 
 #: src/sysmanage_agent/operations/package_operations.py:39
-#: src/sysmanage_agent/operations/update_operations.py:148
+#: src/sysmanage_agent/operations/update_operations.py:154
 msgid "Invalid package list"
 msgstr "包清單無效"
 
@@ -4587,65 +4633,66 @@ msgstr "查詢包中沒有查詢"
 msgid "Failed to run query pack: %s"
 msgstr "執行查詢包失敗：%s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:166
+#: src/sysmanage_agent/operations/release_upgrade.py:171
 #, python-format
 msgid "Invalid target version: %s"
 msgstr "無效的目標版本：%s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:170
+#: src/sysmanage_agent/operations/release_upgrade.py:175
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "未知的版本升級方法：%s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:176
+#: src/sysmanage_agent/operations/release_upgrade.py:181
 #, python-format
 msgid "%s requires a target version"
 msgstr "%s 需要目標版本"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:206
+#: src/sysmanage_agent/operations/release_upgrade.py:211
 #, python-format
 msgid "Cannot tell which Debian release to upgrade to: %s"
 msgstr "無法判斷要升級到哪個 Debian 版本：%s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:213
+#: src/sysmanage_agent/operations/release_upgrade.py:218
 #, python-format
 msgid "No APT sources found to move to %s"
 msgstr "找不到可切換到 %s 的 APT 來源"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:328
+#: src/sysmanage_agent/operations/release_upgrade.py:333
 msgid "Arch Linux is a rolling release; there is no release to upgrade to"
 msgstr "Arch Linux 是滾動發行版，沒有可升級到的版本"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:113
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:114
 #, python-format
 msgid "leapp has no in-place upgrade from release %s of this distribution"
 msgstr "leapp 不支援從此發行版的 %s 版本進行就地升級"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:120
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:121
 #, python-format
 msgid ""
 "leapp upgrades only to the next major release (%(next)s), not %(target)s"
 msgstr "leapp 只能升級到下一個主要版本（%(next)s），不能升級到 %(target)s"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:124
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:125
 msgid ""
 "leapp is not installed and no repository provides it; add the ELevate "
 "repository (https://wiki.almalinux.org/elevate/) first"
 msgstr ""
 "未安裝 leapp，也沒有提供它的軟體庫；請先新增 ELevate 軟體庫（https://wiki.almalinux.org/elevate/）"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:143
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:144
 #, python-format
 msgid "leapp found problems that block the upgrade; see %s"
 msgstr "leapp 發現了阻止升級的問題；請參閱 %s"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:178
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:179
 msgid ""
-"macOS upgrades on Apple Silicon need a volume owner's password, which the "
-"agent does not have"
-msgstr "在 Apple Silicon 上升級 macOS 需要磁碟區擁有者的密碼，而代理程式沒有該密碼"
+"macOS upgrades on Apple Silicon need a volume owner's password; set it in "
+"SysManage (Set volume owner password) and try again"
+msgstr ""
+"在搭載 Apple 晶片的 Mac 上升級 macOS 需要卷宗擁有者的密碼；請在 SysManage 中設定 (設定卷宗擁有者密碼) 後再試一次"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:204
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:205
 msgid ""
 "Windows Server has no feature updates; an in-place upgrade needs the "
 "installation media"
@@ -4963,16 +5010,16 @@ msgstr "系統將在 1 分鐘後關閉"
 msgid "Failed to shutdown system: %s"
 msgstr "關閉系統失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:471
+#: src/sysmanage_agent/operations/system_control.py:506
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "更新代理失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:515
+#: src/sysmanage_agent/operations/system_control.py:550
 msgid "The snap store updates this agent automatically"
 msgstr "Snap 商店會自動更新此代理"
 
-#: src/sysmanage_agent/operations/system_control.py:535
+#: src/sysmanage_agent/operations/system_control.py:570
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself. On the host, run "
@@ -4982,27 +5029,27 @@ msgstr ""
 "Flatpak 沙箱無法自行更新代理。請在主機上執行 %(command)s，或使用 %(script)s "
 "安裝代理的服務，該服務會在每次啟動時更新代理。"
 
-#: src/sysmanage_agent/operations/system_control.py:550
+#: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
 " its service runs %(command)s before starting it again."
 msgstr "Flatpak 沙箱無法自行更新代理：代理現在停止，其服務會在重新啟動它之前執行 %(command)s。"
 
-#: src/sysmanage_agent/operations/system_control.py:566
+#: src/sysmanage_agent/operations/system_control.py:601
 msgid "Cannot detect Linux distribution"
 msgstr "無法偵測 Linux 發行版"
 
-#: src/sysmanage_agent/operations/system_control.py:594
+#: src/sysmanage_agent/operations/system_control.py:629
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "不支援的 Linux 發行版：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:613
+#: src/sysmanage_agent/operations/system_control.py:648
 msgid "The agent is already at the latest version its repository offers"
 msgstr "代理已經是其儲存庫提供的最新版本"
 
-#: src/sysmanage_agent/operations/system_control.py:620
+#: src/sysmanage_agent/operations/system_control.py:655
 msgid ""
 "No package repository on this host offers sysmanage-agent (it was installed "
 "from a downloaded package), so it cannot update itself. Add the SysManage "
@@ -5011,36 +5058,36 @@ msgstr ""
 "此主機上沒有任何套件儲存庫提供 sysmanage-agent（它是從下載的套件安裝的），因此無法自行更新。請新增 SysManage "
 "套件儲存庫，或手動安裝新套件。"
 
-#: src/sysmanage_agent/operations/system_control.py:633
+#: src/sysmanage_agent/operations/system_control.py:668
 msgid "Agent updated successfully"
 msgstr "代理更新成功"
 
-#: src/sysmanage_agent/operations/system_control.py:651
+#: src/sysmanage_agent/operations/system_control.py:686
 msgid "This agent runs from a source checkout; update it there"
 msgstr "此代理從原始碼簽出目錄執行；請在那裡更新它"
 
-#: src/sysmanage_agent/operations/system_control.py:667
-#: src/sysmanage_agent/operations/system_control.py:668
+#: src/sysmanage_agent/operations/system_control.py:702
+#: src/sysmanage_agent/operations/system_control.py:703
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "代理升級失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:672
+#: src/sysmanage_agent/operations/system_control.py:707
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "代理已經是最新版本（%s）"
 
-#: src/sysmanage_agent/operations/system_control.py:679
+#: src/sysmanage_agent/operations/system_control.py:714
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "已開始將代理升級至 %s；安裝完成後代理會重新啟動"
 
-#: src/sysmanage_agent/operations/system_control.py:741
+#: src/sysmanage_agent/operations/system_control.py:776
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "傳送防毒狀態更新失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:763
+#: src/sysmanage_agent/operations/system_control.py:798
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "傳送商業防毒狀態更新失敗：%s"
@@ -5159,64 +5206,64 @@ msgstr "無法檢查重新啟動狀態：%s"
 msgid "Failed to send reboot status update: %s"
 msgstr "傳送重啟狀態更新失敗：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:90
+#: src/sysmanage_agent/operations/update_operations.py:91
 #, python-format
 msgid "Failed to check updates: %s"
 msgstr "無法檢查更新：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:118
+#: src/sysmanage_agent/operations/update_operations.py:119
 msgid "No packages specified for update"
 msgstr "未指定要更新的套件"
 
-#: src/sysmanage_agent/operations/update_operations.py:138
+#: src/sysmanage_agent/operations/update_operations.py:144
 msgid "Updates started in background"
 msgstr "背景開始更新"
 
-#: src/sysmanage_agent/operations/update_operations.py:142
+#: src/sysmanage_agent/operations/update_operations.py:148
 #, python-format
 msgid "Failed to start updates: %s"
 msgstr "啟動更新失敗：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:242
+#: src/sysmanage_agent/operations/update_operations.py:248
 #, python-format
 msgid "No package manager specified for %s"
 msgstr "未為 %s 指定套件管理器"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/operations/update_operations.py:274
+#: src/sysmanage_agent/operations/update_operations.py:280
 #, python-format
 msgid "Could not determine package manager for %s"
 msgstr "無法確定 %s 的套件管理員"
 
-#: src/sysmanage_agent/operations/update_operations.py:299
-#: src/sysmanage_agent/operations/update_operations.py:303
+#: src/sysmanage_agent/operations/update_operations.py:305
+#: src/sysmanage_agent/operations/update_operations.py:309
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "在更新後無法升級代理: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:316
+#: src/sysmanage_agent/operations/update_operations.py:322
 msgid "Failed to send update results, will retry..."
 msgstr "發送更新結果失敗，將重試..."
 
-#: src/sysmanage_agent/operations/update_operations.py:326
+#: src/sysmanage_agent/operations/update_operations.py:332
 #, python-format
 msgid "Failed to send update results after %d attempts"
 msgstr "%d 次嘗試後傳送更新結果失敗"
 
-#: src/sysmanage_agent/operations/update_operations.py:355
+#: src/sysmanage_agent/operations/update_operations.py:361
 msgid "Could not send fresh update list - not connected"
 msgstr "無法傳送新的更新清單 - 未連線"
 
-#: src/sysmanage_agent/operations/update_operations.py:429
+#: src/sysmanage_agent/operations/update_operations.py:438
 msgid "No valid packages found for update"
 msgstr "未找到有效的更新套件"
 
-#: src/sysmanage_agent/operations/update_operations.py:458
+#: src/sysmanage_agent/operations/update_operations.py:467
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "批次後重新掃描更新失敗：%s"
 
-#: src/sysmanage_agent/operations/update_operations.py:464
+#: src/sysmanage_agent/operations/update_operations.py:473
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "背景更新過程失敗：%s"
@@ -5615,6 +5662,32 @@ msgstr "WSL 狀態檢查超時"
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "檢查 WSL 支持時出錯：%s"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py
+msgid ""
+"A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
+"key path, or must be explicitly marked as an unsigned internal repository"
+msgstr "FreeBSD 儲存庫需要簽章類型（pubkey 或 fingerprints）和金鑰路徑，否則必須明確標示為未簽署的內部儲存庫"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py
+msgid ""
+"Invalid signature key path: it must be an absolute path under /etc, "
+"/usr/local/etc or /usr/share/keys"
+msgstr "簽章金鑰路徑無效：必須是 /etc、/usr/local/etc 或 /usr/share/keys 下的絕對路徑"
+
+#, python-format
+#~ msgid "Error parsing datetime %s: %s"
+#~ msgstr "解析 datetime %s 時發生錯誤：%s"
+
+#~ msgid ""
+#~ "This Mac needs a volume owner's password to install macOS updates. Install "
+#~ "it from System Settings > General > Software Update on the Mac."
+#~ msgstr "此 Mac 需要卷宗擁有者的密碼才能安裝 macOS 更新。請在這台 Mac 上透過「系統設定」>「一般」>「軟體更新」進行安裝。"
+
+#~ msgid ""
+#~ "macOS upgrades on Apple Silicon need a volume owner's password, which the "
+#~ "agent does not have"
+#~ msgstr "在 Apple Silicon 上升級 macOS 需要磁碟區擁有者的密碼，而代理程式沒有該密碼"
 
 #, python-format
 #~ msgid ""

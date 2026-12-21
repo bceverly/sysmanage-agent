@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 14:40-0500\n"
+"POT-Creation-Date: 2026-12-20 16:52-0500\n"
 "Language: it\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -859,65 +859,60 @@ msgstr ""
 msgid "OpenSSL/LibreSSL not found, skipping certificate: %s"
 msgstr "OpenSSL/LibreSSL non trovato, certificato saltato: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:107
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:113
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:98
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:104
 #, python-format
 msgid "Error detecting commercial antivirus: %s"
 msgstr "Errore durante la detezione di un antivirus commerciale: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:164
-#, python-format
-msgid "Failed to get Microsoft Defender status: %s"
-msgstr "Impossibile ottenere lo stato di Microsoft Defender: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:232
-#, python-format
-msgid "Failed to parse Microsoft Defender status JSON: %s"
-msgstr "Impossibile analizzare lo stato JSON di Microsoft Defender: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:236
-msgid "Timeout while querying Microsoft Defender status"
-msgstr "Timeout durante l'interrogazione dello stato di Microsoft Defender"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:240
-#, python-format
-msgid "Error detecting Microsoft Defender: %s"
-msgstr "Errore durante la detezione di Microsoft Defender: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:276
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:118
 #, python-format
 msgid "Could not parse datetime string: %s"
 msgstr "Impossibile analizzare la stringa datetime: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:282
-#, python-format
-msgid "Error parsing datetime %s: %s"
-msgstr "Errore nell'analisi di datetime %s: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:341
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:177
 #, python-format
 msgid "Failed to get Microsoft Defender health status: %s"
 msgstr "Impossibile ottenere lo stato della salute di Microsoft Defender: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:403
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:240
 msgid "Timeout while querying Microsoft Defender status on macOS"
 msgstr ""
 "Timeout durante l'interrogazione dello stato di Microsoft Defender su macOS"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:408
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:245
 #, python-format
 msgid "Error detecting Microsoft Defender on macOS: %s"
 msgstr "Errore durante la detezione di Microsoft Defender su macOS: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:448
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:285
 #, python-format
 msgid "Could not parse macOS datetime string: %s"
 msgstr "Impossibile analizzare la stringa datetime macOS: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:454
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:291
 #, python-format
 msgid "Error parsing macOS datetime %s: %s"
 msgstr "Errore nell'analisi del datetime macOS %s: %s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:182
+#, python-format
+msgid "Failed to get Microsoft Defender status: %s"
+msgstr "Impossibile ottenere lo stato di Microsoft Defender: %s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:197
+#, python-format
+msgid "Failed to parse Microsoft Defender status JSON: %s"
+msgstr "Impossibile analizzare lo stato JSON di Microsoft Defender: %s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:199
+msgid "Timeout while querying Microsoft Defender status"
+msgstr "Timeout durante l'interrogazione dello stato di Microsoft Defender"
+
+#: src/sysmanage_agent/collection/defender_windows.py:201
+#, python-format
+msgid "Error detecting Microsoft Defender: %s"
+msgstr "Errore durante la detezione di Microsoft Defender: %s"
 
 #: src/sysmanage_agent/collection/graylog_collector.py:65
 #, python-format
@@ -1134,12 +1129,12 @@ msgstr "Impossibile individuare gli aggiornamenti del sistema Arch: %s"
 msgid "Failed to detect SUSE system updates: %s"
 msgstr "Impossibile rilevare gli aggiornamenti del sistema SUSE: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:272
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:275
 #, python-format
 msgid "Failed to detect Ubuntu release upgrades: %s"
 msgstr "Impossibile rilevare gli aggiornamenti di versione Ubuntu: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:309
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:312
 #, python-format
 msgid "Failed to detect openSUSE version upgrades: %s"
 msgstr "Impossibile rilevare gli aggiornamenti della versione openSUSE: %s"
@@ -1256,12 +1251,12 @@ msgstr "Dispositivo Sconosciuto"
 msgid "Network discovery capture stopped: %s"
 msgstr "Rilevamento di rete: acquisizione interrotta: %s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:572
+#: src/sysmanage_agent/collection/network_discovery_collection.py:573
 #, python-format
 msgid "Network discovery raw capture unavailable: %s"
 msgstr "Rilevamento di rete: acquisizione diretta non disponibile: %s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:598
+#: src/sysmanage_agent/collection/network_discovery_collection.py:599
 #, python-format
 msgid ""
 "Network discovery saw more than %d devices in one window; the rest were not "
@@ -1590,43 +1585,43 @@ msgstr ""
 msgid "its name cannot be read, so it cannot be confirmed"
 msgstr "il suo nome non può essere letto, quindi non può essere confermato"
 
-#: src/sysmanage_agent/collection/reboot_state.py:90
+#: src/sysmanage_agent/collection/reboot_state.py:99
 msgid "Installed Windows updates are waiting for a restart"
 msgstr "Gli aggiornamenti di Windows installati attendono un riavvio"
 
-#: src/sysmanage_agent/collection/reboot_state.py:99
+#: src/sysmanage_agent/collection/reboot_state.py:108
 msgid "Files are waiting to be replaced at the next restart"
 msgstr "I file sono in attesa di essere sostituiti al prossimo riavvio"
 
-#: src/sysmanage_agent/collection/reboot_state.py:108
+#: src/sysmanage_agent/collection/reboot_state.py:129
 #, python-format
 msgid "An update that needs a restart is waiting: %s"
 msgstr "Un aggiornamento che richiede un riavvio è in attesa: %s"
 
-#: src/sysmanage_agent/collection/reboot_state.py:117
+#: src/sysmanage_agent/collection/reboot_state.py:138
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
 msgstr "Il kernel %(installed)s è installato; %(running)s è in esecuzione"
 
-#: src/sysmanage_agent/collection/reboot_state.py:126
+#: src/sysmanage_agent/collection/reboot_state.py:147
 msgid "An upgrade is waiting for a restart"
 msgstr "Un upgrade è in attesa di un riavvio"
 
-#: src/sysmanage_agent/collection/reboot_state.py:133
+#: src/sysmanage_agent/collection/reboot_state.py:154
 msgid "A system patch was installed after the last restart"
 msgstr "È stata installata una patch di sistema dopo l'ultimo riavvio"
 
-#: src/sysmanage_agent/collection/reboot_state.py:139
+#: src/sysmanage_agent/collection/reboot_state.py:160
 msgid "A new kernel was installed after the last restart"
 msgstr "Un nuovo kernel è stato installato dopo l'ultimo riavvio"
 
-#: src/sysmanage_agent/collection/release_targets.py:214
+#: src/sysmanage_agent/collection/release_targets.py:255
 #, python-format
 msgid "Could not read the release index %s: %s"
 msgstr "Impossibile leggere l'indice delle versioni %s: %s"
 
-#: src/sysmanage_agent/collection/release_targets.py:241
+#: src/sysmanage_agent/collection/release_targets.py:283
 #, python-format
 msgid "Could not save the release targets: %s"
 msgstr "Impossibile salvare le versioni di destinazione: %s"
@@ -1761,8 +1756,8 @@ msgid "Failed to collect winget packages: %s"
 msgstr "Impossibile raccogliere/i pacchetti winget: %s"
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
-#: src/sysmanage_agent/collection/update_detection_linux.py:340
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:218
+#: src/sysmanage_agent/collection/update_detection_linux.py:343
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:260
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "Errore nell'applicazione degli aggiornamenti %s: %s"
@@ -1918,17 +1913,17 @@ msgstr "freebsd-update è andato in timeout"
 msgid "freebsd-update install failed"
 msgstr "freebsd-update install non è riuscito"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:245
+#: src/sysmanage_agent/collection/update_detection_linux.py:248
 #, python-format
 msgid "Failed to detect Linux system updates: %s"
 msgstr "Impossibile rilevare gli aggiornamenti del sistema Linux: %s"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:273
+#: src/sysmanage_agent/collection/update_detection_linux.py:276
 #, python-format
 msgid "Failed to detect Linux version upgrades: %s"
 msgstr "Impossibile rilevare gli aggiornamenti della versione di Linux: %s"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:393
+#: src/sysmanage_agent/collection/update_detection_linux.py:396
 #, python-format
 msgid "Unsupported package manager for apply: %s"
 msgstr "Gestore di pacchetti non supportato per l'applicazione: %s"
@@ -1962,34 +1957,37 @@ msgstr "Impossibile rilevare gli aggiornamenti da MacPorts: %s"
 msgid "Failed to update package %s: %s"
 msgstr "Errore nell'aggiornamento del pacchetto %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:536
+#: src/sysmanage_agent/collection/update_detection_macos.py:540
 msgid "macOS upgrade failed"
 msgstr "aggiornamento di macOS non riuscito"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:551
+#: src/sysmanage_agent/collection/update_detection_macos.py:555
 msgid "macOS upgrade timed out after 2 hours"
 msgstr "aggiornamento di macOS terminato per timeout dopo 2 ore"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:651
+#: src/sysmanage_agent/collection/update_detection_macos.py:655
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "Impossibile rilevare gli aggiornamenti della versione macOS: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:68
 msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Install "
-"it from System Settings > General > Software Update on the Mac."
+"This Mac needs a volume owner's password to install macOS updates. Set it on"
+" the host's page in SysManage (Set volume owner password), or install the "
+"update from System Settings > General > Software Update on the Mac."
 msgstr ""
-"Questo Mac richiede la password di un proprietario del volume per installare"
-" gli aggiornamenti di macOS. Installalo sul Mac da Impostazioni di Sistema >"
-" Generali > Aggiornamento Software."
+"Questo Mac ha bisogno della password di un proprietario del volume per "
+"installare gli aggiornamenti di macOS. Impostatela nella pagina dell'host in"
+" SysManage (Imposta la password del proprietario del volume), oppure "
+"installate l'aggiornamento sul Mac da Impostazioni di Sistema > Generali > "
+"Aggiornamento Software."
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:139
 #, python-format
 msgid "Failed to detect App Store updates: %s"
 msgstr "Non è stato possibile rilevare gli aggiornamenti dell'App Store: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:158
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:174
 msgid "Software Update no longer lists this update."
 msgstr "Aggiornamento software non elenca più questo aggiornamento."
 
@@ -2094,26 +2092,26 @@ msgstr "Impossibile rilevare gli aggiornamenti di winget: %s"
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr "Impossibile individuare gli aggiornamenti Chocolatey: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:41
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr "Rilevamento delle aggiornazioni Windows fallito: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:47
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
 msgid "Windows Update detection timed out"
 msgstr "Rilevamento delle aggiornazioni Windows in timeout"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:50
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr "Impossibile rilevare gli aggiornamenti del sistema Windows: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:136
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr "Impossibile analizzare l'output degli aggiornamenti Windows: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:251
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr "Impossibile rilevare gli aggiornamenti della versione di Windows: %s"
@@ -2229,7 +2227,7 @@ msgid "Failed to shutdown WSL: %s"
 msgstr "Impossibile arrestare WSL: %s"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:255
-#: src/sysmanage_agent/communication/child_host_reporter.py:475
+#: src/sysmanage_agent/communication/child_host_reporter.py:493
 #, python-format
 msgid "Child host heartbeat error: %s"
 msgstr "Errore battito cardiaco del figlio host: %s"
@@ -2247,12 +2245,12 @@ msgid "Had to kill keep-alive process for WSL instance: %s"
 msgstr "Ho dovuto terminare il processo keep-alive per l'istanza WSL: %s"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:470
-#: src/sysmanage_agent/communication/child_host_reporter.py:444
+#: src/sysmanage_agent/communication/child_host_reporter.py:462
 msgid "Failed to send child hosts data"
 msgstr "Impossibile inviare i dati dei sotto-host"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:477
-#: src/sysmanage_agent/communication/child_host_reporter.py:446
+#: src/sysmanage_agent/communication/child_host_reporter.py:464
 #: src/sysmanage_agent/communication/data_collector.py:433
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
@@ -3602,8 +3600,8 @@ msgid "Refused: a uid or gid must be a whole number above 0"
 msgstr "Rifiutato: un uid o gid deve essere un numero intero superiore a 0"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:53
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:113
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:117
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:180
 #, python-format
 msgid "Repository not found: %s"
 msgstr "Repository non trovato: %s"
@@ -3613,7 +3611,7 @@ msgid "Repository URL is required"
 msgstr "L'URL del repository è obbligatorio"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:55
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:172
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
 #, python-format
 msgid "Repository already exists: %s"
 msgstr "Il repository esiste già: %s"
@@ -3633,24 +3631,24 @@ msgid "Error listing %s repositories: %s"
 msgstr "Errore nell'elenco dei repository %s: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:266
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:118
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:184
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:122
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:188
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
 #: src/sysmanage_agent/operations/windows_repository_operations.py:238
 msgid "Repository removed successfully"
 msgstr "Repository rimossa con successo"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:267
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:129
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:185
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:133
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:189
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
 #: src/sysmanage_agent/operations/windows_repository_operations.py:239
 msgid "Repository enabled successfully"
 msgstr "Repository abilitata con successo"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:268
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:131
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:186
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:135
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:190
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
 #: src/sysmanage_agent/operations/windows_repository_operations.py:240
 msgid "Repository disabled successfully"
@@ -3662,8 +3660,8 @@ msgid "Invalid repository URL: %s"
 msgstr "URL del repository non valido: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:295
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:183
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:110
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:187
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
 #: src/sysmanage_agent/operations/windows_repository_operations.py:187
 msgid "Repository added successfully"
@@ -3708,7 +3706,7 @@ msgstr "Questo restate non può eseguire %s come processo; aggiorna restate."
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:75
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:121
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:205
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:209
 msgid "Homebrew is not installed"
 msgstr "Homebrew non è installato"
 
@@ -3718,7 +3716,7 @@ msgid "Error listing Homebrew taps: %s"
 msgstr "Errore nell'elenco delle Homebrew taps: %s"
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:116
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:202
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:206
 msgid "Invalid tap format. Use 'user/repo' format"
 msgstr "Formato tap non valido. Usare il formato 'user/repo'"
 
@@ -3768,19 +3766,19 @@ msgstr "Errore nell'elenco dei repository NetBSD: %s"
 msgid "Error adding NetBSD repository: %s"
 msgstr "Errore nell'aggiunta del repository NetBSD: %s"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:98
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
 msgid "Repository URL is required for FreeBSD pkg"
 msgstr "L'URL del repository è richiesto per FreeBSD pkg"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
 msgid "Invalid repository name or URL"
 msgstr "Nome o URL del repository non validi"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:169
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:173
 msgid "Repository URL is required for NetBSD pkgin"
 msgstr "L'URL del repository è richiesto per NetBSD pkgin"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:210
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:214
 msgid "Tap removed successfully"
 msgstr "Tap rimosso correttamente"
 
@@ -4124,15 +4122,15 @@ msgstr "FileNotFoundError: %s"
 msgid "timeout"
 msgstr "timeout"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:773
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:775
 msgid "The deployment plan is not an object"
 msgstr "Il piano di distribuzione non è un oggetto"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:777
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:779
 msgid "The deployment plan has too many entries"
 msgstr "Il piano di distribuzione contiene troppi elementi"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:781
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:783
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4293,18 +4291,18 @@ msgstr "Installazione fallita"
 msgid "Homebrew installed successfully"
 msgstr "Homebrew installato correttamente"
 
-#: src/sysmanage_agent/operations/host_grants.py:47
+#: src/sysmanage_agent/operations/host_grants.py:49
 msgid "This host has no SysManage root helper to change its sudo grants."
 msgstr ""
 "Questo host non ha un helper root SysManage per modificare le sue "
 "concessioni sudo."
 
-#: src/sysmanage_agent/operations/host_grants.py:54
+#: src/sysmanage_agent/operations/host_grants.py:56
 #, python-format
 msgid "The virtualization grant could not be put in place: %s"
 msgstr "Non è stato possibile attivare la concessione di virtualizzazione: %s"
 
-#: src/sysmanage_agent/operations/host_grants.py:56
+#: src/sysmanage_agent/operations/host_grants.py:58
 #, python-format
 msgid "The virtualization grant could not be removed: %s"
 msgstr ""
@@ -4501,6 +4499,69 @@ msgstr "Impossibile mantenere la configurazione di forwarding IP: %s"
 #, python-format
 msgid "UFW rule failed: %s - %s"
 msgstr "Regola UFW fallita: %s - %s"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:72
+msgid ""
+"The server holds a volume owner password for this Mac but did not send it: "
+"this host has no current client certificate to encrypt it to"
+msgstr ""
+"Il server ha una password del proprietario del volume per questo Mac ma non "
+"l'ha inviata: questo host non ha un certificato client valido per cui "
+"cifrarla"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:77
+msgid ""
+"The volume owner password could not be opened with this host's key (its "
+"certificate changed after the command was queued); try again"
+msgstr ""
+"Non è stato possibile aprire la password del proprietario del volume con la "
+"chiave di questo host (il suo certificato è cambiato dopo che il comando è "
+"stato messo in coda); riprovate"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:81
+msgid "The server could not read the volume owner password from OpenBAO"
+msgstr ""
+"Il server non è riuscito a leggere la password del proprietario del volume "
+"da OpenBAO"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:82
+msgid "The volume owner password in the command could not be read"
+msgstr ""
+"Non è stato possibile leggere la password del proprietario del volume "
+"contenuta nel comando"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:86
+msgid "The volume owner password was refused; set it again"
+msgstr ""
+"La password del proprietario del volume è stata rifiutata; impostatela di "
+"nuovo"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:91
+#, python-format
+msgid ""
+"%s is not a volume owner of this Mac; set the password of an account that is"
+msgstr ""
+"%s non è un proprietario del volume di questo Mac; impostate la password di "
+"un account che lo sia"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:144
+#, python-format
+msgid "Timed out after %d seconds"
+msgstr "Tempo scaduto dopo %d secondi"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:208
+#, python-format
+msgid "The installer exited with status %d"
+msgstr "Il programma di installazione è terminato con lo stato %d"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:255
+msgid "softwareupdate could not download the installer"
+msgstr ""
+"softwareupdate non è riuscito a scaricare il programma di installazione"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:279
+msgid "No macOS installer was found in /Applications"
+msgstr "Nessun programma di installazione di macOS trovato in /Applications"
 
 #: src/sysmanage_agent/operations/malware_scan_operations.py:72
 #, python-format
@@ -4731,7 +4792,7 @@ msgid "Scoop installed successfully"
 msgstr "Scoop installato correttamente"
 
 #: src/sysmanage_agent/operations/package_operations.py:39
-#: src/sysmanage_agent/operations/update_operations.py:148
+#: src/sysmanage_agent/operations/update_operations.py:154
 msgid "Invalid package list"
 msgstr "Elenco dei pacchetti non valido."
 
@@ -4881,45 +4942,45 @@ msgstr "Il pacchetto di query non contiene query."
 msgid "Failed to run query pack: %s"
 msgstr "Non è stato possibile eseguire il pacchetto di query: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:166
+#: src/sysmanage_agent/operations/release_upgrade.py:171
 #, python-format
 msgid "Invalid target version: %s"
 msgstr "Versione di destinazione non valida: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:170
+#: src/sysmanage_agent/operations/release_upgrade.py:175
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "Metodo di aggiornamento della release sconosciuto: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:176
+#: src/sysmanage_agent/operations/release_upgrade.py:181
 #, python-format
 msgid "%s requires a target version"
 msgstr "%s richiede una versione di destinazione"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:206
+#: src/sysmanage_agent/operations/release_upgrade.py:211
 #, python-format
 msgid "Cannot tell which Debian release to upgrade to: %s"
 msgstr "Impossibile stabilire a quale release di Debian aggiornare: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:213
+#: src/sysmanage_agent/operations/release_upgrade.py:218
 #, python-format
 msgid "No APT sources found to move to %s"
 msgstr "Nessuna sorgente APT trovata da spostare a %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:328
+#: src/sysmanage_agent/operations/release_upgrade.py:333
 msgid "Arch Linux is a rolling release; there is no release to upgrade to"
 msgstr ""
 "Arch Linux è una distribuzione rolling release; non esiste una release a cui"
 " aggiornare"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:113
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:114
 #, python-format
 msgid "leapp has no in-place upgrade from release %s of this distribution"
 msgstr ""
 "leapp non offre un aggiornamento sul posto dalla versione %s di questa "
 "distribuzione"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:120
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:121
 #, python-format
 msgid ""
 "leapp upgrades only to the next major release (%(next)s), not %(target)s"
@@ -4927,7 +4988,7 @@ msgstr ""
 "leapp aggiorna solo alla versione principale successiva (%(next)s), non a "
 "%(target)s"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:124
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:125
 msgid ""
 "leapp is not installed and no repository provides it; add the ELevate "
 "repository (https://wiki.almalinux.org/elevate/) first"
@@ -4935,20 +4996,21 @@ msgstr ""
 "leapp non è installato e nessun repository lo fornisce; aggiungere prima il "
 "repository ELevate (https://wiki.almalinux.org/elevate/)"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:143
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:144
 #, python-format
 msgid "leapp found problems that block the upgrade; see %s"
 msgstr "leapp ha trovato problemi che bloccano l'aggiornamento; vedere %s"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:178
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:179
 msgid ""
-"macOS upgrades on Apple Silicon need a volume owner's password, which the "
-"agent does not have"
+"macOS upgrades on Apple Silicon need a volume owner's password; set it in "
+"SysManage (Set volume owner password) and try again"
 msgstr ""
-"Gli aggiornamenti di macOS su Apple Silicon richiedono la password di un "
-"proprietario del volume, che l'agente non possiede"
+"Gli aggiornamenti di versione di macOS su Apple Silicon richiedono la "
+"password di un proprietario del volume; impostatela in SysManage (Imposta la"
+" password del proprietario del volume) e riprovate"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:204
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:205
 msgid ""
 "Windows Server has no feature updates; an in-place upgrade needs the "
 "installation media"
@@ -5297,16 +5359,16 @@ msgstr "Spegnimento del sistema programmato tra 1 minuto"
 msgid "Failed to shutdown system: %s"
 msgstr "Impossibile arrestare il sistema: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:471
+#: src/sysmanage_agent/operations/system_control.py:506
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "Aggiornamento agente non riuscito: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:515
+#: src/sysmanage_agent/operations/system_control.py:550
 msgid "The snap store updates this agent automatically"
 msgstr "Lo Snap Store aggiorna questo agente automaticamente"
 
-#: src/sysmanage_agent/operations/system_control.py:535
+#: src/sysmanage_agent/operations/system_control.py:570
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself. On the host, run "
@@ -5317,7 +5379,7 @@ msgstr ""
 "%(command)s oppure installare il servizio dell'agente con %(script)s, che "
 "aggiorna l'agente a ogni avvio."
 
-#: src/sysmanage_agent/operations/system_control.py:550
+#: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
@@ -5326,20 +5388,20 @@ msgstr ""
 "La sandbox Flatpak non può aggiornare l'agente da sola: l'agente si arresta "
 "ora e il suo servizio esegue %(command)s prima di avviarlo di nuovo."
 
-#: src/sysmanage_agent/operations/system_control.py:566
+#: src/sysmanage_agent/operations/system_control.py:601
 msgid "Cannot detect Linux distribution"
 msgstr "Impossibile rilevare la distribuzione Linux"
 
-#: src/sysmanage_agent/operations/system_control.py:594
+#: src/sysmanage_agent/operations/system_control.py:629
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "Distribuzione Linux non supportata: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:613
+#: src/sysmanage_agent/operations/system_control.py:648
 msgid "The agent is already at the latest version its repository offers"
 msgstr "L'agente è già all'ultima versione offerta dal suo repository"
 
-#: src/sysmanage_agent/operations/system_control.py:620
+#: src/sysmanage_agent/operations/system_control.py:655
 msgid ""
 "No package repository on this host offers sysmanage-agent (it was installed "
 "from a downloaded package), so it cannot update itself. Add the SysManage "
@@ -5350,39 +5412,39 @@ msgstr ""
 "Aggiungere il repository dei pacchetti di SysManage oppure installare "
 "manualmente il nuovo pacchetto."
 
-#: src/sysmanage_agent/operations/system_control.py:633
+#: src/sysmanage_agent/operations/system_control.py:668
 msgid "Agent updated successfully"
 msgstr "Agente aggiornato con successo"
 
-#: src/sysmanage_agent/operations/system_control.py:651
+#: src/sysmanage_agent/operations/system_control.py:686
 msgid "This agent runs from a source checkout; update it there"
 msgstr ""
 "Questo agente viene eseguito da un checkout della sorgente; aggiornalo lì"
 
-#: src/sysmanage_agent/operations/system_control.py:667
-#: src/sysmanage_agent/operations/system_control.py:668
+#: src/sysmanage_agent/operations/system_control.py:702
+#: src/sysmanage_agent/operations/system_control.py:703
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "L'aggiornamento dell'agente è fallito: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:672
+#: src/sysmanage_agent/operations/system_control.py:707
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "L'agente è già alla versione più recente (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:679
+#: src/sysmanage_agent/operations/system_control.py:714
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr ""
 "L'aggiornamento dell'agente a %s è iniziato; l'agente si riavvia al "
 "completamento dell'installazione"
 
-#: src/sysmanage_agent/operations/system_control.py:741
+#: src/sysmanage_agent/operations/system_control.py:776
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Impossibile inviare l'aggiornamento dello stato antivirus: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:763
+#: src/sysmanage_agent/operations/system_control.py:798
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr ""
@@ -5505,64 +5567,64 @@ msgstr "Impossibile controllare lo stato di riavvio: %s"
 msgid "Failed to send reboot status update: %s"
 msgstr "Impossibile inviare l'aggiornamento dello stato riavvio: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:90
+#: src/sysmanage_agent/operations/update_operations.py:91
 #, python-format
 msgid "Failed to check updates: %s"
 msgstr "Impossibile controllare gli aggiornamenti: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:118
+#: src/sysmanage_agent/operations/update_operations.py:119
 msgid "No packages specified for update"
 msgstr "Nessun pacchetto specificato per l'aggiornamento"
 
-#: src/sysmanage_agent/operations/update_operations.py:138
+#: src/sysmanage_agent/operations/update_operations.py:144
 msgid "Updates started in background"
 msgstr "Aggiornamenti avviati in background"
 
-#: src/sysmanage_agent/operations/update_operations.py:142
+#: src/sysmanage_agent/operations/update_operations.py:148
 #, python-format
 msgid "Failed to start updates: %s"
 msgstr "Impossibile avviare gli aggiornamenti: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:242
+#: src/sysmanage_agent/operations/update_operations.py:248
 #, python-format
 msgid "No package manager specified for %s"
 msgstr "Nessun gestore dei pacchetti specificato per %s"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/operations/update_operations.py:274
+#: src/sysmanage_agent/operations/update_operations.py:280
 #, python-format
 msgid "Could not determine package manager for %s"
 msgstr "Impossibile determinare il gestore di pacchetti per %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:299
-#: src/sysmanage_agent/operations/update_operations.py:303
+#: src/sysmanage_agent/operations/update_operations.py:305
+#: src/sysmanage_agent/operations/update_operations.py:309
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "Impossibile aggiornare l'agente dopo gli aggiornamenti: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:316
+#: src/sysmanage_agent/operations/update_operations.py:322
 msgid "Failed to send update results, will retry..."
 msgstr "Invio risultati aggiornamento fallito, riproverò..."
 
-#: src/sysmanage_agent/operations/update_operations.py:326
+#: src/sysmanage_agent/operations/update_operations.py:332
 #, python-format
 msgid "Failed to send update results after %d attempts"
 msgstr "Errore nell'invio dei risultati aggiornamento dopo %d tentativi"
 
-#: src/sysmanage_agent/operations/update_operations.py:355
+#: src/sysmanage_agent/operations/update_operations.py:361
 msgid "Could not send fresh update list - not connected"
 msgstr "Impossibile inviare elenco aggiornamenti aggiornato - non connesso"
 
-#: src/sysmanage_agent/operations/update_operations.py:429
+#: src/sysmanage_agent/operations/update_operations.py:438
 msgid "No valid packages found for update"
 msgstr "Nessun pacchetto valido trovato per l'aggiornamento"
 
-#: src/sysmanage_agent/operations/update_operations.py:458
+#: src/sysmanage_agent/operations/update_operations.py:467
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "Impossibile eseguire lo scan per aggiornamenti dopo la batch: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:464
+#: src/sysmanage_agent/operations/update_operations.py:473
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "Processo di aggiornamento in background fallito: %s"
@@ -5981,6 +6043,42 @@ msgstr "Timeout durante il controllo dello stato di WSL"
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "Errore durante il controllo del supporto WSL: %s"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py
+msgid ""
+"A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
+"key path, or must be explicitly marked as an unsigned internal repository"
+msgstr ""
+"Un repository FreeBSD richiede un tipo di firma (pubkey o fingerprints) e un"
+" percorso della chiave, oppure deve essere contrassegnato esplicitamente "
+"come repository interno non firmato"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py
+msgid ""
+"Invalid signature key path: it must be an absolute path under /etc, "
+"/usr/local/etc or /usr/share/keys"
+msgstr ""
+"Percorso della chiave di firma non valido: deve essere un percorso assoluto "
+"sotto /etc, /usr/local/etc o /usr/share/keys"
+
+#, python-format
+#~ msgid "Error parsing datetime %s: %s"
+#~ msgstr "Errore nell'analisi di datetime %s: %s"
+
+#~ msgid ""
+#~ "This Mac needs a volume owner's password to install macOS updates. Install "
+#~ "it from System Settings > General > Software Update on the Mac."
+#~ msgstr ""
+#~ "Questo Mac richiede la password di un proprietario del volume per installare"
+#~ " gli aggiornamenti di macOS. Installalo sul Mac da Impostazioni di Sistema >"
+#~ " Generali > Aggiornamento Software."
+
+#~ msgid ""
+#~ "macOS upgrades on Apple Silicon need a volume owner's password, which the "
+#~ "agent does not have"
+#~ msgstr ""
+#~ "Gli aggiornamenti di macOS su Apple Silicon richiedono la password di un "
+#~ "proprietario del volume, che l'agente non possiede"
 
 #, python-format
 #~ msgid ""

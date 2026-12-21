@@ -241,6 +241,7 @@ async def test_a_clone_runs_the_sheet_then_the_seed_and_reports_once(cloning, tm
     files = clone.paths(RID)
     assert ops.written[files["token"]][1] == "600"
     assert ops.written[files["first_boot"]][1] == "600"
+    # codeql[py/incomplete-url-substring-sanitization] a test assertion on text the code produced, not a URL check
     assert "https://sm.lab" in ops.written[files["first_boot"]][0]  # its own server
     grant = ops.written[files["grant"]][0]
     token = ops.written[files["token"]][0]

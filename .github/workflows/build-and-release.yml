@@ -90,6 +90,36 @@ jobs:
   # wait-for-tests job holding a runner while it polled for
   # "Backend Tests (Python 3.11)" alone, so failing bandit, safety, pylint or
   # the 3.12-3.14 legs did not stop a release.  Now any failing ci.yml job does.
+  # Security gate (ROADMAP 28.6, 2026-12-20): the release waits for
+  # security.yml's dependency scans (safety + pip-audit) on this commit,
+  # the way it waits for ci.yml -- the push run on main is reused, never
+  # run again (scripts/await_security_scans.sh).  Every job that needs ci
+  # needs this too; the release's `if` names it.
+  security-gate:
+    name: Security scans passed (security.yml)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+      - name: Wait for the dependency scans of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REQUIRED_JOBS: "Dependency Vulnerability Check"
+        run: scripts/await_security_scans.sh
+      # The hash-pinned lock is current for the source list (ROADMAP 28.28).
+      - name: Requirements lock matches the source list
+        run: |
+          python3 scripts/update-requirements-prod.py > /dev/null
+          python3 scripts/requirements_lock.py check
+
   ci:
     name: CI/CD Pipeline
     uses: ./.github/workflows/ci.yml
@@ -117,7 +147,7 @@ jobs:
     name: Build .deb Package (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     strategy:
       fail-fast: false
       matrix:
@@ -187,11 +217,11 @@ jobs:
 
       - name: Install SBOM generation tools
         run: |
-          # Install cyclonedx-bom for Python
-          python3 -m pip install cyclonedx-bom
-
-          # Verify installation
-          python3 -c "import cyclonedx_py; print('✓ cyclonedx-bom installed')"
+          # cyclonedx-bom at the exact versions and SHA-256s of
+          # requirements-sbom.txt, in its own venv, installed with
+          # --require-hashes (scripts/make_sbom.py, ROADMAP 28.6); `make sbom`
+          # builds the Python SBOM from requirements-lock.txt with it.
+          python3 -c "import sys; sys.path.insert(0, 'scripts'); import make_sbom; print(make_sbom.ensure_tool())"
 
       - name: Generate SBOM
         run: |
@@ -231,7 +261,7 @@ jobs:
           # missing here leaves that release with no agent offline, so add
           # the next one when a supported release moves to it.
           for py in 3.12 3.13 3.14; do
-            pip3 download -r requirements-prod.txt -d vendor \
+            pip3 download -r requirements-lock.txt -d vendor \
               --python-version "$py" \
               --platform manylinux2014_${{ matrix.wheelarch }} \
               --platform manylinux_2_17_${{ matrix.wheelarch }} \
@@ -241,10 +271,14 @@ jobs:
           pip3 download pip -d vendor --only-binary=:all:
 
           # Also download source distributions for pure Python packages
-          pip3 download -r requirements-prod.txt -d vendor \
+          pip3 download -r requirements-lock.txt -d vendor \
             --python-version 3.12 \
             --no-binary :all: 2>/dev/null || true
 
+          # Every downloaded file against BOTH digests in requirements-lock.txt
+          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
+          # bootstrap wheel is the one file the lock does not pin.
+          python3 scripts/requirements_lock.py verify vendor --unlocked pip
           # shellcheck disable=SC2012  # counts for the log only
           echo "Downloaded $(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels"
           ls -lh vendor/
@@ -398,7 +432,6 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          python3 -m pip install cyclonedx-bom
           make sbom
           sed -i "s/(0\.1\.0)/(${VERSION})/g" installer/ubuntu/debian/changelog
           sed -i "s/Mon, 14 Oct 2025 00:00:00 -0400/$(date -R)/g" installer/ubuntu/debian/changelog
@@ -464,7 +497,7 @@ jobs:
     name: Build .rpm Package (${{ matrix.el == 'azl3' && 'azl3' || format('el{0}', matrix.el) }} ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     # el9 (published under rpm/el9) and el8 (rpm/el8, approved 2026-12-14):
     # both carry the pinned Python, so both use the same cp312 wheels.  The
     # el9 files keep their artifact names (sysmanage-agent-rpm-<arch>); the
@@ -600,11 +633,15 @@ jobs:
           mkdir -p "$VENDOR_DIR"
           PY=$(python3 installer/python/pinned_python.py version)
           pip3 download pip -d "$VENDOR_DIR" --only-binary=:all: --python-version "$PY"
-          pip3 download -r requirements-prod.txt -d "$VENDOR_DIR" \
+          pip3 download -r requirements-lock.txt -d "$VENDOR_DIR" \
             --python-version "$PY" \
             --platform manylinux2014_${{ matrix.arch }} \
             --platform manylinux_2_17_${{ matrix.arch }} \
             --only-binary=:all:
+          # Every downloaded file against BOTH digests in requirements-lock.txt
+          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
+          # bootstrap wheel is the one file the lock does not pin.
+          python3 scripts/requirements_lock.py verify "$VENDOR_DIR" --unlocked pip
           tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz -C "/tmp/vendor-$VERSION" vendor
 
           # Create tarball
@@ -715,7 +752,7 @@ jobs:
     name: Build .rpm Package for ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     strategy:
       matrix:
         target:
@@ -833,11 +870,15 @@ jobs:
           # This RPM always carries the pinned Python (Build RPM package
           # below), so its wheels are for that Python, not python311.
           PY=$(python3 installer/python/pinned_python.py version)
-          pip3 download -r requirements-prod.txt -d /tmp/vendor --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all: --python-version "$PY"
+          pip3 download -r requirements-lock.txt -d /tmp/vendor --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all: --python-version "$PY"
 
           # Also download for any platform (for pure Python packages)
-          pip3 download -r requirements-prod.txt -d /tmp/vendor --no-deps 2>/dev/null || true
+          pip3 download -r requirements-lock.txt -d /tmp/vendor --no-deps 2>/dev/null || true
 
+          # Every downloaded file against BOTH digests in requirements-lock.txt
+          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
+          # bootstrap wheel is the one file the lock does not pin.
+          python3 scripts/requirements_lock.py verify /tmp/vendor --unlocked pip
           # Create vendor tarball
           cd /tmp
           tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
@@ -946,7 +987,7 @@ jobs:
     # incident), not one image -- re-run it rather than re-pinning.
     runs-on: macos-latest
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
 
     steps: &macos-package-steps
       - name: Checkout code
@@ -1140,7 +1181,7 @@ jobs:
     name: Build Windows MSI (${{ matrix.arch }})
     runs-on: windows-latest
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     strategy:
       matrix:
         arch: [x64, arm64]
@@ -1184,9 +1225,11 @@ jobs:
       - name: Install SBOM generation tools
         shell: pwsh
         run: |
-          Write-Host "Installing cyclonedx-bom for Python..."
-          python -m pip install cyclonedx-bom
-          python -c "import cyclonedx_py; print('[OK] cyclonedx-bom installed')"
+          # cyclonedx-bom at the exact versions and SHA-256s of
+          # requirements-sbom.txt, in its own venv, installed with
+          # --require-hashes (scripts/make_sbom.py, ROADMAP 28.6); `make sbom`
+          # builds the Python SBOM from requirements-lock.txt with it.
+          python -c "import sys; sys.path.insert(0, 'scripts'); import make_sbom; print(make_sbom.ensure_tool())"
 
       - name: Generate SBOM
         shell: pwsh
@@ -1195,7 +1238,10 @@ jobs:
           # Create sbom directory
           New-Item -ItemType Directory -Force -Path sbom | Out-Null
           # Generate SBOM
-          python -m cyclonedx_py requirements requirements-prod.txt --of JSON -o sbom/sysmanage-agent-sbom.json
+          # The exact runtime versions (requirements-lock.txt), not ranges
+          # (ROADMAP 28.6); the pinned generator from requirements-sbom.txt.
+          python scripts/make_sbom.py requirements-lock.txt sbom/sysmanage-agent-sbom.json
+          if ($LASTEXITCODE -ne 0) { throw "SBOM generation failed" }
           Write-Host "[OK] SBOM generated"
 
       - name: Install WiX Toolset
@@ -1374,7 +1420,7 @@ jobs:
     name: BSD private Python (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     strategy:
       fail-fast: true
       matrix:
@@ -1541,7 +1587,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     continue-on-error: true
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     strategy:
       fail-fast: false
       matrix:
@@ -1804,7 +1850,7 @@ jobs:
     timeout-minutes: 60
     # bsd-runtime only, never bsd-runtime-cross: an optional runtime leg
     # that fails must not skip the amd64 packages.
-    needs: [i18n-gate, ci, bsd-runtime]
+    needs: [i18n-gate, ci, security-gate, bsd-runtime]
     # One package per FreeBSD release, carrying our Python or depending on
     # the release's own as its runtime leg decided (ROADMAP 28.18).  The
     # oldest one also goes out under the old name (sysmanage-agent-V.pkg):
@@ -1998,8 +2044,11 @@ jobs:
           install -m 0644 "$GITHUB_WORKSPACE"/installer/common/agent-helper-backup usr/local/sbin/sysmanage-agent-helper-backup
           cp "$GITHUB_WORKSPACE"/installer/common/agent-helper.json usr/local/etc/sysmanage-agent-helper.json.sample
 
-          # Create SBOM placeholder
-          echo '{"bomFormat": "CycloneDX", "specVersion": "1.4", "version": 1}' > usr/local/share/doc/sysmanage-agent/sbom/sysmanage-agent-sbom.json
+          # The SBOM (was a placeholder with no components until 2026-12-20,
+          # ROADMAP 28.6): the pinned runtime dependencies of
+          # requirements-lock.txt, by the pinned generator.
+          python3 "$GITHUB_WORKSPACE"/scripts/make_sbom.py "$GITHUB_WORKSPACE"/requirements-lock.txt \
+            usr/local/share/doc/sysmanage-agent/sbom/sysmanage-agent-sbom.json
 
           # Set executable permissions
           chmod +x usr/local/etc/rc.d/sysmanage_agent
@@ -2151,9 +2200,9 @@ jobs:
     name: Build FreeBSD .pkg Package (${{ matrix.leg }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [i18n-gate, ci, bsd-runtime-cross]
+    needs: [i18n-gate, ci, security-gate, bsd-runtime-cross]
     # bsd-runtime-cross ends however its legs did: run whenever CI passed.
-    if: ${{ !cancelled() && needs.i18n-gate.result == 'success' && needs.ci.result == 'success' }}
+    if: ${{ !cancelled() && needs.i18n-gate.result == 'success' && needs.ci.result == 'success' && needs.security-gate.result == 'success' }}
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -2173,7 +2222,7 @@ jobs:
     timeout-minutes: 60
     # bsd-runtime only, never bsd-runtime-cross: an optional runtime leg
     # that fails must not skip the amd64 packages.
-    needs: [i18n-gate, ci, bsd-runtime]
+    needs: [i18n-gate, ci, security-gate, bsd-runtime]
     # One package per NetBSD major, each with the private Python built on
     # that release.  NetBSD 10's keeps the plain sysmanage-agent-V.tgz name
     # (self-upgrade and older install notes use it); NetBSD 11's is
@@ -2326,9 +2375,9 @@ jobs:
     name: Build NetBSD .tgz Package (${{ matrix.name }} ${{ matrix.arch }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [i18n-gate, ci, bsd-runtime-cross]
+    needs: [i18n-gate, ci, security-gate, bsd-runtime-cross]
     # bsd-runtime-cross ends however its legs did: run whenever CI passed.
-    if: ${{ !cancelled() && needs.i18n-gate.result == 'success' && needs.ci.result == 'success' }}
+    if: ${{ !cancelled() && needs.i18n-gate.result == 'success' && needs.ci.result == 'success' && needs.security-gate.result == 'success' }}
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -2344,7 +2393,7 @@ jobs:
     name: Build OpenBSD Port Tarball
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
 
     steps:
       - name: Checkout code
@@ -2608,7 +2657,7 @@ jobs:
     name: Build Flatpak Package
     runs-on: ubuntu-22.04
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
 
     steps:
       - name: Checkout code
@@ -2745,7 +2794,7 @@ jobs:
     name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     # amd64 only: a REQUIRED job.  The emulated processors are
     # build-openbsd-packages-emulated below (the same steps).
 
@@ -2831,7 +2880,7 @@ jobs:
     runs-on: ubuntu-latest
     # QEMU emulation: far slower than amd64.
     timeout-minutes: 355
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -2848,7 +2897,7 @@ jobs:
     name: Build .apk Package for Alpine ${{ matrix.alpine-version }} (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     # x86_64 and aarch64 (native runners) only: a REQUIRED job.  The
     # emulated processors are build-alpine-emulated below (the same steps),
     # so one of them failing never changes this job's result.
@@ -3030,7 +3079,7 @@ jobs:
     name: Build .apk Package for Alpine ${{ matrix.alpine-version }} (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
-    needs: [i18n-gate, ci]
+    needs: [i18n-gate, ci, security-gate]
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -3070,13 +3119,14 @@ jobs:
     # artifacts published when it made them.  Not !failure(): that looks at
     # every job above this one, optional ones (and build-riscv64-wheels)
     # included -- how v3.16.1.4 lost its whole release.
-    needs: [i18n-gate, ci, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
+    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
       ${{ !cancelled()
       && needs.i18n-gate.result == 'success'
       && needs.ci.result == 'success'
+      && needs.security-gate.result == 'success'
       && needs.build-ubuntu.result == 'success'
       && needs.build-centos.result == 'success'
       && needs.build-opensuse.result == 'success'
@@ -3572,6 +3622,17 @@ jobs:
             echo "  latest.txt: agent/$channel -> $VERSION"
           done
 
+          # The AUR files' SHA-256s, from repo.sysmanage.org rather than the
+          # AUR: the Arch self-upgrade refuses an AUR snapshot that does not
+          # match them (28.6, 2026-12-20).  The aur job pushes the same files,
+          # rendered by the same script.
+          AUR_RENDER=$(mktemp -d)
+          "$GITHUB_WORKSPACE/scripts/render_aur.sh" "$VERSION" "$AUR_RENDER"
+          mkdir -p "repo/agent/aur/$VERSION"
+          cp "$AUR_RENDER/SHA256SUMS" "repo/agent/aur/$VERSION/SHA256SUMS"
+          rm -rf "$AUR_RENDER"
+          echo "  AUR checksums: agent/aur/$VERSION/SHA256SUMS"
+
           # Flatpak package and repository
           echo "Copying Flatpak files..."
           cp "$GITHUB_WORKSPACE"/artifacts/sysmanage-agent-flatpak/installer/flatpak/sysmanage-agent-*.flatpak "repo/flatpak/" 2>/dev/null || true
@@ -3688,6 +3749,13 @@ jobs:
           # actually published was unsigned, which is why the documented dnf
           # config still said gpgcheck=0.  Signing here means the published
           # artifacts carry a signature regardless of who built them.
+          # A release (APT_SIGN_REQUIRED=1) never publishes an unsigned RPM:
+          # the step used to skip signing silently when the secret was empty.
+          if [ -z "${APT_SIGNING_KEY:-}" ] && [ "${APT_SIGN_REQUIRED:-0}" = "1" ] &&
+            [ -n "$(find repo/agent/rpm -name '*.rpm' 2>/dev/null)" ]; then
+            echo "::error::APT_SIGNING_KEY is not set: refusing to publish unsigned RPMs"
+            exit 1
+          fi
           if [ -n "${APT_SIGNING_KEY:-}" ]; then
             sudo apt-get install -y -qq rpm >/dev/null 2>&1 || true
             RPMS=$(find repo/agent/rpm -name '*.rpm' 2>/dev/null || true)
@@ -4954,22 +5022,26 @@ jobs:
           # Download wheels for BOTH arches so Launchpad's arm64 builder (control
           # is Architecture: any) can install the matching wheels from the single
           # uploaded source -- pip --find-links picks the right wheel per builder.
-          pip3 download -r requirements-prod.txt -d vendor \
+          pip3 download -r requirements-lock.txt -d vendor \
             --python-version "$PYTHON_VERSION" \
             --platform manylinux2014_x86_64 \
             --platform manylinux_2_17_x86_64 \
             --only-binary=:all:
-          pip3 download -r requirements-prod.txt -d vendor \
+          pip3 download -r requirements-lock.txt -d vendor \
             --python-version "$PYTHON_VERSION" \
             --platform manylinux2014_aarch64 \
             --platform manylinux_2_17_aarch64 \
             --only-binary=:all:
 
           # Also download source distributions for pure Python packages
-          pip3 download -r requirements-prod.txt -d vendor \
+          pip3 download -r requirements-lock.txt -d vendor \
             --python-version "$PYTHON_VERSION" \
             --no-binary :all: 2>/dev/null || true
 
+          # Every downloaded file against BOTH digests in requirements-lock.txt
+          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
+          # bootstrap wheel is the one file the lock does not pin.
+          python3 scripts/requirements_lock.py verify vendor --unlocked pip
           # shellcheck disable=SC2012  # counts for the log only
           echo "Downloaded $(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels and $(ls -1 vendor/*.tar.gz 2>/dev/null | wc -l) source packages"
           ls -lh vendor/
@@ -4999,11 +5071,11 @@ jobs:
 
       - name: Install SBOM generation tools
         run: |
-          # Install cyclonedx-bom for Python
-          python3 -m pip install cyclonedx-bom
-
-          # Verify installation
-          python3 -c "import cyclonedx_py; print('cyclonedx-bom installed')"
+          # cyclonedx-bom at the exact versions and SHA-256s of
+          # requirements-sbom.txt, in its own venv, installed with
+          # --require-hashes (scripts/make_sbom.py, ROADMAP 28.6); `make sbom`
+          # builds the Python SBOM from requirements-lock.txt with it.
+          python3 -c "import sys; sys.path.insert(0, 'scripts'); import make_sbom; print(make_sbom.ensure_tool())"
 
       - name: Generate SBOM
         run: |
@@ -5329,25 +5401,29 @@ jobs:
           pip3 download pip -d /tmp/vendor --only-binary=:all:
           # Download all dependencies (including transitive ones) for Python 3.11
           # IMPORTANT: x86_64 and aarch64 must be separate calls - pip only downloads one arch per call
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # Also download source distributions for pure Python packages that may not have wheels
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 311 --no-binary :all: 2>/dev/null || true
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 311 --no-binary :all: 2>/dev/null || true
           # Post-quantum (ROADMAP 28.18): each OBS target decides for itself
           # (installer/python/venv-python.sh).  SLE 15's python311
           # links an OpenSSL older than 3.5, so they bundle the pinned Python:
           # its archives and its (3.12) wheels travel here, OBS having no
           # network.  A target whose python311 can do it keeps python311.
           PY=$(python3 "$WORKSPACE"/installer/python/pinned_python.py version)
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
             python3 "$WORKSPACE"/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
           done
           # Leap 16 / SLES 16 ship python313 (OpenSSL 3.5), which can keep
           # its own Python; its wheels travel too.
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          # Every downloaded file against BOTH digests in requirements-lock.txt
+          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
+          # bootstrap wheel is the one file the lock does not pin.
+          python3 "$WORKSPACE"/scripts/requirements_lock.py verify /tmp/vendor "$WORKSPACE"/requirements-lock.txt --unlocked pip
 
           cd /tmp
           tar czf sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
@@ -5700,36 +5776,36 @@ jobs:
           # Download wheels for Python 3.11 (EPEL 8)
           echo ""
           echo "Downloading wheels for Python 3.11 x86_64 (EPEL 8)..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.11 aarch64..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.11.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.11: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
           # Download wheels for Python 3.12 (EPEL 9 and 10, CentOS Stream 9 and 10, Amazon Linux 2023)
           echo ""
           echo "Downloading wheels for Python 3.12 x86_64 (EPEL 9/10, Amazon Linux 2023)..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.12 aarch64..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.12.11 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.12: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
           # Download wheels for Python 3.13 (Fedora 41, 42)
           echo ""
           echo "Downloading wheels for Python 3.13 x86_64 (Fedora 41, 42)..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.13 aarch64..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.13.1 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.13: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
           # Download wheels for Python 3.14 (Fedora 43)
           echo ""
           echo "Downloading wheels for Python 3.14 x86_64 (Fedora 43)..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           echo "Downloading wheels for Python 3.14 aarch64..."
-          pip3 download -r "$WORKSPACE"/requirements-prod.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
+          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 3.14.0 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # shellcheck disable=SC2012  # counts for the log only
           echo "Total wheels after Python 3.14: $(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"
 
@@ -5742,6 +5818,10 @@ jobs:
             python3 "$WORKSPACE"/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
           done
 
+          # Every downloaded file against BOTH digests in requirements-lock.txt
+          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
+          # bootstrap wheel is the one file the lock does not pin.
+          python3 "$WORKSPACE"/scripts/requirements_lock.py verify /tmp/vendor "$WORKSPACE"/requirements-lock.txt --unlocked pip
           # Verify all required packages are present
           echo ""
           echo "Verifying all required packages in vendor directory..."
@@ -6728,32 +6808,14 @@ jobs:
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
         run: |
           set -euo pipefail
-          TARBALL_URL="https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${VERSION}.tar.gz"
-
-          # Compute the upstream tarball sha256 for sha256sums=().
-            # HARD FAIL: a download problem must not produce a rendered
-            # package with a bogus checksum.  This used to warn and substitute
-            # 64 zeros, which ships a manifest that looks complete and then
-            # fails verification on every user's machine.  The `[ -f ]` guard
-            # was worse than it looks: `curl -f -o` still creates the file, so
-            # a failed fetch could leave an EMPTY file and hash THAT -- a
-            # plausible checksum that is simply wrong.  Same class as the
-            # FreeBSD distinfo fail-open fixed on 2026-08-08.
-            curl -fsSL -o /tmp/sysmanage-agent.tar.gz "$TARBALL_URL" || {
-              echo "::error::Could not download the source tarball from $TARBALL_URL"
-              exit 1
-            }
-            [ -s /tmp/sysmanage-agent.tar.gz ] || { echo "::error::/tmp/sysmanage-agent.tar.gz is empty -- refusing to render a bogus checksum"; exit 1; }
-            TARBALL_SHA=$(sha256sum /tmp/sysmanage-agent.tar.gz | awk '{print $1}')
-
-          # Render PKGBUILD into a staging dir.
+          # Rendered by the same script the release job used for the
+          # SHA256SUMS it published to repo.sysmanage.org/agent/aur/VERSION/,
+          # which the Arch self-upgrade checks this AUR snapshot against
+          # (28.6, 2026-12-20).  It hard-fails on a download problem rather
+          # than render a bogus checksum.
           STAGE=$(mktemp -d /tmp/aur-stage.XXXXXX)
-          cp packaging/aur/PKGBUILD "$STAGE/PKGBUILD"
-          cp packaging/aur/sysmanage-agent.install "$STAGE/sysmanage-agent.install"
-          sed -i \
-            -e "s/^pkgver=.*/pkgver=${VERSION}/" \
-            -e "s/^sha256sums=.*/sha256sums=('${TARBALL_SHA}')/" \
-            "$STAGE/PKGBUILD"
+          scripts/render_aur.sh "$VERSION" "$STAGE"
+          rm -f "$STAGE/SHA256SUMS"
 
           echo "=========================================="
           echo "Rendered PKGBUILD (v${VERSION}):"

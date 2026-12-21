@@ -16,7 +16,8 @@ Split out of ``release_upgrade`` for the file-length limit:
 * **macOS** (Intel only): ``softwareupdate --fetch-full-installer`` and the
   installer's ``startosinstall --nointeraction``.  On Apple Silicon
   ``startosinstall`` needs a volume owner's password (``--user`` /
-  ``--stdinpass``), which an agent does not have: refused with that reason.
+  ``--stdinpass``): refused with that reason unless the server sent one
+  (``macos_volume_owner``, run by ``system_control``).
 * **Windows** (client editions): the feature update Windows Update offers,
   through the ``Microsoft.Update.Session`` COM API (no PSWindowsUpdate, no
   automatic reboot from the API; the script schedules one when needed).
@@ -175,8 +176,8 @@ def macos_refusal(machine: Optional[str] = None) -> Optional[str]:
     """Why this Mac cannot upgrade unattended, or None."""
     if (machine or platform.machine()) == "arm64":
         return _(
-            "macOS upgrades on Apple Silicon need a volume owner's password, "
-            "which the agent does not have"
+            "macOS upgrades on Apple Silicon need a volume owner's password; "
+            "set it in SysManage (Set volume owner password) and try again"
         )
     return None
 

@@ -1,0 +1,526 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# 28.2 command inventory fixes (security/command-inventory.yaml in sysmanage),
+# commands generic_command through uninstall_packages and every message type.
+
+- id: inv2-generic-command-nested-params-logged
+  date: 2026-12-17
+  found_in: "28.2 command inventory: generic_command"
+  finding: >-
+    A wrapped command's parameters were logged a second time by the dispatcher, so
+    secrets carried inside generic_command (a password, a key) were written to the
+    agent log twice. Now only the nested type and parameter names are logged.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_message_processor_logs_no_secret
+
+- id: inv2-install-gpg-key-direct-path-rules
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_gpg_key"
+  finding: >-
+    On the direct path (root agent, Windows) install_gpg_key imported whatever the
+    server sent, private keys and multi-key blocks included. The helper's rules now
+    apply there too: one armored public block of at most 256 KiB whose show-only
+    listing has no secret key, exactly one primary key and the named fingerprint.
+  tests:
+    - tests/test_gpg_operations.py::TestDirectPathRules::test_refused_before_gpg_runs
+    - tests/test_gpg_operations.py::TestDirectPathRules::test_shown_block_refused_before_import
+
+- id: inv2-install-gpg-key-armored-key-logged
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_gpg_key"
+  finding: >-
+    handle_command logged every parameter at INFO, so armored_key (possibly private
+    key material) reached agent.log and then diagnostics bundles. Now only parameter
+    names are logged, every handler redacts armored blocks and diagnostics are
+    redacted.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_message_processor_logs_no_secret
+    - tests/test_log_redaction_28_2.py::TestLoggingSetup::test_file_handler_redacts_secret_pairs
+    - tests/test_log_redaction_28_2.py::TestDiagnostics::test_agent_log_and_config_are_redacted
+    - tests/test_gpg_operations.py::TestNoSecretLeak::test_armored_material_never_logged
+
+- id: inv2-install-gpg-key-fingerprint-option
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_gpg_key"
+  finding: >-
+    The fingerprint was not checked and went into gpg's argv without '--', so a
+    value such as '--homedir=/tmp/evil' was read as a gpg option. Now it must be 40
+    or 64 hex digits and follows '--'.
+  tests:
+    - tests/test_gpg_operations.py::TestDirectPathRules::test_refused_before_gpg_runs
+    - tests/test_gpg_operations.py::TestDirectPathRules::test_fingerprint_follows_double_dash
+
+- id: inv2-install-gpg-key-target-user
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_gpg_key"
+  finding: >-
+    The server could import a key into root's or a system account's keyring on the
+    direct path. Now root, toor and any uid below 1000 (500 on macOS) are refused,
+    as the helper's defaults.
+  tests:
+    - tests/test_gpg_operations.py::TestDirectPathRules::test_refused_before_gpg_runs
+    - tests/security_regression/test_backfill_inv2.py::test_gpg_keyrings_of_system_accounts_are_refused
+
+- id: inv2-install-package-option-name
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_package"
+  finding: >-
+    install_package had no name check and no '--', so a name such as
+    '--setopt=gpgcheck=0' or '-o...' reached apt/dnf/yum/zypper/pkg as an option,
+    as root. Every install path now calls package_name_problem and the installers
+    pass '--'.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_install_package_checks_the_name
+    - tests/security_regression/test_backfill_inv2.py::test_install_package_refuses_an_option_shaped_name
+    - tests/security_regression/test_backfill_inv2.py::test_single_apt_install_ends_the_options
+
+- id: inv2-install-package-url-or-file
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_package"
+  finding: >-
+    dnf, yum and zypper accept a URL or a local file as a package, so
+    'https://host/x.rpm' installed an unsigned RPM as root. URLs, package files and
+    a '/' (for managers whose names never have one) are now refused.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_a_url_or_package_file_is_not_a_name
+    - tests/test_argument_injection_28_2.py::test_install_package_checks_the_name
+    - tests/test_argument_injection_28_2.py::test_the_detector_refuses_before_any_manager_runs
+
+- id: inv2-install-package-manager-allow-list
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_package"
+  finding: >-
+    The server's package_manager picked any method named '_install_with_<value>' by
+    getattr. It is now checked against the INSTALL_MANAGERS allow-list first.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_install_package_picks_only_a_listed_manager
+
+- id: inv2-install-package-choco-option
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_package"
+  finding: >-
+    'choco install <name> -y' ran as SYSTEM with the name unchecked, so a name such
+    as '--source=...' was a choco option. A leading '-' is now refused before choco
+    runs.
+  tests:
+    - tests/security_regression/test_backfill_inv2.py::test_choco_never_gets_an_option_as_a_name
+
+- id: inv2-install-packages-url-and-anchor
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_packages"
+  finding: >-
+    The package name guard allowed ':' and '/', so 'https://host/x.rpm' passed and
+    was fetched and installed as root, and its pattern let a trailing newline
+    through. It now refuses URLs, package files and '/' outside the managers that
+    have such names, anchored with \Z.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_a_url_or_package_file_is_not_a_name
+    - tests/test_argument_injection_28_2.py::test_a_slash_is_a_path_to_most_managers
+    - tests/test_handler_review_packages_round2.py::test_a_name_with_a_trailing_newline_is_refused
+
+- id: inv2-install-packages-apt-double-dash
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_packages"
+  finding: >-
+    'apt-get install -y <names>' had no '--' (the name guard was the only protection
+    against option injection) and the list was unbounded. Now '--' precedes the
+    names and a list over 2000 entries is refused.
+  tests:
+    - tests/security_regression/test_backfill_inv2.py::test_batch_apt_install_ends_the_options
+    - tests/test_handler_review_packages_round2.py::test_a_malformed_package_list_is_refused
+
+- id: inv2-install-packages-malformed-entries
+  date: 2026-12-17
+  found_in: "28.2 command inventory: install_packages"
+  finding: >-
+    A non-object entry in the package list raised inside validate_packages. The list
+    is now checked whole (package_list_problem) before anything runs.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_a_malformed_package_list_is_refused
+    - tests/test_handler_review_packages_round2.py::test_install_and_uninstall_refuse_a_malformed_list
+
+- id: inv2-kill-process-protected-pids
+  date: 2026-12-17
+  found_in: "28.2 command inventory: kill_process"
+  finding: >-
+    kill_process would signal PID 0 or 1, the agent itself, or Windows critical
+    processes (csrss, lsass, ...), taking the host down. They are now refused before
+    any signal on every path.
+  tests:
+    - tests/test_process_collection.py::TestKillProcess::test_init_and_kernel_never_signaled
+    - tests/test_process_collection.py::TestKillProcess::test_agent_never_signals_itself
+    - tests/test_process_collection.py::TestKillProcess::test_windows_critical_process_refused
+
+- id: inv2-kill-process-name-required-agent
+  date: 2026-12-17
+  found_in: "28.2 command inventory: kill_process"
+  finding: >-
+    expected_name was optional, so without it the PID-reuse guard did not run and a
+    recycled PID could be killed. A kill without the name, or of a process whose
+    name cannot be read, is now refused and nothing is signaled.
+  tests:
+    - tests/test_process_collection.py::TestKillProcess::test_a_kill_without_the_process_name_is_refused
+    - tests/test_process_collection.py::TestKillProcess::test_a_process_whose_name_cannot_be_read_is_not_signaled
+
+- id: inv2-offsite-receive-property-overrides
+  date: 2026-12-17
+  found_in: "28.2 command inventory: offsite_cloud_run"
+  finding: >-
+    A crafted stream received with 'zfs receive' could set its own mountpoint or
+    share itself over a system path. The receive now overrides mountpoint, canmount,
+    sharenfs and sharesmb with -x.
+  tests:
+    - tests/test_offsite_cloud.py::test_a_received_stream_cannot_set_where_it_mounts_or_shares
+
+- id: inv2-offsite-dataset-option-name
+  date: 2026-12-17
+  found_in: "28.2 command inventory: offsite_cloud_run"
+  finding: >-
+    A server-supplied dataset name could start with '-' and reach zfs receive as an
+    option (-F rolls back and destroys). A dataset name must now start with a
+    letter.
+  tests:
+    - tests/test_offsite_cloud.py::test_a_dataset_name_is_never_option_shaped
+
+- id: inv2-release-upgrade-version
+  date: 2026-12-17
+  found_in: "28.2 command inventory: os_release_upgrade"
+  finding: >-
+    The target version pattern allowed a leading '-', a trailing newline and any
+    length, and the version is used in a shell pipeline, a sed expression and a URL.
+    It is now one bounded word starting with a letter or digit.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_release_upgrade_refuses_an_odd_target_version
+
+- id: inv2-helper-codename-anchor
+  date: 2026-12-17
+  found_in: "28.2 command inventory: os_release_upgrade (file-write review)"
+  finding: >-
+    The root helper's CODENAME check ended in '$', so a new codename with a final
+    newline split every rewritten apt sources line. It now ends in \Z.
+  tests:
+    - tests/test_agent_helper_host_ops.py::test_a_codename_out_of_shape_is_refused
+
+- id: inv2-helper-quarantine-confinement
+  date: 2026-12-17
+  found_in: "28.2 command inventory: quarantine_file"
+  finding: >-
+    The helper's quarantine op could move any file as root, system files and the
+    agent's own trust files included. Now the scan's sha256 is required and checked
+    on the copied bytes, a deny floor covers system paths (opt-in only from the
+    helper's root-owned rules, never the server), the agent's files and the helper's
+    rules are always refused, hard links are refused and symlinks are not followed.
+  tests:
+    - tests/test_agent_helper_quarantine.py::test_the_scan_hash_is_required
+    - tests/test_agent_helper_quarantine.py::test_system_and_agent_paths_are_denied_whatever_the_rules_say
+    - tests/test_agent_helper_quarantine.py::test_a_hard_linked_file_is_refused
+    - tests/test_agent_helper_quarantine.py::test_a_symlink_is_never_followed_at_the_end
+    - tests/test_quarantine_system_paths.py::test_the_helper_refuses_a_system_file_by_default
+    - tests/test_quarantine_system_paths.py::test_the_servers_request_cannot_opt_in_through_the_helper
+    - tests/test_quarantine_system_paths.py::test_the_helpers_rules_file_is_never_moved
+
+- id: inv2-agent-quarantine-confinement
+  date: 2026-12-17
+  found_in: "28.2 command inventory: quarantine_file"
+  finding: >-
+    In-process quarantine took any path. It now needs an absolute normalized path
+    outside the deny floor (host opt-in only), opens each directory without
+    following links, requires the scan's sha256 checked on the bytes it copied, and
+    removes the original only if the name still points to the copied file.
+  tests:
+    - tests/test_quarantine_paths.py::test_the_scan_hash_is_required
+    - tests/test_quarantine_paths.py::test_relative_and_unnormalized_paths_are_refused
+    - tests/test_quarantine_paths.py::test_system_and_agent_paths_are_refused
+    - tests/test_quarantine_paths.py::test_a_symlinked_directory_is_not_followed
+    - tests/test_quarantine_paths.py::test_a_symlink_as_the_file_is_not_followed
+    - tests/test_quarantine_paths.py::test_a_file_replaced_after_the_copy_is_left_alone
+    - tests/test_quarantine_paths.py::test_the_hash_is_of_the_bytes_copied
+    - tests/test_quarantine_system_paths.py::test_the_servers_request_cannot_opt_in
+
+- id: inv2-remove-gpg-key-fingerprint-option
+  date: 2026-12-17
+  found_in: "28.2 command inventory: remove_gpg_key"
+  finding: >-
+    The fingerprint went unchecked into --delete-secret-keys, --delete-keys and
+    --list-keys without '--'. It must now be 40 or 64 hex digits and follows '--'.
+  tests:
+    - tests/test_gpg_operations.py::TestDirectPathRules::test_remove_bad_fingerprint_never_reaches_gpg
+    - tests/test_gpg_operations.py::TestDirectPathRules::test_fingerprint_follows_double_dash
+
+- id: inv2-remove-gpg-key-target-user
+  date: 2026-12-17
+  found_in: "28.2 command inventory: remove_gpg_key"
+  finding: >-
+    The direct path removed keys from any account's keyring, root's included. Root,
+    toor and uids below 1000 (500 on macOS) are now refused.
+  tests:
+    - tests/security_regression/test_backfill_inv2.py::test_remove_gpg_key_never_touches_roots_keyring
+    - tests/security_regression/test_backfill_inv2.py::test_gpg_keyrings_of_system_accounts_are_refused
+
+- id: inv2-restart-service-name
+  date: 2026-12-17
+  found_in: "28.2 command inventory: restart_service"
+  finding: >-
+    On Linux, macOS and Windows the service name was not checked and had no '--', so
+    a value starting with '-' (--host=..., --root=...) reached systemctl as root.
+    build_control_cmd now checks the name per manager and passes '--', and the
+    fallback refuses an invalid name.
+  tests:
+    - tests/test_system_control_restart.py::TestRestartService::test_restart_service_refuses_an_unsafe_name
+    - tests/test_argument_injection_28_2.py::test_systemctl_never_gets_a_path_or_option
+
+- id: inv2-query-pack-sql-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: run_query_pack"
+  finding: >-
+    Pack SQL ran with no time, row or value-size limit, so one query could pin the
+    agent or exhaust memory. Queries are now interrupted after 30 s, only 10000 rows
+    are kept and one value is capped at 1 MiB.
+  tests:
+    - tests/test_fact_store.py::test_bounded_query_keeps_max_rows_and_counts_the_rest
+    - tests/test_fact_store.py::test_a_runaway_query_is_interrupted
+    - tests/test_fact_store.py::test_a_huge_value_is_refused_not_allocated
+
+- id: inv2-query-pack-count-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: run_query_pack"
+  finding: >-
+    A pack could carry any number of queries and watched paths. Now at most 200
+    queries (the rest answered as errors) and 1000 watched paths.
+  tests:
+    - tests/test_query_pack_runner.py::TestPackBounds
+
+- id: inv2-service-control-systemd-unit-path
+  date: 2026-12-17
+  found_in: "28.2 command inventory: service_control"
+  finding: >-
+    'sudo -n systemctl <action> <service>' took an unchecked name with no '--', so
+    'systemctl enable /abs/path/x.service' linked and started an agent-written unit
+    as root. Names now follow systemd unit grammar (no '/', no leading '-' or '.')
+    and follow '--'.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_systemctl_never_gets_a_path_or_option
+    - tests/test_argument_injection_28_2.py::test_systemctl_ends_the_options
+    - tests/test_argument_injection_28_2.py::test_an_unknown_action_is_refused
+
+- id: inv2-service-control-other-managers
+  date: 2026-12-17
+  found_in: "28.2 command inventory: service_control"
+  finding: >-
+    launchd labels, OpenRC names and Windows service names were not checked
+    (launchctl system/<anything>, rc-update, 'sc config <svc> start= disabled' as
+    SYSTEM). Each manager now has its own name format.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_every_manager_checks_names
+
+- id: inv2-service-control-list-bound
+  date: 2026-12-17
+  found_in: "28.2 command inventory: service_control"
+  finding: >-
+    The services list was unbounded and each entry ran a subprocess with a 30 s
+    timeout in the handler. It must now be a list of at most 50 strings.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_service_lists_are_checked
+    - tests/test_handler_review_packages_round2.py::test_service_control_refuses_a_malformed_list
+
+- id: inv2-helper-rc-var-anchor
+  date: 2026-12-17
+  found_in: "28.2 command inventory: service_control (file-write review)"
+  finding: >-
+    The helper's RC_VAR and rc.d SERVICE checks ended in '$', so an rc.conf name
+    such as 'halt\n' wrote a line of its own into /etc/rc.conf, which /etc/rc runs
+    at boot; swap_fstab's pool had the same flaw in fstab. They now end in \Z.
+  tests:
+    - tests/test_agent_helper_host_ops.py::test_an_rc_conf_name_that_is_no_variable_is_refused
+    - tests/test_agent_helper_host_ops.py::test_an_rc_service_name_out_of_shape_is_refused
+    - tests/test_agent_helper_host_ops_files.py::test_a_swap_request_out_of_shape_is_refused
+
+- id: inv2-custom-metrics-script-switch
+  date: 2026-12-17
+  found_in: "28.2 command inventory: sync_custom_metrics"
+  finding: >-
+    Custom metric scripts were stored and run even with script_execution.enabled off
+    or approval required. Now nothing is stored or run then, and stored metrics are
+    dropped.
+  tests:
+    - tests/test_script_switch.py::test_custom_metrics_are_not_stored_when_scripts_are_off
+    - tests/test_script_switch.py::test_a_due_metric_does_not_run_once_scripts_are_off
+    - tests/test_script_switch.py::test_custom_metrics_are_held_on_a_host_that_requires_approval
+
+- id: inv2-custom-metrics-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: sync_custom_metrics"
+  finding: >-
+    The metric count, script size, output size and concurrency were unbounded. Now
+    at most 200 metrics, 64 KiB scripts, 64 KiB of output read and 8 metrics running
+    at once.
+  tests:
+    - tests/test_custom_metrics_operations.py::TestBounds::test_an_oversized_script_is_invalid
+    - tests/test_custom_metrics_operations.py::TestBounds::test_metrics_past_the_cap_are_skipped
+    - tests/security_regression/test_backfill_inv2.py::test_at_most_eight_metrics_run_at_once
+    - tests/security_regression/test_backfill_inv2.py::test_metric_output_is_read_to_64_kib
+
+- id: inv2-custom-metrics-error-detail
+  date: 2026-12-17
+  found_in: "28.2 command inventory: sync_custom_metrics"
+  finding: >-
+    A metric's error_detail carried its whole stderr. It is now cut to 1024
+    characters.
+  tests:
+    - tests/test_custom_metrics_operations.py::TestBounds::test_error_detail_is_capped
+
+- id: inv2-ubuntu-pro-attach-shell-injection
+  date: 2026-12-17
+  found_in: "28.2 command inventory: ubuntu_pro_attach"
+  finding: >-
+    The token was interpolated unquoted into 'pro attach --no-auto-enable {token}'
+    and run through /bin/sh, so 'x; reboot' or '$(...)' ran commands and extra words
+    reached pro as root. The token is now one checked word, run as an argv after
+    '--'.
+  tests:
+    - tests/test_service_and_pro_escalation.py::TestProArgumentInjection::test_a_bad_token_never_runs_pro
+    - tests/test_service_and_pro_escalation.py::TestProArgumentInjection::test_attach_runs_an_argv_not_a_shell
+
+- id: inv2-ubuntu-pro-token-logged
+  date: 2026-12-17
+  found_in: "28.2 command inventory: ubuntu_pro_attach"
+  finding: >-
+    The Pro token was in the INFO parameter log and in the timeout error text. Now
+    only parameter names are logged, token pairs are redacted, and the timeout error
+    is a fixed message.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_message_processor_logs_no_secret
+    - tests/security_regression/test_backfill_inv2.py::test_a_pro_attach_timeout_does_not_echo_the_token
+
+- id: inv2-ubuntu-pro-disable-service-injection
+  date: 2026-12-17
+  found_in: "28.2 command inventory: ubuntu_pro_disable_service"
+  finding: >-
+    The service name was interpolated unquoted into a /bin/sh command line. It is
+    now checked against the PRO_SERVICES allow-list and run as an argv after '--'.
+  tests:
+    - tests/test_service_and_pro_escalation.py::TestProArgumentInjection::test_an_unknown_service_never_runs_pro
+
+- id: inv2-ubuntu-pro-enable-service-injection
+  date: 2026-12-17
+  found_in: "28.2 command inventory: ubuntu_pro_enable_service"
+  finding: >-
+    The service name was interpolated unquoted into 'pro enable {service}
+    --assume-yes' through /bin/sh, so shell metacharacters ran commands. It is now
+    checked against the PRO_SERVICES allow-list and run as an argv after '--'.
+  tests:
+    - tests/test_service_and_pro_escalation.py::TestProArgumentInjection::test_an_unknown_service_never_runs_pro
+
+- id: inv2-uninstall-protected-packages
+  date: 2026-12-17
+  found_in: "28.2 command inventory: uninstall_packages"
+  finding: >-
+    The server could remove sudo, openssh-server, the kernel meta packages, python3
+    or sysmanage-agent itself. These are now refused in any name form.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_protected_packages
+    - tests/test_handler_review_packages_round2.py::test_uninstall_refuses_a_protected_package
+
+- id: inv2-uninstall-packages-double-dash
+  date: 2026-12-17
+  found_in: "28.2 command inventory: uninstall_packages"
+  finding: >-
+    No removal argv had '--' before the names and the list was unbounded. Now every
+    tool that takes it gets '--' and the list is capped at 2000.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_removals_end_the_options
+    - tests/test_argument_injection_28_2.py::test_freebsd_pkg_delete_ends_the_options
+    - tests/security_regression/test_backfill_inv2.py::test_batch_apt_remove_ends_the_options
+    - tests/test_handler_review_packages_round2.py::test_a_malformed_package_list_is_refused
+
+- id: inv2-command-parameters-logged
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type command"
+  finding: >-
+    Every command's full parameters were logged at INFO into agent.log and any
+    native or remote syslog sink. Now only the type and parameter names are logged,
+    and a redacting filter on every handler cuts PEM blocks, Bearer tokens and
+    secret-named pairs.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_message_processor_logs_no_secret
+    - tests/test_log_redaction_28_2.py::TestLoggingSetup::test_file_handler_redacts_secret_pairs
+    - tests/test_log_redaction_28_2.py::TestRedactionRules::test_describe_parameters_names_only
+
+- id: inv2-host-not-registered-keeps-identity
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type error"
+  finding: >-
+    Three unsigned host_not_registered errors wiped the stored identity, even on an
+    agent enforcing signatures. The identity is now kept and only the sealed
+    registration reply replaces it.
+  tests:
+    - tests/test_main_message_handling.py::TestHandleHostNotRegistered::test_keeps_identity_and_marks_for_reregistration
+    - tests/test_message_handler_enhanced.py::TestMessageHandlerEnhanced::test_handle_host_not_registered
+
+- id: inv2-host-approved-bound-to-host
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type host_approved"
+  finding: >-
+    A signed host_approved for one host could carry another data.host_id and drop
+    the stored token. It must now name the host its signature is for.
+  tests:
+    - tests/test_command_guard.py::test_a_signed_host_approved_must_name_its_own_host
+
+- id: inv2-host-approved-fields
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type host_approved"
+  finding: >-
+    Any status value and any certificate were stored. Status must now be approved,
+    pending, rejected or revoked and a certificate a string of at most 64 KiB, else
+    the message is ignored.
+  tests:
+    - tests/test_registration_manager.py::TestHostApproval::test_invalid_approval_fields_are_not_stored
+
+- id: inv2-logging-config-secrets-shipped
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type logging_config_update"
+  finding: >-
+    A remote syslog target set by the server received DEBUG frames, host tokens and
+    command parameters. Frames are now logged by size, create_message logs data
+    keys only, and every handler (remote syslog included) redacts.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_receive_loop_debug_logs_no_frame
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_create_message_debug_logs_no_host_token
+    - tests/test_log_redaction_28_2.py::TestLoggingSetup::test_file_handler_redacts_secret_pairs
+
+- id: inv2-logging-config-bad-level
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type logging_config_update"
+  finding: >-
+    An invalid log_level raised after the old handlers were removed, leaving the
+    agent with no logging, and native_identifier went unescaped into the syslog
+    format string. Bad levels now fall back and '%' is escaped.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestLoggingSetup::test_bad_server_level_keeps_logging
+    - tests/test_log_redaction_28_2.py::TestLoggingSetup::test_level_name_rules
+    - tests/test_log_redaction_28_2.py::TestLoggingSetup::test_identifier_percent_is_literal
+
+- id: inv2-registration-success-unsigned-identity
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type registration_success"
+  finding: >-
+    An unsigned registration_success could replace a held host id and token. A
+    change of identity must now be signed for the new host over data naming that id
+    and token (refused when signatures are required).
+  tests:
+    - tests/test_command_guard.py::test_an_unsigned_new_host_id_is_refused_once_keys_are_held
+    - tests/test_command_guard.py::test_an_unsigned_new_token_is_refused_under_the_setting
+    - tests/test_command_guard.py::test_a_signature_must_cover_the_identity_carried
+    - tests/test_command_guard.py::test_a_refused_registration_success_changes_nothing
+
+- id: inv2-registration-success-host-id-uuid
+  date: 2026-12-17
+  found_in: "28.2 command inventory: message type registration_success"
+  finding: >-
+    A host id that was not a UUID still cleared the stored identity first. It is now
+    checked before anything is cleared, and command_guard refuses it earlier.
+  tests:
+    - tests/test_registration_manager.py::TestRegistrationSuccess::test_a_bad_host_id_never_clears_the_stored_identity
+    - tests/test_command_guard.py::test_a_host_id_that_is_not_a_uuid_is_refused

@@ -107,6 +107,11 @@ _APT_CONF = "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confo
 _VERSION = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,31}\Z")
 
 
+def version_ok(to_version: Any) -> bool:
+    """A target version this module would pass to a tool."""
+    return bool(_VERSION.match(str(to_version)))
+
+
 def host_identity() -> Dict[str, str]:
     """``system``, ``family``, ``id``, ``id_like``, ``codename`` and
     ``version`` (VERSION_ID) of this host (os-release on Linux)."""

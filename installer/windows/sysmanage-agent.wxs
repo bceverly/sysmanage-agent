@@ -105,6 +105,9 @@
       <!-- Requirements file -->
       <Component Id="Requirements" Guid="D4E5F6A7-B8C9-4D5E-8F9A-0B1C2D3E4F5A">
         <File Id="RequirementsProd" Source="..\..\requirements-prod.txt" />
+        <!-- Hash-pinned runtime dependencies (ROADMAP 28.28): install.ps1
+             installs from this when it is present. -->
+        <File Id="RequirementsLock" Source="..\..\requirements-lock.txt" />
       </Component>
 
       <!-- Service wrapper script -->

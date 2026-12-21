@@ -402,7 +402,11 @@ def check_playbook(text, limit):
     """The playbook text, refused when empty, too large or aimed elsewhere."""
     if not isinstance(text, str) or not text.strip():
         raise Refused("empty_playbook")
-    if len(text.encode("utf-8")) > limit:
+    try:
+        size = len(text.encode("utf-8"))
+    except UnicodeEncodeError as error:  # a lone surrogate from JSON (fuzz, ROADMAP 28.7)
+        raise Refused("bad_playbook", "the playbook is not UTF-8 text") from error
+    if size > limit:
         raise Refused("too_large", "the playbook is larger than the rules allow")
     for found in _DELEGATE.findall(text) + _CONNECTION.findall(text):
         if found.lower() not in _LOCAL and "inventory_hostname" not in found:
@@ -472,6 +476,7 @@ def run_playbook(rules, state, playbook, check_mode, timeout):
         for name, text in (("ansible.cfg", ""), ("profile.yml", playbook),
                            (os.path.join("callbacks", "sysmanage_json.py"), CALLBACK_SOURCE)):
             with open(os.path.join(workdir, name), "w", encoding="utf-8") as handle:
+                # codeql[py/clear-text-storage-sensitive-data] the playbook goes to a 0700 mkdtemp in the root-owned state directory, removed in finally
                 handle.write(text)
         argv = [executable, "-i", "localhost,", "-c", "local", os.path.join(workdir, "profile.yml")]
         if check_mode:
@@ -623,7 +628,8 @@ _SYMLINK_ERRNOS = {errno.ELOOP, errno.EMLINK, getattr(errno, "EFTYPE", errno.ELO
 
 
 def _check_path(path):
-    if (not isinstance(path, str) or "\0" in path or len(path) > 4096
+    # "//x": POSIX normpath keeps two leading slashes (fuzz, ROADMAP 28.7).
+    if (not isinstance(path, str) or "\0" in path or len(path) > 4096 or path.startswith("//")
             or not os.path.isabs(path) or os.path.normpath(path) != path or path == "/"):  # fmt: skip
         raise Refused("bad_path", "an absolute, normalized file path is required")
     return path

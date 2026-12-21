@@ -240,6 +240,51 @@ def test_netbsd_needs_pkgsrc_sysupgrade():
     assert present["supported"] and present["needs_target"]
 
 
+def test_netbsd_without_sysupgrade_still_names_every_target(tmp_path):
+    # The targets come from cdn.netbsd.org (the update scan), not from the
+    # tool: a host without pkgsrc sysupgrade names them too, so the server
+    # can offer installing it beside 10.2 and 11.1 (production 2026-12-20).
+    from src.sysmanage_agent.collection import release_targets as rt  # noqa: PLC0415
+
+    rt.save({"method": rt.NETBSD, "current": "10.1", "targets": ["10.2", "11.1"]},
+            str(tmp_path))  # fmt: skip
+    with patch.object(probe.os.path, "exists", return_value=False):
+        missing = probe.report(
+            system="NetBSD", release="10.1", lookup=_has(), state_dir=str(tmp_path)
+        )
+    assert missing["reason"] == "missing_tool" and not missing["supported"]
+    assert missing["tool"] == "sysupgrade (pkgsrc sysutils/sysupgrade)"
+    assert missing["targets"] == ["10.2", "11.1"]
+    present = probe.report(
+        system="NetBSD", release="10.1", lookup=_has("sysupgrade"),
+        state_dir=str(tmp_path),
+    )  # fmt: skip
+    assert present["supported"] and present["targets"] == ["10.2", "11.1"]
+
+
+def test_freebsd_without_freebsd_update_still_names_its_targets(tmp_path):
+    from src.sysmanage_agent.collection import release_targets as rt  # noqa: PLC0415
+
+    rt.save({"method": rt.FREEBSD, "current": "14.2", "targets": ["14.3", "15.0"]},
+            str(tmp_path))  # fmt: skip
+    with patch.object(probe.os.path, "exists", return_value=False):
+        block = probe.report(
+            system="FreeBSD", release="14.2-RELEASE-p1", lookup=_has(),
+            state_dir=str(tmp_path),
+        )  # fmt: skip
+    assert block["reason"] == "missing_tool" and block["tool"] == "freebsd-update"
+    assert block["targets"] == ["14.3", "15.0"]
+
+
+def test_linux_missing_tools_keep_the_targets_they_know(tmp_path):
+    with patch.object(probe.platforms, "YUM_REPOS", str(tmp_path)):
+        rocky = _linux(_ident("rhel", "rocky", "rhel", "9.5"), _has("dnf"))
+    assert rocky["reason"] == "missing_tool" and rocky["targets"] == ["10"]
+    files = _ubuntu_files("24.04", "Prompt=lts")
+    ubuntu = _linux(_ident("debian", "ubuntu", "debian", "22.04"), _has(), files)
+    assert ubuntu["reason"] == "missing_tool" and ubuntu["targets"] == ["24.04"]
+
+
 def test_freebsd_carries_the_last_resumed_result(tmp_path):
     (tmp_path / "release-upgrade-result.json").write_text(
         '{"job_id": "j1", "status": "succeeded"}'

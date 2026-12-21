@@ -490,6 +490,10 @@ class MacOSUpdateDetector(MacOSApplyMixin, UpdateDetectorBase):
 
     def _apply_macos_upgrade_updates(self, packages: List[Dict], results: Dict):
         """Apply macOS version upgrades using softwareupdate."""
+        if self._volume_owner_credential is not None:
+            # Apple Silicon: as the volume owner (update_detection_macos_apply).
+            self._apply_with_volume_owner(packages, results, "macos-upgrade")
+            return
         for package in packages:
             package_name = package.get("package_name")
             available_version = package.get("available_version")

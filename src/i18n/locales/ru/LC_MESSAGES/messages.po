@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 14:40-0500\n"
+"POT-Creation-Date: 2026-12-20 16:52-0500\n"
 "Language: ru\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -847,64 +847,59 @@ msgstr "Тайм-аут при извлечении информации о се
 msgid "OpenSSL/LibreSSL not found, skipping certificate: %s"
 msgstr "OpenSSL/LibreSSL не найден, сертификат пропущен: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:107
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:113
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:98
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:104
 #, python-format
 msgid "Error detecting commercial antivirus: %s"
 msgstr "Ошибка обнаружения коммерческого антивируса: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:164
-#, python-format
-msgid "Failed to get Microsoft Defender status: %s"
-msgstr "Не удалось получить статус Microsoft Defender: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:232
-#, python-format
-msgid "Failed to parse Microsoft Defender status JSON: %s"
-msgstr "Не удалось распарсить JSON статуса Microsoft Defender: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:236
-msgid "Timeout while querying Microsoft Defender status"
-msgstr "Тайм-аут при запросе статуса Microsoft Defender"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:240
-#, python-format
-msgid "Error detecting Microsoft Defender: %s"
-msgstr "Ошибка обнаружения Microsoft Defender: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:276
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:118
 #, python-format
 msgid "Could not parse datetime string: %s"
 msgstr "Не удалось распарсить строку даты и времени: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:282
-#, python-format
-msgid "Error parsing datetime %s: %s"
-msgstr "Ошибка разбора datetime %s: %s"
-
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:341
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:177
 #, python-format
 msgid "Failed to get Microsoft Defender health status: %s"
 msgstr "Не удалось получить статус здоровья Microsoft Defender: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:403
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:240
 msgid "Timeout while querying Microsoft Defender status on macOS"
 msgstr "Тайм-аут при запросе статуса Microsoft Defender на macOS"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:408
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:245
 #, python-format
 msgid "Error detecting Microsoft Defender on macOS: %s"
 msgstr "Ошибка обнаружения Microsoft Defender на macOS: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:448
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:285
 #, python-format
 msgid "Could not parse macOS datetime string: %s"
 msgstr "Не удалось распарсить строку даты и времени macOS: %s"
 
-#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:454
+#: src/sysmanage_agent/collection/commercial_antivirus_collection.py:291
 #, python-format
 msgid "Error parsing macOS datetime %s: %s"
 msgstr "Ошибка разбора datetime macOS %s: %s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:182
+#, python-format
+msgid "Failed to get Microsoft Defender status: %s"
+msgstr "Не удалось получить статус Microsoft Defender: %s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:197
+#, python-format
+msgid "Failed to parse Microsoft Defender status JSON: %s"
+msgstr "Не удалось распарсить JSON статуса Microsoft Defender: %s"
+
+#: src/sysmanage_agent/collection/defender_windows.py:199
+msgid "Timeout while querying Microsoft Defender status"
+msgstr "Тайм-аут при запросе статуса Microsoft Defender"
+
+#: src/sysmanage_agent/collection/defender_windows.py:201
+#, python-format
+msgid "Error detecting Microsoft Defender: %s"
+msgstr "Ошибка обнаружения Microsoft Defender: %s"
 
 #: src/sysmanage_agent/collection/graylog_collector.py:65
 #, python-format
@@ -1117,12 +1112,12 @@ msgstr "Не удалось обнаружить обновления систе
 msgid "Failed to detect SUSE system updates: %s"
 msgstr "Не удалось обнаружить обновления системы SUSE: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:272
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:275
 #, python-format
 msgid "Failed to detect Ubuntu release upgrades: %s"
 msgstr "Не удалось обнаружить обновление выпуска Ubuntu: %s"
 
-#: src/sysmanage_agent/collection/linux_system_update_detectors.py:309
+#: src/sysmanage_agent/collection/linux_system_update_detectors.py:312
 #, python-format
 msgid "Failed to detect openSUSE version upgrades: %s"
 msgstr "Не удалось обнаружить обновление версии openSUSE: %s"
@@ -1239,12 +1234,12 @@ msgstr "Неизвестное Устройство"
 msgid "Network discovery capture stopped: %s"
 msgstr "Обнаружение сети: захват остановлен: %s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:572
+#: src/sysmanage_agent/collection/network_discovery_collection.py:573
 #, python-format
 msgid "Network discovery raw capture unavailable: %s"
 msgstr "Обнаружение сети: прямой захват недоступен: %s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:598
+#: src/sysmanage_agent/collection/network_discovery_collection.py:599
 #, python-format
 msgid ""
 "Network discovery saw more than %d devices in one window; the rest were not "
@@ -1571,43 +1566,43 @@ msgstr ""
 msgid "its name cannot be read, so it cannot be confirmed"
 msgstr "его имя невозможно прочитать, поэтому его нельзя подтвердить"
 
-#: src/sysmanage_agent/collection/reboot_state.py:90
+#: src/sysmanage_agent/collection/reboot_state.py:99
 msgid "Installed Windows updates are waiting for a restart"
 msgstr "Ожидают перезапуска установленные обновления Windows"
 
-#: src/sysmanage_agent/collection/reboot_state.py:99
+#: src/sysmanage_agent/collection/reboot_state.py:108
 msgid "Files are waiting to be replaced at the next restart"
 msgstr "Файлы ждут замены при следующем перезапуске"
 
-#: src/sysmanage_agent/collection/reboot_state.py:108
+#: src/sysmanage_agent/collection/reboot_state.py:129
 #, python-format
 msgid "An update that needs a restart is waiting: %s"
 msgstr "На ожидании перезапуска: %s"
 
-#: src/sysmanage_agent/collection/reboot_state.py:117
+#: src/sysmanage_agent/collection/reboot_state.py:138
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
 msgstr "Установлено ядро %(installed)s; работает %(running)s"
 
-#: src/sysmanage_agent/collection/reboot_state.py:126
+#: src/sysmanage_agent/collection/reboot_state.py:147
 msgid "An upgrade is waiting for a restart"
 msgstr "На ожидании перезапуска обновление"
 
-#: src/sysmanage_agent/collection/reboot_state.py:133
+#: src/sysmanage_agent/collection/reboot_state.py:154
 msgid "A system patch was installed after the last restart"
 msgstr "После последнего перезапуска был установлен системный патч"
 
-#: src/sysmanage_agent/collection/reboot_state.py:139
+#: src/sysmanage_agent/collection/reboot_state.py:160
 msgid "A new kernel was installed after the last restart"
 msgstr "После последнего перезапуска была установлена новая ядро"
 
-#: src/sysmanage_agent/collection/release_targets.py:214
+#: src/sysmanage_agent/collection/release_targets.py:255
 #, python-format
 msgid "Could not read the release index %s: %s"
 msgstr "Не удалось прочитать индекс выпусков %s: %s"
 
-#: src/sysmanage_agent/collection/release_targets.py:241
+#: src/sysmanage_agent/collection/release_targets.py:283
 #, python-format
 msgid "Could not save the release targets: %s"
 msgstr "Не удалось сохранить целевые выпуски: %s"
@@ -1744,8 +1739,8 @@ msgid "Failed to collect winget packages: %s"
 msgstr "Не удалось собрать пакеты winget: %s"
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
-#: src/sysmanage_agent/collection/update_detection_linux.py:340
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:218
+#: src/sysmanage_agent/collection/update_detection_linux.py:343
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:260
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "Не удалось применить обновления %s: %s"
@@ -1904,17 +1899,17 @@ msgstr "Истекло время ожидания freebsd-update"
 msgid "freebsd-update install failed"
 msgstr "Не удалось выполнить freebsd-update install"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:245
+#: src/sysmanage_agent/collection/update_detection_linux.py:248
 #, python-format
 msgid "Failed to detect Linux system updates: %s"
 msgstr "Не удалось обнаружить обновления системы Linux: %s"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:273
+#: src/sysmanage_agent/collection/update_detection_linux.py:276
 #, python-format
 msgid "Failed to detect Linux version upgrades: %s"
 msgstr "Не удалось обнаружить обновление версии Linux: %s"
 
-#: src/sysmanage_agent/collection/update_detection_linux.py:393
+#: src/sysmanage_agent/collection/update_detection_linux.py:396
 #, python-format
 msgid "Unsupported package manager for apply: %s"
 msgstr "Неподдерживаемый менеджер пакетов для применения: %s"
@@ -1948,34 +1943,36 @@ msgstr "Не удалось обнаружить обновления MacPorts: 
 msgid "Failed to update package %s: %s"
 msgstr "Не удалось обновить пакет %s: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:536
+#: src/sysmanage_agent/collection/update_detection_macos.py:540
 msgid "macOS upgrade failed"
 msgstr "обновление macOS не удалось"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:551
+#: src/sysmanage_agent/collection/update_detection_macos.py:555
 msgid "macOS upgrade timed out after 2 hours"
 msgstr "обновление macOS истекло после 2 часов"
 
-#: src/sysmanage_agent/collection/update_detection_macos.py:651
+#: src/sysmanage_agent/collection/update_detection_macos.py:655
 #, python-format
 msgid "Failed to detect macOS version upgrades: %s"
 msgstr "Не удалось обнаружить обновление версии macOS: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:58
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:68
 msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Install "
-"it from System Settings > General > Software Update on the Mac."
+"This Mac needs a volume owner's password to install macOS updates. Set it on"
+" the host's page in SysManage (Set volume owner password), or install the "
+"update from System Settings > General > Software Update on the Mac."
 msgstr ""
-"Этому Mac нужен пароль владельца тома, чтобы устанавливать обновления macOS."
-" Установите обновление на самом Mac: Системные настройки > Основные > "
-"Обновление ПО."
+"Для установки обновлений macOS этому Mac нужен пароль владельца тома. "
+"Задайте его на странице хоста в SysManage (Задать пароль владельца тома) или"
+" установите обновление на самом Mac в разделе Системные настройки > Основные"
+" > Обновление ПО."
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:123
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:139
 #, python-format
 msgid "Failed to detect App Store updates: %s"
 msgstr "Не удалось обнаружить обновления App Store: %s"
 
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:158
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:174
 msgid "Software Update no longer lists this update."
 msgstr ""
 "Плагин «Обновление программного обеспечения» больше не отображает этот "
@@ -2081,26 +2078,26 @@ msgstr "Не удалось обнаружить обновления winget: %s
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr "Не удалось обнаружить обновления Chocolatey: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:41
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr "Обнаружение обновлений Windows не удалось: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:47
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
 msgid "Windows Update detection timed out"
 msgstr "Время ожидания при обнаружении обновлений Windows истекло"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:50
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr "Не удалось обнаружить обновления системы Windows: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:136
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr "Не удалось распарсить выходные данные Windows Update: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:251
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr "Не удалось обнаружить обновление версии Windows: %s"
@@ -2216,7 +2213,7 @@ msgid "Failed to shutdown WSL: %s"
 msgstr "Не удалось остановить WSL: %s"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:255
-#: src/sysmanage_agent/communication/child_host_reporter.py:475
+#: src/sysmanage_agent/communication/child_host_reporter.py:493
 #, python-format
 msgid "Child host heartbeat error: %s"
 msgstr "Ошибка пульсации дочернего хоста: %s"
@@ -2235,12 +2232,12 @@ msgstr ""
 "Пришлось завершить процесс поддержания соединения для экземпляра WSL: %s"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:470
-#: src/sysmanage_agent/communication/child_host_reporter.py:444
+#: src/sysmanage_agent/communication/child_host_reporter.py:462
 msgid "Failed to send child hosts data"
 msgstr "Не удалось отправить данные дочерних хостов"
 
 #: src/sysmanage_agent/communication/child_host_collector.py:477
-#: src/sysmanage_agent/communication/child_host_reporter.py:446
+#: src/sysmanage_agent/communication/child_host_reporter.py:464
 #: src/sysmanage_agent/communication/data_collector.py:433
 #, python-format
 msgid "Error collecting/sending child hosts data: %s"
@@ -3580,8 +3577,8 @@ msgid "Refused: a uid or gid must be a whole number above 0"
 msgstr "Отклонено: uid или gid должен быть целым числом больше 0"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:53
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:113
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:117
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:180
 #, python-format
 msgid "Repository not found: %s"
 msgstr "Репозиторий не найден: %s"
@@ -3591,7 +3588,7 @@ msgid "Repository URL is required"
 msgstr "Требуется URL репозитория"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:55
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:172
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
 #, python-format
 msgid "Repository already exists: %s"
 msgstr "Репозиторий уже существует: %s"
@@ -3611,24 +3608,24 @@ msgid "Error listing %s repositories: %s"
 msgstr "Ошибка при получении списка репозиториев %s: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:266
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:118
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:184
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:122
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:188
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
 #: src/sysmanage_agent/operations/windows_repository_operations.py:238
 msgid "Repository removed successfully"
 msgstr "Репозиторий успешно удален"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:267
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:129
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:185
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:133
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:189
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
 #: src/sysmanage_agent/operations/windows_repository_operations.py:239
 msgid "Repository enabled successfully"
 msgstr "Репозиторий успешно включен"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:268
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:131
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:186
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:135
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:190
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
 #: src/sysmanage_agent/operations/windows_repository_operations.py:240
 msgid "Repository disabled successfully"
@@ -3640,8 +3637,8 @@ msgid "Invalid repository URL: %s"
 msgstr "Недопустимый URL репозитория: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:295
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:183
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:110
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:187
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
 #: src/sysmanage_agent/operations/windows_repository_operations.py:187
 msgid "Repository added successfully"
@@ -3686,7 +3683,7 @@ msgstr "Этот restate не может выполнить %s как задан
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:75
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:121
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:205
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:209
 msgid "Homebrew is not installed"
 msgstr "Homebrew не установлен"
 
@@ -3696,7 +3693,7 @@ msgid "Error listing Homebrew taps: %s"
 msgstr "Ошибка при получении списка Homebrew taps: %s"
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:116
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:202
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:206
 msgid "Invalid tap format. Use 'user/repo' format"
 msgstr "Недопустимый формат tap. Используйте формат 'user/repo'"
 
@@ -3746,19 +3743,19 @@ msgstr "Ошибка при получении списка NetBSD репози�
 msgid "Error adding NetBSD repository: %s"
 msgstr "Ошибка при добавлении репозитория NetBSD: %s"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:98
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
 msgid "Repository URL is required for FreeBSD pkg"
 msgstr "Для FreeBSD pkg требуется URL репозитория"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
 msgid "Invalid repository name or URL"
 msgstr "Недопустимое имя или URL репозитория"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:169
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:173
 msgid "Repository URL is required for NetBSD pkgin"
 msgstr "Для NetBSD pkgin требуется URL репозитория"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:210
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:214
 msgid "Tap removed successfully"
 msgstr "Tap успешно удален"
 
@@ -4100,15 +4097,15 @@ msgstr "FileNotFoundError: %s"
 msgid "timeout"
 msgstr "тайм-аут"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:773
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:775
 msgid "The deployment plan is not an object"
 msgstr "План развертывания не является объектом"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:777
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:779
 msgid "The deployment plan has too many entries"
 msgstr "План развертывания имеет слишком много записей"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:781
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:783
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4266,17 +4263,17 @@ msgstr "Установка не удалась"
 msgid "Homebrew installed successfully"
 msgstr "Homebrew успешно установлен"
 
-#: src/sysmanage_agent/operations/host_grants.py:47
+#: src/sysmanage_agent/operations/host_grants.py:49
 msgid "This host has no SysManage root helper to change its sudo grants."
 msgstr ""
 "На этом хосте нет корневого помощника SysManage для изменения его прав sudo."
 
-#: src/sysmanage_agent/operations/host_grants.py:54
+#: src/sysmanage_agent/operations/host_grants.py:56
 #, python-format
 msgid "The virtualization grant could not be put in place: %s"
 msgstr "Не удалось предоставить право на виртуализацию: %s"
 
-#: src/sysmanage_agent/operations/host_grants.py:56
+#: src/sysmanage_agent/operations/host_grants.py:58
 #, python-format
 msgid "The virtualization grant could not be removed: %s"
 msgstr "Не удалось отозвать право на виртуализацию: %s"
@@ -4469,6 +4466,61 @@ msgstr "Не удалось сохранить настройку перенап
 #, python-format
 msgid "UFW rule failed: %s - %s"
 msgstr "Правило UFW не удалось: %s - %s"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:72
+msgid ""
+"The server holds a volume owner password for this Mac but did not send it: "
+"this host has no current client certificate to encrypt it to"
+msgstr ""
+"На сервере хранится пароль владельца тома для этого Mac, но он не был "
+"отправлен: у этого хоста нет действующего клиентского сертификата, для "
+"которого его можно зашифровать"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:77
+msgid ""
+"The volume owner password could not be opened with this host's key (its "
+"certificate changed after the command was queued); try again"
+msgstr ""
+"Не удалось открыть пароль владельца тома ключом этого хоста (его сертификат "
+"изменился после постановки команды в очередь); повторите попытку"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:81
+msgid "The server could not read the volume owner password from OpenBAO"
+msgstr "Серверу не удалось прочитать пароль владельца тома из OpenBAO"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:82
+msgid "The volume owner password in the command could not be read"
+msgstr "Не удалось прочитать пароль владельца тома из команды"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:86
+msgid "The volume owner password was refused; set it again"
+msgstr "Пароль владельца тома отклонен; задайте его заново"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:91
+#, python-format
+msgid ""
+"%s is not a volume owner of this Mac; set the password of an account that is"
+msgstr ""
+"%s не является владельцем тома этого Mac; задайте пароль учетной записи, "
+"которая им является"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:144
+#, python-format
+msgid "Timed out after %d seconds"
+msgstr "Время ожидания истекло через %d с"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:208
+#, python-format
+msgid "The installer exited with status %d"
+msgstr "Установщик завершился с кодом %d"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:255
+msgid "softwareupdate could not download the installer"
+msgstr "softwareupdate не удалось загрузить установщик"
+
+#: src/sysmanage_agent/operations/macos_volume_owner.py:279
+msgid "No macOS installer was found in /Applications"
+msgstr "В /Applications не найден установщик macOS"
 
 #: src/sysmanage_agent/operations/malware_scan_operations.py:72
 #, python-format
@@ -4696,7 +4748,7 @@ msgid "Scoop installed successfully"
 msgstr "Scoop успешно установлен"
 
 #: src/sysmanage_agent/operations/package_operations.py:39
-#: src/sysmanage_agent/operations/update_operations.py:148
+#: src/sysmanage_agent/operations/update_operations.py:154
 msgid "Invalid package list"
 msgstr "Недопустимый список пакетов"
 
@@ -4839,44 +4891,44 @@ msgstr "Набор запросов не содержит запросов."
 msgid "Failed to run query pack: %s"
 msgstr "Не удалось запустить набор запросов: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:166
+#: src/sysmanage_agent/operations/release_upgrade.py:171
 #, python-format
 msgid "Invalid target version: %s"
 msgstr "Недопустимая целевая версия: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:170
+#: src/sysmanage_agent/operations/release_upgrade.py:175
 #, python-format
 msgid "Unknown release-upgrade method: %s"
 msgstr "Неизвестный метод обновления выпуска: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:176
+#: src/sysmanage_agent/operations/release_upgrade.py:181
 #, python-format
 msgid "%s requires a target version"
 msgstr "Для %s требуется целевая версия"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:206
+#: src/sysmanage_agent/operations/release_upgrade.py:211
 #, python-format
 msgid "Cannot tell which Debian release to upgrade to: %s"
 msgstr "Не удается определить, до какого выпуска Debian обновляться: %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:213
+#: src/sysmanage_agent/operations/release_upgrade.py:218
 #, python-format
 msgid "No APT sources found to move to %s"
 msgstr "Не найдены источники APT для перевода на %s"
 
-#: src/sysmanage_agent/operations/release_upgrade.py:328
+#: src/sysmanage_agent/operations/release_upgrade.py:333
 msgid "Arch Linux is a rolling release; there is no release to upgrade to"
 msgstr ""
 "Arch Linux - это дистрибутив с непрерывным обновлением; выпуска, до которого"
 " можно обновиться, нет"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:113
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:114
 #, python-format
 msgid "leapp has no in-place upgrade from release %s of this distribution"
 msgstr ""
 "leapp не поддерживает обновление на месте с выпуска %s этого дистрибутива"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:120
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:121
 #, python-format
 msgid ""
 "leapp upgrades only to the next major release (%(next)s), not %(target)s"
@@ -4884,7 +4936,7 @@ msgstr ""
 "leapp обновляет только до следующего основного выпуска (%(next)s), а не до "
 "%(target)s"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:124
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:125
 msgid ""
 "leapp is not installed and no repository provides it; add the ELevate "
 "repository (https://wiki.almalinux.org/elevate/) first"
@@ -4892,20 +4944,20 @@ msgstr ""
 "leapp не установлен, и ни один репозиторий его не предоставляет; сначала "
 "добавьте репозиторий ELevate (https://wiki.almalinux.org/elevate/)"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:143
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:144
 #, python-format
 msgid "leapp found problems that block the upgrade; see %s"
 msgstr "leapp обнаружил проблемы, препятствующие обновлению; см. %s"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:178
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:179
 msgid ""
-"macOS upgrades on Apple Silicon need a volume owner's password, which the "
-"agent does not have"
+"macOS upgrades on Apple Silicon need a volume owner's password; set it in "
+"SysManage (Set volume owner password) and try again"
 msgstr ""
-"Для обновления macOS на Apple Silicon нужен пароль владельца тома, которого "
-"у агента нет"
+"Для обновления версии macOS на Apple Silicon нужен пароль владельца тома; "
+"задайте его в SysManage (Задать пароль владельца тома) и повторите попытку"
 
-#: src/sysmanage_agent/operations/release_upgrade_platforms.py:204
+#: src/sysmanage_agent/operations/release_upgrade_platforms.py:205
 msgid ""
 "Windows Server has no feature updates; an in-place upgrade needs the "
 "installation media"
@@ -5247,16 +5299,16 @@ msgstr "Выключение системы запланировано чере�
 msgid "Failed to shutdown system: %s"
 msgstr "Не удалось остановить систему: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:471
+#: src/sysmanage_agent/operations/system_control.py:506
 #, python-format
 msgid "Failed to update agent: %s"
 msgstr "Не удалось обновить агент: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:515
+#: src/sysmanage_agent/operations/system_control.py:550
 msgid "The snap store updates this agent automatically"
 msgstr "Snap Store обновляет этот агент автоматически"
 
-#: src/sysmanage_agent/operations/system_control.py:535
+#: src/sysmanage_agent/operations/system_control.py:570
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself. On the host, run "
@@ -5267,7 +5319,7 @@ msgstr ""
 "%(command)s или установите службу агента с помощью %(script)s, которая "
 "обновляет агент при каждом запуске."
 
-#: src/sysmanage_agent/operations/system_control.py:550
+#: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid ""
 "The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
@@ -5276,20 +5328,20 @@ msgstr ""
 "Песочница Flatpak не может сама обновить агент: агент сейчас остановится, а "
 "его служба выполнит %(command)s перед повторным запуском."
 
-#: src/sysmanage_agent/operations/system_control.py:566
+#: src/sysmanage_agent/operations/system_control.py:601
 msgid "Cannot detect Linux distribution"
 msgstr "Не удаётся определить дистрибутив Linux"
 
-#: src/sysmanage_agent/operations/system_control.py:594
+#: src/sysmanage_agent/operations/system_control.py:629
 #, python-format
 msgid "Unsupported Linux distribution: %s"
 msgstr "Неподдерживаемый дистрибутив Linux: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:613
+#: src/sysmanage_agent/operations/system_control.py:648
 msgid "The agent is already at the latest version its repository offers"
 msgstr "У агента уже последняя версия, которую предлагает его репозиторий"
 
-#: src/sysmanage_agent/operations/system_control.py:620
+#: src/sysmanage_agent/operations/system_control.py:655
 msgid ""
 "No package repository on this host offers sysmanage-agent (it was installed "
 "from a downloaded package), so it cannot update itself. Add the SysManage "
@@ -5300,37 +5352,37 @@ msgstr ""
 "себя. Добавьте репозиторий пакетов SysManage или установите новый пакет "
 "вручную."
 
-#: src/sysmanage_agent/operations/system_control.py:633
+#: src/sysmanage_agent/operations/system_control.py:668
 msgid "Agent updated successfully"
 msgstr "Агент успешно обновлён"
 
-#: src/sysmanage_agent/operations/system_control.py:651
+#: src/sysmanage_agent/operations/system_control.py:686
 msgid "This agent runs from a source checkout; update it there"
 msgstr "Этот агент запускается из исходного репозитория; обновите его там"
 
-#: src/sysmanage_agent/operations/system_control.py:667
-#: src/sysmanage_agent/operations/system_control.py:668
+#: src/sysmanage_agent/operations/system_control.py:702
+#: src/sysmanage_agent/operations/system_control.py:703
 #, python-format
 msgid "Agent upgrade failed: %s"
 msgstr "Не удалось обновить агент: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:672
+#: src/sysmanage_agent/operations/system_control.py:707
 #, python-format
 msgid "The agent is already at the latest version (%s)"
 msgstr "Агент уже находится на последней версии (%s)"
 
-#: src/sysmanage_agent/operations/system_control.py:679
+#: src/sysmanage_agent/operations/system_control.py:714
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr ""
 "Обновление агента до %s началось; агент перезапустится после установки"
 
-#: src/sysmanage_agent/operations/system_control.py:741
+#: src/sysmanage_agent/operations/system_control.py:776
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "Не удалось отправить статус антивируса: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:763
+#: src/sysmanage_agent/operations/system_control.py:798
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "Не удалось отправить коммерческий статус антивируса: %s"
@@ -5451,64 +5503,64 @@ msgstr "Не удалось проверить статус перезагруз
 msgid "Failed to send reboot status update: %s"
 msgstr "Не удалось отправить обновление статуса перезагрузки: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:90
+#: src/sysmanage_agent/operations/update_operations.py:91
 #, python-format
 msgid "Failed to check updates: %s"
 msgstr "Не удалось проверить обновления: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:118
+#: src/sysmanage_agent/operations/update_operations.py:119
 msgid "No packages specified for update"
 msgstr "Не указаны пакеты для обновления"
 
-#: src/sysmanage_agent/operations/update_operations.py:138
+#: src/sysmanage_agent/operations/update_operations.py:144
 msgid "Updates started in background"
 msgstr "Обновления запущены в фоновом режиме"
 
-#: src/sysmanage_agent/operations/update_operations.py:142
+#: src/sysmanage_agent/operations/update_operations.py:148
 #, python-format
 msgid "Failed to start updates: %s"
 msgstr "Не удалось начать обновления: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:242
+#: src/sysmanage_agent/operations/update_operations.py:248
 #, python-format
 msgid "No package manager specified for %s"
 msgstr "Требуется указать менеджер пакетов для %s"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/operations/update_operations.py:274
+#: src/sysmanage_agent/operations/update_operations.py:280
 #, python-format
 msgid "Could not determine package manager for %s"
 msgstr "Не удалось определить менеджер пакетов для %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:299
-#: src/sysmanage_agent/operations/update_operations.py:303
+#: src/sysmanage_agent/operations/update_operations.py:305
+#: src/sysmanage_agent/operations/update_operations.py:309
 #, python-format
 msgid "Failed to upgrade the agent after updates: %s"
 msgstr "Не удалось обновить агента после обновлений: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:316
+#: src/sysmanage_agent/operations/update_operations.py:322
 msgid "Failed to send update results, will retry..."
 msgstr "Не удалось отправить результаты обновления, повторяю..."
 
-#: src/sysmanage_agent/operations/update_operations.py:326
+#: src/sysmanage_agent/operations/update_operations.py:332
 #, python-format
 msgid "Failed to send update results after %d attempts"
 msgstr "Не удалось отправить результаты обновления после %d попыток"
 
-#: src/sysmanage_agent/operations/update_operations.py:355
+#: src/sysmanage_agent/operations/update_operations.py:361
 msgid "Could not send fresh update list - not connected"
 msgstr "Не удалось отправить актуальный список обновлений - нет соединения"
 
-#: src/sysmanage_agent/operations/update_operations.py:429
+#: src/sysmanage_agent/operations/update_operations.py:438
 msgid "No valid packages found for update"
 msgstr "Не найдены действительные пакеты для обновления"
 
-#: src/sysmanage_agent/operations/update_operations.py:458
+#: src/sysmanage_agent/operations/update_operations.py:467
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "Не удалось перепроверить обновления после пакета: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:464
+#: src/sysmanage_agent/operations/update_operations.py:473
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "Процесс фонового обновления завершился ошибкой: %s"
@@ -5923,6 +5975,42 @@ msgstr "Проверка статуса WSL не удалась в течени�
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "Ошибка проверки поддержки WSL: %s"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py
+msgid ""
+"A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
+"key path, or must be explicitly marked as an unsigned internal repository"
+msgstr ""
+"Для репозитория FreeBSD нужен тип подписи (pubkey или fingerprints) и путь к"
+" ключу, либо он должен быть явно помечен как неподписанный внутренний "
+"репозиторий"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py
+msgid ""
+"Invalid signature key path: it must be an absolute path under /etc, "
+"/usr/local/etc or /usr/share/keys"
+msgstr ""
+"Недопустимый путь к ключу подписи: это должен быть абсолютный путь в /etc, "
+"/usr/local/etc или /usr/share/keys"
+
+#, python-format
+#~ msgid "Error parsing datetime %s: %s"
+#~ msgstr "Ошибка разбора datetime %s: %s"
+
+#~ msgid ""
+#~ "This Mac needs a volume owner's password to install macOS updates. Install "
+#~ "it from System Settings > General > Software Update on the Mac."
+#~ msgstr ""
+#~ "Этому Mac нужен пароль владельца тома, чтобы устанавливать обновления macOS."
+#~ " Установите обновление на самом Mac: Системные настройки > Основные > "
+#~ "Обновление ПО."
+
+#~ msgid ""
+#~ "macOS upgrades on Apple Silicon need a volume owner's password, which the "
+#~ "agent does not have"
+#~ msgstr ""
+#~ "Для обновления macOS на Apple Silicon нужен пароль владельца тома, которого "
+#~ "у агента нет"
 
 #, python-format
 #~ msgid ""

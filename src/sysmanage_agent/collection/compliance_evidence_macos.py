@@ -33,6 +33,7 @@ import plistlib
 import re
 import stat
 import subprocess  # nosec B404  # fixed argv, no shell
+from pyexpat import ExpatError  # what plistlib raises on broken XML
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -181,13 +182,17 @@ def parse_account_policies(text: str) -> Dict[str, Any]:
         return {}
     try:
         data = plistlib.loads(plist.encode())
-    except ValueError:  # plistlib.InvalidFileException is a ValueError
+    # InvalidFileException is a ValueError; broken XML raises ExpatError
+    # (found by the fuzz suite, ROADMAP 28.7).
+    except (ValueError, ExpatError):
         return {}
     found: Dict[str, Any] = {}
     for policy in _policies(data):
-        for key, value in (policy.get("policyParameters") or {}).items():
-            found["pwpolicy_account:" + key.lower()] = _number(value)
-        content = policy.get("policyContent") or ""
+        params = policy.get("policyParameters")
+        for key, value in (params if isinstance(params, dict) else {}).items():
+            found["pwpolicy_account:" + str(key).lower()] = _number(value)
+        content = policy.get("policyContent")
+        content = content if isinstance(content, str) else ""
         for attr, value in _content_limits(content):
             found.setdefault("pwpolicy_account:" + attr.lower(), value)
         length = _pattern_min_length(content)
@@ -303,7 +308,7 @@ def _authdb(right: str) -> Optional[Dict[str, Any]]:
         return None
     try:
         return plistlib.loads(text.encode())
-    except ValueError:  # plistlib.InvalidFileException is a ValueError
+    except (ValueError, ExpatError):  # InvalidFileException is a ValueError
         return None
 
 
@@ -394,7 +399,7 @@ def _file_facts(found: Dict[str, Any]) -> None:
             found["internet_sharing"] = bool(
                 plistlib.load(fh).get("NAT", {}).get("Enabled")
             )
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, ExpatError):
         pass
     banners = [n for n in _listdir("/Library/Security") if n.startswith("PolicyBanner")]
     found["policy_banner_readable"] = any(

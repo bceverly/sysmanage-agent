@@ -14,6 +14,7 @@ from typing import Any, Dict
 
 from src.database import run_ledger
 from src.i18n import _
+from src.sysmanage_agent.operations import macos_volume_owner
 from src.sysmanage_agent.operations import update_disk_preflight as disk_preflight
 from src.sysmanage_agent.operations import update_scan_check
 from src.sysmanage_agent.collection import restate_release_updates
@@ -129,7 +130,12 @@ class UpdateOperations:
             # Store task reference to prevent garbage collection
             self._background_update_task = asyncio.create_task(
                 self._apply_updates_background(
-                    package_names, package_managers, packages_list
+                    package_names,
+                    package_managers,
+                    packages_list,
+                    # A macOS update's volume owner password, still encrypted
+                    # to this host (operations/macos_volume_owner).
+                    volume_owner=parameters.get(macos_volume_owner.PARAMETER),
                 )
             )
 
@@ -364,17 +370,25 @@ class UpdateOperations:
             await self.agent.update_manager.check_reboot_status()
 
     async def _apply_updates_background(
-        self, package_names: list, package_managers, packages_list=None
+        self,
+        package_names: list,
+        package_managers,
+        packages_list=None,
+        volume_owner=None,
     ):
         """Apply updates in background to avoid blocking WebSocket connection;
         a batch waits for the one before it to finish."""
         async with self._update_lock:
             await self._apply_updates_batch(
-                package_names, package_managers, packages_list
+                package_names, package_managers, packages_list, volume_owner
             )
 
     async def _apply_updates_batch(
-        self, package_names: list, package_managers, packages_list=None
+        self,
+        package_names: list,
+        package_managers,
+        packages_list=None,
+        volume_owner=None,
     ):
         """One update batch, start to finish."""
         try:
@@ -414,6 +428,9 @@ class UpdateOperations:
                 refused.extend(disk_preflight.refused(valid_packages, why, short))
                 valid_packages = []
             valid_packages, own = self._split_own_package(valid_packages)
+            if valid_packages and volume_owner is not None and update_detector.detector:
+                # Opened by the macOS detector at the moment it installs.
+                update_detector.detector.volume_owner = volume_owner
             if valid_packages:
                 # Run update process in executor
                 loop = asyncio.get_event_loop()

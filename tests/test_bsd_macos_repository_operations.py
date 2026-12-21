@@ -21,6 +21,10 @@ from src.sysmanage_agent.operations.bsd_macos_repository_operations import (
 )
 
 _WRITE_ROOT_FILE = "src.sysmanage_agent.operations.bsd_repository_changes.repository_files.write_root_file"
+_SIGNED = {
+    "signature_type": "pubkey",
+    "signature_path": "/usr/local/etc/ssl/myrepo.pub",
+}
 _READ_TEXT = (
     "src.sysmanage_agent.operations.bsd_repository_changes.repository_files.read_text"
 )
@@ -285,13 +289,14 @@ class TestFreeBSDOperations:
         }
         with patch(_WRITE_ROOT_FILE, return_value=None) as write:
             result = await bsd_macos_ops.add_freebsd_repository(
-                "myrepo", "http://pkg.freebsd.org/"
+                "myrepo", "https://pkg.example.org/", _SIGNED
             )
         assert result["success"] is True
         assert "successfully" in result["result"]
         path, content, system = write.call_args[0]
         assert path == "/usr/local/etc/pkg/repos/myrepo.conf"
-        assert 'url: "http://pkg.freebsd.org/"' in content
+        assert 'url: "https://pkg.example.org/"' in content
+        assert 'signature_type: "pubkey"' in content
         assert system == "FreeBSD"
 
     @pytest.mark.asyncio
@@ -306,7 +311,7 @@ class TestFreeBSDOperations:
         """The install step's error is the answer."""
         with patch(_WRITE_ROOT_FILE, return_value="Permission denied"):
             result = await bsd_macos_ops.add_freebsd_repository(
-                "myrepo", "http://pkg.freebsd.org/"
+                "myrepo", "https://pkg.example.org/", _SIGNED
             )
         assert result["success"] is False
         assert "Permission denied" in result["error"]
@@ -314,7 +319,7 @@ class TestFreeBSDOperations:
     @pytest.mark.asyncio
     async def test_add_freebsd_repository_rejects_odd_names(self, bsd_macos_ops):
         result = await bsd_macos_ops.add_freebsd_repository(
-            "../etc/evil", "http://pkg.freebsd.org/"
+            "../etc/evil", "https://pkg.example.org/", _SIGNED
         )
         assert result["success"] is False
 

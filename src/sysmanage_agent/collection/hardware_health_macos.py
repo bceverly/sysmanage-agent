@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import plistlib
 import re
+from pyexpat import ExpatError  # what plistlib raises on broken XML
 from typing import Dict, List, Optional
 
 from src.sysmanage_agent.collection.hardware_health import (
@@ -39,15 +40,17 @@ _SMART = {"Verified": OK, "Failing": FAILED}
 def _plist(text: str) -> Optional[Dict]:
     try:
         data = plistlib.loads(text.encode())
-    except (ValueError, TypeError):  # InvalidFileException is a ValueError
+    # InvalidFileException is a ValueError; broken XML raises ExpatError
+    # (found by the fuzz suite, ROADMAP 28.7).
+    except (ValueError, TypeError, ExpatError):
         return None
     return data if isinstance(data, dict) else None
 
 
 def parse_whole_disks(text: str) -> List[str]:
     """``diskutil list -plist physical`` -> the whole disks."""
-    data = _plist(text) or {}
-    return [str(d) for d in data.get("WholeDisks") or []]
+    disks = (_plist(text) or {}).get("WholeDisks")
+    return [str(d) for d in disks] if isinstance(disks, list) else []
 
 
 def disk_component(info: Dict) -> Dict[str, object]:

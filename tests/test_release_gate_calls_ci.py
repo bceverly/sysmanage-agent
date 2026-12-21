@@ -68,8 +68,9 @@ def test_every_release_job_needs_ci():
         for jid, job in jobs.items()
         if jid != ci_id and not _needs(job) and "uses" not in job
     )
-    # Only the offline gates that need nothing may start before CI finishes.
-    assert roots == ["i18n-gate"], roots
+    # Only the offline gates that need nothing may start before CI finishes,
+    # and the security gate, which waits for security.yml (28.6).
+    assert roots == ["i18n-gate", "security-gate"], roots
     assert ci_id in _closure(jobs, "release")
 
 
@@ -135,3 +136,46 @@ def test_reuse_job_trusts_only_a_successful_push_run_on_main():
     # Only "success" skips; every other ending runs the pipeline here.
     assert '[ "$conclusion" = success ]' in run
     assert run.count('echo "tested=true"') == 1
+
+
+# 28.6 (2026-12-20): the release waits for security.yml's dependency scans
+# (safety, pip-audit, npm audit) as it waits for ci.yml, reusing the push run.
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "await_security_scans.sh"
+
+
+def test_every_job_that_needs_ci_needs_the_security_gate():
+    jobs = _load("build-and-release.yml")["jobs"]
+    (ci_id,) = _ci_job_ids(jobs)
+    loose = sorted(
+        jid
+        for jid, job in jobs.items()
+        if ci_id in _needs(job) and "security-gate" not in _needs(job)
+    )
+    assert not loose, f"jobs that wait for CI but not the security scans: {loose}"
+    assert "security-gate" in _closure(jobs, "release")
+    assert "needs.security-gate.result == 'success'" in jobs["release"]["if"]
+    for jid, job in jobs.items():
+        cond = str(job.get("if", ""))
+        if "needs.ci.result == 'success'" in cond:
+            assert "needs.security-gate.result == 'success'" in cond, jid
+
+
+def test_the_security_gate_reuses_security_yml_and_names_real_jobs():
+    gate = _load("build-and-release.yml")["jobs"]["security-gate"]
+    assert gate["permissions"] == {"contents": "read", "actions": "read"}
+    runs = [s["run"].strip() for s in gate["steps"] if "run" in s]
+    (step,) = [
+        s for s in gate["steps"] if s.get("run") == "scripts/await_security_scans.sh"
+    ]
+    # The lock check rides on the same gate (28.28).
+    assert any("requirements_lock.py check" in run for run in runs), runs
+    required = step["env"]["REQUIRED_JOBS"].split("|")
+    names = {job.get("name") for job in _load("security.yml")["jobs"].values()}
+    assert "Dependency Vulnerability Check" in required
+    assert set(required) <= names, set(required) - names
+    triggers = _on(_load("security.yml"))
+    assert "main" in (triggers.get("push") or {}).get("branches", [])
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert "actions/workflows/security.yml/runs?head_sha=$SHA" in script
+    assert '.event == "push" and .head_branch == "main"' in script
+    assert '"$got" = success' in script

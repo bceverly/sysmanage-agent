@@ -18,6 +18,14 @@ it could never remove (ROADMAP 28.16, GAP-A12).  Adding was broken too:
   URL per line, ``#`` to disable: that file is what list / add / delete /
   enable / disable now change, then ``pkgin update``.  The official
   ``*.netbsd.org`` repositories are not third-party and are not listed.
+* Signatures (28.6, 2026-12-20): a repository is added only with
+  ``signature_type`` ``pubkey`` or ``fingerprints`` and the root-owned key
+  file or fingerprints directory pkg checks it with, unless the request says
+  ``allow_unsigned: true`` for an internal repository (written as
+  ``signature_type: "none"``, and the UI warns).  pkg's default is no
+  signature check at all.  pkgin has no per-repository signature setting
+  (NetBSD checks package signatures globally, pkg_install.conf), so NetBSD
+  is unchanged.
 * macOS: ``brew untap`` removes a tap.  Homebrew taps cannot be disabled
   (not applicable; capability_probes says so).
 """
@@ -51,10 +59,21 @@ _NAME = re.compile(r"\A[A-Za-z0-9._-]+\Z")
 # directory a root-trusted package source (28.2).  No backslash either: in
 # the UCL string ``url: "..."`` a final one escaped the closing quote, and
 # pkg could read no repository configuration at all.
-_URL_OK = re.compile(r"\A(https?|ftp|pkg\+https?)://[^\s\"#{}\\]+\Z")
+# HTTPS only (28.6, 2026-12-20): an unsigned FreeBSD repository is still
+# allowed on request and pkgin packages are not signed either, so plain
+# http or ftp let anyone on the path swap the packages root then installs.
+_URL_OK = re.compile(r"\A(https|pkg\+https)://[^\s\"#{}\\]+\Z")
 # FreeBSD's own repositories (/etc/pkg/FreeBSD.conf and its kmods / base
 # siblings): a repos/<name>.conf of that name would replace their url.
 _OFFICIAL_FREEBSD = re.compile(r"\Afreebsd(?:[-_].*)?\Z", re.IGNORECASE)
+# The key pkg trusts must be a root-owned file: one the agent user could
+# write would let that user sign packages root installs.  Absolute, under
+# /etc, /usr/local/etc or /usr/share/keys, no ``..`` and nothing that ends
+# the UCL string.
+_KEY_PATH = re.compile(
+    r"\A/(?:etc|usr/local/etc|usr/share/keys)(?:/[A-Za-z0-9._+-]+)+\Z"
+)
+SIGNATURE_TYPES = ("pubkey", "fingerprints")
 _ENABLED = re.compile(r"(\benabled\s*:\s*)(\"?)(yes|no|true|false|on|off)\2", re.I)
 
 
@@ -69,9 +88,37 @@ def _failed(error: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------- FreeBSD ---
 
 
-def freebsd_config(name: str, url: str) -> str:
-    """A pkg repository configuration file."""
-    return f'{name}: {{\n  url: "{url}",\n  enabled: yes\n}}\n'
+def freebsd_config(name: str, url: str, signature: Optional[tuple] = None) -> str:
+    """A pkg repository configuration file.  ``signature`` is
+    ``(signature_type, path)``; None writes an unsigned repository."""
+    if signature:
+        kind, path = signature
+        check = f'  signature_type: "{kind}",\n  {kind}: "{path}",\n'
+    else:
+        check = '  signature_type: "none",\n'
+    return f'{name}: {{\n  url: "{url}",\n{check}  enabled: yes\n}}\n'
+
+
+def freebsd_signature(parameters: Optional[Dict[str, Any]]):
+    """``(signature_type, path)`` from the request, None for an explicitly
+    unsigned repository, or an error message."""
+    parameters = parameters or {}
+    kind = parameters.get("signature_type") or ""
+    path = parameters.get("signature_path") or ""
+    if not kind and parameters.get("allow_unsigned") is True:
+        return None
+    if kind not in SIGNATURE_TYPES:
+        return _(
+            "A FreeBSD repository needs a signature type (pubkey or fingerprints) "
+            "and a key path, or must be explicitly marked as an unsigned "
+            "internal repository"
+        )
+    if ".." in path.split("/") or not _KEY_PATH.match(path):
+        return _(
+            "Invalid signature key path: it must be an absolute path under "
+            "/etc, /usr/local/etc or /usr/share/keys"
+        )
+    return (kind, path)
 
 
 def freebsd_toggle(content: str, enable: bool) -> str:
@@ -92,16 +139,28 @@ def _freebsd_path(name: str) -> Optional[str]:
     return posixpath.join(FREEBSD_REPOS_DIR, f"{name}.conf")
 
 
-async def freebsd_add(name: str, url: str) -> Dict[str, Any]:
-    """Write ``<name>.conf`` as root."""
+async def freebsd_add(
+    name: str, url: str, parameters: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
+    """Write ``<name>.conf`` as root.  ``parameters``: ``signature_type``,
+    ``signature_path``, ``allow_unsigned`` (see freebsd_signature)."""
     if not url:
         return _failed(_("Repository URL is required for FreeBSD pkg"))
     path = _freebsd_path(name)
     if path is None or not _URL_OK.match(url) or _OFFICIAL_FREEBSD.match(name):
         logger.warning("Refused a FreeBSD repository name or URL")
         return _failed(_("Invalid repository name or URL"))
+    signature = freebsd_signature(parameters)
+    if isinstance(signature, str):
+        logger.warning("Refused a FreeBSD repository without a usable signature")
+        return _failed(signature)
+    if signature is None:
+        logger.warning("Adding FreeBSD repository %s UNSIGNED, as requested", name)
     error = await asyncio.to_thread(
-        repository_files.write_root_file, path, freebsd_config(name, url), "FreeBSD"
+        repository_files.write_root_file,
+        path,
+        freebsd_config(name, url, signature),
+        "FreeBSD",
     )
     return _failed(error) if error else _done(_("Repository added successfully"))
 

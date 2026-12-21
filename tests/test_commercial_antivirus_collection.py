@@ -105,122 +105,86 @@ class TestCollectCommercialAntivirusStatus:
         assert result is None
 
 
+RUN_BOUNDED = "src.sysmanage_agent.collection.defender_windows.run_bounded"
+
+
+def _ps(stdout="", returncode=0, stderr=""):
+    result = Mock()
+    result.returncode = returncode
+    result.stdout = stdout
+    result.stderr = stderr
+    return result
+
+
 class TestDetectWindowsCommercialAntivirus:
-    """Tests for _detect_windows_commercial_antivirus method."""
+    """Tests for _detect_windows_commercial_antivirus method (one bounded
+    PowerShell call, defender_windows)."""
 
     def test_detect_defender_running(self, collector):
         """Test detection of running Microsoft Defender."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Running"
-
         status_json = {
+            "AMProductVersion": "4.18.2301.0",
+            "AMEngineVersion": "1.1.23010.2",
             "AMServiceEnabled": True,
             "AntispywareEnabled": True,
             "AntivirusEnabled": True,
             "RealTimeProtectionEnabled": True,
             "FullScanAge": 7,
             "QuickScanAge": 1,
-            "FullScanEndTime": "01/01/2024 12:00:00 PM",
-            "QuickScanEndTime": "01/07/2024 12:00:00 PM",
-            "AntivirusSignatureLastUpdated": "01/08/2024 06:00:00 AM",
+            "FullScanEndTime": "2024-01-01T12:00:00Z",
+            "QuickScanEndTime": "2024-01-07T12:00:00Z",
+            "AntivirusSignatureLastUpdated": "2024-01-08T06:00:00Z",
             "AntivirusSignatureVersion": "1.403.123.0",
             "IsTamperProtected": True,
         }
-
-        status_result = Mock()
-        status_result.returncode = 0
-        status_result.stdout = json.dumps(status_json)
-
-        version_result = Mock()
-        version_result.returncode = 0
-        version_result.stdout = "4.18.2301.0\n"
-
-        with patch(
-            "subprocess.run",
-            side_effect=[service_result, status_result, version_result],
-        ):
+        with patch(RUN_BOUNDED, return_value=_ps(json.dumps(status_json))) as run:
             result = collector._detect_windows_commercial_antivirus()
 
+        assert run.call_count == 1
+        assert run.call_args.kwargs["timeout"] > 0
         assert result["product_name"] == "Microsoft Defender"
         assert result["product_version"] == "4.18.2301.0"
+        assert result["engine_version"] == "1.1.23010.2"
         assert result["service_enabled"] is True
         assert result["antivirus_enabled"] is True
         assert result["realtime_protection_enabled"] is True
         assert result["tamper_protection_enabled"] is True
+        assert result["signature_last_updated"] == "2024-01-08T06:00:00+00:00"
 
     def test_detect_defender_not_running(self, collector):
         """Test detection when Defender is not running."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Stopped"
+        with patch(RUN_BOUNDED, return_value=_ps("NOT_RUNNING\r\n")):
+            assert collector._detect_windows_commercial_antivirus() is None
 
-        with patch("subprocess.run", return_value=service_result):
-            result = collector._detect_windows_commercial_antivirus()
-
-        assert result is None
-
-    def test_detect_defender_service_not_found(self, collector):
-        """Test detection when Defender service doesn't exist."""
-        service_result = Mock()
-        service_result.returncode = 1
-        service_result.stdout = ""
-
-        with patch("subprocess.run", return_value=service_result):
-            result = collector._detect_windows_commercial_antivirus()
-
-        assert result is None
+    def test_detect_defender_empty_output(self, collector):
+        """No output at all: nothing detected."""
+        with patch(RUN_BOUNDED, return_value=_ps("")):
+            assert collector._detect_windows_commercial_antivirus() is None
 
     def test_detect_defender_status_command_fails(self, collector):
         """Test detection when status command fails."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Running"
-
-        status_result = Mock()
-        status_result.returncode = 1
-        status_result.stderr = "Access denied"
-
-        with patch("subprocess.run", side_effect=[service_result, status_result]):
-            result = collector._detect_windows_commercial_antivirus()
-
-        assert result is None
+        with patch(RUN_BOUNDED, return_value=_ps(returncode=1, stderr="Access denied")):
+            assert collector._detect_windows_commercial_antivirus() is None
 
     def test_detect_defender_json_parse_error(self, collector):
         """Test detection when JSON parsing fails."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Running"
+        with patch(RUN_BOUNDED, return_value=_ps("invalid json {")):
+            assert collector._detect_windows_commercial_antivirus() is None
 
-        status_result = Mock()
-        status_result.returncode = 0
-        status_result.stdout = "invalid json {"
-
-        with patch("subprocess.run", side_effect=[service_result, status_result]):
-            result = collector._detect_windows_commercial_antivirus()
-
-        assert result is None
+    def test_detect_defender_not_an_object(self, collector):
+        """A JSON list is not a status object."""
+        with patch(RUN_BOUNDED, return_value=_ps("[1, 2]")):
+            assert collector._detect_windows_commercial_antivirus() is None
 
     def test_detect_defender_timeout(self, collector):
         """Test detection when command times out."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Running"
-
-        with patch(
-            "subprocess.run",
-            side_effect=[service_result, subprocess.TimeoutExpired("cmd", 30)],
-        ):
-            result = collector._detect_windows_commercial_antivirus()
-
-        assert result is None
+        with patch(RUN_BOUNDED, side_effect=subprocess.TimeoutExpired("cmd", 45)):
+            assert collector._detect_windows_commercial_antivirus() is None
 
     def test_detect_defender_exception(self, collector):
         """Test detection handles general exceptions."""
-        with patch("subprocess.run", side_effect=Exception("Unexpected error")):
-            result = collector._detect_windows_commercial_antivirus()
-
-        assert result is None
+        with patch(RUN_BOUNDED, side_effect=Exception("Unexpected error")):
+            assert collector._detect_windows_commercial_antivirus() is None
 
 
 class TestDetectMacosCommercialAntivirus:
@@ -481,42 +445,25 @@ class TestDefenderStatusFields:
 
     def test_all_fields_captured(self, collector):
         """Test that all Defender status fields are captured."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Running"
-
         status_json = {
+            "AMProductVersion": "4.18.2301.0",
             "AMServiceEnabled": True,
             "AntispywareEnabled": True,
             "AntivirusEnabled": True,
             "RealTimeProtectionEnabled": True,
             "FullScanAge": 7,
             "QuickScanAge": 1,
-            "FullScanEndTime": "01/01/2024 12:00:00 PM",
-            "QuickScanEndTime": "01/07/2024 12:00:00 PM",
-            "AntivirusSignatureLastUpdated": "01/08/2024 06:00:00 AM",
+            "AntivirusSignatureLastUpdated": "2024-01-08T06:00:00Z",
             "AntivirusSignatureVersion": "1.403.123.0",
             "IsTamperProtected": True,
         }
-
-        status_result = Mock()
-        status_result.returncode = 0
-        status_result.stdout = json.dumps(status_json)
-
-        version_result = Mock()
-        version_result.returncode = 0
-        version_result.stdout = "4.18.2301.0\n"
-
-        with patch(
-            "subprocess.run",
-            side_effect=[service_result, status_result, version_result],
-        ):
+        with patch(RUN_BOUNDED, return_value=_ps(json.dumps(status_json))):
             result = collector._detect_windows_commercial_antivirus()
 
-        # Verify all expected fields are present
         expected_fields = [
             "product_name",
             "product_version",
+            "engine_version",
             "service_enabled",
             "antispyware_enabled",
             "antivirus_enabled",
@@ -612,56 +559,21 @@ app_version : 101.12345.0
 class TestEdgeCases:
     """Tests for edge cases and boundary conditions."""
 
-    def test_windows_version_command_fails(self, collector):
-        """Test Windows detection when version command fails."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Running"
-
-        status_json = {"AntivirusEnabled": True}
-
-        status_result = Mock()
-        status_result.returncode = 0
-        status_result.stdout = json.dumps(status_json)
-
-        version_result = Mock()
-        version_result.returncode = 1
-        version_result.stdout = ""
-
+    def test_windows_no_version_field(self, collector):
+        """No AMProductVersion: still a result, with no version."""
         with patch(
-            "subprocess.run",
-            side_effect=[service_result, status_result, version_result],
+            RUN_BOUNDED, return_value=_ps(json.dumps({"AntivirusEnabled": True}))
         ):
             result = collector._detect_windows_commercial_antivirus()
 
-        # Should still return result, just with None version
         assert result is not None
         assert result["product_version"] is None
 
     def test_windows_empty_status_fields(self, collector):
         """Test Windows detection with empty status fields."""
-        service_result = Mock()
-        service_result.returncode = 0
-        service_result.stdout = "Running"
-
-        # Minimal JSON response
-        status_json = {}
-
-        status_result = Mock()
-        status_result.returncode = 0
-        status_result.stdout = json.dumps(status_json)
-
-        version_result = Mock()
-        version_result.returncode = 0
-        version_result.stdout = "4.18.2301.0\n"
-
-        with patch(
-            "subprocess.run",
-            side_effect=[service_result, status_result, version_result],
-        ):
+        with patch(RUN_BOUNDED, return_value=_ps("{}")):
             result = collector._detect_windows_commercial_antivirus()
 
-        # Should still return result with None values
         assert result is not None
         assert result["product_name"] == "Microsoft Defender"
         assert result["service_enabled"] is None

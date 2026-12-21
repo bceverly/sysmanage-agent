@@ -71,7 +71,16 @@ def test_windows_with_nothing_pending():
         assert reboot_state.pending_reason("Windows") is None
 
 
-def test_macos_remembers_what_softwareupdate_listed():
+def _staged_index(tmp_path, monkeypatch, products):
+    import plistlib
+
+    index = tmp_path / "index.plist"
+    index.write_bytes(plistlib.dumps({"InstallAtLogout": [], "ProductPaths": products}))
+    monkeypatch.setattr(reboot_state, "MACOS_STAGED_INDEX", str(index))
+
+
+def test_macos_restart_waits_once_the_update_is_staged(tmp_path, monkeypatch):
+    _staged_index(tmp_path, monkeypatch, {"062-12345": "062-12345/x.pkg"})
     reboot_state.remember_macos_restarts(
         [{"package_name": "macOS Sequoia 15.8.4", "requires_reboot": True},
          {"package_name": "Safari", "requires_reboot": False}]  # fmt: skip
@@ -83,6 +92,48 @@ def test_macos_remembers_what_softwareupdate_listed():
     finally:
         reboot_state.remember_macos_restarts([])
     assert reboot_state.pending_reason("Darwin") is None
+
+
+def test_macos_an_update_only_on_offer_is_no_pending_restart(tmp_path, monkeypatch):
+    # macbookair, 2026-12-20: 15.8.4 installed and restarted, nothing staged.
+    _staged_index(tmp_path, monkeypatch, {})
+    reboot_state.remember_macos_restarts(
+        [{"package_name": "macOS Sequoia 15.8.5", "requires_reboot": True}]
+    )
+    try:
+        assert reboot_state.pending_reason("Darwin") is None
+    finally:
+        reboot_state.remember_macos_restarts([])
+
+
+def test_macos_a_major_upgrade_is_never_a_pending_restart(tmp_path, monkeypatch):
+    # macbookair, 2026-12-20: "macOS 27.3" offered to a Sequoia host.
+    _staged_index(tmp_path, monkeypatch, {"MSU_UPDATE_26C62": "x"})
+    reboot_state.remember_macos_restarts(
+        [{"package_name": "macOS 27.3", "requires_reboot": True,
+          "package_manager": "macos-upgrade"}]  # fmt: skip
+    )
+    try:
+        assert reboot_state.pending_reason("Darwin") is None
+    finally:
+        reboot_state.remember_macos_restarts([])
+
+
+@pytest.mark.parametrize("content", [b"", b"not a plist", None])
+def test_macos_an_unreadable_index_is_no_pending_restart(
+    tmp_path, monkeypatch, content
+):
+    index = tmp_path / "index.plist"
+    if content is not None:
+        index.write_bytes(content)
+    monkeypatch.setattr(reboot_state, "MACOS_STAGED_INDEX", str(index))
+    reboot_state.remember_macos_restarts(
+        [{"package_name": "macOS Sequoia 15.8.5", "requires_reboot": True}]
+    )
+    try:
+        assert reboot_state.pending_reason("Darwin") is None
+    finally:
+        reboot_state.remember_macos_restarts([])
 
 
 def test_freebsd_installed_kernel_is_not_the_running_one():

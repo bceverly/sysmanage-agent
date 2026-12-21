@@ -594,6 +594,13 @@ def _gc_collect_quiet():
         gc.collect()
 
 
+def pytest_configure(config):
+    """Mark the security regression suite's tests (ROADMAP 28.7)."""
+    from tests.security_regression import suite as security_regression
+
+    security_regression.register(config)
+
+
 # Pytest hooks for better test isolation
 def pytest_runtest_setup(item):
     """Setup for each test run."""

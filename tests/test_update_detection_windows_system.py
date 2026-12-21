@@ -26,6 +26,7 @@ import pytest
 
 from src.sysmanage_agent.collection.update_detection_windows_system import (
     WindowsSystemDetectorMixin,
+    is_definition_update,
 )
 
 
@@ -175,6 +176,90 @@ class TestParseWindowsUpdateOutput:
         # Must not raise.
         detector._parse_windows_update_output("<<not-json>>")
         assert detector.available_updates == []
+
+
+# Real Windows Update entries (a Windows 11 host, 2026-12-20), in the shape
+# the detection script prints them.
+DEFENDER_SIGNATURES = {
+    "Title": "Security Intelligence Update for Microsoft Defender Antivirus - "
+    "KB2267602 (Version 1.467.96.0) - Current Channel (Broad)",
+    "RevisionNumber": 200,
+    "Categories": [
+        {"Name": "Definition Updates", "Id": "e0789628-ce08-4437-be74-2495b842f43b"},
+        {"Name": "Microsoft Defender Antivirus",
+         "Id": "8c3fcc84-7410-4a95-8b89-a166a0190486"},
+    ],  # fmt: skip
+    "SeverityText": "Unknown",
+    "Description": "Install this update to revise the files that are used to "
+    "detect viruses, spyware, and other potentially unwanted software.",
+    "SizeInBytes": 0,
+    "IsDownloaded": False,
+    "UpdateID": "d-1",
+}
+CUMULATIVE = {
+    "Title": "2026-12 Cumulative Update for Windows 11 Version 26H1 for arm64-based "
+    "Systems (KB5070000)",
+    "RevisionNumber": 1,
+    "Categories": [{"Name": "Security Updates",
+                    "Id": "0fa1201d-4330-4fa8-8ae9-b877473b6441"}],  # fmt: skip
+    "SeverityText": "Critical",
+    "Description": "",
+    "SizeInBytes": 1024,
+    "IsDownloaded": False,
+    "UpdateID": "c-1",
+}
+
+
+class TestDefenderDefinitionUpdatesLeftOut:
+    def test_definition_update_dropped_cumulative_kept(self, detector):
+        detector._parse_windows_update_output(
+            json.dumps([DEFENDER_SIGNATURES, CUMULATIVE])
+        )
+        assert [u["update_id"] for u in detector.available_updates] == ["c-1"]
+        assert detector.available_updates[0]["update_type"] == "security"
+
+    def test_only_definition_update_leaves_nothing(self, detector):
+        detector._parse_windows_update_output(json.dumps(DEFENDER_SIGNATURES))
+        assert detector.available_updates == []
+
+    def test_matched_by_category_id_in_any_language(self):
+        german = dict(DEFENDER_SIGNATURES, Title="Update fuer Defender")
+        german["Categories"] = [
+            {"Name": "Definitionsupdates", "Id": "E0789628-CE08-4437-BE74-2495B842F43B"}
+        ]
+        assert is_definition_update(german)
+
+    def test_matched_by_category_name_without_an_id(self):
+        update = {"Title": "x", "Categories": {"Name": "Definition Updates"}}
+        assert is_definition_update(update)
+
+    def test_matched_by_kb_or_title_without_categories(self):
+        for title in (
+            "Definition Update for Microsoft Security Essentials - KB2461484",
+            "Definition Update for Windows Defender - KB915597 (Definition 1.2)",
+            "Security Intelligence Update for Microsoft Defender Antivirus",
+            "Something - KB2267602",
+        ):
+            assert is_definition_update({"Title": title, "Categories": []}), title
+
+    def test_other_updates_kept(self):
+        assert not is_definition_update(CUMULATIVE)
+        assert not is_definition_update(
+            {"Title": "Update for Microsoft Defender Antivirus antimalware "
+             "platform - KB4052623 (Version 4.18.26110.10)",
+             "Categories": [{"Name": "Updates"}, "odd"]}
+        )  # fmt: skip
+        assert not is_definition_update({"Title": "KB22676021 lookalike"})
+        assert not is_definition_update(None)
+        assert not is_definition_update({"Categories": "Definition Updates"})
+
+    def test_query_asks_for_category_ids(self, detector):
+        with patch(
+            "src.sysmanage_agent.collection.update_detection_windows_system.run_bounded",
+            return_value=_completed(),
+        ) as run:
+            detector._run_windows_update_query()
+        assert "Id = $cat.CategoryID" in run.call_args.args[0][-1]
 
 
 # ---------------------------------------------------------------------------

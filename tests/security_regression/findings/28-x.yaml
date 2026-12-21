@@ -1,0 +1,135 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Fixed security findings recorded in server ROADMAP 28.8-28.36: the agent's
+# tests.  Area tag r28x.
+
+- id: r28x-yum-repo-delete-shell-injection
+  date: 2026-12-14
+  found_in: 28.24 destructive sudo wildcards
+  finding: >-
+    Deleting a yum repository file went through a shell, so a repository
+    file path carrying shell syntax ran as a command.  The removal now goes
+    to the root helper as a literal path, never through a shell.
+  tests:
+    - tests/test_root_files_routes.py::test_a_linux_repository_file_never_goes_through_a_shell
+
+- id: r28x-destructive-sudo-wildcards
+  date: 2026-12-14
+  found_in: 28.24 destructive sudo wildcards
+  finding: >-
+    The installers' sudoers granted rm, zfs destroy, btrfs subvolume delete
+    (and doas rm on OpenBSD) with wildcards, so the agent's account could
+    delete anything as root.  Every such rule is gone; removals go through
+    the root helper, which accepts only the files, run directories and
+    repository files it can name, never follows a planted symlink and needs
+    the server's signed command for repository files.
+  tests:
+    - tests/test_sudoers_no_removals.py::test_no_rule_removes_as_root
+    - tests/test_agent_helper_files.py::test_a_repository_file_the_server_did_not_name_is_refused
+    - tests/test_agent_helper_files.py::test_a_planted_symlink_above_the_file_is_not_followed
+    - tests/test_agent_helper_files.py::test_a_shell_word_is_a_literal_path
+
+- id: r28x-restate-wildcard-option-injection
+  date: 2026-12-14
+  found_in: 28.24 removal of gone hosts' backups
+  finding: >-
+    Trailing-wildcard sudoers rules for restate repos and restate destroy let
+    the account add --even-protected or --result FILE (written as root)
+    anywhere, because sudo's * matches spaces and restate's getopt permutes
+    arguments.  The rules are removed; the root helper builds the argv from
+    the server's signed command.
+  tests:
+    - tests/test_sudoers_gone_repos.py::test_no_restate_repos_or_destroy_through_sudo
+    - tests/test_sudoers_gone_repos.py::test_no_rule_line_names_repos_or_destroy
+    - tests/test_agent_helper_repos.py::test_even_protected_only_on_the_servers_word
+    - tests/test_agent_helper_repos.py::test_extra_fields_never_reach_restate
+    - tests/test_agent_helper_repos.py::test_an_unsigned_removal_is_refused
+
+- id: r28x-root-equivalent-sudo-grants
+  date: 2026-12-14
+  found_in: 28.24 root-equivalent grants narrowed
+  finding: >-
+    The sudoers and doas files granted root-equivalent programs (systemd-run,
+    rsync, curl, mv, find, GNU sed, chmod, chown, install, snap install,
+    useradd) and kept EDITOR / VISUAL through sudo, each a path from the
+    agent's account to root.  None is granted now; plans run them as signed
+    steps through the root helper.
+  tests:
+    - tests/test_sudoers_narrowed.py::test_no_sudoers_grants_the_programs_plans_run_through_the_helper
+    - tests/test_sudoers_narrowed.py::test_doas_grants_none_of_them_either
+    - tests/test_sudoers_narrowed.py::test_no_sudoers_keeps_an_editor_through_sudo
+
+- id: r28x-sudo-trickle-root-shell
+  date: 2026-12-14
+  found_in: 28.24 sudo sh -c plan steps
+  finding: >-
+    The sudoers granted trickle, which runs whatever command follows it, so
+    sudo trickle sh was a root shell.  The grant is removed; the bandwidth
+    cap runs trickle as the agent.
+  tests:
+    - tests/security_regression/test_backfill_r28x.py::test_no_sudoers_lets_trickle_run_a_root_shell
+    - tests/security_regression/test_backfill_r28x.py::test_openbsd_doas_does_not_let_trickle_run_a_root_shell
+
+- id: r28x-identity-statement-pq-downgrade
+  date: 2026-12-09
+  found_in: 28.18 post-quantum signatures (identity statement)
+  finding: >-
+    Once the server's identity statement carried an ML-DSA signature, a
+    middleman could still re-pin the agent with another key or strip the
+    post-quantum signature.  The agent pins the ML-DSA key's SHA-256 and
+    refuses a re-pin with another key or with no post-quantum signature.
+  tests:
+    - tests/test_server_pinning_pq.py::test_another_pq_key_is_refused
+    - tests/test_server_pinning_pq.py::test_dropping_the_pq_signature_is_refused_once_pinned
+    - tests/test_server_pinning_pq.py::test_repin_with_a_forged_chain_but_no_pq_key_is_refused
+
+- id: r28x-pinned-agent-plain-poll-fallback
+  date: 2026-12-10
+  found_in: 28.23 post-quantum agent channel (HTTP polling)
+  finding: >-
+    A pinned agent fell back to plain HTTP polling on any structural
+    WebSocket failure, so a middleman answering the upgrade with 403 could
+    read its traffic.  An insisting agent now polls only sealed, refuses
+    where the server cannot seal, and refuses a poll key signed by anyone
+    but its pinned server.
+  tests:
+    - tests/test_http_polling_sealed.py::test_an_insisting_agent_never_polls_plain
+    - tests/test_http_polling_sealed.py::test_a_key_signed_by_someone_else_is_refused
+
+- id: r28x-backup-secrets-outside-channel-agent
+  date: 2026-12-10
+  found_in: 28.23 post-quantum agent channel (agent REST secrets)
+  finding: >-
+    The agent fetched backup decryption keys and cloud credentials over
+    plain REST outside the inner channel, readable by a middleman with a
+    forged certificate.  They now travel sealed, and an insisting agent
+    never makes the plain call or talks to an impostor key.
+  tests:
+    - tests/test_sealed_rest.py::test_an_insisting_agent_never_fetches_secrets_plain
+    - tests/test_sealed_rest.py::test_an_impostor_key_is_refused_before_anything_is_sent
+
+- id: r28x-host-token-in-the-clear-agent
+  date: 2026-12-11
+  found_in: 28.23 post-quantum agent channel (registration and auth)
+  finding: >-
+    Registration and the connection token went outside the inner channel
+    (plain register / auth, token in the WebSocket URL), so a middleman with
+    a forged certificate could read the host token.  An agent told its
+    server's key never registers plain and never puts the token in the URL.
+  tests:
+    - tests/test_sealed_rest.py::test_an_agent_told_to_require_the_channel_never_registers_plain
+    - tests/test_pq_link.py::test_an_insisting_agent_never_puts_the_token_in_the_url
+
+- id: r28x-server-features-downgrade-replay
+  date: 2026-12-11
+  found_in: 28.23 agent newer than its server
+  finding: >-
+    The fallback for an older server could be reached by replaying a signed
+    poll-key document from before the server's upgrade or by stripping its
+    features.  The features are signed, and once a key has said what it
+    seals, a document from that key without them is refused.
+  tests:
+    - tests/test_sealed_rest.py::test_an_older_document_from_a_server_that_said_more_is_refused
+    - tests/test_pq_poll.py::test_stripping_the_features_breaks_the_signature

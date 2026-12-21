@@ -81,6 +81,11 @@ async def test_a_hostile_tap_never_reaches_brew():
         ("mine\n", "https://pkg.example.com/x"),
         # 28.2: a final backslash escaped the UCL string's closing quote.
         ("mine", "https://pkg.example.com/x\\"),
+        # 28.6: no signature check on these repositories, so no plain
+        # transport either.
+        ("mine", "http://pkg.example.com/x"),
+        ("mine", "pkg+http://pkg.example.com/x"),
+        ("mine", "ftp://pkg.example.com/x"),
     ],
 )
 async def test_freebsd_refuses_local_official_and_multiline(name, url):
@@ -91,11 +96,91 @@ async def test_freebsd_refuses_local_official_and_multiline(name, url):
 
 
 @pytest.mark.asyncio
+async def test_netbsd_refuses_a_plain_http_repository():
+    with patch.object(repository_files, "read_text", return_value=""), patch.object(
+        repository_files, "write_root_file"
+    ) as write:
+        result = await bsd_changes.netbsd_change("x", "add", "http://pkg.example.com/x")
+    assert result["success"] is False
+    write.assert_not_called()
+
+
+_PUBKEY = {"signature_type": "pubkey", "signature_path": "/usr/local/etc/ssl/mine.pub"}
+
+
+@pytest.mark.asyncio
 async def test_freebsd_still_adds_a_network_repository():
     with patch.object(repository_files, "write_root_file", return_value=None) as write:
-        result = await bsd_changes.freebsd_add("mine", "https://pkg.example.com/x")
+        result = await bsd_changes.freebsd_add(
+            "mine", "https://pkg.example.com/x", _PUBKEY
+        )
     assert result["success"] is True
     assert write.call_args.args[0].endswith("/mine.conf")
+    content = write.call_args.args[1]
+    assert 'signature_type: "pubkey"' in content
+    assert 'pubkey: "/usr/local/etc/ssl/mine.pub"' in content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        None,
+        {},
+        # 28.6: pkg's default is no signature check; asking for one is not
+        # optional any more, and an opt-out must be an explicit true.
+        {"allow_unsigned": "true"},
+        {"allow_unsigned": 1},
+        {"signature_type": "none"},
+        {"signature_type": "pubkey"},
+        {"signature_type": "pubkey", "signature_path": "relative.pub"},
+        {"signature_type": "pubkey", "signature_path": "/home/agent/k.pub"},
+        {"signature_type": "pubkey", "signature_path": "/tmp/k.pub"},
+        {"signature_type": "pubkey", "signature_path": "/etc/../tmp/k.pub"},
+        {"signature_type": "pubkey", "signature_path": '/etc/k.pub",x'},
+        {"signature_type": "fingerprints", "signature_path": "/etc/fp\n"},
+    ],
+)
+async def test_freebsd_refuses_a_repository_without_a_usable_signature(parameters):
+    with patch.object(repository_files, "write_root_file") as write:
+        result = await bsd_changes.freebsd_add(
+            "mine", "https://pkg.example.com/x", parameters
+        )
+    assert result["success"] is False
+    write.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_freebsd_writes_fingerprints_and_explicit_unsigned():
+    fingerprints = {
+        "signature_type": "fingerprints",
+        "signature_path": "/usr/share/keys/mine",
+    }
+    with patch.object(repository_files, "write_root_file", return_value=None) as write:
+        signed = await bsd_changes.freebsd_add(
+            "mine", "pkg+https://pkg.example.com/x", fingerprints
+        )
+        content = write.call_args.args[1]
+        unsigned = await bsd_changes.freebsd_add(
+            "internal", "https://pkg.example.com/y", {"allow_unsigned": True}
+        )
+    assert signed["success"] is True and unsigned["success"] is True
+    assert 'fingerprints: "/usr/share/keys/mine"' in content
+    assert 'signature_type: "none"' in write.call_args.args[1]
+
+
+@pytest.mark.asyncio
+async def test_the_signature_fields_reach_freebsd_add():
+    ops = repository_operations.ThirdPartyRepositoryOperations.__new__(
+        repository_operations.ThirdPartyRepositoryOperations
+    )
+    ops.bsd_macos_ops = Mock()
+    ops.bsd_macos_ops.add_freebsd_repository = AsyncMock(return_value={})
+    parameters = {"repository": "mine", "url": "https://x", **_PUBKEY}
+    await ops._add_non_linux_repository("FreeBSD", "mine", parameters)
+    ops.bsd_macos_ops.add_freebsd_repository.assert_awaited_once_with(
+        "mine", "https://x", parameters
+    )
 
 
 @pytest.mark.asyncio

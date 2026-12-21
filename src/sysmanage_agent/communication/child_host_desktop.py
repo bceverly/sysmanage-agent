@@ -40,6 +40,7 @@ import shutil
 import subprocess  # nosec B404 # fixed argvs, no shell
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.communication import child_host_macs
 from src.sysmanage_agent.core import macos_console
 from src.sysmanage_agent.core.agent_privileges import elevate
 
@@ -117,10 +118,13 @@ def _vbox_names(text: str) -> List[str]:
     return names
 
 
-def parse_vbox(all_vms: str, running: str) -> List[Row]:
+def parse_vbox(all_vms: str, running: str, long_listing: str = "") -> List[Row]:
     up = set(_vbox_names(running))
-    return [_row(name, "virtualbox", "running" if name in up else "stopped")
+    rows = [_row(name, "virtualbox", "running" if name in up else "stopped")
             for name in _vbox_names(all_vms)]  # fmt: skip
+    # Each VM's MACs (28.5): the server's proof before it links the VM.
+    child_host_macs.attach(rows, child_host_macs.vbox_long_macs(long_listing))
+    return rows
 
 
 def parse_vmrun(text: str) -> List[Row]:
@@ -227,7 +231,14 @@ def _macos_queries(path: Dict[str, str]) -> List[Tuple[List[List[str]], Callable
     if "VBoxManage" in path:
         vbox = path["VBoxManage"]
         queries.append(
-            ([[vbox, "list", "vms"], [vbox, "list", "runningvms"]], parse_vbox)
+            (
+                [
+                    [vbox, "list", "vms"],
+                    [vbox, "list", "runningvms"],
+                    [vbox, "list", "-l", "vms"],
+                ],
+                parse_vbox,
+            )
         )
     if "vmrun" in path:
         queries.append(([[path["vmrun"], "list"]], parse_vmrun))

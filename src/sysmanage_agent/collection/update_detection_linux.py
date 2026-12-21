@@ -203,10 +203,13 @@ class LinuxUpdateDetector(UpdateDetectorBase):
         self.available_updates.extend(self.sys_detector.detect_suse_system_updates())
 
     def _detect_ubuntu_release_upgrades(self):
-        """Detect available Ubuntu release upgrades."""
-        self.available_updates.extend(
-            self.sys_detector.detect_ubuntu_release_upgrades()
-        )
+        """Ubuntu's next release: ``do-release-upgrade -c``, and Ubuntu's
+        meta-release file (collection/release_targets), which also feeds
+        the capability report's target and stands in when the tool says
+        nothing usable (production 2026-12-20)."""
+        rows = self.sys_detector.detect_ubuntu_release_upgrades()
+        meta = release_targets.refresh("Linux")
+        self.available_updates.extend(rows or meta)
 
     def _detect_fedora_version_upgrades(self):
         """Fedora's newer releases from fedoraproject.org/releases.json

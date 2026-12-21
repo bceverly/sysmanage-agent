@@ -426,6 +426,7 @@ def test_a_check_only_discovers(tmp_path):
     assert outcome["status"] == "ok"
     assert [c["argv"][-2] for c in _seen(job)] == ["discover"]
     assert outcome["details"]["collections"] == ["Home", "Work"]
+    # codeql[py/incomplete-url-substring-sanitization] a test assertion on text the code produced, not a URL check
     assert "caldav.icloud.com" in _seen(job)[0]["config"]
 
 

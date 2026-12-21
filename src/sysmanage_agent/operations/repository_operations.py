@@ -233,7 +233,7 @@ class ThirdPartyRepositoryOperations:  # pylint: disable=too-many-public-methods
         handlers = {
             "Darwin": lambda: self.bsd_macos_ops.add_homebrew_tap(repo_identifier),
             "FreeBSD": lambda: self.bsd_macos_ops.add_freebsd_repository(
-                repo_identifier, parameters.get("url", "")
+                repo_identifier, parameters.get("url", ""), parameters
             ),
             "NetBSD": lambda: self.bsd_macos_ops.add_netbsd_repository(
                 repo_identifier, parameters.get("url", "")

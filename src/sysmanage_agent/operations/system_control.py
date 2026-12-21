@@ -420,6 +420,8 @@ class SystemControl:
         method, command, error = release_upgrade.command_for(
             requested, to_version, release_upgrade.host_identity()
         )
+        if self._macos_with_volume_owner(method, to_version, parameters):
+            return await self._macos_release_upgrade(parameters, job_id, method)
         if command is None:
             return {
                 "success": False,
@@ -453,6 +455,39 @@ class SystemControl:
         if method == release_upgrade.FREEBSD and not result.get("success"):
             release_upgrade_resume.clear_marker()
         # Echoed so the server closes the job this answers (G24).
+        result.update({"job_id": job_id, "method": method, "to_version": to_version})
+        return result
+
+    @staticmethod
+    def _macos_with_volume_owner(method, to_version, parameters) -> bool:
+        """An Apple Silicon macOS upgrade the server sent a volume owner
+        password for (operations/macos_volume_owner)."""
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.operations import macos_volume_owner, release_upgrade
+
+        if method != release_upgrade.MACOS:
+            return False
+        if parameters.get(macos_volume_owner.PARAMETER) is None:
+            return False
+        return not to_version or bool(release_upgrade.version_ok(to_version))
+
+    async def _macos_release_upgrade(self, parameters, job_id, method):
+        # pylint: disable-next=import-outside-toplevel
+        from src.sysmanage_agent.operations import macos_volume_owner
+
+        to_version = parameters.get("to_version")
+        self.logger.info("Starting release-upgrade (job %s): %s -> %s as the "
+                         "volume owner", job_id, method, to_version)  # fmt: skip
+        await reboot_hold.wait_until_idle(reboot_hold.RELEASE_UPGRADE)
+        result = await asyncio.get_running_loop().run_in_executor(
+            None,
+            functools.partial(
+                macos_volume_owner.release_upgrade,
+                to_version,
+                parameters,
+                RELEASE_UPGRADE_TIMEOUT,
+            ),
+        )
         result.update({"job_id": job_id, "method": method, "to_version": to_version})
         return result
 
@@ -658,7 +693,7 @@ class SystemControl:
         local = {"repository_url": config.get("agent_upgrade.repository_url")}
         try:
             if aur:
-                job = functools.partial(upgrade.upgrade_from_aur, current)
+                job = functools.partial(upgrade.upgrade_from_aur, current, local)
             else:
                 job = functools.partial(upgrade.upgrade, local, current, system=system,
                                         vouch=self._vouch_from_thread())  # fmt: skip

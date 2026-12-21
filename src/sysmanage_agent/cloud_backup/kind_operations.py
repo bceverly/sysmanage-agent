@@ -112,6 +112,7 @@ class KindOperations:
 
     def _private(self, path: str) -> None:
         os.makedirs(path, mode=0o700, exist_ok=True)
+        # 0o700: owner only, the strictest a directory can usefully have.
         # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
         os.chmod(path, 0o700)
 

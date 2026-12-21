@@ -29,7 +29,9 @@ agent -- every installer stops the agent it replaces:
 * Arch: the AUR is the package's only home, so the agent builds it the way
   the AUR expects -- ``makepkg`` as its own unprivileged account (makepkg
   refuses root), ``pacman -U``, then a restart; the unit's KillMode=process
-  lets the runner outlive the agent it restarts.
+  lets the runner outlive the agent it restarts.  The AUR snapshot's files
+  must match the SHA-256s the release publishes in the agent repository
+  (``aur/<pkgver>/SHA256SUMS``), so the AUR alone cannot change them.
 
 Privilege: never a shell.  The restart goes through what the packages grant
 (``sudo -n`` / ``doas -n``, OpenBSD's rcctl through the root helper).  An
@@ -64,7 +66,9 @@ USER_AGENT = "sysmanage-agent-upgrade/1"
 _VERSION = re.compile(r"\d+(\.\d+){1,4}", re.ASCII)
 _LEADING_VERSION = re.compile(r"\d+(?:\.\d+)*", re.ASCII)
 # A mirror URL ends up in argv and a task command line: no quoting games.
-_URL = re.compile(r"https?://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~\-/]*)?", re.ASCII)
+# HTTPS only (28.6, 2026-12-20): the package and its .sha256 come from the
+# same place, so over plain http anyone on the path could replace both.
+_URL = re.compile(r"https://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~\-/]*)?", re.ASCII)
 _HEX64 = re.compile(r"[0-9a-fA-F]{64}")  # NOSONAR - ASCII only on purpose
 # The OpenBSD package's own name: the release job builds with REVISION = 0.
 OPENBSD_NAME = "sysmanage-agent-{v}p0.tgz"
@@ -628,6 +632,55 @@ def _unpack(archive: str, into: str) -> str:
     return folder
 
 
+# The AUR files the release published SHA-256s for: the snapshot must hold
+# exactly these (plus .SRCINFO, which makepkg does not read), each matching
+# (28.6, 2026-12-20).  The list comes from the host's own repository, not
+# the AUR, so a change made on the AUR alone is refused.
+_AUR_SUM_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *]([A-Za-z0-9._-]+)", re.ASCII)
+_AUR_UNCHECKED = frozenset({".SRCINFO"})
+
+
+def aur_checksums(base: str, version: str, fetch=_fetch) -> Dict[str, str]:
+    """{file name: SHA-256} the release published for AUR ``version``
+    (``pkgver-pkgrel``) at ``<base>/aur/<pkgver>/SHA256SUMS``."""
+    pkgver = version.rsplit("-", 1)[0]
+    text = fetch(f"{base}/aur/{pkgver}/SHA256SUMS", 4096).decode("ascii", "replace")
+    sums: Dict[str, str] = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        found = _AUR_SUM_LINE.fullmatch(line.strip())
+        if not found or found.group(2) in sums or found.group(2) in _AUR_UNCHECKED:
+            raise UpgradeError(f"the AUR checksums for {pkgver} are unreadable")
+        sums[found.group(2)] = found.group(1).lower()
+    if "PKGBUILD" not in sums:
+        raise UpgradeError(f"the AUR checksums for {pkgver} do not list PKGBUILD")
+    return sums
+
+
+def check_aur_files(folder: str, sums: Dict[str, str]) -> None:
+    """UpgradeError unless ``folder`` holds exactly the files ``sums``
+    lists, each with its SHA-256 (``.SRCINFO`` aside)."""
+    present = set(os.listdir(folder)) - _AUR_UNCHECKED
+    if present != set(sums):
+        extra = sorted(present - set(sums))
+        missing = sorted(set(sums) - present)
+        raise UpgradeError(
+            "the AUR snapshot is not the release's files"
+            f" (unexpected: {extra}, missing: {missing})"
+        )
+    for name, digest in sums.items():
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            raise UpgradeError(f"the AUR snapshot's {name} is not a file")
+        with open(path, "rb") as handle:
+            got = hashlib.sha256(handle.read()).hexdigest()
+        if got != digest:
+            raise UpgradeError(
+                f"the AUR snapshot's {name} does not match the release's checksum"
+            )
+
+
 def arch_steps(folder: str) -> List[List[str]]:
     """Build as this account, install and restart through sudo."""
     built = "glob:" + os.path.join(folder, "sysmanage-agent-*.pkg.tar.*")
@@ -638,9 +691,11 @@ def arch_steps(folder: str) -> List[List[str]]:
     ]
 
 
-def upgrade_from_aur(current: Optional[str], fetch=_fetch,
-                     popen=subprocess.Popen) -> Dict[str, Any]:  # fmt: skip
-    """Arch: build the AUR's newest sysmanage-agent and install it."""
+def upgrade_from_aur(current: Optional[str], params: Optional[Dict[str, Any]] = None,
+                     fetch=_fetch, popen=subprocess.Popen) -> Dict[str, Any]:  # fmt: skip
+    """Arch: build the AUR's newest sysmanage-agent and install it, once
+    its files match the SHA-256s published in this host's repository
+    (``params``: the host's own ``repository_url``, as for ``upgrade``)."""
     geteuid = getattr(os, "geteuid", None)
     if geteuid is not None and geteuid() == 0:
         raise UpgradeError(
@@ -651,11 +706,13 @@ def upgrade_from_aur(current: Optional[str], fetch=_fetch,
     have = [int(n) for n in re.findall(r"\d+", current or "", re.ASCII)]
     if have and [int(n) for n in re.findall(r"\d+", version, re.ASCII)] <= have:
         return {"started": False, "version": version}
+    sums = aur_checksums(repository(params), version, fetch)
     workdir = _workdir("linux")
     archive = os.path.join(workdir, "sysmanage-agent.tar.gz")
     with open(archive, "wb") as handle:
         handle.write(fetch(AUR_SNAPSHOT, 16 * 1024 * 1024))
     folder = _unpack(archive, workdir)
+    check_aur_files(folder, sums)
     start_runner(workdir, arch_steps(folder), popen, cwd=folder)
     return {"started": True, "version": version, "log": workdir}
 

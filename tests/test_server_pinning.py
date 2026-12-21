@@ -69,6 +69,7 @@ def _client_context(pki, tmp_path):
 
 def _blocking_connect(context, port):
     with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
+        # codeql[py/insecure-protocol] a test client: create_default_context, TLS 1.2+ with verification
         with context.wrap_socket(raw, server_hostname="localhost") as conn:
             return conn.getpeercert(binary_form=True)
 

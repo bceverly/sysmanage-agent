@@ -185,6 +185,7 @@ def summary_of(output: str) -> Dict[str, Any]:
 
 def prepare_output(directory: str) -> None:
     os.makedirs(directory, mode=0o700, exist_ok=True)
+    # 0o700: owner only, the strictest a directory can usefully have.
     # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     os.chmod(directory, 0o700)
 

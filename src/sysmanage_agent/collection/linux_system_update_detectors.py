@@ -220,9 +220,12 @@ class LinuxSystemUpdateDetector:
             )
 
             if "New release" in result.stdout:
-                # Extract new version from output like "New release '25.10' available"
+                # "New release '25.10' available", or with a point release
+                # and LTS: "New release '26.04.1 LTS' available" -- which
+                # the old ``'(\d+\.\d+)'`` never matched, so no 24.04 host
+                # was offered 26.04 (production 2026-12-20).
                 version_match = re.search(
-                    r"['\"](\d+\.\d+)['\"]", result.stdout
+                    r"['\"](\d+\.\d+)", result.stdout
                 )  # NOSONAR - regex on trusted system output
                 if version_match:
                     new_version = version_match.group(1)

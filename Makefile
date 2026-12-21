@@ -14,6 +14,7 @@ help:
 	@echo "Development targets:"
 	@echo "  make test          - Run all unit tests"
 	@echo "  make test-lucky13  - MITRE Lucky 13 unforgivable-vulnerability checks (also in make security)"
+	@echo "  make test-security-regression - every fixed security finding's test (tests/security_regression)"
 	@echo "  make fuzz          - Deep fuzz run of the message dispatcher and validators (tests/fuzz)"
 	@echo "  make lint          - Run Python linting"
 	@echo "  make lint-license-headers - Copyright + license header on every source file"
@@ -762,7 +763,7 @@ endif
 lint-freebsd-port:
 	@$(PYTHON) scripts/check_freebsd_port.py
 
-lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-malware-self-match lint-security-matrix lint-complexity lint-codebase-rules
+lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-malware-self-match lint-security-matrix lint-complexity lint-codebase-rules lint-requirements-lock
 	@echo "=== Python Linting ==="
 	@echo "Running pylint..."
 ifeq ($(OS),Windows_NT)
@@ -1034,6 +1035,16 @@ security-full: security-python security-secrets test-lucky13
 test-lucky13: setup-venv
 	@echo "=== MITRE Lucky 13 (Unforgivable Vulnerabilities) ==="
 	@$(PYTHON) -m pytest tests/lucky13 -m lucky13 -v --tb=short -p no:cacheprovider
+
+# The security regression suite (ROADMAP 28.7): one test per fixed security
+# finding, kept forever, listed in tests/security_regression/findings/*.yaml
+# (finding, date, tests).  CI runs these tests once, in the normal suite; the
+# index gate (tests/security_regression/test_security_regression_index.py)
+# fails when a listed test is deleted or renamed.  This runs the suite alone.
+.PHONY: test-security-regression
+test-security-regression: setup-venv
+	@echo "=== Security regression suite ==="
+	@$(PYTHON) -m pytest tests -m security_regression -q --tb=short -p no:cacheprovider
 
 # ROADMAP 28.2: the fuzz tests (tests/fuzz) run in every `make test` and CI
 # with a small, fixed example count; this runs them with the large random
@@ -3054,22 +3065,9 @@ sbom:
 	@mkdir -p sbom
 	@echo "✓ Directory created: ./sbom/"
 	@echo ""
-	@echo "Checking for CycloneDX tools..."
-	@set -e; \
-	if ! $(PYTHON_CMD) -c "import cyclonedx_py" 2>/dev/null; then \
-		echo "Installing cyclonedx-bom for Python..."; \
-		$(PYTHON_CMD) -m pip install cyclonedx-bom --quiet; \
-		echo "✓ cyclonedx-bom installed"; \
-	else \
-		echo "✓ cyclonedx-bom already installed"; \
-	fi
-	@echo ""
-	@echo "Generating Python SBOM from requirements.txt..."
-	@set -e; \
-	$(PYTHON_CMD) -m cyclonedx_py requirements \
-		requirements.txt \
-		--of JSON \
-		-o sbom/sysmanage-agent-sbom.json
+	@echo "Generating the Python SBOM from requirements-lock.txt (the exact"
+	@echo "runtime versions; cyclonedx-bom pinned with hashes, own venv)..."
+	@$(PYTHON_CMD) scripts/make_sbom.py requirements-lock.txt sbom/sysmanage-agent-sbom.json
 	@echo "✓ Python SBOM generated: sbom/sysmanage-agent-sbom.json"
 	@echo ""
 	@echo "=================================================="
@@ -4566,6 +4564,24 @@ SUPPLY_VULTURE_ARGS := src main.py --min-confidence 80 \
 SUPPLY_MYPY_ARGS := src main.py --python-executable $(PYTHON) --ignore-missing-imports
 SUPPLY_GATING :=
 include supply-chain.mk
+
+# Hash-pinned runtime dependencies (ROADMAP 28.28, 2026-12-20).
+# requirements-prod.txt (the minimum-version source list, from requirements.txt)
+# is locked into requirements-lock.txt: one version per dependency for every
+# platform the releases build for, each file's SHA-256 and SHA-512.  Run
+# lock-requirements after changing requirements.txt and review the diff;
+# lint-requirements-lock (in `make lint` and the release's gate) fails when
+# the lock no longer matches the source list.  The tool venv and the
+# downloaded files live in ~/.cache/sysmanage-lock, never /tmp.
+lock-requirements:
+	@$(PYTHON_CMD) scripts/update-requirements-prod.py >/dev/null
+	@$(PYTHON_CMD) scripts/requirements_lock.py lock
+
+lint-requirements-lock:
+	@$(PYTHON_CMD) scripts/update-requirements-prod.py >/dev/null
+	@$(PYTHON_CMD) scripts/requirements_lock.py check
+
+.PHONY: lock-requirements lint-requirements-lock
 
 # Cognitive complexity at 15 (SonarQube's python:S3776 threshold) for every
 # Python function outside tests, Cython engines included: refactor, never

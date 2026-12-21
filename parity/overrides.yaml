@@ -42,7 +42,6 @@ reasons:
   apk_nothing_to_clean: "Alpine keeps no old kernels or leftover dependencies to remove."
   rolling_release: "Arch is a rolling release: there is no release to upgrade to."
   no_in_place_upgrade: "There is no in-place upgrade from this release yet."
-  needs_volume_owner: "On Apple Silicon, macOS upgrades need a volume owner's password, which the agent does not have."
   windows_server: "Windows Server has no feature updates; an in-place upgrade needs the installation media."
   # --- by hand -----------------------------------------------------------
   restate_not_packaged: "restate, the backup tool, has no package for this release yet."
@@ -50,7 +49,6 @@ reasons:
   no_pm_health: "Homebrew, winget and Chocolatey keep no package database to check."
   gpg_target_user: "Importing a key into a named user's keyring does not work here yet."
   gpg_target_user_remove: "Removing a key from a named user's keyring does not work here yet."
-  needs_volume_owner_updates: "On Apple Silicon, macOS system updates need a volume owner's password, so they cannot be applied unattended."
   netbsd_base_via_release: "NetBSD publishes no binary patches for its base system: base fixes arrive in a new release, applied as a release upgrade."
   fips_install_only: "Red Hat Enterprise Linux 10 turns FIPS mode on only at installation; it cannot be switched afterwards."
   no_fips_mode: "This operating system has no FIPS-validated mode to switch on."
@@ -58,6 +56,7 @@ reasons:
   swap_os_managed: "macOS and Windows manage their own swap."
   no_commercial_av: "No commercial antivirus product SysManage reads ships for this operating system."
   # --- notes on cells that work -------------------------------------------
+  note_volume_owner: "On Apple Silicon, macOS updates and upgrades install once a volume owner's password is set in SysManage, which keeps it in OpenBAO."
   note_runs_unprivileged: "Runs as the unprivileged agent user here, not as root, so steps that need root fail."
   note_root_helper_playbook: "Runs through the agent's root helper, which accepts only playbooks the server signed or ones from a root-owned directory its rules file lists."
   note_root_helper: "Runs through the agent's narrow root helper, which checks each request against a root-owned rules file."
@@ -270,12 +269,6 @@ cells:
     reason: gpg_target_user_remove
     audit: A18
     comment: The same target-user limit as importing, for deleting a key.
-  - rows: [apply_updates]
-    platforms: [macos]
-    variants: [macos_arm64]
-    state: not_applicable
-    reason: needs_volume_owner_updates
-    comment: Apple requires a volume owner's password for system updates on Apple Silicon.
   - rows: [check_updates, update_scan]
     platforms: [netbsd]
     state: not_applicable
@@ -356,6 +349,12 @@ cells:
     comment: No host /usr, /etc or /var/lib and its own process namespace; only the OS name comes from the host.
 
 notes:
+  # Apple requires a volume owner's password for macOS updates and upgrades
+  # on Apple Silicon; the server sends it encrypted to the host
+  # (operations/macos_volume_owner, 2026-12-20).
+  - rows: [apply_updates, os_release_upgrade]
+    platforms: [macos]
+    reason: note_volume_owner
   - rows: [execute_shell, execute_script, execute_command_sequence, apply_deployment_plan]
     platforms: *unprivileged
     reason: note_runs_unprivileged

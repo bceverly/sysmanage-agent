@@ -209,10 +209,15 @@ class BSDMacOSRepositoryOperations:
         except Exception as error:
             self.logger.warning(_("Error reading %s: %s"), filepath, error)
 
-    async def add_freebsd_repository(self, repo_name: str, url: str) -> Dict[str, Any]:
-        """Add a pkg repository on FreeBSD (written as root, GAP-A14)."""
+    async def add_freebsd_repository(
+        self, repo_name: str, url: str, parameters: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """Add a pkg repository on FreeBSD (written as root, GAP-A14); signed
+        unless ``parameters`` explicitly allow an unsigned one (28.6)."""
         try:
-            result = await bsd_repository_changes.freebsd_add(repo_name, url)
+            result = await bsd_repository_changes.freebsd_add(
+                repo_name, url, parameters
+            )
             if not result["success"]:
                 return result
             update_result = await self.agent_instance.system_ops.execute_shell_command(

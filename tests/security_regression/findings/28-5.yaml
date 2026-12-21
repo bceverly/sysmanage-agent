@@ -1,0 +1,17 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# ROADMAP 28.5 (security review of the server) fixed findings, agent side.
+# Ids carry the r285- area tag.
+
+- id: r285-zypper-auto-import-keys-agent
+  date: 2026-12-18
+  found_in: 28.5 smaller server findings
+  finding: >-
+    The zypper air-gap repoint trusted whatever key the mirror offered
+    (--gpg-auto-import-keys); the agent's openSUSE sudoers now admits exactly the import of
+    the pinned RPM-GPG-KEY-sysmanage-tools and no other key.
+  tests:
+    - tests/test_sudoers_airgap_tools_key.py::test_the_opensuse_sudoers_admits_the_pinned_key_import
+    - tests/test_sudoers_airgap_tools_key.py::test_no_other_key_can_be_imported

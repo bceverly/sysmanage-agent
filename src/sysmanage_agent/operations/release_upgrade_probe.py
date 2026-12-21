@@ -98,17 +98,36 @@ def _major(version: str) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
-def _ubuntu_targets(read: Callable[[str], str], current: str = "") -> List[str]:
-    """The release Ubuntu announced, when the host's own policy allows it
+def _ubuntu_targets(
+    read: Callable[[str], str], current: str = "", state_dir: Optional[str] = None
+) -> List[str]:
+    """The release Ubuntu announced, else the one its meta-release file names
+    (saved by the update scan: the announcement file is often there but
+    empty -- production 2026-12-20), when the host's own policy allows it
     (``Prompt=lts`` never offers an interim release) and it is newer."""
     match = re.search(r"'(\d+\.\d+)", read(UBUNTU_ANNOUNCEMENT))
-    if not match:
+    if match:
+        found = [match.group(1)]
+    else:
+        found = release_targets.cached(ru.UBUNTU, current, state_dir)[:1]
+    if not found:
         return []
-    target = match.group(1)
     policy = ubuntu_release_policy.prompt(read)
-    if current and not ubuntu_release_policy.allowed(current, target, policy):
+    if current and not ubuntu_release_policy.allowed(current, found[0], policy):
         return []
-    return [target]
+    return found
+
+
+def _ubuntu_unknown(
+    read: Callable[[str], str], current: str, state_dir: Optional[str]
+) -> bool:
+    """Nobody has told this host what is newer yet: no announcement, and
+    the meta-release file was never read for this release.  The server
+    then lets do-release-upgrade find its own target instead of calling
+    the host up to date."""
+    if ubuntu_release_policy.prompt(read) == ubuntu_release_policy.NEVER:
+        return False
+    return not release_targets.known(ru.UBUNTU, current, state_dir)
 
 
 def _debian_targets(version: str) -> List[str]:
@@ -133,9 +152,10 @@ def _rhel(
     target = platforms.leapp_target(ident)
     if target is None and _major(version) is not None:
         return _block(method, REASON_NO_IN_PLACE, current=version)
+    targets = [target] if target else []
     if not platforms.leapp_available(ident, lookup):
-        return _block(method, REASON_MISSING_TOOL, "leapp (ELevate)", version)
-    return _block(method, current=version, targets=[target] if target else [])
+        return _block(method, REASON_MISSING_TOOL, "leapp (ELevate)", version, targets)
+    return _block(method, current=version, targets=targets)
 
 
 def _linux(
@@ -150,10 +170,15 @@ def _linux(
     if method in (ru.AMAZON, ru.FEDORA, ru.LEAPP):
         return _rhel(method, ident, lookup, state_dir)
     if method == ru.UBUNTU:
+        targets = _ubuntu_targets(read, version, state_dir)
         if not lookup("do-release-upgrade"):
             return _block(method, REASON_MISSING_TOOL,
-                          "ubuntu-release-upgrader-core", version)  # fmt: skip
-        return _block(method, current=version, targets=_ubuntu_targets(read, version))
+                          "ubuntu-release-upgrader-core", version, targets)  # fmt: skip
+        block = _block(method, current=version, targets=targets)
+        block["targets_unknown"] = not targets and _ubuntu_unknown(
+            read, version, state_dir
+        )
+        return block
     if method == ru.DEBIAN:
         return _block(method, current=version, targets=_debian_targets(version))
     if method == ru.SLES and not lookup("SUSEConnect"):
@@ -176,15 +201,20 @@ def _bsd(
         # guessed: 8.0 + 1 named an 8.1 that did not exist (t480, 2026-12-20).
         targets = release_targets.cached(ru.OPENBSD, current, state_dir)
         return _block(ru.OPENBSD, current=current, targets=targets)
+    # The targets come from the vendor's index (the update scan), not from
+    # the tool, so a host without the tool still names them: the server can
+    # then offer installing the tool next to the releases it would reach
+    # (netbsd, production 2026-12-20: 10.2 and 11.1 never reached the page).
     if system == "FreeBSD":
-        if not (lookup("freebsd-update") or os.path.exists(FREEBSD_UPDATE)):
-            return _block(ru.FREEBSD, REASON_MISSING_TOOL, "freebsd-update", current)
         targets = release_targets.cached(ru.FREEBSD, current, state_dir)
+        if not (lookup("freebsd-update") or os.path.exists(FREEBSD_UPDATE)):
+            return _block(ru.FREEBSD, REASON_MISSING_TOOL, "freebsd-update",
+                          current, targets)  # fmt: skip
         return _block(ru.FREEBSD, current=current, targets=targets)
+    targets = release_targets.cached(ru.NETBSD, current, state_dir)
     if not (lookup("sysupgrade") or os.path.exists(NETBSD_SYSUPGRADE)):
         return _block(ru.NETBSD, REASON_MISSING_TOOL,
-                      "sysupgrade (pkgsrc sysutils/sysupgrade)", current)  # fmt: skip
-    targets = release_targets.cached(ru.NETBSD, current, state_dir)
+                      "sysupgrade (pkgsrc sysutils/sysupgrade)", current, targets)  # fmt: skip
     return _block(ru.NETBSD, current=current, targets=targets)
 
 
@@ -209,6 +239,9 @@ def report(  # pylint: disable=too-many-arguments
         version = platform.mac_ver()[0]
         reason = REASON_VOLUME_OWNER if platforms.macos_refusal(machine) else None
         block = _block(ru.MACOS, reason, current=version)
+        # This agent installs as the volume owner when the server sends that
+        # password (operations/macos_volume_owner, 2026-12-20).
+        block["accepts_volume_owner"] = reason is not None
     elif system == "Windows":
         reason = REASON_WINDOWS_SERVER if platforms.windows_refusal(edition) else None
         block = _block(ru.WINDOWS, reason, current=platform.version())
@@ -223,4 +256,7 @@ def unavailable_reason(lookup: Lookup, system: Optional[str]) -> Optional[str]:
     """The reason ``os_release_upgrade`` is not advertised, or None (a
     ``capability_probes`` locator)."""
     block = report(system=system, lookup=lookup)
+    if block.get("accepts_volume_owner"):
+        # Routed: it runs once the server sends a volume owner password.
+        return None
     return None if block["supported"] else block["reason"]

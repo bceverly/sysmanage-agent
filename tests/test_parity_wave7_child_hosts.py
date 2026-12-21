@@ -162,7 +162,8 @@ def test_list_macos_queries_every_tool_found():
     paths = {name: f"/x/{name}" for name in chd._MACOS_TOOLS}
     queries = chd._macos_queries(paths)
     assert len(queries) == 6
-    assert sum(len(argvs) for argvs, _parser in queries) == 7
+    # VirtualBox: list vms, runningvms and the long listing (its MACs, 28.5).
+    assert sum(len(argvs) for argvs, _parser in queries) == 8
 
 
 def test_list_macos_lists_nothing_with_nobody_logged_in():

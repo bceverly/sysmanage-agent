@@ -50,7 +50,7 @@ import platform
 import subprocess  # nosec B404 # required for hypervisor list shell
 from typing import Any, Dict, List, TYPE_CHECKING
 
-from src.sysmanage_agent.communication import child_host_desktop
+from src.sysmanage_agent.communication import child_host_desktop, child_host_macs
 from src.sysmanage_agent.core.agent_privileges import elevate_shell
 from src.i18n import _
 from src.sysmanage_agent.wsl.keepalive import WslKeepalive, is_windows
@@ -69,6 +69,7 @@ _LISTING_SHELL = (
     "command -v lxc >/dev/null 2>&1 && lxc list --format json 2>/dev/null || echo '[]'\n"
     "echo '===KVM==='\n"
     "command -v virsh >/dev/null 2>&1 && {virsh} 2>/dev/null || true\n"
+    "{kvm_macs}"
     "echo '===BHYVE==='\n"
     "command -v vm >/dev/null 2>&1 && {vm} 2>/dev/null || true\n"
     "echo '===BHYVE_META==='\n"
@@ -79,6 +80,7 @@ _LISTING_SHELL = (
     "    echo\n"
     "  done\n"
     "fi\n"
+    "{bhyve_macs}"
     "echo '===VMM==='\n"
     "command -v vmctl >/dev/null 2>&1 && {vmctl} 2>/dev/null || true\n"
     "echo '===WSL==='\n"
@@ -101,9 +103,15 @@ def _listing_shell() -> str:
         "vm": "vm list",
         "vmctl": "vmctl status",
     }
-    return _LISTING_SHELL.format(
-        **{name: elevate_shell(query) for name, query in queries.items()}
+    elevated = {name: elevate_shell(query) for name, query in queries.items()}
+    # The MAC sections (28.5): what the server needs before it links a VM to
+    # an approved host.  Same privilege as ``virsh list``.
+    elevated["kvm_macs"] = child_host_macs.KVM_MACS_SHELL.format(
+        virsh_names=elevate_shell("virsh list --all --name"),
+        virsh_iflist=elevate_shell("virsh domiflist"),
     )
+    elevated["bhyve_macs"] = child_host_macs.BHYVE_MACS_SHELL
+    return _LISTING_SHELL.format(**elevated)
 
 
 def _split_section_blocks(stdout: str) -> Dict[str, str]:
@@ -148,13 +156,15 @@ def _parse_lxd(text: str) -> List[Dict[str, Any]]:
         name = item.get("name") or ""
         if not name:
             continue
-        out.append(
-            {
-                "child_name": name,
-                "child_type": "lxd",
-                "status": _normalize_status(item.get("status") or ""),
-            }
-        )
+        row = {
+            "child_name": name,
+            "child_type": "lxd",
+            "status": _normalize_status(item.get("status") or ""),
+        }
+        macs = child_host_macs.lxd_macs(item)
+        if macs:
+            row["mac_addresses"] = macs
+        out.append(row)
     return out
 
 
@@ -327,8 +337,16 @@ def _parse_listing_stdout(stdout: str) -> List[Dict[str, Any]]:
     blocks = _split_section_blocks(stdout)
     children: List[Dict[str, Any]] = []
     children.extend(_parse_lxd(blocks.get("lxd", "")))
-    children.extend(_parse_kvm(blocks.get("kvm", "")))
+    kvm_children = _parse_kvm(blocks.get("kvm", ""))
+    child_host_macs.attach(
+        kvm_children, child_host_macs.parse_name_macs(blocks.get("kvm_macs", ""))
+    )
+    children.extend(kvm_children)
     bhyve_children = _parse_bhyve(blocks.get("bhyve", ""))
+    child_host_macs.attach(
+        bhyve_children,
+        child_host_macs.parse_name_macs(blocks.get("bhyve_macs", "")),
+    )
     bhyve_metas = _parse_bhyve_meta(blocks.get("bhyve_meta", ""))
     for child in bhyve_children:
         meta = bhyve_metas.get(child["child_name"])

@@ -184,11 +184,19 @@ try {
             # Otherwise PyPI, three attempts with backoff: a single DNS / TLS
             # blip should not cost the install (pip is idempotent).
             $WheelsDir = Join-Path $InstallDir "wheels"
-            $pipArgs = @("-m", "pip", "install", "-r", $RequirementsFile, "--disable-pip-version-check")
+            # Hash-pinned (ROADMAP 28.28): requirements-lock.txt's exact
+            # versions and files, with --require-hashes, when the MSI carries
+            # it; an older layout falls back to requirements-prod.txt.
+            $LockFile = Join-Path $InstallDir "requirements-lock.txt"
+            if (Test-Path $LockFile) {
+                $pipArgs = @("-m", "pip", "install", "--require-hashes", "-r", $LockFile, "--disable-pip-version-check")
+            } else {
+                $pipArgs = @("-m", "pip", "install", "-r", $RequirementsFile, "--disable-pip-version-check")
+            }
             if (Test-Path $WheelsDir) {
                 $pipArgs += @("--no-index", "--find-links", $WheelsDir)
             }
-            Write-Log "Running: pip install -r requirements-prod.txt"
+            Write-Log "Running: pip $($pipArgs[2..($pipArgs.Count - 1)] -join ' ')"
             Write-Stage "12" "pip install starting"
             $pipAttempts = 3
             for ($pipTry = 1; $pipTry -le $pipAttempts; $pipTry++) {

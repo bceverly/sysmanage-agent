@@ -148,10 +148,6 @@ reasons:
   gpg_target_user_remove: Removing a key from a named user's keyring does not work here yet.
   homebrew_taps_no_toggle: Homebrew taps can be added and removed, but not disabled.
   macos_fips: 'macOS has no FIPS switch: its cryptographic modules are validated as shipped.'
-  needs_volume_owner: On Apple Silicon, macOS upgrades need a volume owner's password, which the agent
-    does not have.
-  needs_volume_owner_updates: On Apple Silicon, macOS system updates need a volume owner's password, so
-    they cannot be applied unattended.
   netbsd_base_via_release: 'NetBSD publishes no binary patches for its base system: base fixes arrive
     in a new release, applied as a release upgrade.'
   no_commercial_av: No commercial antivirus product SysManage reads ships for this operating system.
@@ -187,6 +183,8 @@ reasons:
   note_shell_metrics_windows: Metrics written for sh or bash need a POSIX shell; Python metrics work.
   note_ubuntu_interim: Ubuntu interim releases (for example 25.10) are not offered the backup tool; LTS
     releases are.
+  note_volume_owner: On Apple Silicon, macOS updates and upgrades install once a volume owner's password
+    is set in SysManage, which keeps it in OpenBAO.
   notes_mac_only: Exports Notes from a Mac signed in to the Apple ID, so it runs only on macOS.
   repair_not_written: Automatic repair is not written yet for this package manager.
   restate_not_packaged: restate, the backup tool, has no package for this release yet.
@@ -269,7 +267,7 @@ rows:
     freebsd: works
     openbsd: works
     netbsd: works
-    macos: {state: works, except: [{variant: macos_arm64, state: not_applicable, reason: needs_volume_owner_updates}]}
+    macos: {state: works, notes: [note_volume_owner]}
     windows_x64: works
     windows_arm64: works
     snap: {state: not_applicable, reason: sandboxed}
@@ -1431,7 +1429,7 @@ rows:
     freebsd: works
     openbsd: works
     netbsd: works
-    macos: {state: works, except: [{variant: macos_arm64, state: not_applicable, reason: needs_volume_owner}]}
+    macos: {state: works, notes: [note_volume_owner]}
     windows_x64: {state: works, except: [{variant: windows_server_x64, state: not_applicable, reason: windows_server}]}
     windows_arm64: works
     snap: {state: not_applicable, reason: sandboxed}

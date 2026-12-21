@@ -222,33 +222,22 @@ if (-not (Test-Path $SbomDir)) {
 if (Test-Path $AgentSbom) {
     Write-Host "[OK] SBOM already present" -ForegroundColor Green
 } else {
-    Write-Host "  Generating SBOM from requirements-prod.txt..." -ForegroundColor Yellow
-    $reqProd = Join-Path $CurrentDir "requirements-prod.txt"
+    Write-Host "  Generating SBOM from requirements-lock.txt..." -ForegroundColor Yellow
+    $reqLock = Join-Path $CurrentDir "requirements-lock.txt"
     $generated = $false
 
-    if (Test-Path $reqProd) {
+    if (Test-Path $reqLock) {
         # $ErrorActionPreference is "Stop" for this script, and under PowerShell
         # 5.1 that makes ANY native command writing to stderr a TERMINATING
-        # error -- not just a non-zero exit.  The import probe below is meant to
-        # fail (that is how it detects a missing module), and a failing
-        # `python -c "import ..."` prints a traceback to stderr, so leaving the
-        # preference alone aborts the whole build on the expected path.
-        # Relaxed only around these native calls, restored in `finally`, and
-        # `*> $null` keeps the expected traceback off the console.
+        # error -- not just a non-zero exit.  Relaxed only around this native
+        # call, restored in `finally`.
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
-            # Install the generator if it is missing, as `make sbom` does.
-            & python -c "import cyclonedx_py" *> $null
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host "  Installing cyclonedx-bom..." -ForegroundColor Yellow
-                & python -m pip install cyclonedx-bom --quiet *> $null
-            }
-
-            # Same invocation CI uses -- and note the input is requirements-PROD,
-            # not requirements.txt as `make sbom` uses: the MSI ships production
-            # dependencies only, so listing the dev ones would misdescribe it.
-            & python -m cyclonedx_py requirements $reqProd --of JSON -o $AgentSbom *> $null
+            # The same generator CI and `make sbom` use (ROADMAP 28.6): the exact
+            # runtime versions of requirements-lock.txt, with cyclonedx-bom
+            # pinned with hashes (requirements-sbom.txt) in its own venv.
+            & python (Join-Path $CurrentDir "scripts\make_sbom.py") $reqLock $AgentSbom
             $generated = ($LASTEXITCODE -eq 0) -and (Test-Path $AgentSbom)
         } finally {
             $ErrorActionPreference = $prevEap
@@ -262,14 +251,13 @@ if (Test-Path $AgentSbom) {
         # generation step upstream broke and must be fixed, not papered over.
         if ($env:CI -or $env:GITHUB_ACTIONS) {
             Write-Host "ERROR: SBOM missing and could not be generated" -ForegroundColor Red
-            Write-Host "Run: python -m pip install cyclonedx-bom" -ForegroundColor Red
-            Write-Host "Then: python -m cyclonedx_py requirements requirements-prod.txt --of JSON -o sbom/sysmanage-agent-sbom.json" -ForegroundColor Red
+            Write-Host "Run: python scripts/make_sbom.py requirements-lock.txt sbom/sysmanage-agent-sbom.json" -ForegroundColor Red
             exit 1
         }
 
         Write-Host "  cyclonedx-bom unavailable; writing a PLACEHOLDER SBOM" -ForegroundColor Yellow
         Write-Host "  This MSI is for local testing only - its SBOM lists no dependencies." -ForegroundColor Yellow
-        Write-Host "  Install it for a real one: python -m pip install cyclonedx-bom" -ForegroundColor Yellow
+        Write-Host "  For a real one: python scripts/make_sbom.py requirements-lock.txt sbom/sysmanage-agent-sbom.json" -ForegroundColor Yellow
         $placeholder = @{
             bomFormat = "CycloneDX"
             specVersion = "1.4"

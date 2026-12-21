@@ -1,0 +1,538 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# 28.2 command inventory (sysmanage/security/command-inventory.yaml), part 1:
+# the FIXED review notes for add_third_party_repository through execute_shell.
+
+- id: inv1-apt-repository-unsigned-source
+  date: 2026-12-17
+  found_in: "28.2 command inventory: add_third_party_repository"
+  finding: >-
+    add_third_party_repository passed any identifier to add-apt-repository as root, so
+    'deb [trusted=yes] http://evil/ ./' added an unsigned source, an identifier starting with
+    '-' was read as an option, and the sudo rule 'add-apt-repository *' gave the agent account
+    the same power directly. Now only a PPA or a deb line with an http(s) URL is accepted
+    (trusted=, allow-insecure=, allow-weak=, allow-downgrade-to-insecure= refused), the argv
+    ends the options with '--', the sudoers rule is gone and the root helper repeats the check.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_apt_sources_that_bypass_checks_are_refused
+    - tests/test_argument_injection_28_2.py::test_trusted_yes_never_reaches_add_apt_repository
+    - tests/test_argument_injection_28_2.py::test_add_apt_repository_ends_the_options
+    - tests/test_agent_helper_apt_repository.py::test_the_helper_checks_what_the_agent_checks
+    - tests/test_agent_helper_apt_repository.py::test_no_sudoers_file_grants_add_apt_repository
+
+- id: inv1-zypper-addrepo-option-injection
+  date: 2026-12-17
+  found_in: "28.2 command inventory: add_third_party_repository"
+  finding: >-
+    url='--no-gpgcheck' with alias='http://evil/x.repo' became 'zypper addrepo -f --no-gpgcheck
+    http://evil/x.repo', an unsigned repository added as root. The URL must now be http(s) with a
+    host and no query or fragment, the alias may not start with '-', and the argv ends the
+    options with '--'.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_zypper_values_are_checked
+    - tests/test_argument_injection_28_2.py::test_zypper_option_never_reaches_zypper
+    - tests/test_argument_injection_28_2.py::test_zypper_addrepo_ends_the_options
+
+- id: inv1-freebsd-pkg-repository-override
+  date: 2026-12-17
+  found_in: "28.2 command inventory: add_third_party_repository"
+  finding: >-
+    The FreeBSD pkg repository add accepted file:// URLs and the name 'FreeBSD', which overrides
+    the official repository's URL, and its '$'-anchored checks let a trailing newline through
+    (NetBSD pkgin also took file://). It now refuses file:// URLs, FreeBSD* names and anything
+    with a line break.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_freebsd_refuses_local_official_and_multiline
+    - tests/test_handler_review_packages_round2.py::test_netbsd_refuses_a_file_url
+
+- id: inv1-pacman-include-local-file
+  date: 2026-12-17
+  found_in: "28.2 command inventory: add_third_party_repository"
+  finding: >-
+    A pacman repository URL starting with '/' became 'Include = <path>' in /etc/pacman.conf,
+    pulling an agent-writable file (which could set SigLevel = Never) into pacman's root-read
+    configuration. Include is now allowed only for /etc/pacman.d/<name>, and a multi-line value
+    is refused.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_pacman_include_only_from_pacman_d
+
+- id: inv1-windows-source-allow-list
+  date: 2026-12-17
+  found_in: "28.2 command inventory: add_third_party_repository"
+  finding: >-
+    The Windows package source name and URL go into a cmd.exe command line run as SYSTEM, but the
+    URL was checked against a deny-list and the name regex let a trailing newline or leading '-'
+    through. Both are now allow-listed (http(s), C:\ folder or UNC share; no quote, %, ! or
+    control character).
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_windows_sources_are_allow_listed
+
+- id: inv1-homebrew-tap-shape
+  date: 2026-12-17
+  found_in: "28.2 command inventory: add_third_party_repository"
+  finding: >-
+    add_homebrew_tap (and untap) only checked that the tap contained '/', so an option-shaped or
+    path-like tap reached brew. A tap must now be exactly user/repo, with no leading '-' and no
+    '..'.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_a_tap_that_is_not_user_repo_is_refused
+    - tests/test_handler_review_packages_round2.py::test_a_hostile_tap_never_reaches_brew
+
+- id: inv1-helper-repository-line-forms
+  date: 2026-12-17
+  found_in: "28.2 command inventory: add_third_party_repository (file-write review)"
+  finding: >-
+    The root helper counted every signed name or URL as a line of its own and allowed
+    'Include = <any signed value>', so a signed name such as SigLevel=Never could be written into
+    pacman.conf, and a carriage return split a line. Now a signed value accounts for a line only
+    as one plain word, Include only names /etc/pacman.d/<name>, lines split at newlines alone,
+    and the agent refuses URLs with quotes, braces or backslashes (a final backslash broke the
+    FreeBSD UCL file).
+  tests:
+    - tests/test_agent_helper_host_ops_files.py::test_a_signed_value_accounts_only_for_its_own_line_forms
+    - tests/test_handler_review_packages_round2.py::test_a_url_with_a_quote_brace_or_backslash_is_refused
+    - tests/test_handler_review_packages_round2.py::test_freebsd_refuses_local_official_and_multiline
+
+- id: inv1-config-spec-env-steering
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_config_profile"
+  finding: >-
+    A configuration spec's env could set loader, shell start-up or interpreter variables
+    (LD_PRELOAD, PATH, BASH_ENV, PYTHONPATH, NODE_OPTIONS, ANSIBLE_* plugin paths ...) and steer
+    which code the engine ran. Such names and invalid names are refused (spec_env_not_allowed)
+    and child_env never layers one.
+  tests:
+    - tests/test_config_mgmt_spec.py::TestBounds::test_code_steering_environment_is_refused
+    - tests/test_config_mgmt_spec.py::TestBounds::test_child_env_never_carries_a_denied_name
+
+- id: inv1-config-management-host-switch
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_config_profile"
+  finding: >-
+    A playbook, DSC document or spec is arbitrary code run as root/SYSTEM, but no host-side
+    setting could refuse it. The host's own config_management.enabled now refuses every profile
+    when off (config_management_off) and the capability report says so; no server message can set
+    it.
+  tests:
+    - tests/test_config_management_switch.py::test_off_refuses_every_profile_and_runs_nothing
+    - tests/test_config_management_switch.py::test_only_the_config_file_reads_the_setting
+    - tests/test_config_management_switch.py::test_the_capability_report_says_the_host_turned_it_off
+
+- id: inv1-config-profile-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_config_profile"
+  finding: >-
+    A non-number timeout raised out of the handler and profiles and spec bodies had no size limit.
+    Timeouts must be numbers from 1 s to 4 h (timeout_invalid result), the profile and each spec
+    body are capped at 1 MiB and a spec carries at most 64 files.
+  tests:
+    - tests/test_config_mgmt_operations.py::TestParameterBounds
+    - tests/test_config_mgmt_spec.py::TestBounds::test_a_bad_timeout_is_refused
+    - tests/test_config_mgmt_spec.py::TestBounds::test_an_oversized_profile_is_refused
+    - tests/test_config_mgmt_spec.py::TestBounds::test_too_many_files_is_refused
+
+- id: inv1-plan-service-names
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_deployment_plan"
+  finding: >-
+    A deployment plan's service_actions reached service control with unvalidated unit names
+    ('systemctl enable /abs/path.service' as root). The service list and every name are now
+    checked per manager (no '/', no leading '-' or '.') and '--' precedes a systemd unit.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_service_lists_are_checked
+    - tests/test_handler_review_packages_round2.py::test_service_control_refuses_a_malformed_list
+    - tests/test_argument_injection_28_2.py::test_systemctl_never_gets_a_path_or_option
+    - tests/test_argument_injection_28_2.py::test_systemctl_ends_the_options
+
+- id: inv1-plan-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_deployment_plan"
+  finding: >-
+    A plan with a non-number command timeout raised mid-plan after earlier phases had run, and plan
+    lists were unbounded. Timeouts (1 s to a day) and list sizes (at most 1000) are checked before
+    the first phase, so a bad plan never half-applies.
+  tests:
+    - tests/test_deployment_plan_bounds.py::test_a_bad_plan_runs_no_phase
+
+- id: inv1-apply-updates-scan-only
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_updates"
+  finding: >-
+    apply_updates names were not checked against the host's own update scan, so an "update"
+    request could install any new package (pacman -S --needed, apk add --upgrade, choco upgrade,
+    pkgin install). Each (name, manager) must now appear in this host's scan.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_an_update_not_in_the_scan_is_refused
+    - tests/test_handler_review_packages_round2.py::test_apply_updates_refuses_what_the_scan_does_not_list
+
+- id: inv1-windows-update-id-not-script-text
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_updates"
+  finding: >-
+    The Windows Update id and title were interpolated into a PowerShell -Command script inside
+    double quotes, guarded only by a name check. The script now reads the value from the
+    SYSMANAGE_WU_VALUE environment variable and never contains it.
+  tests:
+    - tests/test_update_detection_windows_apply.py::TestCollectWindowsUpdatePowershellCmd::test_the_id_and_title_never_become_script_text
+    - tests/test_update_detection_windows_apply.py::TestCollectWindowsUpdatePowershellCmd::test_the_apply_hands_the_id_over_in_the_environment
+
+- id: inv1-winget-mas-bundle-id-checked
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_updates"
+  finding: >-
+    For winget and mas only the name was checked, but the applicators ran bundle_id, so an
+    option-shaped bundle_id reached winget --id or mas upgrade unchecked (and a null bundle_id
+    reached winget as None). The value the applicator runs is now the value checked.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_winget_is_checked_by_the_id_it_runs
+    - tests/security_regression/test_backfill_inv1.py::test_mas_is_checked_by_the_id_it_runs
+    - tests/security_regression/test_backfill_inv1.py::test_winget_falls_back_to_the_checked_name_when_the_id_is_null
+
+- id: inv1-apply-updates-bounded-serialized
+  date: 2026-12-17
+  found_in: "28.2 command inventory: apply_updates"
+  finding: >-
+    The update package list was unbounded and a second call started a new background run while the
+    first was still going. A malformed or oversized list (over 2000 names) is refused and batches
+    run one after another under a lock.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_apply_updates_refuses_a_malformed_list
+    - tests/test_handler_review_packages_round2.py::test_update_batches_do_not_overlap
+
+- id: inv1-backup-grant-fields-anchored
+  date: 2026-12-17
+  found_in: "28.2 command inventory: backup_configure (file-write review)"
+  finding: >-
+    Proxy grant fields and job names were anchored with '$', which also matches before a final
+    newline, so a newline reached grant and job files and the proxy's systemd drop-in. All are \Z
+    now (agent and root helper), and a grant line with a control character is refused.
+  tests:
+    - tests/test_backup_proxy.py::test_a_trailing_newline_never_reaches_a_grant
+    - tests/test_backup_proxy.py::test_a_grant_value_is_one_line
+    - tests/test_backup_validation.py::test_a_trailing_newline_is_not_part_of_a_name
+    - tests/security_regression/test_backfill_inv1.py::test_helper_backup_names_refuse_a_final_newline
+
+- id: inv1-restore-keeps-agent-trust
+  date: 2026-12-17
+  found_in: "28.2 command inventory: backup_restore"
+  finding: >-
+    An in-place restore could write over the agent's own settings, sudoers file and helper rules,
+    rolling back its security configuration from a server-controlled snapshot. Every in-place
+    restore now leaves out the agent's settings, certificate store, sudo/doas rules, helper rules,
+    state and programs.
+  tests:
+    - tests/test_backup_validation.py::test_a_restore_into_place_never_rolls_back_the_agents_trust
+
+- id: inv1-clone-first-boot-newline
+  date: 2026-12-17
+  found_in: "28.2 command inventory: backup_run (file-write review)"
+  finding: >-
+    Clone name, MAC, enrollment tokens and server URL were '$'-anchored, so a final newline landed
+    in clones.csv and the root-run first-boot.sh heredoc; the drill firewall id had the same gap.
+    They are \Z now and the first-boot YAML values are JSON-quoted.
+  tests:
+    - tests/test_backup_clone.py::test_a_trailing_newline_never_reaches_the_csv_or_the_first_boot
+    - tests/test_backup_clone.py::test_the_first_boot_escapes_what_it_quotes
+    - tests/test_drill_firewall_helper.py::test_anything_else_is_refused
+    - tests/test_drill_firewall_pf_helper.py::test_anything_else_is_refused
+
+- id: inv1-windows-hostname-not-script-text
+  date: 2026-12-17
+  found_in: "28.2 command inventory: change_hostname"
+  finding: >-
+    The new hostname was interpolated into a PowerShell Rename-Computer script, safe only while the
+    regex blocked quotes and '$'. It now travels in SYSMANAGE_NEW_HOSTNAME, and the check uses
+    fullmatch so a trailing newline is refused.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_windows_hostname_is_passed_as_a_variable
+    - tests/test_handler_review_packages_round2.py::test_a_hostname_with_a_newline_is_invalid
+
+- id: inv1-diagnostics-logs-redacted
+  date: 2026-12-17
+  found_in: "28.2 command inventory: collect_diagnostics"
+  finding: >-
+    Diagnostics shipped the agent log tail unredacted, and the log held every command's full
+    parameters (GPG keys, file contents, script bodies, tokens), so the server could pull them back.
+    Log sections and the whole bundle are now redacted.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestDiagnostics::test_agent_log_and_config_are_redacted
+    - tests/test_log_redaction_28_2.py::TestDiagnostics::test_sent_bundle_is_redacted
+
+- id: inv1-diagnostics-config-redacted
+  date: 2026-12-17
+  found_in: "28.2 command inventory: collect_diagnostics"
+  finding: >-
+    Diagnostics sent the agent config (and sshd_config) verbatim, including auto-approve and
+    enrollment tokens. The config file the agent actually loaded is now sent with secret-named
+    keys replaced.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestDiagnostics::test_agent_log_and_config_are_redacted
+
+- id: inv1-diagnostics-types-bounded
+  date: 2026-12-17
+  found_in: "28.2 command inventory: collect_diagnostics"
+  finding: >-
+    collection_types was an unbounded list with duplicates kept, so one command could repeat every
+    shell-command section any number of times. Only known names are kept, each once.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestDiagnostics::test_collection_types_deduplicated_and_known
+
+- id: inv1-macos-create-user-overwrite
+  date: 2026-12-17
+  found_in: "28.2 command inventory: create_host_user"
+  finding: >-
+    macOS user creation took a name with '/' or '..' into a dscl path, accepted uid 0 or below
+    500, rewrote an existing user or group, and allowed a gid-0 primary group. Names are POSIX-
+    checked, an existing name or id is refused, and wheel/gid 0 are refused.
+  tests:
+    - tests/test_account_validation.py::test_macos_path_traversal_name_is_refused
+    - tests/test_account_validation.py::test_macos_uid_below_500_is_refused
+    - tests/test_account_validation.py::test_macos_existing_user_is_not_overwritten
+    - tests/test_account_validation.py::test_macos_uid_in_use_is_refused
+    - tests/test_account_validation.py::test_macos_primary_group_wheel_is_refused
+    - tests/test_account_validation.py::test_macos_existing_group_is_not_overwritten
+
+- id: inv1-create-user-privileged-group-shell
+  date: 2026-12-17
+  found_in: "28.2 command inventory: create_host_user"
+  finding: >-
+    create_host_user accepted uid 0, option-shaped names and administrative primary groups (root,
+    wheel, sudo, docker ...), and without the helper any shell or home directory. All of these are
+    refused now on every path.
+  tests:
+    - tests/test_account_validation.py::test_uid_zero_is_refused_before_anything_runs
+    - tests/test_account_validation.py::test_option_shaped_names_are_refused
+    - tests/test_account_protection.py::test_administrative_primary_group_refused
+    - tests/test_account_protection.py::test_direct_create_refuses_unlisted_shell_and_odd_home
+
+- id: inv1-windows-create-user-password-argv
+  date: 2026-12-17
+  found_in: "28.2 command inventory: create_host_user"
+  finding: >-
+    The Windows password was on the 'net user' command line and in the INFO parameter log, and a
+    username starting with '/' was read by net.exe as a switch. The password now goes base64 on
+    stdin to New-LocalUser, the log names parameters only, and Windows names are validated.
+  tests:
+    - tests/test_user_account_operations_windows_bsd.py::TestWindowsUserOperations::test_create_windows_user_password_never_on_command_line
+    - tests/test_account_validation.py::test_windows_names_follow_windows_rules
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_message_processor_logs_no_secret
+
+- id: inv1-helper-user-privileged-group
+  date: 2026-12-17
+  found_in: "28.2 command inventory: create_host_user"
+  finding: >-
+    The root helper's user op accepted gid 0 and administrative groups as a primary group, and its
+    USER and GROUP checks ended in '$'. It now refuses those groups by name or gid, and the checks
+    end in \Z.
+  tests:
+    - tests/test_agent_helper_host_ops.py::test_a_signed_field_out_of_bounds_is_refused
+    - tests/test_agent_helper_host_ops.py::test_a_group_named_with_gid_zero_is_refused
+    - tests/test_account_protection.py::test_trailing_newline_is_not_a_name
+
+- id: inv1-delete-protected-group
+  date: 2026-12-17
+  found_in: "28.2 command inventory: delete_host_group"
+  finding: >-
+    delete_host_group could remove root, wheel, sudo, the agent's own group or a system group. Those,
+    any gid below 1000 (500 on macOS) and Windows built-in groups are now refused.
+  tests:
+    - tests/test_account_protection.py::test_protected_groups
+    - tests/test_account_protection.py::test_delete_group_sudo_never_runs_groupdel
+    - tests/test_account_protection.py::test_windows_builtins_are_protected
+
+- id: inv1-delete-protected-user
+  date: 2026-12-17
+  found_in: "28.2 command inventory: delete_host_user"
+  finding: >-
+    delete_host_user could remove root, nobody, the agent's account or a system account. Those, any
+    uid below 1000 (500 on macOS), 65534/65535 and Windows built-in accounts are now refused, and a
+    protected same-named group is kept.
+  tests:
+    - tests/test_account_protection.py::test_protected_users
+    - tests/test_account_protection.py::test_delete_system_user_never_runs_userdel
+    - tests/test_account_protection.py::test_protected_same_named_group_is_kept
+    - tests/test_account_protection.py::test_windows_builtins_are_protected
+
+- id: inv1-delete-zypper-repository-leading-dash
+  date: 2026-12-17
+  found_in: "28.2 command inventory: delete_third_party_repositories"
+  finding: >-
+    name='--all' gave 'zypper removerepo --all' as root, removing every repository including the
+    official update sources. Repository ids must start with a letter, digit or '_' and follow '--'.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_zypper_option_never_reaches_zypper
+    - tests/security_regression/test_backfill_inv1.py::test_repository_toggles_end_the_options
+
+- id: inv1-root-repository-file-confined
+  date: 2026-12-17
+  found_in: "28.2 command inventory: delete_third_party_repositories"
+  finding: >-
+    Without the root helper, a server-supplied file_path reached 'rm -f <path>' as root with no
+    directory confinement. Removal is now limited to repository files in the known repository
+    directories, normalized, and never through a symlink.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_a_root_agent_touches_only_repository_files
+    - tests/security_regression/test_backfill_inv1.py::test_a_root_agent_never_follows_a_repository_file_link
+
+- id: inv1-repository-list-bounded
+  date: 2026-12-17
+  found_in: "28.2 command inventory: delete_third_party_repositories"
+  finding: >-
+    The repositories list was unbounded (each entry runs root commands) and a non-dict entry raised
+    part-way through. Delete, enable and disable now take a list of at most 100 objects, else
+    nothing runs.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_a_malformed_repository_list_is_refused
+
+- id: inv1-deploy-files-bounded
+  date: 2026-12-17
+  found_in: "28.2 command inventory: deploy_files"
+  finding: >-
+    deploy_files had no limit on file count or content size, and handle_command logged the file
+    contents at INFO. At most 256 files and 64 MiB are accepted (refused whole before anything is
+    written) and only parameter names are logged.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestDeployFilesBounds
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_message_processor_logs_no_secret
+
+- id: inv1-disable-repository-leading-dash
+  date: 2026-12-17
+  found_in: "28.2 command inventory: disable_third_party_repositories"
+  finding: >-
+    name='--all' gave 'zypper modifyrepo --disable --all' as root, disabling every repository
+    including security updates; dnf config-manager --set-disabled had the same gap. A leading '-' is
+    refused and the name follows '--'.
+  tests:
+    - tests/security_regression/test_backfill_inv1.py::test_disable_refuses_an_option_shaped_name
+    - tests/security_regression/test_backfill_inv1.py::test_repository_toggles_end_the_options
+
+- id: inv1-enable-repository-leading-dash
+  date: 2026-12-17
+  found_in: "28.2 command inventory: enable_third_party_repositories"
+  finding: >-
+    A name like '--setopt=...' reached 'dnf config-manager --set-enabled' as root as an option, and
+    'zypper modifyrepo --enable --all' re-enabled every repository. A leading '-' is refused and the
+    name follows '--'.
+  tests:
+    - tests/test_argument_injection_28_2.py::test_dnf_values_are_checked
+    - tests/test_argument_injection_28_2.py::test_zypper_option_never_reaches_zypper
+    - tests/security_regression/test_backfill_inv1.py::test_repository_toggles_end_the_options
+
+- id: inv1-root-repository-write-confined
+  date: 2026-12-17
+  found_in: "28.2 command inventory: enable_third_party_repositories"
+  finding: >-
+    Without the root helper, toggling an apt repository ran 'install -m 0644 <tmp> <file_path>' as
+    root on any server-named file whose content the toggle changed. write_root_file now refuses any
+    path but a repository file.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_a_root_agent_touches_only_repository_files
+
+- id: inv1-command-sequence-script-switch
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_command_sequence"
+  finding: >-
+    A command sequence with shell or wait-condition steps ran shell commands even while the host had
+    script_execution.enabled off. Such a sequence is now refused before any step runs.
+  tests:
+    - tests/test_script_switch.py::test_a_command_sequence_that_runs_commands_is_refused
+
+- id: inv1-command-sequence-wait-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_command_sequence"
+  finding: >-
+    A wait-condition interval of 0 or a negative or non-number value spun forever, and timeouts were
+    unchecked. Intervals must be above 0 and at most an hour and timeouts 1 s to a day, all checked
+    before the first step.
+  tests:
+    - tests/test_command_sequence.py::TestCommandSequenceBounds::test_a_wait_interval_that_never_advances_is_refused
+    - tests/test_command_sequence.py::TestCommandSequenceBounds::test_a_bad_shell_timeout_is_refused_before_any_step
+
+- id: inv1-command-sequence-steps-progress-type
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_command_sequence"
+  finding: >-
+    A sequence had no step limit and the server could name the progress message type the agent sent
+    back. At most 500 steps are accepted and progress goes only as command_sequence_progress or
+    child_host_creation_progress.
+  tests:
+    - tests/test_command_sequence.py::TestCommandSequenceBounds::test_too_many_steps_is_refused
+    - tests/test_command_sequence.py::TestCommandSequenceBounds::test_the_server_cannot_pick_the_progress_message_type
+
+- id: inv1-execute-script-switch
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_script"
+  finding: >-
+    execute_script did not consult script_execution.enabled. It now refuses while the switch is off,
+    and fails closed when there is no configuration.
+  tests:
+    - tests/test_script_switch.py::test_execute_script_is_refused_when_scripts_are_off
+    - tests/test_script_switch.py::test_no_configuration_means_scripts_are_off
+
+- id: inv1-command-parameters-not-logged
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_script"
+  finding: >-
+    handle_command logged every command's full parameters at INFO, so script_content (and keys,
+    tokens and passwords) landed in the agent log and in diagnostics. Only the command type and
+    parameter names are logged, every log handler redacts secret pairs and PEM blocks, and
+    diagnostics bundles are redacted.
+  tests:
+    - tests/test_log_redaction_28_2.py::TestLogScan::test_message_processor_logs_no_secret
+    - tests/test_log_redaction_28_2.py::TestLoggingSetup::test_file_handler_redacts_secret_pairs
+    - tests/test_log_redaction_28_2.py::TestDiagnostics::test_agent_log_and_config_are_redacted
+
+- id: inv1-execute-script-shell-allow-list
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_script"
+  finding: >-
+    execute_script accepted any shell_type, including a path such as '../usr/bin/perl'. Only the
+    server's supported shells (bash, zsh, sh, ksh, powershell, cmd) are accepted.
+  tests:
+    - tests/test_script_operations.py::TestScriptBounds::test_refused_before_any_plan
+
+- id: inv1-execute-script-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_script"
+  finding: >-
+    A non-number timeout raised out of execute_script with the run already marked pending, and the
+    script body was unbounded. A timeout outside 1 s to a day or a script over 1 MiB is now a
+    refusal result before any plan is built.
+  tests:
+    - tests/test_script_operations.py::TestScriptBounds::test_refused_before_any_plan
+
+- id: inv1-execute-shell-script-approval
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_shell"
+  finding: >-
+    execute_shell ran the command without consulting script_execution.enabled or the host's
+    script-approval requirement. It is now refused while scripts are off and held on a host that
+    requires approval.
+  tests:
+    - tests/test_script_switch.py::test_the_execute_shell_command_is_refused_when_scripts_are_off
+    - tests/test_script_switch.py::test_execute_shell_is_held_on_a_host_that_requires_approval
+
+- id: inv1-execute-shell-bounds
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_shell"
+  finding: >-
+    execute_shell took any timeout and working directory and buffered unbounded output. The timeout
+    must be 1 s to a day, the working directory an existing absolute directory, and stdout and
+    stderr are each capped at 16 MiB (output_truncated).
+  tests:
+    - tests/test_system_control.py::TestExecuteShellCommandBounds::test_bad_timeout_refused_before_the_shell
+    - tests/test_system_control.py::TestExecuteShellCommandBounds::test_bad_working_directory_refused
+    - tests/test_system_control.py::TestExecuteShellCommandBounds::test_output_is_capped
+    - tests/test_shell_bounds.py::test_a_real_child_is_read_to_the_end_and_capped
+    - tests/test_shell_bounds.py::test_timeout_seconds
+
+- id: inv1-execute-shell-timeout-no-echo
+  date: 2026-12-17
+  found_in: "28.2 command inventory: execute_shell"
+  finding: >-
+    The execute_shell timeout error echoed the whole command, including any credentials in it, back
+    to the server and the log. The error no longer contains the command.
+  tests:
+    - tests/test_system_control.py::TestExecuteShellCommandBounds::test_timeout_error_does_not_echo_the_command

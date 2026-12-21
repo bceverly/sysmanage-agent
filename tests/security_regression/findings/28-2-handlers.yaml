@@ -1,0 +1,139 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# 28.2 handler review fixes that have no note of their own in
+# security/command-inventory.yaml: bugs the hypothesis fuzz harness found
+# (each pinned as an @example in tests/fuzz), file-write review kinds, and
+# the find / restate init / chown argv fix.
+
+- id: inv2-fuzz-quarantine-double-slash
+  date: 2026-12-17
+  found_in: 28.2 fuzz harness
+  finding: >-
+    POSIX normpath keeps a leading '//', so '//etc/shadow' passed the quarantine
+    path check as normalized and missed every /etc denial. A path starting with
+    '//' is now refused.
+  tests:
+    - tests/fuzz/test_fuzz_system_validators.py::test_an_accepted_quarantine_path_is_absolute_and_normalized
+
+- id: inv2-fuzz-trailing-newline-names
+  date: 2026-12-17
+  found_in: 28.2 fuzz harness
+  finding: >-
+    BSD service names and storage host addresses were checked with '$', which also
+    matches before a final newline, so 'sshd\n' reached sysrc and rc.conf and
+    'pkg\n' passed as a storage address. Both now end in \Z.
+  tests:
+    - tests/fuzz/test_fuzz_system_validators.py::test_an_accepted_bsd_service_is_one_rc_name
+    - tests/fuzz/test_fuzz_backup_validators.py::test_an_accepted_address_is_an_ip_or_a_host_name
+
+- id: inv2-fuzz-protected-package-rpm-arch
+  date: 2026-12-17
+  found_in: 28.2 fuzz harness
+  finding: >-
+    The rpm name.arch forms of protected packages (sudo.x86_64, openssh-server.aarch64)
+    slipped past the removal guard, so uninstall_packages could remove them. Every
+    form is now caught.
+  tests:
+    - tests/fuzz/test_fuzz_package_validators.py::test_every_form_of_a_protected_package_is_caught
+
+- id: inv2-fuzz-validators-non-text-values
+  date: 2026-12-17
+  found_in: 28.2 fuzz harness
+  finding: >-
+    Validators raised instead of refusing on JSON values that are not text: a list
+    as a package manager or backup role (unhashable TypeError), a number as a
+    hostname, a lone surrogate, an unclosed IPv6 bracket in a repository URL. A
+    crash mid-handler could leave work half done; each now refuses.
+  tests:
+    - tests/fuzz/test_fuzz_backup_validators.py::test_a_validator_refuses_but_never_raises_anything_else
+    - tests/fuzz/test_fuzz_backup_validators.py::test_a_backup_policy_is_refused_never_raised
+    - tests/fuzz/test_fuzz_package_validators.py::test_an_accepted_package_name_is_only_a_name
+    - tests/fuzz/test_fuzz_package_validators.py::test_only_what_the_scan_listed_is_applied
+    - tests/fuzz/test_fuzz_package_validators.py::test_an_accepted_zypper_url_is_plain_https
+    - tests/fuzz/test_fuzz_system_validators.py::test_a_bad_hostname_is_refused_before_anything_runs
+
+- id: inv2-fuzz-json-infinity
+  date: 2026-12-17
+  found_in: 28.2 fuzz harness
+  finding: >-
+    json.loads reads 'Infinity', and int() of it raised OverflowError past the
+    TypeError/ValueError handlers in plan timeouts, discovery intervals, sweep
+    rates, swap sizes, metric cadences and the remote syslog port. Each now falls
+    back or refuses.
+  tests:
+    - tests/fuzz/test_fuzz_backup_validators.py::test_a_server_number_of_infinity_falls_back_to_the_default
+    - tests/fuzz/test_fuzz_backup_validators.py::test_a_validator_refuses_but_never_raises_anything_else
+
+- id: inv2-fuzz-dispatcher-crash
+  date: 2026-12-17
+  found_in: 28.2 fuzz harness
+  finding: >-
+    A message whose type, data or command_type was a list or other non-text value
+    raised out of the dispatcher, the signature screen or the inbound queue. Such
+    messages are now refused and logged, never routed.
+  tests:
+    - tests/fuzz/test_fuzz_dispatcher.py::test_the_dispatcher_never_raises_and_never_acts_on_a_refusal
+    - tests/fuzz/test_fuzz_dispatcher.py::test_the_signature_screen_never_raises
+    - tests/fuzz/test_fuzz_dispatcher.py::test_a_command_never_raises_and_only_its_own_handler_runs
+    - tests/fuzz/test_fuzz_dispatcher.py::test_a_handler_that_returns_junk_is_answered_not_raised
+
+- id: inv2-fuzz-half-applied-batches
+  date: 2026-12-17
+  found_in: 28.2 fuzz harness
+  finding: >-
+    Command sequences, repository batches and service lists checked each entry only
+    when its turn came, so one bad entry left the entries before it applied. The
+    whole request is now checked up front and refused on any bad entry.
+  tests:
+    - tests/fuzz/test_fuzz_half_applied.py::test_a_command_sequence_with_one_bad_step_runs_no_step
+    - tests/fuzz/test_fuzz_half_applied.py::test_a_repository_batch_with_one_bad_entry_changes_nothing
+    - tests/fuzz/test_fuzz_half_applied.py::test_a_service_list_with_one_bad_name_controls_no_service
+
+- id: inv2-file-write-agent-dollar-anchors
+  date: 2026-12-17
+  found_in: 28.2 file-write review
+  finding: >-
+    Agent validators written '^...$' accepted a value followed by a newline, which
+    then reached a root-read file, an argv, a path or PowerShell (certificate
+    hashes, cloud layout names, snap items, drill units, quarantine ids, KB ids,
+    usernames and more). They now end in \Z and their callers refuse the newline.
+  tests:
+    - tests/test_dollar_anchor_28_2.py::test_the_value_passes_and_a_final_newline_does_not
+    - tests/test_dollar_anchor_28_2.py::test_values_that_reach_argv_files_and_paths
+    - tests/test_dollar_anchor_28_2.py::test_gone_repository_with_a_newline_is_refused
+
+- id: inv2-file-write-helper-dollar-anchors
+  date: 2026-12-17
+  found_in: 28.2 file-write review
+  finding: >-
+    The root helper's name checks (key files, run directories, repository files,
+    pools, datasets, seals, grants) ended in '$', so a name with a final newline
+    passed as a file the helper may write or remove. They now end in \Z.
+  tests:
+    - tests/test_agent_helper_dollar_anchor.py::test_a_final_newline_is_refused
+    - tests/test_agent_helper_dollar_anchor.py::test_family_names_refuse_a_final_newline
+    - tests/test_agent_helper_dollar_anchor.py::test_run_files_refuse_a_final_newline
+
+- id: inv2-file-write-freebsd-ucl-backslash
+  date: 2026-12-17
+  found_in: 28.2 file-write review
+  finding: >-
+    A FreeBSD repository URL ending in a backslash escaped the UCL string's closing
+    quote, breaking every pkg repository config on the host. Such a URL is now
+    refused before anything is written.
+  tests:
+    - tests/test_handler_review_packages_round2.py::test_freebsd_refuses_local_official_and_multiline
+
+- id: inv2-backup-find-restate-chown-argv
+  date: 2026-12-17
+  found_in: 28.2 argument injection review
+  finding: >-
+    The storage argvs put a repository path where find, restate init and chown -R
+    read options (find has no portable '--'), so a path such as '-delete' or an
+    owner '--reference=/etc/shadow' was an option. A path that is not absolute and
+    plain, or an owner starting with '-', is now refused.
+  tests:
+    - tests/test_backup_argv_options_28_2.py::test_find_and_restate_argvs_refuse_a_non_absolute_path
+    - tests/test_backup_argv_options_28_2.py::test_chown_refuses_an_owner_that_reads_as_an_option

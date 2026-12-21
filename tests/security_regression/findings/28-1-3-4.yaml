@@ -1,0 +1,264 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Fixed findings from ROADMAP 28.1 (threat model and command inventory),
+# 28.3 (least privilege on the host) and 28.4 (authenticity of what the
+# agent obeys: signed commands, mTLS and pinning, enrollment, federation).
+
+- id: r283-sudoers-root-equivalent-rules
+  date: 2026-12-18
+  found_in: 28.3 sudoers review (first round)
+  finding: >-
+    The agent's sudoers files granted root-equivalent rules: unrestricted
+    find (-exec), chmod, chown, rm, sed -i and install on any path,
+    systemctl start of any unit, package managers with any options (hooks),
+    nsenter apt-get, and kept PAGER on the BSDs.  Every such rule is gone or
+    narrowed; the escalation argvs are refused on all seven sudoers files and
+    the OpenBSD doas file, and the root helper's run verb that replaced the
+    package-manager rules refuses option injection.
+  tests:
+    - tests/test_sudoers_escalations.py::test_common_escalations_are_refused
+    - tests/test_sudoers_escalations.py::test_os_specific_escalations_are_refused
+    - tests/test_sudoers_escalations.py::test_no_rule_grants_everything_or_negates
+    - tests/test_sudoers_escalations.py::test_no_dangerous_variable_survives_sudo
+    - tests/test_sudoers_escalations.py::test_openbsd_doas_refuses_the_escalations
+    - tests/test_agent_helper_run.py::test_only_a_package_manager_runs_in_the_host_namespace
+    - tests/test_agent_helper_run.py::test_a_refusal_is_exit_64_and_runs_nothing
+
+- id: r283-package-files-unvouched-agent
+  date: 2026-12-18
+  found_in: 28.3 sudoers review (package files the agent downloaded)
+  finding: >-
+    Package files the agent downloaded (Equip, self-upgrade) were installed
+    as root through any-argument package manager rules, so code running as
+    the agent could install a package of its own making whose scripts ran as
+    root.  The root helper's package_install now needs a server-signed
+    SHA-256, copies the file O_NOFOLLOW into a root-only store, hashes and
+    installs that copy with its own argv.
+  tests:
+    - tests/test_agent_helper_package_install.py::test_a_file_swapped_after_the_check_is_not_what_is_installed
+    - tests/test_agent_helper_package_install.py::test_a_package_that_is_not_the_signed_one_is_refused
+    - tests/test_agent_helper_package_install.py::test_a_name_the_server_signed_no_hash_for_is_refused
+    - tests/test_agent_helper_package_install.py::test_only_a_signed_package_hashes_command_is_accepted
+    - tests/test_agent_helper_package_install.py::test_a_signed_install_runs_once
+    - tests/test_agent_helper_package_install.py::test_a_tool_of_another_system_or_an_option_is_refused
+    - tests/test_agent_helper_package_install.py::test_a_symlink_a_fifo_or_a_directory_is_never_read
+    - tests/test_agent_helper_package_install.py::test_freebsd_pkg_runs_by_name_only
+    - tests/test_agent_helper_package_install.py::test_netbsd_pkg_add_runs_by_name_only
+    - tests/test_agent_self_upgrade_helper.py::test_without_the_servers_checksum_nothing_is_installed
+    - tests/test_agent_self_upgrade_helper.py::test_the_runner_reads_only_a_file_in_its_folder
+    - tests/test_backup_equip_vouched.py::test_a_refused_install_is_the_failure
+
+- id: r283-openbsd-doas-any-arguments
+  date: 2026-12-18
+  found_in: 28.3 sudoers review (OpenBSD doas)
+  finding: >-
+    OpenBSD's doas file granted pkg_add, pkg_delete, syspatch, sysupgrade,
+    rcctl, hostname, userdel, groupadd and others with any arguments
+    (pkg_add -D unsigned of the account's own package, rcctl set, sysupgrade
+    of any URL, groupadd -o -g 0).  doas now grants only the root helper with
+    no arguments, which runs the agent's own forms from standard input.
+  tests:
+    - tests/test_agent_helper_packaging.py::test_doas_allows_the_helper_with_no_word_or_the_one_word
+    - tests/test_agent_helper_package_install.py::test_the_ways_to_root_through_doas_are_refused
+    - tests/test_agent_helper_package_install.py::test_run_on_standard_input_is_for_doas_only
+    - tests/test_agent_helper_package_install.py::test_run_on_standard_input_needs_an_argv_of_words
+    - tests/test_helper_relay.py::test_the_relay_gives_the_argv_to_doas_helper_on_standard_input
+
+- id: r283-doas-header-blanket-rule
+  date: 2026-12-18
+  found_in: 28.3 sudoers review (OpenBSD doas)
+  finding: >-
+    The doas file's header told operators to add "permit nopass keepenv
+    _sysmanage as root", a blanket rule that makes anything running as the
+    agent's account root.  The header now forbids such a rule.
+  tests:
+    - tests/security_regression/test_backfill_r28134.py::test_the_doas_file_never_tells_operators_to_add_a_blanket_rule
+    - tests/security_regression/test_backfill_r28134.py::test_no_doas_rule_for_the_agent_runs_without_a_command
+
+- id: r283-helper-pinned-by-signed-request
+  date: 2026-12-18
+  found_in: 28.3 sudoers review (decision 4, helper identity)
+  finding: >-
+    The root helper pinned the signing identity on first use from whatever
+    signed request reached it first, so the first signer could become the
+    trusted one.  A signed request never pins now; the identity is pinned
+    once, at enrollment, from the command-keys document the agent verified
+    under its own pin, and another identity is refused afterwards.
+  tests:
+    - tests/test_agent_helper_signed.py::test_a_signed_request_never_pins
+    - tests/test_agent_helper_signed.py::test_the_identity_is_pinned_at_enrollment_and_then_holds
+    - tests/test_agent_helper_signed.py::test_pinning_needs_a_genuine_document_and_the_rules_allowing_it
+    - tests/test_agent_helper_signed.py::test_no_pin_and_no_first_use_is_refused
+    - tests/test_helper_pin.py::test_another_identity_is_reported_and_not_asked_again
+
+- id: r283-helper-host-binding
+  date: 2026-12-18
+  found_in: 28.3 sudoers review / 28.4 signed commands (root helper)
+  finding: >-
+    The root helper checked a signed request's signature but never its host
+    id, so an envelope signed for one host installed a package through
+    another host's helper.  The helper records this host's id with its
+    identity pin (only at enrollment, never from a signed request) and
+    refuses a command for another host (wrong_host) or an unbound helper.
+  tests:
+    - tests/test_agent_helper_host_binding.py::test_a_command_signed_for_another_host_is_refused
+    - tests/test_agent_helper_host_binding.py::test_every_part_checks_the_host
+    - tests/test_agent_helper_host_binding.py::test_an_unbound_helper_refuses_and_says_what_root_runs
+    - tests/test_agent_helper_host_binding.py::test_an_old_pin_never_takes_a_host_id_from_the_agent
+    - tests/test_agent_helper_host_binding.py::test_the_agent_cannot_change_a_recorded_host
+    - tests/test_agent_helper_host_binding.py::test_bind_host_does_not_follow_a_symlink
+    - tests/test_agent_helper_host_binding.py::test_only_root_binds_or_resets
+    - tests/test_agent_helper_host_binding.py::test_the_agents_account_cannot_reach_bind_host_or_reset_pin
+
+- id: r283-grubby-any-kernel-option
+  date: 2026-12-18
+  found_in: 28.3 sudoers lab proof (Rocky 9)
+  finding: >-
+    The grubby rule "--update-kernel=ALL --args=fips=1 *" let the agent's
+    account add any kernel option, init=/bin/sh included.  The sudoers rules
+    are gone and grubby runs through the helper's run in its exact forms,
+    one option per call.
+  tests:
+    - tests/test_parity_wave7_fips_brew_windows.py::test_grubby_takes_no_other_kernel_option
+
+- id: r283-helper-run-deletes-root
+  date: 2026-12-18
+  found_in: 28.3 sudoers lab proof (OpenBSD 8.0)
+  finding: >-
+    The helper's run let "userdel root" through (it deleted root on the lab
+    VM) and allowed "kill -s KILL 1".  userdel and groupdel now refuse system
+    accounts and kill never signals init.
+  tests:
+    - tests/test_agent_helper_package_install.py::test_no_system_account_is_deleted_and_init_is_never_signaled
+
+- id: r283-sudoers-second-review
+  date: 2026-12-20
+  found_in: 28.3 sudoers second review
+  finding: >-
+    The second review of every rule found 53 more escalations: xz, gunzip
+    and bunzip2 read /etc/shadow; mkdir -m 777 anywhere; mount --bind and
+    any mount or umount; dpkg -i of the account's own package; iptables
+    --modprobe; nft -f; rc-service by path; setenforce; chattr; any firewall
+    ruleset; userdel root; kill of init; chronyd directives; zfs send -R and
+    receive options.  Each is refused by sudo on every file, by OpenBSD's
+    doas file and by the helper's run.
+  tests:
+    - tests/test_sudoers_escalations_28_3.py::test_no_sudoers_rule_runs_what_the_review_found
+    - tests/test_sudoers_escalations_28_3.py::test_openbsd_doas_runs_none_of_them
+    - tests/test_sudoers_escalations_28_3.py::test_the_helpers_run_refuses_them
+
+- id: r283-helper-run-mkdir-system-trees
+  date: 2026-12-20
+  found_in: 28.3 sudoers second review (lab, lab28-lp)
+  finding: >-
+    The helper's run mkdir refused only the sudoers and the agent's trust
+    files, so "mkdir -p /etc/systemd/system/sysmanage-agent.service.d" and
+    directories in /usr/sbin went through.  It now refuses the system trees
+    (/etc, /usr, /bin, /sbin, /lib*, /root, /run, package databases,
+    /.autorelabel, /forcefsck), checked on the path and its realpath.
+  tests:
+    - tests/test_sudoers_escalations_28_3.py::test_mkdir_never_reaches_the_agents_trust_files
+    - tests/test_sudoers_escalations_28_3.py::test_mkdir_never_through_a_symlink_into_them
+
+- id: r283-helper-run-mount-and-chronyd
+  date: 2026-12-20
+  found_in: 28.3 sudoers second review
+  finding: >-
+    mount, umount and chronyd -q took any arguments, so the account could
+    mount its own filesystem over /etc or smuggle a chronyd directive that
+    writes a file as root.  The helper mounts only a read-only nosuid nodev
+    udf/iso9660 image onto an empty directory of the caller's, both pinned by
+    descriptor; umounts only such a mount; chronyd takes one server line.
+  tests:
+    - tests/test_sudoers_escalations_28_3.py::test_chronyds_directive_is_one_server_line
+    - tests/test_sudoers_escalations_28_3.py::test_mount_pins_the_image_and_the_empty_directory_of_the_caller
+    - tests/test_sudoers_escalations_28_3.py::test_mount_refuses_a_directory_of_someone_else_or_with_files
+    - tests/test_sudoers_escalations_28_3.py::test_mount_refuses_a_symlinked_target_and_an_unreadable_image
+    - tests/test_sudoers_escalations_28_3.py::test_umount_takes_only_a_disc_image_mounted_read_only
+
+- id: r283-zfs-create-snapshot-restate-init
+  date: 2026-12-20
+  found_in: 28.3 sudoers third round
+  finding: >-
+    zfs create, zfs snapshot and restate init took any arguments on Linux
+    and FreeBSD, so "zfs create -o mountpoint=/etc" covered a system
+    directory and "restate init" could write into a systemd drop-in
+    directory.  They go through the helper in the agent's exact forms, which
+    asks zfs for the real mount points and refuses system trees.
+  tests:
+    - tests/test_sudoers_escalations_28_3.py::test_zfs_create_never_hides_a_directory_with_something_in_it
+    - tests/test_sudoers_escalations_28_3.py::test_zfs_snapshot_never_of_a_system_filesystem
+    - tests/test_sudoers_escalations_28_3.py::test_zfs_snapshot_r_never_of_an_ancestor_of_one
+
+- id: r283-zfs-pool-on-root-normpath
+  date: 2026-12-20
+  found_in: 28.3 sudoers third round (lab, lab28-vg)
+  finding: >-
+    For a pool mounted on "/", POSIX normpath gave "//home", which slipped
+    past the helper's system mount points, so an empty /home could be
+    covered by a new dataset.  The path is normalized so the check holds.
+  tests:
+    - tests/test_sudoers_escalations_28_3.py::test_zfs_create_under_a_pool_on_root_never_mounts_on_a_system_tree
+
+- id: r283-virtualization-tools-in-base-sudoers
+  date: 2026-12-20
+  found_in: 28.3 sudoers third round (decision 1)
+  finding: >-
+    virsh, virt-install, qemu-img, xorriso, genisoimage, mkisofs and
+    usermod -aG libvirt/kvm/lxd were in every Linux base sudoers file with
+    any arguments, root-equivalent on every host.  They are now an opt-in
+    grant the root helper writes only for a signed plan that makes the host
+    a virtualization host (visudo-checked, replay refused, Linux only) and
+    removes with the role.
+  tests:
+    - tests/test_virtualization_grant.py::test_no_base_sudoers_file_grants_a_virtualization_tool
+    - tests/test_virtualization_grant.py::test_a_plan_that_does_not_say_so_grants_nothing
+    - tests/test_virtualization_grant.py::test_unsigned_unknown_and_non_linux_requests_are_refused
+    - tests/test_virtualization_grant.py::test_the_same_signed_plan_never_grants_twice
+    - tests/test_virtualization_grant.py::test_a_grant_visudo_refuses_is_never_put_in_place
+    - tests/test_virtualization_grant.py::test_a_sudoers_directory_others_may_write_is_refused
+    - tests/test_virtualization_grant.py::test_a_host_without_vms_gets_no_grant
+
+- id: r283-agent-config-agent-owned
+  date: 2026-12-18
+  found_in: 28.3 the agent's own files
+  finding: >-
+    /etc/sysmanage-agent.yaml was owned by the agent's account, so code
+    running as the agent could turn script execution on or change its pins,
+    and on Windows ProgramData's default ACL let Users read client.key.  The
+    packages make the config root:sysmanage-agent 0640 and the key directory
+    0700 on every install and upgrade, and Windows limits the data directory
+    to SYSTEM and Administrators.
+  tests:
+    - tests/test_agent_own_files_28_3.py::test_linux_packages_make_the_configuration_roots_on_every_run
+    - tests/test_agent_own_files_28_3.py::test_arch_tmpfiles_set_every_one_of_the_agents_paths
+    - tests/test_agent_own_files_28_3.py::test_freebsd_fixes_whichever_configuration_file_is_real
+    - tests/test_agent_own_files_28_3.py::test_netbsd_configuration_and_directories
+    - tests/test_agent_own_files_28_3.py::test_windows_restricts_programdata_to_system_and_administrators
+
+- id: r283-discovery-writes-security-config
+  date: 2026-12-18
+  found_in: 28.3 the agent's own files
+  finding: >-
+    Network discovery wrote a responder's whole default_config into the new
+    agent configuration, so a rogue discovery responder could set
+    script_execution, security pins and command_policy.  Only the server,
+    client, logging, websocket and i18n sections are taken now.
+  tests:
+    - tests/test_command_policy_28_3.py::test_a_discovered_server_cannot_set_the_policy_or_script_execution
+
+- id: r284-verify-ssl-false-without-pin
+  date: 2026-12-18
+  found_in: 28.4 TLS audit (decision 2)
+  finding: >-
+    An agent with verify_ssl false and no server key pin connected with no
+    server authentication at all.  It now refuses to connect unless the
+    server's key is pinned (configured or stored at enrollment), and never
+    with tls_inspection.
+  tests:
+    - tests/test_verify_ssl_requires_pin.py::test_no_pin_refuses_to_connect_with_one_clear_log_line
+    - tests/test_verify_ssl_requires_pin.py::test_a_configured_pin_lets_it_connect_to_that_server_only
+    - tests/test_verify_ssl_requires_pin.py::test_a_malformed_pin_is_an_error_not_ignored
+    - tests/test_verify_ssl_requires_pin.py::test_tls_inspection_is_refused_even_with_a_pin

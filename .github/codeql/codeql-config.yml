@@ -14,6 +14,15 @@ name: sysmanage-agent-codeql-config
 queries:
   - uses: security-and-quality
 
+# Honor in-source ``codeql[<query-id>] <reason>`` comments (a standalone
+# comment on the line above the finding, the reason on the same line): the
+# alert-suppression query marks those results suppressed in the SARIF, so a
+# false positive is justified where it is instead of dismissed in the UI
+# (ROADMAP 28.7).
+packs:
+  python:
+    - codeql/python-queries:AlertSuppression.ql
+
 paths-ignore:
   - src/database/alembic/versions
   - htmlcov

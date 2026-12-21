@@ -228,6 +228,7 @@ def _write_marker(state_dir: str, name: str, found: Dict[str, Any]) -> None:
 def _base(state_dir: str) -> str:
     base = tool.tool_dir(state_dir)
     os.makedirs(base, mode=0o700, exist_ok=True)
+    # 0o700: owner only, the strictest a directory can usefully have.
     # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
     os.chmod(base, 0o700)
     return base

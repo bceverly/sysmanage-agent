@@ -2,7 +2,7 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-"""The releases a Fedora, Alpine, FreeBSD or NetBSD host can upgrade to.
+"""The releases a Fedora, Alpine, FreeBSD, NetBSD or Ubuntu host can upgrade to.
 
 ROADMAP 28.16 (wave 5 follow-up): those four release-upgrade methods need
 the target release named (``release_upgrade_probe.NEEDS_TARGET``), and the
@@ -16,6 +16,12 @@ scan (which may use the network) asks each vendor's own release index:
   ``latest-stable/releases/<arch>/latest-releases.yaml``
 * FreeBSD -- the ``N.M-RELEASE/`` directories on download.freebsd.org
 * NetBSD -- the ``NetBSD-N.M/`` directories on cdn.netbsd.org
+* Ubuntu -- the meta-release file ``do-release-upgrade`` itself reads
+  (changelogs.ubuntu.com ``meta-release-lts`` for ``Prompt=lts``,
+  ``meta-release`` for ``Prompt=normal``, nothing for ``Prompt=never``):
+  the next supported release only, as the tool goes one release (one LTS)
+  at a time.  The host asks its own OS vendor, as its update-notifier does;
+  the upgrader's announcement file is often empty (production 2026-12-20)
 
 The newer releases are kept in a small file in the agent's state directory,
 which ``release_upgrade_probe`` reads for the capability report (a file
@@ -34,6 +40,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from src.i18n import _
+from src.sysmanage_agent.collection import ubuntu_release_policy
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +55,10 @@ ALPINE_MIRROR = "https://dl-cdn.alpinelinux.org/alpine"
 ALPINE_REPOSITORIES = "/etc/apk/repositories"
 FREEBSD_INDEX = "https://download.freebsd.org/releases/{arch}/"
 NETBSD_INDEX = "https://cdn.netbsd.org/pub/NetBSD/"
+UBUNTU_INDEX = {
+    ubuntu_release_policy.LTS: "https://changelogs.ubuntu.com/meta-release-lts",
+    ubuntu_release_policy.NORMAL: "https://changelogs.ubuntu.com/meta-release",
+}
 _ALPINE_BRANCH = re.compile(r"v(\d+\.\d+)")
 # One stripped line of /etc/apk/repositories naming a branch's main repo.
 _ALPINE_MAIN = re.compile(r"(https?://\S+?)/v\d+\.\d+/main")
@@ -58,6 +69,7 @@ FEDORA = "dnf-system-upgrade"
 ALPINE = "apk-branch"
 FREEBSD = "freebsd-update"
 NETBSD = "netbsd-sysupgrade"
+UBUNTU = "do-release-upgrade"
 # OpenBSD's newest release is read from openbsd.org by the update scan
 # (update_detection_bsd), which saves it here for the capability report.
 OPENBSD = "openbsd-sysupgrade"
@@ -150,6 +162,29 @@ def netbsd_versions(text: str) -> List[str]:
     return list(dict.fromkeys(re.findall(r"NetBSD-(\d+\.\d+)/", text)))
 
 
+def ubuntu_versions(text: str) -> List[str]:
+    """The supported releases of a meta-release file (``Version: 26.04.1
+    LTS`` with ``Supported: 1``), as ``26.04``.  Stanzas are separated by a
+    blank line; parsed line by line."""
+    found = []
+    for stanza in text.replace("\r\n", "\n").split("\n\n"):
+        fields = {}
+        for line in stanza.split("\n"):
+            key, colon, value = line.partition(":")
+            if colon:
+                fields[key.strip()] = value.strip()
+        match = re.match(r"(\d+\.\d+)", fields.get("Version", ""))
+        if match and fields.get("Supported") == "1":
+            found.append(match.group(1))
+    return list(dict.fromkeys(found))
+
+
+def _next_only(targets: List[str]) -> List[str]:
+    """``do-release-upgrade`` offers the next release only (22.04 -> 24.04,
+    never straight to 26.04)."""
+    return targets[:1]
+
+
 def alpine_mirror(repositories: str) -> str:
     """The mirror the host's own ``/etc/apk/repositories`` names (an air-
     gapped host's local one), else the public CDN."""
@@ -196,6 +231,12 @@ def plan(system: str, ident: Dict[str, str], machine: str = "") -> Optional[Dict
     if system == "NetBSD":
         return {"method": NETBSD, "current": platform.release(),
                 "url": NETBSD_INDEX, "parse": netbsd_versions, "width": 2}  # fmt: skip
+    if system == "Linux" and ident.get("id") == "ubuntu":
+        url = UBUNTU_INDEX.get(ubuntu_release_policy.prompt())
+        if url is None:  # Prompt=never: no release upgrade is wanted
+            return None
+        return {"method": UBUNTU, "current": ident.get("version", ""), "url": url,
+                "parse": ubuntu_versions, "width": 2, "select": _next_only}  # fmt: skip
     return None
 
 
@@ -214,10 +255,11 @@ def discover(
             _("Could not read the release index %s: %s"), found["url"], error
         )
         return None
+    targets = newer(found["parse"](text), found["current"], found["width"])
     return {
         "method": found["method"],
         "current": found["current"],
-        "targets": newer(found["parse"](text), found["current"], found["width"]),
+        "targets": found.get("select", list)(targets),
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -241,21 +283,33 @@ def save(found: Dict[str, Any], state_dir: Optional[str] = None) -> None:
         logger.warning(_("Could not save the release targets: %s"), error)
 
 
-def cached(method: str, current: str, state_dir: Optional[str] = None) -> List[str]:
-    """The saved targets for ``method``, only while the host still runs
-    the release they were found for (after an upgrade they are stale)."""
+def _saved(method: str, current: str, state_dir: Optional[str]) -> Optional[Dict]:
+    """The saved answer for ``method`` while the host still runs the release
+    it was found for (after an upgrade it is stale), else None."""
     try:
         with open(
             os.path.join(state_dir or _state_dir(), CACHE_NAME), "r", encoding="utf-8"
         ) as handle:
             data = json.load(handle)
     except (OSError, ValueError):
-        return []
+        return None
     if not isinstance(data, dict) or data.get("method") != method:
-        return []
+        return None
     if version_key(data.get("current", "")) != version_key(current):
-        return []
+        return None
+    return data
+
+
+def cached(method: str, current: str, state_dir: Optional[str] = None) -> List[str]:
+    """The saved targets for ``method`` (none when nothing is saved)."""
+    data = _saved(method, current, state_dir) or {}
     return [str(t) for t in data.get("targets") or [] if isinstance(t, str)]
+
+
+def known(method: str, current: str, state_dir: Optional[str] = None) -> bool:
+    """Whether the vendor's index has been read for this release: an empty
+    :func:`cached` then means nothing is newer, not "never asked"."""
+    return _saved(method, current, state_dir) is not None
 
 
 # Systems whose branches get point releases that supersede the last one.
@@ -296,6 +350,8 @@ def row(found: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         name, manager, shown = "Alpine Release Upgrade", "alpine-release", target
     elif found["method"] == NETBSD:
         name, manager, shown = "NetBSD Release Upgrade", "netbsd-upgrade", target
+    elif found["method"] == UBUNTU:
+        name, manager, shown = "Ubuntu Release Upgrade", "ubuntu-release", target
     else:
         return None
     return {

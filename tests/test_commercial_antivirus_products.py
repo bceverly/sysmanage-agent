@@ -11,6 +11,7 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from src.sysmanage_agent.collection import commercial_antivirus_collection as cav
+from src.sysmanage_agent.collection import defender_windows
 from src.sysmanage_agent.communication import send_on_change
 
 FALCON = {"product_name": "CrowdStrike Falcon", "vendor": "crowdstrike",
@@ -57,8 +58,8 @@ def test_the_message_carries_every_product_and_the_first_one_flat():
 
 
 def test_defender_running_modes():
-    assert cav._DEFENDER_MODES["passive mode"] == "passive"
-    assert cav._DEFENDER_MODES["edr block mode"] == "edr_block"
+    assert defender_windows.MODES["passive mode"] == "passive"
+    assert defender_windows.MODES["edr block mode"] == "edr_block"
 
 
 def test_it_is_a_snapshot_sent_when_it_changed():

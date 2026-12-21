@@ -13,9 +13,14 @@ own signal is read here instead:
 * Windows: the markers Windows itself keeps -- Component Based Servicing's
   ``RebootPending``, Windows Update's ``RebootRequired``, and files queued
   for replacement at boot (``PendingFileRenameOperations``).
-* macOS: the last ``softwareupdate --list`` this agent read held an update
-  that needs a restart (remembered here by the macOS detector; a check of
-  its own would take a minute and the network).
+* macOS: an update that needs a restart has been DOWNLOADED and staged
+  (``/Library/Updates/index.plist`` names products to install), and the last
+  ``softwareupdate --list`` this agent read still lists one (remembered here
+  by the macOS detector; a check of its own would take a minute and the
+  network).  An update that is only offered is not a pending restart, and a
+  major upgrade (a new macOS) never is: macbookair showed "reboot required"
+  after installing 15.8.4 and restarting, because macOS 27.3 was on offer
+  (2026-12-20).
 * FreeBSD: the installed kernel (``freebsd-version -k``) is not the running
   one (``uname -r``).
 * OpenBSD: ``sysupgrade`` staged ``/bsd.upgrade``, or a ``syspatch`` was
@@ -28,6 +33,7 @@ own signal is read here instead:
 import logging
 import os
 import platform
+import plistlib
 import re
 import subprocess  # nosec B404
 from typing import Callable, Dict, List, Optional
@@ -40,6 +46,7 @@ _macos_restart_titles: List[str] = []
 BSD_UPGRADE = "/bsd.upgrade"
 SYSPATCH_DIR = "/var/syspatch"
 NETBSD_KERNEL = "/netbsd"
+MACOS_STAGED_INDEX = "/Library/Updates/index.plist"
 
 
 def remember_macos_restarts(updates: List[Dict]) -> None:
@@ -47,7 +54,9 @@ def remember_macos_restarts(updates: List[Dict]) -> None:
     _macos_restart_titles[:] = [
         u.get("package_name") or ""
         for u in updates
-        if u.get("requires_reboot") or u.get("requires_restart")
+        if (u.get("requires_reboot") or u.get("requires_restart"))
+        and not u.get("is_major_upgrade")
+        and u.get("package_manager") != "macos-upgrade"
     ]
 
 
@@ -102,8 +111,20 @@ def _windows() -> Optional[str]:
     return None
 
 
+def _macos_staged() -> bool:
+    """Whether macOS has an update downloaded and staged for the restart."""
+    try:
+        with open(MACOS_STAGED_INDEX, "rb") as handle:
+            index = plistlib.load(handle)
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return False
+    if not isinstance(index, dict):
+        return False
+    return bool(index.get("ProductPaths") or index.get("InstallAtLogout"))
+
+
 def _macos() -> Optional[str]:
-    if not _macos_restart_titles:
+    if not _macos_restart_titles or not _macos_staged():
         return None
     return _("An update that needs a restart is waiting: %s") % ", ".join(
         _macos_restart_titles

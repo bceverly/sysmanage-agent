@@ -1,0 +1,40 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Found by the fuzz suite (tests/fuzz, ROADMAP 28.7), each pinned there as an
+# @example.
+
+- id: r287-helper-quarantine-double-slash
+  date: 2026-12-20
+  found_in: 28.7 fuzzing (root helper argument checks)
+  finding: >-
+    The root helper's quarantine path check accepted "//etc/shadow" (POSIX
+    normpath keeps two leading slashes), so the deny list's prefix match saw a
+    path outside /etc.  The canonical-path recheck still denied it; the check
+    itself refuses a leading "//" now.
+  tests:
+    - tests/fuzz/test_fuzz_root_helper.py::test_every_path_check_accepts_only_plain_absolute_paths
+
+- id: r287-helper-playbook-lone-surrogate
+  date: 2026-12-20
+  found_in: 28.7 fuzzing (root helper argument checks)
+  finding: >-
+    A playbook holding a lone surrogate (valid in JSON) raised
+    UnicodeEncodeError out of the root helper's playbook check instead of a
+    refusal.  It is refused as not UTF-8 text now.
+  tests:
+    - tests/fuzz/test_fuzz_root_helper.py::test_playbook_check
+
+- id: r287-plist-parsers-broken-xml
+  date: 2026-12-20
+  found_in: 28.7 fuzzing (plist parsers)
+  finding: >-
+    Broken XML from diskutil or pwpolicy raised ExpatError (not a ValueError)
+    out of the macOS plist parsers, and a WholeDisks, policyParameters or
+    policyContent of the wrong type raised TypeError or AttributeError, so the
+    whole hardware-health or compliance collection failed.  They return an
+    empty or partial answer now.
+  tests:
+    - tests/fuzz/test_fuzz_plist_parsers.py::test_macos_disk_and_thermal_parsers
+    - tests/fuzz/test_fuzz_plist_parsers.py::test_account_policies_parser

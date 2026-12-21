@@ -14,12 +14,53 @@ This module handles detection of Windows system updates:
 import json
 import logging
 import platform
+import re
 import subprocess  # nosec B404
 
 from src.i18n import _
 from src.sysmanage_agent.core.bounded_subprocess import run_bounded
 
 logger = logging.getLogger(__name__)
+
+# Microsoft Defender security-intelligence (definition) updates are not
+# reported as available updates (Bryan, 2026-12-20).  Microsoft publishes
+# several a day and Windows installs them itself, so the list always showed
+# the next one: noise.  Their age shows on the host's antivirus details
+# instead (commercial antivirus status), flagged when it goes stale.
+# Matched by the Windows Update classification "Definition Updates" (its
+# category id, the same in every language, or its English name), else by
+# the knowledge-base articles Microsoft publishes them under: KB2267602
+# (Defender Antivirus), KB2461484 (Security Essentials), KB915597 (the older
+# Windows Defender) and KB2310138 (Forefront Endpoint Protection).
+DEFINITION_UPDATES_CATEGORY_ID = "e0789628-ce08-4437-be74-2495b842f43b"
+DEFINITION_UPDATES_CATEGORY = "definition updates"
+_DEFINITION_KB = re.compile(r"\bKB(?:2267602|2461484|915597|2310138)\b", re.IGNORECASE)
+_DEFINITION_TITLE = re.compile(
+    r"^(?:Security Intelligence|Definition) Update for ", re.IGNORECASE
+)
+
+
+def _definition_category(category) -> bool:
+    if not isinstance(category, dict):
+        return False
+    if str(category.get("Id") or "").strip().lower() == DEFINITION_UPDATES_CATEGORY_ID:
+        return True
+    return (
+        str(category.get("Name") or "").strip().lower() == DEFINITION_UPDATES_CATEGORY
+    )
+
+
+def is_definition_update(update) -> bool:
+    """Is this Windows Update entry a Defender definition update?"""
+    if not isinstance(update, dict):
+        return False
+    categories = update.get("Categories") or []
+    if isinstance(categories, dict):
+        categories = [categories]
+    if isinstance(categories, list) and any(map(_definition_category, categories)):
+        return True
+    title = str(update.get("Title") or "")
+    return bool(_DEFINITION_KB.search(title) or _DEFINITION_TITLE.match(title))
 
 
 class WindowsSystemDetectorMixin:
@@ -75,7 +116,7 @@ class WindowsSystemDetectorMixin:
                     $categories = @()
                     if ($update.Categories) {
                         foreach($cat in $update.Categories) {
-                            $categories += @{ Name = $cat.Name }
+                            $categories += @{ Name = $cat.Name; Id = $cat.CategoryID }
                         }
                     }
 
@@ -121,7 +162,11 @@ class WindowsSystemDetectorMixin:
             if not isinstance(updates_data, list):
                 updates_data = [updates_data] if updates_data else []
 
+            skipped = 0
             for update in updates_data:
+                if is_definition_update(update):
+                    skipped += 1
+                    continue
                 update_entry = self._classify_windows_update(update)
                 logger.info(
                     "Windows Update detected: '%s' with UpdateID='%s'",
@@ -130,7 +175,12 @@ class WindowsSystemDetectorMixin:
                 )
                 self.available_updates.append(update_entry)
 
-            logger.debug("Found %d Windows system updates", len(updates_data))
+            logger.debug(
+                "Found %d Windows system updates (%d Defender definition updates "
+                "left out: Windows installs those itself)",
+                len(updates_data) - skipped,
+                skipped,
+            )
 
         except json.JSONDecodeError as error:
             logger.warning(_("Failed to parse Windows Update output: %s"), str(error))

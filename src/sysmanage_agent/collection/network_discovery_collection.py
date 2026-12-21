@@ -405,6 +405,7 @@ class _MulticastListener(threading.Thread):
 
     @staticmethod
     def _open(group: str, port: int, local_ips: List[str]):
+        # mDNS/SSDP listen on their multicast group, which needs the wildcard address.
         # nosemgrep: python.lang.security.audit.network.bind.avoid-bind-to-all-interfaces
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         try:
