@@ -79,7 +79,7 @@ filelock>=4.5.3
 # pytest 9.0.3 carries the PYSEC tmp-dir advisory fix.
 pytest>=9.0.3
 pytest-asyncio>=1.5.0
-pytest-cov>=4.0.0
+pytest-cov>=7.1.0
 pytest-xdist>=3.9.0
 coverage>=7.18.0
 # Property-based fuzzing of the message dispatcher and validators (tests/fuzz,
