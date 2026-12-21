@@ -12,7 +12,7 @@ pytest-asyncio
 # Fuzz tests (tests/fuzz); pinned in constraints-test.txt.
 hypothesis>=6.177.1
 pylint>=4.0.9
-black==26.10.1
+black==26.12.0
 isort
 bandit==1.9.4
 # safety (+ nltk): see requirements-safety.txt (its own tool venv).
@@ -20,7 +20,7 @@ bandit==1.9.4
 
 # The venv's own pip is audited too (make security); 26.1 fixes CVE-2026-3219
 # and 26.1.x has PYSEC-2026-3721.
-pip>=26.2.0
+pip>=26.3.1
 # Pinned like black: a new release can score functions differently, and a
 # local / CI skew would fail one side only (ROADMAP 28.34).
 complexipy==9.0.0

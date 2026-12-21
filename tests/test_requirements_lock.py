@@ -236,6 +236,24 @@ def test_the_command_line_reports_and_exits_nonzero(tmp_path, capsys):
     assert lock.main(["verify", str(downloads), str(lock_file), "--unlocked", "x"]) == 0
 
 
+def test_a_stale_lock_says_to_relock_on_this_branch(tmp_path, monkeypatch, capsys):
+    """Dependabot cannot run the lock tool: the failure names the fix, and in
+    GitHub Actions also as an annotation on the pull request."""
+    source, lock_file = tmp_path / "prod.txt", tmp_path / "lock.txt"
+    source.write_text(SOURCE + "gamma>=3\n", encoding="utf-8")
+    lock_file.write_text(_lock_text(), encoding="utf-8")
+    monkeypatch.setattr(lock, "SOURCE", source)
+    monkeypatch.setattr(lock, "LOCK", lock_file)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert lock.main(["check"]) == 1
+    out, err = capsys.readouterr()
+    assert "make lock-requirements` on this branch" in err
+    assert out.startswith("::error title=requirements-lock.txt is stale::run")
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert lock.main(["check"]) == 1
+    assert "::error" not in capsys.readouterr().out
+
+
 def test_the_committed_lock_is_current():
     if not lock.SOURCE.exists():
         pytest.skip(
@@ -271,3 +289,92 @@ def test_make_sbom_runs_the_pinned_tool_on_the_lock(tmp_path, monkeypatch):
     monkeypatch.setattr(make_sbom.subprocess, "run", lambda argv, check: None)
     assert make_sbom.main([str(ROOT / "requirements-lock.txt"), str(output)]) == 1
     assert make_sbom.main([str(tmp_path / "missing.txt"), str(output)]) == 1
+
+
+def test_verify_takes_several_locks_and_refuses_a_double_pin(tmp_path, capsys):
+    first = tmp_path / "first.txt"
+    second = tmp_path / "second.txt"
+    first.write_text(_lock_text(), encoding="utf-8")
+    second.write_text(_entry("pip", "26.3.1", [b"pip wheel"]) + "\n", encoding="utf-8")
+    files = tmp_path / "files"
+    files.mkdir()
+    (files / "alpha-1.2-py3-none-any.whl").write_bytes(b"alpha wheel")
+    (files / "pip-26.3.1-py3-none-any.whl").write_bytes(b"pip wheel")
+    assert lock.main(["verify", str(files), str(first)]) == 1
+    assert "pip-26.3.1-py3-none-any.whl: not in the lock" in capsys.readouterr().err
+    assert lock.main(["verify", str(files), str(first), str(second)]) == 0
+    second.write_text(_entry("alpha", "1.2", [b"other"]) + "\n", encoding="utf-8")
+    assert lock.main(["verify", str(files), str(first), str(second)]) == 1
+    assert "alpha==1.2 is pinned in two lock files" in capsys.readouterr().err
+
+
+def _pypi(files):
+    """A fake PyPI: JSON for alpha 1.2 and beta 2.0, and each file's bytes."""
+    urls = {}
+    for name, version, filename, data in files:
+        item = {
+            "filename": filename,
+            "url": f"https://files.example/{filename}",
+            "digests": {"sha256": hashlib.sha256(data).hexdigest()},
+        }
+        key = lock.PYPI.format(name=name, version=version)
+        urls.setdefault(key, {"urls": []})["urls"].append(item)
+        urls[item["url"]] = data
+    return lambda url: (
+        urls[url] if isinstance(urls[url], bytes) else json.dumps(urls[url]).encode()
+    )
+
+
+def test_sources_fetches_checks_and_leaves_out_marked_wheel_only(tmp_path, monkeypatch):
+    entries = lock.parse(_lock_text())
+    fake = _pypi(
+        [
+            ("alpha", "1.2", "alpha-1.2.tar.gz", b"alpha sdist"),
+            ("alpha", "1.2", "alpha-1.2-cp312-cp312-linux_x86_64.whl", b"alpha wheel"),
+            ("beta", "2.0", "beta-2.0-cp312-cp312-win_amd64.whl", b"beta wheel"),
+        ]
+    )
+    monkeypatch.setattr(lock, "_fetch", fake)
+    problems, kept = lock.sources(entries, tmp_path / "src")
+    assert not problems
+    # The binary wheel is not a BSD source; beta has only one, under a marker.
+    assert sorted(p.name for p in (tmp_path / "src").iterdir()) == ["alpha-1.2.tar.gz"]
+    assert list(kept) == [("alpha", "1.2")]
+    assert lock.plain(kept) == "alpha==1.2\n"
+    assert lock.plain(entries).splitlines()[1] == "beta==2.0 ; sys_platform == 'win32'"
+    assert list(lock.without(entries, ["Alpha"])) == [("beta", "2.0")]
+
+
+def test_sources_refuses_a_tampered_or_missing_source(tmp_path, monkeypatch):
+    entries = lock.parse(_lock_text())
+    monkeypatch.setattr(
+        lock, "_fetch", _pypi([("alpha", "1.2", "alpha-1.2.tar.gz", b"alpha sdist")])
+    )
+    (tmp_path / "alpha-1.2.tar.gz").write_bytes(b"tampered")
+    problems, _ = lock.sources(lock.without(entries, ["beta"]), tmp_path)
+    assert problems == [
+        "alpha-1.2.tar.gz: SHA-256 is not the pinned one",
+        "alpha-1.2.tar.gz: SHA-512 is not the pinned one",
+    ]
+    unmarked = lock.parse(_lock_text(entries=[_entry("gamma", "1.0", [b"g"])]))
+    monkeypatch.setattr(
+        lock,
+        "_fetch",
+        _pypi([("gamma", "1.0", "gamma-1.0-cp312-abi3-linux_x86_64.whl", b"g")]),
+    )
+    problems, _ = lock.sources(unmarked, tmp_path / "g")
+    assert problems == [
+        "gamma==1.0: no source archive or pure wheel is pinned, so it cannot be built for a BSD"
+    ]
+
+
+@pytest.mark.parametrize(
+    "name", ["requirements-lock-pip.txt", "installer/bsd-python/runtime-extras.txt"]
+)
+def test_the_side_locks_pin_with_both_digests(name):
+    entries = lock.parse((ROOT / name).read_text(encoding="utf-8"))
+    assert entries
+    for (project, _), entry in entries.items():
+        assert entry["pairs"], project
+    if name == "requirements-lock-pip.txt":
+        assert [project for project, _ in entries] == ["pip"]

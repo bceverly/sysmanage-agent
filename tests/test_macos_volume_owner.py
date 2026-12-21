@@ -127,9 +127,11 @@ def test_credential_from_turns_codes_into_sentences(host_key):
 # --- stdin, never argv; output redacted ---------------------------------------
 
 
-ECHO = [sys.executable, "-c",
-        "import sys; data = sys.stdin.readline(); print('got ' + data.strip()); "
-        "print('Password: ' + data.strip(), file=sys.stderr); sys.exit(3)"]  # fmt: skip
+ECHO_SCRIPT = (
+    "import sys; data = sys.stdin.readline(); print('got ' + data.strip()); "
+    "print('Password: ' + data.strip(), file=sys.stderr); sys.exit(3)"
+)
+ECHO = [sys.executable, "-c", ECHO_SCRIPT]
 
 
 def test_password_goes_to_stdin_and_is_redacted(host_key):

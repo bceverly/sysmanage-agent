@@ -63,13 +63,32 @@ concurrency:
 permissions:
   contents: read
 
+# Shared by every job that registers QEMU handlers (run --privileged, so
+# never by a moving tag).  To move: pick a qemu-vX.Y.Z tag at
+# https://hub.docker.com/r/tonistiigi/binfmt/tags and pin the digest of its
+# multi-arch index (docker buildx imagetools inspect <tag>).
+#
+# Every other container image in this file is pinned the same way, as
+# <tag>@sha256:<index digest> (2026-12-21): the tag says what it is, the
+# digest fixes the bytes, and the index digest serves every processor
+# (some legs run emulated).  To move one: `docker buildx imagetools
+# inspect <tag>` (or the registry's manifest API) and copy the index
+# digest; tests/test_workflow_pins.py fails on a tag-only image.
+env:
+  BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+
+# Release and publish jobs run on a named runner image (ubuntu-26.04),
+# never ubuntu-latest: GitHub moves -latest to a new release on its own
+# schedule, and a release must not change without a commit of ours.  The
+# test workflows (ci.yml and the rest) stay on -latest on purpose, as the
+# early warning for that move.  tests/test_workflow_pins.py checks it.
 jobs:
   # Hard release gate: every locale must be 100% translated.  Offline -- no
   # translation service, no network -- so it runs fine in CI where the GPU box
   # is unavailable.  Blocks the ENTIRE release on a single untranslated string.
   i18n-gate:
     name: i18n Completeness Gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - name: Checkout code
@@ -81,7 +100,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install polib (gettext .po parsing)
-        run: python -m pip install --quiet polib
+        # Hash-pinned (requirements-release-tools.txt), like every release tool.
+        run: python -m pip install --quiet --require-hashes -r requirements-release-tools.txt
       - name: Verify all locales are 100% translated (offline)
         run: python scripts/translate_i18n.py --check
 
@@ -97,7 +117,7 @@ jobs:
   # needs this too; the release's `if` names it.
   security-gate:
     name: Security scans passed (security.yml)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 150
     permissions:
       contents: read
@@ -268,17 +288,19 @@ jobs:
               --only-binary=:all:
           done
           # ensure-venv.sh upgrades pip from vendor/ before anything else.
-          pip3 download pip -d vendor --only-binary=:all:
+          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
+          pip3 download --require-hashes -r requirements-lock-pip.txt -d vendor --only-binary=:all:
 
-          # Also download source distributions for pure Python packages
-          pip3 download -r requirements-lock.txt -d vendor \
-            --python-version 3.12 \
-            --no-binary :all: 2>/dev/null || true
+          # No source-distribution pass: `pip download --python-version ... --no-binary
+          # :all:` is refused by pip ("--python-version ... either --no-deps must be
+          # set, or --only-binary=:all:"), so the old `2>/dev/null || true` pass
+          # never downloaded anything.  Every package here ships wheels; a missing
+          # one fails the --only-binary passes above, loudly.
 
           # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
-          # bootstrap wheel is the one file the lock does not pin.
-          python3 scripts/requirements_lock.py verify vendor --unlocked pip
+          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
+          # wheel against requirements-lock-pip.txt.
+          python3 scripts/requirements_lock.py verify vendor requirements-lock.txt requirements-lock-pip.txt
           # shellcheck disable=SC2012  # counts for the log only
           echo "Downloaded $(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels"
           ls -lh vendor/
@@ -437,7 +459,8 @@ jobs:
           sed -i "s/Mon, 14 Oct 2025 00:00:00 -0400/$(date -R)/g" installer/ubuntu/debian/changelog
           python3 scripts/update-requirements-prod.py
           # debian/rules upgrades pip from vendor/ before anything else.
-          pip3 download pip -d vendor --only-binary=:all:
+          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
+          pip3 download --require-hashes -r requirements-lock-pip.txt -d vendor --only-binary=:all:
           # shellcheck disable=SC2012  # counts for the log only
           echo "Vendored $(ls -1 vendor/*.whl | wc -l) wheels"
 
@@ -451,7 +474,7 @@ jobs:
         if: steps.wheels.outcome == 'success'
         env:
           WHEELARCH: ${{ matrix.wheelarch }}
-        run: docker run --rm --privileged tonistiigi/binfmt --install "$WHEELARCH"
+        run: docker run --rm --privileged "$BINFMT_IMAGE" --install "$WHEELARCH"
 
       - name: Build Debian package
         if: steps.wheels.outcome == 'success'
@@ -460,7 +483,7 @@ jobs:
           WHEELARCH: ${{ matrix.wheelarch }}
         run: |
           docker run --rm --platform "linux/$WHEELARCH" -e VERSION \
-            -v "$GITHUB_WORKSPACE/..:/build" -w "/build/sysmanage-agent-$VERSION" ubuntu:22.04 bash -euxc '
+            -v "$GITHUB_WORKSPACE/..:/build" -w "/build/sysmanage-agent-$VERSION" ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f bash -euxc '
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -q
               # libyaml-dev: debian/control Build-Depends on it here (PyYAML
@@ -507,7 +530,7 @@ jobs:
       matrix:
         include:
           - arch: x86_64
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
             el: '9'
             artifact: sysmanage-agent-rpm-x86_64
           - arch: aarch64
@@ -515,7 +538,7 @@ jobs:
             el: '9'
             artifact: sysmanage-agent-rpm-aarch64
           - arch: x86_64
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
             el: '8'
             artifact: sysmanage-agent-rpm-el8-x86_64
           - arch: aarch64
@@ -525,7 +548,7 @@ jobs:
           # Azure Linux 3.0 (ROADMAP 28.25, rpm/azl3): the spec's generic
           # branch (python3), the pinned Python carried as on el8/el9.
           - arch: x86_64
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
             el: azl3
             artifact: sysmanage-agent-rpm-azl3-x86_64
           - arch: aarch64
@@ -632,16 +655,17 @@ jobs:
           VENDOR_DIR="/tmp/vendor-$VERSION/vendor"
           mkdir -p "$VENDOR_DIR"
           PY=$(python3 installer/python/pinned_python.py version)
-          pip3 download pip -d "$VENDOR_DIR" --only-binary=:all: --python-version "$PY"
+          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
+          pip3 download --require-hashes -r requirements-lock-pip.txt -d "$VENDOR_DIR" --only-binary=:all:
           pip3 download -r requirements-lock.txt -d "$VENDOR_DIR" \
             --python-version "$PY" \
             --platform manylinux2014_${{ matrix.arch }} \
             --platform manylinux_2_17_${{ matrix.arch }} \
             --only-binary=:all:
           # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
-          # bootstrap wheel is the one file the lock does not pin.
-          python3 scripts/requirements_lock.py verify "$VENDOR_DIR" --unlocked pip
+          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
+          # wheel against requirements-lock-pip.txt.
+          python3 scripts/requirements_lock.py verify "$VENDOR_DIR" requirements-lock.txt requirements-lock-pip.txt
           tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz -C "/tmp/vendor-$VERSION" vendor
 
           # Create tarball
@@ -750,7 +774,7 @@ jobs:
   # OpenSUSE/SLES .rpm Package Build (Matrix for 3 targets)
   build-opensuse:
     name: Build .rpm Package for ${{ matrix.target }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     needs: [i18n-gate, ci, security-gate]
     strategy:
@@ -866,7 +890,8 @@ jobs:
           # Create vendor directory and download all pip dependencies as wheels
           mkdir -p /tmp/vendor
           # Download pip wheel (needed to upgrade old pip in build chroot)
-          pip3 download pip -d /tmp/vendor --only-binary=:all:
+          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
+          pip3 download --require-hashes -r requirements-lock-pip.txt -d /tmp/vendor --only-binary=:all:
           # This RPM always carries the pinned Python (Build RPM package
           # below), so its wheels are for that Python, not python311.
           PY=$(python3 installer/python/pinned_python.py version)
@@ -876,9 +901,9 @@ jobs:
           pip3 download -r requirements-lock.txt -d /tmp/vendor --no-deps 2>/dev/null || true
 
           # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
-          # bootstrap wheel is the one file the lock does not pin.
-          python3 scripts/requirements_lock.py verify /tmp/vendor --unlocked pip
+          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
+          # wheel against requirements-lock-pip.txt.
+          python3 scripts/requirements_lock.py verify /tmp/vendor requirements-lock.txt requirements-lock-pip.txt
           # Create vendor tarball
           cd /tmp
           tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
@@ -1100,7 +1125,7 @@ jobs:
   # a run alone when a later "(attempt N)" of the failed job succeeded.
   build-macos-runner-check-1:
     name: Build macOS .pkg Package runner check 1
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: [build-macos]
     if: ${{ !cancelled() && (needs.build-macos.result == 'failure' || needs.build-macos.result == 'cancelled') }}
@@ -1156,7 +1181,7 @@ jobs:
 
   build-macos-runner-check-2:
     name: Build macOS .pkg Package runner check 2
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: [build-macos-retry1]
     if: ${{ !cancelled() && (needs.build-macos-retry1.result == 'failure' || needs.build-macos-retry1.result == 'cancelled') }}
@@ -1418,7 +1443,7 @@ jobs:
   # none of them reuses the last build.
   bsd-runtime:
     name: BSD private Python (${{ matrix.name }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 150
     needs: [i18n-gate, ci, security-gate]
     strategy:
@@ -1462,7 +1487,9 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
         with:
           path: bsd-runtime
-          key: bsd-runtime-${{ matrix.name }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'requirements-prod.txt') }}
+          # r2: built from the hash-pinned lock (requirements-lock.txt,
+          # runtime-extras.txt), 2026-12-21.
+          key: bsd-runtime-r2-${{ matrix.name }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'requirements-lock.txt', 'scripts/requirements_lock.py') }}
 
       - name: Write the settings the VM step reads
         if: steps.cache.outputs.cache-hit != 'true'
@@ -1526,7 +1553,7 @@ jobs:
           if [ "$CHOICE" = bundle ]; then
             sudo sh installer/bsd-python/build-runtime.sh "$PREFIX" \
               "$(pwd)/bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz" \
-              requirements-prod.txt -- netifaces
+              requirements-lock.txt installer/bsd-python/runtime-extras.txt
           fi
           sudo chown -R "$(id -u)" bsd-runtime
 
@@ -1584,7 +1611,7 @@ jobs:
   # build-on-lab-host.sh builds that leg on lab hardware instead.
   bsd-runtime-cross:
     name: BSD private Python (${{ matrix.name }} ${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 150
     continue-on-error: true
     needs: [i18n-gate, ci, security-gate]
@@ -1620,7 +1647,8 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
         with:
           path: bsd-runtime
-          key: bsd-runtime-cross-r2-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ matrix.newest }}-${{ hashFiles('installer/cross/**', 'installer/bsd-python/**', 'requirements-prod.txt') }}
+          # r3: built from the hash-pinned lock (2026-12-21).
+          key: bsd-runtime-cross-r3-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ matrix.newest }}-${{ hashFiles('installer/cross/**', 'installer/bsd-python/**', 'requirements-lock.txt', 'scripts/requirements_lock.py') }}
 
       - uses: ./.github/actions/harden-apt
         if: steps.cache.outputs.cache-hit != 'true'
@@ -1654,8 +1682,9 @@ jobs:
           NAME: ${{ matrix.name }}
           ARCH: ${{ matrix.arch }}
         run: |
-          # The same requirements and extra (netifaces) as the amd64 legs.
-          sh installer/cross/build.sh "$NAME" "$ARCH" bsd-runtime requirements-prod.txt -- netifaces
+          # The same hash-pinned requirements (the lock, and netifaces in
+          # runtime-extras.txt) as the amd64 legs.
+          sh installer/cross/build.sh "$NAME" "$ARCH" bsd-runtime requirements-lock.txt installer/bsd-python/runtime-extras.txt
 
       - name: Check the runtime archive
         env:
@@ -1846,7 +1875,7 @@ jobs:
   # FreeBSD .pkg Package Build
   build-freebsd:
     name: Build FreeBSD .pkg Package (${{ matrix.leg }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # bsd-runtime only, never bsd-runtime-cross: an optional runtime leg
     # that fails must not skip the amd64 packages.
@@ -2198,7 +2227,7 @@ jobs:
   # whose runtime is missing is skipped with a warning.
   build-freebsd-cross:
     name: Build FreeBSD .pkg Package (${{ matrix.leg }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     needs: [i18n-gate, ci, security-gate, bsd-runtime-cross]
     # bsd-runtime-cross ends however its legs did: run whenever CI passed.
@@ -2218,7 +2247,7 @@ jobs:
   # NetBSD .tgz Package Build
   build-netbsd:
     name: Build NetBSD .tgz Package (${{ matrix.name }} ${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # bsd-runtime only, never bsd-runtime-cross: an optional runtime leg
     # that fails must not skip the amd64 packages.
@@ -2373,7 +2402,7 @@ jobs:
   # warning.
   build-netbsd-cross:
     name: Build NetBSD .tgz Package (${{ matrix.name }} ${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     needs: [i18n-gate, ci, security-gate, bsd-runtime-cross]
     # bsd-runtime-cross ends however its legs did: run whenever CI passed.
@@ -2391,7 +2420,7 @@ jobs:
   # OpenBSD Port Tarball Build
   build-openbsd:
     name: Build OpenBSD Port Tarball
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     needs: [i18n-gate, ci, security-gate]
 
@@ -2742,13 +2771,23 @@ jobs:
             --exclude='installer/dist' \
             main.py src/ alembic.ini requirements.txt README.md VERSION
 
-          # Filter runtime requirements
-          grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit\|^hypothesis" requirements.txt > installer/flatpak/requirements-runtime.txt
+          # The runtime requirements are the hash-pinned lock, as the .deb
+          # takes them: the flatpak's pip installs from it with --no-index,
+          # and pip checks every file's SHA-256 (the lock has hashes).
+          cp requirements-lock.txt installer/flatpak/requirements-runtime.txt
 
-          # Download Python dependencies
+          # The wheels for the flatpak's CPython 3.12 (x86_64), each then held
+          # to BOTH its digests in the lock (pip's --require-hashes takes either;
+          # ROADMAP 28.28).
           mkdir -p installer/flatpak/pypi-dependencies
-          pip3 download -r installer/flatpak/requirements-runtime.txt -d installer/flatpak/pypi-dependencies --platform manylinux2014_x86_64 --only-binary=:all: --python-version=312 2>/dev/null || \
-          pip3 download -r installer/flatpak/requirements-runtime.txt -d installer/flatpak/pypi-dependencies --platform manylinux_2_17_x86_64 --only-binary=:all: --python-version=312
+          pip3 download -r requirements-lock.txt -d installer/flatpak/pypi-dependencies \
+            --python-version 3.12 \
+            --platform manylinux2014_x86_64 \
+            --platform manylinux_2_17_x86_64 \
+            --platform manylinux_2_24_x86_64 \
+            --platform manylinux_2_28_x86_64 \
+            --only-binary=:all:
+          python3 scripts/requirements_lock.py verify installer/flatpak/pypi-dependencies requirements-lock.txt
 
           cd installer/flatpak/pypi-dependencies && tar czf ../pypi-dependencies.tar.gz .
 
@@ -2792,7 +2831,7 @@ jobs:
   # OpenBSD supports only the latest two releases; 7.8 is EOL since 8.0 (2026-10).
   build-openbsd-packages:
     name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     needs: [i18n-gate, ci, security-gate]
     # amd64 only: a REQUIRED job.  The emulated processors are
@@ -2877,7 +2916,7 @@ jobs:
   # installer/bsd-lab/openbsd-package.sh.
   build-openbsd-packages-emulated:
     name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # QEMU emulation: far slower than amd64.
     timeout-minutes: 355
     needs: [i18n-gate, ci, security-gate]
@@ -2915,7 +2954,7 @@ jobs:
         alpine-version: ['3.22', '3.23', '3.24', '3.25']
         arch: [x86_64, aarch64]
         include:
-          - {arch: x86_64, runner: ubuntu-latest, suffix: "", platform: "", optional: false}
+          - {arch: x86_64, runner: ubuntu-26.04, suffix: "", platform: "", optional: false}
           - {arch: aarch64, runner: ubuntu-24.04-arm, suffix: "-aarch64", platform: "", optional: false}
 
     steps: &alpine-package-steps
@@ -2940,14 +2979,16 @@ jobs:
           ALPINE_VERSION: ${{ matrix.alpine-version }}
           PLATFORM: ${{ matrix.platform }}
         run: |
+          # By digest (.github/image-pins.txt), never the moving tag.
+          ALPINE_IMAGE=$(sh scripts/pinned_image.sh "alpine:$ALPINE_VERSION")
           if [ -n "$PLATFORM" ]; then
             # The emulator from the image Pro+ uses (qemu-user-static is a
             # virtual package on Ubuntu 26.04 runners).
-            docker run --rm --privileged tonistiigi/binfmt --install "${PLATFORM#linux/}"
-            docker pull --platform "$PLATFORM" "alpine:$ALPINE_VERSION"
-            docker run --rm --platform "$PLATFORM" "alpine:$ALPINE_VERSION" uname -m
+            docker run --rm --privileged "$BINFMT_IMAGE" --install "${PLATFORM#linux/}"
+            docker pull --platform "$PLATFORM" "$ALPINE_IMAGE"
+            docker run --rm --platform "$PLATFORM" "$ALPINE_IMAGE" uname -m
           else
-            docker pull "alpine:$ALPINE_VERSION"
+            docker pull "$ALPINE_IMAGE"
           fi
 
       - name: Build package in Alpine container
@@ -3025,12 +3066,13 @@ jobs:
           BUILDSCRIPT
 
           chmod +x build-apk.sh
+          ALPINE_IMAGE=$(sh scripts/pinned_image.sh "alpine:$ALPINE_VERSION")
 
           docker run --rm \
             ${PLATFORM:+--platform "$PLATFORM"} \
             -v "${{ github.workspace }}:/workspace" \
             -e VERSION="${VERSION}" \
-            alpine:${{ matrix.alpine-version }} \
+            "$ALPINE_IMAGE" \
             /workspace/build-apk.sh
 
       - name: Rename package with Alpine version
@@ -3087,9 +3129,9 @@ jobs:
         alpine-version: ['3.22', '3.23', '3.24', '3.25']
         arch: [ppc64le, s390x, riscv64]
         include:
-          - {arch: ppc64le, runner: ubuntu-latest, suffix: "-ppc64le", platform: linux/ppc64le, optional: true}
-          - {arch: s390x, runner: ubuntu-latest, suffix: "-s390x", platform: linux/s390x, optional: true}
-          - {arch: riscv64, runner: ubuntu-latest, suffix: "-riscv64", platform: linux/riscv64, optional: true}
+          - {arch: ppc64le, runner: ubuntu-26.04, suffix: "-ppc64le", platform: linux/ppc64le, optional: true}
+          - {arch: s390x, runner: ubuntu-26.04, suffix: "-s390x", platform: linux/s390x, optional: true}
+          - {arch: riscv64, runner: ubuntu-26.04, suffix: "-riscv64", platform: linux/riscv64, optional: true}
     steps: *alpine-package-steps
 
   # Consolidated Release - Push to sysmanage-docs and create GitHub release
@@ -3100,7 +3142,7 @@ jobs:
       attestations: write  # stores the attestation with GitHub
       actions: read        # reads this run's job results for "Not in this release"
     name: Create Release and Push to Docs
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # 360, GitHub's most for a hosted runner: at 60 and then 120 the R2
     # publish still ran past the limit (agent 3.13.0.12 at an hour, 2026-11-12;
     # 3.13.0.14 canceled at 2 h, 2026-11-13) -- it pulls the whole flatpak
@@ -3152,7 +3194,7 @@ jobs:
       - name: Free up disk space
         run: |
           echo "Disk before cleanup:"; df -h /
-          # ubuntu-latest ships ~25GB of preinstalled toolchains this job does
+          # The hosted Ubuntu runner ships ~25GB of preinstalled toolchains this job does
           # not need (Android SDK, .NET, GHC/ghcup, CodeQL, Swift). Removing them
           # stops the 18-artifact download + copy into release-files/ from
           # filling the small runner disk ("No space left on device").
@@ -4116,7 +4158,7 @@ jobs:
           # three layers downstream.  So verify with a real apt on a clean
           # Debian, running the EXACT line the docs tell users to run; a
           # hand-rolled equivalent would not have caught it either.
-          docker run --rm -e VERSION debian:stable-slim bash -euxc '
+          docker run --rm -e VERSION debian:stable-slim@sha256:09afc6087a444deec19abd798c3329eb75ced50e45e37455e4fe638ef4bc84db bash -euxc '
             apt-get update -qq
             apt-get install -y -qq ca-certificates curl gnupg >/dev/null
 
@@ -4166,8 +4208,9 @@ jobs:
           set -euo pipefail
           # The documented RPM install goes through COPR, so this repo is the
           # less-traveled path -- but it IS published, and unverified published
-          # metadata is exactly how the apt breakage happened.
-          docker run --rm rockylinux:9 bash -euxc '
+          # metadata is exactly how the apt breakage happened.  Rocky's own
+          # registry: the Docker Hub rockylinux image is deprecated and stale.
+          docker run --rm quay.io/rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4 bash -euxc '
             cat > /etc/yum.repos.d/sysmanage-agent.repo <<REPO
           [sysmanage-agent]
           name=SysManage Agent
@@ -4742,7 +4785,6 @@ jobs:
     permissions:
       contents: read
     env:
-      BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
       # ubuntu:noble (index digest, 2026-12-14): the release whose s390x
       # wheels build-riscv64-wheels builds (for the Python the package runs
       # on there: pinned_python.py decides, as below).
@@ -4997,7 +5039,8 @@ jobs:
           # pinned Python, so the source carries its archive for every arch
           # Launchpad builds (its builders have no network), the wheels are
           # for that Python, and debian/rules reads the same choice.
-          CHOICE=$(docker run --rm -v "$PWD/installer/python:/p:ro" "ubuntu:$RELEASE" sh -c \
+          UBUNTU_IMAGE=$(sh scripts/pinned_image.sh "ubuntu:$RELEASE")
+          CHOICE=$(docker run --rm -v "$PWD/installer/python:/p:ro" "$UBUNTU_IMAGE" sh -c \
             'apt-get update -qq >/dev/null && apt-get install -y -qq python3 >/dev/null && python3 /p/pinned_python.py decide --python /usr/bin/python3')
           echo "Ubuntu $RELEASE: agent Python is '$CHOICE'"
           case "$CHOICE" in system|bundle) ;; *) echo "::error::no Python decision for $RELEASE"; exit 1 ;; esac
@@ -5017,7 +5060,8 @@ jobs:
           # the series' own pip (22.0 jammy, 24.0 noble) predates riscv64
           # manylinux tags and rejects every PyPI riscv64 wheel ("No matching
           # distribution found for aiohttp", Launchpad 2026-10-18).
-          pip3 download pip -d vendor --only-binary=:all:
+          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
+          pip3 download --require-hashes -r requirements-lock-pip.txt -d vendor --only-binary=:all:
 
           # Download wheels for BOTH arches so Launchpad's arm64 builder (control
           # is Architecture: any) can install the matching wheels from the single
@@ -5033,15 +5077,16 @@ jobs:
             --platform manylinux_2_17_aarch64 \
             --only-binary=:all:
 
-          # Also download source distributions for pure Python packages
-          pip3 download -r requirements-lock.txt -d vendor \
-            --python-version "$PYTHON_VERSION" \
-            --no-binary :all: 2>/dev/null || true
+          # No source-distribution pass: `pip download --python-version ... --no-binary
+          # :all:` is refused by pip ("--python-version ... either --no-deps must be
+          # set, or --only-binary=:all:"), so the old `2>/dev/null || true` pass
+          # never downloaded anything.  Every package here ships wheels; a missing
+          # one fails the --only-binary passes above, loudly.
 
           # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
-          # bootstrap wheel is the one file the lock does not pin.
-          python3 scripts/requirements_lock.py verify vendor --unlocked pip
+          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
+          # wheel against requirements-lock-pip.txt.
+          python3 scripts/requirements_lock.py verify vendor requirements-lock.txt requirements-lock-pip.txt
           # shellcheck disable=SC2012  # counts for the log only
           echo "Downloaded $(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels and $(ls -1 vendor/*.tar.gz 2>/dev/null | wc -l) source packages"
           ls -lh vendor/
@@ -5240,7 +5285,7 @@ jobs:
   # Deploy to openSUSE Build Service
   deploy-obs:
     name: Deploy to OBS
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 120  # includes waiting for the OBS build
     needs: [release]
     # !cancelled(): the implicit success() also looks at every job above
@@ -5398,13 +5443,17 @@ jobs:
           mkdir -p /tmp/vendor
           # Download pip wheel (needed to upgrade old pip in build chroot)
           echo "Downloading pip wheel..."
-          pip3 download pip -d /tmp/vendor --only-binary=:all:
+          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
+          pip3 download --require-hashes -r "$WORKSPACE"/requirements-lock-pip.txt -d /tmp/vendor --only-binary=:all:
           # Download all dependencies (including transitive ones) for Python 3.11
           # IMPORTANT: x86_64 and aarch64 must be separate calls - pip only downloads one arch per call
           pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 311 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
-          # Also download source distributions for pure Python packages that may not have wheels
-          pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 311 --no-binary :all: 2>/dev/null || true
+          # No source-distribution pass: `pip download --python-version ... --no-binary
+          # :all:` is refused by pip ("--python-version ... either --no-deps must be
+          # set, or --only-binary=:all:"), so the old `2>/dev/null || true` pass
+          # never downloaded anything.  Every package here ships wheels; a missing
+          # one fails the --only-binary passes above, loudly.
           # Post-quantum (ROADMAP 28.18): each OBS target decides for itself
           # (installer/python/venv-python.sh).  SLE 15's python311
           # links an OpenSSL older than 3.5, so they bundle the pinned Python:
@@ -5421,9 +5470,9 @@ jobs:
           pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version 313 --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
           # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
-          # bootstrap wheel is the one file the lock does not pin.
-          python3 "$WORKSPACE"/scripts/requirements_lock.py verify /tmp/vendor "$WORKSPACE"/requirements-lock.txt --unlocked pip
+          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
+          # wheel against requirements-lock-pip.txt.
+          python3 "$WORKSPACE"/scripts/requirements_lock.py verify /tmp/vendor "$WORKSPACE"/requirements-lock.txt "$WORKSPACE"/requirements-lock-pip.txt
 
           cd /tmp
           tar czf sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
@@ -5551,7 +5600,7 @@ jobs:
             # Helper exit: 0 nothing failed any more, 1 failures explained,
             # 2 the XML could not be read (then osc's own detail below).
             rc=2
-            if python3 -m pip install --quiet "defusedxml>=0.7.1"; then
+            if python3 -m pip install --quiet --require-hashes -r "$GITHUB_WORKSPACE/requirements-release-tools.txt"; then
               rc=0
               python3 "$GITHUB_WORKSPACE/scripts/obs_build_status.py" --package sysmanage-agent --xml "$RUNNER_TEMP/obs-result.xml" --github || rc=$?
             fi
@@ -5574,7 +5623,7 @@ jobs:
   # Deploy to Fedora Copr (runs in parallel with OBS)
   deploy-copr:
     name: Deploy to Fedora Copr
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     needs: [release]
     # !cancelled(): the implicit success() also looks at every job above
@@ -5629,10 +5678,10 @@ jobs:
           # named 'rich'` before any HTTP request goes out.
           n=0; ok=0
           until [ "$n" -ge 3 ]; do
-            if pip3 install copr-cli rich; then ok=1; break; fi
-            n=$((n+1)); echo "::warning::pip3 install copr-cli rich attempt $n/3 failed; retrying in $((n*20))s"; sleep $((n*20))
+            if pip3 install --require-hashes -r requirements-copr.txt; then ok=1; break; fi
+            n=$((n+1)); echo "::warning::pip3 install (requirements-copr.txt) attempt $n/3 failed; retrying in $((n*20))s"; sleep $((n*20))
           done
-          [ "$ok" = 1 ] || { echo "::error::pip3 install copr-cli rich failed after 3 attempts"; exit 1; }
+          [ "$ok" = 1 ] || { echo "::error::pip3 install --require-hashes -r requirements-copr.txt failed after 3 attempts. 1. Read the pip error above. 2. A hash mismatch means a PyPI file changed under a pinned version: do not loosen the pin; regenerate requirements-copr.txt as its header says."; exit 1; }
 
           # Add pip binaries to PATH
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -5752,8 +5801,8 @@ jobs:
           echo "Current pip version:"
           pip3 --version
           echo ""
-          echo "Upgrading pip to latest version..."
-          pip3 install --upgrade pip
+          echo "Installing the pinned pip (requirements-lock-pip.txt)..."
+          pip3 install --require-hashes -r "$WORKSPACE"/requirements-lock-pip.txt
           echo ""
           echo "Updated pip version:"
           pip3 --version
@@ -5766,7 +5815,8 @@ jobs:
 
           # Download pip wheel (needed to upgrade old pip in EPEL 8 build chroot)
           echo "Downloading pip wheel..."
-          pip3 download pip -d /tmp/vendor --only-binary=:all:
+          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
+          pip3 download --require-hashes -r "$WORKSPACE"/requirements-lock-pip.txt -d /tmp/vendor --only-binary=:all:
 
           # No Python 3.9 wheels: EL9 and Amazon Linux 2023 build the agent with
           # their python3.12 (the spec's el9/amzn branch), because the agent's
@@ -5819,9 +5869,9 @@ jobs:
           done
 
           # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28).  pip's own
-          # bootstrap wheel is the one file the lock does not pin.
-          python3 "$WORKSPACE"/scripts/requirements_lock.py verify /tmp/vendor "$WORKSPACE"/requirements-lock.txt --unlocked pip
+          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
+          # wheel against requirements-lock-pip.txt.
+          python3 "$WORKSPACE"/scripts/requirements_lock.py verify /tmp/vendor "$WORKSPACE"/requirements-lock.txt "$WORKSPACE"/requirements-lock-pip.txt
           # Verify all required packages are present
           echo ""
           echo "Verifying all required packages in vendor directory..."
@@ -5991,7 +6041,7 @@ jobs:
   # stops the upload there; this job makes the verdict independent of them.
   source-tarball-check:
     name: Published source tarballs equal the tagged source
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: [deploy-launchpad, deploy-obs, deploy-copr]
     # Only when a deploy job actually ran (succeeded or failed).  When all of
@@ -6127,7 +6177,12 @@ jobs:
           retry sudo snap install lxd
           sudo lxd init --auto
           sudo iptables -P FORWARD ACCEPT
-          retry sudo snap install --channel stable --classic snapcraft
+          # One major track, never latest/edge or plain stable (which jump
+          # to the next major on their own).  9.x is the newest track that
+          # builds core22 (https://ubuntu.com/docs/snapcraft/stable/reference/bases/);
+          # move it when the snap's base moves.  Same line in sysmanage and
+          # sysmanage-agent.
+          retry sudo snap install --channel 9.x/stable --classic snapcraft
 
       - name: Build snap with snapcraft
         working-directory: installer/ubuntu-snap-strict
@@ -6243,7 +6298,7 @@ jobs:
   #              files Bugzilla / ports@ / pkgsrc-wip PR manually.
   winget-manifest:
     name: winget-pkgs manifest (Phase 11.8)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # NO continue-on-error.  It used to be set here, and it hid a real
     # failure: on 2026-08-07 the winget submission failed for the whole
@@ -6342,11 +6397,14 @@ jobs:
           MSI_URL: ${{ steps.render.outputs.msi_url }}
           MSI_URL_ARM64: ${{ steps.render.outputs.msi_url_arm64 }}
           WINGET_PKGS_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
-          # Authenticates the api.github.com read of komac's latest release so it
-          # doesn't hit the 60-req/hr UNauthenticated limit, which is shared
-          # across Actions runner IPs and returns 403 (v3.10.0.5, 2026-10-10).
-          # Same fix as the sysmanage repo's winget step.
-          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Pinned komac (2026-12-21).  To move: pick a release at
+          # https://github.com/russellbanks/Komac/releases, take the sha256 of
+          # komac-<version>-x86_64-unknown-linux-gnu.tar.gz from its asset list
+          # and run sha512sum on the downloaded file.  Same pin in sysmanage
+          # and sysmanage-agent.
+          KOMAC_VERSION: "2.17.2"
+          KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+          KOMAC_SHA512: ea12e7e309ce2e5b8cbf11c1303f0226a0851f76fb2f0d341c7adfdbd8dc8a5b82e8541dc3357372dc63746cdf050bf1c808d776d6b620d2293f0d3f3a72274e
         run: |
           set -euo pipefail
           if [ "$MODE" != "publish" ]; then
@@ -6456,46 +6514,30 @@ jobs:
             echo "::warning::  https://github.com/$login/winget-pkgs -> Sync fork"
           fi
 
-          # Download prebuilt komac (linux-x64 musl) -- building from source
-          # via ``cargo install`` takes ~6 min on a GH runner.  Pin to the
-          # ``latest`` redirect; komac follows semver and the ``update
-          # --submit`` interface has been stable since v2.x.
-          echo "Fetching latest komac release..."
-          # komac v2.16+ dropped the musl build -- current Linux assets
-          # ship as ``x86_64-unknown-linux-gnu.tar.gz`` (glibc) only.
-          # Match by individual substrings instead of the legacy
-          # hyphenated full name so naming flips (gnu↔musl) don't
-          # break this again.  ``setup`` is excluded so we don't match
-          # the Windows installer variant.
-          # Fetch + parse in two steps so a 403/empty body surfaces as a clear
-          # error here; authenticated (=> 1000 req/hr) with retries.
-          KOMAC_API="https://api.github.com/repos/russellbanks/Komac/releases/latest"
-          AUTH_HEADER=()
-          if [ -n "${GH_API_TOKEN:-}" ]; then
-            AUTH_HEADER=(-H "Authorization: Bearer ${GH_API_TOKEN}")
-          fi
-          if ! KOMAC_JSON=$(curl -sSfL --retry 3 --retry-delay 5 \
-              -H "Accept: application/vnd.github+json" \
-              "${AUTH_HEADER[@]}" "$KOMAC_API"); then
-            echo "::error::Could not query the komac latest-release API (HTTP error / rate limit)."
-            exit 1
-          fi
-          KOMAC_URL=$(printf '%s' "$KOMAC_JSON" \
-            | grep -oE '"browser_download_url": "[^"]+\.tar\.gz"' \
-            | cut -d'"' -f4 \
-            | grep -iE 'linux' \
-            | grep -iE 'x86_64' \
-            | grep -viE 'setup' \
-            | head -1)
-          if [ -z "$KOMAC_URL" ]; then
-            echo "::error::Could not resolve latest komac linux-x86_64 tarball URL"
-            exit 1
-          fi
+          # komac: a pinned release, checked against its SHA-256 and SHA-512
+          # before it runs with the winget token (never releases/latest).
+          # The asset is a TARBALL (komac-<version>-x86_64-unknown-linux-gnu.tar.gz
+          # since v2.16 dropped the musl build), not a raw binary.
+          KOMAC_TARBALL="komac-${KOMAC_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          KOMAC_URL="https://github.com/russellbanks/Komac/releases/download/v${KOMAC_VERSION}/${KOMAC_TARBALL}"
           echo "Downloading $KOMAC_URL"
-          curl -fsSL --retry 3 --retry-delay 5 -o /tmp/komac.tar.gz "$KOMAC_URL"
+          if ! curl -sSfL --retry 3 --retry-delay 5 -o /tmp/komac.tar.gz "$KOMAC_URL"; then
+            echo "::error::Could not download komac v${KOMAC_VERSION}. 1. Open https://github.com/russellbanks/Komac/releases/tag/v${KOMAC_VERSION} and check that ${KOMAC_TARBALL} is listed. 2. If the asset was renamed, change KOMAC_TARBALL in this step to the new name and re-pin KOMAC_SHA256/KOMAC_SHA512 from that file."
+            exit 1
+          fi
+          if ! { echo "${KOMAC_SHA256}  /tmp/komac.tar.gz" | sha256sum -c - \
+                 && echo "${KOMAC_SHA512}  /tmp/komac.tar.gz" | sha512sum -c -; }; then
+            echo "::error::komac v${KOMAC_VERSION} does not match its pinned digests: not running it. 1. Do not just replace the digests. 2. Compare the release's own sha256 at https://github.com/russellbanks/Komac/releases/tag/v${KOMAC_VERSION} with KOMAC_SHA256 in this step. 3. If upstream re-published the file, find out why before re-pinning."
+            exit 1
+          fi
           mkdir -p /tmp/komac-bin
           tar xzf /tmp/komac.tar.gz -C /tmp/komac-bin
           KOMAC=$(find /tmp/komac-bin -type f -name komac | head -1)
+          if [ -z "$KOMAC" ]; then
+            echo "::error::komac binary not found inside extracted tarball"
+            ls -laR /tmp/komac-bin
+            exit 1
+          fi
           chmod +x "$KOMAC"
           "$KOMAC" --version
 
@@ -6564,11 +6606,11 @@ jobs:
               echo "::warning::One-time manual submission required (do this once):"
               echo "::warning::"
               echo "::warning::  # On any machine with a terminal:"
-              echo "::warning::  KOMAC_URL=\$(curl -fsSL https://api.github.com/repos/russellbanks/Komac/releases/latest \\"
-              echo "::warning::    | grep browser_download_url | grep linux | grep x86_64 | grep tar.gz | grep -v setup | head -1 | cut -d'\"' -f4)"
-              echo "::warning::  curl -fsSL -o /tmp/komac.tar.gz \"\$KOMAC_URL\""
+              echo "::warning::  # The same pinned komac as this job (check its digest before running it):"
+              echo "::warning::  curl -sSfL -o /tmp/komac.tar.gz ${KOMAC_URL}"
+              echo "::warning::  echo '${KOMAC_SHA256}  /tmp/komac.tar.gz' | sha256sum -c -"
               echo "::warning::  tar xzf /tmp/komac.tar.gz -C /tmp"
-              echo "::warning::  /tmp/komac-*/komac new \\"
+              echo "::warning::  /tmp/komac new \\"
               echo "::warning::    --version ${VERSION} \\"
               echo "::warning::    --urls ${MSI_URL} ${MSI_URL_ARM64} \\"
               echo "::warning::    --submit \\"
@@ -6644,7 +6686,7 @@ jobs:
 
   homebrew-tap:
     name: Homebrew tap formula (Phase 11.8)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # NO continue-on-error -- see winget-manifest for the full rationale.
     # A publish channel that fails silently is one nobody notices is broken:
@@ -6765,7 +6807,7 @@ jobs:
   # .SRCINFO to ssh://aur@aur.archlinux.org/sysmanage-agent.git.
   aur:
     name: AUR submission (Phase 11.9)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # NO continue-on-error -- see winget-manifest for the full rationale.
     # A publish channel that fails silently is one nobody notices is broken:
@@ -6840,8 +6882,9 @@ jobs:
           # "docker run" exits 125 before the container starts).  Pull the
           # image explicitly first, with retries, so a transient blip doesn't
           # fail the whole AUR job.
-          n=0; until [ "$n" -ge 5 ]; do docker pull archlinux:base-devel && break; n=$((n+1)); echo "docker pull attempt $n failed; retrying in 15s..."; sleep 15; done
-          docker run --rm -v "$STAGE:/work" -w /work archlinux:base-devel \
+          ARCH_IMAGE=archlinux:base-devel@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
+          n=0; until [ "$n" -ge 5 ]; do docker pull "$ARCH_IMAGE" && break; n=$((n+1)); echo "docker pull attempt $n failed; retrying in 15s..."; sleep 15; done
+          docker run --rm -v "$STAGE:/work" -w /work "$ARCH_IMAGE" \
             bash -c '
               set -e
               HOST_UID=$(stat -c %u /work)
@@ -6994,7 +7037,7 @@ jobs:
     permissions:  # attaches the port tarball to the release
       contents: write
     name: FreeBSD ports submission tarball (Phase 11.9)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # NO continue-on-error -- see winget-manifest for the full rationale.
     # A publish channel that fails silently is one nobody notices is broken:
@@ -7101,7 +7144,7 @@ jobs:
     permissions:  # attaches the port tarball to the release
       contents: write
     name: OpenBSD ports submission tarball (Phase 11.9)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # NO continue-on-error -- see winget-manifest for the full rationale.
     # A publish channel that fails silently is one nobody notices is broken:
@@ -7201,7 +7244,7 @@ jobs:
     permissions:  # attaches the pkgsrc tarball to the release
       contents: write
     name: NetBSD pkgsrc submission tarball (Phase 11.9)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     # NO continue-on-error -- see winget-manifest for the full rationale.
     # A publish channel that fails silently is one nobody notices is broken:
@@ -7339,7 +7382,7 @@ jobs:
   # Non-fatal: a failed call only leaves the hourly run to catch up.
   notify-docs:
     name: Tell sysmanage-docs a release is published
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     needs: [release, deploy-launchpad, deploy-obs, deploy-copr, deploy-snap-strict, homebrew-tap, winget-manifest, aur]
     if: always() && needs.release.result == 'success'

@@ -14,9 +14,12 @@ that way:
 1. ``constraints-test.txt`` exists and pins pytest and pytest-asyncio.
 2. Every ``pip install`` in ``.github/workflows/`` that installs pytest (or a
    pytest plugin) or a requirements file passes ``-c``/``--constraint``.
-   Production, semgrep and safety requirement files are exempt (no test
-   tools), and so is ``latest-deps-canary.yml``, which tests the newest
-   releases on purpose.
+   Production, semgrep, safety and build (Cython and setuptools, already
+   hash-pinned) requirement files are exempt (no test tools), as are the
+   hash-pinned runtime lock and release-tool files (requirements-lock*.txt,
+   -copr, -release-tools, -package: --require-hashes, no test tools), and
+   so is ``latest-deps-canary.yml``, which tests the newest releases on
+   purpose.
 3. The canary workflow exists.
 4. When sibling repos are checked out next to this one, their
    ``constraints-test.txt`` is identical (bump all three together).
@@ -35,7 +38,7 @@ SIBLINGS = ("sysmanage", "sysmanage-agent", "sysmanage-professional-plus")
 
 PIP_INSTALL = re.compile(r"(?:\bpip3?|-m pip)\s+install\b")
 TEST_TOOLS = re.compile(
-    r"\bpytest[\w-]*|-r\s+\S*requirements(?!-(?:prod|semgrep|safety))[\w./-]*\.txt"
+    r"\bpytest[\w-]*|-r\s+\S*requirements(?!-(?:prod|semgrep|safety|build|lock|copr|release-tools|package))[\w./-]*\.txt"
 )
 CONSTRAINED = re.compile(r"(?:^|\s)(?:-c|--constraint)[\s=]")
 

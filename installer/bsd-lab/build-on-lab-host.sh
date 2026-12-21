@@ -16,8 +16,9 @@
 #   ARCH  its processor as the package names it: aarch64, riscv64,
 #         powerpc64le (FreeBSD), aarch64, riscv64 (NetBSD)
 #
-# It copies the recipe (installer/bsd-python, installer/bsd-lab and the
-# product's requirements-prod.txt) to HOST:sysmanage-runtime-leg, runs
+# It copies the recipe (installer/bsd-python, installer/bsd-lab, the
+# product's hash-pinned requirements-lock.txt and scripts/requirements_lock.py,
+# which checks the downloads) to HOST:sysmanage-runtime-leg, runs
 # installer/bsd-lab/runtime-leg.sh there with the same settings the CI leg
 # uses (the matrix entry of job bsd-runtime), and brings bsd-runtime/ back.
 # Then build the package here exactly as the CI package job does; the
@@ -49,8 +50,8 @@ case "$NAME:$ARCH" in
 	*) echo "$NAME has no $ARCH build (see build-targets.yaml)" >&2; exit 2 ;;
 esac
 
-[ -f requirements-prod.txt ] || {
-	echo "requirements-prod.txt is missing: in sysmanage-agent run python3 scripts/update-requirements-prod.py first" >&2
+[ -f requirements-lock.txt ] || {
+	echo "requirements-lock.txt is missing: run this from the root of a sysmanage or sysmanage-agent checkout" >&2
 	exit 1
 }
 
@@ -72,12 +73,11 @@ NAME='$NAME'
 ARCH='$ARCH'
 ARCHIVE='$ARCHIVE'
 MIN_PY='3.11'
-PIP_EXTRA='psycopg[c]'
 FORCE_BUNDLE='$([ "$NAME" = netbsd11 ] && echo true)'
 RUNTIME_PKGS='$PKGS'
 RUNTIME_DEPENDS='$PKGS'
 RUNTIME_LIBS='$LIBS'
-RUNTIME_SKIP='python3-saml'
+RUNTIME_SKIP='python3-saml xmlsec lxml isodate'
 RUNTIME_IMPORTS='fastapi uvicorn starlette sqlalchemy alembic psycopg psycopg_c PIL cryptography argon2 bcrypt pydantic pydantic_core ujson httptools watchfiles websockets yaml ldap3 jinja2 mako httpx requests grpc reportlab regex gevent'
 SETTINGS
 else
@@ -88,14 +88,13 @@ NAME='$NAME'
 ARCH='$ARCH'
 ARCHIVE='$ARCHIVE'
 MIN_PY='3.10'
-PIP_EXTRA='netifaces'
 FORCE_BUNDLE='$([ "$NAME" = netbsd11 ] && echo true)'
 SETTINGS
 fi
 
 echo "== Copying the recipe to $HOST"
 ssh "$HOST" 'rm -rf sysmanage-runtime-leg && mkdir -p sysmanage-runtime-leg/installer'
-tar -cf - installer/bsd-python installer/bsd-lab requirements-prod.txt |
+tar -cf - installer/bsd-python installer/bsd-lab requirements-lock.txt scripts/requirements_lock.py |
 	ssh "$HOST" 'cd sysmanage-runtime-leg && tar -xf -'
 ssh "$HOST" 'cat > sysmanage-runtime-leg/leg-settings.sh' < "$SETTINGS"
 

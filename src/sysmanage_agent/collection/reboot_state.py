@@ -107,7 +107,8 @@ def _windows() -> Optional[str]:
         if renames and any(renames):
             return _("Files are waiting to be replaced at the next restart")
     except OSError:
-        pass
+        # No pending renames value (the usual case): nothing waits for a restart.
+        return None
     return None
 
 

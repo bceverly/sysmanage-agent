@@ -289,7 +289,7 @@ def test_a_host_without_vms_gets_no_grant(migrate):
     assert not migrate.dropin.exists() and migrate.marker.exists()
 
 
-@POSIX
+@SIGNED
 def test_the_marker_directory_is_readable_under_the_helpers_umask(env):
     """The helper runs under umask 077; the agent (and the capability probe)
     must still see the marker (found on lab28-vg, 2026-12-20)."""

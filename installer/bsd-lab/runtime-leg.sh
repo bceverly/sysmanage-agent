@@ -22,7 +22,9 @@
 #   NAME, ARCH    the leg (freebsd14 / aarch64): bsd-runtime/choice-NAME-ARCH
 #   ARCHIVE       the runtime's file name under bsd-runtime/
 #   MIN_PY        the oldest Python the product runs on (decide.py --min)
-#   PIP_EXTRA     extra pip arguments after the requirements (build-runtime.sh)
+#   PIP_EXTRA     extra pip arguments, not requirements (build-runtime.sh
+#                 takes the hash-pinned requirements-lock.txt and
+#                 installer/bsd-python/runtime-extras.txt only)
 #   FORCE_BUNDLE  true: carry our Python even where the release's would do
 #   RUNTIME_PKGS, RUNTIME_DEPENDS, RUNTIME_LIBS, RUNTIME_SKIP,
 #   RUNTIME_IMPORTS  passed to build-runtime.sh (see its header)
@@ -82,14 +84,15 @@ fi
 echo "$CHOICE" > "bsd-runtime/choice-$NAME-$ARCH"
 if [ "$CHOICE" = bundle ]; then
 	# sudo drops the environment, so the settings go through env(1).
-	# PIP_EXTRA is split into words but never globbed (psycopg[c]).
+	# PIP_EXTRA is split into words but never globbed.
 	set -f
 	# shellcheck disable=SC2086  # PIP_EXTRA is a word list
 	as_root env RUNTIME_PKGS="${RUNTIME_PKGS:-}" RUNTIME_DEPENDS="${RUNTIME_DEPENDS:-}" \
 		RUNTIME_LIBS="${RUNTIME_LIBS:-}" RUNTIME_SKIP="${RUNTIME_SKIP:-}" \
 		RUNTIME_IMPORTS="${RUNTIME_IMPORTS:-}" \
 		sh installer/bsd-python/build-runtime.sh "$PREFIX" \
-		"$(pwd)/bsd-runtime/$ARCHIVE" requirements-prod.txt -- ${PIP_EXTRA:-}
+		"$(pwd)/bsd-runtime/$ARCHIVE" requirements-lock.txt \
+		installer/bsd-python/runtime-extras.txt -- ${PIP_EXTRA:-}
 	set +f
 fi
 as_root chown -R "$(id -u)" bsd-runtime

@@ -15,12 +15,21 @@ for it (checked on download) followed by our own SHA-512 of the same bytes
   requirements_lock.py lock             regenerate requirements-lock.txt
   requirements_lock.py check            the lock is current for the source
                                         list and well formed (offline; CI)
-  requirements_lock.py verify DIR [LOCK] [--unlocked NAME]
+  requirements_lock.py verify DIR [LOCK ...] [--unlocked NAME]
                                         every file in DIR against BOTH of
-                                        its digests in LOCK (default
+                                        its digests in the LOCKs (default
                                         requirements-lock.txt; pip's
                                         --require-hashes accepts a file
-                                        matching either)
+                                        matching either).  The release jobs
+                                        pass requirements-lock-pip.txt too,
+                                        for the pip wheel they ship
+  requirements_lock.py sources DIR PLAIN LOCK... [--skip NAME]
+                                        every source archive and pure wheel
+                                        the LOCKs pin, from PyPI into DIR,
+                                        each held to both digests; PLAIN
+                                        gets "name==version ; marker" lines
+                                        (the BSD runtimes build from DIR
+                                        only: installer/cross/build.sh)
 
 ``lock`` resolves with ``uv pip compile --universal --python-version 3.11``
 (one resolution with markers for Linux, macOS, Windows and the BSDs on
@@ -31,7 +40,7 @@ interpreter can install (PyPy, GraalPy, free-threaded and pre-3.11 CPython
 wheels) are left out; the rest are downloaded once into the same cache to
 compute their SHA-512.
 
-``check`` and ``verify`` use the standard library only.
+``check``, ``verify`` and ``sources`` use the standard library only.
 Same file in sysmanage and sysmanage-agent.
 """
 
@@ -60,6 +69,13 @@ _ENTRY = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)==(\S+?)( ; [^\\]+)? \\\Z")
 _HASH = re.compile(r"^\s+--hash=(sha256|sha512):([0-9a-f]+)( \\)?\Z")
 _NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9_.-]*)")
 _CPYTHON = re.compile(r"cp3(\d+)")
+# What a failed ``check`` tells the author.  Dependabot changes requirements
+# files but cannot run the lock tool, so its pull requests always end here.
+STALE_FIX = (
+    "run `make lock-requirements` on this branch (for a Dependabot pull"
+    " request: check out its branch first), then commit requirements-lock.txt"
+    " and push"
+)
 
 HEADER = """\
 # Copyright (c) 2024-2026 Bryan Everly
@@ -154,6 +170,17 @@ def parse(text: str) -> dict:
     return entries
 
 
+def merged(parsed: list) -> dict:
+    """Several parsed locks as one; a project version pinned in two refuses."""
+    entries = {}
+    for one in parsed:
+        for key, entry in one.items():
+            if key in entries:
+                raise LockError(f"{key[0]}=={key[1]} is pinned in two lock files")
+            entries[key] = entry
+    return entries
+
+
 def recorded_digest(text: str) -> str:
     """The source digest the lock was generated from ("" when absent)."""
     for line in text.splitlines():
@@ -228,6 +255,77 @@ def _verify_file(entries: dict, path: Path) -> list:
         for label, good in (("SHA-256", sha256_ok), ("SHA-512", sha512_ok))
         if not good
     ]
+
+
+# --- sources (network) --------------------------------------------------------
+
+_SOURCE_FILE = re.compile(r"(\.tar\.gz|\.zip|\.tar\.bz2|-none-any\.whl)\Z")
+
+
+def without(entries: dict, skip) -> dict:
+    """``entries`` less the projects named in ``skip`` (compared as pip does)."""
+    drop = {normalize(name) for name in skip}
+    return {key: entry for key, entry in entries.items() if key[0] not in drop}
+
+
+def plain(entries: dict) -> str:
+    """One "name==version ; marker" line per entry: what a build from a
+    checked directory installs (``--no-index --find-links DIR``)."""
+    lines = []
+    for (name, version), entry in sorted(entries.items()):
+        marker = entry["marker"]
+        lines.append(f"{name}=={version}" + (f" ; {marker}" if marker else ""))
+    return "\n".join(lines) + "\n"
+
+
+def _source_files(name: str, version: str, pairs) -> list:
+    """[(filename, url)] of the pinned files a BSD can use: the source
+    archive and any pure-Python wheel."""
+    pinned = {pair[0] for pair in pairs}
+    info = json.loads(_fetch(PYPI.format(name=name, version=version)))
+    return sorted(
+        (item["filename"], item["url"])
+        for item in info["urls"]
+        if item["digests"]["sha256"] in pinned and _SOURCE_FILE.search(item["filename"])
+    )
+
+
+def _fetch_sources(entries: dict, directory: Path, key) -> tuple:
+    """(problems, kept) for one entry: its files fetched and checked."""
+    name, version = key
+    found = _source_files(name, version, entries[key]["pairs"])
+    if not found:
+        if entries[key]["marker"]:
+            # A wheel-only project for other platforms (psycopg-binary): left
+            # out; if its marker does hold on the target, pip --no-index
+            # fails on it by name.
+            print(f"{name}=={version}: no source archive pinned, left out"
+                  f" (marker: {entries[key]['marker']})", file=sys.stderr)  # fmt: skip
+            return [], False
+        return [f"{name}=={version}: no source archive or pure wheel is pinned,"
+                " so it cannot be built for a BSD"], False  # fmt: skip
+    problems = []
+    for filename, url in found:
+        path = directory / filename
+        if not path.exists():
+            path.write_bytes(_fetch(url))
+        problems.extend(_verify_file(entries, path))
+    return problems, True
+
+
+def sources(entries: dict, directory: Path) -> tuple:
+    """(problems, the entries fetched): every pinned source archive and pure
+    wheel of ``entries`` downloaded into ``directory`` and held to both of
+    its digests."""
+    directory.mkdir(parents=True, exist_ok=True)
+    keys = sorted(entries)
+    with ThreadPoolExecutor(8) as pool:
+        results = list(
+            pool.map(lambda key: _fetch_sources(entries, directory, key), keys)
+        )
+    problems = [problem for found, _ in results for problem in found]
+    kept = {key: entries[key] for key, (_, ok) in zip(keys, results) if ok}
+    return problems, kept
 
 
 # --- lock (network) ------------------------------------------------------------
@@ -380,42 +478,77 @@ def _arguments(argv):
     commands.add_parser("check", help="the lock is current (offline)")
     verify_cmd = commands.add_parser("verify", help="files in DIR against both digests")
     verify_cmd.add_argument("directory", type=Path)
-    verify_cmd.add_argument("lock", type=Path, nargs="?", default=LOCK)
+    verify_cmd.add_argument("lock", type=Path, nargs="*", default=[LOCK])
     verify_cmd.add_argument(
         "--unlocked",
         action="append",
         default=[],
         metavar="NAME",
-        help="a project downloaded beside the locked ones on purpose (pip's own"
-        " bootstrap wheel); its files are listed, not checked",
+        help="a project downloaded beside the locked ones on purpose; its files"
+        " are listed, not checked (pip's wheel is pinned in requirements-lock-pip.txt)",
+    )
+    sources_cmd = commands.add_parser(
+        "sources",
+        help="fetch the pinned source archives into DIR, both digests checked",
+    )
+    sources_cmd.add_argument("directory", type=Path)
+    sources_cmd.add_argument("plain", type=Path)
+    sources_cmd.add_argument("lock", type=Path, nargs="+")
+    sources_cmd.add_argument(
+        "--skip",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="a project left out of the build (name each one; its own dependencies"
+        " are not dropped with it)",
     )
     return parser.parse_args(argv)
 
 
+def _parsed(paths) -> dict:
+    return merged([parse(path.read_text(encoding="utf-8")) for path in paths])
+
+
+def _run(args) -> tuple:
+    """(problems, how to fix them) of one command other than ``lock``."""
+    if args.command == "check":
+        problems = check(
+            SOURCE.read_text(encoding="utf-8"), LOCK.read_text(encoding="utf-8")
+        )
+        return problems, STALE_FIX
+    if args.command == "sources":
+        problems, kept = sources(without(_parsed(args.lock), args.skip), args.directory)
+        if not problems:
+            args.plain.write_text(plain(kept), encoding="utf-8")
+        return (
+            problems,
+            "a pinned source is missing or not the pinned file: do not build",
+        )
+    problems = verify(_parsed(args.lock), args.directory, args.unlocked)
+    return problems, "a downloaded file is not the pinned one: do not install it"
+
+
 def main(argv=None) -> int:
-    """Command line: lock | check | verify DIR [LOCK] [--unlocked NAME]."""
+    """Command line: lock | check | verify DIR [LOCK ...] [--unlocked NAME] |
+    sources DIR PLAIN LOCK... [--skip NAME]."""
     args = _arguments(argv)
     try:
         if args.command == "lock":
             return lock()
-        if args.command == "check":
-            problems = check(
-                SOURCE.read_text(encoding="utf-8"), LOCK.read_text(encoding="utf-8")
-            )
-            fix = "run `make lock-requirements` and commit requirements-lock.txt"
-        else:
-            entries = parse(args.lock.read_text(encoding="utf-8"))
-            problems = verify(entries, args.directory, args.unlocked)
-            fix = "a downloaded file is not the pinned one: do not install it"
+        problems, fix = _run(args)
     except (LockError, OSError) as error:
         problems, fix = [str(error)], "see the message above"
     for problem in problems:
         print(f"requirements_lock.py: {problem}", file=sys.stderr)
     if problems:
         print(f"requirements_lock.py: to fix: {fix}", file=sys.stderr)
+        if args.command == "check" and os.environ.get("GITHUB_ACTIONS") == "true":
+            # An annotation shows on the pull request's checks page, so the
+            # author of a Dependabot update sees the fix without opening the log.
+            print(f"::error title=requirements-lock.txt is stale::{fix}")
         return 1
-    done = "verified" if args.command == "verify" else "is current"
-    print(f"[OK] requirements-lock.txt {done}")
+    done = {"verify": "verified", "sources": "sources fetched and verified"}
+    print(f"[OK] requirements-lock.txt {done.get(args.command, 'is current')}")
     return 0
 
 

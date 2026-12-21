@@ -1,4 +1,6 @@
 version: 2
+# Reviewers come from .github/CODEOWNERS: GitHub retired the `reviewers`
+# key in this file (removed here 2026-12-21).
 updates:
   # Python dependencies
   - package-ecosystem: "pip"
@@ -12,18 +14,46 @@ updates:
       interval: "weekly"
       day: "monday"
       time: "09:00"
-    open-pull-requests-limit: 10
-    # One PR for all version bumps and one for all security fixes,
-    # instead of one PR per package, each running the full CI (2026-12-14).
+    open-pull-requests-limit: 5
+    # The runtime dependencies are hash-pinned in requirements-lock.txt,
+    # which Dependabot cannot regenerate: check out the PR branch, run
+    # `make lock-requirements`, commit requirements-lock.txt and push, or
+    # lint-requirements-lock fails the PR.
+    #
+    # Generated and shared files are left alone: requirements-lock.txt and
+    # requirements-prod.txt come from requirements.txt; requirements-sbom.txt
+    # and requirements-lock-tools.txt (and the release tools: requirements-
+    # lock-pip.txt, requirements-copr.txt, requirements-release-tools.txt)
+    # are hash-pinned tools kept identical in
+    # sysmanage and sysmanage-agent; constraints-test.txt must match in all
+    # three Python repos and moves when the latest-deps canary is green; the
+    # scanner pins (safety, semgrep, supply-chain tools) are copies of
+    # sysmanage's and move there (a bump here alone fails the security check
+    # matrix, as the 2026-12-21 safety-schemas bump did).
+    exclude-paths:
+      - "requirements-lock.txt"
+      - "requirements-prod.txt"
+      - "requirements-sbom.txt"
+      - "requirements-lock-tools.txt"
+      - "requirements-lock-pip.txt"
+      - "requirements-copr.txt"
+      - "requirements-release-tools.txt"
+      - "constraints-test.txt"
+      - "requirements-safety.txt"
+      - "requirements-semgrep.txt"
+      - "requirements-supplychain.txt"
+    # Minor and patch bumps arrive together in one PR; a major bump comes as
+    # its own PR, so one breaking release cannot hold back all the others.
+    # The PR limit keeps the per-package major PRs to a few at a time.
+    # Security fixes stay in one PR whatever their size (2026-12-14).
     groups:
-      pip-updates:
+      pip-minor-patch:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns: ["*"]
       pip-security:
         applies-to: security-updates
         patterns: ["*"]
-    reviewers:
-      - "bceverly"
     assignees:
       - "bceverly"
     commit-message:
@@ -45,7 +75,7 @@ updates:
       - dependency-name: "PyYAML"
         update-types: ["version-update:semver-patch"]
 
-  # GitHub Actions dependencies  
+  # GitHub Actions dependencies
   - package-ecosystem: "github-actions"
     # Wait a week before proposing a new release (ROADMAP 28.28):
     # a compromised release is usually caught and pulled by then.
@@ -58,17 +88,16 @@ updates:
       day: "monday"
       time: "09:00"
     open-pull-requests-limit: 5
-    # One PR for all version bumps and one for all security fixes,
-    # instead of one PR per package, each running the full CI (2026-12-14).
+    # Minor and patch bumps in one PR, a major bump in its own PR, all
+    # security fixes in one PR (as for pip above).
     groups:
-      github-actions-updates:
+      github-actions-minor-patch:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns: ["*"]
       github-actions-security:
         applies-to: security-updates
         patterns: ["*"]
-    reviewers:
-      - "bceverly"
     assignees:
       - "bceverly"
     commit-message:

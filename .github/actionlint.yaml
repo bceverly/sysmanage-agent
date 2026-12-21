@@ -1,0 +1,10 @@
+# actionlint configuration (read automatically from .github/).
+#
+# ubuntu-26.04 is a GitHub-hosted runner image (ubuntu-latest points at it
+# since 2026), but the pinned actionlint's built-in label list predates it
+# and reports "label is unknown".  The release and publish jobs name it on
+# purpose (tests/test_workflow_pins.py), so it is listed here.  Remove this
+# entry once a newer pinned actionlint knows the label.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

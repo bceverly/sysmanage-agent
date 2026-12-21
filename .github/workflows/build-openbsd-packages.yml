@@ -21,10 +21,15 @@ concurrency:
 permissions:
   contents: read
 
+# Release and publish jobs run on a named runner image (ubuntu-26.04),
+# never ubuntu-latest: GitHub moves -latest to a new release on its own
+# schedule, and a release must not change without a commit of ours.  The
+# test workflows (ci.yml and the rest) stay on -latest on purpose, as the
+# early warning for that move.  tests/test_workflow_pins.py checks it.
 jobs:
   build-openbsd:
     name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # arm64 / riscv64 (ROADMAP 28.25) run under QEMU emulation: far slower.
     timeout-minutes: ${{ matrix.arch == 'amd64' && 60 || 355 }}
 
@@ -91,7 +96,7 @@ jobs:
   # Job to collect all packages and create a summary
   collect-packages:
     name: Collect All Packages
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     needs: build-openbsd
     if: always()

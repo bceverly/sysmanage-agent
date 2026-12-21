@@ -11,7 +11,7 @@
 # SHA-256 as PyPI publishes it, checked on download, followed by our own
 # SHA-512 of the same bytes.  pip --require-hashes accepts a file matching
 # either; `requirements_lock.py verify DIR` holds downloaded files to both.
-# source-sha256: a889ca06e581e5f40f0a8cd6d032942577e53b68e09d8dad5524f92673d2265c
+# source-sha256: c82ea16a00549d1c3de7ef4fad2f3ba41bfefec68d7978ca7665974645de38f7
 aiofiles==25.1.0 \
     --hash=sha256:abe311e527c862958650f9438e859c1fa7568a141b22abcd015e120e86a85695 \
     --hash=sha512:6d80fb22e76d3a3c2269d751bc8287565bd2a8ce764e0991f4874390526c12390e83ec0d368092683447e724f9ed00a0f6a7c571464994b9f39835587aebf902 \

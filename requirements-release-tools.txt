@@ -1,0 +1,37 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Small build tools the release jobs install, hash-pinned with their
+# dependencies: polib (the i18n completeness gate), defusedxml (the OBS
+# build-status helper), wheel and setuptools (the Windows arm64 build venv,
+# beside requirements-lock-pip.txt):
+#   pip install --require-hashes -r requirements-release-tools.txt
+# Every package at one version, every dependency included, each file's
+# SHA-256 from PyPI.  Resolved 2026-12-21 with the pinned uv
+# (requirements-lock-tools.txt) for Python 3.11+ on every platform:
+#   printf 'polib\nwheel\nsetuptools\ndefusedxml\n' > /tmp/in.txt
+#   uv pip compile --universal --python-version 3.11 --generate-hashes \
+#     --no-header --exclude-newer <a week ago> /tmp/in.txt -o requirements-release-tools.txt
+# then put this header back.  Move on purpose; Dependabot leaves it alone
+# (.github/dependabot.yml).  Same file in sysmanage and sysmanage-agent.
+defusedxml==0.7.1 \
+    --hash=sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69 \
+    --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
+    # via -r tools.in
+packaging==26.4 \
+    --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
+    --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
+    # via wheel
+polib==1.2.0 \
+    --hash=sha256:1c77ee1b81feb31df9bca258cbc58db1bbb32d10214b173882452c73af06d62d \
+    --hash=sha256:f3ef94aefed6e183e342a8a269ae1fc4742ba193186ad76f175938621dbfc26b
+    # via -r tools.in
+setuptools==84.2.1 \
+    --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc \
+    --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+    # via -r tools.in
+wheel==0.48.0 \
+    --hash=sha256:3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab \
+    --hash=sha256:94800765601e9171bf5d58d066e640662842bcedcbab982b2c90787a2c987322
+    # via -r tools.in

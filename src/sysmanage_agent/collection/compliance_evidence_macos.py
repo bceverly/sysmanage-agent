@@ -400,7 +400,9 @@ def _file_facts(found: Dict[str, Any]) -> None:
                 plistlib.load(fh).get("NAT", {}).get("Enabled")
             )
     except (OSError, ValueError, AttributeError, ExpatError):
-        pass
+        # No NAT plist (sharing never configured) or an unreadable one: the
+        # key stays absent, which the evidence reads as "not shown".
+        found.pop("internet_sharing", None)
     banners = [n for n in _listdir("/Library/Security") if n.startswith("PolicyBanner")]
     found["policy_banner_readable"] = any(
         os.stat(os.path.join("/Library/Security", n)).st_mode & stat.S_IROTH

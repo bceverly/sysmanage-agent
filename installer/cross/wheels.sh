@@ -167,7 +167,9 @@ cross_relock() {
 	while read -r spec; do
 		relock_name=$(echo "${spec%%==*}" | tr 'A-Z_.' 'a-z--')
 		relock_dir=$LEGDIR/relock/$relock_name
+		# From PIPSRC only: the source build.sh fetched and held to both digests.
 		build-pip --disable-pip-version-check -q download --no-deps --no-build-isolation \
+			--no-index --find-links "$PIPSRC" \
 			--no-binary :all: -d "$LEGDIR/relock/sdist" "$spec" ||
 			die "could not download the source of $spec"
 		relock_sdist=$(find "$LEGDIR/relock/sdist" -maxdepth 1 \

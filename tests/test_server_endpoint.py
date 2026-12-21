@@ -63,10 +63,8 @@ def test_websocket_shares_the_rest_origin_exactly():
     ep = endpoint({"url": "https://sysmanage.example.com:8443"})
     rest = ep.rest_url("/api/x")
     ws = ep.websocket_url("/api/agent/connect")
-    # codeql[py/incomplete-url-substring-sanitization] a test assertion on text the code produced, not a URL check
-    assert rest.startswith("https://sysmanage.example.com:8443/")
-    # codeql[py/incomplete-url-substring-sanitization] a test assertion on text the code produced, not a URL check
-    assert ws.startswith("wss://sysmanage.example.com:8443/")
+    assert rest == "https://sysmanage.example.com:8443/api/x"
+    assert ws == "wss://sysmanage.example.com:8443/api/agent/connect"
 
 
 def test_default_port_is_omitted_from_urls():

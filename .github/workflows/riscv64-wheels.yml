@@ -41,6 +41,13 @@ concurrency:
 permissions:
   contents: read
 
+# Shared by every job that registers QEMU handlers (run --privileged, so
+# never by a moving tag).  To move: pick a qemu-vX.Y.Z tag at
+# https://hub.docker.com/r/tonistiigi/binfmt/tags and pin the digest of its
+# multi-arch index (docker buildx imagetools inspect <tag>).
+env:
+  BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+
 jobs:
   wheels:
     name: ${{ matrix.arch }} wheels (${{ matrix.release }})
@@ -88,8 +95,8 @@ jobs:
           # Ubuntu 26.04 runners made qemu-user-static a virtual package
           # ("no installation candidate", v3.16.0.0); register the
           # emulator from the image Pro+ uses instead of the runner's packages.
-          docker run --rm --privileged tonistiigi/binfmt --install "${{ matrix.arch }}"
-          docker run --rm --platform "linux/${{ matrix.arch }}" "ubuntu:${{ matrix.release }}" uname -m
+          docker run --rm --privileged "$BINFMT_IMAGE" --install "${{ matrix.arch }}"
+          docker run --rm --platform "linux/${{ matrix.arch }}" "$(sh scripts/pinned_image.sh "ubuntu:${{ matrix.release }}")" uname -m
 
       - name: Build ${{ matrix.arch }} wheels
         if: steps.cache.outputs.cache-hit != 'true'
@@ -98,7 +105,8 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           mkdir -p "$ARCH-wheels"
-          docker run --rm --platform "linux/$ARCH" -e ARCH -v "$PWD:/w" -w /w "ubuntu:$RELEASE" bash -euxc '
+          UBUNTU_IMAGE=$(sh scripts/pinned_image.sh "ubuntu:$RELEASE")
+          docker run --rm --platform "linux/$ARCH" -e ARCH -v "$PWD:/w" -w /w "$UBUNTU_IMAGE" bash -euxc '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -q
             apt-get install -y -q python3-venv python3-dev build-essential \

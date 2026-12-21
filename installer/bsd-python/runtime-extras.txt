@@ -1,0 +1,16 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# What the BSD private Python carries beyond requirements-lock.txt, in the
+# lock's format (each file's SHA-256 from PyPI, then our SHA-512 of the same
+# bytes): installer/bsd-python/build-runtime.sh and installer/cross/build.sh
+# take it as a second requirements file and hold it to both digests.
+# netifaces: imported (guarded) by the agent, not in requirements.txt on
+# purpose (no wheels since 2021; see requirements.txt), built from source here.
+# To move: change the version, take the sdist's sha256 from
+# https://pypi.org/pypi/<name>/<version>/json ("urls"), download it and add
+# `sha512sum` of the file.  Pinned 2026-12-21.
+netifaces==0.11.0 \
+    --hash=sha256:043a79146eb2907edf439899f262b3dfe41717d34124298ed281139a8b93ca32 \
+    --hash=sha512:a53110efb78c89c4d72d002104866253a4c085dd27ff9f41d4cfe3811cc5619e7585ceda4e91e83cdd0645c40c745c61d205708ee9a34427b35f437a48f148e5

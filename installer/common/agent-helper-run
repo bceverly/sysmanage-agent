@@ -470,7 +470,12 @@ def _pin_mount(rest):
 def mount_entry(path, mountinfo="/proc/self/mountinfo"):
     """``(fstype, source, per-mount options)`` of the top mount on ``path``."""
     found = None
-    with open(mountinfo, encoding="utf-8", errors="replace") as handle:
+    try:
+        handle = open(mountinfo, encoding="utf-8", errors="replace")  # pylint: disable=consider-using-with
+    except OSError as exc:
+        # No Linux mount table (a BSD): nothing here is a mount the agent made.
+        raise Refused("bad_path", f"{path}: no mount table to check it against") from exc
+    with handle:
         for line in handle:
             left, _sep, right = line.partition(" - ")
             fields, tail = left.split(), right.split()
@@ -490,10 +495,20 @@ def _check_umount(path):
         raise Refused("bad_path", f"{path} is not a disc image the agent mounted")
 
 
+_RESERVED_ACCOUNTS = frozenset((
+    "root", "wheel", "toor", "daemon", "bin", "sys", "adm", "operator", "staff",
+    "nobody", "nogroup", "sudo", "admin", "kmem", "tty", "sysmanage-agent",
+))  # fmt: skip
+
+
 def _check_account(program, name):
     """Never root, wheel, nobody, the agent's own _sysmanage or another system account: an id
     under 1000 or from 32767 (nobody), or a ``_`` name.  An unknown name is userdel's to refuse."""
     import grp, pwd  # noqa: E401  # pylint: disable=import-outside-toplevel,multiple-imports
+    if name in _RESERVED_ACCOUNTS:
+        # Refused by name too: FreeBSD and OpenBSD have no "root" group, and a
+        # name missing here must not slip past as "userdel's to refuse".
+        raise Refused("bad_shape", f"{name} is a system account")
     try:
         ident = pwd.getpwnam(name).pw_uid if program == "userdel" else grp.getgrnam(name).gr_gid
     except KeyError:
@@ -598,4 +613,3 @@ def stdin_run(request):
     if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
         raise Refused("bad_request", "run needs an argv of words")
     return run_main(words)
-

@@ -140,3 +140,16 @@ def test_decide_bundles_only_where_the_release_cannot(found, minimum, choice):
 def test_decide_bundles_when_there_is_no_python():
     module = _decide_module()
     assert module.decide("/nonexistent/python3.12")[0] == "bundle"
+
+
+def test_the_bsd_psycopg_c_matches_the_locked_psycopg():
+    """psycopg's C speedup (runtime-extras.txt, built on the BSDs where no
+    psycopg-binary wheel exists) must be the same release as psycopg in
+    requirements-lock.txt, or psycopg refuses to load it.  (The agent has
+    no psycopg: both are absent there.)"""
+    pins = {}
+    for name in ("requirements-lock.txt", "installer/bsd-python/runtime-extras.txt"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for project, version in re.findall(r"^(psycopg(?:-c)?)==(\S+)", text, re.M):
+            pins[project] = version
+    assert pins.get("psycopg-c") == pins.get("psycopg"), pins

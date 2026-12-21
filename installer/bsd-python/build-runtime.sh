@@ -12,6 +12,12 @@
 #
 #   build-runtime.sh PREFIX OUT.tar.gz REQUIREMENTS... [-- PIP_ARGS...]
 #
+# REQUIREMENTS are hash-pinned files in requirements-lock.txt's format (the
+# lock, then installer/bsd-python/runtime-extras.txt): every file pip fetches
+# is held to its SHA-256 and SHA-512 (scripts/requirements_lock.py verify)
+# before anything is built, and pip runs with --require-hashes, so PIP_ARGS
+# may not name a requirement (an unpinned one is refused).
+#
 # The agent's runtime depends on nothing but the base system.  The server's
 # may use OS library packages (decided 2026-12-07: libpq, libjpeg), named in
 # the environment:
@@ -24,10 +30,12 @@
 #                    builder takes its dependencies
 #   RUNTIME_IMPORTS  the modules every one of which must import (default: the
 #                    agent's)
-#   RUNTIME_SKIP     requirement names left out of the REQUIREMENTS files
-#                    (the server's BSD runtime has no SAML, decided 2026-12-07:
-#                    python3-saml needs libxmlsec1, whose crypto is the OS's
-#                    OpenSSL 3.0)
+#   RUNTIME_SKIP     requirement names left out of the REQUIREMENTS files,
+#                    each with all its --hash lines (the server's BSD runtime
+#                    has no SAML, decided 2026-12-07: python3-saml needs
+#                    libxmlsec1, whose crypto is the OS's OpenSSL 3.0).  A
+#                    lock lists every dependency, so name also the projects
+#                    only the skipped one needs (xmlsec, lxml, isodate)
 #
 # Runs as root in a disposable VM of the target release (CI, or a lab VM):
 # it installs build tools with the OS's package manager and installs into
@@ -231,24 +239,29 @@ space
 # ninja installed above are for this step: scikit-build-core (argon2-cffi-
 # bindings 26) fetches CMake from PyPI when the system has none, and on the
 # BSDs that is a single-threaded build of CMake itself (lab, 2026-12-07).
-if [ -n "${RUNTIME_SKIP:-}" ]; then
-	# Each requirements file again without the skipped names (compared the
-	# way pip does: case, "-", "_" and "." alike).
-	FILTERED=""
-	n=0
-	for req in $REQS; do
-		[ "$req" = "-r" ] && continue
-		n=$((n + 1))
-		awk -v skip="$RUNTIME_SKIP" '
-			function norm(s) { s = tolower(s); gsub(/[-_.]+/, "-", s); return s }
-			BEGIN { k = split(skip, names, " "); for (i = 1; i <= k; i++) drop[norm(names[i])] = 1 }
-			{ name = $0; sub(/[ \t]*[\[<>=!~;#@ \t].*$/, "", name)
-			  if (name != "" && norm(name) in drop) { print "skipped: " $0 > "/dev/stderr"; next }
-			  print }' "$req" > "$WORK/requirements-$n.txt"
-		FILTERED="$FILTERED -r $WORK/requirements-$n.txt"
-	done
-	REQS=$FILTERED
-fi
+# Each requirements file again without the skipped names (compared the way
+# pip does: case, "-", "_" and "." alike).  A lock entry is its name line and
+# the indented --hash lines after it: a skipped entry goes whole, so every
+# kept entry still ends its own line continuation.
+FILTERED=""
+n=0
+for req in $REQS; do
+	[ "$req" = "-r" ] && continue
+	n=$((n + 1))
+	awk -v skip="${RUNTIME_SKIP:-}" '
+		function norm(s) { s = tolower(s); gsub(/[-_.]+/, "-", s); return s }
+		BEGIN { k = split(skip, names, " "); for (i = 1; i <= k; i++) drop[norm(names[i])] = 1 }
+		/^[ \t]/ { if (!dropping) print; next }
+		{ name = $0; sub(/[ \t]*[\[<>=!~;#@ \t\\].*$/, "", name)
+		  dropping = (name != "" && norm(name) in drop)
+		  if (dropping) { print "skipped: " $0 > "/dev/stderr"; next }
+		  print }' "$req" > "$WORK/requirements-$n.txt"
+	FILTERED="$FILTERED $WORK/requirements-$n.txt"
+done
+REQS=""
+for req in $FILTERED; do
+	REQS="$REQS -r $req"
+done
 # grpcio (the server's OTLP exporter) bundles BoringSSL, whose headers clash
 # with OpenSSL's on this include path; GRPC_PYTHON_BUILD_SYSTEM_OPENSSL
 # builds it on our OpenSSL 3.5 instead: one TLS library (lab, 2026-12-07).
@@ -260,12 +273,27 @@ fi
 # bundled libev configure finds it and ev.c then includes the Linux-only
 # <sys/statfs.h> ("'sys/statfs.h' file not found", v3.16.1.3).  libev uses
 # kqueue on the BSDs either way; ev.c keeps a -D over its config.h.
+runtime_pip() {
+	env CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" CFLAGS="-g0" \
+		GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
+		OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
+		CPPFLAGS="-I$DEPS/include -DEV_USE_INOTIFY=0" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS $RUNPATH" \
+		"$PY" -m pip --no-cache-dir --disable-pip-version-check "$@"
+}
+# The pinned files first, each held to BOTH its digests (pip's own
+# --require-hashes accepts a file matching either), then the install from
+# them.  pip's build isolation still reaches PyPI for the build backends
+# (setuptools, Cython, maturin...): no BSD wheels of the compiled ones exist,
+# so only the cross build (installer/cross, build-backends.txt) pins those.
 # shellcheck disable=SC2086  # REQS and PIP_EXTRA are word lists
-CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" CFLAGS="-g0" \
-	GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
-	OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
-	CPPFLAGS="-I$DEPS/include -DEV_USE_INOTIFY=0" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS $RUNPATH" \
-	"$PY" -m pip install --no-cache-dir --disable-pip-version-check \
+runtime_pip download --require-hashes --no-deps -d "$WORK/pip-src" $REQS
+# shellcheck disable=SC2086  # FILTERED is a word list
+"$PY" -I "$HERE/../../scripts/requirements_lock.py" verify "$WORK/pip-src" $FILTERED || {
+	echo "build-runtime.sh: a downloaded file is not the one requirements-lock.txt pins (above); refusing it" >&2
+	exit 1
+}
+# shellcheck disable=SC2086  # REQS and PIP_EXTRA are word lists
+runtime_pip install --require-hashes --find-links "$WORK/pip-src" \
 	--no-warn-script-location $REQS $PIP_EXTRA
 
 say "Trim and strip"

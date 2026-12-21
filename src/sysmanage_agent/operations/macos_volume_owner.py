@@ -137,9 +137,16 @@ def run_with_password(
         try:
             process.stdin.write(credential.password)
             process.stdin.write(b"\n")
-            process.stdin.close()
         except BrokenPipeError:
             pass  # the tool quit before reading; its output says why
+        finally:
+            try:
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
+            # communicate() must not touch the closed pipe: Python 3.11
+            # flushes it and raises "flush of closed file" (CI, 2026-12-21).
+            process.stdin = None
         try:
             out, err = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:

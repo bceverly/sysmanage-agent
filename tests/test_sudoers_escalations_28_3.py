@@ -456,3 +456,31 @@ def test_zfs_snapshot_r_never_of_an_ancestor_of_one(run_part):
         run_part["run_argv"](["zfs", "snapshot", "-r", f"pool/data@sysmanage-{RUN}"])
     finally:
         run_part["_zfs_points"] = points
+
+
+# Found on the FreeBSD CI runner (2026-12-21): no "root" group and no
+# /proc/self/mountinfo there, and both must still be refused.
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the helper is POSIX only")
+@pytest.mark.parametrize("name", ["root", "wheel", "nobody", "daemon"])
+def test_a_reserved_account_is_refused_even_where_it_does_not_exist(
+    run_part, monkeypatch, name
+):
+    grp = pytest.importorskip("grp")
+    pwd = pytest.importorskip("pwd")
+
+    def missing(_name):
+        raise KeyError(_name)
+
+    monkeypatch.setattr(grp, "getgrnam", missing)
+    monkeypatch.setattr(pwd, "getpwnam", missing)
+    for argv in (["groupdel", name], ["userdel", name]):
+        with pytest.raises(run_part["Refused"]):
+            run_part["run_argv"](argv)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the helper is POSIX only")
+def test_umount_without_a_linux_mount_table_is_refused(run_part, tmp_path):
+    with pytest.raises(run_part["Refused"]):
+        run_part["mount_entry"]("/boot", mountinfo=str(tmp_path / "no-such-mountinfo"))

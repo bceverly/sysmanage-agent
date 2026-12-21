@@ -161,7 +161,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -c constraints-test.txt -r requirements.txt
-        pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio hypothesis
+        pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio hypothesis pytest-timeout
 
     - name: MITRE "Lucky 13" unforgivable vulnerabilities (Christey 2007)
       run: |
@@ -173,7 +173,10 @@ jobs:
 
     - name: Run backend tests
       run: |
-        python -m pytest tests/ --ignore=tests/lucky13/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-append --cov-report=xml --cov-report=term-missing --cov-fail-under=75
+        # --timeout: a test that hangs fails by name after 10 minutes instead
+        # of the job being cancelled at timeout-minutes with no culprit (the
+        # 2026-12-21 Dependabot PR's 3.11/3.12/3.14 legs).
+        python -m pytest tests/ --ignore=tests/lucky13/ -v -n auto --dist=loadfile --timeout=600 --cov=src --cov=main --cov-append --cov-report=xml --cov-report=term-missing --cov-fail-under=75
 
     - name: Extract coverage percentage
       id: coverage

@@ -1,0 +1,21 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# The pip wheel the release packages ship beside the locked runtime wheels
+# (the installers' ensure-venv.sh upgrades the target's pip from it, offline).
+# Hash-pinned in the requirements-lock.txt format, so the release jobs
+# download it with
+#   pip3 download --require-hashes --only-binary=:all: -r requirements-lock-pip.txt
+# and check it with
+#   requirements_lock.py verify DIR requirements-lock.txt requirements-lock-pip.txt
+# Each file: the SHA-256 PyPI publishes, then our SHA-512 of the same bytes.
+# To move (pinned 2026-12-21): change the version; take each file's sha256
+# from https://pypi.org/pypi/pip/<version>/json ("urls"), download the file
+# and add `sha512sum` of it.  tests/test_requirements_lock.py checks the
+# format.  Same file in sysmanage and sysmanage-agent.
+pip==26.3.1 \
+    --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb \
+    --hash=sha512:34ad44cbec25a01ba0ba570d4829dde28b7d0fda0f895122f78886c5dd67eb5c2ccd360059bf4d06a269ace36e3a68573d34037df62002784443b52d7d9b14e6 \
+    --hash=sha256:ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79 \
+    --hash=sha512:1e87b250567ed978b6c44de4908c8ad2e7672bd9c3dc3ecaf98f222b44631e8dc3c88c4546d49cbfee9b368cedd7bd2eae3098a7c523f0f8ab4b164085098b71

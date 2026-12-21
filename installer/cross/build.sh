@@ -18,9 +18,14 @@
 #                   choice-NAME-ARCH  "system" or "bundle" (targets, CHOICE)
 #                   sysmanage-python-NAME-ARCH.tar.gz  (bundle only; the
 #                   server's is sysmanage-server-python-...), rooted at /
-#   REQUIREMENTS  requirements files (default: requirements-prod.txt)
-#   PIP_ARGS      more requirements, as build-runtime.sh takes them
-#                 (the agent's CI passes netifaces)
+#   REQUIREMENTS  hash-pinned requirements files in requirements-lock.txt's
+#                 format (default: requirements-lock.txt and
+#                 installer/bsd-python/runtime-extras.txt).  Every source
+#                 archive and pure wheel they pin is fetched first and held
+#                 to both digests (scripts/requirements_lock.py sources);
+#                 pip then builds from that directory only (--no-index)
+#   PIP_ARGS      more pip arguments (not requirements: those are pinned in
+#                 runtime-extras.txt, e.g. the agent's netifaces)
 #
 # Needs (Debian / Ubuntu names): clang lld llvm make perl file curl
 # pkg-config xz-utils, libssl-dev zlib1g-dev libffi-dev libsqlite3-dev (for
@@ -59,14 +64,15 @@ while [ $# -gt 0 ] && [ "$1" != "--" ]; do
 done
 [ $# -gt 0 ] && shift
 if [ -z "$REQS" ]; then
-	[ -f "$REPO/requirements-prod.txt" ] ||
-		die "requirements-prod.txt is missing: in sysmanage-agent run python3 scripts/update-requirements-prod.py first"
-	REQS="-r $REPO/requirements-prod.txt"
+	REQS="-r $REPO/requirements-lock.txt -r $REPO/installer/bsd-python/runtime-extras.txt"
 fi
-# Each requirements file is rewritten for the cross build, the way pip
-# compares names:
-# - RUNTIME_SKIP: requirement names left out, as build-runtime.sh does (the
-#   server's BSD runtime has no SAML: python3-saml needs libxmlsec1).
+# The pinned sources: every source archive and pure wheel the files pin,
+# less RUNTIME_SKIP (as build-runtime.sh: the server's BSD runtime has no
+# SAML, python3-saml needs libxmlsec1; a lock lists every dependency, so the
+# projects only it needs are named too), each held to its SHA-256 and
+# SHA-512, into PIPSRC.  The build then reads PIPSRC only (--no-index), from
+# one "name==version ; marker" list, which is rewritten for the cross build
+# the way pip compares names:
 # - Pillow, if listed, gets --config-settings platform-guessing=disable:
 #   otherwise it adds THIS machine's /usr/include, /usr/lib and ldconfig
 #   directories to the target's build (glibc's stdlib.h).  Per requirement,
@@ -76,43 +82,46 @@ fi
 #   its lock names libc 0.2.169, which has no NetBSD riscv64, and Cargo will
 #   not move a locked crate to a [patch] of another version.  Its line
 #   points at that copy; the exact version it pins goes to relock.txt.
-FILTERED=""
-n=0
-for req in $REQS; do
-	[ "$req" = "-r" ] && continue
-	n=$((n + 1))
-	mkdir -p "$LEGDIR"
-	[ "$n" -gt 1 ] || rm -f "$LEGDIR/relock.txt"
-	awk -v skip="${RUNTIME_SKIP:-}" -v relock="$LEGDIR/relock" '
-		function norm(s) { s = tolower(s); gsub(/[-_.]+/, "-", s); return s }
-		BEGIN { k = split(skip, names, " "); for (i = 1; i <= k; i++) drop[norm(names[i])] = 1 }
-		{ name = $0; sub(/[ \t]*[\[<>=!~;#@ \t].*$/, "", name)
-		  if (name != "" && norm(name) in drop) { print "skipped: " $0 > "/dev/stderr"; next }
-		  if (name != "" && norm(name) == "pillow") {
-			line = $0; note = ""
-			if (match(line, /[ \t]+#/)) { note = substr(line, RSTART); line = substr(line, 1, RSTART - 1) }
-			print line " --config-settings platform-guessing=disable" note; next }
-		  if (name != "" && norm(name) == "watchfiles") {
-			line = $0; sub(/[ \t]+#.*$/, "", line)
-			if (line !~ /^[A-Za-z0-9_.-]+==[^ ;]+$/) { print "installer/cross: " $0 ": pin it with ==" > "/dev/stderr"; exit 1 }
-			print line >> (relock ".txt")
-			print name " @ file://" relock "/" norm(name); next }
-		  print }' "$req" > "$LEGDIR/requirements-$n.txt"
-	FILTERED="$FILTERED -r $LEGDIR/requirements-$n.txt"
-done
-REQS=$FILTERED
-# Split into words but never globbed (psycopg[c]).
-set -f
-# shellcheck disable=SC2086  # word lists
-set -- $REQS "$@"
-set +f
-
 rm -f "$OUTDIR/$ARCHIVE"
 echo "$CHOICE" > "$OUTDIR/choice-$CROSS_NAME-$CROSS_ARCH"
 if [ "$CHOICE" = system ]; then
 	echo "$CROSS_NAME $CROSS_ARCH: the release's own Python is used (installer/cross/targets); nothing to build"
 	exit 0
 fi
+PIPSRC=$LEGDIR/pip-src
+rm -rf "$PIPSRC"
+mkdir -p "$LEGDIR"
+rm -f "$LEGDIR/relock.txt"
+LOCKS=""
+for req in $REQS; do
+	[ "$req" = "-r" ] || LOCKS="$LOCKS $req"
+done
+SKIPS=""
+for name in ${RUNTIME_SKIP:-}; do
+	SKIPS="$SKIPS --skip $name"
+done
+# shellcheck disable=SC2086  # word lists
+python3 -I "$REPO/scripts/requirements_lock.py" sources "$PIPSRC" "$LEGDIR/requirements-pinned.txt" \
+	$LOCKS $SKIPS || die "the pinned sources could not be fetched and checked (above); refusing to build"
+awk -v relock="$LEGDIR/relock" '
+	function norm(s) { s = tolower(s); gsub(/[-_.]+/, "-", s); return s }
+	{ name = $0; sub(/[ \t]*[\[<>=!~;#@ \t].*$/, "", name)
+	  if (name != "" && norm(name) == "pillow") {
+		line = $0; note = ""
+		if (match(line, /[ \t]+#/)) { note = substr(line, RSTART); line = substr(line, 1, RSTART - 1) }
+		print line " --config-settings platform-guessing=disable" note; next }
+	  if (name != "" && norm(name) == "watchfiles") {
+		line = $0; sub(/[ \t]+#.*$/, "", line)
+		if (line !~ /^[A-Za-z0-9_.-]+==[^ ;]+$/) { print "installer/cross: " $0 ": pin it with ==" > "/dev/stderr"; exit 1 }
+		print line >> (relock ".txt")
+		print name " @ file://" relock "/" norm(name); next }
+	  print }' "$LEGDIR/requirements-pinned.txt" > "$LEGDIR/requirements-1.txt"
+REQS="--no-index --find-links $PIPSRC -r $LEGDIR/requirements-1.txt"
+# Split into words but never globbed.
+set -f
+# shellcheck disable=SC2086  # word lists
+set -- $REQS "$@"
+set +f
 
 echo "Leg $CROSS_NAME $CROSS_ARCH: $TRIPLE, $BASELINE_CFLAGS, prefix $PREFIX, cache $LEGDIR"
 started=$(date +%s)
