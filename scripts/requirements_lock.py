@@ -30,6 +30,16 @@ for it (checked on download) followed by our own SHA-512 of the same bytes
                                         gets "name==version ; marker" lines
                                         (the BSD runtimes build from DIR
                                         only: installer/cross/build.sh)
+  requirements_lock.py local-lock DIR OUT [LOCK ...] [--unlocked NAME]
+                    [--prefer-local]    OUT: the LOCKs (default
+                                        requirements-lock.txt) with the
+                                        digests of the wheels in DIR that
+                                        we built (riscv64-wheels.yml) added,
+                                        in the same format.  Each file must
+                                        be a locked project at its locked
+                                        version, or nothing is written.  The
+                                        packages that carry those wheels
+                                        install with --require-hashes from it
 
 ``lock`` resolves with ``uv pip compile --universal --python-version 3.11``
 (one resolution with markers for Linux, macOS, Windows and the BSDs on
@@ -40,7 +50,8 @@ interpreter can install (PyPy, GraalPy, free-threaded and pre-3.11 CPython
 wheels) are left out; the rest are downloaded once into the same cache to
 compute their SHA-512.
 
-``check``, ``verify`` and ``sources`` use the standard library only.
+``check``, ``verify``, ``sources`` and ``local-lock`` use the standard
+library only.
 Same file in sysmanage and sysmanage-agent.
 """
 
@@ -330,6 +341,112 @@ def sources(entries: dict, directory: Path) -> tuple:
     return problems, kept
 
 
+# --- local-lock (offline) -----------------------------------------------------
+
+LOCAL_FIX = (
+    "the wheels were not built from requirements-lock.txt: rebuild them at the"
+    " locked versions (.github/workflows/riscv64-wheels.yml builds from the"
+    " lock), then build the package again"
+)
+
+LOCAL_HEADER = """\
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# AUTO-GENERATED when the package was built, by
+# `requirements_lock.py local-lock` (scripts/requirements_lock.py): DO NOT EDIT.
+# {sources}, with the SHA-256 and our SHA-512 of each wheel in the package
+# that was built for its processor (no published digest names those) added
+# to its project's pin.  Every wheel is at its locked version.
+"""
+
+
+def _locked_versions(entries: dict, name: str) -> list:
+    return sorted(version for project, version in entries if project == name)
+
+
+def _local_pair(entries: dict, path: Path):
+    """(key, pair, problem) for one file of the wheel directory."""
+    key = project_of(path.name)
+    if key not in entries:
+        versions = _locked_versions(entries, key[0])
+        if not versions:
+            return key, None, f"{path.name}: {key[0]} is not in the lock"
+        return (
+            key,
+            None,
+            (
+                f"{path.name}: {key[0]} {key[1]} is not the locked version"
+                f" ({', '.join(versions)})"
+            ),
+        )
+    data = path.read_bytes()
+    pair = (hashlib.sha256(data).hexdigest(), hashlib.sha512(data).hexdigest())
+    pairs = entries[key]["pairs"]
+    if pair not in pairs and any(
+        pair[0] == known[0] or pair[1] == known[1] for known in pairs
+    ):
+        return key, None, f"{path.name}: only one of its digests is the pinned one"
+    return key, pair, None
+
+
+def local_lock(entries: dict, directory: Path, unlocked=(), prefer_local=False):
+    """(entries with the digests of the files in ``directory`` added, problems).
+
+    A file already pinned (a wheel PyPI publishes) changes nothing; a wheel
+    we built adds its (sha256, sha512) pair to its project's pin.  With
+    ``prefer_local`` a project with a built wheel keeps only the built
+    wheels' pairs: pip ranks a file whose published digest is allowed above
+    a local file (which has none), so it would build the published source
+    archive again instead of taking the wheel."""
+    skip = {normalize(name) for name in unlocked}
+    derived = {
+        key: {"marker": entry["marker"], "pairs": list(entry["pairs"])}
+        for key, entry in entries.items()
+    }
+    built, problems = {}, []
+    files = sorted(p for p in directory.iterdir() if p.is_file())
+    for path in files:
+        if project_of(path.name)[0] in skip:
+            continue
+        key, pair, problem = _local_pair(entries, path)
+        if problem:
+            problems.append(problem)
+        elif pair not in derived[key]["pairs"] and pair not in built.get(key, []):
+            built.setdefault(key, []).append(pair)
+    for key, pairs in built.items():
+        if prefer_local:
+            derived[key]["pairs"] = []
+        derived[key]["pairs"].extend(pairs)
+    return derived, problems
+
+
+def render_entries(entries: dict, header: str) -> str:
+    """Entries (as ``parse`` returns them) in the lock's own format."""
+    out = [header.rstrip("\n")]
+    for (name, version), entry in entries.items():
+        lines = [
+            f"{name}=={version}" + (f" ; {entry['marker']}" if entry["marker"] else "")
+        ]
+        for sha256, sha512 in entry["pairs"]:
+            lines.append(f"    --hash=sha256:{sha256}")
+            lines.append(f"    --hash=sha512:{sha512}")
+        out.append(" \\\n".join(lines))
+    return "\n".join(out) + "\n"
+
+
+def _run_local_lock(args) -> tuple:
+    derived, problems = local_lock(
+        _parsed(args.lock), args.directory, args.unlocked, args.prefer_local
+    )
+    if not problems:
+        names = " and ".join(path.name for path in args.lock)
+        header = LOCAL_HEADER.format(sources=f"The pins of {names}")
+        args.out.write_text(render_entries(derived, header), encoding="utf-8")
+    return problems, LOCAL_FIX
+
+
 # --- lock (network) ------------------------------------------------------------
 
 
@@ -525,6 +642,25 @@ def _arguments(argv):
         help="a project left out of the build (name each one; its own dependencies"
         " are not dropped with it)",
     )
+    local_cmd = commands.add_parser(
+        "local-lock",
+        help="the LOCKs plus the digests of the wheels built for this processor",
+    )
+    local_cmd.add_argument("directory", type=Path)
+    local_cmd.add_argument("out", type=Path)
+    local_cmd.add_argument("lock", type=Path, nargs="*", default=[LOCK])
+    local_cmd.add_argument(
+        "--unlocked",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="a project in DIR on purpose that the LOCKs do not pin (pip)",
+    )
+    local_cmd.add_argument(
+        "--prefer-local",
+        action="store_true",
+        help="a project with a built wheel keeps only the built wheels' digests",
+    )
     return parser.parse_args(argv)
 
 
@@ -539,6 +675,8 @@ def _run(args) -> tuple:
             SOURCE.read_text(encoding="utf-8"), LOCK.read_text(encoding="utf-8")
         )
         return problems, STALE_FIX
+    if args.command == "local-lock":
+        return _run_local_lock(args)
     if args.command == "sources":
         problems, kept = sources(without(_parsed(args.lock), args.skip), args.directory)
         if not problems:
@@ -553,7 +691,8 @@ def _run(args) -> tuple:
 
 def main(argv=None) -> int:
     """Command line: lock | check | verify DIR [LOCK ...] [--unlocked NAME] |
-    sources DIR PLAIN LOCK... [--skip NAME]."""
+    sources DIR PLAIN LOCK... [--skip NAME] |
+    local-lock DIR OUT [LOCK ...] [--unlocked NAME] [--prefer-local]."""
     args = _arguments(argv)
     try:
         if args.command == "lock":
@@ -570,6 +709,9 @@ def main(argv=None) -> int:
             # author of a Dependabot update sees the fix without opening the log.
             print(f"::error title=requirements-lock.txt is stale::{fix}")
         return 1
+    if args.command == "local-lock":
+        print(f"[OK] {args.out}: the lock and the wheels in {args.directory}")
+        return 0
     done = {"verify": "verified", "sources": "sources fetched and verified"}
     print(f"[OK] requirements-lock.txt {done.get(args.command, 'is current')}")
     return 0

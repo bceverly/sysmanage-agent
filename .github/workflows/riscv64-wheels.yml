@@ -10,8 +10,13 @@
 # release's wheels are built in an emulated riscv64 container OF THAT RELEASE,
 # so they match the Python its builder has.
 #
+# The wheels are built at exactly the versions requirements-lock.txt pins,
+# from files held to its digests (pip --require-hashes; ROADMAP 28.28), so
+# debian/rules can derive the lock the package installs them with
+# (requirements_lock.py local-lock), which refuses any other version.
+#
 # That build is slow (Rust under QEMU), so its wheels are cached until the
-# dependency list changes, and for at most a month.  GitHub shares a cache only
+# lock changes.  GitHub shares a cache only
 # from the default branch, and the release workflow runs on tags -- so this
 # workflow also runs on main (when dependencies change, and monthly) to keep a
 # cache every release can restore.  A release that finds it costs ~1 minute.
@@ -21,13 +26,13 @@ on:
   workflow_call:
   workflow_dispatch:
   schedule:
-    - cron: "17 3 1 * *"  # monthly: the cache key turns over with the month
+    - cron: "17 3 1 * *"  # monthly: keeps the cache from expiring unused
   push:
     branches: [main]
     paths:
-      - "requirements.txt"
-      - "requirements-prod.txt"
-      - "scripts/update-requirements-prod.py"
+      - "requirements-lock.txt"
+      - "requirements-lock-pip.txt"
+      - "scripts/requirements_lock.py"
       - ".github/workflows/riscv64-wheels.yml"
       - "installer/python/pinned_python.py"
 
@@ -72,22 +77,15 @@ jobs:
 
       - uses: ./.github/actions/harden-apt
 
-      - name: Generate requirements-prod.txt
-        run: python3 scripts/update-requirements-prod.py
-
-      # The emulated build is slow, so its wheels are reused until the
-      # dependency list changes -- and at most a month, so a fix in a
-      # dependency that has no version floor here still arrives.
-      - name: Cache key
-        id: key
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      # The emulated build is slow, so its wheels are reused until the lock
+      # (or the Python they are built for) changes.
 
       - name: Reuse ${{ matrix.arch }} wheels
         id: cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ matrix.arch }}-wheels
-          key: ${{ matrix.arch }}-wheels-${{ matrix.release }}-${{ hashFiles('requirements-prod.txt', 'installer/python/pinned_python.py') }}-${{ steps.key.outputs.month }}
+          key: ${{ matrix.arch }}-wheels-locked-${{ matrix.release }}-${{ hashFiles('requirements-lock.txt', 'requirements-lock-pip.txt', 'scripts/requirements_lock.py', 'installer/python/pinned_python.py') }}
 
       - name: Enable ${{ matrix.arch }} emulation
         if: steps.cache.outputs.cache-hit != 'true'
@@ -141,10 +139,16 @@ jobs:
             # (2026-12-09).  The same job in sysmanage has it.
             export CC=gcc CXX=g++ AR=ar
             "$PY" -m venv /tmp/v
-            /tmp/v/bin/pip install -q --upgrade pip wheel
-            # Every requirement, transitive ones included: PyPI riscv64 wheels
-            # where they exist, built from source where they do not.
-            /tmp/v/bin/pip wheel --prefer-binary -r requirements-prod.txt -w "$ARCH-wheels"
+            # pip by version and digest (requirements-lock-pip.txt).
+            /tmp/v/bin/pip install -q --require-hashes -r requirements-lock-pip.txt
+            # Every requirement at its locked version, transitive ones
+            # included: PyPI wheels for this processor where they exist, built
+            # from the pinned source archive where they do not, every
+            # download held to its pinned digest.
+            /tmp/v/bin/pip wheel --prefer-binary --require-hashes -r requirements-lock.txt -w "$ARCH-wheels"
+            # What debian/rules will check: every wheel at its locked version.
+            /tmp/v/bin/python -I scripts/requirements_lock.py local-lock \
+              "$ARCH-wheels" /tmp/package-lock.txt requirements-lock.txt
             chown -R "$(stat -c %u:%g /w)" "$ARCH-wheels"
           '
           ls -l "$ARCH-wheels"

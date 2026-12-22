@@ -632,6 +632,8 @@ jobs:
           cp main.py "$TAR_DIR/"
           cp alembic.ini "$TAR_DIR/"
           cp requirements-prod.txt "$TAR_DIR/"
+          # The hash-pinned locks the spec installs from (ROADMAP 28.28).
+          cp requirements-lock.txt requirements-lock-pip.txt "$TAR_DIR/"
           cp README.md "$TAR_DIR/" || touch "$TAR_DIR/README.md"
           cp LICENSE "$TAR_DIR/" || touch "$TAR_DIR/LICENSE"
 
@@ -860,6 +862,8 @@ jobs:
           cp main.py "$TAR_DIR/"
           cp alembic.ini "$TAR_DIR/"
           cp requirements-prod.txt "$TAR_DIR/"
+          # The hash-pinned locks the spec installs from (ROADMAP 28.28).
+          cp requirements-lock.txt requirements-lock-pip.txt "$TAR_DIR/"
           cp README.md "$TAR_DIR/" || touch "$TAR_DIR/README.md"
           cp LICENSE "$TAR_DIR/" || touch "$TAR_DIR/LICENSE"
 
@@ -4926,7 +4930,10 @@ jobs:
             fi
             "$PY" -c "import sys; assert sys.byteorder == \"big\", sys.byteorder; print(\"byte order:\", sys.byteorder, sys.version)"
             "$PY" -m venv /tmp/v
-            /tmp/v/bin/pip install -q --no-index --find-links s390x-wheels -r requirements-prod.txt
+            # The release wheels, hash-pinned as debian/rules installs them:
+            # the lock with the built wheels' digests added (ROADMAP 28.28).
+            /tmp/v/bin/python -I scripts/requirements_lock.py local-lock s390x-wheels /tmp/s390x-lock.txt requirements-lock.txt
+            /tmp/v/bin/pip install -q --no-index --find-links s390x-wheels --require-hashes -r /tmp/s390x-lock.txt
             /tmp/v/bin/pip install -q -r s390x-test-tools.txt
             /tmp/v/bin/python -m pytest $TESTS -q -p no:cacheprovider -n 4
           ' 2>&1 | tee "$RUNNER_TEMP/s390x.log"
@@ -5500,6 +5507,8 @@ jobs:
           cp "$WORKSPACE"/alembic.ini /tmp/"$TAR_NAME"/
           cp "$WORKSPACE"/requirements.txt /tmp/"$TAR_NAME"/
           cp "$WORKSPACE"/requirements-prod.txt /tmp/"$TAR_NAME"/
+          # The hash-pinned locks the spec installs from (ROADMAP 28.28).
+          cp "$WORKSPACE"/requirements-lock.txt "$WORKSPACE"/requirements-lock-pip.txt /tmp/"$TAR_NAME"/
           cp "$WORKSPACE"/README.md /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/README.md
           cp "$WORKSPACE"/LICENSE /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/LICENSE
 
@@ -5857,6 +5866,8 @@ jobs:
           cp "$WORKSPACE"/alembic.ini /tmp/"$TAR_NAME"/
           cp "$WORKSPACE"/requirements.txt /tmp/"$TAR_NAME"/
           cp "$WORKSPACE"/requirements-prod.txt /tmp/"$TAR_NAME"/
+          # The hash-pinned locks the spec installs from (ROADMAP 28.28).
+          cp "$WORKSPACE"/requirements-lock.txt "$WORKSPACE"/requirements-lock-pip.txt /tmp/"$TAR_NAME"/
           cp "$WORKSPACE"/README.md /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/README.md
           cp "$WORKSPACE"/LICENSE /tmp/"$TAR_NAME"/ || touch /tmp/"$TAR_NAME"/LICENSE
 

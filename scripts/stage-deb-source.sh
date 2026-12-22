@@ -18,6 +18,11 @@ DEST="../sysmanage-agent-$VERSION"
 mkdir -p "$DEST"
 cp -r src "$DEST/"
 cp main.py alembic.ini requirements.txt requirements-prod.txt "$DEST/"
+# The locks debian/rules installs from, hash-pinned (ROADMAP 28.28), and the
+# script that adds the digests of the wheels built for this processor.
+cp requirements-lock.txt requirements-lock-pip.txt "$DEST/"
+mkdir -p "$DEST/scripts"
+cp scripts/requirements_lock.py "$DEST/scripts/"
 cp README.md "$DEST/" 2>/dev/null || touch "$DEST/README.md"
 cp -r installer/ubuntu/debian "$DEST/"
 

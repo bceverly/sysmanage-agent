@@ -60,6 +60,17 @@ override_dh_auto_install:
 	cp alembic.ini debian/sysmanage-agent/opt/sysmanage-agent/
 	cp requirements-prod.txt debian/sysmanage-agent/opt/sysmanage-agent/
 
+	# Hash-pinned (ROADMAP 28.28).  vendor/ holds the published wheels the
+	# release checked against requirements-lock.txt, pip's wheel
+	# (requirements-lock-pip.txt) and, for riscv64, ppc64el and s390x, the
+	# wheels CI built (riscv64-wheels.yml), which no published digest names.
+	# requirements-lock-vendor.txt is the lock with those built wheels'
+	# SHA-256 and SHA-512 added; a wheel that is not a locked project at its
+	# locked version fails the build here.
+	python3 -I scripts/requirements_lock.py local-lock vendor $(APP)/requirements-lock-vendor.txt \
+		requirements-lock.txt --unlocked pip
+	install -m 644 requirements-lock.txt requirements-lock-pip.txt $(APP)/
+
 	# Create virtualenv and install production Python dependencies from vendor directory
 	# (Launchpad builds have no network access, so we use pre-downloaded wheels)
 	@echo "Agent Python: $(AGENT_PYTHON) ($(VENV_PYTHON))"
@@ -74,8 +85,8 @@ endif
 	$(VENV_PYTHON) -m venv $(APP)/.venv
 	# Upgrade pip from the vendored wheel first: older series' pip rejects
 	# riscv64 manylinux wheels (see the Launchpad vendor step).
-	debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --find-links=vendor --upgrade pip
-	debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --prefer-binary --find-links=vendor -r requirements-prod.txt
+	debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --find-links=vendor --require-hashes -r requirements-lock-pip.txt
+	debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --prefer-binary --find-links=vendor --require-hashes -r $(APP)/requirements-lock-vendor.txt
 	# The venv must work where it is installed, not where it was built: the
 	# build path is in pyvenv.cfg, activate and every console script.  With
 	# it stripped the postinst keeps this venv instead of deleting it and

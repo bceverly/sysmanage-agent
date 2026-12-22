@@ -148,6 +148,8 @@ rm -f %{buildroot}/opt/sysmanage-agent/src/security/pqnative/*.c %{buildroot}/op
 install -m 644 main.py %{buildroot}/opt/sysmanage-agent/
 install -m 644 alembic.ini %{buildroot}/opt/sysmanage-agent/
 install -m 644 requirements-prod.txt %{buildroot}/opt/sysmanage-agent/
+# The hash-pinned locks every pip install uses (ROADMAP 28.28; ensure-venv.sh).
+install -m 644 requirements-lock.txt requirements-lock-pip.txt %{buildroot}/opt/sysmanage-agent/
 install -m 755 installer/common/ensure-venv.sh %{buildroot}/opt/sysmanage-agent/ensure-venv.sh
 
 # Copy vendor directory for offline installation
@@ -167,8 +169,9 @@ VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agen
 %endif
 "$VENV_PYTHON" -m venv %{buildroot}/opt/sysmanage-agent/.venv
 "%{buildroot}/opt/sysmanage-agent/.venv/bin/python3" -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
-%{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --upgrade pip --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
-%{buildroot}/opt/sysmanage-agent/.venv/bin/pip install -r requirements-prod.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
+# Hash-pinned (ROADMAP 28.28): vendor/ holds the files of the locks.
+%{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --require-hashes -r requirements-lock-pip.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
+%{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --require-hashes -r requirements-lock.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
 
 # Fix virtualenv paths to use final installation directory instead of buildroot
 sed -i 's|%{buildroot}||g' %{buildroot}/opt/sysmanage-agent/.venv/pyvenv.cfg

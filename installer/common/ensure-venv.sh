@@ -23,6 +23,13 @@
 #      operator's PIP_FIND_LINKS / PIP_INDEX_URL, or PyPI) -- and swapped
 #      in only when complete.  If that fails the existing venv is left as
 #      it was, so a failed upgrade never takes away a working agent.
+#
+# Hash-pinned (ROADMAP 28.28): every install is pip --require-hashes from
+# the locks the package ships -- requirements-lock.txt (each file's
+# published SHA-256 and our SHA-512), requirements-lock-vendor.txt (the
+# same with the SHA-256 and SHA-512 of the wheels CI built for riscv64,
+# ppc64el and s390x added when the package was built) and pip's own
+# requirements-lock-pip.txt.
 set -u
 
 APP_DIR="$1"
@@ -30,6 +37,10 @@ PYTHON="$2"
 VENV="$APP_DIR/.venv"
 NEW="$APP_DIR/.venv.new"
 REQS="$APP_DIR/requirements-prod.txt"
+LOCK="$APP_DIR/requirements-lock.txt"
+VENDOR_LOCK="$APP_DIR/requirements-lock-vendor.txt"
+[ -f "$VENDOR_LOCK" ] || VENDOR_LOCK="$LOCK"
+PIP_LOCK="$APP_DIR/requirements-lock-pip.txt"
 
 # What a venv built here was built from: the requirements, the wheels the
 # package ships and the interpreter.  A venv built at install time (the
@@ -40,7 +51,7 @@ REQS="$APP_DIR/requirements-prod.txt"
 STAMP_NAME=".sysmanage-build"
 build_id() {
     {
-        cat "$REQS"
+        cat "$REQS" "$LOCK"
         if [ -d "$APP_DIR/vendor" ]; then
             ls -1 "$APP_DIR/vendor"
         fi
@@ -83,13 +94,14 @@ if ! "$PYTHON" -m venv "$NEW"; then
 fi
 installed=1
 if [ -d "$APP_DIR/vendor" ]; then
-    "$NEW/bin/pip" install --quiet --no-index --find-links="$APP_DIR/vendor" --upgrade pip \
-        && "$NEW/bin/pip" install --quiet --no-index --find-links="$APP_DIR/vendor" -r "$REQS" \
+    "$NEW/bin/pip" install --quiet --no-index --find-links="$APP_DIR/vendor" --require-hashes -r "$PIP_LOCK" \
+        && "$NEW/bin/pip" install --quiet --no-index --find-links="$APP_DIR/vendor" --require-hashes -r "$VENDOR_LOCK" \
         && installed=0
 fi
 if [ "$installed" -ne 0 ]; then
-    "$NEW/bin/pip" install --quiet --upgrade pip \
-        && "$NEW/bin/pip" install --quiet -r "$REQS" \
+    # A newer pip is welcome, not required (offline it is not there).
+    "$NEW/bin/pip" install --quiet --require-hashes -r "$PIP_LOCK" || true
+    "$NEW/bin/pip" install --quiet --require-hashes -r "$LOCK" \
         && installed=0
 fi
 if [ "$installed" -eq 0 ]; then

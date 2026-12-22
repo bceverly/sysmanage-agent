@@ -1677,6 +1677,7 @@ installer-rpm-suse:
 	cp main.py "$$TAR_DIR/"; \
 	cp alembic.ini "$$TAR_DIR/"; \
 	cp requirements-prod.txt "$$TAR_DIR/"; \
+	cp requirements-lock.txt requirements-lock-pip.txt "$$TAR_DIR/"; \
 	cp README.md "$$TAR_DIR/" 2>/dev/null || touch "$$TAR_DIR/README.md"; \
 	cp LICENSE "$$TAR_DIR/" 2>/dev/null || touch "$$TAR_DIR/LICENSE"; \
 	mkdir -p "$$TAR_DIR/installer/opensuse"; \
@@ -1821,6 +1822,9 @@ installer-deb:
 	cp main.py "$$BUILD_DIR/"; \
 	cp alembic.ini "$$BUILD_DIR/"; \
 	cp requirements-prod.txt "$$BUILD_DIR/"; \
+	cp requirements-lock.txt requirements-lock-pip.txt "$$BUILD_DIR/"; \
+	mkdir -p "$$BUILD_DIR/scripts"; \
+	cp scripts/requirements_lock.py "$$BUILD_DIR/scripts/"; \
 	cp README.md "$$BUILD_DIR/" 2>/dev/null || touch "$$BUILD_DIR/README.md"; \
 	echo "✓ Application source copied (excluding test artifacts)"; \
 	echo ""; \
@@ -2044,6 +2048,7 @@ installer-rpm:
 	cp main.py "$$TAR_DIR/"; \
 	cp alembic.ini "$$TAR_DIR/"; \
 	cp requirements-prod.txt "$$TAR_DIR/"; \
+	cp requirements-lock.txt requirements-lock-pip.txt "$$TAR_DIR/"; \
 	cp README.md "$$TAR_DIR/" 2>/dev/null || touch "$$TAR_DIR/README.md"; \
 	cp LICENSE "$$TAR_DIR/" 2>/dev/null || touch "$$TAR_DIR/LICENSE"; \
 	mkdir -p "$$TAR_DIR/installer/centos"; \
@@ -3611,14 +3616,12 @@ deploy-launchpad:
 		echo "Creating vendor directory for Python $$PYTHON_VERSION..."; \
 		rm -rf vendor; \
 		mkdir -p vendor; \
-		pip3 download -r requirements-prod.txt -d vendor \
+		pip3 download --require-hashes -r requirements-lock-pip.txt -d vendor --only-binary=:all:; \
+		pip3 download -r requirements-lock.txt -d vendor \
 			--python-version "$$PYTHON_VERSION" \
 			--platform manylinux2014_x86_64 \
 			--platform manylinux_2_17_x86_64 \
 			--only-binary=:all:; \
-		pip3 download -r requirements-prod.txt -d vendor \
-			--python-version "$$PYTHON_VERSION" \
-			--no-binary :all: 2>/dev/null || true; \
 		echo "Downloaded $$(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels"; \
 		\
 		WORK_DIR="/tmp/sysmanage-agent-$$RELEASE"; \
@@ -3743,6 +3746,7 @@ deploy-obs:
 	cp "$$WORKSPACE/alembic.ini" "/tmp/$$TAR_NAME/"; \
 	cp "$$WORKSPACE/requirements.txt" "/tmp/$$TAR_NAME/"; \
 	cp "$$WORKSPACE/requirements-prod.txt" "/tmp/$$TAR_NAME/"; \
+	cp "$$WORKSPACE/requirements-lock.txt" "$$WORKSPACE/requirements-lock-pip.txt" "/tmp/$$TAR_NAME/"; \
 	cp "$$WORKSPACE/README.md" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/README.md"; \
 	cp "$$WORKSPACE/LICENSE" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/LICENSE"; \
 	mkdir -p "/tmp/$$TAR_NAME/installer/opensuse"; \
@@ -3759,18 +3763,18 @@ deploy-obs:
 	rm -rf /tmp/vendor; \
 	mkdir -p /tmp/vendor; \
 	echo "Downloading pip wheel (needed to upgrade old pip in build chroot)..."; \
-	pip3 download pip -d /tmp/vendor --only-binary=:all:; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock-pip.txt" -d /tmp/vendor --only-binary=:all:; \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 311 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 311 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 311 \
 		--no-binary :all: 2>/dev/null || true; \
 	cd /tmp; \
@@ -3867,6 +3871,7 @@ deploy-copr:
 	cp "$$WORKSPACE/alembic.ini" "/tmp/$$TAR_NAME/"; \
 	cp "$$WORKSPACE/requirements.txt" "/tmp/$$TAR_NAME/"; \
 	cp "$$WORKSPACE/requirements-prod.txt" "/tmp/$$TAR_NAME/"; \
+	cp "$$WORKSPACE/requirements-lock.txt" "$$WORKSPACE/requirements-lock-pip.txt" "/tmp/$$TAR_NAME/"; \
 	cp "$$WORKSPACE/README.md" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/README.md"; \
 	cp "$$WORKSPACE/LICENSE" "/tmp/$$TAR_NAME/" || touch "/tmp/$$TAR_NAME/LICENSE"; \
 	mkdir -p "/tmp/$$TAR_NAME/installer/centos" "/tmp/$$TAR_NAME/installer/common" "/tmp/$$TAR_NAME/installer/python"; \
@@ -3881,15 +3886,15 @@ deploy-copr:
 	rm -rf /tmp/vendor; \
 	mkdir -p /tmp/vendor; \
 	echo "Downloading pip wheel (needed to upgrade old pip in EPEL 8 build chroot)..."; \
-	pip3 download pip -d /tmp/vendor --only-binary=:all:; \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock-pip.txt" -d /tmp/vendor --only-binary=:all:; \
 	echo "Downloading wheels for Python 3.9 x86_64 (EPEL 9, CentOS Stream 9, Amazon Linux 2023)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.9.21 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.9 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.9.21 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
@@ -3915,49 +3920,49 @@ deploy-copr:
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all: 2>/dev/null || true; \
 	echo "Downloading wheels for Python 3.11 x86_64 (EPEL 8)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.11.11 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.11 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.11.11 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.12 x86_64 (EPEL 10, CentOS Stream 10)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.12.11 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.12 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.12.11 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.13 x86_64 (Fedora 41, 42)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.13.1 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.13 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.13.1 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.14 x86_64 (Fedora 43)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.14.0 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.14 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-prod.txt" -d /tmp/vendor \
+	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.14.0 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
