@@ -39,7 +39,10 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/dnf install -y qemu-kvm libvirt vir
 # this account made.
 
 # Firmware updates via fwupd (apply_fwupd_updates).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/fwupdmgr update *
+# NO ``fwupdmgr update *`` rule (28.3, 2026-12-22): ``--allow-older`` /
+# ``--allow-reinstall`` flashed old firmware back.  The root helper's ``run``
+# takes exactly ``update <40-hex device id> --assume-yes`` (agent-helper-run
+# FWUPD_SHAPES).
 
 # Snap / Flatpak -- rare on RHEL family but supported when installed.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/snap refresh *
@@ -100,11 +103,14 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/flatpak uninstall -y *
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
-# ``sudo sha256sum``.  Bare-binary grants; without them the run dies at
+# ``sudo sha256sum``.  Without them the run dies at
 # BUILDING_ISO with a sudo password prompt.
 # The ISO build itself (``sudo xorriso``, a top-level plan step) goes to the
 # root helper's plan_step, exactly as signed (28.3, 2026-12-20).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum
+# 28.3 (2026-12-22): only the forms used -- ``-c -`` (a check list on standard
+# input, the engines' shells) and ``-- <files>`` (the restore drill's probe);
+# a plan's top-level ``sudo sha256sum <file>`` goes to plan_step.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum -c -, /usr/bin/sha256sum -- *
 
 
 # Systemd Service Management: start / stop / restart / enable / disable go
@@ -171,7 +177,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/update-ca-trust
 # enforce; the apt index generation was rewritten to run unprivileged and be
 # placed by a signed plan step instead.
 
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
+# 28.3 (2026-12-22): ``-d`` and ``-f`` only, the forms the plans use.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test -d *, /usr/bin/test -f *, /bin/test -d *, /bin/test -f *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ln -s /var/lib/snapd/snap /snap, /bin/ln -s /var/lib/snapd/snap /snap
 
 # Hardware health reads (Phase 23.1) -- READ-ONLY, exact argument forms.
@@ -435,8 +442,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/lvs --reportformat json -o lv_name
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/lvs --reportformat json -o lv_name\,vg_name\,segtype\,lv_health_status\,sync_percent\,raid_mismatch_count\,lv_attr
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs filesystem show *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs filesystem show *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/btrfs device stats *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs device stats *
+# ``btrfs device stats <mount>`` runs through the root helper's ``run``
+# (28.3, 2026-12-22): ``device stats *`` also took ``-z``, which zeroes
+# the error counters a failing disk is judged by.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ipmitool sdr elist
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ipmitool sel elist
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/ipmitool sel time get
@@ -482,10 +490,15 @@ sysmanage-agent ALL=(ALL) NOPASSWD: SYSMANAGE_COMPLIANCE_READ
 # ``zfs snapshot -r <dataset>@sysmanage-<run id>`` and the off-site copy's
 # ``zfs snapshot <dataset>@sysmanage-offsite-<time> ...``, never of a dataset
 # mounted on a system tree (agent-helper-run ZFS_SNAPSHOT, _check_zfs).
-# The btrfs seal takes a read-only snapshot of the repository subvolume
-# (``btrfs subvolume snapshot -r <subvolume> <dir>/sysmanage-<run id>``); the
-# agent validates both paths before it asks.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume snapshot -r *, /usr/sbin/btrfs subvolume snapshot -r *, /sbin/btrfs subvolume snapshot -r *
+# The btrfs seal takes read-only snapshots of the target subvolume and of
+# each repository in it (``btrfs subvolume snapshot -r <subvolume>[/<repo>]
+# <dir>/sysmanage-<run id>/<target|repo>``): NO ``btrfs subvolume snapshot -r
+# *`` rule (28.3, 2026-12-22: a read-only snapshot of / kept today's setuid
+# binaries after an update fixed them, for this account to run later).  The
+# root helper's ``run`` takes only that form, never of a system filesystem,
+# with both paths pinned (agent-helper-run BTRFS_SHAPES, _pin_btrfs).  Nor a
+# ``btrfs subvolume create *`` rule: Prepare's ``<host>-<8 hex>[-enc]``
+# subvolume and the swap subvolume go through ``run`` too.
 # "Prepare storage for this host" (started by an administrator from the
 # Backups page): the repository becomes its own ZFS dataset or btrfs
 # subvolume.  Hosts reach it through restate-proxy alone: nothing is exported
@@ -533,7 +546,6 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume snapshot -r *, /usr
 # failed writing /root/.launchpadlib).  The package manager runs through the
 # root helper's ``run`` (``run -- nsenter --mount=/proc/1/ns/mnt -- <package
 # manager> ...``, ROADMAP 28.3).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs subvolume create *, /usr/sbin/btrfs subvolume create *, /sbin/btrfs subvolume create *
 # Then the repository directory is made append-only (chattr +a) by the root
 # helper (agent-helper-backup, storage_protect; storage_retire clears it):
 # NO chattr rule (28.3, 2026-12-20: ``chattr -a -i -R /`` cleared every
@@ -580,8 +592,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapon /sysmanage.swap, /usr/sbin/
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/swapoff /sysmanage.swap, /usr/sbin/swapoff /var/sysmanage.swap, /usr/sbin/swapoff /home/sysmanage.swap, /usr/sbin/swapoff /usr/sysmanage.swap, /sbin/swapoff /sysmanage.swap, /sbin/swapoff /var/sysmanage.swap, /sbin/swapoff /home/sysmanage.swap, /sbin/swapoff /usr/sysmanage.swap
 
 # The antivirus memory floor on btrfs (G-21): SysManage's swap file in a
-# subvolume of its own (<mount>/sysmanage-swap, created by the btrfs
-# subvolume rule above, deleted by the root helper's swap_remove), made by ``btrfs filesystem mkswapfile`` at
+# subvolume of its own (<mount>/sysmanage-swap, created through the root
+# helper's ``run``, deleted by its swap_remove), made by ``btrfs filesystem mkswapfile`` at
 # exactly 1 to 8 GB, then turned on and off.  Each size and path is spelled
 # out, as for dd: sudo-rs allows no wildcard inside an argument.
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/btrfs filesystem mkswapfile --size 1g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 2g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 3g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 4g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 5g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 6g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 7g /sysmanage-swap/sysmanage.swap, /usr/bin/btrfs filesystem mkswapfile --size 8g /sysmanage-swap/sysmanage.swap

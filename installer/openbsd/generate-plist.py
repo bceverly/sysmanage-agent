@@ -134,10 +134,13 @@ def generate_plist():
         [
             "share/examples/sysmanage-agent/",
             "share/examples/sysmanage-agent/sysmanage-agent-system.yaml",
-            "@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml",
-            "@mode 0644",
+            # The example's copy in /etc is root's alone (28.3, 2026-12-22): an
+            # operator who fills it in puts the server and its token there.
+            "@mode 0600",
             "@owner root",
             "@group wheel",
+            "@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml",
+            "@mode 0644",
             "share/examples/sysmanage-agent/agent-helper.json",
             "@sample ${SYSCONFDIR}/sysmanage-agent-helper.json",
             "@mode",

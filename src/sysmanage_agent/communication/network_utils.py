@@ -75,8 +75,8 @@ class NetworkUtils:
                 # Try to enhance with FQDN
                 enhanced = self._enhance_hostname_with_fqdn(hostname)
                 return enhanced if enhanced else hostname
-        except OSError:
-            pass
+        except OSError as error:
+            self.logger.debug("socket.gethostname() failed: %s", error)
         return None
 
     def _enhance_hostname_with_fqdn(self, hostname: str) -> Optional[str]:
@@ -85,8 +85,8 @@ class NetworkUtils:
             fqdn = socket.getfqdn(hostname)
             if self._is_valid_hostname(fqdn) and fqdn != hostname:
                 return fqdn.strip()
-        except OSError:
-            pass
+        except OSError as error:
+            self.logger.debug("No FQDN for this host name: %s", error)
         return None
 
     def _try_hostname_from_files(self) -> Optional[str]:
@@ -102,8 +102,8 @@ class NetworkUtils:
                 hostname = self._read_hostname_file("/etc/myname")
                 if hostname:
                     return hostname
-        except OSError:
-            pass
+        except OSError as error:
+            self.logger.debug("Could not read the host name file: %s", error)
         return None
 
     def _read_hostname_file(self, filepath: str) -> Optional[str]:
@@ -123,8 +123,10 @@ class NetworkUtils:
                 local_ip = sock.getsockname()[0]
                 if local_ip:
                     return self._resolve_ip_to_hostname(local_ip)
-        except OSError:
-            pass
+        except OSError as error:
+            self.logger.debug(
+                "Could not find the local address for a reverse lookup: %s", error
+            )
         return None
 
     def _resolve_ip_to_hostname(self, ip_address: str) -> str:

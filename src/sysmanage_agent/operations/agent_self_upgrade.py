@@ -344,6 +344,12 @@ def as_declared(package: str) -> str:
 
 _SYSTEM_NAMES = {"openbsd": "OpenBSD", "freebsd": "FreeBSD", "netbsd": "NetBSD"}
 
+# The project's own package keys (ROADMAP 28.6), put there by the host's owner
+# following the install docs, never by the agent.  Where one is present the
+# package tool checks the release's signature instead of being told to skip it.
+APK_KEY = "/etc/apk/keys/sysmanage-release.rsa.pub"
+SIGNIFY_KEY = "/etc/signify/sysmanage-pkg.pub"
+
 
 def _elevated(argv: List[str], system: str) -> List[str]:
     """The privileged runner, for this module's lowercase system names."""
@@ -357,9 +363,11 @@ def install_steps(system: str, package: str) -> List[List[str]]:
         # The .pkg's preinstall unloads the job and its postinstall loads it.
         return [["/usr/sbin/installer", "-pkg", package, "-target", "/"]]
     if system == "openbsd":
-        # CI-built packages are unsigned; -r replaces the installed version.
+        # Releases sign with signify; a host that trusts the key has pkg_add
+        # check it.  -r replaces the installed version.
+        unsigned = [] if os.path.isfile(SIGNIFY_KEY) else ["-D", "unsigned"]
         return [
-            _elevated(["/usr/sbin/pkg_add", "-D", "unsigned", "-r", package], system),
+            _elevated(["/usr/sbin/pkg_add", *unsigned, "-r", package], system),
             _elevated(["/usr/sbin/rcctl", "restart", "sysmanage_agent"], system),
         ]
     if system == "freebsd":
@@ -377,11 +385,12 @@ def install_steps(system: str, package: str) -> List[List[str]]:
             _elevated(["/etc/rc.d/sysmanage_agent", "restart"], system),
         ]
     if system == "alpine":
-        # CI-built packages are signed with a throwaway key; the sha256 above
-        # is what was checked.  ``apk add`` of a file replaces the installed
-        # version.
+        # Releases sign with the project's key; a host without it installed
+        # relies on the sha256 above.  ``apk add`` of a file replaces the
+        # installed version.
+        untrusted = [] if os.path.isfile(APK_KEY) else ["--allow-untrusted"]
         return [
-            _elevated(["/sbin/apk", "add", "--allow-untrusted", package], system),
+            _elevated(["/sbin/apk", "add", *untrusted, package], system),
             _elevated(["/sbin/rc-service", "sysmanage-agent", "restart"], system),
         ]
     raise UpgradeError(f"no installer for {system}")
@@ -594,14 +603,17 @@ def _write_member(tar: tarfile.TarFile, member: tarfile.TarInfo, root: str) -> N
     if not target.startswith(root + os.sep):
         raise _refuse(member)
     if member.isdir():
+        # codeql[py/overly-permissive-file] directories of the signed agent package, 0755 as the package installs them
         os.makedirs(target, mode=0o755, exist_ok=True)
         return
+    # codeql[py/overly-permissive-file] directories of the signed agent package, 0755 as the package installs them
     os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
     source = tar.extractfile(member)
     if source is None:
         raise _refuse(member)
     with source, open(target, "wb") as handle:
         handle.write(source.read(member.size))
+    # codeql[py/overly-permissive-file] files of the signed agent package: programs 0755, the rest 0644, as the package installs them
     os.chmod(target, 0o755 if member.mode & 0o111 else 0o644)
 
 

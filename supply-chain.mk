@@ -17,10 +17,13 @@
 #   SUPPLY_MYPY_ARGS     paths and flags for mypy (empty = skipped)
 #   SUPPLY_GATING        analyzers already at zero, which now fail on a
 #                        finding: any of osv deptry vulture mypy (may be empty)
+#   SUPPLY_OSV_LOCKFILES the lockfiles of what this repository SHIPS (the
+#                        hash-locked runtime requirements, the frontend's
+#                        package-lock.json); empty = nothing shipped to scan
 #
 # Gating:   lint-hidden-chars, lint-opaque-content, lint-security-matrix,
 #           lint-malware-self-match (in `make lint`), lint-backdoor (in the semgrep security run),
-#           lint-workflows.
+#           lint-workflows, lint-osv-shipped.
 # Advisory: analyze-osv, analyze-deptry, analyze-vulture, analyze-types --
 #           they print a finding count and exit 0 until each is worked down;
 #           then the repository lists it in SUPPLY_GATING and it gates.
@@ -28,13 +31,13 @@
 SUPPLY_TOOLS = $(SUPPLY_PY) scripts/supply_chain_tools.py
 supply_mode = $(if $(filter $(1),$(SUPPLY_GATING)),,--advisory)
 
-.PHONY: lint-supply-chain lint-hidden-chars lint-opaque-content lint-workflows \
+.PHONY: lint-supply-chain lint-hidden-chars lint-opaque-content lint-workflows lint-osv-shipped \
 	lint-backdoor lint-security-matrix lint-malware-self-match analyze-supply-chain analyze-osv analyze-deptry \
 	analyze-vulture analyze-types
 
 # Every gating supply-chain check in one go.
 lint-supply-chain: lint-hidden-chars lint-opaque-content lint-workflows lint-backdoor \
-	lint-security-matrix lint-malware-self-match
+	lint-security-matrix lint-malware-self-match lint-osv-shipped
 
 # Trojan Source: bidi controls, invisible characters, look-alike letters.
 # Exceptions: supply-chain-hidden-allow.txt (each with a reason).
@@ -69,6 +72,19 @@ lint-backdoor: $(SUPPLY_SEMGREP_DEP)
 	@$(SUPPLY_PY) scripts/run_backdoor_rules.py --semgrep $(SUPPLY_SEMGREP)
 
 analyze-supply-chain: analyze-osv analyze-deptry analyze-vulture analyze-types
+
+# Known vulnerabilities in what the repository ships (ROADMAP 28.6): OSV.dev
+# over the exact versions of SUPPLY_OSV_LOCKFILES, GATING.  An advisory with
+# no fix is accepted only in osv-scanner.toml ([[IgnoredVulns]] with a reason
+# and an effectiveUntil date, so it comes back).  analyze-osv below scans every
+# requirements file, dev tools and >= ranges included, and stays a count.
+lint-osv-shipped:
+	@if [ -z "$(strip $(SUPPLY_OSV_LOCKFILES))" ]; then \
+		echo "lint-osv-shipped: this repository ships no locked dependencies"; \
+	else \
+		$(SUPPLY_TOOLS) run osv-scanner scan source --config osv-scanner.toml \
+			$(foreach f,$(SUPPLY_OSV_LOCKFILES),-L $(f)); \
+	fi
 
 # Known vulnerabilities in the lockfiles and requirements files (OSV.dev).
 analyze-osv:

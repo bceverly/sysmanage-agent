@@ -225,6 +225,7 @@ def main(argv=None) -> int:
             skipped.append(str(path))
     for path, line, names in findings:
         print(
+            # codeql[py/clear-text-logging-sensitive-data] the gate's own report: a file, a line and the secret-like NAMES it found, never a value
             f"{path}:{line}: a log call shows a secret-named value ({names}).  "
             "Log a fingerprint, a flag or the name instead, or put the reason "
             "on the line: # secret-log-ok: <why>"

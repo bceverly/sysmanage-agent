@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 16:52-0500\n"
+"POT-Creation-Date: 2026-12-22 10:58-0500\n"
 "Language: es\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -499,66 +499,70 @@ msgstr ""
 "Cambie el destino a restate-proxy en el servidor y la política de copia de "
 "seguridad se envía nuevamente."
 
-#: src/sysmanage_agent/backup/key_files.py:71
+#: src/sysmanage_agent/backup/key_files.py:74
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr ""
 "No se pudo preparar un sistema de archivos en RAM para la clave de copia de "
 "seguridad: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:76
+#: src/sysmanage_agent/backup/key_files.py:79
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "No se pudo instalar la clave de copia de seguridad: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:111
+#: src/sysmanage_agent/backup/key_files.py:123
 msgid "The server sent no usable keys"
 msgstr "El servidor no envió claves utilizables"
 
-#: src/sysmanage_agent/backup/key_files.py:113
+#: src/sysmanage_agent/backup/key_files.py:125
 msgid "The server sent something that is not a secret key"
 msgstr "El servidor envió algo que no es una clave secreta"
 
-#: src/sysmanage_agent/backup/key_files.py:121
+#: src/sysmanage_agent/backup/key_files.py:133
 msgid "No tmpfs to stage the key on"
 msgstr "No hay tmpfs donde preparar la clave"
 
-#: src/sysmanage_agent/backup/key_files.py:163
+#: src/sysmanage_agent/backup/key_files.py:183
 #: src/sysmanage_agent/core/package_vouch.py:56
 msgid "This host is not approved yet"
 msgstr "Este host todavía no está aprobado"
 
-#: src/sysmanage_agent/backup/key_files.py:179
+#: src/sysmanage_agent/backup/key_files.py:199
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr ""
 "El servidor no liberó la clave de copia de seguridad: HTTP %(status)s, "
 "%(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:187
+#: src/sysmanage_agent/backup/key_files.py:207
 #: src/sysmanage_agent/core/package_vouch.py:79
 msgid "no reason given"
 msgstr "sin motivo indicado"
 
-#: src/sysmanage_agent/backup/key_files.py:206
+#: src/sysmanage_agent/backup/key_files.py:226
 msgid "This operating system has no RAM file system for backup keys"
 msgstr ""
 "Este sistema operativo no tiene un sistema de archivos en RAM para las "
 "claves de copia de seguridad"
 
-#: src/sysmanage_agent/backup/key_files.py:420
-#: src/sysmanage_agent/backup/keys_mixin.py:64
+#: src/sysmanage_agent/backup/key_files.py:440
+#: src/sysmanage_agent/backup/keys_mixin.py:78
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "Este restate no puede firmar una instantánea; actualice restate."
 
-#: src/sysmanage_agent/backup/key_files.py:423
+#: src/sysmanage_agent/backup/key_files.py:443
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr ""
 "Este restate no puede descifrar un repositorio cifrado; actualice restate."
 
-#: src/sysmanage_agent/backup/keys_mixin.py:73
+#: src/sysmanage_agent/backup/keys_mixin.py:87
 msgid "A signing run needs its key"
 msgstr "Una ejecución de firma necesita su clave"
+
+#: src/sysmanage_agent/backup/keys_mixin.py:91
+msgid "This restate cannot sign with two keys; upgrade restate."
+msgstr "Este restate no puede firmar con dos claves; actualice restate."
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
@@ -582,8 +586,36 @@ msgstr ""
 "Este restate no puede leer una copia externa a través de restate-proxy; "
 "actualice restate."
 
+#: src/sysmanage_agent/backup/rekey_mixin.py:40
+msgid "This host has no encryption key for the backup policy"
+msgstr ""
+"Este host no tiene clave de cifrado para la política de copias de seguridad"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:44
+msgid "The backup policy's current key is not a post-quantum one"
+msgstr ""
+"La clave actual de la política de copias de seguridad no es poscuántica"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:63
+msgid "The server sent too many signing keys"
+msgstr "El servidor envió demasiadas claves de firma"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:77
+msgid "This restate cannot rekey a repository; upgrade restate."
+msgstr "Este restate no puede recifrar un repositorio; actualice restate."
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:87
+msgid "A rekey goes through restate-proxy, which this host cannot reach"
+msgstr "Un recifrado pasa por restate-proxy, al que este host no puede llegar"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:114
+msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
+msgstr ""
+"Este restate no puede eliminar el registro de deshacer de un recifrado; "
+"actualice restate."
+
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:655
+#: src/sysmanage_agent/operations/backup_operations.py:660
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "Esta versión de restate no admite: %s"
@@ -1589,26 +1621,26 @@ msgid "Files are waiting to be replaced at the next restart"
 msgstr ""
 "Los archivos están esperando para ser reemplazados en el próximo reinicio"
 
-#: src/sysmanage_agent/collection/reboot_state.py:129
+#: src/sysmanage_agent/collection/reboot_state.py:131
 #, python-format
 msgid "An update that needs a restart is waiting: %s"
 msgstr "Hay una actualización que requiere un reinicio pendiente: %s"
 
-#: src/sysmanage_agent/collection/reboot_state.py:138
+#: src/sysmanage_agent/collection/reboot_state.py:140
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
 msgstr "El kernel %(installed)s está instalado; %(running)s está en ejecución"
 
-#: src/sysmanage_agent/collection/reboot_state.py:147
+#: src/sysmanage_agent/collection/reboot_state.py:149
 msgid "An upgrade is waiting for a restart"
 msgstr "Una actualización está esperando un reinicio"
 
-#: src/sysmanage_agent/collection/reboot_state.py:154
+#: src/sysmanage_agent/collection/reboot_state.py:156
 msgid "A system patch was installed after the last restart"
 msgstr "Se instaló una parche de sistema después del último reinicio"
 
-#: src/sysmanage_agent/collection/reboot_state.py:160
+#: src/sysmanage_agent/collection/reboot_state.py:162
 msgid "A new kernel was installed after the last restart"
 msgstr "Se instaló un nuevo núcleo después del último reinicio"
 
@@ -1753,7 +1785,7 @@ msgstr "Falló la recopilación de paquetes winget: %s"
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
 #: src/sysmanage_agent/collection/update_detection_linux.py:343
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:260
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:262
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "Error al aplicar actualizaciones %s: %s"
@@ -3587,8 +3619,8 @@ msgid "Refused: a uid or gid must be a whole number above 0"
 msgstr "Rechazado: un uid o gid debe ser un número entero superior a 0"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:53
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:117
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:180
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:172
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:235
 #, python-format
 msgid "Repository not found: %s"
 msgstr "No se encontró el repositorio: %s"
@@ -3598,7 +3630,7 @@ msgid "Repository URL is required"
 msgstr "Se requiere la URL del repositorio"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:55
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:231
 #, python-format
 msgid "Repository already exists: %s"
 msgstr "El repositorio ya existe: %s"
@@ -3618,24 +3650,24 @@ msgid "Error listing %s repositories: %s"
 msgstr "Error al enumerar los repositorios de %s: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:266
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:122
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:188
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:177
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:243
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
 #: src/sysmanage_agent/operations/windows_repository_operations.py:238
 msgid "Repository removed successfully"
 msgstr "Se eliminó el repositorio correctamente"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:267
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:133
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:189
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:188
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:244
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
 #: src/sysmanage_agent/operations/windows_repository_operations.py:239
 msgid "Repository enabled successfully"
 msgstr "El repositorio se habilitó correctamente"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:268
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:135
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:190
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:245
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
 #: src/sysmanage_agent/operations/windows_repository_operations.py:240
 msgid "Repository disabled successfully"
@@ -3647,38 +3679,38 @@ msgid "Invalid repository URL: %s"
 msgstr "URL de repositorio no válida: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:295
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:110
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:187
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:165
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:242
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
 #: src/sysmanage_agent/operations/windows_repository_operations.py:187
 msgid "Repository added successfully"
 msgstr "Repositorio agregado exitosamente"
 
-#: src/sysmanage_agent/operations/backup_operations.py:236
+#: src/sysmanage_agent/operations/backup_operations.py:238
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr ""
 "Un Mac solo puede ser un host respaldado, no un host de almacenamiento de "
 "copias de seguridad."
 
-#: src/sysmanage_agent/operations/backup_operations.py:237
+#: src/sysmanage_agent/operations/backup_operations.py:239
 msgid "This platform cannot take that backup role."
 msgstr "Esta plataforma no puede asumir esa función de copia de seguridad."
 
-#: src/sysmanage_agent/operations/backup_operations.py:461
+#: src/sysmanage_agent/operations/backup_operations.py:466
 msgid "That backup action is not configured on this host."
 msgstr "Esa acción de copia de seguridad no está configurada en este host."
 
-#: src/sysmanage_agent/operations/backup_operations.py:469
+#: src/sysmanage_agent/operations/backup_operations.py:474
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate no es utilizable en este host: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:503
+#: src/sysmanage_agent/operations/backup_operations.py:508
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "No se pudieron instalar las tareas de copia de seguridad: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:617
+#: src/sysmanage_agent/operations/backup_operations.py:622
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
@@ -3686,14 +3718,14 @@ msgstr ""
 "Este host no puede cifrar sus copias de seguridad: restate no encuentra gpg."
 " Instale GnuPG y la política de copia de seguridad se envía nuevamente."
 
-#: src/sysmanage_agent/operations/backup_operations.py:787
+#: src/sysmanage_agent/operations/backup_operations.py:796
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "Este restate no puede ejecutar %s como tarea; actualice restate."
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:75
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:121
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:209
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:264
 msgid "Homebrew is not installed"
 msgstr "Homebrew no está instalado"
 
@@ -3703,7 +3735,7 @@ msgid "Error listing Homebrew taps: %s"
 msgstr "Error enumerando Homebrew taps: %s"
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:116
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:206
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:261
 msgid "Invalid tap format. Use 'user/repo' format"
 msgstr "Formato de tap no válido. Use el formato 'user/repo'"
 
@@ -3738,34 +3770,51 @@ msgstr "Error enumerando repositorios FreeBSD: %s"
 msgid "Error reading %s: %s"
 msgstr "Error al leer %s: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:229
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:234
 #, python-format
 msgid "Error adding FreeBSD repository: %s"
 msgstr "Error al agregar repositorio FreeBSD: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:239
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:244
 #, python-format
 msgid "Error listing NetBSD repositories: %s"
 msgstr "Error enumerando repositorios NetBSD: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:248
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:253
 #, python-format
 msgid "Error adding NetBSD repository: %s"
 msgstr "Error al agregar repositorio NetBSD: %s"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:112
+msgid ""
+"A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
+"key path, or must be explicitly marked as an unsigned internal repository"
+msgstr ""
+"Un repositorio de FreeBSD necesita un tipo de firma (pubkey o fingerprints) "
+"y una ruta de clave, o debe marcarse explícitamente como repositorio interno"
+" sin firmar"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:118
+msgid ""
+"Invalid signature key path: it must be an absolute path under /etc, "
+"/usr/local/etc or /usr/share/keys"
+msgstr ""
+"Ruta de clave de firma no válida: debe ser una ruta absoluta dentro de /etc,"
+" /usr/local/etc o /usr/share/keys"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:148
 msgid "Repository URL is required for FreeBSD pkg"
 msgstr "Se requiere URL de repositorio para FreeBSD pkg"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:152
 msgid "Invalid repository name or URL"
 msgstr "Nombre o URL de repositorio no válidos"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:173
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:228
 msgid "Repository URL is required for NetBSD pkgin"
 msgstr "Se requiere la URL del repositorio para NetBSD pkgin"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:214
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:269
 msgid "Tap removed successfully"
 msgstr "Tap eliminado correctamente"
 
@@ -3973,12 +4022,12 @@ msgstr "No se pudo enviar muestras de métricas personalizadas: %s"
 msgid "Command timed out after %d seconds"
 msgstr "El comando agotó el tiempo de espera después de %d segundos"
 
-#: src/sysmanage_agent/operations/fips_switch.py:155
+#: src/sysmanage_agent/operations/fips_switch.py:156
 #, python-format
 msgid "Could not read %s: %s"
 msgstr "No se pudo leer %s: %s"
 
-#: src/sysmanage_agent/operations/fips_switch.py:194
+#: src/sysmanage_agent/operations/fips_switch.py:195
 msgid ""
 "openSUSE ships no FIPS-validated modules; FIPS mode is a SUSE Linux "
 "Enterprise feature."
@@ -3986,7 +4035,7 @@ msgstr ""
 "openSUSE no incluye módulos validados por FIPS; el modo FIPS es una función "
 "de SUSE Linux Enterprise."
 
-#: src/sysmanage_agent/operations/fips_switch.py:199
+#: src/sysmanage_agent/operations/fips_switch.py:200
 msgid ""
 "This release turns FIPS mode on only at installation (Red Hat removed fips-"
 "mode-setup in RHEL 10); it cannot be switched afterwards."
@@ -3994,13 +4043,13 @@ msgstr ""
 "Esta versión activa el modo FIPS solo durante la instalación (Red Hat "
 "eliminó fips-mode-setup en RHEL 10); no se puede cambiar después."
 
-#: src/sysmanage_agent/operations/fips_switch.py:202
+#: src/sysmanage_agent/operations/fips_switch.py:203
 #, python-format
 msgid "No way to switch FIPS mode is known for this Linux (%s)."
 msgstr ""
 "No se conoce ninguna forma de cambiar el modo FIPS en este Linux (%s)."
 
-#: src/sysmanage_agent/operations/fips_switch.py:236
+#: src/sysmanage_agent/operations/fips_switch.py:237
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "Método de FIPS no compatible: %s"
@@ -4024,69 +4073,69 @@ msgstr "desconocido (no se pudo leer: %s)"
 msgid "No files provided"
 msgstr "No se proporcionaron archivos"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:589
+#: src/sysmanage_agent/operations/generic_deployment.py:590
 #, python-format
 msgid "Rolled back %s from backup %s after failed deployment"
 msgstr ""
 "Se ha deshecho de %s desde el respaldo %s tras la fallida implementación"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:596
+#: src/sysmanage_agent/operations/generic_deployment.py:597
 #, python-format
 msgid "Rollback failed for %s from %s: %s"
 msgstr "La reversión falló para %s desde %s: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:663
+#: src/sysmanage_agent/operations/generic_deployment.py:664
 #: src/sysmanage_agent/operations/sequence_bounds.py:130
 #: src/sysmanage_agent/operations/sequence_bounds.py:133
 #, python-format
 msgid "Unknown step type: %s"
 msgstr "Tipo de comando desconocido: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:684
+#: src/sysmanage_agent/operations/generic_deployment.py:685
 #, python-format
 msgid "Command sequence step %d/%d failed: %s - %s"
 msgstr "Paso %d/%d de secuencia de comandos fallido: %s - %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:736
+#: src/sysmanage_agent/operations/generic_deployment.py:737
 #: src/sysmanage_agent/operations/sequence_bounds.py:142
 msgid "No steps provided"
 msgstr "No se proporcionaron pasos"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:739
+#: src/sysmanage_agent/operations/generic_deployment.py:740
 #, python-format
 msgid "Refused command sequence: %s"
 msgstr "Se rechazó la secuencia de comandos: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:751
+#: src/sysmanage_agent/operations/generic_deployment.py:752
 #: src/sysmanage_agent/operations/sequence_bounds.py:64
 msgid "Empty shell command"
 msgstr "Comando shell vacío"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:792
+#: src/sysmanage_agent/operations/generic_deployment.py:793
 #: src/sysmanage_agent/operations/sequence_bounds.py:69
 msgid "Empty wait_condition command"
 msgstr "Comando wait_condition vacío"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:826
+#: src/sysmanage_agent/operations/generic_deployment.py:827
 #, python-format
 msgid "Failed to send progress message: %s"
 msgstr "Falló al enviar el mensaje de progreso: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:839
+#: src/sysmanage_agent/operations/generic_deployment.py:840
 msgid "Files must be a list of file entries"
 msgstr "Los archivos deben ser una lista de entradas de archivo"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:841
+#: src/sysmanage_agent/operations/generic_deployment.py:842
 #, python-format
 msgid "Too many files in one deployment (at most %d)"
 msgstr "Demasiados archivos en una implementación (a lo sumo %d)"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:844
+#: src/sysmanage_agent/operations/generic_deployment.py:845
 #, python-format
 msgid "File contents in one deployment exceed %d bytes"
 msgstr "El contenido del archivo en un despliegue excede %d bytes"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:866
+#: src/sysmanage_agent/operations/generic_deployment.py:867
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr ""
 "El contenido de un archivo para implementar no coincide con su SHA-256 "
@@ -4484,7 +4533,7 @@ msgstr "No se pudo persistir la configuración de reenvío IP: %s"
 msgid "UFW rule failed: %s - %s"
 msgstr "Regla UFW falló: %s - %s"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:72
+#: src/sysmanage_agent/operations/macos_volume_owner.py:75
 msgid ""
 "The server holds a volume owner password for this Mac but did not send it: "
 "this host has no current client certificate to encrypt it to"
@@ -4493,7 +4542,7 @@ msgstr ""
 "pero no la envió: este host no tiene un certificado de cliente vigente para "
 "el que cifrarla"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:77
+#: src/sysmanage_agent/operations/macos_volume_owner.py:80
 msgid ""
 "The volume owner password could not be opened with this host's key (its "
 "certificate changed after the command was queued); try again"
@@ -4502,24 +4551,24 @@ msgstr ""
 "este host (su certificado cambió después de poner el comando en cola); "
 "inténtelo de nuevo"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:81
+#: src/sysmanage_agent/operations/macos_volume_owner.py:84
 msgid "The server could not read the volume owner password from OpenBAO"
 msgstr ""
 "El servidor no pudo leer la contraseña del propietario del volumen desde "
 "OpenBAO"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:82
+#: src/sysmanage_agent/operations/macos_volume_owner.py:85
 msgid "The volume owner password in the command could not be read"
 msgstr ""
 "No se pudo leer la contraseña del propietario del volumen incluida en el "
 "comando"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:86
+#: src/sysmanage_agent/operations/macos_volume_owner.py:89
 msgid "The volume owner password was refused; set it again"
 msgstr ""
 "Se rechazó la contraseña del propietario del volumen; vuelva a establecerla"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:91
+#: src/sysmanage_agent/operations/macos_volume_owner.py:95
 #, python-format
 msgid ""
 "%s is not a volume owner of this Mac; set the password of an account that is"
@@ -4527,21 +4576,21 @@ msgstr ""
 "%s no es propietario del volumen de este Mac; establezca la contraseña de "
 "una cuenta que lo sea"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:144
+#: src/sysmanage_agent/operations/macos_volume_owner.py:163
 #, python-format
 msgid "Timed out after %d seconds"
 msgstr "Se agotó el tiempo de espera tras %d segundos"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:208
+#: src/sysmanage_agent/operations/macos_volume_owner.py:228
 #, python-format
 msgid "The installer exited with status %d"
 msgstr "El instalador terminó con el estado %d"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:255
+#: src/sysmanage_agent/operations/macos_volume_owner.py:275
 msgid "softwareupdate could not download the installer"
 msgstr "softwareupdate no pudo descargar el instalador"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:279
+#: src/sysmanage_agent/operations/macos_volume_owner.py:299
 msgid "No macOS installer was found in /Applications"
 msgstr "No se encontró ningún instalador de macOS en /Applications"
 
@@ -5597,16 +5646,16 @@ msgstr "Error al enviar resultados de actualización después de %d intentos"
 msgid "Could not send fresh update list - not connected"
 msgstr "No se pudo enviar la lista de actualizaciones frescas - no conectado"
 
-#: src/sysmanage_agent/operations/update_operations.py:438
+#: src/sysmanage_agent/operations/update_operations.py:446
 msgid "No valid packages found for update"
 msgstr "No se encontraron paquetes válidos para actualizar"
 
-#: src/sysmanage_agent/operations/update_operations.py:467
+#: src/sysmanage_agent/operations/update_operations.py:475
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "Falló la rescana para actualizaciones tras lote: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:473
+#: src/sysmanage_agent/operations/update_operations.py:481
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "Proceso de actualización en segundo plano fallido: %s"
@@ -6023,23 +6072,6 @@ msgstr "Comprobación de estado de WSL con tiempo de espera excedido"
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "Error al comprobar el soporte WSL: %s"
-
-#: src/sysmanage_agent/operations/bsd_repository_changes.py
-msgid ""
-"A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
-"key path, or must be explicitly marked as an unsigned internal repository"
-msgstr ""
-"Un repositorio de FreeBSD necesita un tipo de firma (pubkey o fingerprints) "
-"y una ruta de clave, o debe marcarse explícitamente como repositorio interno"
-" sin firmar"
-
-#: src/sysmanage_agent/operations/bsd_repository_changes.py
-msgid ""
-"Invalid signature key path: it must be an absolute path under /etc, "
-"/usr/local/etc or /usr/share/keys"
-msgstr ""
-"Ruta de clave de firma no válida: debe ser una ruta absoluta dentro de /etc,"
-" /usr/local/etc o /usr/share/keys"
 
 #, python-format
 #~ msgid "Error parsing datetime %s: %s"

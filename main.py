@@ -483,6 +483,7 @@ class SysManageAgent(
                 "AGENT_DEBUG: Created message %s of type %s with data keys: %s",
                 message_id,
                 message_type,
+                # codeql[py/clear-text-logging-sensitive-data] the message's key NAMES only, never their values
                 sorted(message_data, key=str),  # never values: host_token
             )
 

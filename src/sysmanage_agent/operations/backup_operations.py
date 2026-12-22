@@ -42,6 +42,7 @@ from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import proxy_access
+from src.sysmanage_agent.backup import rekey
 from src.sysmanage_agent.backup.clone_mixin import BackupCloneMixin
 from src.sysmanage_agent.backup.job_lifecycle_mixin import (
     BackupJobLifecycleMixin,
@@ -51,6 +52,7 @@ from src.sysmanage_agent.backup.gone_repos_mixin import BackupGoneReposMixin
 from src.sysmanage_agent.backup.keys_mixin import BackupKeysMixin
 from src.sysmanage_agent.backup.network_rules_mixin import NetworkRulesMixin
 from src.sysmanage_agent.backup.proxy_mixin import BackupProxyMixin
+from src.sysmanage_agent.backup.rekey_mixin import BackupRekeyMixin
 from src.sysmanage_agent.backup.replica_mixin import BackupReplicaMixin
 from src.sysmanage_agent.backup.retire_mixin import BackupRetireMixin
 from src.sysmanage_agent.backup.self_backup_mixin import SelfBackupMixin
@@ -246,7 +248,9 @@ def _allowed_actions(policy: Optional[Dict[str, Any]]) -> List[str]:
     if role in ("storage", validation.SELF):
         allowed += [storage_prepare.ACTION, signing.SIGN_ACTION]
     if role == "storage":
-        allowed.append(clone.ACTION)
+        allowed += [clone.ACTION, rekey.DROP_UNDO_ACTION]
+    if role == "host":
+        allowed.append(rekey.REKEY_ACTION)  # through the proxy (28.18)
     if role in validation.CAPTURING_ROLES:
         allowed += list(job_builder.BROWSE_JOBS)
     return allowed
@@ -264,6 +268,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
     BackupCloneMixin,
     BackupTransferMixin,
     BackupGoneReposMixin,
+    BackupRekeyMixin,
 ):
     """The agent's half of Phase 24: the restate driver."""
 
@@ -743,6 +748,10 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             return await self._start_browse(run_id, policy_id, policy, parameters)
         if action == signing.SIGN_ACTION and role in ("storage", validation.SELF):
             return await self._start_sign(run_id, policy_id, policy, parameters)
+        if action == rekey.REKEY_ACTION and role == "host":
+            return await self._start_rekey(run_id, policy_id, policy, parameters)
+        if action == rekey.DROP_UNDO_ACTION and role == "storage":
+            return await self._start_drop_undo(run_id, policy_id, policy, parameters)
         if action == clone.ACTION and role == "storage":
             # A snapshot made into a VM's installer seed (27.2).
             return await self._start_clone(run_id, policy_id, policy, parameters)
@@ -841,7 +850,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
                 group=_agent_group(),
                 can_plan=contract.supports(self._features(), "plan"),
                 decrypt_with=keys,
-                trusted_key=self._trusted_key(policy_id),
+                trusted_key=self._trusted_keys(policy_id),
             )
             job.update(target["keys"])  # the token file, CA or pin
             if job["restore_root"] != "/":

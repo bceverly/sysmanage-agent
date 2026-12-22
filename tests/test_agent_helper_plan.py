@@ -279,12 +279,12 @@ def test_a_symlinked_parent_the_agent_planted_is_not_followed(env, tmp_path):
     elsewhere.mkdir()
     planted = env.base / "planted"
     planted.symlink_to(elsewhere)
-    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves a planted symlink there is refused
+    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves a planted symlink there is refused; codeql[py/overly-permissive-file] a world-writable temp dir on purpose: the test proves the helper refuses it
     os.chmod(env.base, 0o777)
     try:
         assert env.refused(_file(env, _spec(planted / "x.conf"))) == "symlink"
     finally:
-        # nosemgrep: insecure-file-permissions -- restores the temp dir's normal 0755 after the refusal test
+        # nosemgrep: insecure-file-permissions -- restores the temp dir's normal 0755 after the refusal test; codeql[py/overly-permissive-file] restores the temp dir's normal 0755
         os.chmod(env.base, 0o755)
     assert not (elsewhere / "x.conf").exists()
 

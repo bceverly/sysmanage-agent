@@ -50,12 +50,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SIBLINGS = ROOT.parent
 
-# (canonical path relative to this repo, path relative to each sibling repo)
-SHARED = [
-    ("scripts/build-apt-repo.sh", "scripts/build-apt-repo.sh"),
-]
-
 TARGETS = ["sysmanage-docs", "sysmanage"]
+
+# (canonical path relative to this repo, path relative to each sibling repo,
+# the siblings that carry it)
+SHARED = [
+    ("scripts/build-apt-repo.sh", "scripts/build-apt-repo.sh", TARGETS),
+    ("scripts/sign-rpm-repodata.sh", "scripts/sign-rpm-repodata.sh", TARGETS),
+    # The release jobs' package signing (sysmanage-docs publishes no packages).
+    (
+        "scripts/sign-release-packages.sh",
+        "scripts/sign-release-packages.sh",
+        ["sysmanage"],
+    ),
+    ("scripts/release_signing.py", "scripts/release_signing.py", ["sysmanage"]),
+]
 
 
 def split_header(text):
@@ -87,8 +96,8 @@ def render(canonical_text, target_text):
 
 def pairs():
     out = []
-    for canon_rel, target_rel in SHARED:
-        for repo in TARGETS:
+    for canon_rel, target_rel, targets in SHARED:
+        for repo in targets:
             out.append((repo, ROOT / canon_rel, SIBLINGS / repo / target_rel))
     return out
 

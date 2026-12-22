@@ -298,6 +298,18 @@ def test_only_the_copys_own_snapshots_are_listed_and_removed():
         ds.send("tank/b; rm -rf /", "sysmanage-offsite-20261103T020000Z")
 
 
+def test_one_snapshot_command_per_pool():
+    """ZFS refuses one ``zfs snapshot`` across pools (lab, 2026-12-22)."""
+    snap = "sysmanage-offsite-20261103T020000Z"
+    assert ds.snapshot_commands(["tank/b", "data/x", "tank/a", "data"], snap) == [
+        ["zfs", "snapshot", f"data/x@{snap}", f"data@{snap}"],
+        ["zfs", "snapshot", f"tank/b@{snap}", f"tank/a@{snap}"],
+    ]
+    assert ds.snapshot_commands([], snap) == []
+    with pytest.raises(ds.DatasetError):
+        ds.snapshot_commands(["-r"], snap)
+
+
 def test_the_commands_are_exact():
     snap = "sysmanage-offsite-20261103T020000Z"
     base = "sysmanage-offsite-20261102T020000Z"

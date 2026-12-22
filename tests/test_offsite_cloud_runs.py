@@ -81,6 +81,9 @@ class FakeZfs:
                 f"{name}@{s}\n" for s in sorted(self.snapshots.get(name, ()))
             )
         if argv[:2] == ["zfs", "snapshot"]:
+            if len({t.split("/")[0].split("@")[0] for t in argv[2:]}) > 1:
+                # Real ZFS: one ``zfs snapshot`` never spans pools.
+                raise ZfsError("multiple snapshots of same fs not allowed")
             for target in argv[2:]:
                 name, snap = target.split("@")
                 self.snapshots.setdefault(name, set()).add(snap)

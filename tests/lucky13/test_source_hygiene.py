@@ -21,6 +21,11 @@ from tests.lucky13.conftest import REPO
 
 # (check, repo-relative path) -> why this occurrence is safe.
 ALLOWED = {
+    ("11", "src/sysmanage_agent/collection/malware_scan.py"): (
+        "_SANDBOX_HIDDEN lists path prefixes the agent's systemd sandbox "
+        "(ProtectHome/PrivateTmp) hides, so scans of roots under them go to "
+        "the root helper; it compares paths, it never creates a file there"
+    ),
     ("9", "scripts/check_malware_self_match.py"): (
         "the malware rule feed's web-shell pattern names str_rot13 as something "
         "malware calls; it is a detection rule matched against files, never "

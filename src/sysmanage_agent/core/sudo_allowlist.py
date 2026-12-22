@@ -121,7 +121,6 @@ _LINUX_COMMON = frozenset(
         "/usr/bin/dd",
         "/usr/bin/firewall-cmd",
         "/usr/bin/flatpak",
-        "/usr/bin/fwupdmgr",
         "/usr/bin/ipmitool",
         "/usr/bin/ln",
         "/usr/bin/lvs",
@@ -210,6 +209,7 @@ _FREEBSD = frozenset(
         "/sbin/ipfw",
         "/sbin/mdconfig",
         "/sbin/swapoff",
+        "/sbin/sha256sum",  # base since FreeBSD 14 (coreutils: gsha256sum)
         "/sbin/swapon",
         "/sbin/zfs",
         _TEE,
@@ -402,6 +402,11 @@ HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
             "zfs",
             "restate",
             "nsenter",
+            # 28.3 (2026-12-22): ``btrfs subvolume snapshot -r *`` (a snapshot
+            # of / keeps old setuid binaries) and ``subvolume create *``
+            # (HELPER_RUN_SUBCOMMANDS); ``fwupdmgr update *`` (--allow-older).
+            "btrfs",
+            "fwupdmgr",
         }
     ),
     # freebsd-update reads the configuration ``-f`` names: the helper writes
@@ -447,6 +452,11 @@ HELPER_RUN_SUBCOMMANDS: Dict[str, Dict[str, FrozenSet[str]]] = {
     "Linux": {
         "zfs": frozenset({"send", "receive", "snapshot", "create"}),
         "restate": frozenset({"init"}),
+        # The seal's snapshots and Prepare's / swap's new subvolumes, and
+        # ``device stats <mount>`` (sudoers' ``device stats *`` took ``-z``,
+        # which zeroes the error counters); ``filesystem show`` stays a
+        # sudoers rule.
+        "btrfs": frozenset({"subvolume", "device"}),
     },
     "FreeBSD": {
         "zfs": frozenset({"snapshot", "create"}),

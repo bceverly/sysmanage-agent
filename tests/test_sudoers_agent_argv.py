@@ -76,6 +76,21 @@ SAMPLES: Dict[Tuple[str, str], List[List[str]]] = {
         "<?>",
         "-y",
     ): [["dnf", "system-upgrade", "download", "--releasever=44", "-y"]],
+    # fwupd's device id is a SHA-1 (the helper's run takes nothing else, 28.3).
+    _key(
+        "src/sysmanage_agent/collection/linux_update_applicators.py",
+        "fwupdmgr",
+        "update",
+        "<?>",
+        "--assume-yes",
+    ): [
+        [
+            "fwupdmgr",
+            "update",
+            "b6b5b8b3c0a2d1e4f5a6b7c8d9e0f1a2b3c4d5e6",
+            "--assume-yes",
+        ]
+    ],
     _key(
         "src/sysmanage_agent/collection/update_detection_freebsd_base.py",
         "freebsd-update",
@@ -189,8 +204,7 @@ ONLY: Dict[Tuple[str, str], Tuple[str, ...]] = {
     _key(
         "src/sysmanage_agent/operations/agent_self_upgrade.py",
         "/usr/sbin/pkg_add",
-        "-D",
-        "unsigned",
+        "<*>",  # "-D unsigned" only while the host lacks the signify key (28.6)
         "-r",
         "<?>",
     ): (),
@@ -211,7 +225,7 @@ ONLY: Dict[Tuple[str, str], Tuple[str, ...]] = {
         "src/sysmanage_agent/operations/agent_self_upgrade.py",
         "/sbin/apk",
         "add",
-        "--allow-untrusted",
+        "<*>",  # "--allow-untrusted" only while the host lacks the key (28.6)
         "<?>",
     ): (),
     # OpenBSD's pkg_add -I -u (the update scan applies OpenBSD's updates).

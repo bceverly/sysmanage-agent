@@ -3147,6 +3147,9 @@ jobs:
       actions: read        # reads this run's job results for "Not in this release"
     name: Create Release and Push to Docs
     runs-on: ubuntu-26.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     # 360, GitHub's most for a hosted runner: at 60 and then 120 the R2
     # publish still ran past the limit (agent 3.13.0.12 at an hour, 2026-11-12;
     # 3.13.0.14 canceled at 2 h, 2026-11-13) -- it pulls the whole flatpak
@@ -3415,6 +3418,24 @@ jobs:
       # connect timeout before failing over.
       - uses: ./.github/actions/harden-apt
 
+      # The project's own signatures on the Alpine and OpenBSD packages and a
+      # signed FreeBSD pkg repository (28.6; scripts/sign-release-packages.sh
+      # says what each host checks).  Before anything copies release-files/,
+      # so every published copy and the GitHub release carry them; the
+      # public keys and the FreeBSD repository go to signed-repo/, copied
+      # over repo/agent in the publish step.
+      - name: Sign the Alpine, OpenBSD and FreeBSD packages
+        env:
+          ALPINE_SIGNING_KEY: ${{ secrets.ALPINE_SIGNING_KEY }}
+          OPENBSD_SIGNIFY_KEY: ${{ secrets.OPENBSD_SIGNIFY_KEY }}
+          FREEBSD_PKG_SIGNING_KEY: ${{ secrets.FREEBSD_PKG_SIGNING_KEY }}
+          RELEASE_SIGN_REQUIRED: "1"
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq -o Acquire::Retries=3
+          sudo apt-get install -y -qq signify-openbsd python3-cryptography zstd >/dev/null
+          scripts/sign-release-packages.sh release-files signed-repo
+
       - name: Publish packages to Cloudflare R2
         # Publishes agent packages straight to the R2 bucket (served at
         # https://repo.sysmanage.org), replacing the old "commit repo/ into
@@ -3668,6 +3689,14 @@ jobs:
             echo "  latest.txt: agent/$channel -> $VERSION"
           done
 
+          # The public keys (alpine/sysmanage-release.rsa.pub,
+          # openbsd/sysmanage-pkg.pub, freebsd/sysmanage-freebsd.pub) and the
+          # signed FreeBSD repositories (freebsd/repo/<ABI>/), from the
+          # signing step.
+          if [ -d "$GITHUB_WORKSPACE/signed-repo" ]; then
+            cp -R "$GITHUB_WORKSPACE/signed-repo/." repo/agent/
+          fi
+
           # The AUR files' SHA-256s, from repo.sysmanage.org rather than the
           # AUR: the Arch self-upgrade refuses an AUR snapshot that does not
           # match them (28.6, 2026-12-20).  The aur job pushes the same files,
@@ -3892,6 +3921,11 @@ jobs:
               echo "  Directory $rpm_repo does not exist"
             fi
           done
+          # Sign each repomd.xml (repodata/repomd.xml.asc) with the RPM key,
+          # so dnf can run with repo_gpgcheck=1: signed packages alone let
+          # whoever controls the metadata hold hosts on an old version.
+          # Same GNUPGHOME / APT_GPG_EXTRA as the apt Release above.
+          "$GITHUB_WORKSPACE/scripts/sign-rpm-repodata.sh" repo/agent/rpm
 
           # Publish everything staged to R2 (additive -- never deletes; retention
           # is a separate `make prune-repo`).  One sync from the staging root
@@ -3942,7 +3976,9 @@ jobs:
             --cache-control "public, max-age=31536000, immutable"
 
           s3sync repo/ "s3://${R2_BUCKET}/" --only-show-errors \
-            --exclude "*/dists/*" --exclude "*/repodata/*"
+            --exclude "*/dists/*" --exclude "*/repodata/*" \
+            --exclude "*/freebsd/repo/*/meta*" --exclude "*/freebsd/repo/*/packagesite.pkg" \
+            --exclude "*/freebsd/repo/*/data.pkg"
           # Index files are UPLOADED, never synced (agent 3.13.0.7, 2026-11-11).  A
           # re-run of a release rebuilds the .debs at the same version: same size,
           # new bytes, so new Packages and a newly signed InRelease of the SAME size
@@ -3955,7 +3991,10 @@ jobs:
           # Release files last (apt reads Release first, so what it names must
           # already be live), each one copied whatever its size or date; then
           # every one is read back from the bucket and compared byte for byte.
-          META_FILES="$(find repo \( -path '*/dists/*' -o -path '*/repodata/*' \) -type f | sort)"
+          # The FreeBSD catalogs (freebsd/repo/<ABI>/meta.conf, packagesite.pkg,
+          # data.pkg) are index files too: their packages (All/) went above.
+          META_FILES="$(find repo \( -path '*/dists/*' -o -path '*/repodata/*' \
+            -o \( -path '*/freebsd/repo/*' ! -path '*/All/*' \) \) -type f | sort)"
           RELEASE_RE='/dists/[^/]*/(Release|Release\.gpg|InRelease)$'
           for f in $(echo "$META_FILES" | grep -Ev "$RELEASE_RE") \
                    $(echo "$META_FILES" | grep -E "$RELEASE_RE" | sort -r); do
@@ -4088,6 +4127,9 @@ jobs:
           FILES=$(printf '"%s",' \
             "$BASE/agent/sysmanage-archive-keyring.gpg" \
             "$BASE/agent/rpm/RPM-GPG-KEY-sysmanage" \
+            "$BASE/agent/alpine/sysmanage-release.rsa.pub" \
+            "$BASE/agent/openbsd/sysmanage-pkg.pub" \
+            "$BASE/agent/freebsd/sysmanage-freebsd.pub" \
             "$BASE/agent/windows/latest.txt" \
             "$BASE/summary" \
             "$BASE/summary.sig" \
@@ -4105,15 +4147,32 @@ jobs:
             "$BASE/agent/deb/dists/stable/main/binary-arm64/Packages" \
             "$BASE/agent/deb/dists/stable/main/binary-arm64/Packages.gz" \
             "$BASE/agent/rpm/el8/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/el8/x86_64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/el8/aarch64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/el8/aarch64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/el9/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/el9/x86_64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/el9/aarch64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/el9/aarch64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/azl3/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/azl3/x86_64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/azl3/aarch64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/azl3/aarch64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/opensuse-tumbleweed/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/opensuse-tumbleweed/x86_64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/opensuse-leap/16/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/opensuse-leap/16/x86_64/repodata/repomd.xml.asc" \
             "$BASE/agent/rpm/sles/15/x86_64/repodata/repomd.xml" \
+            "$BASE/agent/rpm/sles/15/x86_64/repodata/repomd.xml.asc" \
             | sed 's/,$//')
+          # The signed FreeBSD catalogs, one set per ABI this release built.
+          for d in "$GITHUB_WORKSPACE"/signed-repo/freebsd/repo/*/; do
+            [ -d "$d" ] || continue
+            ABI=$(basename "$d")
+            for f in meta meta.conf packagesite.pkg data.pkg; do
+              FILES="$FILES,\"$BASE/agent/freebsd/repo/$ABI/$f\""
+            done
+          done
           # Distinguish "the credential is wrong" from "the purge failed".
           # Cloudflare answers BOTH with error 10000 "Authentication error",
           # which is unactionable on its own -- it covers an expired token, a
@@ -4136,18 +4195,24 @@ jobs:
             exit 1
           fi
 
-          RESP=$(curl -sS -X POST \
-            "https://api.cloudflare.com/client/v4/zones/${ZONE}/purge_cache" \
-            -H "Authorization: Bearer ${TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data "{\"files\":[${FILES}]}")
-          echo "$RESP"
-          # Purging is not best-effort: if it silently failed the smoke test
-          # below would fail anyway, but with a far more confusing symptom.
-          echo "$RESP" | grep -q '"success":true' || {
-            echo "::error::Cloudflare purge failed (the token itself is valid - see the response above). 7003 "Could not route" means CLOUDFLARE_ZONE_ID names no zone this token can see (the Account ID instead of the Zone ID, or another account's zone); 10000 means the token is not allowed to purge sysmanage.org. The edge may serve a stale 404 over freshly published files."
-            exit 1
-          }
+          # At most 30 URLs per request (Cloudflare's purge-by-URL limit on
+          # most plans); the list passed 30 with the repomd.xml.asc files.
+          printf '%s\n' "$FILES" | tr ',' '\n' | split -l 30 - "$RUNNER_TEMP/purge-"
+          for CHUNK in "$RUNNER_TEMP"/purge-*; do
+            BATCH=$(paste -sd, "$CHUNK")
+            RESP=$(curl -sS -X POST \
+              "https://api.cloudflare.com/client/v4/zones/${ZONE}/purge_cache" \
+              -H "Authorization: Bearer ${TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data "{\"files\":[${BATCH}]}")
+            echo "$RESP"
+            # Purging is not best-effort: if it silently failed the smoke test
+            # below would fail anyway, but with a far more confusing symptom.
+            echo "$RESP" | grep -q '"success":true' || {
+              echo "::error::Cloudflare purge failed (the token itself is valid - see the response above). 7003 "Could not route" means CLOUDFLARE_ZONE_ID names no zone this token can see (the Account ID instead of the Zone ID, or another account's zone); 10000 means the token is not allowed to purge sysmanage.org. The edge may serve a stale 404 over freshly published files."
+              exit 1
+            }
+          done
           echo "Purged $(echo "$FILES" | tr ',' '\n' | grep -c .) URL(s) from the CDN"
 
       - name: Verify the published apt repo with a real apt-get
@@ -4221,9 +4286,11 @@ jobs:
           baseurl=https://repo.sysmanage.org/agent/rpm/el9/\$basearch
           enabled=1
           gpgcheck=1
+          repo_gpgcheck=1
           gpgkey=https://repo.sysmanage.org/agent/rpm/RPM-GPG-KEY-sysmanage
           REPO
-            dnf -q --disablerepo="*" --enablerepo=sysmanage-agent makecache
+            # -y: dnf asks before importing the key that checks repomd.xml.
+            dnf -q -y --disablerepo="*" --enablerepo=sysmanage-agent makecache
             dnf -q --disablerepo="*" --enablerepo=sysmanage-agent info sysmanage-agent
           '
 
@@ -4397,13 +4464,15 @@ jobs:
           ### FreeBSD
           One package per release (14, 15): FreeBSD 14's carries its own Python
           (OpenSSL 3.5, for post-quantum key exchange); FreeBSD 15's uses the
-          system Python, whose base OpenSSL 3.5 already does.  \`pkg install\`
-          (not \`pkg add\`) fetches what it depends on.
+          system Python, whose base OpenSSL 3.5 already does.  The signed pkg
+          repository is checked against the project's key; \`pkg install\` fetches
+          what the agent depends on from FreeBSD's own repository.
           \`\`\`bash
-          # Download and install
-          MAJOR=\$(freebsd-version -u | cut -d. -f1)
-          fetch https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-freebsd\$MAJOR.pkg
-          sudo pkg install -y ./sysmanage-agent-${VERSION}-freebsd\$MAJOR.pkg
+          # Trust the project's key and add its repository (once)
+          sudo mkdir -p /usr/local/etc/pkg/repos /usr/local/etc/ssl
+          sudo fetch -o /usr/local/etc/ssl/sysmanage-freebsd.pub https://repo.sysmanage.org/agent/freebsd/sysmanage-freebsd.pub
+          printf 'sysmanage-agent: { url: "https://repo.sysmanage.org/agent/freebsd/repo/\${ABI}", signature_type: "pubkey", pubkey: "/usr/local/etc/ssl/sysmanage-freebsd.pub", enabled: yes }\n' | sudo tee /usr/local/etc/pkg/repos/sysmanage-agent.conf
+          sudo pkg update && sudo pkg install -y sysmanage-agent
 
           # Configure and start
           sudo vim /etc/sysmanage-agent.yaml
@@ -4432,7 +4501,9 @@ jobs:
           # on aarch64 add -aarch64, e.g. sysmanage-agent-${VERSION}-alpine325-aarch64.apk)
           # For Alpine 3.25:
           wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent-${VERSION}-alpine325.apk
-          doas apk add --allow-untrusted sysmanage-agent-${VERSION}-alpine325.apk
+          # The package is signed: trust the project's key once.
+          doas wget -O /etc/apk/keys/sysmanage-release.rsa.pub https://repo.sysmanage.org/agent/alpine/sysmanage-release.rsa.pub
+          doas apk add ./sysmanage-agent-${VERSION}-alpine325.apk
 
           # Configure and start
           doas cp /etc/sysmanage-agent/sysmanage-agent.yaml.example /etc/sysmanage-agent/sysmanage-agent.yaml
@@ -4450,7 +4521,9 @@ jobs:
           BASE=https://repo.sysmanage.org/agent/openbsd/packages/${VERSION}/\$(uname -r)
           ftp "\$BASE/sysmanage-agent-${VERSION}p0.tgz" "\$BASE/sysmanage-agent-${VERSION}p0.tgz.sha256"
           sha256 -c sysmanage-agent-${VERSION}p0.tgz.sha256
-          doas pkg_add -D unsigned ./sysmanage-agent-${VERSION}p0.tgz
+          # The package is signed (signify): trust the project's key once.
+          doas ftp -o /etc/signify/sysmanage-pkg.pub https://repo.sysmanage.org/agent/openbsd/sysmanage-pkg.pub
+          doas pkg_add ./sysmanage-agent-${VERSION}p0.tgz
 
           # Configure and start
           doas cp /usr/local/share/examples/sysmanage-agent/sysmanage-agent.yaml /etc/sysmanage-agent.yaml
@@ -4879,6 +4952,9 @@ jobs:
   deploy-launchpad:
     name: Deploy to Launchpad PPA (${{ matrix.release_name }})
     runs-on: ubuntu-22.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     # Up to 3 upload rounds, each waiting up to 15 min for Launchpad to accept.
     # Three uploads, waiting 30, 45 and 60 minutes for Launchpad to accept
     # each (deploy-launchpad's upload step), plus the build.
@@ -5290,6 +5366,9 @@ jobs:
   deploy-obs:
     name: Deploy to OBS
     runs-on: ubuntu-26.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     timeout-minutes: 120  # includes waiting for the OBS build
     needs: [release]
     # !cancelled(): the implicit success() also looks at every job above
@@ -5628,6 +5707,9 @@ jobs:
   deploy-copr:
     name: Deploy to Fedora Copr
     runs-on: ubuntu-26.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     timeout-minutes: 60
     needs: [release]
     # !cancelled(): the implicit success() also looks at every job above
@@ -6108,6 +6190,9 @@ jobs:
   deploy-snap-strict:
     name: Build and Publish Snap (Strict)
     runs-on: ubuntu-22.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     timeout-minutes: 60
     needs: release
     # !cancelled(): the implicit success() also looks at every job above
@@ -6303,6 +6388,9 @@ jobs:
   winget-manifest:
     name: winget-pkgs manifest (Phase 11.8)
     runs-on: ubuntu-26.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     timeout-minutes: 60
     # NO continue-on-error.  It used to be set here, and it hid a real
     # failure: on 2026-08-07 the winget submission failed for the whole
@@ -6691,6 +6779,9 @@ jobs:
   homebrew-tap:
     name: Homebrew tap formula (Phase 11.8)
     runs-on: ubuntu-26.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     timeout-minutes: 60
     # NO continue-on-error -- see winget-manifest for the full rationale.
     # A publish channel that fails silently is one nobody notices is broken:
@@ -6812,6 +6903,9 @@ jobs:
   aur:
     name: AUR submission (Phase 11.9)
     runs-on: ubuntu-26.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     timeout-minutes: 60
     # NO continue-on-error -- see winget-manifest for the full rationale.
     # A publish channel that fails silently is one nobody notices is broken:
@@ -7394,6 +7488,9 @@ jobs:
   notify-docs:
     name: Tell sysmanage-docs a release is published
     runs-on: ubuntu-26.04
+    # Publish and signing secrets: only after the `release` environment's
+    # reviewers approve (28.6; Settings -> Environments -> release).
+    environment: release
     timeout-minutes: 5
     needs: [release, deploy-launchpad, deploy-obs, deploy-copr, deploy-snap-strict, homebrew-tap, winget-manifest, aur]
     if: always() && needs.release.result == 'success'

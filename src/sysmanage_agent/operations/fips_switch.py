@@ -129,6 +129,7 @@ def _stage(text: str) -> str:
         out.write(text)
     # /etc/default/grub is world-readable (0644) on every distribution; the
     # file only holds kernel command line options, nothing secret.
+    # codeql[py/overly-permissive-file] the new /etc/default/grub, which is 0644 on every distribution and holds no secret
     os.chmod(path, 0o644)  # nosec B103  # NOSONAR - /etc/default/grub is 0644
     return path
 

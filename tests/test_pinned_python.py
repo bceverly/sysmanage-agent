@@ -193,3 +193,16 @@ def test_alpine_gets_the_musl_build():
     assert pinned.host_triple("Linux", "riscv64", musl=True) is None
     for triple in ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"):
         assert len(pinned.SHA256[triple]) == 64
+
+
+@pytest.mark.parametrize("snap", ["ubuntu-snap", "ubuntu-snap-strict"])
+def test_both_snaps_run_the_pinned_python(snap):
+    """Classic and strict snaps both fetch the pinned build and run the agent
+    on it (core22's own Python is 3.10 with OpenSSL 3.0; the classic snap ran
+    a python3.13 core22 does not have until 2026-12-22)."""
+    text = (ROOT / "installer" / snap / "snapcraft.yaml").read_text(encoding="utf-8")
+    assert "installer/python/pinned_python.py fetch" in text
+    assert "-r $REPO_ROOT/requirements-prod.txt" in text
+    assert "exec $SNAP/opt/sysmanage-agent/python/bin/python3 " in text
+    assert "python3.13" not in text
+    assert "plugin: python" not in text

@@ -116,12 +116,12 @@ def test_a_repository_that_is_a_symlink_is_refused(env):
 
 
 def test_a_storage_path_others_may_write_is_refused(env):
-    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves the helper refuses it
+    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves the helper refuses it; codeql[py/overly-permissive-file] a world-writable temp dir on purpose: the test proves the helper refuses it
     os.chmod(env.srv, 0o777)
     try:
         code = env.refused({"op": "storage_peek", "repository": str(_repo(env))})
     finally:
-        # nosemgrep: insecure-file-permissions -- restores the temp dir's normal 0755 after the refusal test
+        # nosemgrep: insecure-file-permissions -- restores the temp dir's normal 0755 after the refusal test; codeql[py/overly-permissive-file] restores the temp dir's normal 0755
         os.chmod(env.srv, 0o755)
     assert code == "untrusted_directory"
 

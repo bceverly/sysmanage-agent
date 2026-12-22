@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 16:52-0500\n"
+"POT-Creation-Date: 2026-12-22 10:58-0500\n"
 "Language: ko\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -449,59 +449,63 @@ msgstr ""
 "이 백업 대상은 NFS를 사용하지만, 이 에이전트는 더 이상 NFS를 지원하지 않습니다. 서버에서 대상을 restate-proxy로 "
 "전환하면 백업 정책이 다시 전송됩니다."
 
-#: src/sysmanage_agent/backup/key_files.py:71
+#: src/sysmanage_agent/backup/key_files.py:74
 #, python-format
 msgid "Could not prepare a RAM file system for the backup key: %s"
 msgstr "백업 키를 위한 RAM 파일 시스템을 준비할 수 없습니다: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:76
+#: src/sysmanage_agent/backup/key_files.py:79
 #, python-format
 msgid "Could not install the backup key: %s"
 msgstr "백업 키를 설치할 수 없습니다: %s"
 
-#: src/sysmanage_agent/backup/key_files.py:111
+#: src/sysmanage_agent/backup/key_files.py:123
 msgid "The server sent no usable keys"
 msgstr "서버가 사용할 수 있는 키를 보내지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:113
+#: src/sysmanage_agent/backup/key_files.py:125
 msgid "The server sent something that is not a secret key"
 msgstr "서버가 비밀 키가 아닌 것을 보냈습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:121
+#: src/sysmanage_agent/backup/key_files.py:133
 msgid "No tmpfs to stage the key on"
 msgstr "키를 준비할 tmpfs가 없습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:163
+#: src/sysmanage_agent/backup/key_files.py:183
 #: src/sysmanage_agent/core/package_vouch.py:56
 msgid "This host is not approved yet"
 msgstr "이 호스트는 아직 승인되지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:179
+#: src/sysmanage_agent/backup/key_files.py:199
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "서버가 백업 키를 내주지 않았습니다: HTTP %(status)s, %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:187
+#: src/sysmanage_agent/backup/key_files.py:207
 #: src/sysmanage_agent/core/package_vouch.py:79
 msgid "no reason given"
 msgstr "이유가 제시되지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:206
+#: src/sysmanage_agent/backup/key_files.py:226
 msgid "This operating system has no RAM file system for backup keys"
 msgstr "이 운영 체제에는 백업 키를 위한 RAM 파일 시스템이 없습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:420
-#: src/sysmanage_agent/backup/keys_mixin.py:64
+#: src/sysmanage_agent/backup/key_files.py:440
+#: src/sysmanage_agent/backup/keys_mixin.py:78
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "이 restate는 스냅샷에 서명할 수 없습니다. restate를 업그레이드하십시오."
 
-#: src/sysmanage_agent/backup/key_files.py:423
+#: src/sysmanage_agent/backup/key_files.py:443
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "이 restate는 암호화된 저장소를 복호화할 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/backup/keys_mixin.py:73
+#: src/sysmanage_agent/backup/keys_mixin.py:87
 msgid "A signing run needs its key"
 msgstr "서명 실행에는 키가 필요합니다"
+
+#: src/sysmanage_agent/backup/keys_mixin.py:91
+msgid "This restate cannot sign with two keys; upgrade restate."
+msgstr "이 restate는 두 개의 키로 서명할 수 없습니다. restate를 업그레이드하세요."
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
@@ -519,8 +523,32 @@ msgid ""
 "restate."
 msgstr "이 restate는 restate-proxy를 통해 오프사이트 복사본을 읽을 수 없습니다. restate를 업그레이드하세요."
 
+#: src/sysmanage_agent/backup/rekey_mixin.py:40
+msgid "This host has no encryption key for the backup policy"
+msgstr "이 호스트에는 백업 정책의 암호화 키가 없습니다"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:44
+msgid "The backup policy's current key is not a post-quantum one"
+msgstr "백업 정책의 현재 키가 포스트 양자 키가 아닙니다"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:63
+msgid "The server sent too many signing keys"
+msgstr "서버가 서명 키를 너무 많이 보냈습니다"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:77
+msgid "This restate cannot rekey a repository; upgrade restate."
+msgstr "이 restate는 저장소의 키를 재설정할 수 없습니다. restate를 업그레이드하세요."
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:87
+msgid "A rekey goes through restate-proxy, which this host cannot reach"
+msgstr "키 재설정은 restate-proxy를 거치는데, 이 호스트는 그곳에 연결할 수 없습니다"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:114
+msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
+msgstr "이 restate는 키 재설정의 실행 취소 저널을 제거할 수 없습니다. restate를 업그레이드하세요."
+
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:655
+#: src/sysmanage_agent/operations/backup_operations.py:660
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "이 restate 버전은 다음을 지원하지 않습니다: %s"
@@ -1486,26 +1514,26 @@ msgstr "설치된 Windows 업데이트가 재시작을 기다리고 있습니다
 msgid "Files are waiting to be replaced at the next restart"
 msgstr "다음 재시작 시 대체될 파일들이 대기 중입니다."
 
-#: src/sysmanage_agent/collection/reboot_state.py:129
+#: src/sysmanage_agent/collection/reboot_state.py:131
 #, python-format
 msgid "An update that needs a restart is waiting: %s"
 msgstr "재시작이 필요한 업데이트가 대기 중입니다: %s"
 
-#: src/sysmanage_agent/collection/reboot_state.py:138
+#: src/sysmanage_agent/collection/reboot_state.py:140
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
 msgstr "커널 %(installed)s이(가) 설치되어 있고 %(running)s이(가) 실행 중입니다"
 
-#: src/sysmanage_agent/collection/reboot_state.py:147
+#: src/sysmanage_agent/collection/reboot_state.py:149
 msgid "An upgrade is waiting for a restart"
 msgstr "업그레이드가 재시작을 기다리고 있습니다."
 
-#: src/sysmanage_agent/collection/reboot_state.py:154
+#: src/sysmanage_agent/collection/reboot_state.py:156
 msgid "A system patch was installed after the last restart"
 msgstr "마지막 재시작 후 시스템 패치가 설치되었습니다."
 
-#: src/sysmanage_agent/collection/reboot_state.py:160
+#: src/sysmanage_agent/collection/reboot_state.py:162
 msgid "A new kernel was installed after the last restart"
 msgstr "마지막 재시작 후 새로운 커널이 설치되었습니다."
 
@@ -1650,7 +1678,7 @@ msgstr "winget 패키지 수집 실패: %s"
 
 #: src/sysmanage_agent/collection/update_apply_batch.py:33
 #: src/sysmanage_agent/collection/update_detection_linux.py:343
-#: src/sysmanage_agent/collection/update_detection_macos_apply.py:260
+#: src/sysmanage_agent/collection/update_detection_macos_apply.py:262
 #, python-format
 msgid "Failed to apply %s updates: %s"
 msgstr "%s 업데이트 적용 실패: %s"
@@ -3405,8 +3433,8 @@ msgid "Refused: a uid or gid must be a whole number above 0"
 msgstr "uid 또는 gid는 0보다 큰 정수여야 함"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:53
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:117
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:180
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:172
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:235
 #, python-format
 msgid "Repository not found: %s"
 msgstr "저장소를 찾을 수 없습니다: %s"
@@ -3416,7 +3444,7 @@ msgid "Repository URL is required"
 msgstr "저장소 URL이 필요합니다"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:55
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:176
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:231
 #, python-format
 msgid "Repository already exists: %s"
 msgstr "저장소가 이미 있습니다: %s"
@@ -3436,24 +3464,24 @@ msgid "Error listing %s repositories: %s"
 msgstr "%s 저장소 목록 가져오기 오류: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:266
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:122
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:188
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:177
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:243
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
 #: src/sysmanage_agent/operations/windows_repository_operations.py:238
 msgid "Repository removed successfully"
 msgstr "리포지토리가 성공적으로 제거되었습니다"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:267
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:133
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:189
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:188
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:244
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
 #: src/sysmanage_agent/operations/windows_repository_operations.py:239
 msgid "Repository enabled successfully"
 msgstr "리포지토리가 성공적으로 활성화되었습니다"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:268
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:135
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:190
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:245
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
 #: src/sysmanage_agent/operations/windows_repository_operations.py:240
 msgid "Repository disabled successfully"
@@ -3465,50 +3493,50 @@ msgid "Invalid repository URL: %s"
 msgstr "잘못된 저장소 URL: %s"
 
 #: src/sysmanage_agent/operations/apk_pacman_repository_operations.py:295
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:110
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:187
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:165
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:242
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
 #: src/sysmanage_agent/operations/windows_repository_operations.py:187
 msgid "Repository added successfully"
 msgstr "레포지토리가 성공적으로 추가되었습니다"
 
-#: src/sysmanage_agent/operations/backup_operations.py:236
+#: src/sysmanage_agent/operations/backup_operations.py:238
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr "Mac은 백업 대상 호스트로만 사용할 수 있으며, 백업 스토리지 호스트로는 사용할 수 없습니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:237
+#: src/sysmanage_agent/operations/backup_operations.py:239
 msgid "This platform cannot take that backup role."
 msgstr "이 플랫폼은 해당 백업 역할을 맡을 수 없습니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:461
+#: src/sysmanage_agent/operations/backup_operations.py:466
 msgid "That backup action is not configured on this host."
 msgstr "이 호스트에는 해당 백업 동작이 구성되어 있지 않습니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:469
+#: src/sysmanage_agent/operations/backup_operations.py:474
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate는 이 호스트에서 사용할 수 없습니다: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:503
+#: src/sysmanage_agent/operations/backup_operations.py:508
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "백업 작업을 설치할 수 없습니다: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:617
+#: src/sysmanage_agent/operations/backup_operations.py:622
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
 msgstr ""
 "이 호스트는 백업을 암호화할 수 없습니다: restate가 gpg를 찾지 못합니다. GnuPG를 설치하면 백업 정책이 다시 전송됩니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:787
+#: src/sysmanage_agent/operations/backup_operations.py:796
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "이 restate는 %s을(를) 작업으로 실행할 수 없습니다. restate를 업그레이드하세요."
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:75
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:121
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:209
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:264
 msgid "Homebrew is not installed"
 msgstr "Homebrew이 설치되지 않음"
 
@@ -3518,7 +3546,7 @@ msgid "Error listing Homebrew taps: %s"
 msgstr "Homebrew 탭 목록 가져오기 오류: %s"
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:116
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:206
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:261
 msgid "Invalid tap format. Use 'user/repo' format"
 msgstr "잘못된 tap 형식. 'user/repo' 형식을 사용하세요"
 
@@ -3553,34 +3581,49 @@ msgstr " FreeBSD 레포지토리 목록 가져오기 중 오류: %s"
 msgid "Error reading %s: %s"
 msgstr "%s 읽기 오류: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:229
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:234
 #, python-format
 msgid "Error adding FreeBSD repository: %s"
 msgstr "FreeBSD 저장소 추가 오류: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:239
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:244
 #, python-format
 msgid "Error listing NetBSD repositories: %s"
 msgstr "NetBSD 저장소 목록 가져오기 오류: %s"
 
-#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:248
+#: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:253
 #, python-format
 msgid "Error adding NetBSD repository: %s"
 msgstr "NetBSD 저장소 추가 오류: %s"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:102
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:112
+msgid ""
+"A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
+"key path, or must be explicitly marked as an unsigned internal repository"
+msgstr ""
+"FreeBSD 저장소에는 서명 유형(pubkey 또는 fingerprints)과 키 경로가 필요하며, 그렇지 않으면 서명되지 않은 내부 "
+"저장소로 명시적으로 지정해야 합니다"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:118
+msgid ""
+"Invalid signature key path: it must be an absolute path under /etc, "
+"/usr/local/etc or /usr/share/keys"
+msgstr ""
+"서명 키 경로가 잘못되었습니다: /etc, /usr/local/etc 또는 /usr/share/keys 아래의 절대 경로여야 합니다"
+
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:148
 msgid "Repository URL is required for FreeBSD pkg"
 msgstr "FreeBSD pkg에는 저장소 URL이 필요함"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:106
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:152
 msgid "Invalid repository name or URL"
 msgstr "저장소 이름 또는 URL이 잘못되었습니다"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:173
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:228
 msgid "Repository URL is required for NetBSD pkgin"
 msgstr "NetBSD pkgin에는 저장소 URL이 필요합니다"
 
-#: src/sysmanage_agent/operations/bsd_repository_changes.py:214
+#: src/sysmanage_agent/operations/bsd_repository_changes.py:269
 msgid "Tap removed successfully"
 msgstr "tap이 성공적으로 제거되었습니다"
 
@@ -3775,19 +3818,19 @@ msgstr "사용자 지정 메트릭 샘플 전송 실패: %s"
 msgid "Command timed out after %d seconds"
 msgstr "%d초 후 명령이 시간 초과되었습니다"
 
-#: src/sysmanage_agent/operations/fips_switch.py:155
+#: src/sysmanage_agent/operations/fips_switch.py:156
 #, python-format
 msgid "Could not read %s: %s"
 msgstr "%s을(를) 읽을 수 없습니다: %s"
 
-#: src/sysmanage_agent/operations/fips_switch.py:194
+#: src/sysmanage_agent/operations/fips_switch.py:195
 msgid ""
 "openSUSE ships no FIPS-validated modules; FIPS mode is a SUSE Linux "
 "Enterprise feature."
 msgstr ""
 "openSUSE에는 FIPS 검증 모듈이 포함되어 있지 않습니다. FIPS 모드는 SUSE Linux Enterprise 기능입니다."
 
-#: src/sysmanage_agent/operations/fips_switch.py:199
+#: src/sysmanage_agent/operations/fips_switch.py:200
 msgid ""
 "This release turns FIPS mode on only at installation (Red Hat removed fips-"
 "mode-setup in RHEL 10); it cannot be switched afterwards."
@@ -3795,12 +3838,12 @@ msgstr ""
 "이 릴리스는 설치 시에만 FIPS 모드를 켭니다(Red Hat은 RHEL 10에서 fips-mode-setup을 제거했습니다). 나중에 "
 "전환할 수 없습니다."
 
-#: src/sysmanage_agent/operations/fips_switch.py:202
+#: src/sysmanage_agent/operations/fips_switch.py:203
 #, python-format
 msgid "No way to switch FIPS mode is known for this Linux (%s)."
 msgstr "이 Linux(%s)에서 FIPS 모드를 전환하는 방법이 알려져 있지 않습니다."
 
-#: src/sysmanage_agent/operations/fips_switch.py:236
+#: src/sysmanage_agent/operations/fips_switch.py:237
 #, python-format
 msgid "Unsupported FIPS method: %s"
 msgstr "지원하지 않는 FIPS 방법: %s"
@@ -3824,68 +3867,68 @@ msgstr "알 수 없음 (읽을 수 없음: %s)"
 msgid "No files provided"
 msgstr "파일이 제공되지 않음"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:589
+#: src/sysmanage_agent/operations/generic_deployment.py:590
 #, python-format
 msgid "Rolled back %s from backup %s after failed deployment"
 msgstr "백업 %s에서 롤백한 %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:596
+#: src/sysmanage_agent/operations/generic_deployment.py:597
 #, python-format
 msgid "Rollback failed for %s from %s: %s"
 msgstr "롤백이 %s에서 %s으로 실패했습니다: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:663
+#: src/sysmanage_agent/operations/generic_deployment.py:664
 #: src/sysmanage_agent/operations/sequence_bounds.py:130
 #: src/sysmanage_agent/operations/sequence_bounds.py:133
 #, python-format
 msgid "Unknown step type: %s"
 msgstr "알 수 없는 단계 유형: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:684
+#: src/sysmanage_agent/operations/generic_deployment.py:685
 #, python-format
 msgid "Command sequence step %d/%d failed: %s - %s"
 msgstr "명령 시퀀스 단계 %d/%d 실패: %s - %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:736
+#: src/sysmanage_agent/operations/generic_deployment.py:737
 #: src/sysmanage_agent/operations/sequence_bounds.py:142
 msgid "No steps provided"
 msgstr "프로세스 단계가 제공되지 않았습니다"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:739
+#: src/sysmanage_agent/operations/generic_deployment.py:740
 #, python-format
 msgid "Refused command sequence: %s"
 msgstr "명령 시퀀스를 거부했습니다: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:751
+#: src/sysmanage_agent/operations/generic_deployment.py:752
 #: src/sysmanage_agent/operations/sequence_bounds.py:64
 msgid "Empty shell command"
 msgstr "빈 셸 명령"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:792
+#: src/sysmanage_agent/operations/generic_deployment.py:793
 #: src/sysmanage_agent/operations/sequence_bounds.py:69
 msgid "Empty wait_condition command"
 msgstr "빈 wait_condition 명령"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:826
+#: src/sysmanage_agent/operations/generic_deployment.py:827
 #, python-format
 msgid "Failed to send progress message: %s"
 msgstr "진행 상황 메시지 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:839
+#: src/sysmanage_agent/operations/generic_deployment.py:840
 msgid "Files must be a list of file entries"
 msgstr "파일은 파일 항목 목록이어야 합니다."
 
-#: src/sysmanage_agent/operations/generic_deployment.py:841
+#: src/sysmanage_agent/operations/generic_deployment.py:842
 #, python-format
 msgid "Too many files in one deployment (at most %d)"
 msgstr "한 배포에 파일이 너무 많음 (최대 %d개)"
 
-#: src/sysmanage_agent/operations/generic_deployment.py:844
+#: src/sysmanage_agent/operations/generic_deployment.py:845
 #, python-format
 msgid "File contents in one deployment exceed %d bytes"
 msgstr "배포할 파일 콘텐츠가 %d 바이트를 초과합니다."
 
-#: src/sysmanage_agent/operations/generic_deployment.py:866
+#: src/sysmanage_agent/operations/generic_deployment.py:867
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr "배포할 파일 콘텐츠의 SHA-256이 예상한 값과 일치하지 않음"
 
@@ -4271,52 +4314,52 @@ msgstr "IP 포워딩 설정 저장 실패: %s"
 msgid "UFW rule failed: %s - %s"
 msgstr "UFW 규칙 실패: %s - %s"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:72
+#: src/sysmanage_agent/operations/macos_volume_owner.py:75
 msgid ""
 "The server holds a volume owner password for this Mac but did not send it: "
 "this host has no current client certificate to encrypt it to"
 msgstr ""
 "서버에 이 Mac의 볼륨 소유자 암호가 있지만 보내지 않았습니다. 이 호스트에는 암호화에 사용할 유효한 클라이언트 인증서가 없습니다"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:77
+#: src/sysmanage_agent/operations/macos_volume_owner.py:80
 msgid ""
 "The volume owner password could not be opened with this host's key (its "
 "certificate changed after the command was queued); try again"
 msgstr "이 호스트의 키로 볼륨 소유자 암호를 열 수 없습니다(명령이 대기열에 들어간 후 인증서가 변경됨). 다시 시도하십시오"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:81
+#: src/sysmanage_agent/operations/macos_volume_owner.py:84
 msgid "The server could not read the volume owner password from OpenBAO"
 msgstr "서버가 OpenBAO에서 볼륨 소유자 암호를 읽지 못했습니다"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:82
+#: src/sysmanage_agent/operations/macos_volume_owner.py:85
 msgid "The volume owner password in the command could not be read"
 msgstr "명령에 포함된 볼륨 소유자 암호를 읽을 수 없습니다"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:86
+#: src/sysmanage_agent/operations/macos_volume_owner.py:89
 msgid "The volume owner password was refused; set it again"
 msgstr "볼륨 소유자 암호가 거부되었습니다. 다시 설정하십시오"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:91
+#: src/sysmanage_agent/operations/macos_volume_owner.py:95
 #, python-format
 msgid ""
 "%s is not a volume owner of this Mac; set the password of an account that is"
 msgstr "%s은(는) 이 Mac의 볼륨 소유자가 아닙니다. 볼륨 소유자인 계정의 암호를 설정하십시오"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:144
+#: src/sysmanage_agent/operations/macos_volume_owner.py:163
 #, python-format
 msgid "Timed out after %d seconds"
 msgstr "%d초 후 시간 초과되었습니다"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:208
+#: src/sysmanage_agent/operations/macos_volume_owner.py:228
 #, python-format
 msgid "The installer exited with status %d"
 msgstr "설치 프로그램이 상태 %d(으)로 종료되었습니다"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:255
+#: src/sysmanage_agent/operations/macos_volume_owner.py:275
 msgid "softwareupdate could not download the installer"
 msgstr "softwareupdate가 설치 프로그램을 다운로드하지 못했습니다"
 
-#: src/sysmanage_agent/operations/macos_volume_owner.py:279
+#: src/sysmanage_agent/operations/macos_volume_owner.py:299
 msgid "No macOS installer was found in /Applications"
 msgstr "/Applications에서 macOS 설치 프로그램을 찾을 수 없습니다"
 
@@ -5313,16 +5356,16 @@ msgstr "%d번의 시도 후 업데이트 결과 전송 실패"
 msgid "Could not send fresh update list - not connected"
 msgstr "최신 업데이트 목록을 보낼 수 없음 - 연결되지 않음"
 
-#: src/sysmanage_agent/operations/update_operations.py:438
+#: src/sysmanage_agent/operations/update_operations.py:446
 msgid "No valid packages found for update"
 msgstr "업데이트할 유효한 패키지를 찾을 수 없습니다"
 
-#: src/sysmanage_agent/operations/update_operations.py:467
+#: src/sysmanage_agent/operations/update_operations.py:475
 #, python-format
 msgid "Failed to rescan for updates after batch: %s"
 msgstr "배치 후 업데이트 스캔 실패: %s"
 
-#: src/sysmanage_agent/operations/update_operations.py:473
+#: src/sysmanage_agent/operations/update_operations.py:481
 #, python-format
 msgid "Background update process failed: %s"
 msgstr "배경 업데이트 프로세스 실패: %s"
@@ -5727,21 +5770,6 @@ msgstr "WSL 상태 확인이 시간 초과되었습니다"
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "WSL 지원 확인 오류: %s"
-
-#: src/sysmanage_agent/operations/bsd_repository_changes.py
-msgid ""
-"A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
-"key path, or must be explicitly marked as an unsigned internal repository"
-msgstr ""
-"FreeBSD 저장소에는 서명 유형(pubkey 또는 fingerprints)과 키 경로가 필요하며, 그렇지 않으면 서명되지 않은 내부 "
-"저장소로 명시적으로 지정해야 합니다"
-
-#: src/sysmanage_agent/operations/bsd_repository_changes.py
-msgid ""
-"Invalid signature key path: it must be an absolute path under /etc, "
-"/usr/local/etc or /usr/share/keys"
-msgstr ""
-"서명 키 경로가 잘못되었습니다: /etc, /usr/local/etc 또는 /usr/share/keys 아래의 절대 경로여야 합니다"
 
 #, python-format
 #~ msgid "Error parsing datetime %s: %s"

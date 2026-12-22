@@ -80,6 +80,9 @@ PLAN_TOOLS = frozenset(
         # steps (Pro+ virtualization_engine): no sudoers rule ever took those
         # forms (28.3, 2026-12-20, found with the zfs review).
         "zfs",
+        # The air-gap ISO's and the apk mirror's ``sudo sha256sum <file>``:
+        # sudoers grants only ``-c -`` and ``-- <files>`` (28.3, 2026-12-22).
+        "sha256sum",
     }
 )
 ESCALATORS = ("sudo", "doas")

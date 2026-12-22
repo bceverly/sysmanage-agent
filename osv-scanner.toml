@@ -1,0 +1,13 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# OSV-Scanner's reviewed exceptions for `make lint-osv-shipped` (ROADMAP
+# 28.6): the gating scan of what this repository ships (SUPPLY_OSV_LOCKFILES
+# in the Makefile).  An advisory goes here only when no fixed release exists
+# or the vulnerable code is provably unreachable, with the reason and an
+# effectiveUntil date: after that date the advisory fails the build again and
+# has to be looked at afresh.  Keep it in step with .pip-audit-ignore.yml,
+# which holds the same decisions for pip-audit.
+
+# No exceptions today.

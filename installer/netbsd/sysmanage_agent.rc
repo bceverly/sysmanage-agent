@@ -23,7 +23,7 @@ load_rc_config $name
 : ${sysmanage_agent_config:="/usr/pkg/etc/sysmanage-agent/config.yaml"}
 : ${sysmanage_agent_user:="sysmanage-agent"}
 : ${sysmanage_agent_group:="sysmanage-agent"}
-: ${sysmanage_agent_pidfile:="/var/run/sysmanage/agent.pid"}
+: ${sysmanage_agent_pidfile:="/var/run/sysmanage_agent.pid"}
 : ${sysmanage_agent_logfile:="/var/log/sysmanage-agent/agent.log"}
 : ${sysmanage_agent_dbpath:="/var/db/sysmanage-agent/agent.db"}
 : ${sysmanage_agent_logdir:="/var/log/sysmanage-agent"}
@@ -56,11 +56,44 @@ start_cmd="sysmanage_agent_start"
 # agent's Python process's own.  Validated on NetBSD 10.1: the old
 # script hung ``service start``; this one returns, and status / restart /
 # stop work.
+#
+# The pidfile is root's (28.3, 2026-12-22).  It was written by the agent's
+# account into its own /var/run/sysmanage, and root's ``stop`` signals the
+# pid it names: that account could name another process.  The account now
+# writes only a hand-off file there; root records the pid in /var/run
+# itself, and only for a process of that account running the agent's Python.
+sysmanage_agent_handoff="/var/run/sysmanage/agent.pid"
 sysmanage_agent_start()
 {
 	echo "Starting ${name}."
+	rm -f ${sysmanage_agent_handoff}
 	su -m ${sysmanage_agent_user} -c "exec ${command} \
-	    </dev/null >>${sysmanage_agent_logfile} 2>&1 & echo \$! > ${pidfile}"
+	    </dev/null >>${sysmanage_agent_logfile} 2>&1 & echo \$! > ${sysmanage_agent_handoff}"
+	_pid=$(head -n 1 ${sysmanage_agent_handoff} 2>/dev/null)
+	case "${_pid}" in
+	""|*[!0-9]*)
+		echo "${name}: the agent recorded no process id"
+		return 1
+		;;
+	esac
+	# The wrapper (a shell script) execs Python a moment after it starts.
+	_tries=0
+	while :; do
+		_uid=$(ps -o uid= -p ${_pid} 2>/dev/null | tr -d ' ')
+		_cmd=$(ps -o command= -p ${_pid} 2>/dev/null)
+		if [ "${_uid}" = "$(id -u ${sysmanage_agent_user})" ] && \
+		    [ "${_cmd%% *}" = "${procname}" ]; then
+			break
+		fi
+		_tries=$((_tries + 1))
+		if [ ${_tries} -ge 10 ]; then
+			echo "${name}: process ${_pid} is not the agent; no pidfile written"
+			return 1
+		fi
+		sleep 1
+	done
+	rm -f ${pidfile}
+	(umask 022; echo ${_pid} > ${pidfile})
 }
 
 pidfile="${sysmanage_agent_pidfile}"

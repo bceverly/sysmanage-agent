@@ -198,6 +198,20 @@ jobs:
         pip-audit -r requirements.txt --strict --format json --output pip-audit-report.json || true
         python scripts/check_python_deps.py --requirements requirements.txt --strict
 
+    - name: OSV-Scanner over the shipped lockfiles (gating)
+      # GATING (ROADMAP 28.6, 2026-12-22): OSV.dev over the exact versions
+      # this repository ships (SUPPLY_OSV_LOCKFILES in the Makefile: the
+      # hash-locked requirements-lock.txt, plus the frontend lockfile where
+      # there is one).  An advisory with no fix is accepted only in
+      # osv-scanner.toml with a reason and an effectiveUntil date.  pip-audit
+      # above resolves the >= ranges of requirements.txt to their newest
+      # releases; this checks what the packages really install.  The tool is
+      # a pinned, sha256-checked osv-scanner (scripts/supply_chain_tools.py).
+      if: always()
+      env:
+        SUPPLY_CHAIN_REQUIRED: "1"
+      run: make lint-osv-shipped PYTHON=python
+
     - name: Upload pip-audit results
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
       if: always() && hashFiles('pip-audit-report.json') != ''

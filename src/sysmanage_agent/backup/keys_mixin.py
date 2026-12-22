@@ -32,19 +32,33 @@ class BackupKeysMixin:
         )
 
     async def _apply_trusted_key(self, policy: Dict[str, Any]) -> None:
-        """Install the signer's public key the configure carries, or remove
+        """Install the signer's public keys the configure carries -- the
+        OpenPGP one and, from restate 5.4, its post-quantum one -- or remove
         one a policy no longer has (signing turned off)."""
-        path = contract.trusted_key_path(policy["policy_id"])
-        if policy.get("trusted_key"):
-            await self._install_root_file(policy["trusted_key"], path)
-        elif os.path.exists(path):
-            await self._remove_root_file(path)
+        for member, path in (
+            ("trusted_key", contract.trusted_key_path(policy["policy_id"])),
+            ("trusted_pq_key", contract.trusted_pq_key_path(policy["policy_id"])),
+        ):
+            if policy.get(member):
+                await self._install_root_file(policy[member], path)
+            elif os.path.exists(path):
+                await self._remove_root_file(path)
 
     @staticmethod
     def _trusted_key(policy_id: str) -> Optional[str]:
-        """The signer's public key file for this policy, if installed."""
+        """The signer's OpenPGP public key file for this policy, if installed."""
         path = contract.trusted_key_path(policy_id)
         return path if os.path.exists(path) else None
+
+    @staticmethod
+    def _trusted_keys(policy_id: str) -> List[str]:
+        """Every installed signer public key for this policy: restate checks
+        each signature a snapshot has against the trusted key of its kind."""
+        paths = (
+            contract.trusted_key_path(policy_id),
+            contract.trusted_pq_key_path(policy_id),
+        )
+        return [path for path in paths if os.path.exists(path)]
 
     async def _start_sign(
         self, run_id: str, policy_id: str, policy: Dict[str, Any], params: Any
@@ -71,12 +85,17 @@ class BackupKeysMixin:
             )  # fmt: skip
             if not keys:
                 raise validation.PolicyError(_("A signing run needs its key"))
+            if len(keys) > 1 and not contract.verifies_dual(features):
+                # Two keys (OpenPGP + post-quantum) need restate 5.4.
+                raise validation.PolicyError(
+                    _("This restate cannot sign with two keys; upgrade restate.")
+                )
             job = signing.build_sign_job(
                 params,
                 repository=policy["repository"],
                 state_dir=self.state_dir,
                 group=_agent_group(),
-                sign_with=keys[0],
+                sign_with=keys[: signing.MAX_SIGNING_KEYS],
             )
             await self._install_root_file(
                 contract.render_job(job),

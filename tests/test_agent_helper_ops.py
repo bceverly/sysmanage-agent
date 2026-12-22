@@ -240,7 +240,7 @@ def test_a_playbook_that_runs_too_long_is_killed(helper, tmp_path, monkeypatch):
 
 def test_no_trusted_ansible_is_refused(helper, tmp_path, monkeypatch):
     bindir = _fake_ansible(tmp_path, "exit 0\n")
-    # nosemgrep: insecure-file-permissions -- deliberately world-writable fake binary: the test proves the helper refuses it
+    # nosemgrep: insecure-file-permissions -- deliberately world-writable fake binary: the test proves the helper refuses it; codeql[py/overly-permissive-file] a world-writable fake binary on purpose: the test proves the helper refuses it
     os.chmod(os.path.join(bindir, "ansible-playbook"), 0o777)
     monkeypatch.setattr(helper, "SAFE_PATH", bindir)
     state = helper.State(str(tmp_path / "state"))

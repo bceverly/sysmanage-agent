@@ -371,6 +371,7 @@ class GenericDeployment(GenericDeploymentPlanMixin):
                 await temp_file.write(content)
                 if content and not content.endswith("\n"):
                     await temp_file.write("\n")
+            # codeql[py/overly-permissive-file] the mode the signed deployment command names for the file it deploys
             os.chmod(tmp_path, mode)
             # os.chown is Unix-only -- Python doesn't even expose the
             # attribute on Windows.  Skip it there; the file's owner is

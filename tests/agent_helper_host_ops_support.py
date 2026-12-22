@@ -48,11 +48,11 @@ def _move(part, base):
     os.makedirs(part["RC_EXAMPLES"], exist_ok=True)
     for path in part["REPO_FILES"]:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-    # nosemgrep: insecure-file-permissions -- fixture tree in a pytest tmp dir, given the root-owned 0755 layout a real host has
+    # nosemgrep: insecure-file-permissions -- fixture tree in a pytest tmp dir, given the root-owned 0755 layout a real host has; codeql[py/overly-permissive-file] a fixture tree in a pytest temp dir
     os.chmod(base, 0o755)
     for where, dirs, _files in os.walk(base):  # root's alone, as on a host
         for name in dirs:
-            # nosemgrep: insecure-file-permissions -- fixture tree in a pytest tmp dir, given the root-owned 0755 layout a real host has
+            # nosemgrep: insecure-file-permissions -- fixture tree in a pytest tmp dir, given the root-owned 0755 layout a real host has; codeql[py/overly-permissive-file] a fixture tree in a pytest temp dir
             os.chmod(os.path.join(where, name), 0o755)
 
 
@@ -100,6 +100,7 @@ def write(path, text, mode=0o644):
     os.makedirs(os.path.dirname(str(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
+    # codeql[py/overly-permissive-file] a fixture file in a pytest temp dir; tests pass loose modes on purpose to prove the helper refuses them
     os.chmod(path, mode)
     return str(path)
 

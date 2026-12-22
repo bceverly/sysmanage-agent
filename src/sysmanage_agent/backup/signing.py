@@ -19,12 +19,21 @@ with a bad signature or another key's (exit 4) and restores a signed one
 without ``allow_unverified``.
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, List, Union
 
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_validation as v
 
 SIGN_ACTION = "sign"
+# restate 5.4 signs with one OpenPGP and one post-quantum key at once.
+MAX_SIGNING_KEYS = 2
+
+
+def _one_or_list(sign_with: Union[str, List[str]]) -> Union[str, List[str]]:
+    """One key as before; two as a list (one ``sign_with`` line each)."""
+    if isinstance(sign_with, list):
+        return sign_with[0] if len(sign_with) == 1 else list(sign_with)
+    return sign_with
 
 
 def build_sign_job(
@@ -33,11 +42,12 @@ def build_sign_job(
     repository: str,
     state_dir: str,
     group: str,
-    sign_with: str,
+    sign_with: Union[str, List[str]],
 ) -> Dict[str, Any]:
     """Sign one snapshot of the storage host's repository with the run's key
-    file.  The server names the snapshot (the capture it follows); the agent
-    chooses everything else."""
+    file -- or files: the OpenPGP key and the post-quantum one while both are
+    in use (restate 5.4, ``sign_with`` twice).  The server names the snapshot
+    (the capture it follows); the agent chooses everything else."""
     if not isinstance(params, dict):
         raise v.PolicyError(job_builder.NOT_AN_OBJECT)
     policy_id = v.check_uuid(params.get("policy_id"), "policy_id")
@@ -45,7 +55,7 @@ def build_sign_job(
     job = {
         "command": SIGN_ACTION,
         "snapshot": f"{repository}::{name}",
-        "sign_with": sign_with,
+        "sign_with": _one_or_list(sign_with),
     }
     job.update(
         job_builder._reports(  # pylint: disable=protected-access

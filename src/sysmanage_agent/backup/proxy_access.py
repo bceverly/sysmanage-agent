@@ -46,7 +46,10 @@ PROXY_CERT = "/etc/restate/proxy.crt"
 PROXY_KEY = "/etc/restate/proxy.key"
 PREVIOUS_SUFFIX = ".previous"
 LABEL_PREFIX = "sysmanage-agent target "
-OPERATIONS = ("append", "read")
+OPERATIONS = ("append", "read", "rekey")
+# A post-quantum key's id (restate keygen): what a rekey may seal to.
+_KEY_ID = re.compile(r"^[0-9A-Fa-f]{16}\Z")
+MAX_REKEY_TO = 16
 MAX_CA_BYTES = 64 * 1024
 CERT_WARN_DAYS = 21
 
@@ -206,9 +209,33 @@ def limits_supported(features: Optional[Dict[str, Any]]) -> bool:
     return isinstance(keys, list) and "bandwidth" in keys
 
 
+def rekey_supported(features: Optional[Dict[str, Any]]) -> bool:
+    """Whether this host's restate-proxy takes a rekey grant (``rekey_to``
+    in its ``grant_keys``, restate 5.1).  An older proxy refuses a grant with
+    a key it does not know, so no rekey line is written for it."""
+    keys = (features or {}).get("grant_keys")
+    return isinstance(keys, list) and "rekey_to" in keys
+
+
+def _check_rekey_to(operations: List[str], value: Any) -> List[str]:
+    """``rekey`` and ``rekey_to`` come together (restate-proxy refuses one
+    without the other): 1 to 16 post-quantum key ids."""
+    if "rekey" not in operations:
+        if value is not None:
+            raise PolicyError("a proxy grant's rekey_to needs the rekey operation")
+        return []
+    if (
+        not isinstance(value, list)
+        or not 1 <= len(value) <= MAX_REKEY_TO
+        or not all(isinstance(k, str) and _KEY_ID.match(k) for k in value)
+    ):
+        raise PolicyError("a proxy grant's rekey needs 1 to 16 rekey_to key ids")
+    return [k.upper() for k in dict.fromkeys(value)]
+
+
 def _check_grant(grant: Any) -> Dict[str, Any]:
     if not isinstance(grant, dict) or not set(grant) <= {
-        "client", "token_sha256", "operations", "repo_dir", "bandwidth"
+        "client", "token_sha256", "operations", "repo_dir", "bandwidth", "rekey_to"
     }:  # fmt: skip
         raise PolicyError("a proxy grant has unknown keys")
     client = grant.get("client")
@@ -227,7 +254,9 @@ def _check_grant(grant: Any) -> Dict[str, Any]:
         or not operations
         or not set(operations) <= set(OPERATIONS)
     ):
-        raise PolicyError("a proxy grant's operations must be append and/or read")
+        raise PolicyError(
+            "a proxy grant's operations must be append, read and/or rekey"
+        )
     repo_dir = grant.get("repo_dir")
     if repo_dir is not None and (
         not isinstance(repo_dir, str) or not _REPO_DIR.match(repo_dir)
@@ -238,6 +267,9 @@ def _check_grant(grant: Any) -> Dict[str, Any]:
                "repo_dir": repo_dir}  # fmt: skip
     if "bandwidth" in grant:
         checked["bandwidth"] = check_bandwidth(grant["bandwidth"])
+    rekey_to = _check_rekey_to(operations, grant.get("rekey_to"))
+    if rekey_to:
+        checked["rekey_to"] = rekey_to
     return checked
 
 
@@ -405,17 +437,26 @@ def grant_repository(policy: Dict[str, Any], grant: Dict[str, Any]) -> str:
 
 
 def render_grant(
-    repository: str, grant: Dict[str, Any], target_id: str, limits: bool = False
+    repository: str,
+    grant: Dict[str, Any],
+    target_id: str,
+    limits: bool = False,
+    rekey: bool = False,
 ) -> str:
     """The grant file.  ``bandwidth`` lines only when ``limits`` (this
-    host's restate-proxy reads them, ``limits_supported``)."""
+    host's restate-proxy reads them, ``limits_supported``); the ``rekey``
+    operation and its ``rekey_to`` lines only when ``rekey``
+    (``rekey_supported``) -- otherwise the grant is written without them."""
+    operations = [o for o in grant["operations"] if rekey or o != "rekey"]
     lines = [
         "# Written by sysmanage-agent (restate-proxy, SysManage 25.5). Do not edit:",
         "# the agent rewrites or removes it.",
         f"repository = {repository}",
-        f"operations = {', '.join(grant['operations'])}",
+        f"operations = {', '.join(operations)}",
     ]
     lines += [f"token_sha256 = {h}" for h in grant["token_sha256"]]
+    if rekey and "rekey" in operations:
+        lines += [f"rekey_to = {key_id}" for key_id in grant.get("rekey_to") or []]
     if limits:
         lines += [f"bandwidth = {rule}" for rule in grant.get("bandwidth") or []]
     lines.append(f"label = {label(target_id)}")

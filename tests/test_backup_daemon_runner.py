@@ -350,6 +350,7 @@ def test_the_freebsd_sudoers_rule_admits_exactly_the_storage_and_self_jobs():
     pattern = rules[0].split(f"{RESTATE} ", 1)[1].strip()
     # sign (24.6) is a per-run storage job, not a configured one.
     run = [a for a in job_validation.STORAGE_ACTIONS if a != "seal"] + ["sign"]
+    run += ["rekey", "rekey_drop_undo"]  # 28.18: the host's rekey, its undo drop
     for action in run:
         assert re.fullmatch(pattern, f"run {contract.job_path(PID, action)}"), action
     # The storage host's own backup (24.13): its capture side, restores and

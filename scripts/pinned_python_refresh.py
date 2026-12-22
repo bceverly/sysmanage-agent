@@ -133,6 +133,13 @@ GROUPS = (
                 "keys": SCALARS,
                 "triples": LINUX,
             },
+            # The macOS server package's helper: the same pin (28.18).
+            {
+                "path": "installer/python/install-python-macos.sh",
+                "fmt": SH,
+                "keys": SCALARS,
+                "triples": MACOS,
+            },
         ),
     },
     {
@@ -210,11 +217,16 @@ def transient(error: Exception) -> bool:
 
 
 def _get_once(url: str, api: bool) -> bytes:
+    if not url.startswith("https://"):
+        raise ValueError(f"refusing a non-https URL: {url}")
+    # Only this script's own https:// constants, checked just above.
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     request = urllib.request.Request(url, headers={"User-Agent": "sysmanage-ci"})
     token = os.environ.get("GH_TOKEN")
     if api and token:
         request.add_header("Authorization", f"Bearer {token}")
-    # nosemgrep: dynamic-urllib-use-detected -- only this script's own https:// constants
+    # https only (checked above), this script's own URLs:
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=300) as response:  # nosec B310
         return response.read()
 
@@ -351,7 +363,9 @@ def probe_openssl(tag: str, python: str, sums_text: str, fetch=_get) -> str:
                 "this Python has no tarfile extraction filters; run the "
                 "refresh with Python 3.11.4 or later"
             )
-        # verified digest + data filter:
+        # Verified digest + the data filter, which refuses absolute paths,
+        # ".." and links that leave ``work``.
+        # The finding starts on the "with" line:
         # nosemgrep: trailofbits.python.tarfile-extractall-traversal.tarfile-extractall-traversal
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
             tar.extractall(work, filter="data")  # nosec B202  # data filter

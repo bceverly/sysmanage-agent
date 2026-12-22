@@ -437,6 +437,28 @@ def _utf8(text: str) -> bytes:
         return b"\0" * (MAX_KEY_BYTES + 1)
 
 
+# restate keygen --signing's public half (ML-DSA-87 + Ed448, 2649 bytes).
+_PQ_SIGNING_PUBLIC = re.compile(
+    r"\Arestate-signing-public-key 1\nalg ML-DSA-87\+Ed448\nid [0-9A-F]{16}\n"
+    r"name [ !#-\[\]-~]{1,200}\nkey [A-Za-z0-9+/]{3532}\Z"
+)
+
+
+def check_signing_key(text: Any) -> Optional[str]:
+    """The snapshot signer's post-quantum PUBLIC key (``trusted_pq_key``,
+    restate 5.4 dual signatures), or None when none was sent."""
+    if text is None:
+        return None
+    if not isinstance(text, str) or len(_utf8(text)) > MAX_KEY_BYTES:
+        raise PolicyError("trusted_pq_key must be a restate signing public key")
+    stripped = text.strip()
+    if not _PQ_SIGNING_PUBLIC.match(stripped):
+        raise PolicyError(
+            "trusted_pq_key is not a restate post-quantum signing PUBLIC key"
+        )
+    return stripped + "\n"
+
+
 def check_key(text: Any, what: str = "encrypt_key") -> Optional[str]:
     """An armored OpenPGP public key -- or, as ``encrypt_key``, a restate
     post-quantum public key -- or None when none was sent."""
@@ -629,6 +651,13 @@ def check_policy(params: Any, **fs) -> Dict[str, Any]:
         # and the storage side's ``signatures`` listing.
         "trusted_key": (
             check_key(params.get("trusted_key"), "trusted_key")
+            if role in CAPTURING_ROLES or "signatures" in jobs
+            else None
+        ),
+        # Its post-quantum half (restate 5.4), sent only to an agent whose
+        # restate checks both signatures (``dual_signatures``).
+        "trusted_pq_key": (
+            check_signing_key(params.get("trusted_pq_key"))
             if role in CAPTURING_ROLES or "signatures" in jobs
             else None
         ),

@@ -202,6 +202,7 @@ def file_state(path: str) -> Dict[str, Any]:
         return row
     except OSError as exc:
         # ELOOP, ENAMETOOLONG, a dead NFS mount. Not absent -- we do not know.
+        # codeql[py/clear-text-logging-sensitive-data] a watched file's path and the OS error, never the file's content
         logger.debug("file_state(%s): %s", path, exc)
         row = _empty_row(
             path,

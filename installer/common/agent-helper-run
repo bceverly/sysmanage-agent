@@ -17,7 +17,8 @@ with a fixed environment.  Some programs get a check beyond their shape:
 systemctl never a single-user target or the debug shell, userdel / groupdel
 never a system account, mkdir never under the agent's own trust files,
 mount only an image file read-only onto an empty directory of the caller's
-own (pinned, so it cannot be swapped for /etc), umount only such a mount.
+own (pinned, so it cannot be swapped for /etc), umount only such a mount,
+a btrfs seal never of a system filesystem (pinned the same way).
 
 Moved out of -plan (28.3, 2026-12-20), which was at the line limit.
 
@@ -94,6 +95,24 @@ ZFS_SNAPSHOT = (rf"snapshot -r {_DATASET}@sysmanage-{_UUID}",
 ZFS_CREATE = (rf"create {_DATASET}/[A-Za-z0-9_.-]{{1,200}}-[0-9a-f]{{8}}(?:-[a-z]{{1,16}})?",
               rf"create {_DATASET}/cloud-photos(?:/icloud-[0-9a-f]{{8}})?",
               rf"create -p {_DATASET}")
+# btrfs (28.3, 2026-12-22): sudoers took ``subvolume snapshot -r *`` and ``subvolume create *``.
+# A read-only snapshot of / (or /usr) kept today's setuid binaries after an update fixed them,
+# for the account to run later.  Only the seal's snapshots (storage_actions_mixin, seal_retention:
+# ``<subvolume>[/<repository>]`` into ``<dir>/sysmanage-<run id>/<target|repository>``), never of
+# a system filesystem (_check_btrfs), and Prepare's repository (``<host>-<8 hex>[-enc]``) and the
+# swap subvolume (swap_cow: ``<mount>/sysmanage-swap`` on the mounts mkswapfile's rules name).
+# ``device stats <mount>`` (hardware health) is a read: sudoers' ``device stats *`` also took
+# ``-z``, which zeroes the error counters a failing disk is judged by.
+_SEAL_ENTRY = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,254}"
+_REPOSITORY = r"[A-Za-z0-9_.-]{1,200}-[0-9a-f]{8}(?:-[a-z]{1,16})?"
+BTRFS_SWAP = r"(?:/var|/home|/usr)?/sysmanage-swap"
+BTRFS_SHAPES = (rf"subvolume snapshot -r {_PATH} {_PATH}/sysmanage-{_UUID}/{_SEAL_ENTRY}",
+                rf"subvolume create {_PATH}/{_REPOSITORY}",
+                rf"subvolume create {BTRFS_SWAP}",
+                rf"device stats (?:/|{_PATH})")
+# A firmware update (linux_update_applicators.apply_fwupd_updates) by fwupd's device id, a SHA-1:
+# sudoers took ``update *`` (``--allow-older`` / ``--allow-reinstall`` flashed old firmware back).
+FWUPD_SHAPES = (r"update [0-9a-f]{40} --assume-yes",)
 RUN_SHAPES = {
     "apt-get": (r"update", r"clean", r"install -f -y", rf"install -y (?:-- )?{_NAMES}",
                 rf"install --only-upgrade -y {_NAMES}", rf"remove -y (?:-- )?{_NAMES}",
@@ -179,6 +198,8 @@ RUN_SHAPES = {
     # sudoers form: sudoers took ``restate init *``.  Never under a system tree (_check_extra).
     "restate": (rf"init (?:--encrypt-to /etc/restate/keys/{_UUID}\.asc )?"
                 r"/[A-Za-z0-9_-]{1,255}(?:/[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}){1,63}",),
+    "btrfs": BTRFS_SHAPES,
+    "fwupdmgr": FWUPD_SHAPES,
 }
 # FreeBSD's pkg (28.3, Bryan's decision 2026-12-18): sudoers granted pkg install *, and pkg
 # install /path/file.pkg installs a file of the caller's making.  Package NAMES only (never a path,
@@ -316,6 +337,9 @@ def _check_extra(program, argv):
         _check_place(_plain(argv[-1]), "made")
     elif program == "zfs" and argv[1] in ("snapshot", "create"):
         _check_zfs(argv[1:])
+    elif program == "btrfs" and argv[1] == "subvolume":
+        if not re.fullmatch(BTRFS_SWAP, argv[-1]):
+            _check_place(_plain(argv[-1]), "made")
 
 
 def _plain(path):
@@ -467,6 +491,64 @@ def _pin_mount(rest):
     return ["--no-canonicalize", *rest[:-2], f"/proc/self/fd/{src}", f"/proc/self/fd/{dst}"]
 
 
+# Filesystems a btrfs seal never snapshots: the system's own trees.  Each btrfs subvolume has a
+# device number of its own, so a subvolume with the same one as any of these IS that filesystem,
+# whatever path names it (a second mount of the top level, a bind).  Snapper's old roots too.
+BTRFS_SYSTEM = tuple(sorted(set(ZFS_SYSTEM_POINTS) | set(MKDIR_SYSTEM)
+                            | {"/opt", "/usr/libexec", "/var/opt"}))  # fmt: skip
+SNAPPER = "/.snapshots"
+
+
+def _open_dir(path):
+    """``(descriptor, the real path it names)`` of a directory, never through a final symlink."""
+    fd = os.open(_plain(path), os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_DIRECTORY", 0))
+    try:
+        return fd, os.readlink(f"/proc/self/fd/{fd}")
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def _system_devices():
+    devices = set()
+    for path in BTRFS_SYSTEM:
+        try:
+            devices.add(os.stat(path).st_dev)
+        except OSError:
+            continue
+    return devices
+
+
+def _pin_btrfs(rest):
+    """btrfs's paths opened here and handed to it as /proc/self/fd paths, so nothing can be
+    swapped in after the check: a snapshot's source never a system filesystem (BTRFS_SYSTEM) or
+    one of snapper's, and every new subvolume's directory a place _check_place allows."""
+    if rest[0] == "device" or re.fullmatch(BTRFS_SWAP, rest[-1]):
+        return rest  # a read; or fixed paths under root's own directories
+    opened, checked = [], False
+    try:
+        if rest[1] == "snapshot":
+            fd, real = _open_dir(rest[-2])
+            opened.append(fd)
+            if os.fstat(fd).st_dev in _system_devices() or _within(real, SNAPPER):
+                raise Refused("denied_path", f"{rest[-2]} is a system filesystem")
+            _check_place(real, "snapshotted")
+        parent, name = os.path.split(rest[-1])
+        fd, real = _open_dir(parent)
+        opened.append(fd)
+        _check_place(os.path.join(real, name), "made")
+        checked = True
+    finally:
+        for fd in opened:
+            if checked:
+                os.set_inheritable(fd, True)
+            else:
+                os.close(fd)
+    pinned = [f"/proc/self/fd/{fd}" for fd in opened]
+    pinned[-1] = f"{pinned[-1]}/{name}"
+    return [*rest[: len(rest) - len(pinned)], *pinned]
+
+
 def mount_entry(path, mountinfo="/proc/self/mountinfo"):
     """``(fstype, source, per-mount options)`` of the top mount on ``path``."""
     found = None
@@ -570,6 +652,8 @@ def run_argv(argv):
     rest = _own_conf(program, rest)
     if program == "mount":
         rest = _pin_mount(rest)
+    elif program == "btrfs":
+        rest = _pin_btrfs(rest)
     found = HELPER["find_tool"]((program,))
     if found is None:
         raise Refused("no_tool", f"no root-owned {program} on the fixed PATH")

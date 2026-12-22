@@ -85,23 +85,12 @@ query-filters:
   # CodeQL doesn't model the decorator and emits per-validator FPs.
   - exclude:
       id: py/not-named-self
-  # Installed executables in /usr/local/bin (or ~/.local/bin) MUST be
-  # mode 0o755 to be usable -- that's not a security defect, it's the
-  # only legal mode for an executable that isn't setuid.  Private keys
-  # in this codebase already use 0o600 explicitly.  CodeQL doesn't
-  # distinguish executables from data files.
-  - exclude:
-      id: py/overly-permissive-file
-  # Fires on the content-lifecycle result handlers (and similar dispatch
-  # code) logging entity IDs + status -- cvv_id, host_id, export_id, cmd_id,
-  # primary_id, run.status, package add/remove counts. CodeQL's taint model
-  # classifies these identifiers as "sensitive", but they are non-secret
-  # operational IDs: the flagged sinks log no token/credential/secret/URL
-  # (real secrets live in OpenBAO and are never logged). 17 FPs across one
-  # file with no path to a real-world fix; the value of the query here is
-  # purely noise on identifier logging.
-  - exclude:
-      id: py/clear-text-logging-sensitive-data
+  # py/overly-permissive-file and py/clear-text-logging-sensitive-data are
+  # NOT excluded (ROADMAP 28.7, 2026-12-22): each site they report is
+  # fixed or carries a ``# codeql[<query>] <reason>`` comment on the line
+  # above it (installed programs that must be 0755, public keys 0644,
+  # OpenBAO paths and entity ids that are not secrets), so a new site
+  # fails the scan until someone looks at it.
   # ``for x in EnumClass`` is iterable at runtime (CPython enums
   # implement ``__iter__``), but CodeQL's flow analysis flags it.
   - exclude:

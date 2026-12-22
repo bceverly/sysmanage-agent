@@ -89,6 +89,7 @@ def write_root_file(
             out.write(content)
         # Package manager repository files are world-readable (0644) by
         # design: unprivileged tools read them.  They hold no secrets.
+        # codeql[py/overly-permissive-file] a package repository file, 0644 by design: unprivileged tools read it and it holds no secret
         os.chmod(temporary, 0o644)  # NOSONAR - repository files are 0644
         steps = []
         directory = os.path.dirname(path)

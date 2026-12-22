@@ -194,6 +194,7 @@ class TestLoggingSetup:
         agent, log_file = logging_agent
         agent.setup_logging()
         log = logging.getLogger("test.redaction.file")
+        # codeql[py/clear-text-logging-sensitive-data] a fake password logged on purpose: the test proves the handler redacts it
         log.debug("old style: %s", {"password": PASSWORD, "token": PRO_TOKEN})
         log.info("key block %s", ARMORED)
         for item in logging.getLogger().handlers:

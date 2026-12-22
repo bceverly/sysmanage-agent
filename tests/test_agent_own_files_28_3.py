@@ -119,6 +119,31 @@ def test_openbsd_sysmanage_agent_reads_its_configuration_and_owns_its_state():
     assert "[ ! -L ${SYSMANAGE_CONFIG} ]" in text
 
 
+def test_openbsd_sample_configuration_is_roots_alone():
+    """28.3 (2026-12-22): the example's copy in /etc came out world-readable;
+    filled in, it holds the server and its enrollment token."""
+    lines = _read("installer/openbsd/pkg/PLIST").splitlines()
+    sample = lines.index("@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml")
+    before = lines[sample - 3 : sample]
+    assert before == ["@mode 0600", "@owner root", "@group wheel"]
+    assert lines[sample - 4].endswith("/sysmanage-agent-system.yaml")
+
+
+def test_netbsd_pidfile_is_written_by_root_not_the_agent():
+    """28.3 (2026-12-22): the agent's account wrote the pidfile root's
+    ``stop`` signals.  Root writes it now, in /var/run, and only for a
+    process of the agent's account running the agent's Python."""
+    text = _read("installer/netbsd/sysmanage_agent.rc")
+    assert ': ${sysmanage_agent_pidfile:="/var/run/sysmanage_agent.pid"}' in text
+    start = text.split("sysmanage_agent_start()", 1)[1].split("\n}\n", 1)[0]
+    inside_su = start.split("su -m", 1)[1].split('"\n', 1)[0]
+    assert "${pidfile}" not in inside_su
+    assert "> ${sysmanage_agent_handoff}" in inside_su
+    assert "ps -o uid= -p ${_pid}" in start
+    assert '"${_cmd%% *}" = "${procname}"' in start
+    assert start.rstrip().endswith("(umask 022; echo ${_pid} > ${pidfile})")
+
+
 def test_macos_postinstall_closes_the_database_and_configuration():
     text = _read("Makefile")
     assert "'chmod 700 /var/lib/sysmanage-agent' \\" in text

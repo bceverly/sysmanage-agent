@@ -101,7 +101,9 @@ PLAN_TOOLS = ("systemd-run", "find", "sed", "rsync", "curl", "chmod", "chown",
               "pfctl", "npfctl", "ipfw",
               # A bhyve VM's zvol (create -V / destroy, Pro+ virtualization_engine): no sudoers
               # rule ever took those forms (28.3, 2026-12-20, found with the zfs review).
-              "zfs")  # fmt: skip
+              "zfs",
+              # sudoers grants only ``-c -`` and ``-- <files>`` (28.3, 2026-12-22).
+              "sha256sum")  # fmt: skip
 ESCALATORS = ("sudo", "doas")
 STEP_COMMANDS = ("apply_deployment_plan",)
 FILE_COMMANDS = ("apply_deployment_plan", "deploy_files", "execute_command_sequence")

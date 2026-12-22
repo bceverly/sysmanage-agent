@@ -30,12 +30,15 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-agent-helper run *
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
-# ``sudo sha256sum``.  Bare-binary grants; without them the run dies at
+# ``sudo sha256sum``.  Without them the run dies at
 # BUILDING_ISO with a sudo password prompt.  (Needs the xorriso + coreutils
 # apk packages; busybox sha256sum path included as a fallback.)
 # The ISO build itself (``sudo xorriso``, a top-level plan step) goes to the
 # root helper's plan_step, exactly as signed (28.3, 2026-12-20).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum, /bin/sha256sum
+# 28.3 (2026-12-22): only the forms used -- ``-c -`` (a check list on standard
+# input, the engines' shells) and ``-- <files>`` (the restore drill's probe);
+# a plan's top-level ``sudo sha256sum <file>`` goes to plan_step.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256sum -c -, /usr/bin/sha256sum -- *, /bin/sha256sum -c -, /bin/sha256sum -- *
 # NO growisofs, eject, mount, umount, mkdir, createrepo_c or reposync rule
 # (28.3, 2026-12-20): with any arguments each was root (growisofs -Z
 # /dev/sda=<image>, mount --bind over /etc, mkdir -m 777, createrepo_c -o /etc
@@ -108,7 +111,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/update-ca-certificates ""
 # enforce; the apt index generation was rewritten to run unprivileged and be
 # placed by a signed plan step instead.
 
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
+# 28.3 (2026-12-22): ``-d`` and ``-f`` only, the forms the plans use.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test -d *, /usr/bin/test -f *, /bin/test -d *, /bin/test -f *
 
 # Backups with restate (server ROADMAP 25.8): Alpine has no systemd, so the
 # agent starts restate itself, detached through backup/detach.py (which runs
@@ -120,7 +124,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/test, /bin/test
 # write anywhere.  restate itself refuses a job file that is not root's and in
 # a directory only root can change.  Needs sudo 1.9.10 or later (Alpine 3.20
 # ships 1.9.15).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(prune|check|copy|du|repack|protect|sign|signatures|capture|estimate|snapshots|restore|list|status|diff|verify|transfer|clone|clone_sheet)\.conf$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(prune|check|copy|du|repack|protect|sign|signatures|capture|estimate|snapshots|restore|list|status|diff|verify|transfer|clone|clone_sheet|rekey|rekey_drop_undo)\.conf$
 # restate-proxy (server ROADMAP 25.5): a storage host's prepare makes the
 # repository of a host that backs up through the proxy, which restate cannot
 # do from the host: ``restate init [--encrypt-to <policy key>] <repository>``

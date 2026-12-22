@@ -226,6 +226,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_access.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/proxy_service.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/reboot_hold.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/rekey.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/rekey_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/replica_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/replicas.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/repository_choice.py
@@ -573,10 +575,11 @@ libexec/sysmanage-agent/src/sysmanage_agent/wsl/keepalive.py
 libexec/sysmanage-agent/src/security/pqnative/_pqnative.so
 share/examples/sysmanage-agent/
 share/examples/sysmanage-agent/sysmanage-agent-system.yaml
-@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml
-@mode 0644
+@mode 0600
 @owner root
 @group wheel
+@sample ${SYSCONFDIR}/sysmanage-agent-system.yaml
+@mode 0644
 share/examples/sysmanage-agent/agent-helper.json
 @sample ${SYSCONFDIR}/sysmanage-agent-helper.json
 @mode

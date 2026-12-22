@@ -56,12 +56,15 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sysupgrade ^-o ETCUPDATE=no -o 
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
-# ``sudo sha256sum``.  Bare-binary grants; without them the run dies at
+# ``sudo sha256sum``.  Without them the run dies at
 # BUILDING_ISO with a sudo password prompt (the ISO build itself is now a
 # signed plan step, below).  NOTE: NetBSD base has no
 # ``sha256sum``; a NetBSD collector needs the pkgsrc ``coreutils`` pkg,
 # which installs /usr/pkg/bin/sha256sum (and xorriso via the xorriso pkg).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sha256sum
+# 28.3 (2026-12-22): only the forms used -- ``-c -`` (a check list on standard
+# input, the engines' shells) and ``-- <files>`` (the restore drill's probe);
+# a plan's top-level ``sudo sha256sum <file>`` goes to plan_step.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sha256sum -c -, /usr/pkg/bin/sha256sum -- *
 # NO growisofs, eject, xorriso, mount, umount or bare mkdir rule (28.3,
 # 2026-12-20): with any arguments each was root (growisofs -Z /dev/wd0=<image>,
 # xorriso -osirrox writing any file, mount -t null over /etc, mkdir -m 777).
@@ -134,7 +137,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/poweroff
 # enforce; the apt index generation was rewritten to run unprivileged and be
 # placed by a signed plan step instead.
 
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test
+# 28.3 (2026-12-22): ``-d`` and ``-f`` only, the forms the plans use.
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test -d *, /bin/test -f *
 
 # Antivirus deploy plan (server av_plan_builder): refresh the ClamAV signature
 # database once, before clamd first starts -- on these platforms installing
@@ -182,9 +186,11 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-malware-scan clamd, 
 # ``verify`` is the scheduled full-read check, which runs on the backed-up
 # host because only it can hold the repository's keys; it was missing here,
 # so every NetBSD verification failed the same way (production, 2026-12-05).
+# ``rekey`` moves the host's existing backups onto its post-quantum key
+# (28.18); its dry run is the same job file.
 # restate's release package installs in /usr/local/sbin; pkgsrc's in /usr/pkg.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff|verify)\.conf$
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff|verify)\.conf$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff|verify|rekey)\.conf$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(capture|estimate|snapshots|restore|list|status|diff|verify|rekey)\.conf$
 # An encrypted repository's key is read from a root-owned RAM file system the
 # agent makes for it (backup/key_files.py): exactly this tmpfs, nowhere else.
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/mount_tmpfs -m 0755 -s 8M tmpfs /var/run/sysmanage-agent/backup-keys

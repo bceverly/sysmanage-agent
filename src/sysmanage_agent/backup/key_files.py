@@ -59,6 +59,9 @@ _KEY_NAME = re.compile(r"^[0-9a-f-]{36}-\d{1,2}\.key\Z")
 # take this check for a key.
 _ARMORED = "BEGIN PGP PRIVATE KEY BLOCK"
 _PQ_SECRET = "restate-secret-key 1\n"
+# restate's post-quantum SIGNING secret key (keygen --signing, 5.2): a
+# snapshot signer's, for a sign or rekey run.
+_PQ_SIGNING_SECRET = "restate-signing-secret-key 1\n"
 MAX_KEYS = 16
 
 
@@ -101,12 +104,21 @@ def _secret_key(key: Any) -> bool:
     first line names it: restate keygen, 5.1)."""
     if not isinstance(key, str):
         return False
-    return _ARMORED in key or key.lstrip().startswith(_PQ_SECRET)
+    start = key.lstrip()
+    return (
+        _ARMORED in key
+        or start.startswith(_PQ_SECRET)
+        or start.startswith(_PQ_SIGNING_SECRET)
+    )
 
 
-def check_keys(answer: Any) -> List[str]:
-    """The server's ``{"keys": [...]}``: secret keys of either kind only."""
-    keys = answer.get("keys") if isinstance(answer, dict) else None
+def check_keys(answer: Any, member: str = "keys", empty: bool = False) -> List[str]:
+    """The server's ``{"keys": [...]}``: secret keys of either kind only.
+    ``member="sign_keys"`` reads a rekey's signing keys (none at all, with
+    ``empty``, for a repository whose snapshots are not signed)."""
+    keys = answer.get(member) if isinstance(answer, dict) else None
+    if empty and keys in (None, []):
+        return []
     if not isinstance(keys, list) or not keys or len(keys) > MAX_KEYS:
         raise KeyFetchError(_("The server sent no usable keys"))
     if not all(_secret_key(k) for k in keys):
@@ -150,6 +162,12 @@ def key_path_of(name: str) -> str:
 
 async def fetch(agent: Any, run_id: str, session_factory=None) -> List[str]:
     """The run's keys from the server, over HTTPS (never the queue)."""
+    return check_keys(await fetch_answer(agent, run_id, session_factory))
+
+
+async def fetch_answer(agent: Any, run_id: str, session_factory=None) -> Dict[str, Any]:
+    """The server's whole answer for the run's keys (``keys``, and for a
+    rekey ``sign_keys``), over HTTPS (never the queue)."""
     # pylint: disable=import-outside-toplevel
     import aiohttp
 
@@ -179,7 +197,7 @@ async def fetch(agent: Any, run_id: str, session_factory=None) -> List[str]:
             _("The server did not release the backup key: HTTP %(status)s, %(detail)s")
             % {"status": status, "detail": _detail(body)}
         )
-    return check_keys(body)
+    return body if isinstance(body, dict) else {}
 
 
 def _detail(body: Optional[Dict[str, Any]]) -> str:

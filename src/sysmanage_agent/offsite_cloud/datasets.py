@@ -206,9 +206,21 @@ def list_snapshots(dataset: str) -> List[str]:
 
 
 def take_snapshots(datasets: Iterable[str], snapshot: str) -> List[str]:
-    """One ``zfs snapshot`` for all of them: atomic, a consistent moment."""
+    """One ``zfs snapshot`` for all of them: atomic, a consistent moment.
+    All of ONE pool: see ``snapshot_commands``."""
     valid_snapshot(snapshot)
     return ["zfs", "snapshot"] + [f"{valid_dataset(d)}@{snapshot}" for d in datasets]
+
+
+def snapshot_commands(datasets: Iterable[str], snapshot: str) -> List[List[str]]:
+    """``take_snapshots`` once per pool, in pool order.  ZFS refuses one
+    ``zfs snapshot`` across pools ("multiple snapshots of same fs not
+    allowed"; lab, 2026-12-22, with a data pool beside zroot), and an atomic
+    moment across pools does not exist anyway: each pool's is its own."""
+    by_pool: Dict[str, List[str]] = {}
+    for name in datasets:
+        by_pool.setdefault(pool_of(valid_dataset(name)), []).append(name)
+    return [take_snapshots(by_pool[pool], snapshot) for pool in sorted(by_pool)]
 
 
 def send(

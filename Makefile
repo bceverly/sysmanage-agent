@@ -1132,7 +1132,9 @@ else
 endif
 	@echo ""
 	@echo "Running the dependency gate (requirements met + pip-audit of this environment)..."
-	@$(PYTHON) scripts/check_python_deps.py
+	@$(PYTHON) scripts/check_python_deps.py --strict
+	@echo "Running OSV-Scanner over the shipped lockfiles (gating; exceptions in osv-scanner.toml)..."
+	@$(MAKE) --no-print-directory lint-osv-shipped
 	@echo ""
 	@echo "Note: Check Safety web UI at https://platform.safetycli.com/codebases/sysmanage-agent/findings?branch=main"
 	@echo "      for specific version upgrade recommendations when vulnerabilities are found."
@@ -4563,6 +4565,8 @@ SUPPLY_VULTURE_ARGS := src main.py --min-confidence 80 \
 	--exclude src/security/pqnative/vendor
 SUPPLY_MYPY_ARGS := src main.py --python-executable $(PYTHON) --ignore-missing-imports
 SUPPLY_GATING :=
+# What this repository ships, locked: lint-osv-shipped (gating) scans these.
+SUPPLY_OSV_LOCKFILES := requirements-lock.txt
 include supply-chain.mk
 
 # Hash-pinned runtime dependencies (ROADMAP 28.28, 2026-12-20).

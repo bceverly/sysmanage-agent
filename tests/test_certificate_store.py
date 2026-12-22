@@ -199,6 +199,7 @@ class TestCertificateStoreError:
             cert_store = CertificateStore(temp_dir)
             read_only_dir = Path(temp_dir) / "readonly"
             read_only_dir.mkdir()
+            # codeql[py/overly-permissive-file] a read-only temp dir: the test proves a failed write is handled
             os.chmod(read_only_dir, 0o555)  # nosec B103
             cert_store.client_cert_path = read_only_dir / "client.crt"
             cert_store.client_key_path = read_only_dir / "client.key"

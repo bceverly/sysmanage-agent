@@ -315,13 +315,16 @@ The SysManage Agent is designed to be secure against:
 
 ### Known Gaps (as of 2026-12-13)
 What is not done yet, and why:
-- **OpenBSD packages are unsigned**: installed with `pkg_add -D unsigned`
-  (by hand and by the agent's self-upgrade) because the release workflow has
-  no signify key or signing step yet; the self-upgrade checks the published
-  SHA-256 over HTTPS instead.
-- **Alpine packages are signed with a throwaway key**: installed with
-  `apk add --allow-untrusted` until a published, stable signing key exists;
-  the published SHA-256 is what is checked.
+- **OpenBSD and Alpine signatures are checked only where the host trusts
+  the key**: since 2026-12-22 the release signs OpenBSD packages with signify
+  (`/etc/signify/sysmanage-pkg.pub`) and re-signs Alpine packages with the
+  project's key (`/etc/apk/keys/sysmanage-release.rsa.pub`), and a root
+  agent's self-upgrade drops `-D unsigned` / `--allow-untrusted` when that
+  key is installed.  A host without the key still installs with them and
+  relies on the published SHA-256 over HTTPS (and, for a non-root agent, the
+  server-signed checksum).  FreeBSD installs from the signed pkg repository
+  are checked; a `pkg install` of a downloaded file is not.  NetBSD packages
+  are unsigned (pkg_add's GnuPG check is host-wide).
 - **The macOS .pkg is not Developer ID signed or notarized**: that needs an
   Apple Developer Program membership and CI signing, which are not set up.
 - **macOS and Windows applications are not assessed for vulnerabilities**:

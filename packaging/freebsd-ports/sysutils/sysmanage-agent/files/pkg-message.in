@@ -36,6 +36,17 @@ consulted:
 The account is deliberately NOT the "sysmanage" account used by the sysutils/
 sysmanage server port.  That one runs a network-facing web application, and
 sharing an account would let a web compromise inherit these grants.
+
+Post-quantum key exchange: the agent's TLS connection to the server uses
+the ports collection's Python, which links the base system's OpenSSL.  On
+FreeBSD 15 (OpenSSL 3.5) it negotiates the post-quantum group
+X25519MLKEM768; on FreeBSD 14 (OpenSSL 3.0) it stays classical, and a
+server that refuses classical connections will refuse this agent.  For
+post-quantum TLS on FreeBSD 14, install SysManage's own package
+(sysmanage-agent-<version>-freebsd14.pkg, from the SysManage releases),
+which carries a private Python linked to OpenSSL 3.5.  The ports collection
+keeps its own Python and OpenSSL by policy, so this port moves only when
+FreeBSD's does.
 EOM
 }
 ]

@@ -71,7 +71,7 @@ def test_a_run_file_makes_its_directories(env, kind, name, mode):
 
 def test_a_file_there_already_is_replaced(env):
     path = touch(os.path.join(family(env, 0), f"{PID}.capture.conf"), "old")
-    # nosemgrep: insecure-file-permissions -- deliberately loose mode on a temp file: the test proves the helper replaces it
+    # nosemgrep: insecure-file-permissions -- deliberately loose mode on a temp file: the test proves the helper replaces it; codeql[py/overly-permissive-file] a loose mode on purpose: the test proves the helper replaces it
     os.chmod(path, 0o666)
     _put(env, path, "new")
     with open(path, encoding="utf-8") as handle:
@@ -127,13 +127,13 @@ def test_a_planted_symlink_above_the_file_is_not_followed(env):
     elsewhere = env.tmp / "agent-owned"
     elsewhere.mkdir()
     os.symlink(str(elsewhere), jobs)
-    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves the helper refuses it
+    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves the helper refuses it; codeql[py/overly-permissive-file] a world-writable temp dir on purpose: the test proves the helper refuses it
     os.chmod(os.path.dirname(jobs), 0o777)
     try:
         code = env.refused({"op": "file_put", "content": "x",
                             "path": os.path.join(jobs, f"{PID}.capture.conf")})  # fmt: skip
     finally:
-        # nosemgrep: insecure-file-permissions -- restores the temp dir's normal 0755 after the refusal test
+        # nosemgrep: insecure-file-permissions -- restores the temp dir's normal 0755 after the refusal test; codeql[py/overly-permissive-file] restores the temp dir's normal 0755
         os.chmod(os.path.dirname(jobs), 0o755)
     assert code in ("symlink", "wrong_family")
     assert not os.listdir(elsewhere)
@@ -157,7 +157,7 @@ def test_a_directory_at_the_name_is_refused(env):
 
 def test_a_directory_others_may_write_is_refused(env):
     jobs = family(env, 0)
-    # nosemgrep: insecure-file-permissions -- deliberately group-writable temp dir: the test proves the helper refuses it
+    # nosemgrep: insecure-file-permissions -- deliberately group-writable temp dir: the test proves the helper refuses it; codeql[py/overly-permissive-file] a group-writable temp dir on purpose: the test proves the helper refuses it
     os.chmod(jobs, 0o775)
     path = os.path.join(jobs, f"{PID}.capture.conf")
     assert env.refused({"op": "file_put", "path": path, "content": "x"}) == (

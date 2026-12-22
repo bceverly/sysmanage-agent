@@ -17,6 +17,10 @@
 # there until the job timeout (v3.16.1.25, 2026-12-22).  The key is made
 # once, natively, and only copied in.  Same file in sysmanage and
 # sysmanage-agent.
+#
+# This key never reaches a host: the release job re-signs every .apk with
+# the project's own key (secret ALPINE_SIGNING_KEY, name sysmanage-release;
+# scripts/sign-release-packages.sh), so the build legs hold no secret.
 set -eu
 
 NAME=sysmanage-build.rsa

@@ -440,7 +440,7 @@ def test_the_runner_refuses_a_plan_in_a_workdir_others_can_write(tmp_path, monke
     plan.write_text(json.dumps({"steps": [["id"]]}), encoding="utf-8")
     assert runner.plan_path(str(plan)) == os.path.realpath(plan)
     # A deliberately world-writable workdir: the runner must refuse it.
-    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions -- a world-writable work dir on purpose: the test proves the upgrade refuses it; codeql[py/overly-permissive-file] a world-writable work dir on purpose: the test proves the upgrade refuses it
     os.chmod(workdir, 0o777)
     assert runner.plan_path(str(plan)) is None
     # Back to owner only (as mkdtemp makes it) for the next check.

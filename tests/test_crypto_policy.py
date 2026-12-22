@@ -179,6 +179,7 @@ def test_the_reexecuted_agent_loads_it_and_hides_it_from_children(host):
 def test_the_written_config_is_owner_only_even_over_an_older_wider_file(tmp_path):
     target = tmp_path / "openssl.cnf"
     (tmp_path / "openssl.cnf.new").write_text("old", encoding="utf-8")
+    # codeql[py/overly-permissive-file] a test fixture in a pytest temp dir
     os.chmod(tmp_path / "openssl.cnf.new", 0o644)
     crypto_policy._write(
         str(target), "groups = x\n"

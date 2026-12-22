@@ -10,7 +10,7 @@ It had no restate grant at all, so every NetBSD backup failed with
 import re
 from pathlib import Path
 
-from src.sysmanage_agent.backup import job_builder, job_validation, key_files
+from src.sysmanage_agent.backup import job_builder, job_validation, key_files, rekey
 
 SUDOERS = (
     Path(__file__).resolve().parents[1]
@@ -53,6 +53,7 @@ def test_every_host_job_the_agent_writes_is_granted():
     (2026-12-05)."""
     actions = set(job_validation.HOST_ACTIONS) | set(job_builder.BROWSE_JOBS)
     actions.add("restore")
+    actions.add(rekey.REKEY_ACTION)  # moving the backups onto a PQ key (28.18)
     for restate in ("/usr/local/sbin/restate", "/usr/pkg/sbin/restate"):
         pattern = _rules(restate)[0]
         for action in sorted(actions):

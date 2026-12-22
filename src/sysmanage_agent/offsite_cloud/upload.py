@@ -236,13 +236,14 @@ class Upload:  # pylint: disable=too-many-instance-attributes
         carried = self._carried(previous, set(chosen))
         incremental, new_fulls = self._split(chosen, carried)
         planned = bool(self.job.get("planned"))
-        # Unplanned (older servers): one atomic snapshot of everything sent.
+        # Unplanned (older servers): one atomic snapshot of everything sent
+        # (one per pool: ZFS has no snapshot across pools).
         # Planned: a new full of a dataset with no incremental takes its own
         # snapshot when it starts -- it may wait for a later night.
         at_once = sorted(set(incremental) | (set() if planned else set(new_fulls)))
         snapshot = ds.snapshot_name(self.now()) if at_once else None
-        if at_once:
-            self.zfs.run(ds.take_snapshots(at_once, snapshot))
+        for command in ds.snapshot_commands(at_once, snapshot):
+            self.zfs.run(command)
         fulls = dict(carried)
         for name in new_fulls:
             fulls[name] = {"kind": "full", "done": False,

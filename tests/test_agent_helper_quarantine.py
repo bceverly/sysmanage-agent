@@ -181,7 +181,7 @@ def test_quarantine_off_in_the_rules(env):
 def test_a_store_anyone_else_can_open_is_refused(env):
     helper, rules, _state, _target = env
     os.makedirs(rules["quarantine"]["store"], mode=0o755)
-    # nosemgrep: insecure-file-permissions -- temp quarantine store given 0755: the test proves the helper refuses a store others can read
+    # nosemgrep: insecure-file-permissions -- temp quarantine store given 0755: the test proves the helper refuses a store others can read; codeql[py/overly-permissive-file] a readable store on purpose: the test proves the helper refuses it
     os.chmod(rules["quarantine"]["store"], 0o755)
     with pytest.raises(helper.Refused) as caught:
         _quarantine(env)

@@ -11,7 +11,7 @@ arbitrary path.
 """
 
 import posixpath
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from src.sysmanage_agent.backup import agent_trust
 from src.sysmanage_agent.backup import job_validation as v
@@ -231,6 +231,11 @@ def _signatures_keys(policy: Dict[str, Any]) -> Dict[str, Any]:
     extra: Dict[str, Any] = {"command": "snapshots"}
     if policy.get("trusted_key"):
         extra["trusted_key"] = [contract.trusted_key_path(policy["policy_id"])]
+        if policy.get("trusted_pq_key"):
+            # restate 5.4: index.sig.pq checked against the post-quantum key.
+            extra["trusted_key"].append(
+                contract.trusted_pq_key_path(policy["policy_id"])
+            )
     return extra
 
 
@@ -328,7 +333,7 @@ def build_restore_job(
     repository: str,
     state_dir: str,
     group: str,
-    trusted_key: Optional[str] = None,
+    trusted_key: Union[None, str, List[str]] = None,
     can_plan: bool = False,
     decrypt_with: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
@@ -378,7 +383,11 @@ def build_restore_job(
     # exit 4, when the signature is bad or someone else's), and the server
     # allows an UNSIGNED one only when the operator acknowledged it.
     if trusted_key:
-        job["trusted_key"] = [trusted_key]
+        # Every installed signer key: the OpenPGP one and, from restate 5.4,
+        # the post-quantum one -- each signature against the key of its kind.
+        job["trusted_key"] = (
+            list(trusted_key) if isinstance(trusted_key, list) else [trusted_key]
+        )
     if allow_unverified:
         job["allow_unverified"] = True
     if decrypt_with:

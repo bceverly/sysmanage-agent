@@ -120,6 +120,10 @@ DECLARED = {
     "ci:pip-audit": {
         "sysmanage-docs": "no Python application dependencies; OSV-Scanner covers its lockfiles"
     },
+    "ci:osv-shipped": {
+        "sysmanage-docs": "ships no locked dependencies (a static site); analyze-osv counts"
+        " its build tooling",
+    },
     "ci:bandit": {
         "sysmanage-docs": "OPEN: bandit runs in make lint only (scripts/ and screenshots/)"
     },
@@ -270,7 +274,10 @@ def ci_facts(texts):
         "ci:workflows-lint": _mode(every, r"make lint-workflows"),
         "ci:hidden-opaque": _mode(every, r"make lint-hidden-chars"),
         "ci:malware-self-match": _mode(every, r"make lint-malware-self-match"),
-        "ci:osv": _mode(every, r"make analyze-osv"),
+        # analyze-osv scans every requirements file (ranges and dev tools)
+        # and stays a count; lint-osv-shipped is the gate (ROADMAP 28.6).
+        "ci:osv": _advisory(every, "make analyze-osv"),
+        "ci:osv-shipped": _mode(every, r"make lint-osv-shipped"),
         "ci:lucky13": _mode(every, r"lucky13"),
         "ci:security-matrix": _mode(every, r"ci_security_matrix\.py --check"),
     }

@@ -222,7 +222,7 @@ class BackupProxyMixin:
         for grant in proxy["grants"]:
             text = access.render_grant(
                 access.grant_repository(policy, grant), grant, proxy["target_id"],
-                limits=limits,
+                limits=limits, rekey=access.rekey_supported(features),
             )  # fmt: skip
             path = access.grant_path(grant["client"])
             if _read_text(path) != text:

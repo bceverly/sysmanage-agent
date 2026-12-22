@@ -136,6 +136,12 @@ def trusted_key_path(policy_id: str) -> str:
     return posixpath.join(KEYS_DIR, policy_id + ".trusted.asc")
 
 
+def trusted_pq_key_path(policy_id: str) -> str:
+    """The signer's post-quantum PUBLIC key (restate 5.4 dual signatures):
+    restores check a snapshot's index.sig.pq with it, beside the OpenPGP one."""
+    return posixpath.join(KEYS_DIR, policy_id + ".trusted.pq.pub")
+
+
 def unit_name(policy_id: str, action: str) -> str:
     return f"restate-job@{job_name(policy_id, action)}.service"
 
@@ -294,8 +300,41 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # agent takes one (job_validation, key_files); the server's Pro+
         # engine makes such keys only for hosts that say so.
         found.append(POST_QUANTUM_KEYS)
+    if verifies_dual(features):
+        # restate 5.4: checks index.sig.pq too, so the server sends the
+        # signer's post-quantum public key beside the OpenPGP one.
+        found.append(DUAL_SIGNATURES)
+    if rekeys(features):
+        # restate 5.5: a rekey through the proxy signs again each index it
+        # rewrites (``sign_with``), so the server may offer the rekey.
+        found.append(REKEY)
     found.extend(package_coverage(features))
     return found
+
+
+DUAL_SIGNATURES = "dual_signatures"
+REKEY = "rekey"
+REKEY_UNDO = "rekey_undo"
+
+
+def verifies_dual(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 5.4: signs and checks a snapshot with one OpenPGP and one
+    post-quantum key at once (``signatures.dual``)."""
+    signatures = (features or {}).get("signatures")
+    return isinstance(signatures, dict) and signatures.get("dual") is True
+
+
+def rekeys(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 5.5: ``rekey`` as a job that signs again what it rewrites
+    (``encryption.rekey_resign``).  Earlier rekeys left every signature made
+    before them broken, so the server never asks one of them."""
+    encryption = (features or {}).get("encryption")
+    return (
+        isinstance(encryption, dict)
+        and encryption.get("rekey_resign") is True
+        and supports_job_command(features, "rekey")
+        and supports(features, "sign_with")
+    )
 
 
 POST_QUANTUM_KEYS = "post_quantum_keys"
@@ -390,6 +429,13 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         (REPLICA_COPY, copies_remote),
         (PROXY_POST_QUANTUM, _proxy_post_quantum),
         (POST_QUANTUM_KEYS, _post_quantum_keys),
+        # Dual signatures (restate 5.4): its restate signs with both keys at
+        # once AND its restate-proxy serves index.sig.pq -- an older proxy
+        # refuses the file, so no snapshot is dual-signed before both are.
+        (DUAL_SIGNATURES, _dual_signatures),
+        # Rekey (restate 5.5): its proxy takes the re-signed indexes of a
+        # rekey session, and its restate drops the undo journal as a job.
+        (REKEY_UNDO, _rekey_undo),
         # Clone to a VM (27.2): an autoinstall seed that reads one snapshot
         # through the proxy, with a grant for that one restore.
         (CLONE_VM, clone_ready),
@@ -434,6 +480,19 @@ def _post_quantum_keys(features: Optional[Dict[str, Any]]) -> bool:
     before it refuses the repository once one is in."""
     return seals_post_quantum(features) and "rekey_to" in set(
         (features or {}).get("grant_keys") or []
+    )
+
+
+def _dual_signatures(features: Optional[Dict[str, Any]]) -> bool:
+    return verifies_dual(features) and (features or {}).get(PROXY_DUAL) is True
+
+
+def _rekey_undo(features: Optional[Dict[str, Any]]) -> bool:
+    return (
+        rekeys(features)
+        and supports(features, "drop_undo")
+        and (features or {}).get(PROXY_REKEY_RESIGN) is True
+        and "rekey_to" in set((features or {}).get("grant_keys") or [])
     )
 
 
@@ -586,6 +645,9 @@ RESTORE_GRANT_KEYS = frozenset({"snapshot", "once"})
 
 PROXY_CONFIG_KEYS = "proxy_config_keys"
 PROXY_POST_QUANTUM = "proxy_post_quantum"
+# restate-proxy 5.4/5.5 ``--features`` booleans, kept apart from restate's.
+PROXY_DUAL = "proxy_dual_signatures"
+PROXY_REKEY_RESIGN = "proxy_rekey_resign"
 
 
 def with_proxy(
@@ -606,4 +668,6 @@ def with_proxy(
     # The proxy's own settings file (restate 5.3.0.0: ``config_keys``).
     keys = (proxy or {}).get("config_keys")
     merged[PROXY_CONFIG_KEYS] = list(keys) if isinstance(keys, list) else []
+    merged[PROXY_DUAL] = (proxy or {}).get("dual_signatures") is True
+    merged[PROXY_REKEY_RESIGN] = (proxy or {}).get("rekey_resign") is True
     return merged

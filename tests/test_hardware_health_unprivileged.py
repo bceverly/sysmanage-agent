@@ -194,10 +194,13 @@ def test_the_sudoers_grants_exactly_the_health_reads(name):
         "/usr/bin/ipmitool sdr elist",
         "/usr/bin/ipmitool sel elist",
         "/usr/bin/ipmitool sel time get",
-        "/usr/bin/btrfs device stats *",
         "/usr/sbin/btrfs filesystem show *",
     ):
         assert f"NOPASSWD: {rule}" in text, (name, rule)
+    # ``btrfs device stats <mount>`` goes through the root helper's run: a
+    # ``device stats *`` rule also took ``-z``, zeroing the error counters
+    # (28.3, test_sudoers_escalations_28_3_btrfs).
+    assert "btrfs device stats" not in rules, name
 
 
 def hh_lvs_fields():

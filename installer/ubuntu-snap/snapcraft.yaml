@@ -59,31 +59,29 @@ hooks:
 
 parts:
   sysmanage-agent:
-    plugin: python
+    # The agent's Python: the pinned python-build-standalone build (OpenSSL
+    # 3.5, so post-quantum key exchange, ROADMAP 28.18), its sha256 checked,
+    # with every module of requirements-prod.txt installed into it -- as the
+    # strict snap does.  Until 2026-12-22 this used the python plugin with a
+    # hand-kept module list and ran a Python 3.13 that core22 (Python 3.10,
+    # OpenSSL 3.0) does not have.
+    plugin: nil
     source: ../..
     source-type: local
-    stage-packages:
-      - python3-pip
-      - python3-venv
     build-packages:
-      - python3-dev
-      - python3-pip
-      - python3-setuptools
+      - python3
       - git
-    python-packages:
-      - websockets>=13.0
-      - pyyaml>=6.0
-      - aiohttp>=3.10.0
-      - cryptography>=43.0.0
-      - sqlalchemy>=2.0.0
-      - alembic>=1.13.0
-      - prometheus-client>=0.20.0
-      - psutil>=6.0.0
     override-build: |
       craftctl default
-
       # CRAFT_PROJECT_DIR points to installer/ubuntu-snap, we need the repo root
       REPO_ROOT=$CRAFT_PROJECT_DIR/../..
+
+      python3 $REPO_ROOT/installer/python/pinned_python.py fetch \
+        --dest $CRAFT_PART_INSTALL/opt/sysmanage-agent
+      AGENT_PY=$CRAFT_PART_INSTALL/opt/sysmanage-agent/python/bin/python3
+      $AGENT_PY -I -m pip install --no-cache-dir --disable-pip-version-check \
+        --only-binary=:all: -r $REPO_ROOT/requirements-prod.txt
+      $AGENT_PY -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 
       # Copy application files
       mkdir -p $CRAFT_PART_INSTALL/opt/sysmanage-agent
@@ -124,7 +122,6 @@ parts:
       cat > $CRAFT_PART_INSTALL/bin/sysmanage-agent-wrapper << 'EOF'
       #!/bin/bash
       export PYTHONUNBUFFERED=1
-      export PYTHONPATH=$SNAP/lib/python3.13/site-packages:$PYTHONPATH
       export SYSMANAGE_CONFIG=$SNAP_COMMON/sysmanage-agent.yaml
       export SYSMANAGE_DB_PATH=$SNAP_COMMON/agent.db
       export SYSMANAGE_LOG_DIR=/var/log/sysmanage-agent
@@ -135,6 +132,6 @@ parts:
       mkdir -p /var/lib/sysmanage-agent
 
       cd $SNAP/opt/sysmanage-agent
-      exec $SNAP/usr/bin/python3.13 $SNAP/opt/sysmanage-agent/main.py
+      exec $SNAP/opt/sysmanage-agent/python/bin/python3 $SNAP/opt/sysmanage-agent/main.py
       EOF
       chmod +x $CRAFT_PART_INSTALL/bin/sysmanage-agent-wrapper

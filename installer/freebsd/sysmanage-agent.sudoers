@@ -46,12 +46,17 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run 
 
 # Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
 # bundles the staging tree with ``sudo xorriso`` and checksums it with
-# ``sudo sha256sum``.  Bare-binary grants; without them the run dies at
+# ``sudo sha256sum``.  Without them the run dies at
 # BUILDING_ISO with a sudo password prompt (the ISO build itself is now a
-# signed plan step, below).  NOTE: FreeBSD base has no
-# ``sha256sum`` (it ships ``sha256``); a FreeBSD collector needs the
-# ``coreutils`` pkg, which installs /usr/local/bin/sha256sum.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/sha256sum
+# signed plan step, below).  FreeBSD 14 and later ship /sbin/sha256sum in
+# base (coreutils installs gsha256sum, not sha256sum: the
+# /usr/local/bin/sha256sum rule matched nothing on the 15.0 lab VM,
+# 2026-12-22); /usr/local/bin is kept for a host that links one there.
+# 28.3 (2026-12-22): only the forms used -- ``-c -`` (a check list on standard
+# input, the engines' shells) and ``-- <files>`` (the restore drill's probe);
+# a plan's top-level ``sudo sha256sum <file>`` goes to plan_step.
+sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/sha256sum -c -, /sbin/sha256sum -- *
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/bin/sha256sum -c -, /usr/local/bin/sha256sum -- *
 # NO growisofs, eject, xorriso, umount or bare mount / mkdir rule (28.3,
 # 2026-12-20): with any arguments each was root (growisofs -Z /dev/ada0=<image>,
 # xorriso -osirrox writing any file, mount -t nullfs over /etc, mkdir -m 777).
@@ -134,7 +139,8 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/certctl rehash
 # enforce; the apt index generation was rewritten to run unprivileged and be
 # placed by a signed plan step instead.
 
-sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test
+# 28.3 (2026-12-22): ``-d`` and ``-f`` only, the forms the plans use.
+sysmanage-agent ALL=(ALL) NOPASSWD: /bin/test -d *, /bin/test -f *
 
 # Antivirus deploy plan (server av_plan_builder): refresh the ClamAV signature
 # database once, before clamd first starts -- on these platforms installing
@@ -161,12 +167,14 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/pkill -x clamd
 # exactly ``restate run /etc/restate/jobs.d/<policy uuid>.<action>.conf`` for the
 # storage jobs (prune|check|copy|du|repack|protect|sign|signatures) and -- the storage host
 # backing up its own OS (24.13) -- its capture, estimate, snapshots, restore
-# and browse jobs (list|status|diff).
+# and browse jobs (list|status|diff).  ``rekey`` moves a host's existing
+# backups onto its post-quantum key (28.18) and ``rekey_drop_undo`` drops
+# that rekey's undo journal on the storage host.
 # A regular expression, not a wildcard: ``*`` would also match extra options
 # such as ``--result PATH`` -- a root-owned write anywhere.  restate itself
 # refuses a job file that is not root's and in a directory only root can
 # change.  Needs sudo 1.9.10 or later (FreeBSD 14 ships 1.9.17).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(prune|check|copy|du|repack|protect|sign|signatures|capture|estimate|snapshots|restore|list|status|diff|verify|transfer|clone|clone_sheet)\.conf$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(prune|check|copy|du|repack|protect|sign|signatures|capture|estimate|snapshots|restore|list|status|diff|verify|transfer|clone|clone_sheet|rekey|rekey_drop_undo)\.conf$
 # restate-proxy (server ROADMAP 25.5): a storage host's prepare makes the
 # repository of a host that backs up through the proxy, which restate cannot
 # do from the host: ``restate init [--encrypt-to <policy key>] <repository>``

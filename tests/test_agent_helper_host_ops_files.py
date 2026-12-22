@@ -274,7 +274,7 @@ def _swap_mount(env, monkeypatch):
     """SWAP_MOUNTS moved: "/var" is a directory under the test's tree."""
     mount = str(env.base / "var")
     os.makedirs(mount, exist_ok=True)
-    # nosemgrep: insecure-file-permissions -- temp mount point given the normal 0755 a real host has
+    # nosemgrep: insecure-file-permissions -- temp mount point given the normal 0755 a real host has; codeql[py/overly-permissive-file] a temp mount point given the 0755 a real host has
     os.chmod(mount, 0o755)
     monkeypatch.setitem(env.part, "SWAP_MOUNTS", (mount,))
     return mount

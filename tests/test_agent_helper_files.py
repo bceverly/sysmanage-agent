@@ -80,7 +80,7 @@ def test_a_planted_symlink_above_the_file_is_not_followed(env):
     # refuses a symlink the account owns in a directory it can write.
     victim = touch(os.path.join(_family(env, 0), f"{PID}.capture.conf"))
     os.makedirs(env.tmp / "mine", mode=0o777)
-    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves a planted symlink there is refused
+    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves a planted symlink there is refused; codeql[py/overly-permissive-file] a world-writable temp dir on purpose: the test proves the helper refuses it
     os.chmod(env.tmp / "mine", 0o777)
     os.symlink(_family(env, 0), env.tmp / "mine" / "jobs.d")
     path = str(env.tmp / "mine" / "jobs.d" / f"{PID}.capture.conf")
@@ -314,7 +314,7 @@ def test_a_planted_symlink_above_a_plan_path_is_refused(env):
     victim = touch(env.base / "victim" / "file")
     open_dir = env.tmp / "open"
     open_dir.mkdir()
-    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves a planted symlink there is refused
+    # nosemgrep: insecure-file-permissions -- deliberately world-writable temp dir: the test proves a planted symlink there is refused; codeql[py/overly-permissive-file] a world-writable temp dir on purpose: the test proves the helper refuses it
     os.chmod(open_dir, 0o777)
     os.symlink(env.base / "victim", open_dir / "link")
     answer_or_code = None

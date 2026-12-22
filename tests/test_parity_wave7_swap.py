@@ -62,6 +62,11 @@ def test_the_zvol_commands_follow_each_systems_guide():
 def test_every_btrfs_command_is_in_sudoers(family, mount, size):
     for argv in cow.btrfs_plan(mount, size * GB, exists=lambda p: False):
         binary = "/usr/sbin/swapon" if argv[0] == "swapon" else "/usr/bin/btrfs"
+        if argv[1] == "subvolume":
+            # Through the root helper's run since 28.3 (2026-12-22), never sudoers.
+            assert not allows(family, [binary, *argv[1:]]), (family, argv)
+            assert agent_run_policy.refusal([binary, *argv[1:]], "Linux") is None
+            continue
         assert allows(family, [binary, *argv[1:]]), (family, argv)
     subvolume, path = cow.btrfs_paths(mount)
     assert allows(family, ["/sbin/swapoff", path])
