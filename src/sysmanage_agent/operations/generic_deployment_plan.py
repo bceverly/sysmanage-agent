@@ -759,7 +759,7 @@ async def _grant_phase(
     if not names:
         return None
     error = await host_grants.apply(plan, state)
-    results.setdefault("grants", {}).update({n: state for n in names})
+    results.setdefault("grants", {}).update(dict.fromkeys(names, state))
     if error:
         errors.append(error)
         return "grants"

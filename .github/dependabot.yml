@@ -4,6 +4,12 @@ version: 2
 updates:
   # Python dependencies
   - package-ecosystem: "pip"
+    # A ">=" requirement that already admits the new release gets no PR.
+    # The default strategy raised every floor to the newest release, and
+    # those floor raises came one PR per package, outside the minor-patch
+    # group (2026-12-22: pytest, pyotp, filelock...).  "==" pins and ranges
+    # the new release falls outside of are still proposed, grouped as below.
+    versioning-strategy: increase-if-necessary
     # Wait a week before proposing a new release (ROADMAP 28.28):
     # a compromised release is usually caught and pulled by then.
     # Security updates are not delayed.

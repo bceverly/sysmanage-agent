@@ -12,7 +12,7 @@ Split from test_message_handler_enhanced.py to keep each file under the 1000-lin
 
 import asyncio
 import json
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 import websockets
@@ -182,7 +182,7 @@ class TestMessageHandlerReceiver:  # pylint: disable=too-many-public-methods
             self.mock_agent.running = False
 
         with patch.object(
-            self.handler, "_handle_server_error", new_callable=AsyncMock
+            self.handler, "_handle_server_error", new_callable=MagicMock
         ) as mock_handle:
             mock_handle.side_effect = stop_running
 
@@ -202,11 +202,11 @@ class TestMessageHandlerReceiver:  # pylint: disable=too-many-public-methods
         )
         self.mock_agent.websocket.recv = AsyncMock(side_effect=[error_message])
 
-        async def set_needs_registration(*args):
+        def set_needs_registration(*args):
             self.mock_agent.needs_registration = True
 
         with patch.object(
-            self.handler, "_handle_server_error", new_callable=AsyncMock
+            self.handler, "_handle_server_error", new_callable=MagicMock
         ) as mock_handle:
             mock_handle.side_effect = set_needs_registration
 

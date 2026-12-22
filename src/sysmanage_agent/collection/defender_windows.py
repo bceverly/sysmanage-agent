@@ -194,9 +194,9 @@ def detect(
         )
         return found
     except ValueError as error:
-        logger.error(_("Failed to parse Microsoft Defender status JSON: %s"), error)
+        logger.exception(_("Failed to parse Microsoft Defender status JSON: %s"), error)
     except subprocess.TimeoutExpired:
         logger.error(_("Timeout while querying Microsoft Defender status"))
     except Exception as error:  # pylint: disable=broad-exception-caught
-        logger.error(_("Error detecting Microsoft Defender: %s"), error, exc_info=True)
+        logger.exception(_("Error detecting Microsoft Defender: %s"), error)
     return None

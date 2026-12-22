@@ -27,7 +27,7 @@ One set of rules, used everywhere:
 
 import logging
 import re
-from typing import Any, List
+from typing import Any, List, Optional, Tuple
 
 REDACTED = "[REDACTED]"
 
@@ -82,18 +82,16 @@ _DUMP_MARKERS = (
     re.compile(r"(with (?:parameters|params|data):)[^\n]*", re.IGNORECASE),
     re.compile(r"(\bReceived:)[^\n]*"),
 )
-# A "key: value" or "key=value" pair whose key names a secret.  Matched in
-# three linear steps rather than one pattern: a single regex with an open
-# run before the secret word ("[\\w.-]*?password[\\w.-]*") tried it from
-# every character of a long word, so one 20 KB blob in command output took
-# seconds to scrub (quadratic).  A key starts at a quote or at the start of
-# a word, never inside one, so each word is read once.  The runs are
-# possessive (``++``, ``*+``): what follows each can never be part of it, so
-# giving characters back could never help and is not tried.
-_PAIR_KEY = re.compile(
-    r"""(?P<key>(?:["']|(?<![\w.-]))[\w.-]++(?:\\?["'])?)(?P<sep>\s*+[:=]\s*+)""",
-    re.IGNORECASE,
-)
+# A "key: value" or "key=value" pair whose key names a secret.  Found in
+# linear steps rather than one pattern: a single regex with an open run
+# before the secret word ("[\\w.-]*?password[\\w.-]*") tried it from every
+# character of a long word, so one 20 KB blob in command output took seconds
+# to scrub (quadratic).  A key is a whole word (never part of one), with the
+# quote before it if there is one; each word is read once, and what may
+# follow it (a closing quote, then ":" or "=") is matched only at its end,
+# so no pattern is ever retried from inside a run it already read.
+_KEY_WORD = re.compile(r"(?<![\w.-])[\w.-]+")
+_KEY_TAIL = re.compile(r"""(?:\\?["'])?(?P<sep>\s*[:=]\s*)""")
 _SECRET_WORD = re.compile(
     r"""pass(?:word|wd|phrase)?|secret|token|credential|private|armored"""
     r"""|content|api[_-]?key|access[_-]?key|authorization|cookie|_keys?\b""",
@@ -148,25 +146,39 @@ def describe_parameters(parameters: Any) -> str:
     )
 
 
+def _next_key(text: str, pos: int) -> Optional[Tuple[int, int, str]]:
+    """The first ``key: `` / ``key=`` at or after ``pos``: ``(start of the
+    key, end of the key and separator, separator)``, or None."""
+    for word in _KEY_WORD.finditer(text, pos):
+        tail = _KEY_TAIL.match(text, word.end())
+        if tail:
+            start = word.start()
+            if start > pos and text[start - 1] in "\"'":
+                start -= 1  # the key's opening quote
+            return start, tail.end(), tail.group("sep")
+    return None
+
+
 def _redact_pairs(text: str) -> str:
     """Every secret-named pair's value replaced; the key and separator kept."""
     out: List[str] = []
     done = 0
-    found = _PAIR_KEY.search(text)
+    found = _next_key(text, 0)
     while found:
-        key = found.group("key")
+        start, end, sep = found
+        key = text[start : end - len(sep)]
         # The value is read only for a secret key: reading every key's value
         # made "a=a=a=..." quadratic.
         secret = _SECRET_WORD.search(key.strip("\"'\\"))
-        value = _PAIR_VALUE.match(text, found.end()) if secret else None
+        value = _PAIR_VALUE.match(text, end) if secret else None
         if value:
             quote = value.group()[0] if value.group()[:1] in ("'", '"') else ""
-            out.append(text[done : found.start()])
-            out.append(f"{key}{found.group('sep')}{quote}{REDACTED}{quote}")
+            out.append(text[done:start])
+            out.append(f"{key}{sep}{quote}{REDACTED}{quote}")
             done = value.end()
-            found = _PAIR_KEY.search(text, done)
+            found = _next_key(text, done)
         else:
-            found = _PAIR_KEY.search(text, found.start() + 1)
+            found = _next_key(text, end)
     out.append(text[done:])
     return "".join(out)
 

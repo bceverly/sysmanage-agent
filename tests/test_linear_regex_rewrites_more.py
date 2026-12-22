@@ -233,15 +233,64 @@ def test_alpine_mirror():
 # -- log redaction -------------------------------------------------------------
 
 
+_OLD_PAIR_KEY = re.compile(
+    r"""(?P<key>(?:["']|(?<![\w.-]))[\w.-]+(?:\\?["'])?)(?P<sep>\s*[:=]\s*)""",
+    re.IGNORECASE,
+)
+
+
+def _old_redact_pairs(text):
+    """The pair scrub as it was with one key pattern (searched from every
+    position), before the key was split into a word and what follows it."""
+    out, done = [], 0
+    found = _OLD_PAIR_KEY.search(text)
+    while found:
+        key = found.group("key")
+        secret = lr._SECRET_WORD.search(key.strip("\"'\\"))
+        value = lr._PAIR_VALUE.match(text, found.end()) if secret else None
+        if value:
+            quote = value.group()[0] if value.group()[:1] in ("'", '"') else ""
+            out.append(text[done : found.start()])
+            out.append(f"{key}{found.group('sep')}{quote}{lr.REDACTED}{quote}")
+            done = value.end()
+            found = _OLD_PAIR_KEY.search(text, done)
+        else:
+            found = _OLD_PAIR_KEY.search(text, found.start() + 1)
+    out.append(text[done:])
+    return "".join(out)
+
+
 def test_pair_key():
-    old = re.compile(
-        r"""(?P<key>(?:["']|(?<![\w.-]))[\w.-]+(?:\\?["'])?)(?P<sep>\s*[:=]\s*)""",
-        re.IGNORECASE,
-    )
     for text in _corpus(
-        ["password", "a", "_", ".", "-", '"', "'", "\\", " ", "\n", ":", "=", ","],
-        ['{"password": "x", \'token\'=y}', "a=a=a=a", 'pass\\": "v"', "k :  v"],
+        [
+            "password",
+            "a",
+            "_",
+            ".",
+            "-",
+            '"',
+            "'",
+            "\\",
+            " ",
+            "\n",
+            ":",
+            "=",
+            ",",
+            "token",
+            "{",
+            "}",
+            "[",
+            "]",
+            "\u00e9",
+        ],
+        [
+            '{"password": "x", \'token\'=y}',
+            "a=a=a=a",
+            'pass\\": "v"',
+            "k :  v",
+            'a"password: x',
+            "''secret: y",
+            'password="x"token=y',
+        ],
     ):
-        assert [(m.span(), m.groupdict()) for m in lr._PAIR_KEY.finditer(text)] == [
-            (m.span(), m.groupdict()) for m in old.finditer(text)
-        ]
+        assert lr._redact_pairs(text) == _old_redact_pairs(text), repr(text)

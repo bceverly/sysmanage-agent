@@ -76,10 +76,11 @@ pip-audit==2.10.1
 # filelock arrives through pip-audit (cachecontrol[filecache]); 4.3.0 carries
 # the fixes for the ~40 advisories open on 3.x (safety had held it below 4.0).
 filelock>=4.5.3
-# pytest 9.0.3 carries the PYSEC tmp-dir advisory fix.
-pytest>=9.0.3
+# pytest 9.0.3 carries the PYSEC tmp-dir advisory fix; 9.2.0 is the version
+# constraints-test.txt pins for CI.
+pytest>=9.2.0
 pytest-asyncio>=1.5.0
-pytest-cov>=4.0.0
+pytest-cov>=7.1.0
 pytest-xdist>=3.9.0
 coverage>=7.18.0
 # Property-based fuzzing of the message dispatcher and validators (tests/fuzz,

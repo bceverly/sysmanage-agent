@@ -103,7 +103,8 @@ def main(argv: Optional[list] = None) -> int:
     try:
         try:
             result = run(directory, argv[1], sys.stdin)
-        except (ValueError, jobs.JobError, OSError, s3.S3Error) as error:
+        # jobs.JobError is a ValueError.
+        except (ValueError, OSError, s3.S3Error) as error:
             raw = runfiles.read_json(os.path.join(directory, runfiles.JOB)) or {}
             result = {"run_id": raw.get("run_id"), "copy_id": raw.get("copy_id"),
                       "status": "failed", "errors": [str(error)]}  # fmt: skip

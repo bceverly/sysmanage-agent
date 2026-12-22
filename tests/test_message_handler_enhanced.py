@@ -391,7 +391,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         }
 
         with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
-            await self.handler._handle_server_error(data)
+            self.handler._handle_server_error(data)
 
         mock_handle.assert_called_once()
 
@@ -404,7 +404,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        await self.handler._handle_server_error(data)
+        self.handler._handle_server_error(data)
         # Should log warning but not raise exception
 
     @pytest.mark.asyncio
@@ -416,7 +416,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        await self.handler._handle_server_error(data)
+        self.handler._handle_server_error(data)
         # Should log error but not raise exception
 
     @pytest.mark.asyncio
@@ -428,7 +428,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        await self.handler._handle_server_error(data)
+        self.handler._handle_server_error(data)
         # Should log error but not raise exception
 
     @pytest.mark.asyncio
@@ -446,7 +446,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         }
 
         with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
-            await self.handler._handle_server_error(data)
+            self.handler._handle_server_error(data)
 
         # Should not call handler for stale error
         mock_handle.assert_not_called()
@@ -466,7 +466,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         }
 
         with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
-            await self.handler._handle_server_error(data)
+            self.handler._handle_server_error(data)
 
         # Should call handler for fresh error
         mock_handle.assert_called_once()
@@ -480,7 +480,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         }
 
         with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
-            await self.handler._handle_server_error(data)
+            self.handler._handle_server_error(data)
 
         # Should process normally without timestamp
         mock_handle.assert_called_once()
@@ -496,7 +496,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         }
 
         with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
-            await self.handler._handle_server_error(data)
+            self.handler._handle_server_error(data)
 
         # Should process normally
         mock_handle.assert_called_once()
@@ -512,7 +512,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
         }
 
         with patch.object(self.handler, "_handle_host_not_registered") as mock_handle:
-            await self.handler._handle_server_error(data)
+            self.handler._handle_server_error(data)
 
         # Should process normally despite invalid timestamp
         mock_handle.assert_called_once()
@@ -526,7 +526,7 @@ class TestMessageHandlerEnhanced:  # pylint: disable=too-many-public-methods
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-        await self.handler._handle_server_error(data)
+        self.handler._handle_server_error(data)
         # Should log but not raise exception
 
     # Tests for _handle_host_not_registered (lines 274-295)

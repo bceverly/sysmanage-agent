@@ -75,7 +75,7 @@ class NetworkUtils:
                 # Try to enhance with FQDN
                 enhanced = self._enhance_hostname_with_fqdn(hostname)
                 return enhanced if enhanced else hostname
-        except (socket.error, OSError):
+        except OSError:
             pass
         return None
 
@@ -85,7 +85,7 @@ class NetworkUtils:
             fqdn = socket.getfqdn(hostname)
             if self._is_valid_hostname(fqdn) and fqdn != hostname:
                 return fqdn.strip()
-        except (socket.error, OSError):
+        except OSError:
             pass
         return None
 
@@ -102,7 +102,7 @@ class NetworkUtils:
                 hostname = self._read_hostname_file("/etc/myname")
                 if hostname:
                     return hostname
-        except (OSError, IOError):
+        except OSError:
             pass
         return None
 
@@ -123,7 +123,7 @@ class NetworkUtils:
                 local_ip = sock.getsockname()[0]
                 if local_ip:
                     return self._resolve_ip_to_hostname(local_ip)
-        except (socket.error, OSError):
+        except OSError:
             pass
         return None
 
@@ -131,7 +131,7 @@ class NetworkUtils:
         """Resolve an IP address to a hostname."""
         try:
             return socket.gethostbyaddr(ip_address)[0]
-        except (socket.error, OSError):
+        except OSError:
             return f"host-{ip_address.replace('.', '-')}"
 
     def get_hostname(self) -> str:

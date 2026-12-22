@@ -117,7 +117,8 @@ def _macos_staged() -> bool:
     try:
         with open(MACOS_STAGED_INDEX, "rb") as handle:
             index = plistlib.load(handle)
-    except (OSError, ValueError, plistlib.InvalidFileException):
+    # plistlib.InvalidFileException is a ValueError.
+    except (OSError, ValueError):
         return False
     if not isinstance(index, dict):
         return False

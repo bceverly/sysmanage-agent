@@ -16,7 +16,6 @@ afterwards.
 """
 
 import base64
-import binascii
 from typing import Any, Dict, Optional
 
 from cryptography.exceptions import InvalidTag
@@ -80,7 +79,7 @@ def _load_key(key_path: Optional[str]):
 def _field(envelope: Dict[str, Any], name: str) -> bytes:
     try:
         return base64.b64decode(str(envelope[name]), validate=True)
-    except (KeyError, binascii.Error, ValueError) as error:
+    except (KeyError, ValueError) as error:  # binascii.Error is a ValueError
         raise CredentialError("malformed") from error
 
 

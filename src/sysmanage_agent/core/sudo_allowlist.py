@@ -35,6 +35,7 @@ from typing import Dict, FrozenSet
 _NTPDATE = "/usr/sbin/ntpdate"
 _HOSTNAME = "/bin/hostname"
 _TEE = "/usr/bin/tee"
+_KILL = "/bin/kill"
 # ROADMAP 28.16's account, hostname and kill handlers: every Linux family and
 # NetBSD grant these same paths (OpenBSD: tee only; the rest go through the
 # root helper's ``run``, HELPER_RUN_GRANTS).  userdel and groupdel went to the
@@ -42,7 +43,7 @@ _TEE = "/usr/bin/tee"
 _ACCOUNT_OPS = frozenset(
     {
         _HOSTNAME,
-        "/bin/kill",
+        _KILL,
         _TEE,
         "/usr/sbin/groupadd",
     }
@@ -253,7 +254,7 @@ _NETBSD = frozenset(
 _FREEBSD_PRIVILEGED_OPS = frozenset(
     {
         _HOSTNAME,
-        "/bin/kill",
+        _KILL,
         _NTPDATE,
         "/usr/bin/sntp",
         "/usr/local/sbin/vm",
@@ -323,7 +324,7 @@ _SUSE_FIPS = frozenset({"/usr/bin/fips-mode-setup", "/usr/sbin/grub2-mkconfig"})
 _LINUX = (
     _LINUX_COMMON
     | _LINUX_PRIVILEGED_OPS
-    | (_ACCOUNT_OPS - {_HOSTNAME, "/usr/sbin/groupadd", "/bin/kill"})
+    | (_ACCOUNT_OPS - {_HOSTNAME, "/usr/sbin/groupadd", _KILL})
 )
 
 # The package families, as the keys below.

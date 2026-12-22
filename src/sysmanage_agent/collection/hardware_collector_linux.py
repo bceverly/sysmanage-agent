@@ -173,7 +173,7 @@ class HardwareCollectorLinux(HardwareCollectorBase):
             ) as file_handle:
                 freq_khz = int(file_handle.read().strip())
                 cpu_info["frequency_mhz"] = freq_khz // 1000
-        except (FileNotFoundError, ValueError, IOError):
+        except (OSError, ValueError):
             self._parse_cpu_frequency_from_model(cpu_info)
 
     def _parse_cpu_frequency_from_model(self, cpu_info: Dict[str, Any]) -> None:

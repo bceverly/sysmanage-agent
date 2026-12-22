@@ -378,3 +378,45 @@ def test_the_side_locks_pin_with_both_digests(name):
         assert entry["pairs"], project
     if name == "requirements-lock-pip.txt":
         assert [project for project, _ in entries] == ["pip"]
+
+
+def _flaky(monkeypatch, failures):
+    """_fetch_once raising each of ``failures`` in turn, then answering."""
+    calls = []
+
+    def once(url):
+        calls.append(url)
+        if len(calls) <= len(failures):
+            raise failures[len(calls) - 1]
+        return b"data"
+
+    monkeypatch.setattr(lock, "_fetch_once", once)
+    monkeypatch.setattr(lock.time, "sleep", lambda _s: None)
+    return calls
+
+
+def test_a_dropped_connection_is_retried(monkeypatch):
+    """v3.16.1.25: one TLS EOF on a FreeBSD riscv64 runner failed the job."""
+    eof = lock.urllib.error.URLError("[SSL: UNEXPECTED_EOF_WHILE_READING]")
+    calls = _flaky(monkeypatch, [eof, ConnectionResetError()])
+    assert lock._fetch("https://files.pythonhosted.org/x.whl") == b"data"
+    assert len(calls) == 3
+
+
+def test_a_missing_file_is_not_retried(monkeypatch):
+    gone = lock.urllib.error.HTTPError("https://x", 404, "Not Found", {}, None)
+    calls = _flaky(monkeypatch, [gone])
+    try:
+        with pytest.raises(lock.urllib.error.HTTPError):
+            lock._fetch("https://files.pythonhosted.org/x.whl")
+    finally:
+        gone.close()
+    assert len(calls) == 1
+
+
+def test_it_gives_up_after_the_last_attempt(monkeypatch):
+    down = lock.urllib.error.URLError("down")
+    calls = _flaky(monkeypatch, [down] * lock.FETCH_ATTEMPTS)
+    with pytest.raises(lock.urllib.error.URLError):
+        lock._fetch("https://files.pythonhosted.org/x.whl")
+    assert len(calls) == lock.FETCH_ATTEMPTS

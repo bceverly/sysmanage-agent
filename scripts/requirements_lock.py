@@ -52,6 +52,8 @@ import re
 import subprocess  # nosec B404  # fixed argv lists, no shell
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -400,11 +402,32 @@ def _resolved_entries(text: str) -> list:
     return entries
 
 
+FETCH_ATTEMPTS = 4
+FETCH_BACKOFF_SECONDS = 5
+
+
 def _fetch(url: str) -> bytes:
+    """One file, retried: one dropped TLS connection on a CI runner
+    (v3.16.1.25, FreeBSD riscv64: "UNEXPECTED_EOF_WHILE_READING") must not
+    fail a release.  A 4xx is not retried; the hash check comes after."""
     if not url.startswith("https://"):
         raise LockError(f"refusing a non-https URL: {url}")
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        try:
+            return _fetch_once(url)
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500 or attempt == FETCH_ATTEMPTS:
+                raise
+        except (urllib.error.URLError, OSError):
+            if attempt == FETCH_ATTEMPTS:
+                raise
+        time.sleep(FETCH_BACKOFF_SECONDS * attempt)
+    raise LockError(f"{url}: not fetched")  # unreachable: the loop returns or raises
+
+
+def _fetch_once(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "sysmanage-lock/1"})
-    # https only, checked above; the URL is PyPI's own file URL.
+    # https only, checked by _fetch; the URL is PyPI's own file URL.
     response = urllib.request.urlopen(request, timeout=300)  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected  # fmt: skip
     with response:
         return response.read()

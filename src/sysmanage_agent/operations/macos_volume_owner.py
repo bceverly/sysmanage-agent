@@ -48,7 +48,10 @@ PARAMETER = "volume_owner"
 REASON_REFUSED = "volume_owner_refused"
 REASON_NOT_OWNER = "volume_owner_not_owner"
 REASON_UNAVAILABLE = "volume_owner_unavailable"
-_USERNAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,254}\Z")
+# ASCII only: \w would also match non-ASCII letters (str patterns are Unicode).
+_USERNAME = re.compile(
+    r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,254}\Z"  # NOSONAR - \w is not ASCII
+)
 _UUID = re.compile(r"[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}")
 REDACTED = b"[redacted]"
 INSTALLERS = "/Applications/Install macOS*.app"
@@ -143,6 +146,8 @@ def run_with_password(
             try:
                 process.stdin.close()
             except BrokenPipeError:
+                # close() flushed into a pipe the tool already closed; the
+                # pipe is shut either way and the tool's output says why.
                 pass
             # communicate() must not touch the closed pipe: Python 3.11
             # flushes it and raises "flush of closed file" (CI, 2026-12-21).

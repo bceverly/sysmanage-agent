@@ -92,11 +92,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install polib (gettext .po parsing)
@@ -124,7 +124,7 @@ jobs:
       actions: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Wait for the dependency scans of this commit
@@ -181,12 +181,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -417,14 +417,14 @@ jobs:
             wheelarch: riscv64
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
       - uses: ./.github/actions/harden-docker
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -437,7 +437,7 @@ jobs:
       - name: The wheels built for this processor
         id: wheels
         continue-on-error: true
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ matrix.wheelarch }}-wheels-jammy
           path: vendor
@@ -558,7 +558,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -692,7 +692,7 @@ jobs:
           echo "Spec file updated to version $VERSION"
 
       - name: Set up Python
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           # 3.11 too: the el8 spec branch names python3.11, which only runs
           # pinned_python.py here (the venv is the pinned Python's).
@@ -786,7 +786,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -930,7 +930,7 @@ jobs:
           echo "Spec file updated to version $VERSION"
 
       - name: Set up Python
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
 
@@ -1016,12 +1016,12 @@ jobs:
 
     steps: &macos-package-steps
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -1213,12 +1213,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -1473,7 +1473,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1484,7 +1484,7 @@ jobs:
 
       - name: Restore a cached runtime
         id: cache
-        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: bsd-runtime
           # r2: built from the hash-pinned lock (requirements-lock.txt,
@@ -1580,7 +1580,7 @@ jobs:
 
       - name: Save the runtime to the cache
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: bsd-runtime
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -1633,7 +1633,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -1644,7 +1644,7 @@ jobs:
       # tested again.
       - name: Restore a cached runtime
         id: cache
-        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: bsd-runtime
           # r3: built from the hash-pinned lock (2026-12-21).
@@ -1859,7 +1859,7 @@ jobs:
 
       - name: Save the runtime to the cache
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: bsd-runtime
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -1895,12 +1895,12 @@ jobs:
 
     steps: &freebsd-package-steps
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -1955,7 +1955,7 @@ jobs:
       - name: Download the private Python
         id: runtime
         continue-on-error: ${{ matrix.optional }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
           path: bsd-runtime
@@ -2267,12 +2267,12 @@ jobs:
 
     steps: &netbsd-package-steps
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -2299,7 +2299,7 @@ jobs:
       - name: Download the private Python
         id: runtime
         continue-on-error: ${{ matrix.optional }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
           path: bsd-runtime
@@ -2426,7 +2426,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -2690,12 +2690,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -2848,7 +2848,7 @@ jobs:
 
     steps: &openbsd-package-steps
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -2959,7 +2959,7 @@ jobs:
 
     steps: &alpine-package-steps
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
@@ -3048,7 +3048,9 @@ jobs:
           chown -R builder:builder /home/builder
 
           # Generate signing key (for local builds)
-          sudo -u builder abuild-keygen -a -i -n
+          # The signing key the runner made natively (installer/alpine/
+          # abuild-key.sh: abuild-keygen hung under s390x emulation).
+          sh /workspace/installer/alpine/abuild-key.sh install /abuild-key
 
           # Download source and generate checksums
           sudo -u builder abuild checksum
@@ -3068,9 +3070,11 @@ jobs:
           chmod +x build-apk.sh
           ALPINE_IMAGE=$(sh scripts/pinned_image.sh "alpine:$ALPINE_VERSION")
 
+          sh installer/alpine/abuild-key.sh make "$RUNNER_TEMP/abuild-key"
           docker run --rm \
             ${PLATFORM:+--platform "$PLATFORM"} \
             -v "${{ github.workspace }}:/workspace" \
+            -v "$RUNNER_TEMP/abuild-key:/abuild-key:ro" \
             -e VERSION="${VERSION}" \
             "$ALPINE_IMAGE" \
             /workspace/build-apk.sh
@@ -3185,7 +3189,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
@@ -3212,7 +3216,7 @@ jobs:
           echo "Building consolidated release for version: $VERSION"
 
       - name: Download all artifacts
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts/
 
@@ -4622,7 +4626,7 @@ jobs:
           } >> release_notes.md
 
       - name: Create consolidated GitHub Release
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: release-files/*
           body_path: release_notes.md
@@ -4806,14 +4810,14 @@ jobs:
         tests/test_verify_source_tarball.py
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
       - uses: ./.github/actions/harden-docker
 
       - name: Download this release's s390x wheels
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: s390x-wheels-noble
           path: s390x-wheels
@@ -4894,7 +4898,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -5098,7 +5102,7 @@ jobs:
       - name: Add riscv64, ppc64le and s390x wheels
         id: foreign
         continue-on-error: true
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-wheels-${{ matrix.release }}"
           merge-multiple: true
@@ -5294,7 +5298,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.ref }}
@@ -5632,7 +5636,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.ref }}
@@ -6055,12 +6059,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Download the published source tarballs
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: published-source-*
           path: published-source
@@ -6112,7 +6116,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -6320,7 +6324,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -6702,7 +6706,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -6823,7 +6827,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
@@ -7034,8 +7038,6 @@ jobs:
   # to the GitHub release.  User downloads, files the submission manually.
   # ============================================================================
   freebsd-ports:
-    permissions:  # attaches the port tarball to the release
-      contents: write
     name: FreeBSD ports submission tarball (Phase 11.9)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -7053,7 +7055,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -7130,19 +7132,7 @@ jobs:
             sysmanage-agent-v${{ steps.version.outputs.version }}-freebsd-port.tar.gz
             sysmanage-agent-v${{ steps.version.outputs.version }}-freebsd-port.tar.gz.sha256
 
-      - name: Attach to GitHub release
-        if: steps.render.outputs.skipped != 'true' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
-        with:
-          files: |
-            sysmanage-agent-v${{ steps.version.outputs.version }}-freebsd-port.tar.gz
-            sysmanage-agent-v${{ steps.version.outputs.version }}-freebsd-port.tar.gz.sha256
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   openbsd-ports:
-    permissions:  # attaches the port tarball to the release
-      contents: write
     name: OpenBSD ports submission tarball (Phase 11.9)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -7160,7 +7150,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -7230,19 +7220,7 @@ jobs:
             sysmanage-agent-v${{ steps.version.outputs.version }}-openbsd-port-submission.tar.gz
             sysmanage-agent-v${{ steps.version.outputs.version }}-openbsd-port-submission.tar.gz.sha256
 
-      - name: Attach to GitHub release
-        if: steps.render.outputs.skipped != 'true' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
-        with:
-          files: |
-            sysmanage-agent-v${{ steps.version.outputs.version }}-openbsd-port-submission.tar.gz
-            sysmanage-agent-v${{ steps.version.outputs.version }}-openbsd-port-submission.tar.gz.sha256
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
   netbsd-pkgsrc:
-    permissions:  # attaches the pkgsrc tarball to the release
-      contents: write
     name: NetBSD pkgsrc submission tarball (Phase 11.9)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -7260,7 +7238,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -7364,22 +7342,55 @@ jobs:
             sysmanage-agent-v${{ steps.version.outputs.version }}-netbsd-pkgsrc.tar.gz
             sysmanage-agent-v${{ steps.version.outputs.version }}-netbsd-pkgsrc.tar.gz.sha256
 
-      - name: Attach to GitHub release
-        if: steps.render.outputs.skipped != 'true' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
+  attach-port-trees:
+    # The port jobs upload artifacts only (no write token while their
+    # scripts run); this one job attaches all three to the release, so
+    # they no longer race each other for it (v3.12.0.31: "Unexpected error
+    # fetching GitHub release").  Scorecard Token-Permissions, 2026-12-22.
+    permissions:
+      contents: write  # attaches the port trees to the release
+    name: Attach port trees to the release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    needs: [release, freebsd-ports, openbsd-ports, netbsd-pkgsrc]
+    # Whatever port jobs succeeded still get attached.
+    if: >-
+      ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
+
+    steps:
+      - name: Download the port trees
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          files: |
-            sysmanage-agent-v${{ steps.version.outputs.version }}-netbsd-pkgsrc.tar.gz
-            sysmanage-agent-v${{ steps.version.outputs.version }}-netbsd-pkgsrc.tar.gz.sha256
+          pattern: "{sysmanage-agent-freebsd-port,sysmanage-agent-openbsd-port-submission,sysmanage-agent-netbsd-pkgsrc}"
+          path: port-trees
+          merge-multiple: true
+
+      - name: Attach the port trees to the GitHub Release
+        id: attach_ports
+        # GitHub sometimes answers a release update with an error; the
+        # upload replaces a file of the same name, so a second attempt is
+        # safe.
+        continue-on-error: true
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
+        with:
+          files: port-trees/*
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Tells sysmanage-docs this release is published, so the download page
-  # and its version lines are rebuilt now instead of at the docs' next
-  # hourly run.  It waits for the release AND the channel deploy jobs
-  # (Launchpad, OBS, Copr, snap, Homebrew, winget, AUR), whatever they
-  # ended with, so the rebuild sees each channel as it is.
-  # Non-fatal: a failed call only leaves the hourly run to catch up.
+      - name: Wait before attaching again
+        if: steps.attach_ports.outcome == 'failure'
+        run: sleep 30
+
+      - name: Attach the port trees to the GitHub Release (second attempt)
+        if: steps.attach_ports.outcome == 'failure'
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
+        with:
+          files: port-trees/*
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   notify-docs:
     name: Tell sysmanage-docs a release is published
     runs-on: ubuntu-26.04

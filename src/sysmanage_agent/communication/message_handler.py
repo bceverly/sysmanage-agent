@@ -319,7 +319,7 @@ class MessageHandler(MessageHandlerQueueMixin):
             self.logger.debug("Server health check failed: %s", error)
             return False
 
-    async def _handle_server_error(self, data: Dict[str, Any]) -> None:
+    def _handle_server_error(self, data: Dict[str, Any]) -> None:
         """Handle error messages from server."""
         # Server sends error_type and message at top level, not in data field
         error_code = data.get("error_type", "unknown")
@@ -765,7 +765,7 @@ class MessageHandler(MessageHandlerQueueMixin):
 
         if message_type == "error":
             # The one message that can end the loop: re-registration needed.
-            await self._handle_server_error(data)
+            self._handle_server_error(data)
             return bool(self.agent.needs_registration)
         handler = self._received_message_handlers().get(message_type)
         if handler is not None:

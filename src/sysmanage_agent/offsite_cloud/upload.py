@@ -501,7 +501,7 @@ class Upload:  # pylint: disable=too-many-instance-attributes
         ) as error:
             return self._result(FAILED, [str(error)])
         status = OK
-        for name, entry, full in list(self._work()):
+        for name, entry, full in self._work():
             if entry.get("done"):
                 if "manifest" in entry:
                     self.streams.append(entry["manifest"])
