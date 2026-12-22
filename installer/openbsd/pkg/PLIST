@@ -446,6 +446,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/root_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/schedule_jitter.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/server_endpoint.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/service_manager.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/sha256_tool.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/sudo_allowlist.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/unconfigured.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/version.py

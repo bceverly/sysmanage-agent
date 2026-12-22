@@ -85,8 +85,16 @@ for pkg in "$@"; do
 done
 
 # The linked distributions' own runtime requirements (markers are evaluated
-# by pip; extras are left out).
+# by pip; extras are left out), hash-pinned (ROADMAP 28.28): what pip adds
+# is held to requirements-lock.txt's version and SHA-256 through a
+# constraints file of the lock less what the venv already has (the linked
+# packages stay), unless pip has to replace it (too old): a dry run against
+# the plain pins finds those, and they keep their pin.  pip honors hashes in
+# constraints from 26 on, hence the pinned pip first.
 [ -n "$DISTS" ] || exit 0
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+WORK=$("$PY" -c 'import sys; print(sys.prefix)')/openbsd-lock
+mkdir -p "$WORK"
 # shellcheck disable=SC2086
 "$PY" -c '
 import sys
@@ -95,4 +103,12 @@ for name in sys.argv[1:]:
     for req in requires(name) or []:
         if "extra ==" not in req:
             print(req)
-' $DISTS | "$PY" -m pip install -q -r /dev/stdin
+' $DISTS >"$WORK/requirements.txt"
+"$PY" -m pip install -q --require-hashes -r "$ROOT/requirements-lock-pip.txt"
+"$PY" -I "$ROOT/scripts/requirements_lock.py" not-installed --plain \
+	"$WORK/pins-plain.txt" "$ROOT/requirements-lock.txt"
+"$PY" -m pip install -q --dry-run --report "$WORK/report.json" \
+	-c "$WORK/pins-plain.txt" -r "$WORK/requirements.txt"
+"$PY" -I "$ROOT/scripts/requirements_lock.py" not-installed \
+	--report "$WORK/report.json" "$WORK/pins.txt" "$ROOT/requirements-lock.txt"
+"$PY" -m pip install -q --require-hashes -c "$WORK/pins.txt" -r "$WORK/requirements.txt"

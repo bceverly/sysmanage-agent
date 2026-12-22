@@ -163,10 +163,13 @@ try {
         # left no agent at all when pip could not reach PyPI (an air-gapped
         # host, or a network blip during an upgrade).
         $NewVenvPath = Join-Path $InstallDir ".venv.new"
-        $RequirementsFile = Join-Path $InstallDir "requirements-prod.txt"
-        if (-not (Test-Path $RequirementsFile)) {
-            Write-Log "ERROR: requirements-prod.txt not found at $RequirementsFile"
-            throw "requirements-prod.txt not found"
+        # Hash-pinned (ROADMAP 28.28): requirements-lock.txt's exact versions
+        # and files, with --require-hashes.  The MSI carries it beside this
+        # script, so there is no unpinned fallback.
+        $LockFile = Join-Path $InstallDir "requirements-lock.txt"
+        if (-not (Test-Path $LockFile)) {
+            Write-Log "ERROR: requirements-lock.txt not found at $LockFile"
+            throw "requirements-lock.txt not found"
         }
         if (Test-Path $NewVenvPath) {
             Remove-Item -Path $NewVenvPath -Recurse -Force -ErrorAction SilentlyContinue
@@ -184,15 +187,7 @@ try {
             # Otherwise PyPI, three attempts with backoff: a single DNS / TLS
             # blip should not cost the install (pip is idempotent).
             $WheelsDir = Join-Path $InstallDir "wheels"
-            # Hash-pinned (ROADMAP 28.28): requirements-lock.txt's exact
-            # versions and files, with --require-hashes, when the MSI carries
-            # it; an older layout falls back to requirements-prod.txt.
-            $LockFile = Join-Path $InstallDir "requirements-lock.txt"
-            if (Test-Path $LockFile) {
-                $pipArgs = @("-m", "pip", "install", "--require-hashes", "-r", $LockFile, "--disable-pip-version-check")
-            } else {
-                $pipArgs = @("-m", "pip", "install", "-r", $RequirementsFile, "--disable-pip-version-check")
-            }
+            $pipArgs = @("-m", "pip", "install", "--require-hashes", "-r", $LockFile, "--disable-pip-version-check")
             if (Test-Path $WheelsDir) {
                 $pipArgs += @("--no-index", "--find-links", $WheelsDir)
             }

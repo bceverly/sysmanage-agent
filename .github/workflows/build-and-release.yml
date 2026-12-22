@@ -2421,6 +2421,58 @@ jobs:
           - {name: netbsd11, leg: netbsd11-riscv64, arch: riscv64, machine_arch: riscv64, suffix: '-netbsd11-riscv64', os_version: '11.0', optional: true}
     steps: *netbsd-package-steps
 
+  # sudo for the NetBSD riscv64 air-gap media (ROADMAP 28.35, decided
+  # 2026-12-22): pkgsrc has riscv64 binaries but publishes no checksum list
+  # for them, so the media cannot carry its sudo.  Cross-built with pkgsrc's
+  # paths (installer/cross/build-sudo.sh; source pinned with SHA-256 and
+  # SHA-512) and packed on Linux as sysmanage-sudo, which conflicts with
+  # pkgsrc's; online installs keep using pkgsrc's.  Lab-proven in an emulated
+  # NetBSD 11.0 riscv64 (installer/cross/smoke-packages.sh: sudo -V,
+  # visudo -c, sudo -l and a NOPASSWD rule run).  Optional.
+  build-netbsd-sudo-cross:
+    name: Cross-built sudo (netbsd11 riscv64)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    continue-on-error: true
+    needs: [i18n-gate, ci, security-gate]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/harden-apt
+
+      - name: Install the cross toolchain
+        run: |
+          MISSING=""
+          for p in clang lld llvm make curl xz-utils; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || MISSING="$MISSING $p"
+          done
+          if [ -z "$MISSING" ]; then
+            echo "apt: all packages already present, skipping update/install"
+          else
+            echo "apt: installing:$MISSING"
+            sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
+            sudo apt-get install -y --no-install-recommends $MISSING
+          fi
+          clang --version | head -1
+
+      - name: Cross-build and package sudo
+        run: |
+          sh installer/cross/build-sudo.sh netbsd11 riscv64 bsd-sudo
+          SUDO_VERSION=$(sed -n 's/^SUDO_VERSION=//p' installer/cross/build-sudo.sh)
+          sh installer/cross/package-cross.sh sudo netbsd11 riscv64 \
+            bsd-sudo/sysmanage-sudo-netbsd11-riscv64.tar.gz "$SUDO_VERSION" sudo-pkgs
+          ls -l sudo-pkgs
+
+      - name: Upload the package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sysmanage-sudo-netbsd11-riscv64
+          path: sudo-pkgs/*
+
   # OpenBSD Port Tarball Build
   build-openbsd:
     name: Build OpenBSD Port Tarball
@@ -3172,7 +3224,7 @@ jobs:
     # artifacts published when it made them.  Not !failure(): that looks at
     # every job above this one, optional ones (and build-riscv64-wheels)
     # included -- how v3.16.1.4 lost its whole release.
-    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
+    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
@@ -3287,6 +3339,8 @@ jobs:
               legs.append((f"sysmanage-agent-netbsd{rel}-{arch}-tgz", f"NetBSD {rel} {arch} package",
                            [f"BSD private Python (netbsd{rel} {arch})",
                             f"Build NetBSD .tgz Package (netbsd{rel} {arch})"]))
+          legs.append(("sysmanage-sudo-netbsd11-riscv64", "sudo for the NetBSD 11 riscv64 air-gap media",
+                       ["Cross-built sudo (netbsd11 riscv64)"]))
           for rel in ("7.9", "8.0"):
               for arch in ("arm64", "riscv64"):
                   legs.append((f"sysmanage-agent-openbsd-{rel}-{arch}-pkg", f"OpenBSD {rel} {arch} package",
@@ -4910,10 +4964,10 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          # The test tools at the versions requirements.txt asks for (pure
-          # Python, from PyPI); everything else only from the wheel folder.
-          grep -E '^(pytest|pytest-asyncio|pytest-xdist)([<>=~;[:space:]]|$)' requirements.txt > "$RUNNER_TEMP/test-tools.txt"
-          cp "$RUNNER_TEMP/test-tools.txt" s390x-test-tools.txt
+          # The test tools (pure Python, from PyPI) hash-pinned too:
+          # requirements-lock-s390x-tests.txt, derived from the lock
+          # (requirements_lock.py derive), held to both digests and
+          # installed offline; everything else only from the wheel folder.
           docker run --rm --platform linux/s390x -e TESTS -v "$PWD:/w" -w /w "$TEST_IMAGE" bash -euc '
             echo "machine: $(uname -m)"
             export DEBIAN_FRONTEND=noninteractive
@@ -4931,10 +4985,12 @@ jobs:
             "$PY" -c "import sys; assert sys.byteorder == \"big\", sys.byteorder; print(\"byte order:\", sys.byteorder, sys.version)"
             "$PY" -m venv /tmp/v
             # The release wheels, hash-pinned as debian/rules installs them:
-            # the lock with the built wheels' digests added (ROADMAP 28.28).
+            # the lock with the digests of the built wheels added (ROADMAP 28.28).
             /tmp/v/bin/python -I scripts/requirements_lock.py local-lock s390x-wheels /tmp/s390x-lock.txt requirements-lock.txt
             /tmp/v/bin/pip install -q --no-index --find-links s390x-wheels --require-hashes -r /tmp/s390x-lock.txt
-            /tmp/v/bin/pip install -q -r s390x-test-tools.txt
+            /tmp/v/bin/pip download -q --require-hashes -d /tmp/test-tools -r requirements-lock-s390x-tests.txt
+            /tmp/v/bin/python -I scripts/requirements_lock.py verify /tmp/test-tools requirements-lock-s390x-tests.txt
+            /tmp/v/bin/pip install -q --require-hashes --no-index --find-links /tmp/test-tools -r requirements-lock-s390x-tests.txt
             /tmp/v/bin/python -m pytest $TESTS -q -p no:cacheprovider -n 4
           ' 2>&1 | tee "$RUNNER_TEMP/s390x.log"
 
@@ -6245,6 +6301,7 @@ jobs:
             --exclude='.pytest_cache' \
             --exclude='agent.db' \
             src main.py alembic.ini VERSION requirements-prod.txt \
+            requirements-lock.txt scripts/requirements_lock.py \
             installer/python/pinned_python.py
           echo "Tarball created successfully"
           ls -lh installer/ubuntu-snap-strict/sysmanage-agent-src.tar.gz

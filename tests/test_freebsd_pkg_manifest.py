@@ -390,7 +390,12 @@ def test_the_private_sudoers_includes_only_the_packages_rules():
     assert "@includedir" not in sudoers
     for option in ("--disable-shared", "--enable-static-sudoers", "--with-noexec=no",
                    "--disable-intercept", "--without-sendmail", "--without-ldap",
-                   "--without-sssd", "--sysconfdir=$SUDO_PREFIX/etc"):  # fmt: skip
+                   "--without-sssd", "--sysconfdir=$SYSCONFDIR"):  # fmt: skip
         assert f"\n{option}\n" in script
+    # One recipe for every target: on FreeBSD the sudoers lives inside the
+    # private prefix, never in a shared etc another sudo reads.
+    freebsd = script.split("\tfreebsd*)\n", 1)[1].split(";;", 1)[0]
+    assert "SYSCONFDIR=$SUDO_PREFIX/etc" in freebsd
     assert 'chmod 4511 "$ROOT/bin/sudo"' in script
-    assert 'chmod 0440 "$ROOT/etc/sudoers"' in script
+    assert "SUDOERS_FILE=$ROOT/etc/sudoers" in script
+    assert 'chmod 0440 "$SUDOERS_FILE"' in script

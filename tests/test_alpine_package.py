@@ -59,7 +59,7 @@ def test_the_bundled_package_carries_its_own_python_and_needs_only_libc():
     assert 'depends="musl"' in bundle
     assert "!tracedeps" in bundle and "!strip" in bundle
     assert '--triple "$CARCH-unknown-linux-musl"' in APKBUILD
-    assert "-r requirements-prod.txt" in APKBUILD
+    assert "-r requirements-lock.txt" in APKBUILD
     assert "/usr/libexec/sysmanage-agent/python/bin/python3" in INITD
 
 
@@ -72,13 +72,27 @@ def test_every_build_decides_and_every_processor_has_its_own_file():
     assert "alpine${ALPINE_NODOT}${SUFFIX}.apk" in WORKFLOW
 
 
+def test_the_bundle_installs_the_lock_hash_pinned():
+    """ROADMAP 28.28: the pinned-Python bundle installs exactly the lock's
+    wheels, held to both digests, offline (the tag tarball carries the lock
+    and scripts/requirements_lock.py; requirements-prod.txt is not needed)."""
+    bundle = APKBUILD.split("_bundle() {", 1)[1].split("\n}", 1)[0]
+    assert "requirements-prod.txt" not in bundle
+    download = bundle.index("pip download")
+    verify = bundle.index(
+        'requirements_lock.py verify "$srcdir"/pinned requirements-lock.txt'
+    )
+    install = bundle.index("pip install")
+    assert download < verify < install
+    assert '--require-hashes --no-index \\\n\t\t--find-links "$srcdir"/pinned' in bundle
+    local = (ROOT / "installer/alpine/docker-build.sh").read_text(encoding="utf-8")
+    assert "cp /workspace/requirements-lock.txt" in local
+    assert "cp /workspace/scripts/requirements_lock.py" in local
+
+
 def test_builds_that_pack_requirements_prod_generate_it_first():
     """requirements-prod.txt is generated and gitignored: a fresh checkout, and
     the tag tarball abuild downloads, do not have it.  Windows CI, 2026-12-09."""
-    bundle = APKBUILD.split("_bundle() {", 1)[1].split("\n}", 1)[0]
-    assert bundle.index("update-requirements-prod.py") < bundle.index(
-        "-r requirements-prod.txt"
-    )
     snap = WORKFLOW.split("name: Create source tarball for snap", 1)[1]
     snap = snap.split("- name:", 1)[0]
     assert snap.index("update-requirements-prod.py") < snap.index("tar czf")

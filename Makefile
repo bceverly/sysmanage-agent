@@ -1378,6 +1378,9 @@ installer-pkg:
 	cp main.py "$$BUILD_DIR/"; \
 	cp alembic.ini "$$BUILD_DIR/"; \
 	cp requirements-prod.txt "$$BUILD_DIR/"; \
+	cp requirements-lock.txt requirements-lock-pip.txt "$$BUILD_DIR/"; \
+	mkdir -p "$$BUILD_DIR/scripts"; \
+	cp scripts/requirements_lock.py "$$BUILD_DIR/scripts/"; \
 	cp installer/macos-python/install-python-macos.sh "$$BUILD_DIR/"; \
 	cp README.md "$$BUILD_DIR/" 2>/dev/null || touch "$$BUILD_DIR/README.md"; \
 	echo "✓ Application source copied (excluding test artifacts)"; \
@@ -1474,24 +1477,34 @@ installer-pkg:
 		'echo "Building the agent with: $$AGENT_PY"' \
 		'# The root helper runs on the same root-owned Python (-I: isolated).' \
 		'sed -i.bak "1s|.*|#!$$AGENT_PY -IS|" /usr/local/sbin/sysmanage-agent-helper && rm -f /usr/local/sbin/sysmanage-agent-helper.bak' \
+		'# Intel Macs: bcrypt and cryptography publish no x86_64 macOS wheel at' \
+		'# the locked versions, so pip builds them from their (hash-checked)' \
+		'# source, and their build tools come from the index.' \
+		'NO_INDEX="--no-index"' \
+		'RUN=""' \
 		'if [ "$$ACTUAL_ARCH" = "arm64" ]; then' \
 		'	echo "Apple Silicon detected - forcing ARM64 architecture"' \
 		'	echo "Creating ARM64 virtual environment with system Python..."' \
 		'	export ARCHFLAGS="-arch arm64"' \
 		'	export _PYTHON_HOST_PLATFORM="macosx-11.0-arm64"' \
-		'	arch -arm64 "$$AGENT_PY" -m venv venv' \
-		'	echo "Installing Python dependencies for ARM64..."' \
-		'	arch -arm64 ./venv/bin/pip install --upgrade pip setuptools wheel' \
-		'	echo "Installing application dependencies..."' \
-		'	arch -arm64 ./venv/bin/pip install -r requirements-prod.txt' \
-		'	echo "Dependency installation complete"' \
+		'	RUN="arch -arm64"' \
 		'else' \
 		'	echo "Intel architecture detected"' \
-		'	"$$AGENT_PY" -m venv venv' \
-		'	echo "Installing Python dependencies..."' \
-		'	./venv/bin/pip install --upgrade pip setuptools wheel' \
-		'	./venv/bin/pip install -r requirements-prod.txt' \
+		'	NO_INDEX=""' \
 		'fi' \
+		'$$RUN "$$AGENT_PY" -m venv venv' \
+		'# Hash-pinned (ROADMAP 28.28): pip from requirements-lock-pip.txt, then' \
+		'# exactly the files of requirements-lock.txt, PyPI SHA-256 checked by pip' \
+		'# on download and our SHA-512 by requirements_lock.py verify, installed' \
+		'# from that folder alone, as the Linux packages do.' \
+		'echo "Installing Python dependencies..."' \
+		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes -r requirements-lock-pip.txt' \
+		'PINNED=$$(mktemp -d /var/tmp/sysmanage-agent-wheels.XXXXXX)' \
+		'$$RUN ./venv/bin/python -m pip download --quiet --require-hashes -d "$$PINNED" -r requirements-lock.txt' \
+		'$$RUN ./venv/bin/python -I scripts/requirements_lock.py verify "$$PINNED" requirements-lock.txt' \
+		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes $$NO_INDEX --find-links "$$PINNED" -r requirements-lock.txt' \
+		'rm -rf "$$PINNED"' \
+		'echo "Dependency installation complete"' \
 		'' \
 		'if [ ! -f "/etc/sysmanage-agent.yaml" ]; then' \
 		'	echo "Creating example configuration..."' \
@@ -2589,6 +2602,7 @@ snap-strict:
 	@tar czf installer/ubuntu-snap-strict/sysmanage-agent-src.tar.gz \
 		--exclude='.venv' --exclude='__pycache__' --exclude='*.pyc' --exclude='agent.db' \
 		src main.py alembic.ini requirements-prod.txt installer/python/pinned_python.py \
+		requirements-lock.txt scripts/requirements_lock.py \
 		$$([ -f VERSION ] && echo VERSION)
 	@cd installer/ubuntu-snap-strict && snapcraft pack --verbose
 	@echo ""

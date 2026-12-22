@@ -88,8 +88,17 @@ parts:
       python3 $REPO_ROOT/installer/python/pinned_python.py fetch \
         --dest $CRAFT_PART_INSTALL/opt/sysmanage-agent
       AGENT_PY=$CRAFT_PART_INSTALL/opt/sysmanage-agent/python/bin/python3
+      # Hash-pinned (ROADMAP 28.28): exactly the lock's wheels, PyPI's
+      # SHA-256 checked by pip on download and our SHA-512 by
+      # requirements_lock.py verify, then installed from that folder alone.
+      PINNED=$CRAFT_PART_BUILD/pinned-wheels
+      rm -rf $PINNED
+      $AGENT_PY -I -m pip download --no-cache-dir --disable-pip-version-check \
+        --only-binary=:all: --require-hashes -d $PINNED -r $REPO_ROOT/requirements-lock.txt
+      $AGENT_PY -I $REPO_ROOT/scripts/requirements_lock.py verify $PINNED $REPO_ROOT/requirements-lock.txt
       $AGENT_PY -I -m pip install --no-cache-dir --disable-pip-version-check \
-        --only-binary=:all: -r $REPO_ROOT/requirements-prod.txt
+        --only-binary=:all: --require-hashes --no-index --find-links $PINNED \
+        -r $REPO_ROOT/requirements-lock.txt
       $AGENT_PY -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 
       # Copy application files from repo root

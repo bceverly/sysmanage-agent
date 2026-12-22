@@ -289,6 +289,42 @@ cross_toolchain() {
 	isa_compiler_gate
 }
 
+# A log per build step; its tail on failure.
+cross_logged() {
+	log=$1
+	shift
+	"$@" > "$log" 2>&1 || { tail -40 "$log" >&2; die "failed: $* (log: $log)"; }
+}
+
+# cross_build_openssl SRC DEST OPENSSLDIR LOG: the static, position-
+# independent OpenSSL every cross build links (the private Python's
+# deps.sh, sysmanage-nginx, the PostgreSQL server), from an unpacked
+# OPENSSL_VERSION tree SRC into DEST (DEST/lib/libssl.a ...).  As
+# build-runtime.sh: no-shared no-module (the legacy provider inside
+# libcrypto).  riscv64 is no-asm (decided 2026-12-15): its assembly carries
+# Zvkned / Zvkg / Zvbc / V / Zbb paths, .word-encoded so -march cannot stop
+# them, chosen at run time from OPENSSL_riscvcap_P; nothing on FreeBSD or
+# NetBSD probes the CPU (riscvcap.c knows only Linux's hwprobe), so only the
+# OPENSSL_riscvcap environment variable could switch them on, and an
+# operator who set it would get SIGILL.  The ISA gate would fail them anyway.
+cross_build_openssl() {
+	asm=""
+	[ "$CROSS_ARCH" = riscv64 ] && asm=no-asm
+	(
+		cd "$1" || die "cd $1 failed"
+		# shellcheck disable=SC2086  # asm is empty or one word
+		cross_logged "$4-configure.log" env CC="$CROSS_CC" AR="$LLVM_BIN/llvm-ar" \
+			RANLIB="$LLVM_BIN/llvm-ranlib" ./Configure "$OPENSSL_TARGET" $asm \
+			no-shared no-module no-tests no-docs -fPIC \
+			--prefix="$2" --libdir=lib --openssldir="$3"
+		cross_logged "$4-build.log" make -j"$JOBS"
+		cross_logged "$4-install.log" make install_sw
+	) || exit 1
+	for ossl_lib in libcrypto.a libssl.a; do
+		[ -f "$2/lib/$ossl_lib" ] || die "$2/lib/$ossl_lib was not built"
+	done
+}
+
 # The environment contract toolchain.sh prints (see its header).
 cross_contract() {
 	for var in CROSS_NAME CROSS_ARCH CROSS_OS CROSS_RELEASE TRIPLE BUILD_TRIPLE SYSROOT \

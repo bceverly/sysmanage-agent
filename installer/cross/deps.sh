@@ -16,13 +16,6 @@ cross_sources() {
 	cross_fetch "$LIBYAML_URL" "$DL/$(basename "$LIBYAML_URL")" "$LIBYAML_SHA256" "$LIBYAML_SHA512"
 }
 
-# A log per library; its tail on failure.
-cross_logged() {
-	log=$1
-	shift
-	"$@" > "$log" 2>&1 || { tail -40 "$log" >&2; die "failed: $* (log: $log)"; }
-}
-
 cross_deps() {
 	cross_sources
 	rm -rf "$WORK/deps-src" "$DEPS"
@@ -36,23 +29,9 @@ cross_deps() {
 	ranlib=$LLVM_BIN/llvm-ranlib
 
 	say "OpenSSL $OPENSSL_VERSION ($OPENSSL_TARGET)"
-	# As build-runtime.sh: no-shared no-module (the legacy provider inside
-	# libcrypto), the system's configuration directory.  riscv64 is no-asm
-	# (decided 2026-12-15): its assembly carries Zvkned / Zvkg / Zvbc / V /
-	# Zbb paths, .word-encoded so -march cannot stop them, chosen at run time
-	# from OPENSSL_riscvcap_P; nothing on FreeBSD or NetBSD probes the CPU
-	# (riscvcap.c knows only Linux's hwprobe), so only the OPENSSL_riscvcap
-	# environment variable could switch them on, and an operator who set it
-	# would get SIGILL.  The ISA gate would fail them anyway.
-	asm=""
-	[ "$CROSS_ARCH" = riscv64 ] && asm=no-asm
-	cd "$WORK/deps-src/openssl-$OPENSSL_VERSION" || die "cd failed"
-	# shellcheck disable=SC2086  # asm is empty or one word
-	cross_logged "$WORK/openssl-configure.log" env CC="$CROSS_CC" AR="$ar" RANLIB="$ranlib" \
-		./Configure "$OPENSSL_TARGET" $asm no-shared no-module no-tests no-docs -fPIC \
-		--prefix="$DEPS" --libdir=lib --openssldir="$OPENSSLDIR"
-	cross_logged "$WORK/openssl-build.log" make -j"$JOBS"
-	cross_logged "$WORK/openssl-install.log" make install_sw
+	# lib.sh: static, riscv64 without assembly; the system's configuration
+	# directory.
+	cross_build_openssl "$WORK/deps-src/openssl-$OPENSSL_VERSION" "$DEPS" "$OPENSSLDIR" "$WORK/openssl"
 
 	say "libffi $LIBFFI_VERSION"
 	cd "$WORK/deps-src/libffi-$LIBFFI_VERSION" || die "cd failed"
