@@ -236,7 +236,8 @@ _NETBSD = frozenset(
         "/usr/pkg/bin/freshclam",
         "/usr/pkg/bin/pkgin",
         "/usr/pkg/bin/rkhunter",
-        "/usr/pkg/bin/sha256sum",
+        # The restore drill's digest: base sha256 (no sha256sum on NetBSD).
+        "/usr/bin/sha256",
         "/usr/pkg/bin/sysupgrade",
         "/usr/pkg/sbin/chkrootkit",
         "/usr/pkg/sbin/restate",
@@ -434,6 +435,10 @@ HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
             "userdel",
             "kill",
             "rdate",
+            # The restore drill's ``sha256 -q -- <path>`` (no sha256sum; doas
+            # could grant /bin/sha256 only with any arguments, and ``-h
+            # <file>`` writes a file as root).
+            "sha256",
         }
     ),
 }

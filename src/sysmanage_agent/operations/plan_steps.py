@@ -98,6 +98,42 @@ def program(argv: List[str]) -> Optional[str]:
     return os.path.basename(words[0]) if words else None
 
 
+# A plan's two sha256sum forms on the systems without it (28.3): the same
+# table as agent-helper-plan's BSD_SHA256 (tests/test_plan_steps_root.py
+# keeps them equal), for an agent that runs as root and so not through the
+# helper.  (digest of files, check of a list)
+BSD_SHA256 = {
+    "openbsd": (["-r", "--"], ["-q", "-c", "--"]),
+    "netbsd": (["-n", "--"], ["-c", "--"]),
+}
+
+
+def _native_sha256(words: List[str], system: str) -> List[str]:
+    forms = BSD_SHA256.get(system.lower())
+    if forms is None or os.path.basename(words[0]) != "sha256sum":
+        return words
+    rest = words[1:]
+    if len(rest) == 3 and rest[:2] == ["-c", "--quiet"] and not rest[2].startswith("-"):
+        return ["sha256", *forms[1], rest[2]]
+    names = rest[1:] if rest[:1] == ["--"] else rest
+    if names and not any(name.startswith("-") for name in names):
+        return ["sha256", *forms[0], *names]
+    return words  # any other form: as written, and it fails there
+
+
+def as_root(argv: List[str], system: str) -> List[str]:
+    """The step a ROOT agent runs: a plan's leading ``sudo`` / ``doas``
+    (``-n``) dropped, since root needs neither and OpenBSD has no sudo, and
+    sha256sum as the base sha256 on NetBSD / OpenBSD, as the helper does
+    for an unprivileged agent."""
+    words = [str(w) for w in argv]
+    if words[:1] and words[0] in ESCALATORS:
+        words = words[2:] if words[1:2] == ["-n"] else words[1:]
+    if not words:
+        return list(argv)
+    return _native_sha256(words, system)
+
+
 def uses_helper() -> bool:
     """Root work goes through the helper: not root, and the helper is here."""
     return not is_root() and root_files.use_helper()

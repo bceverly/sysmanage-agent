@@ -31,8 +31,7 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/sysmanage-agent-helper run *
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/zypper refresh
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/zypper install -y qemu-kvm libvirt libvirt-client virt-install bridge-utils xorriso nftables
 
-# Package Management (DNF/YUM) -- available as alternatives on Tumbleweed.
-# Bare-binary grant for the same positional-matching reason.
+# No DNF/YUM grants: the agent manages packages on openSUSE with zypper.
 # The air-gap repoint pins the SysManage tools repository's key: the server
 # deploys it to this exact path and imports it, then zypper refreshes
 # without --gpg-auto-import-keys (server ROADMAP 28.5).  Exact path, no

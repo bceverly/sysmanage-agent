@@ -12,8 +12,9 @@ found.  Each probe only looks -- nothing is started, stopped or written:
 * ``service``: whether a service is running (``systemctl is-active``, or
   the copy's own service manager: ``core/service_manager``);
 * ``port``: whether something answers on a TCP port on this machine;
-* ``file``: a file's SHA-256 (read by the agent, or by ``sha256sum`` through
-  ``sudo -n`` when the agent's account cannot read it).
+* ``file``: a file's SHA-256 (read by the agent, or, when the agent's
+  account cannot read it, by the OS's own tool as root: ``sha256sum`` through
+  ``sudo -n``, base ``sha256`` on NetBSD and OpenBSD; core/sha256_tool).
 
 The server judges the answers against what was expected.
 """
@@ -26,6 +27,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Tuple
 
 from src.sysmanage_agent.backup import job_validation as v
 from src.sysmanage_agent.core import bsd_service_control, service_manager
+from src.sysmanage_agent.core.sha256_tool import sha256_argv
 
 ACTION = "drill_probe"
 MAX_PROBES = 20
@@ -111,8 +113,9 @@ async def _file(probe: Dict[str, Any], run: Runner, privileged) -> Dict[str, Any
         pass  # the agent's own account cannot read it: ask sudo -n
     except OSError as error:
         return dict(probe, sha256=None, error=str(error)[:200])
-    code, out, err = await run(privileged(["sha256sum", "--", probe["path"]]))
-    digest = (out or "").split(" ", 1)[0].strip().lower()
+    argv, parse = sha256_argv(probe["path"])
+    code, out, err = await run(privileged(argv))
+    digest = parse(out)
     if code == 0 and _HEX.match(digest):
         return dict(probe, sha256=digest)
     return dict(probe, sha256=None, error=(err or "unreadable").strip()[:200])

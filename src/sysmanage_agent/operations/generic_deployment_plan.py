@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import os
+import platform
 import tempfile
 import uuid
 from typing import Any, Dict, Optional
@@ -445,6 +446,10 @@ class GenericDeploymentPlanMixin:
         if spec.get("sudo") and not is_root():
             # nosemgrep: sysmanage-direct-sudo -- signed plan step, sudoers bounds it (see above)
             run_argv = ["sudo", "-n"] + run_argv
+        elif is_root():
+            # A plan written as ``sudo X`` runs as X for root (OpenBSD has no
+            # sudo), with the BSD sha256 forms (28.3).
+            run_argv = plan_steps.as_root(run_argv, platform.system())
 
         envelope_extras = {}
         if description_key:

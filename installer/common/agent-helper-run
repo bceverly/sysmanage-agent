@@ -253,6 +253,11 @@ OPENBSD_RUN_SHAPES = {
     "userdel": (rf"(?:-r )?{_OB_USER}",),
     "kill": (r"-s (?:TERM|KILL|HUP) (?:[2-9]|[1-9][0-9]{1,9})",),
     "rdate": (r"-ncv [A-Za-z0-9][A-Za-z0-9.:-]{0,252}",),
+    # The restore drill's digest of a file it cannot read (28.3, 2026-12-22): OpenBSD has no
+    # sha256sum, and doas can only grant /bin/sha256 with any arguments (``-h <file>`` writes
+    # a file as root).
+    # One path (_check_extra), which may hold spaces (_spaced).
+    "sha256": (r"-q -- /.{0,4094}",),
 }
 FREEBSD_UPDATE_CONF = "/var/db/sysmanage-agent-helper/freebsd-update.conf"
 FREEBSD_UPDATE_SOURCE = "/etc/freebsd-update.conf"
@@ -315,24 +320,38 @@ def check_run(argv):
 
 
 def _spaced(argv, index):
-    """chronyd's one directive word (``server <host> iburst``) is the only
-    word with spaces in it that ``run`` takes."""
+    """chronyd's one directive word (``server <host> iburst``) and OpenBSD's
+    ``sha256 -q -- <path>`` path are the only words with spaces in them that
+    ``run`` takes."""
+    if os.path.basename(argv[0]) == "sha256":
+        return index == 3 and len(argv) == 4 and argv[1:3] == ["-q", "--"]
     return (os.path.basename(argv[0]) == "chronyd" and index == 2
             and re.fullmatch(rf"server {_HOST} iburst", argv[index]) is not None)  # fmt: skip
 
 
+def _one_path(argv):
+    """``sha256 -q -- <path>``: one path (its shape lets the path hold spaces)."""
+    if len(argv) != 4:
+        raise Refused("bad_shape", "sha256 digests one path")
+
+
+# Checks of a program's whole argv (_check_extra).
+_ARGV_CHECKS = {"mkdir": lambda argv: _check_mkdir(argv[1:]),
+                "umount": lambda argv: _check_umount(argv[-1]),
+                "sha256": _one_path}  # fmt: skip
+
+
 def _check_extra(program, argv):
     """The checks a shape cannot make: units, accounts, paths, mounts."""
-    if program == "systemctl" and len(argv) > 2:
+    check = _ARGV_CHECKS.get(program)
+    if check is not None:
+        check(argv)
+    elif program == "systemctl" and len(argv) > 2:
         _check_unit(argv)
     elif program in ("userdel", "groupdel"):
         _check_account(program, argv[-1])
     elif program == "pw" and argv[1] in ("userdel", "groupdel"):
         _check_account(argv[1], argv[2])
-    elif program == "mkdir":
-        _check_mkdir(argv[1:])
-    elif program == "umount":
-        _check_umount(argv[-1])
     elif program == "restate":
         _check_place(_plain(argv[-1]), "made")
     elif program == "zfs" and argv[1] in ("snapshot", "create"):

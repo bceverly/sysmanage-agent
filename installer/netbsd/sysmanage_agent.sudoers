@@ -54,17 +54,16 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sysupgrade ^-o ETCUPDATE=no -o 
 # step to the root helper, which runs it only as the server's signed plan
 # holds it (installer/common/agent-helper-plan, op plan_step).
 
-# Air-gap collector ISO build (Pro+ airgap_collector_engine): build_iso_plan
-# bundles the staging tree with ``sudo xorriso`` and checksums it with
-# ``sudo sha256sum``.  Without them the run dies at
-# BUILDING_ISO with a sudo password prompt (the ISO build itself is now a
-# signed plan step, below).  NOTE: NetBSD base has no
-# ``sha256sum``; a NetBSD collector needs the pkgsrc ``coreutils`` pkg,
-# which installs /usr/pkg/bin/sha256sum (and xorriso via the xorriso pkg).
-# 28.3 (2026-12-22): only the forms used -- ``-c -`` (a check list on standard
-# input, the engines' shells) and ``-- <files>`` (the restore drill's probe);
-# a plan's top-level ``sudo sha256sum <file>`` goes to plan_step.
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/sha256sum -c -, /usr/pkg/bin/sha256sum -- *
+# SHA-256 digests.  NetBSD has no sha256sum (no pkgsrc package installs one
+# by that name; coreutils' is gsha256sum): the agent uses base
+# /usr/bin/sha256 (28.3, Bryan's decision 2026-12-22: the OS's own tool, no
+# pkgsrc).  Only the restore drill's ``sha256 -q -- <path>`` (a read-only
+# digest of a file the agent cannot read, as Linux's ``sha256sum -- *``).
+# The server plans' ``sudo sha256sum <iso>`` and ``sudo sha256sum -c --quiet
+# <list>`` (air-gap ISO and catalog checks) are signed plan steps: the root
+# helper's plan_step runs them as base ``sha256 -n --`` / ``sha256 -c --``
+# (agent-helper-plan, native_step).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sha256 ^-q -- /.+$
 # NO growisofs, eject, xorriso, mount, umount or bare mkdir rule (28.3,
 # 2026-12-20): with any arguments each was root (growisofs -Z /dev/wd0=<image>,
 # xorriso -osirrox writing any file, mount -t null over /etc, mkdir -m 777).

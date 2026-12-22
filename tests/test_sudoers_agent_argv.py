@@ -366,6 +366,19 @@ def test_bsd_service_control_is_allowed(run_part, action, system):
         assert verdict(run_part, argv, system) is None, argv
 
 
+@pytest.mark.parametrize("system", ["Linux", "FreeBSD", "NetBSD", "OpenBSD"])
+@pytest.mark.parametrize("path", ["/etc/shadow", "/var/db/x y", "/root/.ssh/a-b.key"])
+def test_the_restore_drills_digest_runs_on_its_os(run_part, system, path):
+    """drill_probe's argv comes from core/sha256_tool (no literal here): the
+    base sha256 on NetBSD and OpenBSD (28.3, 2026-12-22)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core.sha256_tool import sha256_argv
+
+    argv, _parse = sha256_argv(path, system)
+    assert agent_privileges.needs_elevation(argv, system) or agent_privileges.is_root()
+    assert verdict(run_part, argv, system) is None, argv
+
+
 _ESCALATOR = re.compile(r"(?:^|[;&|(]\s*|\s)sudo -n (.+?)(?=\s*(?:&&|\|\||;|\)|$))")
 
 

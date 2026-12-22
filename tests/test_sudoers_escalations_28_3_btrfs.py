@@ -142,11 +142,12 @@ def test_the_helpers_run_refuses_them(run_part, system, what, argv):
 @pytest.mark.parametrize("family", ALL_SUDOERS)
 def test_sha256sum_and_test_keep_the_forms_used(family):
     """The engines' shells (``sudo -n sha256sum -c -``, ``sudo -n test -f``),
-    the plans' ``sudo test -d`` and the restore drill's ``sha256sum --``."""
-    sha = next(p for p in ("/usr/bin/sha256sum", "/usr/local/bin/sha256sum",
-                           "/usr/pkg/bin/sha256sum")
-               if matching_rules(family, [p, "-c", "-"]))  # fmt: skip
-    assert sudo_allows(family, [sha, "--", "/etc/ssh/sshd_config"])
+    the plans' ``sudo test -d`` and the restore drill's ``sha256sum --``.
+    NetBSD has no sha256sum: base sha256 (tests/test_bsd_native_sha256)."""
+    if family != "netbsd":
+        sha = next(p for p in ("/usr/bin/sha256sum", "/usr/local/bin/sha256sum")
+                   if matching_rules(family, [p, "-c", "-"]))  # fmt: skip
+        assert sudo_allows(family, [sha, "--", "/etc/ssh/sshd_config"])
     assert sudo_allows(family, ["/bin/test", "-d", "/srv/mirror/snapshots/x"])
     assert sudo_allows(family, ["/bin/test", "-f", "/var/lib/libvirt/images/x.qcow2"])
 

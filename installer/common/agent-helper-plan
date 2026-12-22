@@ -27,7 +27,8 @@ the playbook op checks one) and ``announcement`` (its command keys).
 * plan_step: the signed ``apply_deployment_plan`` must hold a command whose
   ``argv`` is exactly this one, run as root (a leading ``sudo`` / ``doas``,
   with or without ``-n``, or ``"sudo": true``), and its program must be one
-  of PLAN_TOOLS.  The helper runs the root-owned program of that name on its
+  of PLAN_TOOLS.  The helper runs the root-owned program of that name (on
+  NetBSD and OpenBSD sha256sum is the base sha256: native_step) on its
   fixed PATH, with a clean environment, from ``/``, with no input, for at most
   the step's own timeout (and the rules' ``max_timeout``).  Each such command
   runs as many times as the plan holds it, and no more.
@@ -276,6 +277,29 @@ def run_step(argv, seconds):
             "stderr": err[-STDERR_TAIL:].decode("utf-8", "replace")}  # fmt: skip
 
 
+# NetBSD and OpenBSD have no sha256sum (28.3, Bryan's decision 2026-12-22: the OS's own
+# base tool, no pkgsrc): a plan's ``sha256sum <files>`` and ``sha256sum -c --quiet <list>``
+# run as the base sha256 (/bin on OpenBSD, /usr/bin on NetBSD).  Both read a GNU
+# ``<hex>  <path>`` list and exit 1 on a mismatch, a missing file or no well-formed line;
+# neither form writes a file (OpenBSD's ``-h`` would).  (files form, check form).
+BSD_SHA256 = {"openbsd": (["-r", "--"], ["-q", "-c", "--"]),
+              "netbsd": (["-n", "--"], ["-c", "--"])}  # fmt: skip
+
+
+def native_step(program, rest):
+    """``(program, words)`` this OS runs for a step: sha256sum as the base
+    sha256 on NetBSD and OpenBSD, in the two forms the plans use."""
+    forms = next((f for name, f in BSD_SHA256.items() if SYSTEM.startswith(name)), None)
+    if program != "sha256sum" or forms is None:
+        return program, rest
+    if len(rest) == 3 and rest[:2] == ["-c", "--quiet"] and not rest[2].startswith("-"):
+        return "sha256", [*forms[1], rest[2]]
+    names = rest[1:] if rest[:1] == ["--"] else rest
+    if names and not any(name.startswith("-") for name in names):
+        return "sha256", [*forms[0], *names]
+    raise Refused("bad_option", f"sha256sum {' '.join(rest)}"[:200] + f" has no {SYSTEM} form")
+
+
 def op_plan_step(rules, state, request, now):
     conf = settings(rules, "plan_steps")
     argv = request.get("argv")
@@ -288,6 +312,7 @@ def op_plan_step(rules, state, request, now):
                if c.get("argv") == argv and (as_root or c.get("sudo") is True)]  # fmt: skip
     if not matches:
         raise Refused("not_signed", "the server's plan runs no such step as root")
+    program, rest = native_step(program, rest)
     found = HELPER["find_tool"]((program,))
     if found is None:
         raise Refused("no_tool", f"no root-owned {program} on the fixed PATH")

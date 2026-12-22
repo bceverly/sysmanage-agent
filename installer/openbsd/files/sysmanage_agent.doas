@@ -20,7 +20,9 @@
 # ...``, ``sysupgrade <install URL>``, ``groupadd -o -g 0``.  ROADMAP 28.3
 # (Bryan's decision 2026-12-18): those programs -- pkg_add, pkg_delete,
 # rcctl, syspatch, sysupgrade, hostname, groupadd, groupdel, userdel, kill,
-# rdate -- go through the root helper instead.  doas grants the helper with
+# rdate; and sha256 (the restore drill's ``sha256 -q -- <path>``: OpenBSD has
+# no sha256sum, and ``sha256 -h <file>`` writes a file as root) -- go
+# through the root helper instead.  doas grants the helper with
 # NO arguments; the agent hands it {"op": "run", "argv": [...]} on standard
 # input and the helper runs only the agent's own forms (names only, never a
 # file or an option that changes what is trusted: agent-helper-run,
