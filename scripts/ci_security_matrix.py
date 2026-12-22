@@ -69,6 +69,7 @@ SECURITY_ACTIONS = (
     "github/codeql-action/init",
     "github/codeql-action/analyze",
     "github/codeql-action/upload-sarif",
+    "advanced-security/dismiss-alerts",
     "trufflesecurity/trufflehog",
     "gitleaks/gitleaks-action",
     "aquasecurity/trivy-action",

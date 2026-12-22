@@ -51,12 +51,29 @@ jobs:
         config-file: ./.github/codeql/codeql-config.yml
 
     # Uploaded as is (ROADMAP 28.31): the old jq filter hid two child-host
-    # files that no longer exist; a false positive is dismissed in the
-    # Security tab or excluded in the config file, with its reason.
+    # files that no longer exist; a false positive carries a
+    # ``codeql[<query>] <reason>`` comment on the line above it, dismissed
+    # by the next step.
     - name: Perform CodeQL Analysis
+      id: analyze
       uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         category: "/language:python"
+        output: sarif-results
+
+    # Code scanning does not act on the SARIF's suppressions by itself:
+    # this dismisses each alert whose line carries a ``codeql[<query>]
+    # <reason>`` comment on the line above (AlertSuppression.ql, see
+    # .github/codeql/codeql-config.yml), and re-opens one whose comment
+    # was removed (ROADMAP 28.7).  main only, as the action asks.
+    - name: Dismiss alerts suppressed in source
+      if: github.ref == 'refs/heads/main'
+      uses: advanced-security/dismiss-alerts@a18f986bdb40edba0dd7a74382c15d4a3d50a1c8 # v2.0.3
+      with:
+        sarif-id: ${{ steps.analyze.outputs.sarif-id }}
+        sarif-file: sarif-results
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
 
   semgrep:
     name: Semgrep PRO Security Scan

@@ -59,11 +59,23 @@ missing_key() {
     echo "::warning::$1 is not set: $2 packages keep their build signature"
 }
 
+# GNU "<hex>  <name>" for $2 with SHA-$1; NetBSD and OpenBSD (the agent's
+# BSD CI legs run this script) have no sha256sum/sha512sum.
+gnu_sum() {
+    if command -v "sha$1sum" >/dev/null 2>&1; then
+        "sha$1sum" "$2"
+    else
+        python3 -c 'import hashlib, sys
+with open(sys.argv[2], "rb") as f:
+    print(hashlib.new("sha" + sys.argv[1], f.read()).hexdigest() + "  " + sys.argv[2])' "$1" "$2"
+    fi
+}
+
 rehash() {
     local f="$1" dir base
     dir="$(dirname "$f")"; base="$(basename "$f")"
-    [ ! -f "$f.sha256" ] || (cd "$dir" && sha256sum "$base" > "$base.sha256")
-    [ ! -f "$f.sha512" ] || (cd "$dir" && sha512sum "$base" > "$base.sha512")
+    [ ! -f "$f.sha256" ] || (cd "$dir" && gnu_sum 256 "$base" > "$base.sha256")
+    [ ! -f "$f.sha512" ] || (cd "$dir" && gnu_sum 512 "$base" > "$base.sha512")
 }
 
 key_file() {
