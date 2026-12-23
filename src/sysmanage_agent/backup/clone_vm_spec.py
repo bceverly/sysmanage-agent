@@ -263,7 +263,8 @@ def spec_shape(text: str) -> Dict[str, Any]:
     firmware = vm.get("firmware")
     if firmware not in ("uefi", "bios"):
         raise SpecRefused("vm firmware is not uefi or bios")
-    original = vm.get("original") if isinstance(vm.get("original"), dict) else {}
+    raw_original = vm.get("original")
+    original: Dict[str, Any] = raw_original if isinstance(raw_original, dict) else {}
     return {
         "memory_mib": _number(vm, "memory_mib", MIN_MEMORY_MIB, MAX_MEMORY_MIB),
         "vcpus": _number(vm, "cpus", 1, MAX_CPUS),
@@ -289,4 +290,4 @@ def spec_shape(text: str) -> Dict[str, Any]:
 def is_spec(text: Optional[str]) -> bool:
     """Whether a clone's first output is a machine description (JSON) rather
     than a build sheet (text)."""
-    return bool(text) and text.lstrip().startswith("{")
+    return text is not None and text.lstrip().startswith("{")

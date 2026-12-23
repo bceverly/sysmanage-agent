@@ -12,7 +12,6 @@
 1 src/security/pq_poll.py
 4 src/security/pqnative/build.py
 1 src/security/server_identity.py
-29 src/sysmanage_agent/backup/clone_mixin.py
 36 src/sysmanage_agent/backup/gone_repos_mixin.py
 1 src/sysmanage_agent/backup/job_builder.py
 54 src/sysmanage_agent/backup/job_lifecycle_mixin.py

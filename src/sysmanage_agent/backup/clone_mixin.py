@@ -13,7 +13,7 @@ the VM's installer has not used it yet.
 """
 
 import os
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from src.i18n import _
 from src.sysmanage_agent.backup import clone
@@ -38,6 +38,23 @@ def _read_grant(path: str) -> Optional[str]:
 
 class BackupCloneMixin:
     """The ``clone`` action, for ``BackupOperations``."""
+
+    # Provided by BackupOperations, the class this mixes into (for mypy only).
+    if TYPE_CHECKING:
+        agent: Any
+        _decrypt_keys: Any
+        _features: Any
+        _install_root_file: Any
+        _launch_job: Any
+        logger: Any
+        _privileged: Any
+        _refusal: Any
+        _remove_root_file: Any
+        _remove_run_dir: Any
+        _run: Any
+        _start_job: Any
+        state_dir: Any
+        _trusted_key: Any
 
     async def _start_clone(
         self, run_id: str, policy_id: str, policy: Dict[str, Any], params: Any
@@ -208,7 +225,7 @@ class BackupCloneMixin:
             return out
         seed = _read(clone.output_path(self.state_dir, policy_id, clone.ACTION),
                      clone.MAX_SEED_BYTES)  # fmt: skip
-        fits = bool(seed) and len(seed) <= clone.MAX_SEED_BYTES
+        fits = seed is not None and 0 < len(seed) <= clone.MAX_SEED_BYTES
         if status == "ok" and fits and shape:
             out["clone"] = {
                 "seed": seed,
