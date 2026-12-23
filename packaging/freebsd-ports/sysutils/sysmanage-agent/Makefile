@@ -50,10 +50,12 @@ GH_TAGNAME=	v${DISTVERSION}
 # both services one account would mean a web-application compromise yields
 # root, so the two ports must not share a user.
 #
-# Use 403 in ports/UIDs and ports/GIDs: the 255 chosen on 2026-08-10 is
-# upstream's _i2pd (checked against cgit ports/UIDs on 2026-10-07).  402
-# (server), 403 (agent) and 404 (canary) were free that day; portmgr may
-# reassign them, which is routine.  Re-check before submitting.
+# Use 415 in ports/UIDs and ports/GIDs (sysmanage-agent:*:415:415, and
+# sysmanage-agent:*:415: in GIDs).  The 255 chosen on 2026-08-10 is upstream's
+# _i2pd; the 403 chosen on 2026-10-07 is now GID airplane_radiosd (and 402 and
+# 404 are taken as well).  415 was free in both files on 2026-12-22 (cgit
+# ports/UIDs and ports/GIDs); portmgr may reassign it, which is routine.
+# Re-check both files before submitting.
 USERS=		sysmanage-agent
 GROUPS=		sysmanage-agent
 
@@ -114,12 +116,40 @@ do-install:
 	${SED} -e 's|^sysmanage ALL=|sysmanage-agent ALL=|' \
 		${WRKSRC}/installer/freebsd/sysmanage-agent.sudoers \
 		> ${STAGEDIR}${PREFIX}/etc/sudoers.d/sysmanage-agent
+# The read-only malware scan helper the sudoers policy grants
+# (${PREFIX}/sbin/sysmanage-malware-scan): root's alone, as the release .pkg
+# installs it.  The port never installed it, so an unprivileged agent's scans
+# had no helper to read root-only files with (lab, 2026-12-22).
+	${MKDIR} ${STAGEDIR}${PREFIX}/sbin
+	${INSTALL_SCRIPT} ${WRKSRC}/installer/common/malware-scan \
+		${STAGEDIR}${PREFIX}/sbin/sysmanage-malware-scan
+# The root helper (${PREFIX}/sbin/sysmanage-agent-helper, granted by 16 lines of
+# the policy above: package installs, deployment plans, signed commands) and
+# the drill firewall the policy grants: the port installed neither, so every
+# grant through them ran a missing file.  As in the release .pkg: the helper's
+# parts sit beside it (it loads ``<its name>-<part>``), its interpreter is this
+# port's Python with -IS, and its rules are an @sample in pkg-plist.
+	${SED} -e '1s|.*|#!${PYTHON_CMD} -IS|' ${WRKSRC}/installer/common/agent-helper \
+		> ${STAGEDIR}${PREFIX}/sbin/sysmanage-agent-helper
+	${SED} -e '1s|.*|#!${PYTHON_CMD} -IS|' ${WRKSRC}/installer/common/drill-firewall-pf \
+		> ${STAGEDIR}${PREFIX}/sbin/sysmanage-drill-firewall
+	${CHMOD} 0755 ${STAGEDIR}${PREFIX}/sbin/sysmanage-agent-helper \
+		${STAGEDIR}${PREFIX}/sbin/sysmanage-drill-firewall
+.for part in crypto repos files plan run ops backup
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper-${part} \
+		${STAGEDIR}${PREFIX}/sbin/sysmanage-agent-helper-${part}
+.endfor
+	${INSTALL_DATA} ${WRKSRC}/installer/common/agent-helper.json \
+		${STAGEDIR}${PREFIX}/etc/sysmanage-agent-helper.json.sample
 # Writable state.  get_database_path_from_config() falls back to
 # ``os.getcwd()/agent.db`` and daemon(8) -c makes the cwd /, so an unprivileged
 # agent cannot create its SQLite database at all -- and a root one silently
 # writes /agent.db.  The rc script points SYSMANAGE_DB_PATH and
-# SYSMANAGE_LOG_DIR at these directories.
-	${MKDIR} ${STAGEDIR}/var/db/${PORTNAME} ${STAGEDIR}/var/log/${PORTNAME}
+# SYSMANAGE_LOG_DIR at these directories.  /etc/sysmanage-agent holds the
+# agent's credentials (security/certificate_store.py, 0700): the agent exits
+# at startup without it and cannot create it unprivileged (lab, 2026-12-22).
+	${MKDIR} ${STAGEDIR}/var/db/${PORTNAME} ${STAGEDIR}/var/log/${PORTNAME} \
+		${STAGEDIR}/etc/${PORTNAME}
 
 # ``src`` is ~290 files that change every release, so they cannot be enumerated
 # by hand in pkg-plist -- an unlisted staged file fails stage-qa, which is what

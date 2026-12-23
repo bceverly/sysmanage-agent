@@ -1,5 +1,15 @@
 libexec/sysmanage-agent/main.py
 libexec/sysmanage-agent/alembic.ini
+sbin/sysmanage-agent-helper
+sbin/sysmanage-agent-helper-crypto
+sbin/sysmanage-agent-helper-repos
+sbin/sysmanage-agent-helper-files
+sbin/sysmanage-agent-helper-plan
+sbin/sysmanage-agent-helper-run
+sbin/sysmanage-agent-helper-ops
+sbin/sysmanage-agent-helper-backup
+sbin/sysmanage-drill-firewall
+sbin/sysmanage-malware-scan
 @owner root
 @group sysmanage-agent
 @mode 0640
@@ -7,6 +17,8 @@ libexec/sysmanage-agent/alembic.ini
 @mode
 @group
 @owner
+@sample etc/sysmanage-agent-helper.json.sample
 @(root,wheel,0440) etc/sudoers.d/sysmanage-agent
 @dir(sysmanage-agent,sysmanage-agent,0750) /var/db/sysmanage-agent
 @dir(sysmanage-agent,sysmanage-agent,0750) /var/log/sysmanage-agent
+@dir(sysmanage-agent,sysmanage-agent,0700) /etc/sysmanage-agent

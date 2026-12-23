@@ -261,13 +261,14 @@ fi
 # Create sysmanage-agent user if it doesn't exist
 %if 0%{?suse_version}
 %service_add_pre sysmanage-agent.service
-%else
-%if ! 0%{?openeuler_version}
-%systemd_pre sysmanage-agent.service
 %endif
-%endif
-# openEuler's macros.systemd (from systemd 255) defines no %%systemd_pre;
-# left in, the literal line would fail this scriptlet and the install.
+# Outside a SUSE build root, plain systemctl here and in %%post, %%preun and
+# %%postun, never the %%systemd_* macros: the published RPM is built on
+# Ubuntu (rpmbuild --nodeps), which has no systemd-rpm-macros, and
+# openEuler's macros.systemd defines no %%systemd_pre.  A macro that is not
+# defined ships as a literal command; in %%preun that failed the scriptlet,
+# so upgrading or erasing the package failed and left the old version in
+# the RPM database (lab, 2026-12-22).
 if ! getent group sysmanage-agent >/dev/null; then
     groupadd --system sysmanage-agent
 fi
@@ -340,7 +341,6 @@ fi
 %if 0%{?suse_version}
 %service_add_post sysmanage-agent.service
 %else
-%systemd_post sysmanage-agent.service
 # Explicitly enable the service on RHEL/Fedora/CentOS
 systemctl enable sysmanage-agent.service >/dev/null 2>&1 || :
 %endif
@@ -374,14 +374,22 @@ fi
 %if 0%{?suse_version}
 %service_del_preun sysmanage-agent.service
 %else
-%systemd_preun sysmanage-agent.service
+# Erase (not upgrade): stop and disable the service.
+if [ "$1" -eq 0 ]; then
+    systemctl --no-reload disable --now sysmanage-agent.service >/dev/null 2>&1 || :
+fi
 %endif
 
 %postun
 %if 0%{?suse_version}
 %service_del_postun sysmanage-agent.service
 %else
-%systemd_postun_with_restart sysmanage-agent.service
+systemctl daemon-reload >/dev/null 2>&1 || :
+# Upgrade: restart a running agent on the new code (KillMode=process, so an
+# upgrade the agent started itself keeps running).
+if [ "$1" -ge 1 ]; then
+    systemctl try-restart sysmanage-agent.service >/dev/null 2>&1 || :
+fi
 %endif
 
 # Clean up on purge (erase)

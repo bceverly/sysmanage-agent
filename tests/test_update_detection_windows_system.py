@@ -27,6 +27,7 @@ import pytest
 from src.sysmanage_agent.collection.update_detection_windows_system import (
     WindowsSystemDetectorMixin,
     is_definition_update,
+    is_security_update,
 )
 
 
@@ -98,15 +99,19 @@ class TestClassifyWindowsUpdate:
         )
         assert entry["update_type"] == "security"
 
-    def test_kb_in_title_is_security(self, detector):
+    def test_kb_in_title_alone_is_not_security(self, detector):
+        """Almost every update names its KB: the title says nothing about
+        security (lab 2026-12-23: the Malicious Software Removal Tool and a
+        .NET preview were counted as security updates)."""
         entry = detector._classify_windows_update(
             {
-                "Title": "KB1234567 update",
-                "Categories": [],
-                "SeverityText": "Low",
+                "Title": "Cumulative Update Preview (KB1234567)",
+                "Categories": [{"Name": "Updates"}],
+                "SeverityText": "Unknown",
             }
         )
-        assert entry["update_type"] == "security"
+        assert entry["update_type"] == "regular"
+        assert entry["is_security_update"] is False
 
     def test_plain_update_is_regular(self, detector):
         entry = detector._classify_windows_update(
@@ -371,3 +376,63 @@ class TestDetectWindowsVersionUpgrades:
             side_effect=RuntimeError("ps died"),
         ):
             detector._detect_windows_version_upgrades()
+
+
+# ---------------------------------------------------------------------------
+# is_security_update -- what the server stores (lab 2026-12-23)
+# ---------------------------------------------------------------------------
+
+# What Windows Update listed on a Windows Server 2022 lab VM (2026-12-23).
+_LAB_UPDATES = [
+    ("2026-09 Cumulative Update for Microsoft server operating system version"
+     " 21H2 for x64-based Systems (KB5122882)",
+     [{"Name": "Security Updates", "Id": "0fa1201d-4330-4fa8-8ae9-b877473b6441"}],
+     "Unknown", True),
+    ("2026-12 Cumulative Update for .NET Framework 3.5, 4.8 and 4.8.1 (KB5139776)",
+     [{"Name": "Microsoft Server operating system-21H2", "Id": "x"},
+      {"Name": "Security Updates", "Id": "0fa1201d-4330-4fa8-8ae9-b877473b6441"}],
+     "Unknown", True),
+    ("Windows Malicious Software Removal Tool x64 - v5.148 (KB890830)",
+     [{"Name": "Update Rollups", "Id": "28bc880e-0592-4cbf-8f95-c79b17911d5f"}],
+     "Unknown", False),
+    ("2022-02 Cumulative Update Preview for .NET Framework 3.5 and 4.8 (KB5010475)",
+     [{"Name": "Updates", "Id": "cd5ffd1e-e932-4e3a-bf74-18bf0b1bbd83"}],
+     "Unknown", False),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("title,categories,severity,expected", _LAB_UPDATES)
+def test_lab_updates_classified_by_category(
+    detector, title, categories, severity, expected
+):
+    entry = detector._classify_windows_update(
+        {"Title": title, "Categories": categories, "SeverityText": severity}
+    )
+    assert entry["is_security_update"] is expected
+    assert entry["update_type"] == ("security" if expected else "regular")
+
+
+def test_security_category_id_in_any_language():
+    update = {
+        "Categories": [
+            {"Name": "Sicherheitsupdates", "Id": "0FA1201D-4330-4FA8-8AE9-B877473B6441"}
+        ]
+    }
+    assert is_security_update(update) is True
+
+
+@pytest.mark.parametrize(
+    "update,expected",
+    [
+        ({"SeverityText": "Critical"}, True),
+        ({"SeverityText": "Important"}, True),
+        ({"SeverityText": "Unknown"}, False),
+        ({"Categories": "Security Updates"}, True),
+        ({"Categories": {"Name": "Security Updates"}}, True),
+        ({"Categories": ["Drivers"]}, False),
+        ({}, False),
+        (None, False),
+    ],
+)
+def test_is_security_update_shapes(update, expected):
+    assert is_security_update(update) is expected

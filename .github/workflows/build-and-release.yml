@@ -266,43 +266,19 @@ jobs:
           python3 scripts/update-requirements-prod.py
 
       - name: Create vendor directory with pip dependencies
+        env:
+          WHEELARCH: ${{ matrix.wheelarch }}
         run: |
-          echo "Creating vendor directory with pip dependencies for offline installation..."
-          mkdir -p vendor
-
-          # Vendor wheels for THIS build's architecture only (the native .deb is
-          # arch-specific -- no need to carry the other arch's wheels).  The
-          # Launchpad source path vendors both arches separately.
-          #
-          # The package ships these wheels, not a venv (ROADMAP 28.35): its
-          # postinst builds the venv on sysmanage-agent-python (cp312) where
-          # the system's OpenSSL is older than 3.5, else on the system's
-          # python3 -- 3.13 on Debian 13, 3.14 on Ubuntu 26.04.  A Python
-          # missing here leaves that release with no agent offline, so add
-          # the next one when a supported release moves to it.
-          for py in 3.12 3.13 3.14; do
-            pip3 download -r requirements-lock.txt -d vendor \
-              --python-version "$py" \
-              --platform manylinux2014_${{ matrix.wheelarch }} \
-              --platform manylinux_2_17_${{ matrix.wheelarch }} \
-              --only-binary=:all:
-          done
-          # ensure-venv.sh upgrades pip from vendor/ before anything else.
-          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
-          pip3 download --require-hashes -r requirements-lock-pip.txt -d vendor --only-binary=:all:
-
-          # No source-distribution pass: `pip download --python-version ... --no-binary
-          # :all:` is refused by pip ("--python-version ... either --no-deps must be
-          # set, or --only-binary=:all:"), so the old `2>/dev/null || true` pass
-          # never downloaded anything.  Every package here ships wheels; a missing
-          # one fails the --only-binary passes above, loudly.
-
-          # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
-          # wheel against requirements-lock-pip.txt.
-          python3 scripts/requirements_lock.py verify vendor requirements-lock.txt requirements-lock-pip.txt
-          # shellcheck disable=SC2012  # counts for the log only
-          echo "Downloaded $(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels"
+          # Wheels for THIS build's architecture only (the native .deb is
+          # arch-specific).  The Launchpad source path vendors both arches
+          # separately.  The package ships these wheels, not a venv (ROADMAP
+          # 28.35): its postinst builds the venv on sysmanage-agent-python
+          # (cp312) where the system's OpenSSL is older than 3.5, else on the
+          # system's python3, so scripts/vendor-wheels.sh fetches them for
+          # 3.12, 3.13 and 3.14, hash-pinned, plus pip's own wheel, and checks
+          # every file against both digests in the locks (ROADMAP 28.28).
+          # `make installer-deb` runs the same script.
+          sh scripts/vendor-wheels.sh deb vendor "$WHEELARCH"
           ls -lh vendor/
 
       - name: Create source tarball
@@ -615,83 +591,14 @@ jobs:
       - name: Set up RPM build tree
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          WHEELARCH: ${{ matrix.arch }}
         run: |
-          # Ensure we're in the right directory
-          cd "$GITHUB_WORKSPACE"
-
-          mkdir -p ~/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-
-          # Create source tarball
-          TAR_NAME="sysmanage-agent-$VERSION"
-          TAR_DIR="/tmp/$TAR_NAME"
-          mkdir -p "$TAR_DIR"
-
-          # Copy source files
-          rsync -a --exclude='htmlcov' --exclude='__pycache__' --exclude='*.pyc' --exclude='.pytest_cache' \
-            src/ "$TAR_DIR/src/"
-          cp main.py "$TAR_DIR/"
-          cp alembic.ini "$TAR_DIR/"
-          cp requirements-prod.txt "$TAR_DIR/"
-          # The hash-pinned locks the spec installs from (ROADMAP 28.28).
-          cp requirements-lock.txt requirements-lock-pip.txt "$TAR_DIR/"
-          cp README.md "$TAR_DIR/" || touch "$TAR_DIR/README.md"
-          cp LICENSE "$TAR_DIR/" || touch "$TAR_DIR/LICENSE"
-
-          # Copy installer files
-          mkdir -p "$TAR_DIR/installer/centos"
-          cp installer/centos/*.service "$TAR_DIR/installer/centos/"
-          mkdir -p "$TAR_DIR/installer/common"
-          cp "installer/common/ensure-venv.sh" "$TAR_DIR/installer/common/"
-          cp "installer/common/malware-scan" "$TAR_DIR/installer/common/"
-          cp "installer/common/drill-firewall" "$TAR_DIR/installer/common/"
-          cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-run" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$TAR_DIR/installer/common/"
-          cp installer/centos/*.sudoers "$TAR_DIR/installer/centos/"
-          cp installer/centos/*.example "$TAR_DIR/installer/centos/"
-          cp installer/centos/sysmanage-agent.spec "$TAR_DIR/installer/centos/"
-          mkdir -p "$TAR_DIR/installer/python"
-          cp installer/python/pinned_python.py installer/python/venv-python.sh "$TAR_DIR/installer/python/"
-
-          # Wheels for the pinned Python (the spec installs them offline).
-          # This step used to make no vendor tarball at all, so the RPM
-          # shipped an empty venv and %post fetched everything from PyPI.
-          VENDOR_DIR="/tmp/vendor-$VERSION/vendor"
-          mkdir -p "$VENDOR_DIR"
-          PY=$(python3 installer/python/pinned_python.py version)
-          # Hash-pinned (requirements-lock-pip.txt), never today's pip.
-          pip3 download --require-hashes -r requirements-lock-pip.txt -d "$VENDOR_DIR" --only-binary=:all:
-          pip3 download -r requirements-lock.txt -d "$VENDOR_DIR" \
-            --python-version "$PY" \
-            --platform manylinux2014_${{ matrix.arch }} \
-            --platform manylinux_2_17_${{ matrix.arch }} \
-            --only-binary=:all:
-          # Every downloaded file against BOTH digests in requirements-lock.txt
-          # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
-          # wheel against requirements-lock-pip.txt.
-          python3 scripts/requirements_lock.py verify "$VENDOR_DIR" requirements-lock.txt requirements-lock-pip.txt
-          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-vendor-"$VERSION".tar.gz -C "/tmp/vendor-$VERSION" vendor
-
-          # Create tarball
-          cd /tmp
-          tar czf ~/rpmbuild/SOURCES/sysmanage-agent-"$VERSION".tar.gz "$TAR_NAME/"
-
-          echo "Source tarball created"
-
-      - name: Update spec file with version
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          # Extract spec file from source tarball
-          tar -xzf ~/rpmbuild/SOURCES/sysmanage-agent-"$VERSION".tar.gz -C /tmp \
-            sysmanage-agent-"$VERSION"/installer/centos/sysmanage-agent.spec
-          cp /tmp/sysmanage-agent-"$VERSION"/installer/centos/sysmanage-agent.spec ~/rpmbuild/SPECS/
-
-          DATE=$(date "+%a %b %d %Y")
-
-          # Update version and changelog date
-          sed -i "s/^Version:.*/Version:        $VERSION/" ~/rpmbuild/SPECS/sysmanage-agent.spec
-          sed -i "s/^\\* Mon Oct 14 2024/\\* $DATE/" ~/rpmbuild/SPECS/sysmanage-agent.spec
-
-          echo "Spec file updated to version $VERSION"
+          # Wheels for the pinned Python (the spec installs them offline),
+          # hash-pinned and checked against both digests (ROADMAP 28.28), then
+          # the source and vendor tarballs and the versioned spec in
+          # ~/rpmbuild.  `make installer-rpm` runs the same two scripts.
+          sh scripts/vendor-wheels.sh rpm "$RUNNER_TEMP/vendor" "$WHEELARCH"
+          sh scripts/stage-rpm-source.sh "$VERSION" ~/rpmbuild "$RUNNER_TEMP/vendor"
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -720,12 +627,16 @@ jobs:
           # Python reads /etc/ssl/openssl.cnf), and its DEFAULT offers no
           # ML-KEM.  The el8 RPM says so in its name (.el8); the el9 one
           # keeps the name it always had.
+          #
+          # _rpmformat 4: the x86_64 runner's rpm 6 builds the v6 package
+          # format by default, which EL8/EL9/azl3's rpm 4 was never proven to
+          # install; the aarch64 runner's rpm 4.18 builds v4 and ignores it.
           if [ "$EL" = 8 ]; then
-            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "el8 1" --define "dist .el8" ~/rpmbuild/SPECS/sysmanage-agent.spec
+            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "_rpmformat 4" --define "el8 1" --define "dist .el8" ~/rpmbuild/SPECS/sysmanage-agent.spec
           elif [ "$EL" = azl3 ]; then
-            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "azl 3" --define "dist .azl3" ~/rpmbuild/SPECS/sysmanage-agent.spec
+            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "_rpmformat 4" --define "azl 3" --define "dist .azl3" ~/rpmbuild/SPECS/sysmanage-agent.spec
           else
-            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "el9 1" ~/rpmbuild/SPECS/sysmanage-agent.spec
+            SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "_rpmformat 4" --define "el9 1" ~/rpmbuild/SPECS/sysmanage-agent.spec
           fi
 
           # Find the built RPM
@@ -733,6 +644,21 @@ jobs:
 
           if [ -z "$RPM_FILE" ]; then
             echo "ERROR: RPM package not found!"
+            exit 1
+          fi
+
+          # A macro this Ubuntu builder does not define ships as a literal
+          # command (%systemd_preun did, so every upgrade and erase of those
+          # packages failed; tests/test_rpm_scriptlets_expand.py).
+          if rpm -qp --scripts "$RPM_FILE" | grep -nE '^[[:space:]]*%[A-Za-z_{]'; then
+            echo "::error::$(basename "$RPM_FILE") has unexpanded macros in its scriptlets (above)"
+            exit 1
+          fi
+
+          # The lead's major version byte is 3 for the v4 package format and 4
+          # for v6 (rpm 4.18 has no RPMFORMAT query tag, so read the byte).
+          if [ "$(od -An -tu1 -j4 -N1 "$RPM_FILE" | tr -d ' ')" != 3 ]; then
+            echo "::error::$(basename "$RPM_FILE") is not in the v4 package format: rpm 4 (EL, SUSE) may not install it"
             exit 1
           fi
 
@@ -945,13 +871,29 @@ jobs:
           # Use --nodeps to skip dependency checking since we're building on Ubuntu.
           # One RPM for Leap, Tumbleweed and SLES alike, so it always carries
           # the pinned Python with OpenSSL 3.5 (ROADMAP 28.18).
-          SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps ~/rpmbuild/SPECS/sysmanage-agent.spec
+          # _rpmformat 4: rpm 6 here builds v6 by default; SUSE's rpm 4 reads v4.
+          SYSMANAGE_AGENT_PYTHON=bundle rpmbuild -bb --nodeps --define "_rpmformat 4" ~/rpmbuild/SPECS/sysmanage-agent.spec
 
           # Find the built RPM
           RPM_FILE=$(find ~/rpmbuild/RPMS -name "sysmanage-agent-$VERSION-*.rpm" | head -1)
 
           if [ -z "$RPM_FILE" ]; then
             echo "ERROR: RPM package not found!"
+            exit 1
+          fi
+
+          # A macro this Ubuntu builder does not define ships as a literal
+          # command (%systemd_preun did, so every upgrade and erase of those
+          # packages failed; tests/test_rpm_scriptlets_expand.py).
+          if rpm -qp --scripts "$RPM_FILE" | grep -nE '^[[:space:]]*%[A-Za-z_{]'; then
+            echo "::error::$(basename "$RPM_FILE") has unexpanded macros in its scriptlets (above)"
+            exit 1
+          fi
+
+          # The lead's major version byte is 3 for the v4 package format and 4
+          # for v6 (rpm 4.18 has no RPMFORMAT query tag, so read the byte).
+          if [ "$(od -An -tu1 -j4 -N1 "$RPM_FILE" | tr -d ' ')" != 3 ]; then
+            echo "::error::$(basename "$RPM_FILE") is not in the v4 package format: rpm 4 (EL, SUSE) may not install it"
             exit 1
           fi
 
@@ -2836,7 +2778,7 @@ jobs:
           # to BOTH its digests in the lock (pip's --require-hashes takes either;
           # ROADMAP 28.28).
           mkdir -p installer/flatpak/pypi-dependencies
-          pip3 download -r requirements-lock.txt -d installer/flatpak/pypi-dependencies \
+          pip3 download --require-hashes -r requirements-lock.txt -d installer/flatpak/pypi-dependencies \
             --python-version 3.12 \
             --platform manylinux2014_x86_64 \
             --platform manylinux_2_17_x86_64 \
@@ -3426,6 +3368,10 @@ jobs:
           # pkg(8) for FreeBSD riscv64 / powerpc64le carries a SHA-512 too.
           find artifacts/ -name "pkg-*_freebsd*.pkg.sha512" -exec cp {} release-files/ \;
           find artifacts/ -name "*.json" -exec cp {} release-files/ \;
+          # A SHA-512 beside every release file (ROADMAP 28.28); a .sha256
+          # that exists is rewritten with it (kept for one transition release).
+          # The signing step below rewrites both for any file it re-signs.
+          bash scripts/release-checksums.sh release-files
 
           echo "Release files:"
           ls -la release-files/
@@ -3855,6 +3801,11 @@ jobs:
               # shellcheck disable=SC2086
               flatpak build-sign repo org.sysmanage.Agent master $FP_SIGN \
                 || { echo "::warning::flatpak build-sign failed; Flatpak remote not updated"; FP_FAILED=1; }
+            elif [ "${APT_SIGN_REQUIRED:-0}" = "1" ]; then
+              # A release never publishes an unsigned summary (ROADMAP 28.6):
+              # the RPM step below stops the release for the same missing key.
+              echo "::error::APT_SIGNING_KEY is not set: the Flatpak remote is not updated (no unsigned summary)"
+              FP_FAILED=1
             else
               echo "::warning::no signing key: publishing an UNSIGNED Flatpak summary (sysmanage.flatpakrepo's GPGKey will reject it)"
             fi
@@ -3899,17 +3850,39 @@ jobs:
               printf '%s' "${APT_SIGNING_PASSPHRASE:-}" > "$GNUPGHOME_RPM/pp"
               chmod 600 "$GNUPGHOME_RPM/pp"
               KEY_NOBANG="${APT_SIGNING_KEY_ID%!}"
+              # rpm 6 (this Ubuntu 26.04 runner, and the x86_64 RPM jobs')
+              # builds v6 packages and signs them only in its new OpenPGP
+              # header, which rpm 4 (EL8, EL9, Azure Linux, SUSE) does not
+              # read: the x86_64 RPMs of 3.16.1.x were signed, yet dnf's
+              # gpgcheck=1 refused them as unsigned (the aarch64 ones, v4 from
+              # rpm 4.18, were fine).  --rpmv4 adds the v4 header signature
+              # rpm 4 checks; rpm 4's rpmsign has no such option and needs none.
+              RPMV4=""
+              if rpmsign --help 2>&1 | grep -q -- '--rpmv4'; then RPMV4="--rpmv4"; fi
               echo "$RPMS" | while IFS= read -r r; do
                 [ -n "$r" ] || continue
+                # Already carries the signature rpm 4 reads: left byte for
+                # byte, so the sync does not upload it again and the
+                # regenerated repodata matches what is live.
+                if [ "$(rpm -qp --qf '%{RSAHEADER:pgpsig}' "$r" 2>/dev/null)" != "(none)" ]; then
+                  continue
+                fi
                 # Our options go in _gpg_sign_cmd_extra_args, never a whole
                 # __gpg_sign_cmd: rpm 6 (Ubuntu 26.04) dropped the argv0
                 # "gpg" word that rpm 4's command carried, so an override
                 # written for one breaks the other.  __gpg is pinned because
                 # rpm 4.18 defaults to gpg2, which is not installed.
-                GNUPGHOME="$GNUPGHOME_RPM" rpmsign --addsign \
+                # --resign, not --addsign: --addsign skips a package this key
+                # already signed in the v6 header, adding nothing rpm 4 reads.
+                # shellcheck disable=SC2086  # RPMV4 is empty or one option
+                GNUPGHOME="$GNUPGHOME_RPM" rpmsign --resign $RPMV4 \
                   --define "_gpg_name $KEY_NOBANG" \
                   --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase-file $GNUPGHOME_RPM/pp --no-secmem-warning" \
                   "$r" >/dev/null || { echo "::error::rpmsign failed for $r"; exit 1; }
+                if [ "$(rpm -qp --qf '%{RSAHEADER:pgpsig}' "$r" 2>/dev/null)" = "(none)" ]; then
+                  echo "::error::$r has no v4 header signature after rpmsign: EL and SUSE would refuse it"
+                  exit 1
+                fi
               done
               echo "Signed $(echo "$RPMS" | grep -c . ) RPM(s)"
               # Publish the armored key dnf/zypper need for gpgcheck=1.
@@ -4029,6 +4002,10 @@ jobs:
           # Scoped to pool/ ON PURPOSE.  dists/** MUST stay uncached: those files
           # are rewritten every release, and a stale Release is exactly the
           # 2026-08-07 outage ("File has unexpected size").
+          # A SHA-512 beside every package that has a .sha256 (ROADMAP 28.28),
+          # and that .sha256 rewritten from the bytes published: RPMs are
+          # signed above, after their .sha256 was made.
+          bash "$GITHUB_WORKSPACE/scripts/release-checksums.sh" --beside-sha256 repo
           s3sync repo/ "s3://${R2_BUCKET}/" --only-show-errors \
             --exclude "*" --include "*/pool/*" \
             --cache-control "public, max-age=31536000, immutable"
@@ -4618,33 +4595,37 @@ jobs:
 
           ## Checksum Verification
 
-          All packages include SHA256 checksums. Download both files and verify:
+          Every file of this release has a \`.sha512\` beside it (and, for this transition, a \`.sha256\`). Download the file and its \`.sha512\`, then check it:
 
-          **Linux (Ubuntu/CentOS/OpenSUSE/SLES):**
+          **Linux (Ubuntu/Debian, CentOS/RHEL, OpenSUSE/SLES, Alpine):**
           \`\`\`bash
-          sha256sum -c <package>.sha256
+          sha512sum -c <package>.sha512
           \`\`\`
 
           **macOS:**
           \`\`\`bash
-          shasum -a 256 -c <package>.sha256
+          shasum -a 512 -c <package>.sha512
           \`\`\`
 
-          **Windows:**
+          **Windows (PowerShell):**
           \`\`\`powershell
-          \$expectedHash = (Get-Content "<package>.sha256").Split()[0]
-          \$actualHash = (Get-FileHash "<package>" -Algorithm SHA256).Hash.ToLower()
-          if (\$expectedHash -eq \$actualHash) { Write-Host "Checksum verified!" } else { Write-Host "Checksum mismatch!" }
+          if ((Get-FileHash "<package>" -Algorithm SHA512).Hash.ToLower() -eq (Get-Content "<package>.sha512").Split()[0]) { "Checksum verified" } else { throw "Checksum mismatch" }
           \`\`\`
 
-          **FreeBSD/NetBSD/OpenBSD:**
+          **FreeBSD** (compare the two lines):
           \`\`\`bash
-          sha256 -C <package>.sha256 <package>
+          sha512 -q <package>
+          cut -d' ' -f1 <package>.sha512
           \`\`\`
 
-          **Alpine Linux:**
+          **OpenBSD:**
           \`\`\`bash
-          sha256sum -c <package>.sha256
+          sha512 -c <package>.sha512
+          \`\`\`
+
+          **NetBSD:**
+          \`\`\`bash
+          sha512 -c <package>.sha512 <package>
           \`\`\`
 
           ## Supported Platforms
@@ -6104,7 +6085,7 @@ jobs:
           sed -i "s/^Version:.*/Version:        $VERSION/" sysmanage-agent.spec
 
           # Build SRPM
-          rpmbuild -bs sysmanage-agent.spec --define "_topdir $HOME/rpmbuild"
+          rpmbuild -bs sysmanage-agent.spec --define "_topdir $HOME/rpmbuild" --define "_rpmformat 4"
 
           # Find the SRPM
           SRPM=$(find ~/rpmbuild/SRPMS -name "sysmanage-agent-*.src.rpm" | head -1)

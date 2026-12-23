@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 10:58-0500\n"
+"POT-Creation-Date: 2026-12-22 19:58-0500\n"
 "Language: ar\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -489,33 +489,33 @@ msgstr "أرسل الخادم شيئًا ليس مفتاحًا سريًا"
 msgid "No tmpfs to stage the key on"
 msgstr "لا يوجد tmpfs لتجهيز المفتاح"
 
-#: src/sysmanage_agent/backup/key_files.py:183
-#: src/sysmanage_agent/core/package_vouch.py:56
+#: src/sysmanage_agent/backup/key_files.py:181
+#: src/sysmanage_agent/core/package_vouch.py:57
 msgid "This host is not approved yet"
 msgstr "لم تتم الموافقة على هذا المضيف بعد"
 
-#: src/sysmanage_agent/backup/key_files.py:199
+#: src/sysmanage_agent/backup/key_files.py:197
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "لم يُطلق الخادم مفتاح النسخ الاحتياطي: HTTP %(status)s، %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:207
-#: src/sysmanage_agent/core/package_vouch.py:79
+#: src/sysmanage_agent/backup/key_files.py:205
+#: src/sysmanage_agent/core/package_vouch.py:80
 msgid "no reason given"
 msgstr "لم يُذكر سبب"
 
-#: src/sysmanage_agent/backup/key_files.py:226
+#: src/sysmanage_agent/backup/key_files.py:224
 msgid "This operating system has no RAM file system for backup keys"
 msgstr ""
 "لا يحتوي نظام التشغيل هذا على نظام ملفات في الذاكرة (RAM) لمفاتيح النسخ "
 "الاحتياطي"
 
-#: src/sysmanage_agent/backup/key_files.py:440
+#: src/sysmanage_agent/backup/key_files.py:438
 #: src/sysmanage_agent/backup/keys_mixin.py:78
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "لا يستطيع restate هذا توقيع لقطة؛ قم بترقية restate."
 
-#: src/sysmanage_agent/backup/key_files.py:443
+#: src/sysmanage_agent/backup/key_files.py:441
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "لا يستطيع restate هذا فك تشفير مستودع مشفّر؛ حدّث restate."
 
@@ -559,16 +559,16 @@ msgstr "المفتاح الحالي لسياسة النسخ الاحتياطي �
 msgid "The server sent too many signing keys"
 msgstr "أرسل الخادم عددًا كبيرًا جدًا من مفاتيح التوقيع"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:77
+#: src/sysmanage_agent/backup/rekey_mixin.py:79
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "لا يستطيع restate هذا إعادة تشفير مستودع؛ رقِّ restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:87
+#: src/sysmanage_agent/backup/rekey_mixin.py:90
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 "تمر إعادة التشفير عبر restate-proxy، ولا يستطيع هذا المضيف الوصول إليه"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:114
+#: src/sysmanage_agent/backup/rekey_mixin.py:120
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
 "لا يستطيع restate هذا إزالة سجل التراجع عن إعادة التشفير؛ رقِّ restate."
@@ -2925,7 +2925,7 @@ msgstr ""
 ">>> [CREATE_CHILD_HOST_DUPLICATE] تخطي المكرر vm_name=%s queue_message_id=%s"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/communication/network_utils.py:161
+#: src/sysmanage_agent/communication/network_utils.py:163
 #, python-format
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "لم يتم تحديد اسم المضيف، سيتم استخدام البدلاء: %s"
@@ -3328,12 +3328,12 @@ msgid "Failed to queue synthetic command_result for in-flight journal: %s"
 msgstr ""
 "فشل في وضع command_result الاصطناعي في قائمة انتظار السجل قيد التنفيذ: %s"
 
-#: src/sysmanage_agent/core/package_vouch.py:81
+#: src/sysmanage_agent/core/package_vouch.py:82
 #, python-format
 msgid "The server did not vouch for the package: %s"
 msgstr "لم يصادق الخادم على الحزمة: %s"
 
-#: src/sysmanage_agent/core/package_vouch.py:132
+#: src/sysmanage_agent/core/package_vouch.py:133
 #, python-format
 msgid "The server could not be asked for the package checksum: %s"
 msgstr "تعذّر طلب المجموع الاختباري للحزمة من الخادم: %s"
@@ -4019,33 +4019,33 @@ msgstr "محتويات الملف في عملية نشر واحدة تتجاوز
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr "محتوى ملف للنشر لا يتطابق مع SHA-256 المتوقع"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:162
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:163
 #, python-format
 msgid "Refused deployment plan: %s"
 msgstr "تم رفض خطة النشر: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:422
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:423
 msgid "no argv"
 msgstr "لا يوجد argv"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:482
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:487
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr " FileNotFoundError: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:654
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:659
 msgid "timeout"
 msgstr "انتهاء المهلة"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:775
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:780
 msgid "The deployment plan is not an object"
 msgstr "خطة النشر ليست كائنًا"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:779
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:784
 msgid "The deployment plan has too many entries"
 msgstr "خطة النشر تحتوي على الكثير من العناصر"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:783
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:788
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4476,17 +4476,17 @@ msgstr "لم يكتمل فحص البرامج الضارة في الوقت ال�
 msgid "A malware scan is already running on this host."
 msgstr "يوجد فحص للبرامج الضارة قيد التشغيل بالفعل على هذا المضيف."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:398
+#: src/sysmanage_agent/operations/malware_scan_operations.py:403
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "تم رفض عزل %s: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:415
+#: src/sysmanage_agent/operations/malware_scan_operations.py:420
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "تم رفض استعادة %s: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:430
+#: src/sysmanage_agent/operations/malware_scan_operations.py:435
 #, python-format
 msgid "Quarantine request %s refused by the root helper: %s"
 msgstr "رفض المساعد الجذري طلب العزل %s: %s"
@@ -5749,7 +5749,17 @@ msgstr ""
 "رفض الخادم شهادة هذا المضيف لأنها غير صالحة لهذا المضيف (%s). لا يستبدلها "
 "الوكيل من تلقاء نفسه؛ يجب على المسؤول فحص هذا المضيف على الخادم."
 
-#: src/sysmanage_agent/registration/host_certificate.py:188
+#: src/sysmanage_agent/registration/host_certificate.py:192
+#, python-format
+msgid ""
+"The server requires a certificate from this host, and a certificate cannot "
+"be presented over plain HTTP (%s). Configure the agent to connect to the "
+"server over HTTPS."
+msgstr ""
+"يتطلب الخادم شهادة من هذا المضيف، ولا يمكن تقديم شهادة عبر HTTP العادي (%s)."
+" اضبط الوكيل للاتصال بالخادم عبر HTTPS."
+
+#: src/sysmanage_agent/registration/host_certificate.py:202
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
@@ -5758,7 +5768,7 @@ msgstr ""
 "يتطلب الخادم شهادة من هذا المضيف ورفض الاتصال بدونها (%s)؛ جارٍ طلب شهادة "
 "الآن."
 
-#: src/sysmanage_agent/registration/host_certificate.py:196
+#: src/sysmanage_agent/registration/host_certificate.py:210
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
@@ -5767,21 +5777,21 @@ msgstr ""
 "رفض الخادم شهادة هذا المضيف لأن صلاحيتها انتهت (%s)؛ جارٍ طلب شهادة جديدة "
 "الآن."
 
-#: src/sysmanage_agent/registration/host_certificate.py:218
-#: src/sysmanage_agent/registration/host_certificate.py:248
+#: src/sysmanage_agent/registration/host_certificate.py:232
+#: src/sysmanage_agent/registration/host_certificate.py:262
 #, python-format
 msgid "Certificate check failed: %s"
 msgstr "فشل فحص الشهادة: %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:333
+#: src/sysmanage_agent/registration/host_certificate.py:347
 msgid "The server's certificate response is not usable"
 msgstr "استجابة الشهادة من الخادم غير قابلة للاستخدام"
 
-#: src/sysmanage_agent/registration/host_certificate.py:338
+#: src/sysmanage_agent/registration/host_certificate.py:352
 msgid "The server issued a certificate for a different key"
 msgstr "أصدر الخادم شهادة لمفتاح مختلف"
 
-#: src/sysmanage_agent/registration/host_certificate.py:345
+#: src/sysmanage_agent/registration/host_certificate.py:359
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
 "changed server TLS certificate will not be accepted until the pins are reset"
@@ -5790,17 +5800,17 @@ msgstr ""
 "صدرت شهادة المضيف الجديدة عن جهة CA غير الجهة المثبّتة. لن تُقبل شهادة TLS "
 "متغيّرة للخادم حتى تتم إعادة تعيين التثبيتات عن قصد."
 
-#: src/sysmanage_agent/registration/host_certificate.py:354
+#: src/sysmanage_agent/registration/host_certificate.py:368
 #, python-format
 msgid "This host's certificate was issued; it is valid until %s"
 msgstr "تم إصدار شهادة هذا المضيف؛ وهي صالحة حتى %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:370
+#: src/sysmanage_agent/registration/host_certificate.py:384
 #, python-format
 msgid "No certificate yet: this host is not approved (%s)"
 msgstr "لا توجد شهادة بعد: لم تتم الموافقة على هذا المضيف (%s)"
 
-#: src/sysmanage_agent/registration/host_certificate.py:375
+#: src/sysmanage_agent/registration/host_certificate.py:389
 #, python-format
 msgid ""
 "The server says this host's certificate is still current but did not receive"
@@ -5811,7 +5821,7 @@ msgstr ""
 " هناك شيء بين الوكيل والخادم يزيلها؛ يحتفظ الوكيل بالشهادة ويعيد الطلب "
 "لاحقًا."
 
-#: src/sysmanage_agent/registration/host_certificate.py:384
+#: src/sysmanage_agent/registration/host_certificate.py:398
 #, python-format
 msgid "The server did not issue a certificate: HTTP %s, %s"
 msgstr "لم يُصدر الخادم شهادة: HTTP %s, %s"

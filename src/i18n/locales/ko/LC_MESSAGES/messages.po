@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 10:58-0500\n"
+"POT-Creation-Date: 2026-12-22 19:58-0500\n"
 "Language: ko\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -471,31 +471,31 @@ msgstr "서버가 비밀 키가 아닌 것을 보냈습니다"
 msgid "No tmpfs to stage the key on"
 msgstr "키를 준비할 tmpfs가 없습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:183
-#: src/sysmanage_agent/core/package_vouch.py:56
+#: src/sysmanage_agent/backup/key_files.py:181
+#: src/sysmanage_agent/core/package_vouch.py:57
 msgid "This host is not approved yet"
 msgstr "이 호스트는 아직 승인되지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:199
+#: src/sysmanage_agent/backup/key_files.py:197
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "서버가 백업 키를 내주지 않았습니다: HTTP %(status)s, %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:207
-#: src/sysmanage_agent/core/package_vouch.py:79
+#: src/sysmanage_agent/backup/key_files.py:205
+#: src/sysmanage_agent/core/package_vouch.py:80
 msgid "no reason given"
 msgstr "이유가 제시되지 않았습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:226
+#: src/sysmanage_agent/backup/key_files.py:224
 msgid "This operating system has no RAM file system for backup keys"
 msgstr "이 운영 체제에는 백업 키를 위한 RAM 파일 시스템이 없습니다"
 
-#: src/sysmanage_agent/backup/key_files.py:440
+#: src/sysmanage_agent/backup/key_files.py:438
 #: src/sysmanage_agent/backup/keys_mixin.py:78
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "이 restate는 스냅샷에 서명할 수 없습니다. restate를 업그레이드하십시오."
 
-#: src/sysmanage_agent/backup/key_files.py:443
+#: src/sysmanage_agent/backup/key_files.py:441
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "이 restate는 암호화된 저장소를 복호화할 수 없습니다. restate를 업그레이드하세요."
 
@@ -535,15 +535,15 @@ msgstr "백업 정책의 현재 키가 포스트 양자 키가 아닙니다"
 msgid "The server sent too many signing keys"
 msgstr "서버가 서명 키를 너무 많이 보냈습니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:77
+#: src/sysmanage_agent/backup/rekey_mixin.py:79
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "이 restate는 저장소의 키를 재설정할 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:87
+#: src/sysmanage_agent/backup/rekey_mixin.py:90
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "키 재설정은 restate-proxy를 거치는데, 이 호스트는 그곳에 연결할 수 없습니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:114
+#: src/sysmanage_agent/backup/rekey_mixin.py:120
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr "이 restate는 키 재설정의 실행 취소 저널을 제거할 수 없습니다. restate를 업그레이드하세요."
 
@@ -2871,7 +2871,7 @@ msgstr ""
 ">>> [CREATE_CHILD_HOST_DUPLICATE] 중복 vm_name=%s queue_message_id=%s 건 무시됨"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/communication/network_utils.py:161
+#: src/sysmanage_agent/communication/network_utils.py:163
 #, python-format
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "호스트 이름을 확인할 수 없습니다, 대체 호스트 이름 사용: %s"
@@ -3254,12 +3254,12 @@ msgstr "'%s'에 있는 enrollment_token은 무시됩니다. 최상위 'security'
 msgid "Failed to queue synthetic command_result for in-flight journal: %s"
 msgstr "진행 중 저널에 대한 합성 command_result를 큐에 넣지 못했습니다: %s"
 
-#: src/sysmanage_agent/core/package_vouch.py:81
+#: src/sysmanage_agent/core/package_vouch.py:82
 #, python-format
 msgid "The server did not vouch for the package: %s"
 msgstr "서버가 패키지를 보증하지 않았습니다: %s"
 
-#: src/sysmanage_agent/core/package_vouch.py:132
+#: src/sysmanage_agent/core/package_vouch.py:133
 #, python-format
 msgid "The server could not be asked for the package checksum: %s"
 msgstr "서버에 패키지 체크섬을 요청할 수 없습니다: %s"
@@ -3932,33 +3932,33 @@ msgstr "배포할 파일 콘텐츠가 %d 바이트를 초과합니다."
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr "배포할 파일 콘텐츠의 SHA-256이 예상한 값과 일치하지 않음"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:162
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:163
 #, python-format
 msgid "Refused deployment plan: %s"
 msgstr "배포 계획 거부: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:422
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:423
 msgid "no argv"
 msgstr "argv 없음"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:482
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:487
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr "FileNotFoundError: \\%s\\"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:654
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:659
 msgid "timeout"
 msgstr "시간 초과"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:775
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:780
 msgid "The deployment plan is not an object"
 msgstr "배포 계획이 객체가 아님"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:779
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:784
 msgid "The deployment plan has too many entries"
 msgstr "배포 계획에 항목이 너무 많음"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:783
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:788
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4380,17 +4380,17 @@ msgstr "맬웨어 스캔이 제한 시간 내에 끝나지 않았습니다."
 msgid "A malware scan is already running on this host."
 msgstr "이 호스트에서 이미 맬웨어 스캔이 실행 중입니다."
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:398
+#: src/sysmanage_agent/operations/malware_scan_operations.py:403
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "%s 격리가 거부됨: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:415
+#: src/sysmanage_agent/operations/malware_scan_operations.py:420
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "%s 복원이 거부됨: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:430
+#: src/sysmanage_agent/operations/malware_scan_operations.py:435
 #, python-format
 msgid "Quarantine request %s refused by the root helper: %s"
 msgstr "격리 요청 %s이(가) 루트 도우미에 의해 거부되었습니다: %s"
@@ -5634,35 +5634,45 @@ msgstr ""
 "서버가 이 호스트의 인증서를 이 호스트에 유효하지 않은 것으로 거부했습니다 (%s). 에이전트는 이를 자동으로 교체하지 않습니다. "
 "관리자가 서버에서 이 호스트를 확인해야 합니다."
 
-#: src/sysmanage_agent/registration/host_certificate.py:188
+#: src/sysmanage_agent/registration/host_certificate.py:192
+#, python-format
+msgid ""
+"The server requires a certificate from this host, and a certificate cannot "
+"be presented over plain HTTP (%s). Configure the agent to connect to the "
+"server over HTTPS."
+msgstr ""
+"서버가 이 호스트의 인증서를 요구하지만, 암호화되지 않은 HTTP로는 인증서를 제시할 수 없습니다 (%s). 에이전트가 HTTPS로 "
+"서버에 연결하도록 구성하십시오."
+
+#: src/sysmanage_agent/registration/host_certificate.py:202
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
 "without one (%s); requesting a certificate now."
 msgstr "서버가 이 호스트에 인증서를 요구하며 인증서 없는 연결을 거부했습니다 (%s). 지금 인증서를 요청합니다."
 
-#: src/sysmanage_agent/registration/host_certificate.py:196
+#: src/sysmanage_agent/registration/host_certificate.py:210
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
 "requesting a new certificate now."
 msgstr "서버가 이 호스트의 인증서가 만료되어 거부했습니다 (%s). 지금 새 인증서를 요청합니다."
 
-#: src/sysmanage_agent/registration/host_certificate.py:218
-#: src/sysmanage_agent/registration/host_certificate.py:248
+#: src/sysmanage_agent/registration/host_certificate.py:232
+#: src/sysmanage_agent/registration/host_certificate.py:262
 #, python-format
 msgid "Certificate check failed: %s"
 msgstr "인증서 확인에 실패했습니다: %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:333
+#: src/sysmanage_agent/registration/host_certificate.py:347
 msgid "The server's certificate response is not usable"
 msgstr "서버의 인증서 응답을 사용할 수 없습니다"
 
-#: src/sysmanage_agent/registration/host_certificate.py:338
+#: src/sysmanage_agent/registration/host_certificate.py:352
 msgid "The server issued a certificate for a different key"
 msgstr "서버가 다른 키에 대한 인증서를 발급했습니다"
 
-#: src/sysmanage_agent/registration/host_certificate.py:345
+#: src/sysmanage_agent/registration/host_certificate.py:359
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
 "changed server TLS certificate will not be accepted until the pins are reset"
@@ -5671,17 +5681,17 @@ msgstr ""
 "새 호스트 인증서가 고정된 CA가 아닌 다른 CA에서 발급되었습니다. 고정 정보를 의도적으로 재설정할 때까지 변경된 서버 TLS 인증서는"
 " 허용되지 않습니다."
 
-#: src/sysmanage_agent/registration/host_certificate.py:354
+#: src/sysmanage_agent/registration/host_certificate.py:368
 #, python-format
 msgid "This host's certificate was issued; it is valid until %s"
 msgstr "이 호스트의 인증서가 발급되었습니다. %s까지 유효합니다"
 
-#: src/sysmanage_agent/registration/host_certificate.py:370
+#: src/sysmanage_agent/registration/host_certificate.py:384
 #, python-format
 msgid "No certificate yet: this host is not approved (%s)"
 msgstr "아직 인증서가 없습니다. 이 호스트는 승인되지 않았습니다 (%s)"
 
-#: src/sysmanage_agent/registration/host_certificate.py:375
+#: src/sysmanage_agent/registration/host_certificate.py:389
 #, python-format
 msgid ""
 "The server says this host's certificate is still current but did not receive"
@@ -5691,7 +5701,7 @@ msgstr ""
 "서버는 이 호스트의 인증서가 아직 유효하지만 받지 못했다고 알립니다 (%s). 에이전트와 서버 사이의 무언가가 인증서를 제거하고 있을 수"
 " 있습니다. 에이전트는 인증서를 유지하고 나중에 다시 요청합니다."
 
-#: src/sysmanage_agent/registration/host_certificate.py:384
+#: src/sysmanage_agent/registration/host_certificate.py:398
 #, python-format
 msgid "The server did not issue a certificate: HTTP %s, %s"
 msgstr "서버가 인증서를 발급하지 않았습니다: HTTP %s, %s"

@@ -145,6 +145,18 @@ help:
 
 # Virtual environment activation
 VENV = .venv
+# The pip `make installer-deb` / `installer-rpm` download wheels with: the
+# project venv's, else the system's.
+LOCAL_PIP = $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python -m pip,pip3)
+# The release `make installer-rpm` builds for, as the release job does:
+# 9 (--define "el9 1"), 8 (adds dist .el8) or azl3.
+RPM_EL ?= 9
+# The RPM targets' rpmsign calls add --rpmv4 where rpmsign has it (rpm 6): it signs a
+# v6 package only in a header rpm 4 (EL, SUSE) cannot read, so gpgcheck=1
+# took it for unsigned.
+# Every rpmbuild passes --define "_rpmformat 4" so rpm 6 builds the v4 package
+# format (rpm 6 defaults to v6) that EL8, EL9, azl3 and SUSE's rpm 4 read; rpm 4
+# has no such macro and ignores the define.
 # The scanners live in their OWN venvs (see the .safety-venv / .semgrep-venv
 # targets): safety pins filelock<4.0 and semgrep pins mcp==1.29.0 and
 # wcmatch~=8.3, all with open advisories, so co-installed they failed the
@@ -1492,15 +1504,24 @@ installer-pkg:
 		'	echo "Intel architecture detected"' \
 		'	NO_INDEX=""' \
 		'fi' \
+		'# The air-gap media wheel set for this processor (their install.sh puts' \
+		'# it here, beside the pinned Python): used instead of PyPI, every file' \
+		'# still held to both digests below.' \
+		'SOURCE=""' \
+		'if [ -d /opt/sysmanage-agent/installer/wheels ]; then' \
+		'	echo "Installing the Python dependencies from /opt/sysmanage-agent/installer/wheels (offline)"' \
+		'	SOURCE="--no-index --find-links /opt/sysmanage-agent/installer/wheels"' \
+		'	NO_INDEX="--no-index"' \
+		'fi' \
 		'$$RUN "$$AGENT_PY" -m venv venv' \
 		'# Hash-pinned (ROADMAP 28.28): pip from requirements-lock-pip.txt, then' \
 		'# exactly the files of requirements-lock.txt, PyPI SHA-256 checked by pip' \
 		'# on download and our SHA-512 by requirements_lock.py verify, installed' \
 		'# from that folder alone, as the Linux packages do.' \
 		'echo "Installing Python dependencies..."' \
-		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes -r requirements-lock-pip.txt' \
+		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes $$SOURCE -r requirements-lock-pip.txt' \
 		'PINNED=$$(mktemp -d /var/tmp/sysmanage-agent-wheels.XXXXXX)' \
-		'$$RUN ./venv/bin/python -m pip download --quiet --require-hashes -d "$$PINNED" -r requirements-lock.txt' \
+		'$$RUN ./venv/bin/python -m pip download --quiet --require-hashes $$SOURCE -d "$$PINNED" -r requirements-lock.txt' \
 		'$$RUN ./venv/bin/python -I scripts/requirements_lock.py verify "$$PINNED" requirements-lock.txt' \
 		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes $$NO_INDEX --find-links "$$PINNED" -r requirements-lock.txt' \
 		'rm -rf "$$PINNED"' \
@@ -1711,7 +1732,7 @@ installer-rpm-suse:
 	echo "✓ Spec file updated to version $$VERSION"; \
 	echo ""; \
 	echo "Building RPM package..."; \
-	cd "$$BUILD_TEMP" && rpmbuild --define "_topdir $$BUILD_TEMP" -bb SPECS/sysmanage-agent.spec 2>&1 | tee build.log; \
+	cd "$$BUILD_TEMP" && rpmbuild --define "_topdir $$BUILD_TEMP" --define "_rpmformat 4" -bb SPECS/sysmanage-agent.spec 2>&1 | tee build.log; \
 	BUILD_STATUS=$$?; \
 	if [ $$BUILD_STATUS -eq 0 ]; then \
 		echo ""; \
@@ -1730,12 +1751,12 @@ installer-rpm-suse:
 					echo "Using GPG passphrase from environment variable"; \
 					echo "$$GPG_PASSPHRASE" > /tmp/.rpm-gpg-pass-$$$$; \
 					chmod 600 /tmp/.rpm-gpg-pass-$$$$; \
-					rpmsign --addsign --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --passphrase-file /tmp/.rpm-gpg-pass-$$$$ --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
+					rpmsign --addsign $$(rpmsign --help 2>&1 | grep -q -- --rpmv4 && echo --rpmv4) --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --passphrase-file /tmp/.rpm-gpg-pass-$$$$ --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
 					{ rm -f /tmp/.rpm-gpg-pass-$$$$; echo "✓ Package signed successfully"; } || \
 					{ rm -f /tmp/.rpm-gpg-pass-$$$$; echo "ERROR: Failed to sign package"; exit 1; }; \
 				elif [ -f "$$CURRENT_DIR/.gpg-passphrase" ]; then \
 					echo "Using GPG passphrase from .gpg-passphrase file"; \
-					rpmsign --addsign --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase-file $$CURRENT_DIR/.gpg-passphrase --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
+					rpmsign --addsign $$(rpmsign --help 2>&1 | grep -q -- --rpmv4 && echo --rpmv4) --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase-file $$CURRENT_DIR/.gpg-passphrase --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
 					echo "✓ Package signed successfully" || \
 					{ echo "ERROR: Failed to sign package"; exit 1; }; \
 				else \
@@ -1820,70 +1841,48 @@ installer-deb:
 		fi; \
 	fi; \
 	echo ""; \
-	echo "Creating build directory..."; \
+	echo "Staging the source as the release workflow does..."; \
 	CURRENT_DIR=$$(pwd); \
 	BUILD_TEMP="$$CURRENT_DIR/installer/dist/build-temp"; \
 	BUILD_DIR="$$BUILD_TEMP/sysmanage-agent-$$VERSION"; \
 	OUTPUT_DIR="$$CURRENT_DIR/installer/dist"; \
 	mkdir -p "$$OUTPUT_DIR"; \
 	rm -rf "$$BUILD_TEMP"; \
-	mkdir -p "$$BUILD_DIR"; \
-	echo "✓ Build directory created: $$BUILD_DIR"; \
-	echo ""; \
-	echo "Copying source files..."; \
-	rsync -a --exclude='htmlcov' --exclude='__pycache__' --exclude='*.pyc' --exclude='.pytest_cache' src/ "$$BUILD_DIR/src/"; \
-	cp main.py "$$BUILD_DIR/"; \
-	cp alembic.ini "$$BUILD_DIR/"; \
-	cp requirements-prod.txt "$$BUILD_DIR/"; \
-	cp requirements-lock.txt requirements-lock-pip.txt "$$BUILD_DIR/"; \
-	mkdir -p "$$BUILD_DIR/scripts"; \
-	cp scripts/requirements_lock.py "$$BUILD_DIR/scripts/"; \
-	cp README.md "$$BUILD_DIR/" 2>/dev/null || touch "$$BUILD_DIR/README.md"; \
-	echo "✓ Application source copied (excluding test artifacts)"; \
-	echo ""; \
-	echo "Copying Debian packaging files..."; \
-	cp -r installer/ubuntu/debian "$$BUILD_DIR/"; \
-	mkdir -p "$$BUILD_DIR/installer/ubuntu"; \
-	cp installer/ubuntu/*.service "$$BUILD_DIR/installer/ubuntu/"; \
-	mkdir -p "$$BUILD_DIR/installer/common"; \
-	cp "installer/common/ensure-venv.sh" "$$BUILD_DIR/installer/common/"; \
-	cp "installer/common/drill-firewall" "$$BUILD_DIR/installer/common/"; \
-	cp "installer/common/agent-helper" "installer/common/agent-helper-crypto" "installer/common/agent-helper-repos" "installer/common/agent-helper-files" "installer/common/agent-helper-plan" "installer/common/agent-helper-run" "installer/common/agent-helper-ops" "installer/common/agent-helper-backup" "installer/common/agent-helper.json" "$$BUILD_DIR/installer/common/"; \
-	cp "installer/common/malware-scan" "$$BUILD_DIR/installer/common/"; \
-	cp installer/ubuntu/*.sudoers "$$BUILD_DIR/installer/ubuntu/"; \
-	cp installer/ubuntu/*.example "$$BUILD_DIR/installer/ubuntu/"; \
-	echo "✓ Packaging files copied"; \
-	echo ""; \
-	echo "Updating version in changelog..."; \
+	mkdir -p "$$BUILD_TEMP"; \
+	$(MAKE) --no-print-directory sbom; \
+	PIP="$(LOCAL_PIP)" PYTHON="$(PYTHON_CMD)" sh scripts/vendor-wheels.sh deb "$$BUILD_TEMP/vendor" "$$(uname -m)"; \
+	VENDOR="$$BUILD_TEMP/vendor" sh scripts/stage-deb-source.sh "$$VERSION" "$$BUILD_DIR"; \
 	DATE=$$(date -R); \
-	sed -i "s/^sysmanage-agent (0\.1\.0)/sysmanage-agent ($$VERSION-1)/" "$$BUILD_DIR/debian/changelog"; \
+	sed -i "s/(0\.1\.0)/($$VERSION)/g" "$$BUILD_DIR/debian/changelog"; \
 	sed -i "s/Mon, 14 Oct 2025 00:00:00 -0400/$$DATE/g" "$$BUILD_DIR/debian/changelog"; \
-	echo "✓ Changelog updated to version $$VERSION"; \
+	echo "✓ Staged in $$BUILD_DIR (changelog $$VERSION)"; \
 	echo ""; \
-	echo "Creating source tarball..."; \
-	cd "$$BUILD_TEMP" && tar czf "sysmanage-agent_$$VERSION.orig.tar.gz" "sysmanage-agent-$$VERSION/"; \
-	echo "✓ Source tarball created"; \
-	echo ""; \
-	echo "Building package..."; \
-	cd "$$BUILD_DIR" && dpkg-buildpackage -us -uc -b 2>&1 | tee build.log; \
-	BUILD_STATUS=$$?; \
+	echo "Building package (SYSMANAGE_AGENT_PYTHON=install, as released)..."; \
+	if (cd "$$BUILD_DIR" && SYSMANAGE_AGENT_PYTHON=install dpkg-buildpackage -us -uc -b > build.log 2>&1); then \
+		BUILD_STATUS=0; \
+	else \
+		BUILD_STATUS=1; \
+		tail -40 "$$BUILD_DIR/build.log"; \
+	fi; \
 	DEB_ARCH=$$(dpkg --print-architecture); \
-	DEB_FILE="$$OUTPUT_DIR/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.deb"; \
+	DEB_FILE="$$OUTPUT_DIR/sysmanage-agent_$${VERSION}_$${DEB_ARCH}.deb"; \
 	if [ $$BUILD_STATUS -eq 0 ]; then \
 		echo ""; \
 		echo "✓ Package built successfully!"; \
 		echo ""; \
 		echo "Moving package and metadata to output directory..."; \
-		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.deb" "$$DEB_FILE"; \
-		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.buildinfo" "$$OUTPUT_DIR/" 2>/dev/null || true; \
-		mv "$$BUILD_TEMP/sysmanage-agent_$$VERSION-1_$${DEB_ARCH}.changes" "$$OUTPUT_DIR/" 2>/dev/null || true; \
+		mv "$$BUILD_TEMP/sysmanage-agent_$${VERSION}_$${DEB_ARCH}.deb" "$$DEB_FILE"; \
+		mv "$$BUILD_TEMP/sysmanage-agent_$${VERSION}_$${DEB_ARCH}.buildinfo" "$$OUTPUT_DIR/" 2>/dev/null || true; \
+		mv "$$BUILD_TEMP/sysmanage-agent_$${VERSION}_$${DEB_ARCH}.changes" "$$OUTPUT_DIR/" 2>/dev/null || true; \
 		echo "✓ Package and metadata moved to $$OUTPUT_DIR"; \
 		echo ""; \
 		echo "Running lintian quality checks..."; \
 		cd "$$OUTPUT_DIR" && lintian "$$DEB_FILE" 2>&1 || true; \
 		echo ""; \
 		echo "Signing DEB package with GPG..."; \
-		if gpg --list-keys E033E691377F0AE3 >/dev/null 2>&1; then \
+		if [ -n "$$SKIP_SIGN" ]; then \
+			echo "[INFO] SKIP_SIGN is set: the package is left unsigned"; \
+		elif gpg --list-keys E033E691377F0AE3 >/dev/null 2>&1; then \
 			if [ -n "$$GPG_PASSPHRASE" ] || [ -f "$$CURRENT_DIR/.gpg-passphrase" ]; then \
 				if command -v debsigs >/dev/null 2>&1; then \
 					if [ -n "$$GPG_PASSPHRASE" ]; then \
@@ -2044,46 +2043,29 @@ installer-rpm:
 		fi; \
 	fi; \
 	echo ""; \
-	echo "Setting up RPM build tree..."; \
+	echo "Staging the rpmbuild tree as the release workflow does..."; \
 	CURRENT_DIR=$$(pwd); \
 	BUILD_TEMP="$$CURRENT_DIR/installer/dist/rpmbuild"; \
 	OUTPUT_DIR="$$CURRENT_DIR/installer/dist"; \
 	mkdir -p "$$OUTPUT_DIR"; \
 	rm -rf "$$BUILD_TEMP"; \
-	mkdir -p "$$BUILD_TEMP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}; \
-	echo "✓ RPM build tree created"; \
+	mkdir -p "$$BUILD_TEMP"; \
+	PIP="$(LOCAL_PIP)" PYTHON="$(PYTHON_CMD)" sh scripts/vendor-wheels.sh rpm "$$BUILD_TEMP/vendor" "$$(uname -m)"; \
+	sh scripts/stage-rpm-source.sh "$$VERSION" "$$BUILD_TEMP" "$$BUILD_TEMP/vendor"; \
 	echo ""; \
-	echo "Creating source tarball..."; \
-	TAR_NAME="sysmanage-agent-$$VERSION"; \
-	TAR_DIR="$$BUILD_TEMP/SOURCES/$$TAR_NAME"; \
-	mkdir -p "$$TAR_DIR"; \
-	rsync -a --exclude='htmlcov' --exclude='__pycache__' --exclude='*.pyc' --exclude='.pytest_cache' src/ "$$TAR_DIR/src/"; \
-	cp main.py "$$TAR_DIR/"; \
-	cp alembic.ini "$$TAR_DIR/"; \
-	cp requirements-prod.txt "$$TAR_DIR/"; \
-	cp requirements-lock.txt requirements-lock-pip.txt "$$TAR_DIR/"; \
-	cp README.md "$$TAR_DIR/" 2>/dev/null || touch "$$TAR_DIR/README.md"; \
-	cp LICENSE "$$TAR_DIR/" 2>/dev/null || touch "$$TAR_DIR/LICENSE"; \
-	mkdir -p "$$TAR_DIR/installer/centos"; \
-	cp installer/centos/*.service "$$TAR_DIR/installer/centos/"; \
-	mkdir -p "$$TAR_DIR/installer/common"; \
-	cp "installer/common/ensure-venv.sh" "$$TAR_DIR/installer/common/"; \
-	cp installer/centos/*.sudoers "$$TAR_DIR/installer/centos/"; \
-	cp installer/centos/*.example "$$TAR_DIR/installer/centos/"; \
-	cd "$$BUILD_TEMP/SOURCES" && tar czf "sysmanage-agent-$$VERSION.tar.gz" "$$TAR_NAME/"; \
-	rm -rf "$$TAR_DIR"; \
-	echo "✓ Source tarball created"; \
-	echo ""; \
-	echo "Updating spec file with version..."; \
-	cp "$$CURRENT_DIR/installer/centos/sysmanage-agent.spec" "$$BUILD_TEMP/SPECS/"; \
-	DATE=$$(date "+%a %b %d %Y"); \
-	sed -i "s/^Version:.*/Version:        $$VERSION/" "$$BUILD_TEMP/SPECS/sysmanage-agent.spec"; \
-	sed -i "s/^\\* Mon Oct 14 2024/\\* $$DATE/" "$$BUILD_TEMP/SPECS/sysmanage-agent.spec"; \
-	echo "✓ Spec file updated to version $$VERSION"; \
-	echo ""; \
-	echo "Building RPM package..."; \
-	cd "$$BUILD_TEMP" && rpmbuild --define "_topdir $$BUILD_TEMP" -bb SPECS/sysmanage-agent.spec 2>&1 | tee build.log; \
-	BUILD_STATUS=$$?; \
+	case "$(RPM_EL)" in \
+		8) set -- --define "el8 1" --define "dist .el8" ;; \
+		9) set -- --define "el9 1" ;; \
+		azl3) set -- --define "azl 3" --define "dist .azl3" ;; \
+		*) echo "ERROR: RPM_EL must be 8, 9 or azl3 (got $(RPM_EL))"; exit 1 ;; \
+	esac; \
+	echo "Building RPM package (RPM_EL=$(RPM_EL), SYSMANAGE_AGENT_PYTHON=bundle, as released)..."; \
+	if (cd "$$BUILD_TEMP" && SYSMANAGE_AGENT_PYTHON=bundle rpmbuild --define "_topdir $$BUILD_TEMP" --define "_rpmformat 4" -bb --nodeps "$$@" SPECS/sysmanage-agent.spec > build.log 2>&1); then \
+		BUILD_STATUS=0; \
+	else \
+		BUILD_STATUS=1; \
+		tail -40 "$$BUILD_TEMP/build.log"; \
+	fi; \
 	if [ $$BUILD_STATUS -eq 0 ]; then \
 		echo ""; \
 		echo "✓ Package built successfully!"; \
@@ -2094,19 +2076,25 @@ installer-rpm:
 			cp "$$RPM_FILE" "$$OUTPUT_DIR/"; \
 			RPM_BASENAME=$$(basename "$$RPM_FILE"); \
 			echo "✓ Package moved to $$OUTPUT_DIR/$$RPM_BASENAME"; \
+			if rpm -qp --scripts "$$OUTPUT_DIR/$$RPM_BASENAME" | grep -nE '^[[:space:]]*%[A-Za-z_{]'; then \
+				echo "ERROR: $$RPM_BASENAME has unexpanded macros in its scriptlets (above)"; \
+				exit 1; \
+			fi; \
 			echo ""; \
 			echo "Signing RPM package with GPG..."; \
-			if gpg --list-keys E033E691377F0AE3 >/dev/null 2>&1; then \
+			if [ -n "$$SKIP_SIGN" ]; then \
+				echo "[INFO] SKIP_SIGN is set: the package is left unsigned"; \
+			elif gpg --list-keys E033E691377F0AE3 >/dev/null 2>&1; then \
 				if [ -n "$$GPG_PASSPHRASE" ]; then \
 					echo "Using GPG passphrase from environment variable"; \
 					echo "$$GPG_PASSPHRASE" > /tmp/.rpm-gpg-pass-$$$$; \
 					chmod 600 /tmp/.rpm-gpg-pass-$$$$; \
-					rpmsign --addsign --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --passphrase-file /tmp/.rpm-gpg-pass-$$$$ --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
+					rpmsign --addsign $$(rpmsign --help 2>&1 | grep -q -- --rpmv4 && echo --rpmv4) --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --passphrase-file /tmp/.rpm-gpg-pass-$$$$ --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
 					{ rm -f /tmp/.rpm-gpg-pass-$$$$; echo "✓ Package signed successfully"; } || \
 					{ rm -f /tmp/.rpm-gpg-pass-$$$$; echo "ERROR: Failed to sign package"; exit 1; }; \
 				elif [ -f "$$CURRENT_DIR/.gpg-passphrase" ]; then \
 					echo "Using GPG passphrase from .gpg-passphrase file"; \
-					rpmsign --addsign --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase-file $$CURRENT_DIR/.gpg-passphrase --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
+					rpmsign --addsign $$(rpmsign --help 2>&1 | grep -q -- --rpmv4 && echo --rpmv4) --define "_gpg_name E033E691377F0AE3" --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase-file $$CURRENT_DIR/.gpg-passphrase --no-secmem-warning" "$$OUTPUT_DIR/$$RPM_BASENAME" 2>&1 && \
 					echo "✓ Package signed successfully" || \
 					{ echo "ERROR: Failed to sign package"; exit 1; }; \
 				else \
@@ -2925,23 +2913,26 @@ flatpak:
 		src main.py alembic.ini requirements.txt
 	@echo "✓ Source tarball created"
 	@echo ""
-	@# Create runtime-only requirements (exclude dev/test dependencies)
-	@echo "Creating runtime requirements..."
-	@grep -v "^semgrep\|^bandit\|^black\|^pylint\|^pytest\|^coverage\|^safety\|^playwright\|^selenium\|^webdriver-manager\|^filelock\|^pip-audit\|^hypothesis" requirements.txt > installer/flatpak/requirements-runtime.txt
+	@# The runtime requirements are the hash-pinned lock, as in the release
+	@# job (build-and-release.yml build-flatpak) and the .deb: the
+	@# flatpak's pip installs from it with --require-hashes --no-index.
+	@echo "Creating runtime requirements (requirements-lock.txt)..."
+	@cp requirements-lock.txt installer/flatpak/requirements-runtime.txt
 	@echo "✓ Runtime requirements created"
 	@echo ""
-	@# Download Python dependencies as wheels
+	@# The wheels for the flatpak's CPython 3.12 (x86_64), each then held to
+	@# BOTH its digests in the lock (ROADMAP 28.28).
 	@echo "Downloading Python dependencies..."
+	@rm -rf installer/flatpak/pypi-dependencies
 	@mkdir -p installer/flatpak/pypi-dependencies
-	@pip3 download -r installer/flatpak/requirements-runtime.txt -d installer/flatpak/pypi-dependencies \
+	@pip3 download --require-hashes -r requirements-lock.txt -d installer/flatpak/pypi-dependencies \
+		--python-version 3.12 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
-		--python-version 3.12 \
-		--only-binary=:all: 2>&1 | grep -v "Ignoring" || true
-	@# Also get pure Python packages and any that don't have platform-specific builds
-	@pip3 download -r installer/flatpak/requirements-runtime.txt -d installer/flatpak/pypi-dependencies \
-		--python-version 3.12 \
-		--no-deps 2>&1 | grep -v "Requirement already satisfied" || true
+		--platform manylinux_2_24_x86_64 \
+		--platform manylinux_2_28_x86_64 \
+		--only-binary=:all:
+	@python3 -I scripts/requirements_lock.py verify installer/flatpak/pypi-dependencies requirements-lock.txt
 	@echo "✓ Python dependencies downloaded ($(ls -1 installer/flatpak/pypi-dependencies 2>/dev/null | wc -l) files)"
 	@echo ""
 	@# Create tarball of dependencies (with the directory structure preserved)
@@ -3631,12 +3622,13 @@ deploy-launchpad:
 		rm -rf vendor; \
 		mkdir -p vendor; \
 		pip3 download --require-hashes -r requirements-lock-pip.txt -d vendor --only-binary=:all:; \
-		pip3 download -r requirements-lock.txt -d vendor \
+		pip3 download --require-hashes -r requirements-lock.txt -d vendor \
 			--python-version "$$PYTHON_VERSION" \
 			--platform manylinux2014_x86_64 \
 			--platform manylinux_2_17_x86_64 \
 			--only-binary=:all:; \
 		echo "Downloaded $$(ls -1 vendor/*.whl 2>/dev/null | wc -l) wheels"; \
+		python3 -I scripts/requirements_lock.py verify vendor requirements-lock.txt requirements-lock-pip.txt || exit 1; \
 		\
 		WORK_DIR="/tmp/sysmanage-agent-$$RELEASE"; \
 		rm -rf "$$WORK_DIR"; \
@@ -3778,19 +3770,17 @@ deploy-obs:
 	mkdir -p /tmp/vendor; \
 	echo "Downloading pip wheel (needed to upgrade old pip in build chroot)..."; \
 	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock-pip.txt" -d /tmp/vendor --only-binary=:all:; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 311 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 311 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
-		--python-version 311 \
-		--no-binary :all: 2>/dev/null || true; \
+	python3 -I "$$WORKSPACE/scripts/requirements_lock.py" verify /tmp/vendor "$$WORKSPACE/requirements-lock.txt" "$$WORKSPACE/requirements-lock-pip.txt" || exit 1; \
 	cd /tmp; \
 	tar czf "sysmanage-agent-vendor-$$VERSION.tar.gz" vendor/; \
 	echo "Created vendor tarball: sysmanage-agent-vendor-$$VERSION.tar.gz"; \
@@ -3896,92 +3886,62 @@ deploy-copr:
 	tar czf "sysmanage-agent-$$VERSION.tar.gz" "$$TAR_NAME/"; \
 	echo "Created source tarball: sysmanage-agent-$$VERSION.tar.gz"; \
 	\
-	echo "Creating vendor tarball (Python 3.9 + 3.11 + 3.12 + 3.13 + 3.14 wheels)..."; \
+	echo "Creating vendor tarball (Python 3.11 + 3.12 + 3.13 + 3.14 wheels)..."; \
 	rm -rf /tmp/vendor; \
 	mkdir -p /tmp/vendor; \
 	echo "Downloading pip wheel (needed to upgrade old pip in EPEL 8 build chroot)..."; \
 	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock-pip.txt" -d /tmp/vendor --only-binary=:all:; \
-	echo "Downloading wheels for Python 3.9 x86_64 (EPEL 9, CentOS Stream 9, Amazon Linux 2023)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
-		--python-version 3.9.21 \
-		--platform manylinux2014_x86_64 \
-		--platform manylinux_2_17_x86_64 \
-		--only-binary=:all:; \
-	echo "Downloading wheels for Python 3.9 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
-		--python-version 3.9.21 \
-		--platform manylinux2014_aarch64 \
-		--platform manylinux_2_17_aarch64 \
-		--only-binary=:all:; \
-	pip3 download "async-timeout<6.0,>=4.0" -d /tmp/vendor \
-		--python-version 3.9.21 \
-		--platform manylinux2014_x86_64 \
-		--platform manylinux_2_17_x86_64 \
-		--only-binary=:all: 2>/dev/null || true; \
-	pip3 download "async-timeout<6.0,>=4.0" -d /tmp/vendor \
-		--python-version 3.9.21 \
-		--platform manylinux2014_aarch64 \
-		--platform manylinux_2_17_aarch64 \
-		--only-binary=:all: 2>/dev/null || true; \
-	pip3 download tomli -d /tmp/vendor \
-		--python-version 3.9.21 \
-		--platform manylinux2014_x86_64 \
-		--platform manylinux_2_17_x86_64 \
-		--only-binary=:all: 2>/dev/null || true; \
-	pip3 download tomli -d /tmp/vendor \
-		--python-version 3.9.21 \
-		--platform manylinux2014_aarch64 \
-		--platform manylinux_2_17_aarch64 \
-		--only-binary=:all: 2>/dev/null || true; \
 	echo "Downloading wheels for Python 3.11 x86_64 (EPEL 8)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.11.11 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.11 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.11.11 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.12 x86_64 (EPEL 10, CentOS Stream 10)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.12.11 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.12 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.12.11 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.13 x86_64 (Fedora 41, 42)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.13.1 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.13 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.13.1 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.14 x86_64 (Fedora 43)..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.14.0 \
 		--platform manylinux2014_x86_64 \
 		--platform manylinux_2_17_x86_64 \
 		--only-binary=:all:; \
 	echo "Downloading wheels for Python 3.14 aarch64..."; \
-	pip3 download -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
+	pip3 download --require-hashes -r "$$WORKSPACE/requirements-lock.txt" -d /tmp/vendor \
 		--python-version 3.14.0 \
 		--platform manylinux2014_aarch64 \
 		--platform manylinux_2_17_aarch64 \
 		--only-binary=:all:; \
 	echo "Total wheels: $$(ls -1 /tmp/vendor/*.whl 2>/dev/null | wc -l)"; \
+	: "Every file against BOTH digests (ROADMAP 28.28)."; \
+	python3 -I "$$WORKSPACE/scripts/requirements_lock.py" verify /tmp/vendor "$$WORKSPACE/requirements-lock.txt" "$$WORKSPACE/requirements-lock-pip.txt" || exit 1; \
 	\
 	for pkg in websockets PyYAML aiohttp cryptography SQLAlchemy alembic; do \
 		pkg_lower=$$(echo "$$pkg" | tr '[:upper:]' '[:lower:]' | tr '-' '_'); \
@@ -4009,7 +3969,7 @@ deploy-copr:
 	cp "$$WORKSPACE/installer/centos/sysmanage-agent.spec" ~/rpmbuild/SOURCES/; \
 	cd ~/rpmbuild/SOURCES; \
 	sed -i "s/^Version:.*/Version:        $$VERSION/" sysmanage-agent.spec; \
-	rpmbuild -bs sysmanage-agent.spec --define "_topdir $$HOME/rpmbuild"; \
+	rpmbuild -bs sysmanage-agent.spec --define "_topdir $$HOME/rpmbuild" --define "_rpmformat 4"; \
 	\
 	SRPM=$$(find ~/rpmbuild/SRPMS -name "sysmanage-agent-*.src.rpm" | head -1); \
 	echo "Created SRPM: $$SRPM"; \

@@ -25,6 +25,8 @@ through directory file descriptors) from checked fields:
                           "run_id": "<uuid>", <signed>}
     {"op": "offsite_prune", "dataset": "tank/b/h", "snapshot":
                             "sysmanage-offsite-20261214T101500Z"}
+    {"op": "scan_snapshot_remove", "dataset": "tank/share", "snapshot":
+                                   "sysmanage-scan-1766400000"}
     {"op": "storage_retire", "repository": "/abs/root/name", <signed>}
 
 ``<signed>`` is ``envelope`` (the server's signed command message, checked as
@@ -59,6 +61,8 @@ WHAT EACH MAY TOUCH
   seal, never one younger than ``seal_min_age_days``.
 * offsite_prune: one ``<dataset>@sysmanage-offsite-<UTC time>`` snapshot,
   never one of that dataset's two newest.
+* scan_snapshot_remove: one ``<dataset>@sysmanage-scan-<time>`` snapshot the
+  malware scan took for its change detection, never that dataset's newest.
 * storage_retire (signed backup_run ``retire`` naming the repository): a
   directory holding restate's ``restate-repository`` marker -- its own ZFS
   dataset (``zfs destroy -r`` of exactly that dataset), its own btrfs
@@ -72,6 +76,7 @@ false: op_disabled)
     repository_files  repo_file_remove; directories
     plan_removals     plan_remove; deny_prefixes
     swap              swap_remove
+    malware_scan      scan_snapshot_remove
     backup_storage    seal_remove, offsite_prune, storage_retire; roots,
                       seal_min_age_days, max_timeout
 
@@ -163,6 +168,7 @@ POOL = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,254}\Z")
 DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]*(/[A-Za-z0-9][A-Za-z0-9_.:-]*)*\Z")
 SEAL = re.compile(rf"^sysmanage-{UUID}\Z")
 OFFSITE = re.compile(r"^sysmanage-offsite-\d{8}T\d{6}Z\Z")
+SCAN_SNAPSHOT = re.compile(r"^sysmanage-scan-(\d{1,12})\Z")
 MARKER = "restate-repository"
 BTRFS_SUBVOLUME_ROOT_INODE = 256
 DAY = 86400
@@ -177,6 +183,7 @@ SECTIONS = {
     "repository_files": {"enabled": True, "directories": REPO_DIRS},
     "plan_removals": {"enabled": True, "deny_prefixes": []},
     "swap": {"enabled": True},
+    "malware_scan": {"enabled": True},
     "backup_storage": {"enabled": True, "roots": [], "seal_min_age_days": 1,
                        "max_timeout": DEFAULT_TIMEOUT},
 }  # fmt: skip
@@ -734,6 +741,30 @@ def op_offsite_prune(rules, _state, request, _now):
     return {"ok": done["exit_code"] == 0, **done}
 
 
+def op_scan_snapshot_remove(rules, _state, request, _now):
+    """The malware scan's older snapshot of a dataset (collection/malware_scan_changes keeps only
+    its newest, the next pass's diff base): one of its own names, never the newest."""
+    settings(rules, "malware_scan")
+    dataset = check_dataset(request.get("dataset"))
+    snap = request.get("snapshot")
+    named = SCAN_SNAPSHOT.match(snap) if isinstance(snap, str) else None
+    if named is None:
+        raise Refused("bad_name", "not a malware scan snapshot")
+    zfs = tool(("zfs",))
+    listing = checked([zfs, "list", "-H", "-t", "snapshot", "-o", "name", "-d", "1",
+                       dataset], 120)  # fmt: skip
+    have = sorted(int(found.group(1)) for found in (
+        SCAN_SNAPSHOT.match(name.partition("@")[2]) for name in listing["stdout"].split()
+        if name.partition("@")[0] == dataset) if found)  # fmt: skip
+    if int(named.group(1)) not in have:
+        return {"ok": True, "removed": False}
+    if int(named.group(1)) == have[-1]:
+        raise Refused("newest", "the scan's newest snapshot is always kept")
+    done = run([zfs, "destroy", f"{dataset}@{snap}"])
+    _log("scan_snapshot_remove", "allowed", snapshot=f"{dataset}@{snap}")
+    return {"ok": done["exit_code"] == 0, "removed": done["exit_code"] == 0, **done}
+
+
 def _retire_kind(path):
     """``(kind, dataset)`` of a repository directory."""
     datasets = mounted_datasets()
@@ -867,6 +898,7 @@ OPS = {
     "seal_remove": op_seal_remove,
     "offsite_prune": op_offsite_prune,
     "storage_retire": op_storage_retire,
+    "scan_snapshot_remove": op_scan_snapshot_remove,
 }
 
 

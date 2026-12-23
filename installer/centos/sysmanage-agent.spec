@@ -101,8 +101,9 @@ SysManage server to provide centralized management of Linux systems.
 
 %prep
 %setup -q
-# Extract vendor tarball for offline installation (if present in COPR builds)
-# Local Makefile builds don't provide vendor tarball - will use network install in %%post
+# Extract vendor tarball for offline installation.  The release workflow and
+# `make installer-rpm` both make it (scripts/vendor-wheels.sh); without it
+# the pip install happens in %%post with network.
 if [ -f %{SOURCE1} ]; then
     tar xzf %{SOURCE1}
 fi
@@ -134,8 +135,8 @@ fi
 rm -rf %{buildroot}/opt/sysmanage-agent/vendor/python
 
 # Create virtualenv and install Python dependencies
-# If vendor directory exists (COPR builds), use offline installation
-# If not (local Makefile builds), skip pip install here - will happen in %%post with network
+# If the vendor directory exists (release and `make installer-rpm` builds),
+# install offline; if not, skip pip install here - %%post installs with network
 # The system Python when it can do post-quantum key exchange, else the
 # pinned one with OpenSSL 3.5 (installer/python/venv-python.sh; 28.18).
 VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent %{python3_bin})
@@ -251,8 +252,15 @@ if [ "$1" -ge 2 ]; then
     /usr/sbin/sysmanage-agent-helper grant-migrate >/dev/null 2>&1 || :
 fi
 
-# Enable and start the service
-%systemd_post sysmanage-agent.service
+# Enable the service.  Plain systemctl here and in %%preun/%%postun, never
+# the %%systemd_* macros: the published RPMs are built on Ubuntu (rpmbuild
+# --nodeps), which has no systemd-rpm-macros, so each macro shipped as a
+# literal command.  In %%preun that failed the scriptlet, and upgrading or
+# erasing those packages failed, leaving the old version in the RPM
+# database (lab, 2026-12-22).
+if [ "$1" -eq 1 ]; then
+    systemctl --no-reload preset sysmanage-agent.service >/dev/null 2>&1 || :
+fi
 
 # Explicitly start the service on fresh install
 if [ $1 -eq 1 ]; then
@@ -286,10 +294,19 @@ else
 fi
 
 %preun
-%systemd_preun sysmanage-agent.service
+# Erase (not upgrade): stop and disable the service.
+if [ "$1" -eq 0 ]; then
+    systemctl --no-reload disable --now sysmanage-agent.service >/dev/null 2>&1 || :
+fi
+exit 0
 
 %postun
-%systemd_postun_with_restart sysmanage-agent.service
+systemctl daemon-reload >/dev/null 2>&1 || :
+# Upgrade: restart a running agent on the new code (KillMode=process, so an
+# upgrade the agent started itself keeps running).
+if [ "$1" -ge 1 ]; then
+    systemctl try-restart sysmanage-agent.service >/dev/null 2>&1 || :
+fi
 
 # Clean up on purge (erase)
 if [ $1 -eq 0 ]; then

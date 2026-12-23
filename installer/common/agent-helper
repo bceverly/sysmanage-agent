@@ -872,7 +872,8 @@ def _put_back(store, finding_id, parent, name, manifest):
 # (28.24, -files); a root step or file of the server's signed plan, a signed package (-plan).
 REPO_OPS = ("repo_list", "repo_destroy", "repo_btrfs_cleanup", "repo_grants_remove", "proxy_reload")
 FILE_OPS = ("file_remove", "run_dir_remove", "repo_file_remove", "plan_remove",
-            "swap_remove", "seal_remove", "offsite_prune", "storage_retire")
+            "swap_remove", "seal_remove", "offsite_prune", "storage_retire",
+            "scan_snapshot_remove")
 PLAN_OPS = ("plan_step", "plan_file", "package_install", "grant")
 # Narrow host changes (-ops), backup files and storage (-backup) the agent makes as root (28.24).
 HOST_OPS = ("snap_install", "user_add", "sources_codename", "rc_script_install",

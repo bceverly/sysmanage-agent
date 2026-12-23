@@ -39,6 +39,12 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/bin/pkgin ^(update|-n (upgrade|auto
 # installed by the helper only when the server signed its SHA-256 (op
 # package_install, through ``sysmanage-agent-helper request`` below).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-agent-helper ^run -- (/usr/sbin/)?(pkg_add|pkg_delete|userdel|groupdel) [A-Za-z0-9 ._+,~@-]+$
+# zfs list / snapshot / diff: the malware scan's change detection, its own
+# ``<dataset>@sysmanage-scan-<time>`` snapshots only (the helper's ZFS_SCAN;
+# never of a system dataset), and the one dataset listing it starts from
+# (/dev/zfs is root's alone here).  The older snapshot's removal is the helper's
+# ``request`` (scan_snapshot_remove): no rule here removes as root (28.24).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/pkg/sbin/sysmanage-agent-helper ^run -- (/sbin/)?zfs (list|snapshot|diff) [A-Za-z0-9 ._:/@=,-]+$
 # Release upgrade (os_release_upgrade): pkgsrc sysupgrade auto <sets URL>,
 # exactly the agent's form and the release sets on cdn.netbsd.org
 # (ROADMAP 28.3: ``-o RELEASEDIR=`` or a sets URL of this account's choosing

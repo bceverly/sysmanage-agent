@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 10:58-0500\n"
+"POT-Creation-Date: 2026-12-22 19:58-0500\n"
 "Language: ja\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -469,31 +469,31 @@ msgstr "サーバーから秘密鍵ではないものが送られてきました
 msgid "No tmpfs to stage the key on"
 msgstr "キーを準備するための tmpfs がありません"
 
-#: src/sysmanage_agent/backup/key_files.py:183
-#: src/sysmanage_agent/core/package_vouch.py:56
+#: src/sysmanage_agent/backup/key_files.py:181
+#: src/sysmanage_agent/core/package_vouch.py:57
 msgid "This host is not approved yet"
 msgstr "このホストはまだ承認されていません"
 
-#: src/sysmanage_agent/backup/key_files.py:199
+#: src/sysmanage_agent/backup/key_files.py:197
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "サーバーがバックアップキーを渡しませんでした: HTTP %(status)s、%(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:207
-#: src/sysmanage_agent/core/package_vouch.py:79
+#: src/sysmanage_agent/backup/key_files.py:205
+#: src/sysmanage_agent/core/package_vouch.py:80
 msgid "no reason given"
 msgstr "理由は示されていません"
 
-#: src/sysmanage_agent/backup/key_files.py:226
+#: src/sysmanage_agent/backup/key_files.py:224
 msgid "This operating system has no RAM file system for backup keys"
 msgstr "このオペレーティングシステムにはバックアップキー用の RAM ファイルシステムがありません"
 
-#: src/sysmanage_agent/backup/key_files.py:440
+#: src/sysmanage_agent/backup/key_files.py:438
 #: src/sysmanage_agent/backup/keys_mixin.py:78
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr "この restate はスナップショットに署名できません。restate をアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/key_files.py:443
+#: src/sysmanage_agent/backup/key_files.py:441
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "この restate は暗号化されたリポジトリを復号できません。restate を更新してください。"
 
@@ -534,15 +534,15 @@ msgstr "バックアップポリシーの現在の鍵はポスト量子鍵では
 msgid "The server sent too many signing keys"
 msgstr "サーバーが送信した署名鍵が多すぎます"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:77
+#: src/sysmanage_agent/backup/rekey_mixin.py:79
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "この restate はリポジトリを再鍵化できません。restate をアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:87
+#: src/sysmanage_agent/backup/rekey_mixin.py:90
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "再鍵化は restate-proxy を経由しますが、このホストからは到達できません"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:114
+#: src/sysmanage_agent/backup/rekey_mixin.py:120
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr "この restate は再鍵化の取り消しジャーナルを削除できません。restate をアップグレードしてください。"
 
@@ -2876,7 +2876,7 @@ msgstr ""
 ">>> [CREATE_CHILD_HOST_DUPLICATE] 重複のvm_name=%s queue_message_id=%sをスキップします"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/communication/network_utils.py:161
+#: src/sysmanage_agent/communication/network_utils.py:163
 #, python-format
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "ホスト名が取得できません。デフォルト値を使用します：%s"
@@ -3259,12 +3259,12 @@ msgstr "'%s' にある enrollment_token は無視されます。最上位の 'se
 msgid "Failed to queue synthetic command_result for in-flight journal: %s"
 msgstr "実行中ジャーナルの合成 command_result をキューに入れられませんでした: %s"
 
-#: src/sysmanage_agent/core/package_vouch.py:81
+#: src/sysmanage_agent/core/package_vouch.py:82
 #, python-format
 msgid "The server did not vouch for the package: %s"
 msgstr "サーバーはパッケージを保証しませんでした: %s"
 
-#: src/sysmanage_agent/core/package_vouch.py:132
+#: src/sysmanage_agent/core/package_vouch.py:133
 #, python-format
 msgid "The server could not be asked for the package checksum: %s"
 msgstr "サーバーにパッケージのチェックサムを問い合わせできませんでした: %s"
@@ -3939,33 +3939,33 @@ msgstr "デプロイメント内のファイルの内容が %d バイトを超�
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr "デプロイするファイルのコンテンツと期待されるSHA-256が一致しません"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:162
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:163
 #, python-format
 msgid "Refused deployment plan: %s"
 msgstr "デプロイプランが拒否されました: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:422
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:423
 msgid "no argv"
 msgstr "argv なし"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:482
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:487
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr "ファイルNotFoundError: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:654
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:659
 msgid "timeout"
 msgstr "タイムアウト"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:775
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:780
 msgid "The deployment plan is not an object"
 msgstr "デプロイプランはオブジェクトではありません"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:779
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:784
 msgid "The deployment plan has too many entries"
 msgstr "デプロイプランにエントリが多すぎます"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:783
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:788
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4389,17 +4389,17 @@ msgstr "マルウェアスキャンが時間内に完了しませんでした。
 msgid "A malware scan is already running on this host."
 msgstr "このホストではすでにマルウェアスキャンが実行中です。"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:398
+#: src/sysmanage_agent/operations/malware_scan_operations.py:403
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "%s の隔離が拒否されました: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:415
+#: src/sysmanage_agent/operations/malware_scan_operations.py:420
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "%s の復元が拒否されました: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:430
+#: src/sysmanage_agent/operations/malware_scan_operations.py:435
 #, python-format
 msgid "Quarantine request %s refused by the root helper: %s"
 msgstr "隔離要求 %s はルートヘルパーに拒否されました: %s"
@@ -5644,35 +5644,45 @@ msgstr ""
 "サーバーは、このホストの証明書をこのホストに対して無効として拒否しました "
 "(%s)。エージェントは自動では置き換えません。管理者がサーバー上でこのホストを確認する必要があります。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:188
+#: src/sysmanage_agent/registration/host_certificate.py:192
+#, python-format
+msgid ""
+"The server requires a certificate from this host, and a certificate cannot "
+"be presented over plain HTTP (%s). Configure the agent to connect to the "
+"server over HTTPS."
+msgstr ""
+"サーバーはこのホストの証明書を必要としていますが、暗号化されていない HTTP では証明書を提示できません (%s)。エージェントが HTTPS "
+"でサーバーに接続するように設定してください。"
+
+#: src/sysmanage_agent/registration/host_certificate.py:202
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
 "without one (%s); requesting a certificate now."
 msgstr "サーバーはこのホストに証明書を要求しており、証明書のない接続を拒否しました (%s)。今すぐ証明書を要求します。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:196
+#: src/sysmanage_agent/registration/host_certificate.py:210
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
 "requesting a new certificate now."
 msgstr "サーバーは、このホストの証明書が期限切れのため拒否しました (%s)。今すぐ新しい証明書を要求します。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:218
-#: src/sysmanage_agent/registration/host_certificate.py:248
+#: src/sysmanage_agent/registration/host_certificate.py:232
+#: src/sysmanage_agent/registration/host_certificate.py:262
 #, python-format
 msgid "Certificate check failed: %s"
 msgstr "証明書の確認に失敗しました: %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:333
+#: src/sysmanage_agent/registration/host_certificate.py:347
 msgid "The server's certificate response is not usable"
 msgstr "サーバーの証明書の応答は使用できません"
 
-#: src/sysmanage_agent/registration/host_certificate.py:338
+#: src/sysmanage_agent/registration/host_certificate.py:352
 msgid "The server issued a certificate for a different key"
 msgstr "サーバーは別の鍵に対する証明書を発行しました"
 
-#: src/sysmanage_agent/registration/host_certificate.py:345
+#: src/sysmanage_agent/registration/host_certificate.py:359
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
 "changed server TLS certificate will not be accepted until the pins are reset"
@@ -5681,17 +5691,17 @@ msgstr ""
 "新しいホスト証明書は、ピン留めされたものとは別の CA によって発行されました。ピンを意図的にリセットするまで、変更されたサーバーの TLS "
 "証明書は受け入れられません。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:354
+#: src/sysmanage_agent/registration/host_certificate.py:368
 #, python-format
 msgid "This host's certificate was issued; it is valid until %s"
 msgstr "このホストの証明書が発行されました。有効期限は %s です"
 
-#: src/sysmanage_agent/registration/host_certificate.py:370
+#: src/sysmanage_agent/registration/host_certificate.py:384
 #, python-format
 msgid "No certificate yet: this host is not approved (%s)"
 msgstr "まだ証明書はありません。このホストは承認されていません (%s)"
 
-#: src/sysmanage_agent/registration/host_certificate.py:375
+#: src/sysmanage_agent/registration/host_certificate.py:389
 #, python-format
 msgid ""
 "The server says this host's certificate is still current but did not receive"
@@ -5701,7 +5711,7 @@ msgstr ""
 "サーバーは、このホストの証明書はまだ有効だが受け取っていないと報告しています "
 "(%s)。エージェントとサーバーの間にある何かが証明書を取り除いている可能性があります。エージェントは証明書を保持し、後で再度要求します。"
 
-#: src/sysmanage_agent/registration/host_certificate.py:384
+#: src/sysmanage_agent/registration/host_certificate.py:398
 #, python-format
 msgid "The server did not issue a certificate: HTTP %s, %s"
 msgstr "サーバーは証明書を発行しませんでした: HTTP %s, %s"

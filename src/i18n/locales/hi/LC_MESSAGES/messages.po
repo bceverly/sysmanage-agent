@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 10:58-0500\n"
+"POT-Creation-Date: 2026-12-22 19:58-0500\n"
 "Language: hi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -499,33 +499,33 @@ msgstr "सर्वर ने कुछ ऐसा भेजा जो गुप
 msgid "No tmpfs to stage the key on"
 msgstr "कुंजी तैयार करने के लिए कोई tmpfs नहीं है"
 
-#: src/sysmanage_agent/backup/key_files.py:183
-#: src/sysmanage_agent/core/package_vouch.py:56
+#: src/sysmanage_agent/backup/key_files.py:181
+#: src/sysmanage_agent/core/package_vouch.py:57
 msgid "This host is not approved yet"
 msgstr "यह होस्ट अभी स्वीकृत नहीं है"
 
-#: src/sysmanage_agent/backup/key_files.py:199
+#: src/sysmanage_agent/backup/key_files.py:197
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
 msgstr "सर्वर ने बैकअप कुंजी जारी नहीं की: HTTP %(status)s, %(detail)s"
 
-#: src/sysmanage_agent/backup/key_files.py:207
-#: src/sysmanage_agent/core/package_vouch.py:79
+#: src/sysmanage_agent/backup/key_files.py:205
+#: src/sysmanage_agent/core/package_vouch.py:80
 msgid "no reason given"
 msgstr "कोई कारण नहीं बताया गया"
 
-#: src/sysmanage_agent/backup/key_files.py:226
+#: src/sysmanage_agent/backup/key_files.py:224
 msgid "This operating system has no RAM file system for backup keys"
 msgstr ""
 "इस ऑपरेटिंग सिस्टम में बैकअप कुंजियों के लिए कोई RAM फ़ाइल सिस्टम नहीं है"
 
-#: src/sysmanage_agent/backup/key_files.py:440
+#: src/sysmanage_agent/backup/key_files.py:438
 #: src/sysmanage_agent/backup/keys_mixin.py:78
 msgid "This restate cannot sign a snapshot; upgrade restate."
 msgstr ""
 "यह restate स्नैपशॉट पर हस्ताक्षर नहीं कर सकता; restate को अपग्रेड करें।"
 
-#: src/sysmanage_agent/backup/key_files.py:443
+#: src/sysmanage_agent/backup/key_files.py:441
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr ""
 "यह restate किसी एन्क्रिप्टेड रिपॉज़िटरी को डिक्रिप्ट नहीं कर सकता; restate "
@@ -572,17 +572,17 @@ msgstr "बैकअप नीति की वर्तमान कुंज�
 msgid "The server sent too many signing keys"
 msgstr "सर्वर ने बहुत अधिक हस्ताक्षर कुंजियाँ भेजीं"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:77
+#: src/sysmanage_agent/backup/rekey_mixin.py:79
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr ""
 "यह restate किसी रिपॉज़िटरी को री-की नहीं कर सकता; restate को अपग्रेड करें।"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:87
+#: src/sysmanage_agent/backup/rekey_mixin.py:90
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 "री-की restate-proxy के माध्यम से होता है, जिस तक यह होस्ट नहीं पहुँच सकता"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:114
+#: src/sysmanage_agent/backup/rekey_mixin.py:120
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
 "यह restate री-की का पूर्ववत जर्नल नहीं हटा सकता; restate को अपग्रेड करें।"
@@ -2963,7 +2963,7 @@ msgstr ""
 "को छोड़ दिया"
 
 # KVM/libvirt operations
-#: src/sysmanage_agent/communication/network_utils.py:161
+#: src/sysmanage_agent/communication/network_utils.py:163
 #, python-format
 msgid "Could not determine hostname, using fallback: %s"
 msgstr "होस्टनाम का पता नहीं चल सका, डिफ़ॉल्ट इस्तेमाल कर रहे हैं: %s"
@@ -3375,12 +3375,12 @@ msgstr ""
 "इन-फ्लाइट जर्नल के लिए सिंथेटिक command_result को कतार में डालने में विफल: "
 "%s"
 
-#: src/sysmanage_agent/core/package_vouch.py:81
+#: src/sysmanage_agent/core/package_vouch.py:82
 #, python-format
 msgid "The server did not vouch for the package: %s"
 msgstr "सर्वर ने पैकेज की पुष्टि नहीं की: %s"
 
-#: src/sysmanage_agent/core/package_vouch.py:132
+#: src/sysmanage_agent/core/package_vouch.py:133
 #, python-format
 msgid "The server could not be asked for the package checksum: %s"
 msgstr "सर्वर से पैकेज का चेकसम नहीं मांगा जा सका: %s"
@@ -4075,33 +4075,33 @@ msgstr "एक डिप्लॉयमेंट में एक फ़ाइ�
 msgid "The content of a file to deploy does not match its expected SHA-256"
 msgstr "तैनाती योजना में फ़ाइल की सामग्री अपेक्षित SHA-256 से मेल नहीं खाती"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:162
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:163
 #, python-format
 msgid "Refused deployment plan: %s"
 msgstr "निर्देशित तैनाती योजना अस्वीकृत: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:422
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:423
 msgid "no argv"
 msgstr "argv नहीं"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:482
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:487
 #, python-format
 msgid "FileNotFoundError: %s"
 msgstr "FileNotFoundError: %s"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:654
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:659
 msgid "timeout"
 msgstr "टाइमआउट"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:775
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:780
 msgid "The deployment plan is not an object"
 msgstr "तैनाती योजना एक ऑब्जेक्ट नहीं है"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:779
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:784
 msgid "The deployment plan has too many entries"
 msgstr "तैनाती योजना में प्रविष्टियों की संख्या ज़्यादा है"
 
-#: src/sysmanage_agent/operations/generic_deployment_plan.py:783
+#: src/sysmanage_agent/operations/generic_deployment_plan.py:788
 #: src/sysmanage_agent/operations/script_operations.py:72
 #: src/sysmanage_agent/operations/sequence_bounds.py:66
 #: src/sysmanage_agent/operations/sequence_bounds.py:76
@@ -4540,17 +4540,17 @@ msgstr "मैलवेयर स्कैन समय पर पूरा न�
 msgid "A malware scan is already running on this host."
 msgstr "इस होस्ट पर एक मैलवेयर स्कैन पहले से चल रहा है।"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:398
+#: src/sysmanage_agent/operations/malware_scan_operations.py:403
 #, python-format
 msgid "Quarantine of %s refused: %s"
 msgstr "%s का क्वारंटाइन अस्वीकृत: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:415
+#: src/sysmanage_agent/operations/malware_scan_operations.py:420
 #, python-format
 msgid "Restore of %s refused: %s"
 msgstr "%s की पुनर्स्थापना अस्वीकृत: %s"
 
-#: src/sysmanage_agent/operations/malware_scan_operations.py:430
+#: src/sysmanage_agent/operations/malware_scan_operations.py:435
 #, python-format
 msgid "Quarantine request %s refused by the root helper: %s"
 msgstr "क्वारंटीन अनुरोध %s को रूट हेल्पर ने अस्वीकार कर दिया: %s"
@@ -5831,7 +5831,18 @@ msgstr ""
 "दिया (%s)। एजेंट इसे अपने आप नहीं बदलता; किसी प्रशासक को सर्वर पर इस होस्ट "
 "की जाँच करनी चाहिए।"
 
-#: src/sysmanage_agent/registration/host_certificate.py:188
+#: src/sysmanage_agent/registration/host_certificate.py:192
+#, python-format
+msgid ""
+"The server requires a certificate from this host, and a certificate cannot "
+"be presented over plain HTTP (%s). Configure the agent to connect to the "
+"server over HTTPS."
+msgstr ""
+"सर्वर को इस होस्ट से एक प्रमाणपत्र चाहिए, और सादे HTTP पर प्रमाणपत्र "
+"प्रस्तुत नहीं किया जा सकता (%s)। एजेंट को HTTPS के माध्यम से सर्वर से कनेक्ट"
+" होने के लिए कॉन्फ़िगर करें।"
+
+#: src/sysmanage_agent/registration/host_certificate.py:202
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
@@ -5840,7 +5851,7 @@ msgstr ""
 "सर्वर को इस होस्ट से प्रमाणपत्र चाहिए और उसने बिना प्रमाणपत्र वाला कनेक्शन "
 "अस्वीकार कर दिया (%s); अभी प्रमाणपत्र मांगा जा रहा है।"
 
-#: src/sysmanage_agent/registration/host_certificate.py:196
+#: src/sysmanage_agent/registration/host_certificate.py:210
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
@@ -5849,21 +5860,21 @@ msgstr ""
 "सर्वर ने इस होस्ट के प्रमाणपत्र को अस्वीकार कर दिया क्योंकि उसकी अवधि समाप्त"
 " हो गई है (%s); अभी नया प्रमाणपत्र मांगा जा रहा है।"
 
-#: src/sysmanage_agent/registration/host_certificate.py:218
-#: src/sysmanage_agent/registration/host_certificate.py:248
+#: src/sysmanage_agent/registration/host_certificate.py:232
+#: src/sysmanage_agent/registration/host_certificate.py:262
 #, python-format
 msgid "Certificate check failed: %s"
 msgstr "प्रमाणपत्र जाँच विफल हुई: %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:333
+#: src/sysmanage_agent/registration/host_certificate.py:347
 msgid "The server's certificate response is not usable"
 msgstr "सर्वर का प्रमाणपत्र उत्तर उपयोग योग्य नहीं है"
 
-#: src/sysmanage_agent/registration/host_certificate.py:338
+#: src/sysmanage_agent/registration/host_certificate.py:352
 msgid "The server issued a certificate for a different key"
 msgstr "सर्वर ने किसी दूसरी कुंजी के लिए प्रमाणपत्र जारी किया"
 
-#: src/sysmanage_agent/registration/host_certificate.py:345
+#: src/sysmanage_agent/registration/host_certificate.py:359
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
 "changed server TLS certificate will not be accepted until the pins are reset"
@@ -5873,17 +5884,17 @@ msgstr ""
 " पिन जानबूझकर रीसेट नहीं किए जाते, सर्वर का बदला हुआ TLS प्रमाणपत्र स्वीकार "
 "नहीं किया जाएगा।"
 
-#: src/sysmanage_agent/registration/host_certificate.py:354
+#: src/sysmanage_agent/registration/host_certificate.py:368
 #, python-format
 msgid "This host's certificate was issued; it is valid until %s"
 msgstr "इस होस्ट का प्रमाणपत्र जारी कर दिया गया; यह %s तक मान्य है"
 
-#: src/sysmanage_agent/registration/host_certificate.py:370
+#: src/sysmanage_agent/registration/host_certificate.py:384
 #, python-format
 msgid "No certificate yet: this host is not approved (%s)"
 msgstr "अभी कोई प्रमाणपत्र नहीं: इस होस्ट को स्वीकृति नहीं मिली है (%s)"
 
-#: src/sysmanage_agent/registration/host_certificate.py:375
+#: src/sysmanage_agent/registration/host_certificate.py:389
 #, python-format
 msgid ""
 "The server says this host's certificate is still current but did not receive"
@@ -5894,7 +5905,7 @@ msgstr ""
 "प्राप्त नहीं हुआ (%s)। एजेंट और सर्वर के बीच कुछ उसे हटा रहा हो सकता है; "
 "एजेंट प्रमाणपत्र रखता है और बाद में फिर से अनुरोध करेगा।"
 
-#: src/sysmanage_agent/registration/host_certificate.py:384
+#: src/sysmanage_agent/registration/host_certificate.py:398
 #, python-format
 msgid "The server did not issue a certificate: HTTP %s, %s"
 msgstr "सर्वर ने प्रमाणपत्र जारी नहीं किया: HTTP %s, %s"

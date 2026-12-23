@@ -76,6 +76,18 @@ export SYSMANAGE_CONFIG="${sysmanage_agent_config}"
 # all.  Both variables are overrides the agent already honors.
 export SYSMANAGE_DB_PATH="${sysmanage_agent_dbpath}"
 export SYSMANAGE_LOG_DIR="${sysmanage_agent_logdir}"
+# HOME for the agent's own account: rc.subr runs it with ``su -m``, which keeps
+# the caller's environment, so HOME was "/" at boot (root's /root from a
+# shell) -- neither writable by that account.  The agent keeps state under
+# ~/.sysmanage-agent (the deployment plan's in-flight journal, the quarantine
+# store, network discovery), so every command of a deployment plan failed
+# with "Permission denied: '/.sysmanage-agent'" and the antivirus deploy
+# never started clamd (FreeBSD lab, 2026-12-22).  Its own state directory,
+# as the Linux units do; a root agent keeps root's HOME and its existing
+# quarantine.
+if [ "${sysmanage_agent_user}" != "root" ]; then
+    export HOME="${sysmanage_agent_home:-$(dirname "${sysmanage_agent_dbpath}")}"
+fi
 
 # NO ``-u ${sysmanage_agent_user}`` here.  ``sysmanage_agent_user`` is
 # ${name}_user, an rc.subr knob: when set, run_rc_command wraps the command in

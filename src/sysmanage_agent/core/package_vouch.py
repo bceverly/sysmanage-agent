@@ -16,7 +16,8 @@ its own making there, and its scripts ran as root.
 Now an agent that reaches root through sudo (doas) asks the server for the
 package's hash (``POST /api/agent/package-hashes``): the server reads it from
 the package's publisher itself -- the restate release's ``SHA256SUMS``, the
-agent repository's ``.sha256`` -- for the newest release only, and answers
+agent repository's ``.sha512`` and ``.sha256`` -- for the newest release
+only, and answers
 with a ``package_hashes`` command it signed for this host.  The root helper
 (op ``package_install``, installer/common/agent-helper-plan) checks that
 signature, copies the file where only root can reach it, hashes the copy and

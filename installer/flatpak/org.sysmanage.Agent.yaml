@@ -52,7 +52,7 @@ modules:
   - name: python-dependencies
     buildsystem: simple
     build-commands:
-      - pip3 install --no-build-isolation --prefix=/app --no-index --find-links=. -r requirements-runtime.txt
+      - pip3 install --require-hashes --no-build-isolation --prefix=/app --no-index --find-links=. -r requirements-runtime.txt
     sources:
       - type: archive
         path: pypi-dependencies.tar.gz

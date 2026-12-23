@@ -108,6 +108,9 @@
         <!-- Hash-pinned runtime dependencies (ROADMAP 28.28): install.ps1
              installs from this when it is present. -->
         <File Id="RequirementsLock" Source="..\..\requirements-lock.txt" />
+        <!-- install.ps1 holds every downloaded file to both digests of the
+             lock with it (SHA-256 and SHA-512) before installing. -->
+        <File Id="RequirementsLockTool" Source="..\..\scripts\requirements_lock.py" />
       </Component>
 
       <!-- Service wrapper script -->

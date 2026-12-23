@@ -3,7 +3,11 @@
 # $OpenBSD$
 
 daemon="${TRUEPREFIX}/bin/python3 ${TRUEPREFIX}/libexec/sysmanage-agent/main.py"
-daemon_user="_sysmanage"
+# Root by default, as the release package (installer/openbsd): this port
+# creates no _sysmanage account and installs no doas policy, so a default of
+# _sysmanage named an account that does not exist and rcctl start failed.
+# ``rcctl set sysmanage_agent user <account>`` runs it as another account.
+#daemon_user="_sysmanage"
 daemon_flags=""
 
 # The agent parses NO command-line arguments; "--config" was discarded.  It
@@ -18,6 +22,14 @@ SYSMANAGE_LOG_DIR=/var/log/sysmanage-agent
 . /etc/rc.d/rc.subr
 
 rc_bg=YES
+
+rc_pre() {
+	_owner=${daemon_user:-root}
+	_group=$(id -gn ${_owner})
+	install -d -o ${_owner} -g ${_group} -m 0750 $(dirname ${SYSMANAGE_DB_PATH})
+	install -d -o ${_owner} -g ${_group} -m 0750 ${SYSMANAGE_LOG_DIR}
+	install -d -o ${_owner} -g ${_group} -m 0700 /etc/sysmanage-agent
+}
 rc_reload=NO
 
 # rc.subr starts the daemon through "su -l" (a login shell), which discards
@@ -25,8 +37,17 @@ rc_reload=NO
 # Exporting them left the database in the daemon's working directory on every
 # rcctl start (found on OpenBSD 7.9, 2026-12-10).  env execs python, so the
 # process still matches pexp.
+# HOME likewise: "su -l" sets the account's own, /nonexistent for
+# _sysmanage, and the agent keeps state under ~/.sysmanage-agent (the
+# deployment plan's in-flight journal, the quarantine, network discovery), so
+# every deployment plan command failed as on FreeBSD (lab, 2026-12-22).  An
+# account other than root gets its own state directory; root keeps /root.
 rc_start() {
-	rc_exec "env SYSMANAGE_CONFIG=${SYSMANAGE_CONFIG} \
+	_home=/root
+	if [ "${daemon_user:-root}" != root ]; then
+		_home=$(dirname ${SYSMANAGE_DB_PATH})
+	fi
+	rc_exec "env HOME=${_home} SYSMANAGE_CONFIG=${SYSMANAGE_CONFIG} \
 	    SYSMANAGE_DB_PATH=${SYSMANAGE_DB_PATH} \
 	    SYSMANAGE_LOG_DIR=${SYSMANAGE_LOG_DIR} \
 	    ${daemon} ${daemon_flags}"

@@ -64,6 +64,8 @@ SHARED = [
         ["sysmanage"],
     ),
     ("scripts/release_signing.py", "scripts/release_signing.py", ["sysmanage"]),
+    # SHA-512 beside every release file and repository package (28.28).
+    ("scripts/release-checksums.sh", "scripts/release-checksums.sh", ["sysmanage"]),
 ]
 
 

@@ -11,8 +11,8 @@ Alpine ran ``apk upgrade sysmanage-agent``, which cannot work: no apk
 repository carries the agent (2026-12-09)::
 
     <base>/<channel>/latest.txt                     -> 3.15.0.28
-    <base>/<channel>/packages/<v>/<asset>(.sha256)
-    <base>/openbsd/packages/<v>/<release>/sysmanage-agent-<v>p0.tgz(.sha256)
+    <base>/<channel>/packages/<v>/<asset>(.sha512, .sha256)
+    <base>/openbsd/packages/<v>/<release>/sysmanage-agent-<v>p0.tgz(.sha512, .sha256)
 
 So here: read ``latest.txt``, download the package and its checksum, refuse
 it unless they match, and hand the install to something that outlives the
@@ -70,6 +70,7 @@ _LEADING_VERSION = re.compile(r"\d+(?:\.\d+)*", re.ASCII)
 # same place, so over plain http anyone on the path could replace both.
 _URL = re.compile(r"https://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~\-/]*)?", re.ASCII)
 _HEX64 = re.compile(r"[0-9a-fA-F]{64}")  # NOSONAR - ASCII only on purpose
+_HEX128 = re.compile(r"[0-9a-fA-F]{128}")  # NOSONAR - ASCII only on purpose
 # The OpenBSD package's own name: the release job builds with REVISION = 0.
 OPENBSD_NAME = "sysmanage-agent-{v}p0.tgz"
 # Each BSD's own name for a processor, as its packages carry it (FreeBSD's
@@ -254,16 +255,37 @@ def latest_version(base: str, chan: str, fetch=_fetch) -> str:
     return text
 
 
+def _published_digests(url: str, fetch) -> dict:
+    """{algorithm: hex} for each checksum file published beside ``url``.
+
+    SHA-512 since 28.28 (2026-12-22), SHA-256 kept for the transition
+    releases: every one published must match, so a file that answers is
+    never skipped; one that does not answer (404, or an older release
+    without it) is."""
+    found = {}
+    for algorithm, shape in (("sha512", _HEX128), ("sha256", _HEX64)):
+        try:
+            text = fetch(f"{url}.{algorithm}", 4096)
+        except UpgradeError:
+            continue
+        words = text.decode("ascii", "replace").split()
+        if not words or not shape.fullmatch(words[0]):
+            raise UpgradeError(f"{url}.{algorithm} is not a {algorithm} checksum")
+        found[algorithm] = words[0].lower()
+    return found
+
+
 def download(base: str, chan: str, asset: str, version: str, into: str,
              fetch=_fetch) -> str:  # fmt: skip
-    """The package, verified against its published SHA-256; its path."""
+    """The package, verified against every published checksum; its path."""
     url = f"{base}/{chan}/packages/{version}/{asset}"
-    expected = fetch(url + ".sha256", 4096).decode("ascii", "replace").split()
-    if not expected or not _HEX64.fullmatch(expected[0]):
+    expected = _published_digests(url, fetch)
+    if not expected:
         raise UpgradeError(f"no checksum published for {asset}")
     data = fetch(url, MAX_PACKAGE_BYTES)
-    if hashlib.sha256(data).hexdigest() != expected[0].lower():
-        raise UpgradeError(f"{asset} does not match its published checksum")
+    for algorithm, digest in expected.items():
+        if hashlib.new(algorithm, data).hexdigest() != digest:
+            raise UpgradeError(f"{asset} does not match its published checksum")
     path = os.path.join(into, os.path.basename(asset))
     with open(path, "wb") as handle:
         handle.write(data)

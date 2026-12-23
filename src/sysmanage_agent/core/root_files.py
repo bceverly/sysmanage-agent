@@ -121,6 +121,12 @@ def offsite_prune(dataset: str, snapshot: str) -> Optional[str]:
     return _outcome(root_helper.request_sync(payload))
 
 
+def scan_snapshot_remove(dataset: str, snapshot: str) -> Optional[str]:
+    """One of the malware scan's own older ZFS snapshots (never the newest)."""
+    payload = {"op": "scan_snapshot_remove", "dataset": dataset, "snapshot": snapshot}
+    return _outcome(root_helper.request_sync(payload))
+
+
 async def seal_remove(seal: Dict[str, Any], run_id: str, signed: Dict[str, Any]):
     """One seal (``seal`` is the policy's seal block, ``run_id`` the seal's)."""
     payload = {"op": "seal_remove", "mode": seal.get("mode"), "run_id": run_id,

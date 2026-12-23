@@ -293,7 +293,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/hostname ^[A-Za-z0-9][A-Za-z0-9.-]{0,25
 # second group with the gid of wheel or operator) or ``-M`` (members), and
 # never a system account (``pw userdel root`` went through, 28.3).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- (/usr/sbin/)?pw (userdel [A-Za-z_][A-Za-z0-9_.-]{0,31}( -r)?|groupadd [A-Za-z_][A-Za-z0-9_.-]{0,31}( -g [0-9]{1,10})?|groupdel [A-Za-z_][A-Za-z0-9_.-]{0,31})$
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- (/sbin/)?zfs (snapshot|create) [A-Za-z0-9 ._:/@=-]+$
+# zfs diff: the malware scan's change detection, between its own
+# ``<dataset>@sysmanage-scan-<time>`` snapshots only (the helper's ZFS_SCAN).
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- (/sbin/)?zfs (snapshot|create|diff) [A-Za-z0-9 ._:/@=-]+$
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run -- (/usr/local/sbin/)?restate init [A-Za-z0-9 ._/-]+$
 # kill_process for a process that is not the agent's own: one process id,
 # never 1 (init) or -1 (every process, which ``kill -s KILL *`` allowed).

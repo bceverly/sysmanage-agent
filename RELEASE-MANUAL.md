@@ -380,6 +380,19 @@ VERSION=1.2.3 make snap-strict
 VERSION=1.2.3 make flatpak
 ```
 
+`installer-deb` and `installer-rpm` stage their sources with the same scripts
+the release workflow runs (`scripts/vendor-wheels.sh`,
+`scripts/stage-deb-source.sh`, `scripts/stage-rpm-source.sh`), so a local
+package carries the same hash-checked wheels and files as the released one.
+`installer-rpm` builds for EL9 unless `RPM_EL=8` or `RPM_EL=azl3` is given.
+`SKIP_SIGN=1` leaves either package unsigned, for a test build without the
+signing key.
+Every RPM, local or released, is built in the v4 package format
+(`--define "_rpmformat 4"`) and signed with `--rpmv4` where rpm 6 is the
+builder: rpm 6 (Ubuntu 26.04) otherwise makes v6 packages signed only in a
+header that the rpm 4 of EL8, EL9, Azure Linux and SUSE cannot read. The
+release refuses an RPM whose lead is not v4 or that lacks the v4 signature.
+
 ### Publish to a single repository
 
 ```bash

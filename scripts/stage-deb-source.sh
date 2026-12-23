@@ -3,17 +3,20 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 #
-# stage-deb-source.sh VERSION -- lay out ../sysmanage-agent-VERSION and its
-# orig tarball for dpkg-buildpackage, from this checkout (with sbom/ and
-# vendor/ already made).
+# stage-deb-source.sh VERSION [DEST] -- lay out DEST (default
+# ../sysmanage-agent-VERSION) and its orig tarball beside it for
+# dpkg-buildpackage, from this checkout (with sbom/ and vendor/ already made;
+# VENDOR names another wheel directory).
 #
 # Shared by the release workflow's native .deb job (amd64, arm64) and its
 # emulated one (ppc64el, s390x; 2026-12-13, ROADMAP 28.22) so the two
-# packages cannot come to differ in what they carry.
+# packages cannot come to differ in what they carry, and by `make
+# installer-deb`, so a local .deb carries what the released one does.
 set -eu
 
-VERSION="${1:?usage: $0 VERSION}"
-DEST="../sysmanage-agent-$VERSION"
+VERSION="${1:?usage: $0 VERSION [DEST]}"
+DEST="${2:-../sysmanage-agent-$VERSION}"
+VENDOR="${VENDOR:-vendor}"
 
 mkdir -p "$DEST"
 cp -r src "$DEST/"
@@ -37,6 +40,7 @@ cp installer/python/pinned_python.py installer/python/build-python-deb.sh "$DEST
 
 # The SBOM, and the wheels for the offline pip install (debian/rules).
 cp -r sbom "$DEST/"
-cp -r vendor "$DEST/"
+rm -rf "$DEST/vendor"
+cp -r "$VENDOR" "$DEST/vendor"
 
-(cd .. && tar czf "sysmanage-agent_$VERSION.orig.tar.gz" "sysmanage-agent-$VERSION/")
+(cd "$(dirname "$DEST")" && tar czf "sysmanage-agent_$VERSION.orig.tar.gz" "$(basename "$DEST")/")

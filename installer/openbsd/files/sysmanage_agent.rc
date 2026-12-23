@@ -78,8 +78,17 @@ rc_pre() {
 # Exporting them left the database in the daemon's working directory
 # (/root/agent.db) on every rcctl start (found on OpenBSD 7.9, 2026-12-10).
 # env execs python, so the process still matches pexp.
+# HOME likewise: "su -l" sets the account's own, /nonexistent for
+# _sysmanage, and the agent keeps state under ~/.sysmanage-agent (the
+# deployment plan's in-flight journal, the quarantine, network discovery), so
+# every deployment plan command failed as on FreeBSD (lab, 2026-12-22).  An
+# account other than root gets its own state directory; root keeps /root.
 rc_start() {
-	rc_exec "env SYSMANAGE_CONFIG=${SYSMANAGE_CONFIG} \
+	_home=/root
+	if [ "${daemon_user:-root}" != root ]; then
+		_home=$(dirname ${SYSMANAGE_DB_PATH})
+	fi
+	rc_exec "env HOME=${_home} SYSMANAGE_CONFIG=${SYSMANAGE_CONFIG} \
 	    SYSMANAGE_DB_PATH=${SYSMANAGE_DB_PATH} \
 	    SYSMANAGE_LOG_DIR=${SYSMANAGE_LOG_DIR} \
 	    ${daemon} ${daemon_flags}"

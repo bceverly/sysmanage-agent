@@ -182,6 +182,20 @@ class HostCertificateManager:
                 message,
             )
             return
+        if code == "host_certificate_required" and not self._endpoint().uses_tls:
+            # Over plain HTTP no certificate can be presented or requested:
+            # "requesting a certificate now" was logged on every refusal while
+            # nothing was requested (lab agent on http://127.0.0.1:8080 under
+            # a new installation's enforcement, 2026-12-22).
+            self.logger.error(
+                _(
+                    "The server requires a certificate from this host, and a "
+                    "certificate cannot be presented over plain HTTP (%s). "
+                    "Configure the agent to connect to the server over HTTPS."
+                ),
+                message,
+            )
+            return
         if code == "host_certificate_required":
             self.logger.warning(
                 _(

@@ -522,3 +522,21 @@ def test_a_first_certificate_before_the_connection_reconnects_it_once_up(store, 
         with patch.object(host_certificate.server_identity, "first_pin"):
             asyncio.run(scenario())
     assert agent.running is False
+
+
+def test_a_plain_http_agent_is_told_it_cannot_present_one(store):
+    """Under enforcement an agent on plain HTTP was refused on every
+    connection and logged "requesting a certificate now" each time, though
+    over HTTP nothing is ever requested (lab, 2026-12-22)."""
+    agent = _agent(store, server={"url": "http://127.0.0.1:8080"})
+    manager = HostCertificateManager(agent)
+    with patch.object(manager, "kick") as kick:
+
+        async def scenario():
+            manager.certificate_refused("host_certificate_required", "x")
+
+        asyncio.run(scenario())
+    kick.assert_not_called()
+    agent.logger.warning.assert_not_called()
+    (logged,) = agent.logger.error.call_args_list
+    assert "plain HTTP" in logged.args[0] and "HTTPS" in logged.args[0]

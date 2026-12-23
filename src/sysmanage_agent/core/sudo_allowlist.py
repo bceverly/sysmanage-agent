@@ -419,7 +419,9 @@ HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
     # pkg_add takes a file, and sudo kept the caller's directory: names only,
     # from / (the helper's NETBSD_RUN_SHAPES); userdel / groupdel never a
     # system account.
-    "NetBSD": frozenset({"pkg_add", "pkg_delete", "userdel", "groupdel"}),
+    # zfs snapshot / diff: the malware scan's change detection, its own
+    # ``sysmanage-scan-<time>`` snapshots only (HELPER_RUN_SUBCOMMANDS).
+    "NetBSD": frozenset({"pkg_add", "pkg_delete", "userdel", "groupdel", "zfs"}),
     # doas cannot hold these to the agent's forms: the helper's ``run`` on
     # standard input (core.helper_relay), its OPENBSD_RUN_SHAPES.
     "OpenBSD": frozenset(
@@ -455,7 +457,9 @@ HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
 # regular expressions.
 HELPER_RUN_SUBCOMMANDS: Dict[str, Dict[str, FrozenSet[str]]] = {
     "Linux": {
-        "zfs": frozenset({"send", "receive", "snapshot", "create"}),
+        # diff: the malware scan's change detection, between its own
+        # ``sysmanage-scan-<time>`` snapshots only (2026-12-22).
+        "zfs": frozenset({"send", "receive", "snapshot", "create", "diff"}),
         "restate": frozenset({"init"}),
         # The seal's snapshots and Prepare's / swap's new subvolumes, and
         # ``device stats <mount>`` (sudoers' ``device stats *`` took ``-z``,
@@ -464,9 +468,11 @@ HELPER_RUN_SUBCOMMANDS: Dict[str, Dict[str, FrozenSet[str]]] = {
         "btrfs": frozenset({"subvolume", "device"}),
     },
     "FreeBSD": {
-        "zfs": frozenset({"snapshot", "create"}),
+        "zfs": frozenset({"snapshot", "create", "diff"}),
         "restate": frozenset({"init"}),
     },
+    # ``list`` too: NetBSD's /dev/zfs is root's alone (lab, 2026-12-22).
+    "NetBSD": {"zfs": frozenset({"list", "snapshot", "diff"})},
 }
 
 # Roles whose tools a host's sudo grants only while it has the role (28.3,

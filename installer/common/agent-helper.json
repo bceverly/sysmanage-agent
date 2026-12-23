@@ -57,6 +57,10 @@
     "comment": "SysManage's own swap: <mount>/sysmanage.swap, the btrfs subvolume <mount>/sysmanage-swap (mount /, /var, /home or /usr) or the ZFS volume <pool>/sysmanage-swap, never one still in use.",
     "enabled": true
   },
+  "malware_scan": {
+    "comment": "The malware scan's own ZFS snapshots for its change detection: <dataset>@sysmanage-scan-<time>, never a dataset's newest one (the next scan compares with it).",
+    "enabled": true
+  },
   "backup_storage": {
     "comment": "A storage host's backup removals. seal_remove (signed seal run): one sysmanage-<uuid> seal, never the newest, never one younger than seal_min_age_days. offsite_prune: one sysmanage-offsite-<time> snapshot, never one of the two newest. storage_retire (signed retire run): the restate repository it names. roots: when not empty, every storage path must resolve inside one of these. max_timeout: seconds one removal may run.",
     "enabled": true,

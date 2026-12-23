@@ -32,6 +32,7 @@ on:
     paths:
       - "requirements-lock.txt"
       - "requirements-lock-pip.txt"
+      - "requirements-lock-build.txt"
       - "scripts/requirements_lock.py"
       - ".github/workflows/riscv64-wheels.yml"
       - "installer/python/pinned_python.py"
@@ -85,7 +86,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ matrix.arch }}-wheels
-          key: ${{ matrix.arch }}-wheels-locked-${{ matrix.release }}-${{ hashFiles('requirements-lock.txt', 'requirements-lock-pip.txt', 'scripts/requirements_lock.py', 'installer/python/pinned_python.py') }}
+          key: ${{ matrix.arch }}-wheels-locked-${{ matrix.release }}-${{ hashFiles('requirements-lock.txt', 'requirements-lock-pip.txt', 'requirements-lock-build.txt', 'scripts/requirements_lock.py', 'installer/python/pinned_python.py') }}
 
       - name: Enable ${{ matrix.arch }} emulation
         if: steps.cache.outputs.cache-hit != 'true'
@@ -145,7 +146,11 @@ jobs:
             # included: PyPI wheels for this processor where they exist, built
             # from the pinned source archive where they do not, every
             # download held to its pinned digest.
-            /tmp/v/bin/pip wheel --prefer-binary --require-hashes -r requirements-lock.txt -w "$ARCH-wheels"
+            # Build dependencies too (2026-12-22): pip installs the build
+            # tools of an sdist only at the versions and digests of
+            # requirements-lock-build.txt (--build-constraint, pip 25.3+).
+            /tmp/v/bin/pip wheel --prefer-binary --build-constraint requirements-lock-build.txt \
+              --require-hashes -r requirements-lock.txt -w "$ARCH-wheels"
             # What debian/rules will check: every wheel at its locked version.
             /tmp/v/bin/python -I scripts/requirements_lock.py local-lock \
               "$ARCH-wheels" /tmp/package-lock.txt requirements-lock.txt

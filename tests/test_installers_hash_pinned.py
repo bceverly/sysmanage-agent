@@ -34,6 +34,8 @@ ALL_PIP = [
     "scripts/link-openbsd-package.sh",
     "installer/ubuntu-snap/snapcraft.yaml",
     "installer/ubuntu-snap-strict/snapcraft.yaml",
+    # The release's and `make installer-deb/rpm`'s vendored wheels.
+    "scripts/vendor-wheels.sh",
 ]
 
 _PIP_INSTALL = re.compile(r"\bpip3?\s+install\b")
@@ -108,7 +110,12 @@ def test_the_macos_pkg_postinstall_is_hash_pinned():
 
 def test_the_windows_install_has_no_unpinned_fallback():
     install = _read("installer/windows/install.ps1")
-    assert '@("-m", "pip", "install", "--require-hashes", "-r", $LockFile' in install
+    # Downloaded hash-pinned, held to both digests, installed from there
+    # (tests/test_windows_sha512_verify.py).
+    assert (
+        '@("-m", "pip", "download", "--require-hashes", "-d", $PinnedDir, "-r", $LockFile'
+        in install
+    )
     assert "requirements-prod.txt" not in install
 
 
@@ -146,9 +153,14 @@ def test_the_deb_derives_its_lock_from_the_vendored_wheels():
 
 def test_the_rpm_sources_carry_the_locks():
     workflow = _read(".github/workflows/build-and-release.yml")
+    # SUSE stages in the workflow; EL in scripts/stage-rpm-source.sh, which
+    # the workflow and `make installer-rpm` share.
     assert (
         workflow.count('cp requirements-lock.txt requirements-lock-pip.txt "$TAR_DIR/"')
-        == 2
+        == 1
+    )
+    assert 'cp requirements-lock.txt requirements-lock-pip.txt "$TAR_DIR/"' in _read(
+        "scripts/stage-rpm-source.sh"
     )
     assert (
         workflow.count(
@@ -186,3 +198,70 @@ def test_the_snaps_install_the_verified_lock_offline():
     carried = "requirements-lock.txt scripts/requirements_lock.py"
     assert carried in _read(".github/workflows/build-and-release.yml")
     assert carried in _read("Makefile")
+
+
+# --- 2026-12-22: Flatpak, Makefile vendor targets, build tools ---
+
+
+def _makefile_pip_downloads():
+    return [
+        command.strip()
+        for line in _commands(_read("Makefile"))
+        for command in line.split(";")
+        if re.search(r"\bpip3 download\b", command)
+    ]
+
+
+def test_the_flatpak_installs_the_lock_held_to_both_digests():
+    """`make flatpak` downloaded the unpinned requirements.txt minus a grep
+    of dev tools, unchecked; it now does what the release's build-flatpak job
+    does: the lock, --require-hashes, then both digests."""
+    makefile = _read("Makefile")
+    assert (
+        "cp requirements-lock.txt installer/flatpak/requirements-runtime.txt"
+        in makefile
+    )
+    assert 'grep -v "^semgrep' not in makefile
+    assert (
+        "requirements_lock.py verify installer/flatpak/pypi-dependencies"
+        " requirements-lock.txt" in makefile
+    )
+    manifest = _read("installer/flatpak/org.sysmanage.Agent.yaml")
+    assert "pip3 install --require-hashes --no-build-isolation" in manifest
+    workflow = _read(".github/workflows/build-and-release.yml")
+    assert (
+        "pip3 download --require-hashes -r requirements-lock.txt"
+        " -d installer/flatpak/pypi-dependencies" in workflow
+    )
+
+
+def test_the_makefile_vendor_downloads_are_hash_pinned():
+    lines = _makefile_pip_downloads()
+    assert lines
+    assert [line for line in lines if "--require-hashes" not in line] == []
+    makefile = _read("Makefile")
+    # The Python 3.9 passes fetched async-timeout and tomli by range, unpinned.
+    assert "async-timeout" not in makefile
+    assert "--python-version 3.9" not in makefile
+    assert makefile.count('requirements_lock.py" verify /tmp/vendor') == 2
+    assert "requirements_lock.py verify vendor requirements-lock.txt" in makefile
+
+
+def test_the_build_tools_lock_is_the_servers():
+    """requirements-lock-build.txt (pip --build-constraint for the wheel
+    builds of riscv64-wheels.yml) is sysmanage's file, synced by its
+    scripts/sync_cross_tooling.py."""
+    text = _read("requirements-lock-build.txt")
+    assert "\n# derive: " in text and "--standalone" in text
+    server = ROOT.parent / "sysmanage" / "requirements-lock-build.txt"
+    if server.exists():
+        assert server.read_text(encoding="utf-8") == text
+    workflow = _read(".github/workflows/riscv64-wheels.yml")
+    assert "--build-constraint requirements-lock-build.txt" in workflow
+
+
+def test_a_release_never_publishes_an_unsigned_flatpak_summary():
+    workflow = _read(".github/workflows/build-and-release.yml")
+    start = workflow.index('elif [ "${APT_SIGN_REQUIRED:-0}" = "1" ]; then')
+    branch = workflow[start : workflow.index("else", start)]
+    assert "FP_FAILED=1" in branch

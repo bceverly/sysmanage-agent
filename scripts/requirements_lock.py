@@ -699,7 +699,15 @@ DERIVED_HEADER = """\
 # Versions: {versions}.
 # `requirements_lock.py check` fails when {stale} changes.
 """
-_DERIVE_OPTIONS = ("--require", "--cap", "--free", "--python")
+# Option -> spec key.  Lists collect every value; "python" keeps the last;
+# a flag (no value) sets its key to True.
+_DERIVE_OPTIONS = {
+    "--require": "require",
+    "--cap": "cap",
+    "--free": "free",
+    "--python": "python",
+}
+_DERIVE_FLAGS = {"--standalone": "standalone"}
 _DERIVE_GLOBS = (
     "requirements-lock-*.txt",
     "*/requirements-lock*.txt",
@@ -711,23 +719,28 @@ def _text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def _take_option(spec: dict, token: str, tokens: list) -> None:
+    """Apply one derive-line option (and its value, popped from tokens)."""
+    if token in _DERIVE_FLAGS:
+        spec[_DERIVE_FLAGS[token]] = True
+        return
+    key = _DERIVE_OPTIONS.get(token)
+    if not key or not tokens:
+        raise LockError(f"derive: cannot read {token!r}")
+    value = tokens.pop(0)
+    if isinstance(spec[key], list):
+        spec[key].append(value)
+    else:
+        spec[key] = value
+
+
 def parse_spec(text: str) -> dict:
     """The options of a derive line (``--require`` at least once)."""
     tokens = shlex.split(text)
     spec = {"require": [], "cap": [], "free": [], "python": "3.11"}
     spec["standalone"] = False
     while tokens:
-        token = tokens.pop(0)
-        if token == "--standalone":
-            spec["standalone"] = True
-        elif token in _DERIVE_OPTIONS and tokens:
-            value = tokens.pop(0)
-            if token == "--python":
-                spec["python"] = value
-            else:
-                spec[token[2:]].append(value)
-        else:
-            raise LockError(f"derive: cannot read {token!r}")
+        _take_option(spec, tokens.pop(0), tokens)
     if not spec["require"]:
         raise LockError("derive: name at least one --require")
     if not re.fullmatch(r"3\.\d+", spec["python"]):

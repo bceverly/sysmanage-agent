@@ -186,25 +186,49 @@ try {
             # pip also honors PIP_FIND_LINKS / PIP_NO_INDEX set by an operator.
             # Otherwise PyPI, three attempts with backoff: a single DNS / TLS
             # blip should not cost the install (pip is idempotent).
+            # SHA-512 (ROADMAP 28.28): pip accepts a file matching EITHER
+            # digest the lock lists, so the files are downloaded first, each
+            # held to BOTH its SHA-256 and its SHA-512 by requirements_lock.py
+            # (the MSI carries it), and installed from that folder alone.
             $WheelsDir = Join-Path $InstallDir "wheels"
-            $pipArgs = @("-m", "pip", "install", "--require-hashes", "-r", $LockFile, "--disable-pip-version-check")
+            $PinnedDir = Join-Path $InstallDir "pip-pinned"
+            $LockTool = Join-Path $InstallDir "requirements_lock.py"
+            if (Test-Path $PinnedDir) { Remove-Item -Path $PinnedDir -Recurse -Force -ErrorAction SilentlyContinue }
+            $pipArgs = @("-m", "pip", "download", "--require-hashes", "-d", $PinnedDir, "-r", $LockFile, "--disable-pip-version-check")
             if (Test-Path $WheelsDir) {
                 $pipArgs += @("--no-index", "--find-links", $WheelsDir)
             }
             Write-Log "Running: pip $($pipArgs[2..($pipArgs.Count - 1)] -join ' ')"
-            Write-Stage "12" "pip install starting"
+            Write-Stage "12" "pip download starting"
             $pipAttempts = 3
             for ($pipTry = 1; $pipTry -le $pipAttempts; $pipTry++) {
                 & $NewPython @pipArgs 2>&1 | Tee-Object -FilePath $LogFile -Append
                 if ($LASTEXITCODE -eq 0) { break }
                 if ($pipTry -lt $pipAttempts) {
                     $wait = $pipTry * 10
-                    Write-Log "pip install attempt $pipTry/$pipAttempts failed (exit $LASTEXITCODE); retrying in ${wait}s..."
+                    Write-Log "pip download attempt $pipTry/$pipAttempts failed (exit $LASTEXITCODE); retrying in ${wait}s..."
                     Start-Sleep -Seconds $wait
                 }
             }
-            Write-Stage "13" "pip install LASTEXITCODE=$LASTEXITCODE"
             $built = ($LASTEXITCODE -eq 0)
+            if ($built) {
+                if (-not (Test-Path $LockTool)) {
+                    Write-Log "ERROR: requirements_lock.py not found at $LockTool"
+                    $built = $false
+                } else {
+                    Write-Log "Checking every downloaded file against both digests in requirements-lock.txt..."
+                    & $NewPython -I $LockTool verify $PinnedDir $LockFile 2>&1 | Tee-Object -FilePath $LogFile -Append
+                    $built = ($LASTEXITCODE -eq 0)
+                    if (-not $built) { Write-Log "ERROR: a downloaded file is not the one requirements-lock.txt pins; nothing was installed" }
+                }
+            }
+            if ($built) {
+                Write-Stage "12b" "pip install (offline, verified files) starting"
+                & $NewPython -m pip install --require-hashes --no-index --find-links $PinnedDir -r $LockFile --disable-pip-version-check 2>&1 | Tee-Object -FilePath $LogFile -Append
+                $built = ($LASTEXITCODE -eq 0)
+            }
+            Remove-Item -Path $PinnedDir -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Stage "13" "pip install LASTEXITCODE=$LASTEXITCODE"
         }
 
         if (-not $built) {

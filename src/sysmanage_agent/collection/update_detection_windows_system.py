@@ -50,6 +50,39 @@ def _definition_category(category) -> bool:
     )
 
 
+# The Windows Update classification "Security Updates" (the same id in every
+# language).  An update is a security update when it is in it, or when the
+# Microsoft Security Response Center rated it Critical or Important.  The old
+# test also took "kb" or "cumulative" anywhere in the title, which almost
+# every update has (the Malicious Software Removal Tool, .NET previews).
+SECURITY_UPDATES_CATEGORY_ID = "0fa1201d-4330-4fa8-8ae9-b877473b6441"
+_SECURITY_SEVERITIES = ("critical", "important")
+
+
+def _security_category(category) -> bool:
+    if isinstance(category, dict):
+        if (
+            str(category.get("Id") or "").strip().lower()
+            == SECURITY_UPDATES_CATEGORY_ID
+        ):
+            return True
+        category = category.get("Name") or ""
+    return str(category).strip().lower() == "security updates"
+
+
+def is_security_update(update) -> bool:
+    """Is this Windows Update entry a security update?"""
+    if not isinstance(update, dict):
+        return False
+    categories = update.get("Categories") or []
+    if isinstance(categories, (dict, str)):
+        categories = [categories]
+    if isinstance(categories, list) and any(map(_security_category, categories)):
+        return True
+    severity = str(update.get("SeverityText") or "").strip().lower()
+    return severity in _SECURITY_SEVERITIES
+
+
 def is_definition_update(update) -> bool:
     """Is this Windows Update entry a Defender definition update?"""
     if not isinstance(update, dict):
@@ -191,19 +224,7 @@ class WindowsSystemDetectorMixin:
         Determines the update type (security vs regular) based on categories,
         severity, and title keywords.
         """
-        categories = update.get("Categories", [])
-        severity = update.get("SeverityText", "").lower()
-        title = update.get("Title", "").lower()
-        category_text = self._extract_category_text(categories)
-
-        is_security = (
-            "security" in category_text
-            or "critical" in severity
-            or "important" in severity
-            or "security" in title
-            or "cumulative" in title
-            or "kb" in title
-        )
+        is_security = is_security_update(update)
 
         return {
             "package_name": update.get("Title", "Unknown Update"),
@@ -211,6 +232,10 @@ class WindowsSystemDetectorMixin:
             "available_version": f"Rev.{update.get('RevisionNumber', 'unknown')}",
             "package_manager": "Windows Update",
             "update_type": "security" if is_security else "regular",
+            # What the server stores and counts (it never read update_type):
+            # every Windows update was an "enhancement" there before
+            # (lab, 2026-12-23).
+            "is_security_update": is_security,
             "description": update.get("Description", ""),
             "size": self._format_size_mb(update.get("SizeInBytes", 0)),
             "categories": update.get("Categories", ""),

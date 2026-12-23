@@ -17,7 +17,7 @@
 #         powerpc64le (FreeBSD), aarch64, riscv64 (NetBSD)
 #
 # It copies the recipe (installer/bsd-python, installer/bsd-lab, the
-# product's hash-pinned requirements-lock.txt and scripts/requirements_lock.py,
+# product's hash-pinned locks and scripts/requirements_lock.py,
 # which checks the downloads) to HOST:sysmanage-runtime-leg, runs
 # installer/bsd-lab/runtime-leg.sh there with the same settings the CI leg
 # uses (the matrix entry of job bsd-runtime), and brings bsd-runtime/ back.
@@ -94,7 +94,12 @@ fi
 
 echo "== Copying the recipe to $HOST"
 ssh "$HOST" 'rm -rf sysmanage-runtime-leg && mkdir -p sysmanage-runtime-leg/installer'
-tar -cf - installer/bsd-python installer/bsd-lab requirements-lock.txt scripts/requirements_lock.py |
+# The build locks too (installer/bsd-python/pinned-install.sh); only
+# sysmanage has requirements-lock-psycopg-c-build.txt.
+LOCKS=$(ls requirements-lock.txt requirements-lock-pip.txt requirements-lock-build.txt \
+	requirements-lock-psycopg-c-build.txt 2>/dev/null)
+# shellcheck disable=SC2086  # LOCKS is a word list
+tar -cf - installer/bsd-python installer/bsd-lab $LOCKS scripts/requirements_lock.py |
 	ssh "$HOST" 'cd sysmanage-runtime-leg && tar -xf -'
 ssh "$HOST" 'cat > sysmanage-runtime-leg/leg-settings.sh' < "$SETTINGS"
 

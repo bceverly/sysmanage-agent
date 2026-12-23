@@ -449,3 +449,53 @@ def test_netbsd_pkg_add_runs_by_name_only(env, argv, ok):
     else:
         with pytest.raises(env.helper.Refused):
             env.run["run_argv"](argv)
+
+
+# --- SHA-512 beside SHA-256 (28.28, 2026-12-22) ---
+
+
+def _digests_request(env, signer, params):
+    """A request whose signed ``package_hashes`` carries ``params``."""
+    request = env.request()
+    request["envelope"] = sign(signer, params, "package_hashes")
+    return request
+
+
+GOOD512 = hashlib.sha512(BODY).hexdigest()
+GOOD256 = hashlib.sha256(BODY).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"package_sha512": {NAME: GOOD512}, "package_sha256": {NAME: GOOD256}},
+        {"package_sha512": {NAME: GOOD512}},
+        {"package_sha256": {NAME: GOOD256}},
+    ],
+    ids=["both", "sha512-only", "sha256-only (older server or release)"],
+)
+def test_every_signed_digest_that_matches_installs_it(
+    env, server, params
+):  # pylint: disable=redefined-outer-name
+    assert env.call(_digests_request(env, server, params))["ok"]
+
+
+@pytest.mark.parametrize(
+    "params, code",
+    [
+        ({"package_sha512": {NAME: "0" * 128}, "package_sha256": {NAME: GOOD256}},
+         "mismatch"),
+        ({"package_sha512": {NAME: GOOD512}, "package_sha256": {NAME: "0" * 64}},
+         "mismatch"),
+        ({"package_sha512": {NAME: "0" * 128}}, "mismatch"),
+        ({"package_sha512": {NAME: GOOD256}}, "not_signed"),
+        ({"package_sha512": {"other.pkg": GOOD512}}, "not_signed"),
+    ],
+    ids=["sha512-wrong", "sha256-wrong", "sha512-only-wrong", "sha512-malformed",
+         "sha512-other-name"],
+)  # fmt: skip
+def test_any_signed_digest_that_differs_refuses_it(
+    env, server, params, code
+):  # pylint: disable=redefined-outer-name
+    assert env.refused(_digests_request(env, server, params)) == code
+    assert not env.part["run_step"].calls

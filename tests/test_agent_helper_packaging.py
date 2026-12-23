@@ -130,15 +130,18 @@ def test_sudoers_allows_exactly_the_one_word(relative, path):
             f"{path} ^run -- (/usr/sbin/)?pw (userdel [A-Za-z_][A-Za-z0-9_.-]{{0,31}}"
             "( -r)?|groupadd [A-Za-z_][A-Za-z0-9_.-]{0,31}( -g [0-9]{1,10})?"
             "|groupdel [A-Za-z_][A-Za-z0-9_.-]{0,31})$",
-            # zfs snapshot / create through the helper (28.3, 2026-12-20).
-            f"{path} ^run -- (/sbin/)?zfs (snapshot|create) [A-Za-z0-9 ._:/@=-]+$",
+            # zfs snapshot / create through the helper (28.3, 2026-12-20);
+            # diff for the malware scan's change detection (2026-12-22).
+            f"{path} ^run -- (/sbin/)?zfs (snapshot|create|diff) [A-Za-z0-9 ._:/@=-]+$",
             f"{path} ^run -- (/usr/local/sbin/)?restate init [A-Za-z0-9 ._/-]+$",
         ],
         # NetBSD: pkg_add / pkg_delete by name (ROADMAP 28.3, 2026-12-18);
         # userdel / groupdel too, never a system account (2026-12-20).
         "/usr/pkg/sbin/sysmanage-agent-helper": [
             f"{path} ^run -- (/usr/sbin/)?(pkg_add|pkg_delete|userdel|groupdel)"
-            " [A-Za-z0-9 ._+,~@-]+$"
+            " [A-Za-z0-9 ._+,~@-]+$",
+            # The malware scan's zfs list / snapshot / diff (2026-12-22).
+            f"{path} ^run -- (/sbin/)?zfs (list|snapshot|diff) [A-Za-z0-9 ._:/@=,-]+$",
         ],
     }.get(path, [])
     assert sorted(rules) == sorted(
@@ -162,6 +165,7 @@ def test_doas_allows_the_helper_with_no_word_or_the_one_word():
     "Makefile",
     ".github/workflows/build-and-release.yml",
     "scripts/stage-deb-source.sh",
+    "scripts/stage-rpm-source.sh",
     "installer/alpine/docker-build.sh",
 ])  # fmt: skip
 def test_every_copy_of_the_crypto_part_brings_the_repos_part(relative):

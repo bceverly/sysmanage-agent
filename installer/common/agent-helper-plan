@@ -573,9 +573,11 @@ _APT_TOOLS = ("apt", "apt-get")
 #      "files": [{"path": "/abs/local/file", "name": "<the published name>"}],
 #      "envelope": <the server's signed package_hashes>, "announcement": ...}
 #
-# The server signs ``{"package_sha256": {<published name>: <sha256>}}`` in a
-# ``package_hashes`` command after reading the hash from the package's own
-# publisher itself (sysmanage backend/services/package_vouch.py).  Each file
+# The server signs ``{"package_sha256": {<published name>: <sha256>}}`` (and,
+# since 28.28, ``package_sha512`` the same way, for what the publisher lists)
+# in a ``package_hashes`` command after reading the hashes from the package's
+# own publisher itself (sysmanage backend/services/package_vouch.py).  Every
+# digest signed for a file must match, and at least one must be.  Each file
 # is copied -- never through a symlink, never a FIFO -- into a directory only
 # root can reach, hashed AS COPIED, and the copy is what is installed, so the
 # agent cannot change the file between the check and the install.  The argv
@@ -584,6 +586,9 @@ _APT_TOOLS = ("apt", "apt-get")
 PACKAGE_COMMANDS = ("package_hashes",)
 PACKAGE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]{0,200}\Z")
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
+# The signed digests a file is checked against: parameter, algorithm, shape.
+PACKAGE_DIGESTS = (("package_sha512", "sha512", re.compile(r"[0-9a-f]{128}\Z")),
+                   ("package_sha256", "sha256", _SHA))  # fmt: skip
 # tool -> (argv before the file(s), one run per file, options a request may
 # add, the systems it is for: sys.platform prefixes).
 PACKAGE_TOOLS = {
@@ -612,9 +617,26 @@ def _package_tool(request):
     return tool, [option] if option else []
 
 
-def _package_files(request, signed_sums):
-    """``[(local path, local name, signed sha256)]``, refused unless every
-    file's published name has a signed hash."""
+def _signed_digests(params, name):
+    """``{algorithm: hex}`` the server signed for ``name``; refused when
+    none, or when one is not a digest."""
+    found = {}
+    for key, algorithm, shape in PACKAGE_DIGESTS:
+        sums = params.get(key)
+        value = sums.get(name) if isinstance(sums, dict) else None
+        if value is None:
+            continue
+        if not isinstance(value, str) or not shape.match(value):
+            raise Refused("not_signed", f"the server's {algorithm} for {name} is not one")
+        found[algorithm] = value
+    if not found:
+        raise Refused("not_signed", f"the server signed no checksum for {name}")
+    return found
+
+
+def _package_files(request, params):
+    """``[(local path, local name, {algorithm: signed hex})]``, refused unless
+    every file's published name has a signed hash."""
     files = request.get("files")
     if not isinstance(files, list) or not 1 <= len(files) <= 4:
         raise Refused("bad_option", "one to four package files")
@@ -625,17 +647,15 @@ def _package_files(request, signed_sums):
         local = os.path.basename(path)
         if not all(isinstance(n, str) and PACKAGE_NAME.match(n) for n in (name, local)):
             raise Refused("bad_option", "a package file name is not plain")
-        expected = signed_sums.get(name)
-        if not isinstance(expected, str) or not _SHA.match(expected):
-            raise Refused("not_signed", f"the server signed no checksum for {name}")
-        out.append((path, local, expected))
+        out.append((path, local, _signed_digests(params, name)))
     if len({local for _path, local, _sha in out}) != len(out):
         raise Refused("bad_option", "two package files share a name")
     return out
 
 
 def _copy_package(path, store_fd, local, limit):
-    """``path`` copied into the store as ``local``; its sha256 AS COPIED."""
+    """``path`` copied into the store as ``local``; ``{algorithm: hex}`` of
+    the bytes AS COPIED."""
     fd, name, canonical = HELPER["open_parent"](path)
     try:
         try:
@@ -645,7 +665,7 @@ def _copy_package(path, store_fd, local, limit):
             raise Refused("not_a_file", f"{canonical}: {error.strerror}") from error
     finally:
         os.close(fd)
-    digest, total = hashlib.sha256(), 0
+    digests, total = {a: hashlib.new(a) for _key, a, _shape in PACKAGE_DIGESTS}, 0
     try:
         if not stat.S_ISREG(os.fstat(src).st_mode):
             raise Refused("not_a_file", f"{canonical} is not a regular file")
@@ -656,7 +676,8 @@ def _copy_package(path, store_fd, local, limit):
                 total += len(chunk)
                 if total > limit:
                     raise Refused("too_large", f"{canonical} is larger than {limit} bytes")
-                digest.update(chunk)
+                for digest in digests.values():
+                    digest.update(chunk)
                 view = memoryview(chunk)
                 while view:
                     view = view[os.write(out, view):]
@@ -664,7 +685,7 @@ def _copy_package(path, store_fd, local, limit):
             os.close(out)
     finally:
         os.close(src)
-    return digest.hexdigest()
+    return {algorithm: digest.hexdigest() for algorithm, digest in digests.items()}
 
 
 def _in_host_namespace(argv):
@@ -702,17 +723,18 @@ def op_package_install(rules, state, request, now):
     conf = settings(rules, "package_installs")
     tool, extra = _package_tool(request)
     meta, _kind, params = signed(rules, state, request, now, PACKAGE_COMMANDS)
-    sums = params.get("package_sha256")
-    files = _package_files(request, sums if isinstance(sums, dict) else {})
+    files = _package_files(request, params)
     limit = int(conf.get("max_bytes") or PACKAGE_SECTION["max_bytes"])
     store = os.path.join(state.directory, "packages", secrets.token_hex(8))
     os.makedirs(store, mode=0o700)
     store_fd = os.open(store, _OPEN_DIR)
     try:
         for path, local, expected in files:
-            if _copy_package(path, store_fd, local, limit) != expected:
+            got = _copy_package(path, store_fd, local, limit)
+            if any(got[algorithm] != value for algorithm, value in expected.items()):
                 raise Refused("mismatch", f"{local} is not the package the server signed")
-        once(state, meta, "package_install:" + _digest(sorted(f[2] for f in files)), now)
+        once(state, meta, "package_install:" + _digest(
+            sorted(sorted(f[2].items()) for f in files)), now)  # fmt: skip
         copies = [os.path.join(store, local) for _path, local, _sha in files]
         done = _install_copies(tool, extra, copies, _timeout(conf, {"timeout": 1800}))
     finally:

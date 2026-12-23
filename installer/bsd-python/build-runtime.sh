@@ -258,10 +258,6 @@ for req in $REQS; do
 		  print }' "$req" > "$WORK/requirements-$n.txt"
 	FILTERED="$FILTERED $WORK/requirements-$n.txt"
 done
-REQS=""
-for req in $FILTERED; do
-	REQS="$REQS -r $req"
-done
 # grpcio (the server's OTLP exporter) bundles BoringSSL, whose headers clash
 # with OpenSSL's on this include path; GRPC_PYTHON_BUILD_SYSTEM_OPENSSL
 # builds it on our OpenSSL 3.5 instead: one TLS library (lab, 2026-12-07).
@@ -273,28 +269,17 @@ done
 # bundled libev configure finds it and ev.c then includes the Linux-only
 # <sys/statfs.h> ("'sys/statfs.h' file not found", v3.16.1.3).  libev uses
 # kqueue on the BSDs either way; ev.c keeps a -D over its config.h.
-runtime_pip() {
-	env CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" CFLAGS="-g0" \
-		GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
-		OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
-		CPPFLAGS="-I$DEPS/include -DEV_USE_INOTIFY=0" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS $RUNPATH" \
-		"$PY" -m pip --no-cache-dir --disable-pip-version-check "$@"
-}
-# The pinned files first, each held to BOTH its digests (pip's own
-# --require-hashes accepts a file matching either), then the install from
-# them.  pip's build isolation still reaches PyPI for the build backends
-# (setuptools, Cython, maturin...): no BSD wheels of the compiled ones exist,
-# so only the cross build (installer/cross, build-backends.txt) pins those.
-# shellcheck disable=SC2086  # REQS and PIP_EXTRA are word lists
-runtime_pip download --require-hashes --no-deps -d "$WORK/pip-src" $REQS
-# shellcheck disable=SC2086  # FILTERED is a word list
-"$PY" -I "$HERE/../../scripts/requirements_lock.py" verify "$WORK/pip-src" $FILTERED || {
-	echo "build-runtime.sh: a downloaded file is not the one requirements-lock.txt pins (above); refusing it" >&2
-	exit 1
-}
-# shellcheck disable=SC2086  # REQS and PIP_EXTRA are word lists
-runtime_pip install --require-hashes --find-links "$WORK/pip-src" \
-	--no-warn-script-location $REQS $PIP_EXTRA
+# Every file and every build tool hash-pinned (installer/bsd-python/
+# pinned-install.sh): the files held to both digests before anything is
+# built, each sdist built with its own build lock through pip's
+# --build-constraint (requirements-lock-build.txt; psycopg-c, which needs
+# another setuptools, with requirements-lock-psycopg-c-build.txt).
+# shellcheck disable=SC2086  # FILTERED and PIP_EXTRA are word lists
+env CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" MAKEFLAGS="-j$JOBS" CFLAGS="-g0" \
+	GRPC_PYTHON_BUILD_SYSTEM_OPENSSL=1 GRPC_PYTHON_BUILD_EXT_COMPILER_JOBS="$JOBS" \
+	OPENSSL_DIR="$DEPS" OPENSSL_STATIC=1 \
+	CPPFLAGS="-I$DEPS/include -DEV_USE_INOTIFY=0" LDFLAGS="-L$DEPS/lib $EXCLUDE_LIBS $RUNPATH" \
+	sh "$HERE/pinned-install.sh" "$PY" "$WORK" $FILTERED -- $PIP_EXTRA
 
 say "Trim and strip"
 LIB="$PREFIX/lib/python${PY_VERSION%.*}"
