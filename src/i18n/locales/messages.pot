@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sysmanage-agent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 19:58-0500\n"
+"POT-Creation-Date: 2026-12-23 08:36-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1966,26 +1966,26 @@ msgstr ""
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:115
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:121
 msgid "Windows Update detection timed out"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:124
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:219
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr ""
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:326
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr ""
@@ -2944,7 +2944,7 @@ msgid ""
 "server."
 msgstr ""
 
-#: src/sysmanage_agent/core/agent_lifecycle.py:53
+#: src/sysmanage_agent/core/agent_lifecycle.py:61
 #, python-format
 msgid "In-flight journal reconciliation failed: %s"
 msgstr ""
@@ -3240,6 +3240,11 @@ msgstr ""
 
 #: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
+msgstr ""
+
+#: src/sysmanage_agent/core/windows_own_files.py:167
+#, python-format
+msgid "Could not restrict %s to SYSTEM and Administrators: %s"
 msgstr ""
 
 #: src/sysmanage_agent/diagnostics/diagnostic_collector.py:90

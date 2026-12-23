@@ -343,12 +343,29 @@ try {
     # here before one exists.  SYSTEM (the service) and Administrators only;
     # what is already inside inherits that.  Well-known SIDs, so this works
     # in every Windows language.
-    try {
-        & icacls.exe $ConfigDir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /Q | Out-Null
-        & icacls.exe (Join-Path $ConfigDir "*") /reset /T /C /Q | Out-Null
-        Write-Log "Restricted $ConfigDir to SYSTEM and Administrators"
-    } catch {
-        Write-Log "WARNING: could not restrict the permissions of ${ConfigDir}: $_"
+    # The same for its backup state (%ProgramData%\sysmanage-agent: backup
+    # keys, and tools it downloads and runs as SYSTEM) and its install folder
+    # (its code and Python; a folder the MSI was pointed at outside Program
+    # Files can inherit "Authenticated Users: Modify").  Owner first: whoever
+    # owns a file may change its permissions back.  The agent checks all
+    # three again at every start (core/windows_own_files.py).
+    $StateDir = Join-Path $env:ProgramData "sysmanage-agent"
+    New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
+    foreach ($OwnDir in @($ConfigDir, $StateDir, $InstallDir)) {
+        try {
+            & icacls.exe $OwnDir /setowner "*S-1-5-32-544" /T /C /Q | Out-Null
+            # The whole DACL in one step: icacls /grant:r would leave another
+            # account's explicit entries (a squatter's "Everyone") in place.
+            $OwnAcl = Get-Acl -LiteralPath $OwnDir -ErrorAction Stop
+            $OwnAcl.SetSecurityDescriptorSddlForm("D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", "Access")
+            Set-Acl -LiteralPath $OwnDir -AclObject $OwnAcl -ErrorAction Stop
+            if (Get-ChildItem -LiteralPath $OwnDir -Force -ErrorAction SilentlyContinue) {
+                & icacls.exe (Join-Path $OwnDir "*") /reset /T /C /Q | Out-Null
+            }
+            Write-Log "Restricted $OwnDir to SYSTEM and Administrators"
+        } catch {
+            Write-Log "WARNING: could not restrict the permissions of ${OwnDir}: $_"
+        }
     }
 
     # Mark installation as successful

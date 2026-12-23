@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 19:58-0500\n"
+"POT-Creation-Date: 2026-12-23 08:36-0500\n"
 "Language: ja\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -2009,26 +2009,26 @@ msgstr "ウィングェット更新の検出に失敗しました: %s"
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr "Chocolateyアップデートの検出に失敗しました: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:115
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr "Windows Update 検出に失敗しました: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:121
 msgid "Windows Update detection timed out"
 msgstr "Windows Update 検出タイムアウト"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:124
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr "Windowsシステム更新の検出に失敗しました: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:219
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr "Windows Update 出力のパースに失敗しました: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:326
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr "Windowsバージョンアップグレードの検出に失敗しました: %s"
@@ -3017,7 +3017,7 @@ msgstr ""
 "SysManage サーバーはこのエージェントより古く、耐量子の封印内で %s を受け取れないため、TLS のみで送信します。SysManage "
 "サーバーをアップグレードしてください。"
 
-#: src/sysmanage_agent/core/agent_lifecycle.py:53
+#: src/sysmanage_agent/core/agent_lifecycle.py:61
 #, python-format
 msgid "In-flight journal reconciliation failed: %s"
 msgstr "フライト中のジャーナル調整に失敗しました: %s"
@@ -3320,6 +3320,11 @@ msgstr "設定が見つかりました。反映するには SysManage Agent サ�
 #: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "エージェントバージョンの決定が不可能なため、'unknown'を使用します"
+
+#: src/sysmanage_agent/core/windows_own_files.py:167
+#, python-format
+msgid "Could not restrict %s to SYSTEM and Administrators: %s"
+msgstr "%sをSYSTEMおよびAdministratorsに制限できませんでした: %s"
 
 #: src/sysmanage_agent/diagnostics/diagnostic_collector.py:90
 #, python-format

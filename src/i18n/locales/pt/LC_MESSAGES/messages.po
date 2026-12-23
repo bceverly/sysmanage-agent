@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 19:58-0500\n"
+"POT-Creation-Date: 2026-12-23 08:36-0500\n"
 "Language: pt\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -2106,26 +2106,26 @@ msgstr "Falha ao detectar atualizações do winget: %s"
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr "Falha ao detectar atualizações do Chocolatey: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:115
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr "DetecÃ§Ã£o de atualizaÃ§ões do Windows falhou: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:121
 msgid "Windows Update detection timed out"
 msgstr "Tempo esgotado ao detectar atualizações do Windows"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:124
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr "Falha ao detectar atualizações do sistema Windows: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:219
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr "Falha ao analisar a saída do Windows Update: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:326
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr "Falha ao detectar atualizações de versão do Windows: %s"
@@ -3168,7 +3168,7 @@ msgstr ""
 " dentro do selo pós-quântico, então o envio é feito apenas por TLS. Atualize"
 " o servidor SysManage."
 
-#: src/sysmanage_agent/core/agent_lifecycle.py:53
+#: src/sysmanage_agent/core/agent_lifecycle.py:61
 #, python-format
 msgid "In-flight journal reconciliation failed: %s"
 msgstr "A reconciliação do diário em voo falhou: %s"
@@ -3478,6 +3478,11 @@ msgstr ""
 #: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Não foi possível determinar a versão do agente, usando 'desconhecido'"
+
+#: src/sysmanage_agent/core/windows_own_files.py:167
+#, python-format
+msgid "Could not restrict %s to SYSTEM and Administrators: %s"
+msgstr "Não foi possível restringir %s ao SYSTEM e Administrators: %s"
 
 #: src/sysmanage_agent/diagnostics/diagnostic_collector.py:90
 #, python-format

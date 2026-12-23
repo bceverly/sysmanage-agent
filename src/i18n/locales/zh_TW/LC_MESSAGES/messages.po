@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 19:58-0500\n"
+"POT-Creation-Date: 2026-12-23 08:36-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -1977,26 +1977,26 @@ msgstr "無法偵測winget更新：%s"
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr "檢測 Chocolatey 更新失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:115
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr "Windows 更新檢測失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:121
 msgid "Windows Update detection timed out"
 msgstr "Windows 更新檢測超時"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:124
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr "無法檢測 Windows 系统更新：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:219
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr "解析Windows Update輸出失敗：%s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:326
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr "無法檢測 Windows 版本升級：%s"
@@ -2971,7 +2971,7 @@ msgid ""
 "post-quantum seal, so it goes over TLS only. Upgrade the SysManage server."
 msgstr "SysManage 伺服器比此代理程式舊，無法在後量子密封內接收 %s，因此僅透過 TLS 傳送。請升級 SysManage 伺服器。"
 
-#: src/sysmanage_agent/core/agent_lifecycle.py:53
+#: src/sysmanage_agent/core/agent_lifecycle.py:61
 #, python-format
 msgid "In-flight journal reconciliation failed: %s"
 msgstr "飛行日誌對帳失敗：%s"
@@ -3273,6 +3273,11 @@ msgstr "已找到設定；請重新啟動 SysManage Agent 服務以套用設定"
 #: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "無法確定代理版本，使用 'unknown'"
+
+#: src/sysmanage_agent/core/windows_own_files.py:167
+#, python-format
+msgid "Could not restrict %s to SYSTEM and Administrators: %s"
+msgstr "無法將%s限制為SYSTEM和Administrators：%s"
 
 #: src/sysmanage_agent/diagnostics/diagnostic_collector.py:90
 #, python-format

@@ -153,10 +153,7 @@ def test_macos_postinstall_closes_the_database_and_configuration():
 
 def test_windows_restricts_programdata_to_system_and_administrators():
     text = _read("installer/windows/install.ps1")
-    assert (
-        '/inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"'
-        in text
-    )
+    assert '"D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", "Access"' in text
     assert "/reset /T /C /Q" in text
 
 

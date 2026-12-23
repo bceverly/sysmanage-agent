@@ -25,6 +25,9 @@ mkdir -p "$TAR_DIR"
 
 rsync -a --exclude='htmlcov' --exclude='__pycache__' --exclude='*.pyc' --exclude='.pytest_cache' \
     src/ "$TAR_DIR/src/"
+# requirements-prod.txt is generated (gitignored): make it here when absent,
+# as the Makefile and the release workflow do, so a fresh checkout works.
+[ -f requirements-prod.txt ] || python3 scripts/update-requirements-prod.py >/dev/null
 cp main.py alembic.ini requirements-prod.txt "$TAR_DIR/"
 # The hash-pinned locks the spec installs from (ROADMAP 28.28).
 cp requirements-lock.txt requirements-lock-pip.txt "$TAR_DIR/"
@@ -46,8 +49,10 @@ tar czf "$TOPDIR/SOURCES/sysmanage-agent-vendor-$VERSION.tar.gz" -C "$WORK/vendo
 tar czf "$TOPDIR/SOURCES/$TAR_NAME.tar.gz" -C "$WORK" "$TAR_NAME/"
 
 SPEC="$TOPDIR/SPECS/sysmanage-agent.spec"
-cp installer/centos/sysmanage-agent.spec "$SPEC"
-sed -i "s/^Version:.*/Version:        $VERSION/" "$SPEC"
-sed -i "s/^\\* Mon Oct 14 2024/\\* $(date '+%a %b %d %Y')/" "$SPEC"
+# No `sed -i`: BSD sed (NetBSD/FreeBSD/macOS) takes its next argument as the
+# backup suffix, so the GNU spelling fails there (the NetBSD CI test leg).
+sed -e "s/^Version:.*/Version:        $VERSION/" \
+    -e "s/^\\* Mon Oct 14 2024/\\* $(date '+%a %b %d %Y')/" \
+    installer/centos/sysmanage-agent.spec > "$SPEC"
 rm -rf "$WORK"
 echo "rpmbuild tree ready in $TOPDIR for $VERSION"

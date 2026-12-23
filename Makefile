@@ -1392,7 +1392,7 @@ installer-pkg:
 	cp requirements-prod.txt "$$BUILD_DIR/"; \
 	cp requirements-lock.txt requirements-lock-pip.txt "$$BUILD_DIR/"; \
 	mkdir -p "$$BUILD_DIR/scripts"; \
-	cp scripts/requirements_lock.py "$$BUILD_DIR/scripts/"; \
+	cp scripts/requirements_lock.py scripts/airgap_wheels.py "$$BUILD_DIR/scripts/"; \
 	cp installer/macos-python/install-python-macos.sh "$$BUILD_DIR/"; \
 	cp README.md "$$BUILD_DIR/" 2>/dev/null || touch "$$BUILD_DIR/README.md"; \
 	echo "✓ Application source copied (excluding test artifacts)"; \
@@ -1491,7 +1491,8 @@ installer-pkg:
 		'sed -i.bak "1s|.*|#!$$AGENT_PY -IS|" /usr/local/sbin/sysmanage-agent-helper && rm -f /usr/local/sbin/sysmanage-agent-helper.bak' \
 		'# Intel Macs: bcrypt and cryptography publish no x86_64 macOS wheel at' \
 		'# the locked versions, so pip builds them from their (hash-checked)' \
-		'# source, and their build tools come from the index.' \
+		'# source, and their build tools come from the index (offline, the air-gap' \
+		'# media carries x86_64 wheels SysManage built for them: see below).' \
 		'NO_INDEX="--no-index"' \
 		'RUN=""' \
 		'if [ "$$ACTUAL_ARCH" = "arm64" ]; then' \
@@ -1520,11 +1521,22 @@ installer-pkg:
 		'# from that folder alone, as the Linux packages do.' \
 		'echo "Installing Python dependencies..."' \
 		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes $$SOURCE -r requirements-lock-pip.txt' \
+		'# Intel Macs: the media carries the x86_64 wheels SysManage built where' \
+		'# PyPI has none (installer/macos-wheels/build.sh), with their published' \
+		'# digests; they are added to the lock, for its own projects and versions only.' \
+		'LOCK=requirements-lock.txt' \
+		'SELFBUILT=/opt/sysmanage-agent/installer/wheels/requirements-lock-selfbuilt.txt' \
+		'if [ -n "$$SOURCE" ] && [ -f "$$SELFBUILT" ]; then' \
+		'	echo "Adding the digests of the wheels SysManage built for this processor"' \
+		'	LOCK=$$(mktemp /var/tmp/sysmanage-agent-lock.XXXXXX)' \
+		'	$$RUN ./venv/bin/python -I scripts/airgap_wheels.py extend requirements-lock.txt "$$SELFBUILT" "$$LOCK"' \
+		'fi' \
 		'PINNED=$$(mktemp -d /var/tmp/sysmanage-agent-wheels.XXXXXX)' \
-		'$$RUN ./venv/bin/python -m pip download --quiet --require-hashes $$SOURCE -d "$$PINNED" -r requirements-lock.txt' \
-		'$$RUN ./venv/bin/python -I scripts/requirements_lock.py verify "$$PINNED" requirements-lock.txt' \
-		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes $$NO_INDEX --find-links "$$PINNED" -r requirements-lock.txt' \
+		'$$RUN ./venv/bin/python -m pip download --quiet --require-hashes $$SOURCE -d "$$PINNED" -r "$$LOCK"' \
+		'$$RUN ./venv/bin/python -I scripts/requirements_lock.py verify "$$PINNED" "$$LOCK"' \
+		'$$RUN ./venv/bin/python -m pip install --quiet --require-hashes $$NO_INDEX --find-links "$$PINNED" -r "$$LOCK"' \
 		'rm -rf "$$PINNED"' \
+		'[ "$$LOCK" = requirements-lock.txt ] || rm -f "$$LOCK"' \
 		'echo "Dependency installation complete"' \
 		'' \
 		'if [ ! -f "/etc/sysmanage-agent.yaml" ]; then' \
@@ -1636,7 +1648,8 @@ installer-pkg:
 		'	<title>SysManage Agent</title>' \
 		'	<organization>com.sysmanage</organization>' \
 		'	<domains enable_localSystem="true"/>' \
-		'	<options customize="never" require-scripts="true" rootVolumeOnly="true" />' \
+		'	<!-- Native on Apple silicon: without hostArchitectures, Installer runs the scripts under Rosetta and asks for it where it is missing (an air-gapped Mac cannot download it). -->' \
+		'	<options customize="never" require-scripts="true" rootVolumeOnly="true" hostArchitectures="arm64,x86_64" />' \
 		'	<choices-outline>' \
 		'		<line choice="default">' \
 		'			<line choice="com.sysmanage.agent"/>' \

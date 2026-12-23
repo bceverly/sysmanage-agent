@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-22 19:58-0500\n"
+"POT-Creation-Date: 2026-12-23 08:36-0500\n"
 "Language: hi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -2074,26 +2074,26 @@ msgstr "विंगेट अपडेट्स की पहचान वि�
 msgid "Failed to detect Chocolatey updates: %s"
 msgstr "Chocolatey की अपडेट्स पता नहीं चल सके: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:82
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:115
 #, python-format
 msgid "Windows Update detection failed: %s"
 msgstr "Windows Update परीक्षण विफल हो गया: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:88
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:121
 msgid "Windows Update detection timed out"
 msgstr "Windows Update परीक्षण में समयबाहुल्यता हुई"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:91
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:124
 #, python-format
 msgid "Failed to detect Windows system updates: %s"
 msgstr "Windows प्रणाली अपडेट का निहितार्थ नहीं पता चल सका: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:186
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:219
 #, python-format
 msgid "Failed to parse Windows Update output: %s"
 msgstr "Windows Update आउटपुट की प्रक्रिया में विफलता: %s"
 
-#: src/sysmanage_agent/collection/update_detection_windows_system.py:301
+#: src/sysmanage_agent/collection/update_detection_windows_system.py:326
 #, python-format
 msgid "Failed to detect Windows version upgrades: %s"
 msgstr "Windows संस्करण अपग्रेड का निहितार्थ नहीं पता चल सका: %s"
@@ -3128,7 +3128,7 @@ msgstr ""
 "SysManage सर्वर इस एजेंट से पुराना है और पोस्ट-क्वांटम सील के भीतर %s नहीं "
 "ले सकता, इसलिए यह केवल TLS पर जाता है। SysManage सर्वर अपग्रेड करें।"
 
-#: src/sysmanage_agent/core/agent_lifecycle.py:53
+#: src/sysmanage_agent/core/agent_lifecycle.py:61
 #, python-format
 msgid "In-flight journal reconciliation failed: %s"
 msgstr "फ्लाइट में जर्नल रिकंसिलिएशन फेल हुआ: %s"
@@ -3440,6 +3440,11 @@ msgstr ""
 #: src/sysmanage_agent/core/version.py:273
 msgid "Could not determine agent version, using 'unknown'"
 msgstr "Agent version का निर्धारण नहीं कर सका, 'unknown' का प्रयोग कर रहे हैं"
+
+#: src/sysmanage_agent/core/windows_own_files.py:167
+#, python-format
+msgid "Could not restrict %s to SYSTEM and Administrators: %s"
+msgstr "SYSTEM के और प्रशासकों की समुह के लिए %s को सीमित करना नहीं सकता: %s"
 
 #: src/sysmanage_agent/diagnostics/diagnostic_collector.py:90
 #, python-format

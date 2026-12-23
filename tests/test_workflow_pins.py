@@ -60,7 +60,10 @@ def test_binfmt_runs_only_by_digest():
     for path in _workflows():
         for number, line in _code_lines(path):
             if "tonistiigi/binfmt" in line and not re.search(
-                r"BINFMT_IMAGE: tonistiigi/binfmt:qemu-v[\d.]+" + DIGEST + r"\s*$", line
+                r"BINFMT_IMAGE: mirror\.gcr\.io/tonistiigi/binfmt:qemu-v[\d.]+"
+                + DIGEST
+                + r"\s*$",
+                line,
             ):
                 problems.append(f"{path.name}:{number}: {line.strip()}")
             if (

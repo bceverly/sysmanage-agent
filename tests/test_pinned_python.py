@@ -202,7 +202,9 @@ def test_both_snaps_run_the_pinned_python(snap):
     a python3.13 core22 does not have until 2026-12-22)."""
     text = (ROOT / "installer" / snap / "snapcraft.yaml").read_text(encoding="utf-8")
     assert "installer/python/pinned_python.py fetch" in text
-    assert "-r $REPO_ROOT/requirements-prod.txt" in text
+    # Hash-pinned (ROADMAP 28.28): the lock, by digest, never the loose list.
+    assert "--require-hashes" in text
+    assert "-r $REPO_ROOT/requirements-lock.txt" in text
     assert "exec $SNAP/opt/sysmanage-agent/python/bin/python3 " in text
     assert "python3.13" not in text
     assert "plugin: python" not in text

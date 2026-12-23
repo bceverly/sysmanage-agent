@@ -75,7 +75,11 @@ permissions:
 # inspect <tag>` (or the registry's manifest API) and copy the index
 # digest; tests/test_workflow_pins.py fails on a tag-only image.
 env:
-  BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+  # mirror.gcr.io by name, not through the daemon's registry-mirrors: when the
+  # mirror hiccups Docker falls back to Docker Hub's anonymous pull limit
+  # (toomanyrequests, pq-native-arch riscv64, 2026-12-23).  The digest pins
+  # the same image whichever registry serves it.
+  BINFMT_IMAGE: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
 
 # Release and publish jobs run on a named runner image (ubuntu-26.04),
 # never ubuntu-latest: GitHub moves -latest to a new release on its own
@@ -360,8 +364,10 @@ jobs:
             sbom/*.json
 
   # The .deb for IBM Power (ppc64el) and IBM Z (s390x), 2026-12-13 (ROADMAP
-  # 28.22), and riscv64 for Debian 13 (28.25: Launchpad's riscv64 builds
-  # serve Ubuntu only).  GitHub has no runner for any, so the package is built in an
+  # 28.22), and riscv64 for Debian 13 and Ubuntu (28.25; the PPAs stopped
+  # building riscv64 on 2026-12-23: Launchpad's riscv64 queue outlasted the
+  # time between releases, so every riscv64 build was skipped as
+  # superseded).  GitHub has no runner for any, so the package is built in an
   # emulated Ubuntu 22.04 container, with the wheels riscv64-wheels.yml
   # compiled for jammy's pinned Python (the .deb always bundles that Python,
   # whose glibc floor every Debian and Ubuntu release we support meets).
@@ -1147,6 +1153,14 @@ jobs:
     needs: [build-macos-runner-check-2]
     if: ${{ !cancelled() && needs.build-macos-runner-check-2.outputs.retry == 'true' }}
     steps: *macos-package-steps
+
+  # x86_64 macOS wheels for Intel Macs (macos-x86_64-wheels.yml): bcrypt and
+  # cryptography, which PyPI publishes for arm64 only at the locked versions.
+  # The release attaches them for the air-gap media; optional, like the
+  # emulated processors (a failure only leaves them off the media).
+  build-macos-x86_64-wheels:
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/macos-x86_64-wheels.yml
 
   build-windows:
     name: Build Windows MSI (${{ matrix.arch }})
@@ -3166,7 +3180,7 @@ jobs:
     # artifacts published when it made them.  Not !failure(): that looks at
     # every job above this one, optional ones (and build-riscv64-wheels)
     # included -- how v3.16.1.4 lost its whole release.
-    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
+    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-macos-x86_64-wheels, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
@@ -3283,6 +3297,8 @@ jobs:
                             f"Build NetBSD .tgz Package (netbsd{rel} {arch})"]))
           legs.append(("sysmanage-sudo-netbsd11-riscv64", "sudo for the NetBSD 11 riscv64 air-gap media",
                        ["Cross-built sudo (netbsd11 riscv64)"]))
+          legs.append(("macos-x86_64-wheels", "Intel macOS wheels for the air-gap media (bcrypt, cryptography)",
+                       ["build-macos-x86_64-wheels / *"]))
           for rel in ("7.9", "8.0"):
               for arch in ("arm64", "riscv64"):
                   legs.append((f"sysmanage-agent-openbsd-{rel}-{arch}-pkg", f"OpenBSD {rel} {arch} package",
@@ -3368,6 +3384,11 @@ jobs:
           # pkg(8) for FreeBSD riscv64 / powerpc64le carries a SHA-512 too.
           find artifacts/ -name "pkg-*_freebsd*.pkg.sha512" -exec cp {} release-files/ \;
           find artifacts/ -name "*.json" -exec cp {} release-files/ \;
+          # The Intel macOS wheels we build (macos-x86_64-wheels.yml; their
+          # record, macos-x86_64-wheels.json, came with the line above), for
+          # the air-gap media.  From that artifact only: the foreign-processor
+          # wheel artifacts are not release files.
+          find artifacts/macos-x86_64-wheels -name "*.whl" -exec cp {} release-files/ \; 2>/dev/null || true
           # A SHA-512 beside every release file (ROADMAP 28.28); a .sha256
           # that exists is rewritten with it (kept for one transition release).
           # The signing step below rewrites both for any file it re-signs.
@@ -4848,8 +4869,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  # riscv64 wheels for the Launchpad upload: see riscv64-wheels.yml.  A
-  # failure there costs only the riscv64 build, never the amd64/arm64 upload.
+  # riscv64, ppc64le and s390x wheels (riscv64-wheels.yml): ppc64el and s390x
+  # for the Launchpad upload, all three for the emulated .deb builds
+  # (build-ubuntu-emulated; riscv64 is served from repo.sysmanage.org only,
+  # since 2026-12-23).  A failure there costs only that processor.
   #
   # Both this and deploy-launchpad wait for build-ubuntu (the .deb that
   # proves the source package builds), not for `release`: release waits for
@@ -5172,7 +5195,9 @@ jobs:
           echo "$CHOICE" > vendor/python/choice
           if [ "$CHOICE" = bundle ]; then
             PYTHON_VERSION=$(python3 installer/python/pinned_python.py version)
-            for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu riscv64-unknown-linux-gnu \
+            # No riscv64: the PPAs build amd64, arm64, ppc64el and s390x only
+            # (riscv64 comes from repo.sysmanage.org since 2026-12-23).
+            for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu \
                 ppc64le-unknown-linux-gnu s390x-unknown-linux-gnu; do
               python3 installer/python/pinned_python.py download --dest vendor/python --triple "$triple"
             done
@@ -5216,10 +5241,12 @@ jobs:
           ls -lh vendor/
 
       # pip --find-links picks the wheel matching each builder's arch, so the
-      # riscv64, ppc64el and s390x wheels (built under emulation,
-      # riscv64-wheels.yml) sit beside the others.  A processor whose wheel
-      # build failed fails only its own Launchpad build.
-      - name: Add riscv64, ppc64le and s390x wheels
+      # ppc64el and s390x wheels (built under emulation, riscv64-wheels.yml)
+      # sit beside the others.  A processor whose wheel build failed fails
+      # only its own Launchpad build.  The riscv64 wheels are dropped below:
+      # the PPAs no longer build riscv64 (2026-12-23), so they would only
+      # weigh down the upload.
+      - name: Add ppc64le and s390x wheels
         id: foreign
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -5228,9 +5255,10 @@ jobs:
           merge-multiple: true
           path: vendor
 
-      - name: Report riscv64, ppc64le and s390x wheels
+      - name: Report ppc64le and s390x wheels
         run: |
-          for arch in riscv64 ppc64le s390x; do
+          find vendor -name "*riscv64*.whl" -delete
+          for arch in ppc64le s390x; do
             count=$(find vendor -name "*${arch}*.whl" | wc -l)
             echo "$arch: $count wheels"
             if [ "$count" -eq 0 ]; then

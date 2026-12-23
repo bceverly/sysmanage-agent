@@ -249,6 +249,7 @@ ar	38088314d92e795a	model
 ar	3814c6eee0e41845	model
 ar	382babcf15c6bbac	model
 ar	389aedb379d64766	model
+ar	38b11a9c6d5738bf	model
 ar	38baf60f38daa933	human Hand-translated 2026-12-11 (agent newer than its server)
 ar	38f575f9d9455db3	model
 ar	390d826bf8f179b2	human hand-translated; root helper refusal messages
@@ -1572,6 +1573,7 @@ de	60529dd9ee8c1adc	human hand-translated; placeholders kept
 de	6079e8110ea4d0ae	model
 de	611b23886bd83f32	model
 de	615f9f1b7d14252e	model
+de	61c930e6845f389b	model
 de	629f206df2b95272	human Hand-translated 2026-12-11 (agent newer than its server)
 de	62f6f0ca9287ecb1	human Hand-translated 2026-12-18 (verify_ssl needs a pinned server key); reviewed for meaning and config key names
 de	63514076eb7e9f72	model
@@ -2298,6 +2300,7 @@ es	049b0828dc3a90bc	model
 es	04da058aeff80352	model
 es	04dd62b226410f4b	model
 es	04f4af9eec42677a	human hand-translated (ROADMAP 28.24 agent side), reviewed
+es	04fbee008fb86220	model
 es	05369dc2a3a990dc	model
 es	05407d3e276213bb	model
 es	0588030db39bb3ab	human hand translation, reviewed (parity wave 7)
@@ -3762,6 +3765,7 @@ fr	50af04047d733de5	model
 fr	513b5cd614fe6ba7	model
 fr	517bcc67bb1999cf	model
 fr	51996d4ea8a39af1	model
+fr	51c6bc59a9e7680b	model
 fr	51e9ff6574b92bcb	model
 fr	526da5bd596e0130	model
 fr	526f7b081982c961	human hand-translated post-quantum 'Not connecting' refusals (token in channel, sealed requests), reviewed against existing 'Not polling' wording (written by Claude, not model-verified)
@@ -5678,6 +5682,7 @@ hi	fe93c4e262e7e329	human hand-translated signed commands / agent identity key s
 hi	fee1a26fb746ab52	model
 hi	ff2c95e7ea4d9b12	model
 hi	ff380c75b985e20a	model
+hi	ff8bac6a45e8feeb	model
 hi	ffaa8271194b5165	model
 hi	ffef1e588ef89889	model
 it	007f1377a55092f8	model
@@ -5850,6 +5855,7 @@ it	27dc350d35e12b01	model
 it	28861ec550ccfcfe	model
 it	28e5252aaae25814	model
 it	2900e82b81795d77	model
+it	2974ba29260c8269	model
 it	298ca0e624eac397	model
 it	2a17be8e277942f6	model
 it	2a1b1d1966c1ddf4	model
@@ -7424,6 +7430,7 @@ ja	821756379b5e8cae	human hand-translated signed commands / agent identity key s
 ja	82700eab89960eb9	model
 ja	82b77f90fe4936bf	model
 ja	82cf63993713c490	model
+ja	82e1e8372cdd84e8	model
 ja	82f01311fd39605d	model
 ja	82f9a5c01a5cbab7	model
 ja	8309df0b5a812670	model
@@ -8403,6 +8410,7 @@ ko	6b8d6a554542f3dd	model
 ko	6bbd0cdca72ba7d2	model
 ko	6c259d80817b5115	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
 ko	6c55dcc0b65839a7	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+ko	6c674a5dadc89002	model
 ko	6c7ef65024f54178	model
 ko	6cc2763f009e23ff	human human: hand-translated for ROADMAP 28.16 area A
 ko	6d0360b91bdb09a8	model
@@ -9725,6 +9733,7 @@ nl	902dcffa1e88b2a0	model
 nl	9066239c27775ff4	human human: hand-translated for ROADMAP 28.16 area A
 nl	90a1d5c6dd1171bd	model
 nl	90a71ebb03ebab84	human human: hand-translated for ROADMAP 28.16 area A
+nl	90ad976236c0eb0a	model
 nl	90b2d1d51198b4d9	model
 nl	90cb965b5bcbb8df	model
 nl	90e9bb4c2b99f28b	model
@@ -10768,6 +10777,7 @@ pt	73ac87e22866d48c	model
 pt	73c106e7983e5495	model
 pt	73dd5527b8212a44	model
 pt	73f4497df0ba0314	model
+pt	741f1b45cbb48755	model
 pt	7420fd1f1d594b08	model
 pt	745e66cb3757c676	model
 pt	74890458588c7906	model
@@ -11919,6 +11929,7 @@ ru	7eb0d9006212bb3f	model
 ru	7ed00cc3f749d999	model
 ru	7ee2f4dd85fad6f9	model
 ru	7eeb3ee56bf31180	human hand-translated (agent parity wave 6), reviewed
+ru	7f4a78a769d6f4d5	model
 ru	7f75c31aeab7144a	model
 ru	7ff0e568789fc062	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 ru	8084e2bcb6d752f0	model
@@ -12649,6 +12660,7 @@ zh_CN	2171678d54a26156	model
 zh_CN	21adff72e0f0fa2c	model
 zh_CN	221dd8ece57272c5	model
 zh_CN	229ab7f08656fc85	model
+zh_CN	22c35b6d23f3dec3	model
 zh_CN	230d2a81bc09ede1	model
 zh_CN	23c9288b4e0bc779	model
 zh_CN	23f4cb98d8bdb805	model
@@ -14512,6 +14524,7 @@ zh_TW	c42d317f91aac2b8	model
 zh_TW	c441be2fd9923589	model
 zh_TW	c45611281ef00f94	human Hand-checked: existing DNF translation with the tool name swapped to YUM (28.16 yum inventory)
 zh_TW	c47e7a8e0ce0e66b	model
+zh_TW	c4dbd7ddeadf175b	model
 zh_TW	c5610abcaac56553	model
 zh_TW	c5684ed2c4997c3f	model
 zh_TW	c6044cc31517ed55	human human: hand-translated for ROADMAP 28.16 area A

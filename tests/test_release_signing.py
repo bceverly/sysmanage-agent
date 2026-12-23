@@ -72,12 +72,15 @@ def _apk(pkgdesc=b"test"):
 
 
 def test_a_resigned_apk_verifies_with_the_release_key_over_its_control_stream(key):
-    signed = rs.resign_apk(_apk(), key, "sysmanage-release")
+    # One package: gzip stamps the current second into each header, so two
+    # builds straddling a second differ (a CI flake on 2026-12-23).
+    original = _apk()
+    signed = rs.resign_apk(original, key, "sysmanage-release")
     members = rs.gzip_members(signed)
     assert len(members) == 3
     assert rs._names(members[0]) == [".SIGN.RSA256.sysmanage-release.rsa.pub"]
     # control and data are untouched: only the first stream changed
-    assert members[1:] == rs.gzip_members(_apk())[1:]
+    assert members[1:] == rs.gzip_members(original)[1:]
     rs.verify_apk(signed, rs.public_pem(key), "sysmanage-release")
 
 

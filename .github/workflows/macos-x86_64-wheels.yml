@@ -1,0 +1,92 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# x86_64 macOS wheels for Intel Macs (ROADMAP 28.35).
+#
+# PyPI publishes no x86_64 macOS wheel for bcrypt and cryptography at the
+# versions requirements-lock.txt pins, so an Intel Mac
+# compiled them during the .pkg's postinstall (Rust, a C compiler and the
+# index) and an air-gapped one could not install at all.  This builds them
+# from the locked source archives on the arm64 macOS runner, cross-compiled
+# for x86_64 (ARCHFLAGS, as the Pro+ engines' darwin/x86_64 build), with a
+# static OpenSSL in cryptography, and smoke-tests them in the pinned x86_64
+# Python under Rosetta: installer/macos-wheels/build.sh.  The release attaches
+# the wheels and macos-x86_64-wheels.json (the source archive and toolchain of
+# each) with a SHA-256 and a SHA-512 beside each; the air-gap media build
+# (scripts/buildAirGapBundle.sh, scripts/airgap_wheels.py selfbuilt) puts
+# them on the media, held to those digests.
+#
+# Server twin: sysmanage/.github/workflows/macos-x86_64-wheels.yml.
+#
+# The wheels are cached until the lock, the pins or the build change; this
+# also runs on main when they do, so a release finds the cache.
+name: Intel macOS wheels (x86_64)
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "requirements-lock.txt"
+      - "requirements-lock-pip.txt"
+      - "requirements-lock-build.txt"
+      - "installer/macos-wheels/**"
+      - "installer/bsd-python/pins"
+      - "installer/macos-python/install-python-macos.sh"
+      - "scripts/airgap_wheels.py"
+      - ".github/workflows/macos-x86_64-wheels.yml"
+
+# Spelled out rather than ${{ github.workflow }}: under workflow_call that is
+# the CALLER's name.  A release call (a tag ref) never cancels.
+concurrency:
+  group: macos-x86_64-wheels-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    name: Intel macOS wheels
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Reuse the wheels
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: macos-x86_64-wheels
+          key: macos-x86_64-wheels-${{ hashFiles('requirements-lock.txt', 'requirements-lock-pip.txt', 'requirements-lock-build.txt', 'installer/macos-wheels/**', 'installer/bsd-python/pins', 'installer/macos-python/install-python-macos.sh', 'scripts/airgap_wheels.py') }}
+
+      # Builds, checks every extension is x86_64 only (and cryptography links
+      # no shared OpenSSL), then installs and exercises the wheels under
+      # Rosetta.  Downloads and builds go to ~/.cache, never /tmp.
+      - name: Build and smoke-test the wheels
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sh installer/macos-wheels/build.sh macos-x86_64-wheels \
+            requirements-lock.txt requirements-lock-pip.txt
+
+      - name: Save the wheels
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: macos-x86_64-wheels
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Upload the wheels
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: macos-x86_64-wheels
+          path: |
+            macos-x86_64-wheels/*.whl
+            macos-x86_64-wheels/macos-x86_64-wheels.json
+          if-no-files-found: error
+          retention-days: 7

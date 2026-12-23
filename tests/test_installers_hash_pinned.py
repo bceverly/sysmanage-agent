@@ -105,7 +105,12 @@ def test_the_macos_pkg_postinstall_is_hash_pinned():
     assert (
         'cp requirements-lock.txt requirements-lock-pip.txt "$$BUILD_DIR/"' in makefile
     )
-    assert 'cp scripts/requirements_lock.py "$$BUILD_DIR/scripts/"' in makefile
+    # airgap_wheels.py rides along: the postinstall extends the lock with the
+    # media's self-built Intel wheels (tests/test_macos_wheels.py).
+    assert (
+        'cp scripts/requirements_lock.py scripts/airgap_wheels.py "$$BUILD_DIR/scripts/"'
+        in makefile
+    )
 
 
 def test_the_windows_install_has_no_unpinned_fallback():

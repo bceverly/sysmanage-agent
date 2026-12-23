@@ -20,6 +20,7 @@ from src.i18n import _
 from src.sysmanage_agent.cloud_backup import tool as cloud_tool
 from src.sysmanage_agent.offsite_cloud import operations as offsite_operations
 from src.sysmanage_agent.core.agent_utils import reconcile_inflight_journal
+from src.sysmanage_agent.core import windows_own_files
 
 
 class AgentLifecycleMixin:
@@ -35,13 +36,20 @@ class AgentLifecycleMixin:
         self.logger.info("IPv6: %s", system_info["ipv6"])
 
     async def _start_background_services(self):
-        """Pre-connection housekeeping.  Neither failure is fatal.
+        """Pre-connection housekeeping.  No failure here is fatal.
 
         Both are wrapped individually and deliberately: an agent that cannot
         reconcile its journal, or cannot learn its public IP, is degraded but
         still worth having online.  Refusing to start would turn a cosmetic
         problem into an unmanaged host.
         """
+        # The agent's own directories on Windows, SYSTEM and Administrators
+        # only (28.3), before anything below writes to or runs from them.
+        try:
+            windows_own_files.secure_own_files(self.logger)
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            self.logger.warning("Could not check the agent's own files: %s", error)
+
         # Phase 11.6: reconcile any in-flight subprocess journal entries left
         # behind by a prior agent run.  Runs before the WebSocket is
         # established so dead subprocesses get a synthetic command_result

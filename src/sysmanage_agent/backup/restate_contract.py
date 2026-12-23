@@ -477,10 +477,32 @@ def _post_quantum_keys(features: Optional[Dict[str, Any]]) -> bool:
     """restate 5.1 here and in the restate-proxy that will take the packs
     (``with_proxy`` puts the proxy's grant_keys in; rekey_to came with 5.1):
     a proxy before it answers 422 to a post-quantum pack, and a restate
-    before it refuses the repository once one is in."""
-    return seals_post_quantum(features) and "rekey_to" in set(
-        (features or {}).get("grant_keys") or []
+    before it refuses the repository once one is in.  And both must mark the
+    repository without a rename (``marks_post_quantum_in_place``)."""
+    return (
+        seals_post_quantum(features)
+        and "rekey_to" in set((features or {}).get("grant_keys") or [])
+        and marks_post_quantum_in_place(features)
     )
+
+
+# restate / restate-proxy ``--features``: the repository marker gets its
+# ``post-quantum`` line without renaming a new file over it (28.18).
+POST_QUANTUM_MARKER = "post_quantum_marker"
+PROXY_PQ_MARKER = "proxy_post_quantum_marker"
+
+
+def marks_post_quantum_in_place(features: Optional[Dict[str, Any]]) -> bool:
+    """The first post-quantum file marks the repository: restate up to at
+    least 5.6.0.14 does it by renaming a new marker over the old one, which
+    the append-only rule ``storage_prepare`` gives every repository forbids
+    (Linux ``chattr +a``, the FreeBSD ACL), so every post-quantum capture
+    or rekey through the proxy failed (HTTP 422).  Neither the storage
+    host's restate (its own captures, the rekey journal) nor its proxy (the
+    hosts' captures) may be the old kind, so until both say so the server
+    keeps making OpenPGP keys and offers no rekey."""
+    found = features or {}
+    return found.get(POST_QUANTUM_MARKER) is True and found.get(PROXY_PQ_MARKER) is True
 
 
 def _dual_signatures(features: Optional[Dict[str, Any]]) -> bool:
@@ -490,6 +512,7 @@ def _dual_signatures(features: Optional[Dict[str, Any]]) -> bool:
 def _rekey_undo(features: Optional[Dict[str, Any]]) -> bool:
     return (
         rekeys(features)
+        and marks_post_quantum_in_place(features)
         and supports(features, "drop_undo")
         and (features or {}).get(PROXY_REKEY_RESIGN) is True
         and "rekey_to" in set((features or {}).get("grant_keys") or [])
@@ -670,4 +693,7 @@ def with_proxy(
     merged[PROXY_CONFIG_KEYS] = list(keys) if isinstance(keys, list) else []
     merged[PROXY_DUAL] = (proxy or {}).get("dual_signatures") is True
     merged[PROXY_REKEY_RESIGN] = (proxy or {}).get("rekey_resign") is True
+    # No proxy here: restate's own answer stands for it.
+    marker_from = proxy if proxy else features
+    merged[PROXY_PQ_MARKER] = marker_from.get(POST_QUANTUM_MARKER) is True
     return merged

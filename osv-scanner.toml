@@ -10,4 +10,16 @@
 # has to be looked at afresh.  Keep it in step with .pip-audit-ignore.yml,
 # which holds the same decisions for pip-audit.
 
-# No exceptions today.
+# The two setuptools entries below cover requirements-lock-build.txt, which
+# lint-osv-shipped does not scan (it builds what ships; it is not shipped),
+# so that scan lists them as unused ignores.  They are here for OpenSSF
+# Scorecard's Vulnerabilities check, which reads this file.
+[[IgnoredVulns]]
+id = "GHSA-h35f-9h28-mq5c"
+effectiveUntil = 2027-02-28
+reason = "setuptools 82.0.1 in requirements-lock-build.txt (CVE-2026-59890, MANIFEST.in exclusion bypass via NFC/NFD on macOS). Fixed in 83.0.0, but httptools 0.9.0 (the newest; sysmanage's uvicorn speedup) declares build-system requires setuptools<=82.0.1, and this shared build lock builds it from source on the BSDs and s390x, so the lock cannot move past 82.0.1. Not reachable: this setuptools only builds wheels from PyPI sources inside pip's isolated build environment on BSD, Linux s390x/riscv64/ppc64le, Alpine and macOS; it never makes an sdist from a MANIFEST.in (the NFC/NFD advisory) and never runs on Windows (the namespace_packages.txt advisory). Runtime and release locks carry setuptools 84.2.1. Reviewed 2026-12-23; drop when httptools lifts its cap."
+
+[[IgnoredVulns]]
+id = "GHSA-xmj3-9gf7-h52w"
+effectiveUntil = 2027-02-28
+reason = "setuptools 82.0.1 in requirements-lock-build.txt (Windows path escape via namespace_packages.txt during legacy wheel installation). Fixed in 84.1.0, but httptools 0.9.0 (the newest; sysmanage's uvicorn speedup) declares build-system requires setuptools<=82.0.1, and this shared build lock builds it from source on the BSDs and s390x, so the lock cannot move past 82.0.1. Not reachable: this setuptools only builds wheels from PyPI sources inside pip's isolated build environment on BSD, Linux s390x/riscv64/ppc64le, Alpine and macOS; it never makes an sdist from a MANIFEST.in (the NFC/NFD advisory) and never runs on Windows (the namespace_packages.txt advisory). Runtime and release locks carry setuptools 84.2.1. Reviewed 2026-12-23; drop when httptools lifts its cap."

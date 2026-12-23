@@ -33,7 +33,10 @@ WORKFLOW = (
     / "build-and-release.yml"
 )
 # Reusable-workflow calls that are optional (they cannot say continue-on-error).
-OPTIONAL_CALLS = {"build-riscv64-wheels"}
+# build-macos-x86_64-wheels: without them the Intel Mac media lists the four
+# projects in MISSING.txt, as before; a macOS runner outage must not hold back
+# the release.
+OPTIONAL_CALLS = {"build-riscv64-wheels", "build-macos-x86_64-wheels"}
 STATUS = ("!cancelled()", "always()")
 
 

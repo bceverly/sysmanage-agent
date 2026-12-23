@@ -103,8 +103,10 @@ def test_a_wheel_at_another_version_is_refused(tmp_path):
     entries = lock.parse(_lock_file(tmp_path).read_text(encoding="utf-8"))
     _, problems = lock.local_lock(entries, wheels)
     assert problems == [
-        "alpha-1.3-cp312-cp312-linux_riscv64.whl: alpha 1.3 is not the locked"
-        " version (1.2)",
+        (
+            "alpha-1.3-cp312-cp312-linux_riscv64.whl: alpha 1.3 is not the locked"
+            " version (1.2)"
+        ),
         "gamma-1.0-py3-none-any.whl: gamma is not in the lock",
     ]
 

@@ -17,10 +17,12 @@ from src.sysmanage_agent.backup.job_validation import PolicyError
 
 PQ = {"openpgp": True, "post_quantum": "ML-KEM-1024+X448", "rekey": True}
 RESTATE_51 = {"version": "5.1.0.3", "encryption": PQ,
-              "grant_keys": ["repository", "rekey_to"]}  # fmt: skip
+              "grant_keys": ["repository", "rekey_to"],
+              "post_quantum_marker": True}  # fmt: skip
 RESTATE_50 = {"version": "5.0.0.0", "encryption": {"openpgp": True},
               "grant_keys": ["repository"]}  # fmt: skip
-PROXY_51 = {"grant_keys": ["repository", "operations", "rekey_to"]}
+PROXY_51 = {"grant_keys": ["repository", "operations", "rekey_to"],
+            "post_quantum_marker": True}  # fmt: skip
 PROXY_50 = {"grant_keys": ["repository", "operations"]}
 
 
@@ -95,3 +97,45 @@ def test_the_secret_half_is_taken_for_a_run():
 def test_a_public_or_unknown_key_is_not_taken_as_a_secret(bad):
     with pytest.raises(key_files.KeyFetchError):
         key_files.check_keys({"keys": [bad]})
+
+
+# --- the repository marker (28.18, 2026-12-23) -------------------------------
+# restate up to 5.6.0.14 marks a repository post-quantum by renaming a new
+# marker over the old one, which the append-only rule every prepared
+# repository has forbids: each post-quantum capture through the proxy got 422.
+
+
+def _without_marker(features):
+    return {k: v for k, v in features.items() if k != "post_quantum_marker"}
+
+
+def test_no_post_quantum_keys_until_the_proxy_marks_in_place():
+    found = contract.storage_abilities(
+        contract.with_proxy(RESTATE_51, _without_marker(PROXY_51))
+    )
+    assert contract.POST_QUANTUM_KEYS not in found
+
+
+def test_no_post_quantum_keys_until_the_storage_restate_marks_in_place():
+    found = contract.storage_abilities(
+        contract.with_proxy(_without_marker(RESTATE_51), PROXY_51)
+    )
+    assert contract.POST_QUANTUM_KEYS not in found
+
+
+def test_without_a_proxy_restate_answers_for_the_marker():
+    no_proxy = contract.with_proxy(RESTATE_51, None)
+    assert no_proxy[contract.PROXY_PQ_MARKER] is True
+    old = contract.with_proxy(_without_marker(RESTATE_51), None)
+    assert old[contract.PROXY_PQ_MARKER] is False
+    assert contract.POST_QUANTUM_KEYS not in contract.storage_abilities(old)
+
+
+def test_the_marker_must_be_said_plainly():
+    assert not contract.marks_post_quantum_in_place(None)
+    assert not contract.marks_post_quantum_in_place(
+        {"post_quantum_marker": "yes", "proxy_post_quantum_marker": True}
+    )
+    assert contract.marks_post_quantum_in_place(
+        {"post_quantum_marker": True, "proxy_post_quantum_marker": True}
+    )

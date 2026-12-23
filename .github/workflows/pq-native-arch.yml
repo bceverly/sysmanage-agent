@@ -45,7 +45,11 @@ permissions:
 # https://hub.docker.com/r/tonistiigi/binfmt/tags and pin the digest of its
 # multi-arch index (docker buildx imagetools inspect <tag>).
 env:
-  BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+  # mirror.gcr.io by name, not through the daemon's registry-mirrors: when the
+  # mirror hiccups Docker falls back to Docker Hub's anonymous pull limit
+  # (toomanyrequests, pq-native-arch riscv64, 2026-12-23).  The digest pins
+  # the same image whichever registry serves it.
+  BINFMT_IMAGE: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
 
 jobs:
   # Path filter that keeps the required check reporting (ROADMAP 28.31).  A

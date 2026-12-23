@@ -55,8 +55,14 @@ NEW = dict(
     },
     signatures={"openpgp": True, "post_quantum": "ML-DSA-87+Ed448", "dual": True},
     grant_keys=["repository", "operations", "token_sha256", "label", "rekey_to"],
+    post_quantum_marker=True,
 )
-PROXY = {"grant_keys": NEW["grant_keys"], "dual_signatures": True, "rekey_resign": True}
+PROXY = {
+    "grant_keys": NEW["grant_keys"],
+    "dual_signatures": True,
+    "rekey_resign": True,
+    "post_quantum_marker": True,
+}
 
 
 # --- what this host reports ------------------------------------------------
@@ -306,3 +312,12 @@ async def test_signing_with_two_keys_needs_restate_5_4(ops, monkeypatch):
     answer = await ops._start_sign(RID, PID, policy,
                                    {"policy_id": PID, "snapshot": "20261222T120000Z"})  # fmt: skip
     assert answer["success"] is False and "two keys" in answer["error"]
+
+
+def test_no_rekey_until_the_proxy_marks_the_repository_in_place():
+    """restate up to 5.6.0.14 renames over the marker, which the prepared
+    repository's append-only rule forbids (28.18, 2026-12-23)."""
+    proxy = {k: v for k, v in PROXY.items() if k != "post_quantum_marker"}
+    found = contract.storage_abilities(contract.with_proxy(NEW, proxy))
+    assert "rekey_undo" not in found
+    assert "dual_signatures" in found
