@@ -131,7 +131,9 @@ def test_every_ci_job_is_skipped_when_the_push_run_passed():
 
 
 def test_reuse_job_trusts_only_a_successful_push_run_on_main():
-    run = _load("ci.yml")["jobs"]["reuse"]["steps"][0]["run"]
+    # The first run step (Harden-Runner, a uses: step, comes before it).
+    steps = _load("ci.yml")["jobs"]["reuse"]["steps"]
+    run = next(s["run"] for s in steps if "run" in s)
     assert "event=push&branch=main&head_sha=$SHA" in run
     # Only "success" skips; every other ending runs the pipeline here.
     assert '[ "$conclusion" = success ]' in run

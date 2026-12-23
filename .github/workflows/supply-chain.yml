@@ -9,9 +9,11 @@
 #             security check matrix: GATING
 #   backdoor  the .semgrep/backdoor.yml and .semgrep/codebase.yml rules:
 #             GATING
-#   advisory  OSV-Scanner, deptry, vulture, mypy: counts only, except the
-#             ones listed in SUPPLY_GATING in the Makefile (none here yet),
-#             which fail on a new finding.  No continue-on-error (ROADMAP
+#   advisory  OSV-Scanner, deptry, vulture: counts only, except the
+#             ones listed in SUPPLY_GATING in the Makefile (vulture here),
+#             which fail on a new finding.  mypy GATES as a ratchet: no
+#             file may have more errors than mypy-baseline.txt allows
+#             (scripts/type_ratchet.py).  No continue-on-error (ROADMAP
 #             28.31): with it, SUPPLY_GATING could never fail the job.
 name: Supply chain
 
@@ -39,6 +41,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -62,6 +69,10 @@ jobs:
       - name: Workflows (zizmor + actionlint)
         if: always()
         run: make lint-workflows PYTHON=python3
+
+      - name: Harden-Runner first in every GitHub-hosted job
+        if: always()
+        run: make lint-harden-runner PYTHON=python3
 
       # ROADMAP 28.31: this repository's security checks still match its
       # column of ci-security-matrix.txt (a changed scanner, pin or mode must
@@ -98,10 +109,15 @@ jobs:
         run: python3 scripts/run_codebase_rules.py --semgrep semgrep
 
   advisory:
-    name: OSV, deptry, vulture, mypy (advisory)
+    name: OSV, deptry, vulture (advisory), mypy ratchet
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -113,11 +129,15 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
 
-      # deptry and mypy read the application's installed packages.
+      # deptry and mypy read the application's installed packages.  The
+      # runtime ones come from the hash-locked requirements-lock.txt first,
+      # so a new release of a library cannot move the mypy ratchet's
+      # counts; requirements.txt then adds only the development tools.
       - name: Application venv
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install --require-hashes -r requirements-lock.txt
           .venv/bin/python -m pip install -c constraints-test.txt -r requirements.txt
 
       - name: OSV-Scanner
@@ -132,6 +152,6 @@ jobs:
         if: always()
         run: make analyze-vulture PYTHON=.venv/bin/python
 
-      - name: mypy
+      - name: mypy (ratchet against mypy-baseline.txt, gating)
         if: always()
         run: make analyze-types PYTHON=.venv/bin/python

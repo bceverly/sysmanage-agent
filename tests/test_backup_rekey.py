@@ -56,6 +56,7 @@ NEW = dict(
     signatures={"openpgp": True, "post_quantum": "ML-DSA-87+Ed448", "dual": True},
     grant_keys=["repository", "operations", "token_sha256", "label", "rekey_to"],
     post_quantum_marker=True,
+    rekey_protected=True,
 )
 PROXY = {
     "grant_keys": NEW["grant_keys"],
@@ -321,3 +322,15 @@ def test_no_rekey_until_the_proxy_marks_the_repository_in_place():
     found = contract.storage_abilities(contract.with_proxy(NEW, proxy))
     assert "rekey_undo" not in found
     assert "dual_signatures" in found
+
+
+def test_no_rekey_until_restate_can_rekey_a_protected_repository():
+    """restate 5.6.0.15 renames a staged file over chunk-key, which the
+    prepared repository's append-only rule and restate protect's immutable
+    files forbid, so the move is offered only once restate reports
+    rekey_protected (28.18, lab 2026-12-23)."""
+    host = {k: v for k, v in NEW.items() if k != "rekey_protected"}
+    found = contract.storage_abilities(contract.with_proxy(host, PROXY))
+    assert "rekey_undo" not in found
+    assert "post_quantum_keys" in found
+    assert "rekey_undo" in contract.storage_abilities(contract.with_proxy(NEW, PROXY))

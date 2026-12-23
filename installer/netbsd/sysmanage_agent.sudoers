@@ -220,7 +220,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/groupadd ^(-g [0-9]{1,10} )?[A-Za-
 # never 1 (init) or -1 (every process, which ``kill -s KILL *`` allowed).
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill ^-s (TERM|KILL) ([2-9]|[1-9][0-9]{1,9})$
 # resync_clock (ntpd itself restarts through /etc/rc.d/ntpd, granted above).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *, /usr/sbin/sntp -sS *
+# One host word only (28.3, 2026-12-23): ``sntp -sS *`` took ``-l <file>``
+# (a root-written log holding the caller's host word) and ``--save-opts``.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate ^-b -u [A-Za-z0-9][A-Za-z0-9.:-]{0,252}$, /usr/sbin/sntp ^-sS [A-Za-z0-9][A-Za-z0-9.:-]{0,252}$
 # Storage inventory: one disk's partitions, read only -- exactly
 # ``disklabel <disk>`` (no flag, so it cannot write a label).
 sysmanage-agent ALL=(ALL) NOPASSWD: /sbin/disklabel ^[a-z]{1,8}[0-9]{1,3}$

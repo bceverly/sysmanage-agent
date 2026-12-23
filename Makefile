@@ -28,7 +28,8 @@ help:
 	@echo "  make security-full - Run comprehensive security analysis (all tools)"
 	@echo "  make lint-supply-chain - Hidden characters, opaque content, workflows, backdoor rules"
 	@echo "  make lint-workflows    - zizmor + actionlint over .github/ (pinned, verified tools)"
-	@echo "  make analyze-supply-chain - OSV-Scanner, deptry, vulture, mypy (advisory counts)"
+	@echo "  make analyze-supply-chain - OSV-Scanner, deptry, vulture (advisory counts), mypy ratchet"
+	@echo "  make types-baseline   - Rewrite mypy-baseline.txt after fixing type errors"
 	@echo "  make security-python - Run Python security scanning (Bandit + Safety)"
 	@echo "  make security-secrets - Run secrets detection"
 	@echo "  make security-upgrades - Check for security package upgrades"
@@ -775,7 +776,7 @@ endif
 lint-freebsd-port:
 	@$(PYTHON) scripts/check_freebsd_port.py
 
-lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-malware-self-match lint-security-matrix lint-complexity lint-codebase-rules lint-requirements-lock
+lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-malware-self-match lint-harden-runner lint-security-matrix lint-complexity lint-codebase-rules lint-requirements-lock
 	@echo "=== Python Linting ==="
 	@echo "Running pylint..."
 ifeq ($(OS),Windows_NT)
@@ -4555,8 +4556,8 @@ SUPPLY_DEPTRY_ARGS := . --known-first-party src,main \
 	--requirements-files requirements-prod.txt
 SUPPLY_VULTURE_ARGS := src main.py --min-confidence 80 \
 	--exclude src/security/pqnative/vendor
-SUPPLY_MYPY_ARGS := src main.py --python-executable $(PYTHON) --ignore-missing-imports
-SUPPLY_GATING :=
+SUPPLY_MYPY_ARGS := src main.py --python-executable $(PYTHON) --python-version 3.11 --ignore-missing-imports
+SUPPLY_GATING := vulture
 # What this repository ships, locked: lint-osv-shipped (gating) scans these.
 SUPPLY_OSV_LOCKFILES := requirements-lock.txt
 include supply-chain.mk

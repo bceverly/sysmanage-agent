@@ -52,7 +52,7 @@ jobs:
     name: Intel macOS wheels
     runs-on: macos-latest
     timeout-minutes: 90
-    steps:
+    steps: &wheels-steps
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,3 +90,97 @@ jobs:
             macos-x86_64-wheels/macos-x86_64-wheels.json
           if-no-files-found: error
           retention-days: 7
+
+  # GitHub's hosted macOS pool runs short (2026-12-23: "The job was not
+  # acquired by Runner of type hosted even after multiple attempts" during an
+  # arm64 capacity shortage).  As build-and-release.yml's macOS package chain
+  # (2026-12-16): after each attempt a check on Ubuntu reads that attempt from
+  # the API and, ONLY when it never got a runner (no runner, no step ran),
+  # waits and lets the next attempt start; an attempt that ran and failed is a
+  # real failure.  Three attempts in all, sharing the &wheels-steps anchor;
+  # the release takes the macos-x86_64-wheels artifact from whichever one
+  # made it.  Under workflow_call the jobs are named "<caller> / <name>", so
+  # the check matches the name or that suffix.
+  wheels-runner-check-1:
+    name: Intel macOS wheels runner check 1
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    needs: [wheels]
+    if: ${{ !cancelled() && (needs.wheels.result == 'failure' || needs.wheels.result == 'cancelled') }}
+    permissions:
+      actions: read
+    env:
+      ATTEMPT_JOB: Intel macOS wheels
+      WAIT_MINUTES: 3
+    outputs:
+      retry: ${{ steps.check.outputs.retry }}
+    steps: &wheels-runner-check-steps
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Did the attempt get a runner?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -uo pipefail
+          # retry is written only as "true", once: unset means no retry.
+          jobs=""
+          for delay in 15 45 0; do
+            if jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[]')"; then
+              break
+            fi
+            jobs=""
+            [ "$delay" -gt 0 ] && sleep "$delay"
+          done
+          # "runner": it never got one (no runner name, no step ran).
+          kind="$(printf '%s\n' "$jobs" | jq -rs --arg n "$ATTEMPT_JOB" \
+            '[.[] | select(.name == $n or (.name | endswith(" / " + $n)))] | first // empty
+             | if ((.runner_name // "") == "" and (.steps | length) == 0) then "runner" else "real" end')"
+          case "$kind" in
+            runner)
+              echo "\"$ATTEMPT_JOB\" got no runner: waiting $WAIT_MINUTES minutes, then the next attempt."
+              sleep $((WAIT_MINUTES * 60))
+              echo "retry=true" >> "$GITHUB_OUTPUT" ;;
+            real)
+              echo "\"$ATTEMPT_JOB\" ran and failed: a real failure, not retried." ;;
+            *)
+              echo "::error::Could not read \"$ATTEMPT_JOB\" from this run's jobs; no retry."
+              exit 1 ;;
+          esac
+
+  wheels-retry1:
+    name: Intel macOS wheels (attempt 2)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    needs: [wheels-runner-check-1]
+    if: ${{ !cancelled() && needs.wheels-runner-check-1.outputs.retry == 'true' }}
+    steps: *wheels-steps
+
+  wheels-runner-check-2:
+    name: Intel macOS wheels runner check 2
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    needs: [wheels-retry1]
+    if: ${{ !cancelled() && (needs.wheels-retry1.result == 'failure' || needs.wheels-retry1.result == 'cancelled') }}
+    permissions:
+      actions: read
+    env:
+      ATTEMPT_JOB: Intel macOS wheels (attempt 2)
+      WAIT_MINUTES: 6
+    outputs:
+      retry: ${{ steps.check.outputs.retry }}
+    steps: *wheels-runner-check-steps
+
+  wheels-retry2:
+    name: Intel macOS wheels (attempt 3)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    needs: [wheels-runner-check-2]
+    if: ${{ !cancelled() && needs.wheels-runner-check-2.outputs.retry == 'true' }}
+    steps: *wheels-steps

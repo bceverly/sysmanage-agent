@@ -16,6 +16,12 @@ its own venv (~/.cache/sysmanage-sbom/venv, rebuilt when that file changes),
 never into the application venv or the checkout.  The SBOM is refused unless
 it parses and lists at least one component.
 
+The output is reproducible (``--output-reproducible``): no random serial
+number, and the timestamp is SOURCE_DATE_EPOCH when it is set, so two builds
+of one commit ship the same SBOM and the same packages (ROADMAP 28.28,
+reproducible builds; it was the only difference between two agent .deb
+builds on 2026-12-23).
+
 Standard library only.  Same file in sysmanage and sysmanage-agent.
 """
 
@@ -74,7 +80,7 @@ def main(argv=None) -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [str(ensure_tool()), "-m", "cyclonedx_py", "requirements", str(requirements),
-         "--of", "JSON", "-o", str(output)],
+         "--of", "JSON", "--output-reproducible", "-o", str(output)],
         check=True,
     )  # fmt: skip
     try:

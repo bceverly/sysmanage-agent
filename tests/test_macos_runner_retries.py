@@ -56,7 +56,8 @@ def test_an_attempt_runs_only_after_its_check_says_no_runner():
         assert retry["needs"] == [f"{first}-runner-check-{n}"]
         assert f"needs.{first}-runner-check-{n}.outputs.retry == 'true'" in retry["if"]
         before = f"{first}-retry{n}"
-    run = jobs[f"{first}-runner-check-1"]["steps"][0]["run"]
+    # The first run step (Harden-Runner, a uses: step, comes before it).
+    run = next(s["run"] for s in jobs[f"{first}-runner-check-1"]["steps"] if "run" in s)
     # A job that ran is a real failure: retry only with no runner and no step.
     assert '(.runner_name // "") == ""' in run and "(.steps | length) == 0" in run
     assert run.count('echo "retry=true" >> "$GITHUB_OUTPUT"') == 1

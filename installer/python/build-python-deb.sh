@@ -91,6 +91,15 @@ exit 0
 EOF
 chmod 755 "$STAGE/DEBIAN/postrm"
 
+# Reproducible (ROADMAP 28.28): with SOURCE_DATE_EPOCH set (the release
+# job sets it to the commit's time), no file in the package is newer than
+# it, and dpkg-deb stamps the archive with it, so a second build of the same
+# commit makes the same .deb.  The Python files keep their upstream times.
+if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
+    find "$STAGE" -newermt "@$SOURCE_DATE_EPOCH" -print0 \
+        | xargs -0r touch -h -d "@$SOURCE_DATE_EPOCH"
+fi
+
 OUT="$OUTDIR/sysmanage-agent-python_${VERSION}-1_${DEB_ARCH}.deb"
 dpkg-deb --root-owner-group -Zxz --build "$STAGE" "$OUT" >/dev/null
 echo "$OUT"

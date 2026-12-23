@@ -682,8 +682,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/hostname
 # resync_clock: step the clock through the host's own time service
 # (restarting systemd-timesyncd or ntpd is granted above as systemctl restart).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/chronyc makestep
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/bin/sntp -sS *
+# ``sntp -sS <host>`` and ``ntpdate -b -u <host>`` go through the helper's
+# ``run``, one host word only (28.3, 2026-12-23: ``sntp -sS *`` took
+# ``-l <file>``, a root-written log holding the caller's host word).
 # Firewall status: these read-only listings only (both need CAP_NET_ADMIN, so
 # a host filtering with raw iptables or nftables read as "no firewall").
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/iptables -L -n, /usr/sbin/iptables -L INPUT -n --line-numbers

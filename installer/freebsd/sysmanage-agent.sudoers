@@ -301,7 +301,9 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/sysmanage-agent-helper ^run 
 # never 1 (init) or -1 (every process, which ``kill -s KILL *`` allowed).
 sysmanage-agent ALL=(ALL) NOPASSWD: /bin/kill ^-s (TERM|KILL) ([2-9]|[1-9][0-9]{1,9})$
 # resync_clock (ntpd itself restarts through service, granted above).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate -b -u *, /usr/bin/sntp -sS *
+# One host word only (28.3, 2026-12-23): ``sntp -sS *`` took ``-l <file>``
+# (a root-written log holding the caller's host word) and ``--save-opts``.
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/sbin/ntpdate ^-b -u [A-Za-z0-9][A-Za-z0-9.:-]{0,252}$, /usr/bin/sntp ^-sS [A-Za-z0-9][A-Za-z0-9.:-]{0,252}$
 # bhyve guests for the child-host list (vm-bhyve).
 sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/vm list
 # The update scan refreshes the catalog quietly (pkg update -q): through the

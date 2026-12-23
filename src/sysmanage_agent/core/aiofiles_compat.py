@@ -72,7 +72,7 @@ class _ThreadedOpen:
         self._file = _ThreadedFile(handle)
         return self._file
 
-    async def __aexit__(self, exc_type, exc, traceback):
+    async def __aexit__(self, _exc_type, _exc, _traceback):
         if self._file is not None:
             await self._file.close()
         return False

@@ -24,6 +24,9 @@
 /scripts/check_hidden_chars.py          @bceverly
 /scripts/check_opaque_content.py        @bceverly
 /scripts/run_backdoor_rules.py          @bceverly
+/scripts/check_harden_runner.py           @bceverly
+/scripts/type_ratchet.py                @bceverly
+/mypy-baseline.txt                      @bceverly
 /scripts/sync_*.py                      @bceverly
 
 # Dependencies: a new or loosened pin is a supply-chain change

@@ -158,8 +158,7 @@ _LINUX_PRIVILEGED_OPS = frozenset(
     {
         "/usr/bin/hostnamectl",
         "/usr/bin/chronyc",
-        _NTPDATE,
-        "/usr/bin/sntp",
+        # sntp and ntpdate: through the helper's ``run`` (HELPER_RUN_GRANTS).
         "/usr/sbin/iptables",
         "/usr/sbin/ip6tables",
         "/usr/sbin/nft",
@@ -395,6 +394,10 @@ HELPER_RUN_GRANTS: Dict[str, FrozenSet[str]] = {
             "groupdel",
             "kill",
             "chronyd",
+            # 28.3 (2026-12-23): ``sntp -sS *`` took ``-l <file>`` (a root
+            # log file holding the caller's host word); ``ntpdate -b -u *``.
+            "sntp",
+            "ntpdate",
             "mount",
             "umount",
             # 28.3 (2026-12-20): ``zfs snapshot *`` / ``zfs create *`` and

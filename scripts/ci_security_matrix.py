@@ -77,6 +77,7 @@ SECURITY_ACTIONS = (
     "snyk/actions/node",
     "snyk/actions/python",
     "SonarSource/sonarqube-scan-action",
+    "step-security/harden-runner",
 )
 
 # Every intentional difference: {fact: {repo: reason}}.  A repository named

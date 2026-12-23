@@ -21,23 +21,26 @@
 #                        hash-locked runtime requirements, the frontend's
 #                        package-lock.json); empty = nothing shipped to scan
 #
-# Gating:   lint-hidden-chars, lint-opaque-content, lint-security-matrix,
+# Gating:   lint-hidden-chars, lint-opaque-content, lint-security-matrix, lint-harden-runner,
 #           lint-malware-self-match (in `make lint`), lint-backdoor (in the semgrep security run),
 #           lint-workflows, lint-osv-shipped.
 # Advisory: analyze-osv, analyze-deptry, analyze-vulture, analyze-types --
 #           they print a finding count and exit 0 until each is worked down;
 #           then the repository lists it in SUPPLY_GATING and it gates.
+#           analyze-types gates as a per-file ratchet wherever the repository
+#           commits a mypy-baseline.txt (make types-baseline writes it).
 
 SUPPLY_TOOLS = $(SUPPLY_PY) scripts/supply_chain_tools.py
 supply_mode = $(if $(filter $(1),$(SUPPLY_GATING)),,--advisory)
 
 .PHONY: lint-supply-chain lint-hidden-chars lint-opaque-content lint-workflows lint-osv-shipped \
+	lint-harden-runner \
 	lint-backdoor lint-security-matrix lint-malware-self-match analyze-supply-chain analyze-osv analyze-deptry \
-	analyze-vulture analyze-types
+	analyze-vulture analyze-types types-baseline
 
 # Every gating supply-chain check in one go.
 lint-supply-chain: lint-hidden-chars lint-opaque-content lint-workflows lint-backdoor \
-	lint-security-matrix lint-malware-self-match lint-osv-shipped
+	lint-security-matrix lint-malware-self-match lint-osv-shipped lint-harden-runner
 
 # Trojan Source: bidi controls, invisible characters, look-alike letters.
 # Exceptions: supply-chain-hidden-allow.txt (each with a reason).
@@ -59,6 +62,12 @@ lint-malware-self-match:
 # zizmor + actionlint over every workflow (pinned, sha256-verified tools).
 lint-workflows:
 	@$(SUPPLY_TOOLS) lint-workflows
+
+# Every GitHub-hosted Linux job starts with StepSecurity Harden-Runner, which
+# records (audit) or refuses (block) its outbound calls.  Exceptions:
+# supply-chain-harden-runner-skip.txt (each with a reason).
+lint-harden-runner:
+	@$(SUPPLY_PY) scripts/check_harden_runner.py
 
 # The security checks are the same in all four repositories (ROADMAP 28.31):
 # every difference is declared in scripts/ci_security_matrix.py with its
@@ -98,10 +107,25 @@ analyze-deptry:
 analyze-vulture:
 	@$(SUPPLY_TOOLS) $(call supply_mode,vulture) vulture $(SUPPLY_VULTURE_ARGS)
 
-# Type errors, counted (see ROADMAP 28.28: a ratchet, not a big-bang fix).
+# Type errors (ROADMAP 28.28: a ratchet, not a big-bang fix).  With a
+# mypy-baseline.txt in the repository it GATES: no file may have more errors
+# than its line there (scripts/type_ratchet.py); types-baseline rewrites it
+# after errors are fixed.  Without one it is a count, or a zero gate when mypy
+# is in SUPPLY_GATING.
+SUPPLY_MYPY_BASELINE := $(wildcard mypy-baseline.txt)
+
 analyze-types:
 ifeq ($(strip $(SUPPLY_MYPY_ARGS)),)
 	@echo "analyze-types: no mypy target configured for this repository"
+else ifneq ($(SUPPLY_MYPY_BASELINE),)
+	@$(SUPPLY_PY) scripts/type_ratchet.py check -- $(SUPPLY_MYPY_ARGS)
 else
 	@$(SUPPLY_TOOLS) $(call supply_mode,mypy) mypy $(SUPPLY_MYPY_ARGS)
+endif
+
+types-baseline:
+ifeq ($(strip $(SUPPLY_MYPY_ARGS)),)
+	@echo "types-baseline: no mypy target configured for this repository"
+else
+	@$(SUPPLY_PY) scripts/type_ratchet.py update -- $(SUPPLY_MYPY_ARGS)
 endif

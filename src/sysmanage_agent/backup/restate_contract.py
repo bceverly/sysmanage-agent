@@ -509,10 +509,27 @@ def _dual_signatures(features: Optional[Dict[str, Any]]) -> bool:
     return verifies_dual(features) and (features or {}).get(PROXY_DUAL) is True
 
 
+# restate ``features``: a rekey can replace the headers of a repository that
+# storage_prepare made append-only and ``restate protect`` made root-owned and
+# immutable (a root-side apply step on the storage host).  restate 5.6.0.15
+# renames a staged file over chunk-key, which both forbid, so every rekey
+# through the proxy failed ("putting it in place: Operation not permitted",
+# lab 2026-12-23); until restate says so the move is not offered (Bryan,
+# 2026-12-23).
+REKEY_PROTECTED = "rekey_protected"
+
+
+def rekeys_protected(features: Optional[Dict[str, Any]]) -> bool:
+    """The storage host's restate can rekey an append-only, protected
+    repository (it reports ``"rekey_protected": true``)."""
+    return (features or {}).get(REKEY_PROTECTED) is True
+
+
 def _rekey_undo(features: Optional[Dict[str, Any]]) -> bool:
     return (
         rekeys(features)
         and marks_post_quantum_in_place(features)
+        and rekeys_protected(features)
         and supports(features, "drop_undo")
         and (features or {}).get(PROXY_REKEY_RESIGN) is True
         and "rekey_to" in set((features or {}).get("grant_keys") or [])

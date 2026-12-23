@@ -191,6 +191,12 @@ RUN_SHAPES = {
     "groupdel": (_USER,),
     "kill": (r"-s (?:TERM|KILL) (?:[2-9]|[1-9][0-9]{1,9})",),
     "chronyd": (rf"-q server {_HOST} iburst",),
+    # 28.3 (2026-12-23): sudoers took ``sntp -sS *`` and ``ntpdate -b -u *``.  ntpsec's sntp
+    # (ntpdig) logs to the file ``-l`` names, as root, and the log line repeats the host word,
+    # newlines included: ``-l /etc/profile.d/x.sh $'a\ncmd;#'`` wrote a root shell line.  One
+    # host, nothing else (_HOST never starts with "-").
+    "sntp": (rf"-sS {_HOST}",),
+    "ntpdate": (rf"-b -u {_HOST}",),
     # A disc image (the Pro+ Windows media remaster) read-only, never setuid or device files,
     # onto an empty directory of the caller's own; and only such a mount comes off again.
     "mount": (rf"-o loop,ro,nosuid,nodev -t (?:udf|iso9660) {_PATH} {_PATH}",),

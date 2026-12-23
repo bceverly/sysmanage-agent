@@ -262,3 +262,19 @@
     - tests/test_verify_ssl_requires_pin.py::test_a_configured_pin_lets_it_connect_to_that_server_only
     - tests/test_verify_ssl_requires_pin.py::test_a_malformed_pin_is_an_error_not_ignored
     - tests/test_verify_ssl_requires_pin.py::test_tls_inspection_is_refused_even_with_a_pin
+
+- id: r283-sntp-logfile-root-write
+  date: 2026-12-23
+  found_in: 28.3 sudoers review (third pass)
+  finding: >-
+    Every sudoers file granted sntp -sS * and ntpdate -b -u *.  sntp's -l
+    option writes a log file as root, and the log line repeats the host word
+    with any newline in it, so the agent's account could write a root-owned
+    shell line into /etc/profile.d or root's shell startup files.  Both now
+    take exactly one host word: through the root helper's run on Linux, a
+    sudo regular expression on FreeBSD and NetBSD.
+  tests:
+    - tests/test_sudoers_escalations_28_3_ntp.py::test_no_sudoers_rule_runs_them
+    - tests/test_sudoers_escalations_28_3_ntp.py::test_the_helpers_run_refuses_them
+    - tests/test_sudoers_escalations_28_3_ntp.py::test_the_bsds_still_run_the_agents_own_forms
+    - tests/test_sudoers_escalations_28_3_ntp.py::test_the_helpers_run_takes_the_agents_own_forms

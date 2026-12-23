@@ -1,0 +1,186 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""Tests for scripts/check_harden_runner.py (ROADMAP 28.28, CI egress watch).
+
+The checker reads workflow text without a YAML library (the CI gate runs on a
+bare Python); these tests hold it to what a YAML parser sees.
+"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPTS = REPO / "scripts"
+
+
+def _load():
+    sys.path.insert(0, str(SCRIPTS))
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "check_harden_runner", SCRIPTS / "check_harden_runner.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(SCRIPTS))
+
+
+hr = _load()
+
+WORKFLOW = """\
+name: Sample
+on: [push]
+permissions:
+  contents: read
+jobs:
+  six:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: echo six
+  four:
+    runs-on: ubuntu-24.04
+    steps:
+    # a comment before the first step
+    - name: Build
+      run: |
+        echo four
+  in-container:
+    runs-on: ubuntu-latest
+    container:
+      image: mirror.gcr.io/library/python:3.12
+    steps:
+      - run: echo container
+  beast:
+    runs-on: [self-hosted, Linux, X64]
+    steps:
+      - run: echo self-hosted
+  matrix:
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: echo matrix
+  mac:
+    runs-on: macos-latest
+    steps:
+      - run: echo mac
+  arm:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - run: echo arm
+  anchored:
+    runs-on: ubuntu-latest
+    steps: &shared
+      - run: echo anchored
+  alias:
+    runs-on: ubuntu-latest
+    steps: *shared
+  reusable:
+    uses: ./.github/workflows/other.yml
+"""
+
+
+def _write(tmp_path, text=WORKFLOW, skips=None):
+    folder = tmp_path / ".github" / "workflows"
+    folder.mkdir(parents=True)
+    path = folder / "sample.yml"
+    path.write_text(text, encoding="utf-8")
+    if skips is not None:
+        (tmp_path / hr.SKIP_FILE).write_text(skips, encoding="utf-8")
+    return path
+
+
+def _missing(path, skips=frozenset()):
+    return sorted(job.name for job, _ in hr.problems_in(path, set(skips))[1])
+
+
+def test_only_hosted_ubuntu_jobs_without_a_container_are_in_scope(tmp_path):
+    path = _write(tmp_path)
+    assert _missing(path) == ["alias", "anchored", "four", "six"]
+
+
+def test_fix_inserts_the_step_first_and_yaml_agrees(tmp_path, capsys):
+    path = _write(tmp_path)
+    assert hr.main(["--root", str(tmp_path)]) == 1
+    assert "job 'six'" in capsys.readouterr().out
+    assert hr.main(["--root", str(tmp_path), "--fix"]) == 0
+    jobs = yaml.safe_load(path.read_text())["jobs"]
+    for name in ("six", "four", "anchored", "alias"):
+        first = jobs[name]["steps"][0]
+        assert first["uses"].startswith(hr.ACTION + "@")
+        assert first["with"] == {"egress-policy": "audit"}
+    for name in ("in-container", "beast", "matrix", "mac", "arm"):
+        assert all("harden-runner" not in str(s) for s in jobs[name]["steps"])
+    # The original steps follow, unchanged.
+    assert jobs["four"]["steps"][1]["name"] == "Build"
+    assert jobs["six"]["steps"][2] == {"run": "echo six"}
+
+
+def test_fix_is_idempotent(tmp_path):
+    path = _write(tmp_path)
+    hr.main(["--root", str(tmp_path), "--fix"])
+    once = path.read_text()
+    hr.main(["--root", str(tmp_path), "--fix"])
+    assert path.read_text() == once
+
+
+def test_a_later_step_or_an_unpinned_one_does_not_count(tmp_path):
+    later = WORKFLOW.replace(
+        "      - run: echo six\n",
+        "      - run: echo six\n"
+        "      - uses: step-security/harden-runner@"
+        "2729a7c62761011636927c1fdd6ae297c79cf96c\n"
+        "        with:\n          egress-policy: audit\n",
+    )
+    path = _write(tmp_path, later)
+    assert "six" in _missing(path)
+    tagged = WORKFLOW.replace(
+        "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n",
+        "      - uses: step-security/harden-runner@v2\n"
+        "        with:\n          egress-policy: audit\n",
+    )
+    path.write_text(tagged)
+    assert "six" in _missing(path)
+
+
+def test_block_policy_is_accepted(tmp_path):
+    path = _write(tmp_path)
+    hr.main(["--root", str(tmp_path), "--fix"])
+    path.write_text(
+        path.read_text().replace("egress-policy: audit", "egress-policy: block")
+    )
+    assert not _missing(path)
+
+
+def test_skip_file_needs_a_reason_and_exempts(tmp_path):
+    path = _write(tmp_path, skips="sample.yml:six no outbound calls\n* \n")
+    try:
+        hr.read_skips(tmp_path / hr.SKIP_FILE)
+    except SystemExit as error:
+        assert "needs a reason" in str(error)
+    else:
+        raise AssertionError("an entry without a reason was accepted")
+    (tmp_path / hr.SKIP_FILE).write_text("sample.yml:six no outbound calls\n")
+    skips = hr.read_skips(tmp_path / hr.SKIP_FILE)
+    assert "six" not in _missing(path, skips)
+    assert _missing(path, {"*"}) == []
+
+
+def test_this_repository_passes_and_yaml_agrees():
+    assert hr.main(["--root", str(REPO)]) == 0
+    skips = hr.read_skips(REPO / hr.SKIP_FILE)
+    for path in hr.workflow_paths(REPO):
+        jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+        for name, job in jobs.items():
+            runs_on = job.get("runs-on")
+            hosted = isinstance(runs_on, str) and hr.HOSTED.match(runs_on)
+            if not hosted or "container" in job or "steps" not in job:
+                continue
+            if {"*", f"{path.name}:{name}"} & skips:
+                continue
+            assert job["steps"][0]["uses"].startswith(hr.ACTION + "@"), (path, name)

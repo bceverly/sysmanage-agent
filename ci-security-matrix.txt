@@ -17,6 +17,7 @@ action:gitleaks/gitleaks-action | ff98106e4c7b | - | - | - | -
 action:ossf/scorecard-action | 23f22cd43608 | 23f22cd43608 | - | 23f22cd43608 | -
 action:snyk/actions/node | 9adf32b11215 | - | - | - | -
 action:snyk/actions/python | - | 9adf32b11215 | - | - | -
+action:step-security/harden-runner | 2729a7c62761 | 2729a7c62761 | - | 2729a7c62761 | -
 action:trufflesecurity/trufflehog | 4ef51f69ca63 | 4ef51f69ca63 | - | 4ef51f69ca63 | -
 ci:bandit | gating | gating | gating | - | D: OPEN: bandit runs in make lint only (scripts/ and screenshots/)
 ci:codeql | advisory | advisory | - | advisory | P: private repository: CodeQL needs GitHub Advanced Security
