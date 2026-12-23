@@ -46,7 +46,7 @@ PQ_PUBLIC = ("restate-signing-public-key 1\nalg ML-DSA-87+Ed448\nid 001122334455
 NEW = dict(
     PROXY_FEATURES,
     job_keys=PROXY_FEATURES["job_keys"]
-    + ["sign_with", "trusted_key", "decrypt_with", "drop_undo"],
+    + ["sign_with", "trusted_key", "decrypt_with", "drop_undo", "apply"],
     job_commands=["capture", "sign", "restore", "check", "rekey"],
     encryption={
         "post_quantum": "ML-KEM-1024+X448",
@@ -57,12 +57,14 @@ NEW = dict(
     grant_keys=["repository", "operations", "token_sha256", "label", "rekey_to"],
     post_quantum_marker=True,
     rekey_protected=True,
+    rekey_apply_dirs=True,  # restate 6.0.0.2 fixes 6.0.0.1's Linux apply
 )
 PROXY = {
     "grant_keys": NEW["grant_keys"],
     "dual_signatures": True,
     "rekey_resign": True,
     "post_quantum_marker": True,
+    "rekey_protected": True,
 }
 
 
@@ -334,3 +336,136 @@ def test_no_rekey_until_restate_can_rekey_a_protected_repository():
     assert "rekey_undo" not in found
     assert "post_quantum_keys" in found
     assert "rekey_undo" in contract.storage_abilities(contract.with_proxy(NEW, PROXY))
+
+
+# --- restate 6.0: the storage host's root apply of what the proxy staged ----
+
+
+def test_the_host_reports_rekey_only_once_it_counts_staged_files():
+    """A rekey client before 6.0 does not know the proxy's 202 (staged for
+    the storage host's root), so the host must report rekey_protected too."""
+    older = {k: v for k, v in NEW.items() if k != "rekey_protected"}
+    assert "rekey" not in contract.host_abilities(older)
+    assert "rekey" in contract.host_abilities(NEW)
+
+
+def test_the_storage_hosts_restate_and_proxy_must_both_take_the_apply():
+    no_proxy = {k: v for k, v in PROXY.items() if k != "rekey_protected"}
+    assert "rekey_undo" not in contract.storage_abilities(
+        contract.with_proxy(NEW, no_proxy)
+    )
+    no_apply = dict(NEW, job_keys=[k for k in NEW["job_keys"] if k != "apply"])
+    assert "rekey_undo" not in contract.storage_abilities(
+        contract.with_proxy(no_apply, PROXY)
+    )
+    assert contract.applies_staged(contract.with_proxy(NEW, PROXY))
+    assert not contract.applies_staged(contract.with_proxy(NEW, no_proxy))
+
+
+def test_the_apply_is_the_clients_staging_under_the_proxys_own():
+    job = rekey.build_apply_job({"policy_id": PID, "client": HOST},
+                                repository="/srv/b/h", state_dir="/s", group="g",
+                                staging=rekey.LINUX_STAGING)  # fmt: skip
+    assert job["apply"] == f"/var/lib/restate-proxy/staging/{HOST}/rekey-apply"
+    assert job["command"] == "rekey" and job["repository"] == "/srv/b/h"
+    assert "drop_undo" not in job and "decrypt_with" not in job
+    assert job["result"].endswith(f"{PID}.rekey_apply.result.json")
+    text = contract.render_job(job)
+    assert f"apply = /var/lib/restate-proxy/staging/{HOST}/rekey-apply\n" in text
+    for client in ("../x", HOST + "/../..", "", None, 7, HOST.upper()):
+        with pytest.raises(v.PolicyError):
+            rekey.build_apply_job({"policy_id": PID, "client": client},
+                                  repository="/r", state_dir="/s", group="g")  # fmt: skip
+    with pytest.raises(v.PolicyError):
+        rekey.build_apply_job("x", repository="/r", state_dir="/s", group="g")
+
+
+def _storage_ops(ops, monkeypatch, features):
+    monkeypatch.setattr(
+        BackupOperations, "_features",
+        staticmethod(lambda: contract.with_proxy(features, PROXY)),
+    )  # fmt: skip
+    installed, started = [], []
+
+    async def install(text, path):
+        installed.append((path, text))
+
+    async def start(run_id, policy_id, action, *rest, **kw):
+        started.append((run_id, policy_id, action))
+        return {"success": True, "run_id": run_id, "status": "started"}
+
+    monkeypatch.setattr(ops, "_install_root_file", install)
+    monkeypatch.setattr(ops, "_start_job", start)
+    return installed, started
+
+
+@pytest.mark.asyncio
+async def test_the_storage_host_applies_what_was_staged(ops, monkeypatch):
+    installed, started = _storage_ops(ops, monkeypatch, NEW)
+    policy = {"role": "storage", "repository": "/srv/backups/restate/h-1"}
+    answer = await ops._start_apply(
+        RID, PID, policy, {"policy_id": PID, "client": HOST}
+    )
+    assert answer["status"] == "started"
+    assert started == [(RID, PID, rekey.APPLY_ACTION)]
+    path, text = installed[0]
+    assert path == contract.job_path(PID, "rekey_apply")
+    assert "repository = /srv/backups/restate/h-1\n" in text
+    assert f"/{HOST}/rekey-apply\n" in text
+    # The repository is this host's own copy of the policy's, never a
+    # parameter of the run's.
+    await ops._start_apply(RID, PID, policy, {"policy_id": PID, "client": HOST,
+                                              "repository": "/etc"})  # fmt: skip
+    assert "repository = /srv/backups/restate/h-1\n" in installed[-1][1]
+
+
+@pytest.mark.asyncio
+async def test_an_apply_is_refused_by_an_older_storage_host(ops, monkeypatch):
+    older = {k: v for k, v in NEW.items() if k != "rekey_protected"}
+    installed, started = _storage_ops(ops, monkeypatch, older)
+    policy = {"role": "storage", "repository": "/srv/b/h"}
+    answer = await ops._start_apply(
+        RID, PID, policy, {"policy_id": PID, "client": HOST}
+    )
+    assert answer["success"] is False and answer["reason"] == "tool_outdated"
+    assert "6.0.0.2" in answer["error"]
+    assert not installed and not started
+    installed, started = _storage_ops(ops, monkeypatch, NEW)
+    bad = await ops._start_apply(
+        RID, PID, policy, {"policy_id": PID, "client": "../../etc"}
+    )
+    assert bad["success"] is False and not installed and not started
+
+
+@pytest.mark.asyncio
+async def test_the_drop_undo_still_runs_as_before(ops, monkeypatch):
+    installed, started = _storage_ops(ops, monkeypatch, NEW)
+    policy = {"role": "storage", "repository": "/srv/b/h"}
+    answer = await ops._start_drop_undo(
+        RID, PID, policy, {"policy_id": PID, "client": HOST}
+    )
+    assert answer["status"] == "started"
+    assert started == [(RID, PID, rekey.DROP_UNDO_ACTION)]
+    assert "drop_undo = " in installed[0][1] and "apply = " not in installed[0][1]
+
+
+def test_only_a_storage_policy_allows_the_apply():
+    from src.sysmanage_agent.operations import (  # pylint: disable=import-outside-toplevel
+        backup_operations as ops_module,
+    )
+
+    assert "rekey_apply" in ops_module._allowed_actions({"role": "storage"})
+    assert "rekey_apply" not in ops_module._allowed_actions({"role": "host"})
+    assert "rekey_apply" not in ops_module._allowed_actions({"role": "self"})
+
+
+def test_a_linux_storage_host_waits_for_restate_to_apply_into_protected_dirs():
+    """restate 6.0.0.1 on Linux: protect makes each snapshot's directory
+    immutable and --apply / --undo lift only the file's flag, so every
+    snapshot file failed and the repository was left half moved (lab
+    2026-12-23).  FreeBSD's protect sets no such flag (proven whole)."""
+    v6001 = {k: val for k, val in NEW.items() if k != "rekey_apply_dirs"}
+    merged = contract.with_proxy(v6001, PROXY)
+    assert not contract.applies_staged(merged, "Linux")
+    assert contract.applies_staged(merged, "FreeBSD")
+    assert contract.applies_staged(contract.with_proxy(NEW, PROXY), "Linux")

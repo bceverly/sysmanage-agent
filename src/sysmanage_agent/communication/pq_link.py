@@ -61,6 +61,12 @@ TOKEN_KEY = "security.enrollment_token"
 # Must match the server (backend/services/enrollment_service.py PQ_MARKER).
 TOKEN_MARKER = ".pq1."
 HANDSHAKE_TIMEOUT_SECONDS = 30
+# The largest frame the agent takes from the server.  websockets' default is
+# 1 MiB, and a clone's plan carries restate's autoinstall seed: restate
+# 6.0.0.1's was 6 MB, so the plan closed the connection (1009) every time it
+# was sent and the clone never started (27.2 C5 lab, 2026-12-23).  The server
+# takes 100 MB from agents (backend/main.py ws_max_size).
+MAX_FRAME_BYTES = 64 * 1024 * 1024
 # The first sealed message of a connection whose token is not in the URL;
 # must match the server (backend/websocket/pq_link.py TOKEN_MESSAGE).
 TOKEN_MESSAGE = "channel_token"

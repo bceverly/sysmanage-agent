@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-23 08:36-0500\n"
+"POT-Creation-Date: 2026-12-23 14:56-0500\n"
 "Language: ja\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -268,17 +268,22 @@ msgstr "サーバー識別ステートメントは、このエージェントが
 msgid "The server identity statement's post-quantum signature does not verify"
 msgstr "サーバー識別ステートメントのポスト量子署名を検証できません"
 
-#: src/sysmanage_agent/backup/clone.py:113
+#: src/sysmanage_agent/backup/clone.py:114
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
 msgstr "この restate はスナップショットから仮想マシンを作成できません。restate を 3.5.0.2 以降に更新してください。"
 
-#: src/sysmanage_agent/backup/clone_mixin.py:181
+#: src/sysmanage_agent/backup/clone_mixin.py:203
+#, python-format
+msgid "restate's description of the virtual machine was refused: %s"
+msgstr "restate による仮想マシンの記述は拒否されました: %s"
+
+#: src/sysmanage_agent/backup/clone_mixin.py:206
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr "ビルドシートには、このスナップショットから作成する仮想マシンがありません。"
 
-#: src/sysmanage_agent/backup/clone_mixin.py:202
+#: src/sysmanage_agent/backup/clone_mixin.py:227
 msgid "restate wrote no installer seed for the clone."
 msgstr "restate はクローン用のインストーラーシードを書き込みませんでした。"
 
@@ -522,29 +527,37 @@ msgid ""
 msgstr ""
 "この restate は restate-proxy 経由でオフサイトコピーを読み取れません。restate をアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:40
+#: src/sysmanage_agent/backup/rekey_mixin.py:41
 msgid "This host has no encryption key for the backup policy"
 msgstr "このホストにはバックアップポリシーの暗号化鍵がありません"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:44
+#: src/sysmanage_agent/backup/rekey_mixin.py:45
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr "バックアップポリシーの現在の鍵はポスト量子鍵ではありません"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:63
+#: src/sysmanage_agent/backup/rekey_mixin.py:64
 msgid "The server sent too many signing keys"
 msgstr "サーバーが送信した署名鍵が多すぎます"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:79
+#: src/sysmanage_agent/backup/rekey_mixin.py:80
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "この restate はリポジトリを再鍵化できません。restate をアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:90
+#: src/sysmanage_agent/backup/rekey_mixin.py:91
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "再鍵化は restate-proxy を経由しますが、このホストからは到達できません"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:120
+#: src/sysmanage_agent/backup/rekey_mixin.py:146
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr "この restate は再鍵化の取り消しジャーナルを削除できません。restate をアップグレードしてください。"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:150
+msgid ""
+"This restate cannot put a rekey in place on a protected repository; upgrade "
+"restate and restate-proxy to 6.0.0.2 or later."
+msgstr ""
+"この restate は保護されたリポジトリで再鍵化を適用できません。restate と restate-proxy を 6.0.0.2 "
+"以降にアップグレードしてください。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
 #: src/sysmanage_agent/operations/backup_operations.py:660
@@ -3541,7 +3554,7 @@ msgstr ""
 "このホストはバックアップを暗号化できません: restate が gpg を見つけられません。GnuPG "
 "をインストールすると、バックアップポリシーが再送信されます。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:796
+#: src/sysmanage_agent/operations/backup_operations.py:798
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "この restate では %s をジョブとして実行できません。restate を更新してください。"

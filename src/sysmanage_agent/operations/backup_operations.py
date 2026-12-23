@@ -248,7 +248,7 @@ def _allowed_actions(policy: Optional[Dict[str, Any]]) -> List[str]:
     if role in ("storage", validation.SELF):
         allowed += [storage_prepare.ACTION, signing.SIGN_ACTION]
     if role == "storage":
-        allowed += [clone.ACTION, rekey.DROP_UNDO_ACTION]
+        allowed += [clone.ACTION, rekey.DROP_UNDO_ACTION, rekey.APPLY_ACTION]
     if role == "host":
         allowed.append(rekey.REKEY_ACTION)  # through the proxy (28.18)
     if role in validation.CAPTURING_ROLES:
@@ -752,6 +752,8 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
             return await self._start_rekey(run_id, policy_id, policy, parameters)
         if action == rekey.DROP_UNDO_ACTION and role == "storage":
             return await self._start_drop_undo(run_id, policy_id, policy, parameters)
+        if action == rekey.APPLY_ACTION and role == "storage":
+            return await self._start_apply(run_id, policy_id, policy, parameters)
         if action == clone.ACTION and role == "storage":
             # A snapshot made into a VM's installer seed (27.2).
             return await self._start_clone(run_id, policy_id, policy, parameters)

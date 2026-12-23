@@ -168,13 +168,14 @@ sysmanage-agent ALL=(ALL) NOPASSWD: /bin/pkill -x clamd
 # storage jobs (prune|check|copy|du|repack|protect|sign|signatures) and -- the storage host
 # backing up its own OS (24.13) -- its capture, estimate, snapshots, restore
 # and browse jobs (list|status|diff).  ``rekey`` moves a host's existing
-# backups onto its post-quantum key (28.18) and ``rekey_drop_undo`` drops
-# that rekey's undo journal on the storage host.
+# backups onto its post-quantum key (28.18), ``rekey_apply`` puts in place
+# what that rekey's proxy staged in a protected repository (restate 6.0) and
+# ``rekey_drop_undo`` drops its undo journal on the storage host.
 # A regular expression, not a wildcard: ``*`` would also match extra options
 # such as ``--result PATH`` -- a root-owned write anywhere.  restate itself
 # refuses a job file that is not root's and in a directory only root can
 # change.  Needs sudo 1.9.10 or later (FreeBSD 14 ships 1.9.17).
-sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(prune|check|copy|du|repack|protect|sign|signatures|capture|estimate|snapshots|restore|list|status|diff|verify|transfer|clone|clone_sheet|rekey|rekey_drop_undo)\.conf$
+sysmanage-agent ALL=(ALL) NOPASSWD: /usr/local/sbin/restate ^run /etc/restate/jobs\.d/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(prune|check|copy|du|repack|protect|sign|signatures|capture|estimate|snapshots|restore|list|status|diff|verify|transfer|clone|clone_sheet|rekey|rekey_drop_undo|rekey_apply)\.conf$
 # restate-proxy (server ROADMAP 25.5): a storage host's prepare makes the
 # repository of a host that backs up through the proxy, which restate cannot
 # do from the host: ``restate init [--encrypt-to <policy key>] <repository>``

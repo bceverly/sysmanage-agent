@@ -845,6 +845,7 @@ class SysManageAgent(
             "ping_interval": ping_interval,
             "ping_timeout": ping_timeout,
             "close_timeout": 10,
+            "max_size": pq_link.MAX_FRAME_BYTES,
         }
         configured_proxy = ServerEndpoint(self.config).proxy()
         if configured_proxy:

@@ -181,7 +181,7 @@ def test_the_jobs_read_the_snapshot_where_it_is_and_seed_from_the_proxy():
 
 def test_the_vm_comes_from_the_build_sheets_virt_install_line():
     assert clone.vm_shape(SHEET) == {"memory_mib": 4096, "vcpus": 2, "disks_gib": [12, 3],
-                                     "machine": "q35", "uefi": True}  # fmt: skip
+                                     "machine": "q35", "uefi": True, "spec": "sheet"}  # fmt: skip
     assert clone.vm_shape("no machine here") is None
 
 

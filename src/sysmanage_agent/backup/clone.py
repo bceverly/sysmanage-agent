@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.i18n import _
+from src.sysmanage_agent.backup import clone_vm_spec as spec
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_validation as v
 from src.sysmanage_agent.backup import proxy_access
@@ -42,7 +43,9 @@ CLONE_DIR = "/etc/restate/clone"
 LABEL_PREFIX = "sysmanage-agent clone "
 DEFAULT_HOURS = 6
 MAX_HOURS = 24
-MAX_SEED_BYTES = 8 * 1024 * 1024
+# restate 6.0.0.1's seed carries restate itself for the installer: 6 MB
+# (27.2 C5 lab, 2026-12-23), so room to grow.
+MAX_SEED_BYTES = 16 * 1024 * 1024
 MAX_SHEET_BYTES = 4 * 1024 * 1024
 
 # \Z, not $: "$" also matches before a final newline, and these values
@@ -217,6 +220,9 @@ def check_request(params: Any, run_id: str) -> Dict[str, Any]:
         "hours": _check_hours(params.get("hours")),
         "target": target,
         "identity": identity,
+        # The operator's network, memory and CPUs: restate's job keys when it
+        # gives the VM as data (clone_vm_spec), the plan's sizes either way.
+        "vm": spec.check_choices(params.get("vm")),
     }
 
 
@@ -326,16 +332,33 @@ def render_grant(  # pylint: disable=too-many-arguments,too-many-positional-argu
 # --- the jobs ---------------------------------------------------------------
 
 
+def _first_job(
+    request: Dict[str, Any], ref: str, output: str, clones: str, vm_spec: bool
+) -> Dict[str, Any]:
+    """The VM's size: restate's ``machine --target vm`` description when it
+    gives the VM as data (``vm_spec``), else the build sheet's line."""
+    target = request.get("target", "vm")
+    if not (vm_spec and target == "vm"):
+        return {"command": "buildsheet", "snapshot": ref, "target": target,
+                "output": output}  # fmt: skip
+    job = {"command": "machine", "snapshot": ref, "target": "vm", "output": output}
+    job.update(spec.job_keys(request.get("vm") or {}, request["name"]))
+    job["clones"] = clones
+    return job
+
+
 def jobs(  # pylint: disable=too-many-arguments
     run_id: str, policy_id: str, request: Dict[str, Any], *, repository: str,
     state_dir: str, group: str, keys: List[str], trusted_key: Optional[str],
+    vm_spec: bool = False,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:  # fmt: skip
-    """``(build sheet job, autoinstall job)``."""
+    """``(build sheet or machine job, autoinstall job)``; with ``vm_spec``
+    both carry the VM's name, new MAC and the operator's choices."""
     files = paths(run_id)
     ref = f"{repository}::{request['snapshot']}"
     target = request.get("target", "vm")
-    sheet = {"command": "buildsheet", "snapshot": ref, "target": target,
-             "output": output_path(state_dir, policy_id, SHEET_ACTION)}  # fmt: skip
+    sheet = _first_job(request, ref, output_path(state_dir, policy_id, SHEET_ACTION),
+                       files["clones"], vm_spec)  # fmt: skip
     sheet.update(job_builder._reports(  # pylint: disable=protected-access
         state_dir, policy_id, SHEET_ACTION, group))  # fmt: skip
     auto = {
@@ -350,6 +373,8 @@ def jobs(  # pylint: disable=too-many-arguments
     if request.get("identity", "new") == "new":
         # One copy, by its MAC: restored ``--as`` its name.
         auto["clones"] = files["clones"]
+    if sheet["command"] == "machine":
+        auto.update(spec.job_keys(request.get("vm") or {}, request["name"]))
     if request["proxy"].get("ca"):
         auto["image_ca_file"] = files["ca"]
     if request["proxy"].get("pin_sha256"):
@@ -362,7 +387,10 @@ def jobs(  # pylint: disable=too-many-arguments
         sheet["decrypt_with"] = auto["decrypt_with"] = list(keys)
         auto["image_decrypt_with"] = keys[0]
     if trusted_key:
-        sheet["trusted_key"] = auto["trusted_key"] = [trusted_key]
+        # restate's machine job takes no trusted_key (it verifies nothing).
+        auto["trusted_key"] = [trusted_key]
+        if sheet["command"] == "buildsheet":
+            sheet["trusted_key"] = [trusted_key]
     auto.update(job_builder._reports(  # pylint: disable=protected-access
         state_dir, policy_id, ACTION, group))  # fmt: skip
     return sheet, auto
@@ -376,10 +404,29 @@ _DISK = re.compile(r"--disk size=(\d+),")
 _MACHINE = re.compile(r"--machine (\S+)")
 
 
-def vm_shape(sheet: str) -> Optional[Dict[str, Any]]:
+def vm_shape_or_why(text: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """``(the VM, None)`` from the clone's first output -- restate's
+    machine description when it is one (``clone_vm_spec``), else the build
+    sheet's ``virt-install`` line -- or ``(None, why)``."""
+    if spec.is_spec(text):
+        try:
+            return spec.spec_shape(text), None
+        except spec.SpecRefused as refused:
+            return None, str(refused)
+    shape = _sheet_shape(text or "")
+    return shape, None if shape else "the build sheet has no virt-install line"
+
+
+def vm_shape(text: str) -> Optional[Dict[str, Any]]:
+    """The clone's VM (``vm_shape_or_why``), or None."""
+    return vm_shape_or_why(text)[0]
+
+
+def _sheet_shape(sheet: str) -> Optional[Dict[str, Any]]:
     """The VM the build sheet's ``virt-install`` line describes: memory
     (MiB), vCPUs, each disk's size (GiB), its machine type and whether it
-    boots by UEFI -- capped as restate caps them.  None without the line."""
+    boots by UEFI -- capped as restate caps them.  None without the line.
+    Only for a restate without ``vm_spec``."""
     lines = sheet.splitlines()
     start = next((i for i, line in enumerate(lines) if _VIRT.match(line)), None)
     if start is None:
@@ -401,6 +448,7 @@ def vm_shape(sheet: str) -> Optional[Dict[str, Any]]:
         "disks_gib": disks,
         "machine": machine.group(1) if machine else None,
         "uefi": "--boot uefi" in text,
+        "spec": spec.FROM_SHEET,
     }
 
 

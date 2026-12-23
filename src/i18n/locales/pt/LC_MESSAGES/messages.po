@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-23 08:36-0500\n"
+"POT-Creation-Date: 2026-12-23 14:56-0500\n"
 "Language: pt\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -301,7 +301,7 @@ msgstr ""
 "A assinatura pós-quântica da declaração de identidade do servidor não é "
 "verificada."
 
-#: src/sysmanage_agent/backup/clone.py:113
+#: src/sysmanage_agent/backup/clone.py:114
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
@@ -309,13 +309,19 @@ msgstr ""
 "Este restate não consegue criar uma máquina virtual a partir de um "
 "instantâneo; atualize o restate para a versão 3.5.0.2 ou posterior."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:181
+#: src/sysmanage_agent/backup/clone_mixin.py:203
+#, python-format
+msgid "restate's description of the virtual machine was refused: %s"
+msgstr ""
+"A descrição da máquina virtual fornecida pelo restate foi recusada: %s"
+
+#: src/sysmanage_agent/backup/clone_mixin.py:206
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr ""
 "A folha de reconstrução não contém nenhuma máquina virtual a criar a partir "
 "deste instantâneo."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:202
+#: src/sysmanage_agent/backup/clone_mixin.py:227
 msgid "restate wrote no installer seed for the clone."
 msgstr "O restate não gravou nenhuma semente do instalador para o clone."
 
@@ -582,34 +588,43 @@ msgstr ""
 "Este restate não consegue ler uma cópia externa através do restate-proxy; "
 "atualize o restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:40
+#: src/sysmanage_agent/backup/rekey_mixin.py:41
 msgid "This host has no encryption key for the backup policy"
 msgstr "Este host não tem chave de criptografia para a política de backup"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:44
+#: src/sysmanage_agent/backup/rekey_mixin.py:45
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr "A chave atual da política de backup não é pós-quântica"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:63
+#: src/sysmanage_agent/backup/rekey_mixin.py:64
 msgid "The server sent too many signing keys"
 msgstr "O servidor enviou chaves de assinatura demais"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:79
+#: src/sysmanage_agent/backup/rekey_mixin.py:80
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr ""
 "Este restate não consegue recriptografar um repositório; atualize o restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:90
+#: src/sysmanage_agent/backup/rekey_mixin.py:91
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 "Uma recriptografia passa pelo restate-proxy, que este host não consegue "
 "alcançar"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:120
+#: src/sysmanage_agent/backup/rekey_mixin.py:146
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
 "Este restate não consegue remover o registro de desfazer de uma "
 "recriptografia; atualize o restate."
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:150
+msgid ""
+"This restate cannot put a rekey in place on a protected repository; upgrade "
+"restate and restate-proxy to 6.0.0.2 or later."
+msgstr ""
+"Este restate não consegue aplicar uma recriptografia em um repositório "
+"protegido; atualize o restate e o restate-proxy para a versão 6.0.0.2 ou "
+"posterior."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
 #: src/sysmanage_agent/operations/backup_operations.py:660
@@ -3701,7 +3716,7 @@ msgstr ""
 "Este host não pode criptografar seus backups: restate não encontra gpg. "
 "Instale o GnuPG e a política de backup é enviada novamente."
 
-#: src/sysmanage_agent/operations/backup_operations.py:796
+#: src/sysmanage_agent/operations/backup_operations.py:798
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr ""

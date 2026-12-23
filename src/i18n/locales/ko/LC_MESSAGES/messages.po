@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-23 08:36-0500\n"
+"POT-Creation-Date: 2026-12-23 14:56-0500\n"
 "Language: ko\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -269,17 +269,22 @@ msgstr "서버 식별 진술서가 이 에이전트가 고정하지 않은 포�
 msgid "The server identity statement's post-quantum signature does not verify"
 msgstr "서버 식별 진술서의 포스트 양자 서명을 확인할 수 없습니다"
 
-#: src/sysmanage_agent/backup/clone.py:113
+#: src/sysmanage_agent/backup/clone.py:114
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
 msgstr "이 restate는 스냅샷으로 가상 머신을 만들 수 없습니다. restate를 3.5.0.2 이상으로 업그레이드하십시오."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:181
+#: src/sysmanage_agent/backup/clone_mixin.py:203
+#, python-format
+msgid "restate's description of the virtual machine was refused: %s"
+msgstr "restate의 가상 머신 설명이 거부되었습니다: %s"
+
+#: src/sysmanage_agent/backup/clone_mixin.py:206
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr "빌드 시트에 이 스냅샷으로 만들 가상 머신이 없습니다."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:202
+#: src/sysmanage_agent/backup/clone_mixin.py:227
 msgid "restate wrote no installer seed for the clone."
 msgstr "restate가 복제본용 설치 관리자 시드를 작성하지 않았습니다."
 
@@ -523,29 +528,37 @@ msgid ""
 "restate."
 msgstr "이 restate는 restate-proxy를 통해 오프사이트 복사본을 읽을 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:40
+#: src/sysmanage_agent/backup/rekey_mixin.py:41
 msgid "This host has no encryption key for the backup policy"
 msgstr "이 호스트에는 백업 정책의 암호화 키가 없습니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:44
+#: src/sysmanage_agent/backup/rekey_mixin.py:45
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr "백업 정책의 현재 키가 포스트 양자 키가 아닙니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:63
+#: src/sysmanage_agent/backup/rekey_mixin.py:64
 msgid "The server sent too many signing keys"
 msgstr "서버가 서명 키를 너무 많이 보냈습니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:79
+#: src/sysmanage_agent/backup/rekey_mixin.py:80
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "이 restate는 저장소의 키를 재설정할 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:90
+#: src/sysmanage_agent/backup/rekey_mixin.py:91
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "키 재설정은 restate-proxy를 거치는데, 이 호스트는 그곳에 연결할 수 없습니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:120
+#: src/sysmanage_agent/backup/rekey_mixin.py:146
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr "이 restate는 키 재설정의 실행 취소 저널을 제거할 수 없습니다. restate를 업그레이드하세요."
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:150
+msgid ""
+"This restate cannot put a rekey in place on a protected repository; upgrade "
+"restate and restate-proxy to 6.0.0.2 or later."
+msgstr ""
+"이 restate는 보호된 저장소에 키 재설정을 적용할 수 없습니다. restate와 restate-proxy를 6.0.0.2 이상으로 "
+"업그레이드하세요."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
 #: src/sysmanage_agent/operations/backup_operations.py:660
@@ -3534,7 +3547,7 @@ msgid ""
 msgstr ""
 "이 호스트는 백업을 암호화할 수 없습니다: restate가 gpg를 찾지 못합니다. GnuPG를 설치하면 백업 정책이 다시 전송됩니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:796
+#: src/sysmanage_agent/operations/backup_operations.py:798
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "이 restate는 %s을(를) 작업으로 실행할 수 없습니다. restate를 업그레이드하세요."

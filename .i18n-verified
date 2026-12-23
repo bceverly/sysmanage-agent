@@ -136,6 +136,7 @@ ar	211787936a74ddd6	model
 ar	211b1e3ae6a163f2	model
 ar	21235696c692ca19	human human: hand-translated for ROADMAP 28.16 area A
 ar	21400f68008ea50c	human human: hand-translated for ROADMAP 28.16 area A
+ar	2162655d2c7e58be	model
 ar	2174eb1a2445c836	model
 ar	219f1ec2963c891a	model
 ar	21a69e90fcbbc720	human hand-translated (ROADMAP 28.24 agent side), reviewed
@@ -446,6 +447,7 @@ ar	620c81bbaf0847d5	human Hand-translated (kernel and package cleanup, 27.8)
 ar	6241c700f96c4c2f	human hand translation, reviewed (parity wave 7)
 ar	636b1bc0bc97dd87	model
 ar	64165c9d8a3c2d26	model
+ar	647a109c62464d43	model
 ar	64c04e76a80e7aab	model
 ar	64ce38cf42e8c263	model
 ar	64dbc19f6fc65855	human reviewed hand translation of agent command-policy string (Claude review, not model-verified)
@@ -1415,6 +1417,7 @@ de	4049ffee0a466051	model
 de	404c38436cb254d3	model
 de	4057ca4d6b056e5c	model
 de	405b0a0eabeb582b	model
+de	4065c05dd83c83a2	model
 de	40f189657d1f4f1a	model
 de	40fe2c8a7a255571	model
 de	410d3b7e19a74b1a	model
@@ -1779,6 +1782,7 @@ de	8fd63201e469a682	model
 de	901ffdbdb00c2c1c	model
 de	9112f393f91c3bc5	model
 de	9133716fc5b69b84	human hand-translated (28.16 release upgrades), placeholders and product names checked
+de	914e95b2f9e4a600	model
 de	9176dccd5b572b18	model
 de	91b6bc7fae5c85ac	model
 de	91e3ef943ad4c6ae	human Hand-translated 2026-12-11 (agent newer than its server)
@@ -2701,6 +2705,7 @@ es	60093392c332a33c	human hand translation, reviewed (parity wave 7)
 es	603ede4787fc2f26	model
 es	6041af696affba2c	model
 es	6048cedddc8edd05	model
+es	60ac4b8200c6bff7	model
 es	6164738f3e434132	model
 es	61a5f943723eb5fa	human human: hand-translated for ROADMAP 28.16 area A
 es	61b47b0db34c5467	model
@@ -3372,6 +3377,7 @@ es	f5578add05ef74e9	model
 es	f58eb010ff64f13a	model
 es	f595b8c6c0fb2871	model
 es	f5e1394d22ac9b5c	model
+es	f626f400fe864ede	model
 es	f64b6c3ef3597dfb	model
 es	f69c9902761acfa2	human hand translation, reviewed (parity wave 7)
 es	f7961a7c708d3137	model
@@ -3634,6 +3640,7 @@ fr	346ac6723bb68388	human Hand-translated 2026-12-18 (verify_ssl needs a pinned 
 fr	34c15b9df39485dc	model
 fr	350d2b544bb4a213	model
 fr	351e2f60e33a32bb	model
+fr	354477c4530b47ac	model
 fr	35a3f26bbdc69699	human hand-translated (agent parity wave 6), reviewed
 fr	35d46764f54d680b	model
 fr	3605800e7ed4ca79	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
@@ -4268,6 +4275,7 @@ fr	c1d705bc67e5115d	model
 fr	c1f7165eae724034	model
 fr	c2083798895fe4a3	model
 fr	c2160e15a3c5702f	model
+fr	c21b09daa56a2885	model
 fr	c22d556107283fb0	model
 fr	c23682261423f03d	model
 fr	c24067c57b39dcd0	model
@@ -4718,6 +4726,7 @@ hi	261b8d475b091e7c	model
 hi	2659ad5f233d4891	model
 hi	26d4ca8b0e62604d	model
 hi	2722ad442be2b946	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+hi	278a11a40e04fbad	model
 hi	27956541c74e5edf	model
 hi	27a3a0dd2973db4c	model
 hi	27d54e0b5685ad61	model
@@ -4998,6 +5007,7 @@ hi	6774659674219a07	model
 hi	67bcf61071ee541e	model
 hi	67c42b5527c6e365	model
 hi	67fb29aa10a37dc3	model
+hi	68291e62eb757132	model
 hi	6887c9c12f6cc4fe	model
 hi	68c59d93ca860313	model
 hi	6900e2caa5d36d7c	human human: hand-translated for ROADMAP 28.16 area A
@@ -5784,6 +5794,7 @@ it	172951ea2f0b36b4	model
 it	175f41e5fed140db	model
 it	1778f4120633021e	model
 it	179f30b31e8d9a5c	model
+it	17a3116a7108a3b1	model
 it	17bf148b1440f291	human hand translation, reviewed (parity wave 7)
 it	17fe44676f1165ef	model
 it	182f69aba6ae27e7	model
@@ -6211,6 +6222,7 @@ it	6f55e30fe1c8f361	model
 it	6f68d997118991b4	human human: hand-translated for ROADMAP 28.16 area A
 it	6fd989ad474f09a1	model
 it	70504ef5133b5cc8	model
+it	706ddb272ce06d7a	model
 it	70a001644f9e418b	model
 it	70abb8a5fea80423	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 it	70bc57d494cc8adb	model
@@ -7427,6 +7439,7 @@ ja	81d3573ec9765af5	human hand translation, reviewed (reboot waits for backup jo
 ja	81ee3627463e7261	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ja	81fc51de1e1bc5c3	model
 ja	821756379b5e8cae	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+ja	8231eb17bd13e5cf	model
 ja	82700eab89960eb9	model
 ja	82b77f90fe4936bf	model
 ja	82cf63993713c490	model
@@ -7802,6 +7815,7 @@ ja	db4289deefd1003e	model
 ja	dbcb8a5c3bb37f0c	human hand-translated; root helper refusal messages
 ja	dbdcaddcd377645f	model
 ja	dbf7ea0886a72b0e	model
+ja	dc160ab94ee3661f	model
 ja	dc3088c81d46bcfd	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ja	dc51e66df8baf731	human human: hand-translated for ROADMAP 28.16 area A
 ja	dc5e17b6955748ca	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
@@ -8362,6 +8376,7 @@ ko	5f500541aa98356c	model
 ko	5f5bfe60ca37e0e0	model
 ko	602d969dcbac288a	model
 ko	6068b89aae7e5b94	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+ko	60d6f1f3e38c4775	model
 ko	60e6331d0b85378a	model
 ko	6109d972117e333e	model
 ko	614d7e72d9b46d0b	model
@@ -8468,6 +8483,7 @@ ko	78f87c9735a07c7c	model
 ko	79e01f416506270b	model
 ko	7a0ce3873fe98e33	model
 ko	7a8beed210f5a187	model
+ko	7a9460a3fd07cbc5	model
 ko	7b29cce6ad58d7bc	model
 ko	7b472dbf4ebe6ca3	model
 ko	7b8a2f64279b4bc2	model
@@ -9344,6 +9360,7 @@ nl	38d43c121154b5ec	model
 nl	3933b47bf0baae8f	model
 nl	39978193dc6230dd	human hand translation, reviewed (parity wave 7)
 nl	39e6fc6b28dcd069	model
+nl	3a0700e2726f9463	model
 nl	3a1b39d6d792e3b0	model
 nl	3a1dfadd9dc20016	model
 nl	3a44c2fed70f6564	model
@@ -9805,6 +9822,7 @@ nl	9d520ea9995efd14	model
 nl	9dc546d898753d48	model
 nl	9dd7949cdacd1a37	model
 nl	9e7a47064d8a0c3c	model
+nl	9f00d4388b34b47b	model
 nl	9fa9eda9372abbe4	human hand-translated (agent parity wave 6), reviewed
 nl	9ff7cef3698129d8	model
 nl	a02500b801a6b3f9	human hand translation, reviewed (parity wave 7)
@@ -10317,6 +10335,7 @@ pt	14ad7dfcd0848c9e	model
 pt	14e6bb15baa53844	human human: hand-translated for ROADMAP 28.16 area A
 pt	1531cd534ecff393	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 pt	1561deccaab36925	model
+pt	15e779fa15edc7b0	model
 pt	15fed52a219cd4d6	model
 pt	162fd756d7431d5b	model
 pt	1640ca40d02166d1	model
@@ -10824,6 +10843,7 @@ pt	80e10402eba39e84	model
 pt	80eb9f71e98a9587	model
 pt	81b7d882b7e612aa	human hand translation, reviewed (parity wave 7)
 pt	81bc361a100dd79e	model
+pt	81e6375f4b1d697b	model
 pt	82279264444eb4d3	model
 pt	8247dfc210fefc7c	model
 pt	825de50dfed37fdc	model
@@ -11395,6 +11415,7 @@ ru	03f9386d468e9315	model
 ru	043b6d1898c7d706	model
 ru	045edfc1c2732327	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ru	04600748c3a6e954	model
+ru	046c20e2a06c9f0e	model
 ru	04edc32389172d2b	model
 ru	0530d27e1eb86b97	human hand translation, reviewed (parity wave 7)
 ru	054283f1eb4eb415	model
@@ -11856,6 +11877,7 @@ ru	70c09d4d1ebe50b8	model
 ru	70c7931d3cfaede4	model
 ru	70e35be13e120dc4	model
 ru	70e437af17ede2df	human hand-translated signed commands / agent identity key string (written by Claude, not model-verified)
+ru	70f5cf49f6e177fa	model
 ru	70fb8395a21ea3d7	model
 ru	710ad94ca29ea397	model
 ru	710ff3c9803bb2ff	model
@@ -13500,6 +13522,7 @@ zh_CN	dfd50490375920d3	model
 zh_CN	e073d8cfacd711e0	model
 zh_CN	e0b28f862fa8ffeb	human human: hand-translated for ROADMAP 28.16 area A
 zh_CN	e162400c2cf2acd5	model
+zh_CN	e16c8f32b9132f1e	model
 zh_CN	e1bf7172bac9b3bb	model
 zh_CN	e1df75b4c9f389ea	human Hand-translated (restored entry), reviewed for meaning
 zh_CN	e1ee35760783bd91	model
@@ -13548,6 +13571,7 @@ zh_CN	ec0a5315e84a5af8	model
 zh_CN	ec31280d57cb18b9	model
 zh_CN	ec54bb54bf4e7632	model
 zh_CN	ed2002583b8bc56f	model
+zh_CN	ed79bce1ad383a47	model
 zh_CN	ed8aa93a81432d4a	human hand-translated (ROADMAP 28.24 agent side), reviewed
 zh_CN	edb94601af8e27ca	model
 zh_CN	edc2e94071c2190d	model
@@ -13709,6 +13733,7 @@ zh_TW	0df2822f8d58dd95	human hand-translated ROADMAP 25.10 agent mTLS string (wr
 zh_TW	0e25a2ce936af404	human hand-translated (ROADMAP 28.24 agent side), reviewed
 zh_TW	0e3a5a07ab341d13	model
 zh_TW	0e9c4fd62b23847f	model
+zh_TW	0eb19149f7916f5d	model
 zh_TW	0f532308f0e2c141	model
 zh_TW	0f6dfbcbfc8e8bbc	model
 zh_TW	0fb67928c53cbbf7	human hand-translated; root helper refusal messages
@@ -14672,6 +14697,7 @@ zh_TW	e63007f34fdd8e73	model
 zh_TW	e65cf7f823ca13a4	model
 zh_TW	e6606ffd1657ea5c	model
 zh_TW	e6849249c413bce1	model
+zh_TW	e6a851ad9d44e5f7	model
 zh_TW	e6de0d7efc183d67	model
 zh_TW	e70d47b225377aa0	model
 zh_TW	e7149b2bc1f38e8c	model

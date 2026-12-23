@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 from src.i18n import _
 from src.sysmanage_agent.backup import clone
+from src.sysmanage_agent.backup import clone_vm_spec
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
 from src.sysmanage_agent.backup import proxy_access
@@ -53,10 +54,11 @@ class BackupCloneMixin:
             await self._sweep_clone_grants()
             keys = await self._decrypt_keys(run_id, params or {})
             await self._write_clone_files(run_id, policy, request)
+            vm_spec = self._clone_vm_spec(run_id, request)
             sheet, auto = clone.jobs(
                 run_id, policy_id, request, repository=policy["repository"],
                 state_dir=self.state_dir, group=_agent_group(), keys=keys,
-                trusted_key=self._trusted_key(policy_id),
+                trusted_key=self._trusted_key(policy_id), vm_spec=vm_spec,
             )  # fmt: skip
             for action, job in ((clone.SHEET_ACTION, sheet), (clone.ACTION, auto)):
                 await self._install_root_file(
@@ -80,6 +82,21 @@ class BackupCloneMixin:
         if not answer.get("success"):
             await self._clone_cleanup(run_id, policy_id, grant=True)
         return answer
+
+    def _clone_vm_spec(self, run_id: str, request: Dict[str, Any]) -> bool:
+        """Whether this restate gives the VM as data (``vm_spec``); logged,
+        so a clone's log says which of the two ways sized its VM."""
+        if request["target"] != "vm":
+            return False
+        features = self._features() or {}
+        if clone_vm_spec.supported(features):
+            self.logger.info("Clone %s: the VM comes from restate %s's machine "
+                             "description (vm_spec)", run_id, features.get("version"))  # fmt: skip
+            return True
+        self.logger.info("Clone %s: restate %s has no vm_spec; the VM comes from its "
+                         "build sheet's virt-install line", run_id,
+                         features.get("version"))  # fmt: skip
+        return False
 
     def _with_own_server(self, params: Any) -> Any:
         """The copy reports to the server as this storage host's agent does
@@ -158,7 +175,12 @@ class BackupCloneMixin:
         policy_id = record["policy_id"]
         sheet = _read(clone.output_path(self.state_dir, policy_id, clone.SHEET_ACTION),
                       clone.MAX_SHEET_BYTES)  # fmt: skip
-        if status == "ok" and sheet and clone.vm_shape(sheet):
+        shape, why = clone.vm_shape_or_why(sheet or "")
+        if status == "ok" and why:
+            self.logger.warning("Clone %s: no VM to make from restate's %s: %s", run_id,
+                                "machine description" if clone_vm_spec.is_spec(sheet)
+                                else "build sheet", why)  # fmt: skip
+        if status == "ok" and shape:
             answer = await self._launch_job(
                 run_id, policy_id, clone.ACTION, False, record.get("key_files") or []
             )
@@ -175,9 +197,12 @@ class BackupCloneMixin:
         out = dict(result or {})
         sheet = _read(clone.output_path(self.state_dir, policy_id, clone.SHEET_ACTION),
                       clone.MAX_SHEET_BYTES)  # fmt: skip
-        shape = clone.vm_shape(sheet or "")
+        shape, why = clone.vm_shape_or_why(sheet or "")
         if record.get("action") == clone.SHEET_ACTION:
-            if status == "ok" and shape is None:
+            if status == "ok" and shape is None and clone_vm_spec.is_spec(sheet):
+                out["message"] = _("restate's description of the virtual machine "
+                                   "was refused: %s") % why  # fmt: skip
+            elif status == "ok" and shape is None:
                 out["message"] = _("The build sheet has no virtual machine to make "
                                    "from this snapshot.")  # fmt: skip
             return out

@@ -206,6 +206,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/agent_trust.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/av_exclusion.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/clone.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/clone_mixin.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/clone_vm_spec.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/detach.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/drill_probe.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/equip.py

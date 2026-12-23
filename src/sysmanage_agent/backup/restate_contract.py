@@ -304,9 +304,11 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # restate 5.4: checks index.sig.pq too, so the server sends the
         # signer's post-quantum public key beside the OpenPGP one.
         found.append(DUAL_SIGNATURES)
-    if rekeys(features):
+    if rekeys(features) and rekeys_protected(features):
         # restate 5.5: a rekey through the proxy signs again each index it
-        # rewrites (``sign_with``), so the server may offer the rekey.
+        # rewrites (``sign_with``), so the server may offer the rekey -- and
+        # 6.0 counts a file the proxy staged (202) for the storage host to
+        # put in place, where an older client took it for an error.
         found.append(REKEY)
     found.extend(package_coverage(features))
     return found
@@ -515,21 +517,55 @@ def _dual_signatures(features: Optional[Dict[str, Any]]) -> bool:
 # renames a staged file over chunk-key, which both forbid, so every rekey
 # through the proxy failed ("putting it in place: Operation not permitted",
 # lab 2026-12-23); until restate says so the move is not offered (Bryan,
-# 2026-12-23).
+# 2026-12-23).  restate 6.0: the proxy stages what its account cannot
+# replace (202) and the storage host's root puts it in place (a rekey job
+# with ``apply``), so both programs on the storage host must say so.
 REKEY_PROTECTED = "rekey_protected"
+PROXY_REKEY_PROTECTED = "proxy_rekey_protected"
 
 
 def rekeys_protected(features: Optional[Dict[str, Any]]) -> bool:
-    """The storage host's restate can rekey an append-only, protected
-    repository (it reports ``"rekey_protected": true``)."""
+    """This restate can rekey an append-only, protected repository (it
+    reports ``"rekey_protected": true``)."""
     return (features or {}).get(REKEY_PROTECTED) is True
+
+
+def applies_staged(
+    features: Optional[Dict[str, Any]], system: Optional[str] = None
+) -> bool:
+    """The storage host can take a rekey of a protected repository: its
+    restate-proxy stages what it cannot replace, and its restate (which
+    reports it too) puts that in place as root, as a job (``apply``).
+
+    On Linux ``restate protect`` also makes each snapshot's DIRECTORY
+    immutable, and restate 6.0.0.1's ``--apply`` and ``--undo`` lift only
+    the file's flag, so every snapshot file failed ("Operation not
+    permitted", lab 2026-12-23) and the repository was left half moved.
+    Until restate says it handles that (``REKEY_APPLY_DIRS``), a Linux
+    storage host does not offer the move; FreeBSD's protect sets no such
+    flag and was proven whole."""
+    if (system or platform.system()) == "Linux" and (features or {}).get(
+        REKEY_APPLY_DIRS
+    ) is not True:
+        return False
+    return (
+        rekeys_protected(features)
+        and (features or {}).get(PROXY_REKEY_PROTECTED) is True
+        and supports(features, "apply")
+    )
+
+
+# restate ``features`` (since 6.0.0.2): its rekey --apply and --undo put a
+# file in place inside a directory protect made immutable, lifting and
+# restoring the directory's own flags, and never follow a link in staging.
+REKEY_APPLY_DIRS = "rekey_apply_dirs"
 
 
 def _rekey_undo(features: Optional[Dict[str, Any]]) -> bool:
     return (
         rekeys(features)
         and marks_post_quantum_in_place(features)
-        and rekeys_protected(features)
+        and applies_staged(features)
         and supports(features, "drop_undo")
         and (features or {}).get(PROXY_REKEY_RESIGN) is True
         and "rekey_to" in set((features or {}).get("grant_keys") or [])
@@ -710,6 +746,7 @@ def with_proxy(
     merged[PROXY_CONFIG_KEYS] = list(keys) if isinstance(keys, list) else []
     merged[PROXY_DUAL] = (proxy or {}).get("dual_signatures") is True
     merged[PROXY_REKEY_RESIGN] = (proxy or {}).get("rekey_resign") is True
+    merged[PROXY_REKEY_PROTECTED] = (proxy or {}).get(REKEY_PROTECTED) is True
     # No proxy here: restate's own answer stands for it.
     marker_from = proxy if proxy else features
     merged[PROXY_PQ_MARKER] = marker_from.get(POST_QUANTUM_MARKER) is True

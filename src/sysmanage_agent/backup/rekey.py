@@ -21,6 +21,15 @@ secret key and seals it to the new public key, never touching the data.
   of key it was signed with.  It never drops a signature.
 * ``dry_run`` reads only the start of each file (a read session, no key):
   how many files and bytes are left and how old they are.
+* A repository ``storage_prepare`` made append-only, and ``restate protect``
+  root-owned and immutable, is one the proxy's account cannot change, by
+  design (restate 6.0): the proxy keeps each new header in
+  ``STAGING/CLIENT/rekey-apply`` instead, answers 202, and the host's rekey
+  counts it ``staged``.  The STORAGE host then puts them in place as root
+  (``APPLY_ACTION``, a rekey job with ``apply``): under the prune lock,
+  each file checked again against the undo journal and kept with its owner,
+  mode and flags; one changed since it was staged is refused and stays
+  staged.  ``restate rekey --undo`` discards what is staged and not applied.
 * Once the repository reads with the post-quantum key alone, the STORAGE
   host removes the undo journal (``DROP_UNDO_ACTION``): it still holds the
   RSA-wrapped session keys.  restate refuses while any file is still wrapped
@@ -37,7 +46,9 @@ from src.sysmanage_agent.backup import job_validation as v
 
 REKEY_ACTION = "rekey"
 DROP_UNDO_ACTION = "rekey_drop_undo"
+APPLY_ACTION = "rekey_apply"
 UNDO_DIR = "rekey-undo"
+APPLY_DIR = "rekey-apply"
 # restate-proxy's own staging directory, per platform (restate's packaging:
 # the systemd unit and OpenRC use /var/lib, the BSD rc scripts /var/db).
 LINUX_STAGING = "/var/lib/restate-proxy/staging"
@@ -100,6 +111,40 @@ def build_rekey_job(
     return job
 
 
+def _storage_job(  # pylint: disable=too-many-arguments
+    params: Any,
+    *,
+    key: str,
+    action: str,
+    repository: str,
+    state_dir: str,
+    group: str,
+    staging: Optional[str],
+) -> Dict[str, Any]:
+    """A rekey job of the storage host's: ``key`` (``drop_undo`` or
+    ``apply``) names the host's directory under the proxy's own staging --
+    the client a validated UUID, the rest fixed, the repository the one this
+    agent prepared -- so the job reaches no path the server chose."""
+    if not isinstance(params, dict):
+        raise v.PolicyError(job_builder.NOT_AN_OBJECT)
+    policy_id = v.check_uuid(params.get("policy_id"), "policy_id")
+    client = params.get("client")
+    if not isinstance(client, str) or not _CLIENT.match(client):
+        raise v.PolicyError("client must be the host's proxy client name")
+    subdir = APPLY_DIR if key == "apply" else UNDO_DIR
+    job: Dict[str, Any] = {
+        "command": REKEY_ACTION,
+        "repository": repository,
+        key: posixpath.join(staging or proxy_staging(), client, subdir),
+    }
+    job.update(
+        job_builder._reports(  # pylint: disable=protected-access
+            state_dir, policy_id, action, group
+        )
+    )
+    return job
+
+
 def build_drop_undo_job(
     params: Any,
     *,
@@ -111,20 +156,24 @@ def build_drop_undo_job(
     """On the storage host: remove the undo journal the proxy kept for the
     host's rekey (``client``, the host's proxy client name), with its local
     repository.  No key: restate checks every file is post-quantum first."""
-    if not isinstance(params, dict):
-        raise v.PolicyError(job_builder.NOT_AN_OBJECT)
-    policy_id = v.check_uuid(params.get("policy_id"), "policy_id")
-    client = params.get("client")
-    if not isinstance(client, str) or not _CLIENT.match(client):
-        raise v.PolicyError("client must be the host's proxy client name")
-    job: Dict[str, Any] = {
-        "command": REKEY_ACTION,
-        "repository": repository,
-        "drop_undo": posixpath.join(staging or proxy_staging(), client, UNDO_DIR),
-    }
-    job.update(
-        job_builder._reports(  # pylint: disable=protected-access
-            state_dir, policy_id, DROP_UNDO_ACTION, group
-        )
-    )
-    return job
+    return _storage_job(
+        params, key="drop_undo", action=DROP_UNDO_ACTION, repository=repository,
+        state_dir=state_dir, group=group, staging=staging,
+    )  # fmt: skip
+
+
+def build_apply_job(
+    params: Any,
+    *,
+    repository: str,
+    state_dir: str,
+    group: str,
+    staging: Optional[str] = None,
+) -> Dict[str, Any]:
+    """On the storage host, as root (restate 6.0): put in place what the
+    host's rekey through the proxy staged (``STAGING/CLIENT/rekey-apply``),
+    where the proxy's account could not replace a file.  No key."""
+    return _storage_job(
+        params, key="apply", action=APPLY_ACTION, repository=repository,
+        state_dir=state_dir, group=group, staging=staging,
+    )  # fmt: skip
