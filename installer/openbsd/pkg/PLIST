@@ -450,6 +450,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/sha256_tool.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/sudo_allowlist.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/unconfigured.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/version.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/windows_own_files.py
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/diagnostic_collector.py

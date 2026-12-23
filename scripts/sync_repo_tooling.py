@@ -66,6 +66,8 @@ SHARED = [
     ("scripts/release_signing.py", "scripts/release_signing.py", ["sysmanage"]),
     # SHA-512 beside every release file and repository package (28.28).
     ("scripts/release-checksums.sh", "scripts/release-checksums.sh", ["sysmanage"]),
+    # Developer ID signing and notarization of the macOS .pkg (28.17).
+    ("scripts/macos-sign.sh", "scripts/macos-sign.sh", ["sysmanage"]),
 ]
 
 

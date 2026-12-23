@@ -776,7 +776,13 @@ endif
 lint-freebsd-port:
 	@$(PYTHON) scripts/check_freebsd_port.py
 
-lint: lint-file-length lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-malware-self-match lint-harden-runner lint-security-matrix lint-complexity lint-codebase-rules lint-requirements-lock
+# The OpenBSD package's PLIST lists every agent module; a new module missing
+# from it only failed in the OpenBSD and NetBSD VM runs (2026-12-23).
+lint-openbsd-plist:
+	@$(PYTHON) -m pytest -q -p no:cacheprovider tests/test_openbsd_plist.py \
+		|| { echo 'Fix: python3 installer/openbsd/generate-plist.py, then commit installer/openbsd/pkg/PLIST.'; exit 1; }
+
+lint: lint-file-length lint-openbsd-plist lint-license-headers lint-test-constraints format-python i18n-validate i18n-check-msgid-style i18n-check-coverage i18n-check-english i18n-strict i18n-verify i18n-markup translate-check lint-version lint-freebsd-port lint-hidden-chars lint-opaque-content lint-malware-self-match lint-harden-runner lint-security-matrix lint-complexity lint-codebase-rules lint-requirements-lock
 	@echo "=== Python Linting ==="
 	@echo "Running pylint..."
 ifeq ($(OS),Windows_NT)
@@ -1633,6 +1639,9 @@ installer-pkg:
 	chmod +x "$$SCRIPTS_DIR/preinstall"; \
 	echo "✓ Preinstall script created"; \
 	echo ""; \
+	: "Every Mach-O in the payload, codesigned inside-out with the Developer ID when"; \
+	: "MACOS_CODESIGN_IDENTITY is set (the release job); otherwise only listed."; \
+	bash scripts/macos-sign.sh payload "$$PAYLOAD_DIR" || exit 1; \
 	echo "Building component package..."; \
 	pkgbuild --root "$$PAYLOAD_DIR" \
 		--scripts "$$SCRIPTS_DIR" \

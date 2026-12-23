@@ -48,6 +48,7 @@ def run_part():
     helper = load_helper(where)
     helper.TRUSTED_UID = os.getuid()
     part = helper.load_part("run")
+    part["SYSTEM"] = "linux"  # refusal() sets the OS it checks
     part["HELPER"]["find_tool"] = lambda names, path=None: "/usr/bin/" + names[0]
     part["freebsd_update_conf"] = lambda *args: "/var/db/sysmanage-agent-helper/f.conf"
     # No pool on the machine running the tests: zfs snapshot / create are

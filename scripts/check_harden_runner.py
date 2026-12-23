@@ -51,13 +51,13 @@ STEP_LINES = (
 SKIP_FILE = Path("supply-chain-harden-runner-skip.txt")
 WORKFLOWS = Path(".github/workflows")
 
-JOB_KEY = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
+JOB_KEY = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?\Z")
 TOP_KEY = re.compile(r"^\S")
 RUNS_ON = re.compile(r"^    runs-on:\s*(?P<value>[^#\n]*)")
 CONTAINER = re.compile(r"^    container:")
 STEPS = re.compile(r"^    steps:\s*(?P<value>[^#\n]*)")
 STEP_ITEM = re.compile(r"^(?P<indent> {4,})- ")
-HOSTED = re.compile(r"^ubuntu-(?:latest|\d+\.\d+)$")
+HOSTED = re.compile(r"^ubuntu-(?:latest|\d+\.\d+)\Z")
 _PINNED_USE = r"uses:\s*" + re.escape(ACTION) + r"@[0-9a-f]{40}\b"
 _POLICY = r".*?egress-policy:\s*(?:audit|block)\b"
 FIRST_STEP_OK = re.compile(_PINNED_USE + _POLICY, re.DOTALL)

@@ -181,6 +181,9 @@ def run_part(tmp_path_factory):
     helper = load_helper(tmp_path_factory.mktemp("helper") / "helper")
     helper.TRUSTED_UID = os.getuid()
     part = helper.load_part("run")
+    # These are the Linux forms; the helper would otherwise take the shapes of
+    # the OS running the tests (NetBSD's and OpenBSD's hold no mkdir, kill, ...).
+    part["SYSTEM"] = "linux"
     part["HELPER"]["find_tool"] = lambda names, path=None: "/usr/bin/" + names[0]
     part["Refused"] = helper.Refused
     part["_zfs_points"] = lambda: dict(POINTS)
