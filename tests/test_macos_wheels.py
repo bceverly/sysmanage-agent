@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
@@ -244,12 +245,11 @@ def test_the_release_builds_attaches_and_lists_the_wheels():
     assert "uses: ./.github/workflows/macos-x86_64-wheels.yml" in release
     assert 'find artifacts/macos-x86_64-wheels -name "*.whl"' in release
     assert '"build-macos-x86_64-wheels / *"' in release
-    needs = next(
-        line
-        for line in release.splitlines()
-        if "needs: [i18n-gate, ci" in line and "build-macos-x86_64-wheels" in line
-    )
-    assert needs
+    # The release does not wait on them past its bounded wait (2026-12-24);
+    # attach-macos-late attaches them when they finish later.
+    jobs = yaml.safe_load(release)["jobs"]
+    assert "build-macos-x86_64-wheels" not in jobs["release"]["needs"]
+    assert "build-macos-x86_64-wheels" in jobs["attach-macos-late"]["needs"]
 
 
 def test_the_postinstall_extends_the_lock_with_the_media_wheels():

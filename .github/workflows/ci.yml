@@ -26,6 +26,13 @@ on:
       reuse-push-run:
         type: boolean
         default: false
+    outputs:
+      # The macOS test legs of the push run on main (ok, failed, no-runner,
+      # unfinished, not-run): build-and-release.yml leaves the macOS package
+      # out only when they failed.  Set by the reuse job.
+      macos:
+        description: macOS test legs of the push run on main
+        value: ${{ jobs.reuse.outputs.macos }}
     secrets:
       AUTO_MERGE_TOKEN:
         required: false
@@ -62,6 +69,8 @@ jobs:
   # newer push) or was still going after WAIT_MINUTES.  The old wait-for-tests
   # poll (ROADMAP 28.31) looked at a few named checks; this reads the run's
   # own conclusion, which only all of its jobs passing makes "success".
+  # Since 2026-12-24 it reads the run's jobs instead, and leaves the macOS
+  # test legs out (they are neither waited for nor required; see the step).
   reuse:
     name: Reuse the push run on main
     if: ${{ inputs.reuse-push-run }}
@@ -71,11 +80,24 @@ jobs:
       actions: read
     outputs:
       tested: ${{ steps.find.outputs.tested }}
+      macos: ${{ steps.find.outputs.macos }}
     steps:
       - name: Harden the runner (audit outbound calls)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+
+      # The suites need not run again when every job of the push run on main
+      # passed EXCEPT the macOS test legs (and the jobs that need one): a
+      # macOS leg waiting for a runner or failing never holds back a release
+      # (2026-12-24).  Their state goes out as `macos` (ok, failed,
+      # no-runner, unfinished, not-run); the release leaves the macOS package
+      # out only when it is "failed".  scripts/release_macos.py says how.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/release_macos.py
+          sparse-checkout-cone-mode: false
 
       - id: find
         env:
@@ -83,42 +105,7 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           WAIT_MINUTES: "120"
-        run: |
-          set -euo pipefail
-          api="repos/$REPO/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$SHA&per_page=20"
-          start=$(date +%s)
-          while :; do
-            now=$(date +%s)
-            latest=$(gh api "$api" --jq '.workflow_runs | sort_by(.created_at) | last | select(. != null) | "\(.status) \(.conclusion // "none") \(.html_url)"' 2>/dev/null || true)
-            if [ -z "$latest" ]; then
-              # The push and the tag land together; give the push run time to appear.
-              if [ $((now - start)) -ge 300 ]; then
-                echo "::notice::No CI run on main for $SHA: running the pipeline here."
-                echo "tested=false" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-              sleep 20
-              continue
-            fi
-            read -r status conclusion url <<<"$latest"
-            if [ "$status" = completed ]; then
-              if [ "$conclusion" = success ]; then
-                echo "::notice::CI already passed on main for $SHA ($url): not running it again."
-                echo "tested=true" >> "$GITHUB_OUTPUT"
-              else
-                echo "::warning::CI on main for $SHA ended '$conclusion' ($url): running the pipeline here."
-                echo "tested=false" >> "$GITHUB_OUTPUT"
-              fi
-              exit 0
-            fi
-            if [ $((now - start)) -ge $((WAIT_MINUTES * 60)) ]; then
-              echo "::warning::CI on main for $SHA is still '$status' after $WAIT_MINUTES minutes ($url): running the pipeline here."
-              echo "tested=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "CI on main for $SHA is '$status' ($url); waiting."
-            sleep 60
-          done
+        run: python3 -I scripts/release_macos.py reuse --sha "$SHA" --wait-minutes "$WAIT_MINUTES"
 
   test-backend:
     name: Backend Tests (Python ${{ matrix.python-version }})

@@ -104,6 +104,7 @@ def signing_ops(ops, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_watchers")
 async def test_the_storage_host_signs_with_a_key_for_that_run_only(
     signing_ops, monkeypatch
 ):

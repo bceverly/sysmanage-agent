@@ -219,6 +219,7 @@ def keyed_ops(ops, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_watchers")
 async def test_an_encrypted_restore_hands_restate_the_key_file_only(keyed_ops):
     ops = keyed_ops
     await ops.backup_configure(_host_policy())

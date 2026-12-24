@@ -744,3 +744,24 @@ def _fresh_bsd_verify_cache():
     package_manager_health._verified.clear()  # pylint: disable=protected-access
     yield
     package_manager_health._verified.clear()  # pylint: disable=protected-access
+
+
+@pytest.fixture
+def no_watchers(
+    ops, monkeypatch
+):  # pylint: disable=redefined-outer-name,unused-argument
+    """For a backup test that calls ``_finish`` itself: the run's own job
+    watchers never wake during it.
+
+    The shared ``ops`` fixture polls every 0 s, so a watcher spawned by
+    ``backup_run`` -- or by a clone's first step starting its second --
+    would see the result file the test writes and finish the job too, and
+    the run would be reported twice.  It lost that race only on slow CI
+    VMs (NetBSD 10.1, Python 3.13 runner; 2026-12-24).  A one-hour poll
+    cannot fire inside a test.  It asks for ``ops`` so that it runs after
+    it: ``ops`` sets the 0 s poll this undoes."""
+    from src.sysmanage_agent.operations import (  # pylint: disable=import-outside-toplevel
+        backup_operations,
+    )
+
+    monkeypatch.setattr(backup_operations, "POLL_SECONDS", 3600)

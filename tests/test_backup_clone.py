@@ -233,6 +233,7 @@ def _result(ops, action):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_watchers")
 async def test_a_clone_runs_the_sheet_then_the_seed_and_reports_once(cloning, tmp_path):
     ops = cloning
     await _configure(ops)
@@ -275,6 +276,7 @@ async def test_a_clone_runs_the_sheet_then_the_seed_and_reports_once(cloning, tm
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_watchers")
 async def test_a_failed_sheet_reports_the_clone_failed_and_drops_the_grant(cloning):
     ops = cloning
     await _configure(ops)

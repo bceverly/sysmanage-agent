@@ -65,11 +65,15 @@ def test_an_attempt_runs_only_after_its_check_says_no_runner():
 
 
 def test_the_release_takes_whichever_attempt_succeeded():
+    # 2026-12-24: the release no longer needs the macOS attempts (a queued
+    # macOS job held it for up to a day); attach-macos-late does, and runs
+    # when any attempt succeeded.
     jobs, first = _first()
-    release = jobs["release"]
+    late = jobs["attach-macos-late"]
     attempts = [first, f"{first}-retry1", f"{first}-retry2"]
-    assert set(attempts) <= set(release["needs"])
-    cond = " ".join(release["if"].split())
+    assert set(attempts) <= set(late["needs"])
+    assert not set(attempts) & set(jobs["release"]["needs"])
+    cond = " ".join(late["if"].split())
     either = " || ".join(f"needs.{a}.result == 'success'" for a in attempts)
     assert f"({either})" in cond
     assert not re.search(rf"&& needs\.{first}\.result == 'success'", cond)

@@ -203,6 +203,7 @@ async def test_a_grant_needs_this_storage_policy(cloning):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_watchers")
 async def test_the_restoring_host_runs_the_restore_and_cleans_up(cloning, monkeypatch):
     ops = cloning
     monkeypatch.setattr(contract, "reads_remote", lambda features: True)
@@ -265,6 +266,7 @@ def test_a_rebuild_takes_a_machines_mac_and_keeps_the_identity_only_on_metal():
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("no_watchers")
 async def test_a_metal_clone_runs_the_seed_alone(cloning, tmp_path):
     ops = cloning
     await _configure(ops)

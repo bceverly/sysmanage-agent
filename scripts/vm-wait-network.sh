@@ -4,99 +4,226 @@
 # See the LICENSE file in the project root for the full terms.
 #
 # Run inside a freshly booted CI BSD VM (cross-platform-actions), as the
-# step right after "Start ... VM": wait until the VM resolves and reaches
-# its own package site, then (FreeBSD) refresh the pkg catalogue.  The VM's
-# resolver can lag its boot, and every later pkg call then failed with
-# "Transient resolver failure" for pkg.freebsd.org (3.16.1.34, 2026-12-23).
+# step right after "Start ... VM".  It makes the VM's package site and PyPI
+# reachable WITHOUT relying on the VM's resolver path, then (FreeBSD)
+# refreshes the pkg catalogue.
 #
-#   sh scripts/vm-wait-network.sh        (6 tries, 10..60 s apart; public
-#                                        resolvers from the 2nd if names fail)
+# Why not just wait for DNS: the VM's DNS goes through QEMU's user-mode NAT
+# and the runner's Harden-Runner DNS interception.  Lookups that ask one
+# question at a time work (getent), but getaddrinfo -- what pkg, pip and nc
+# use -- asks for A and AAAA at once from one socket, and one reply is lost
+# in the NAT: "Transient resolver failure" for the VM's whole life
+# (FreeBSD 14.5, 3.16.1.34-.39, 2026-12-23/24), whatever resolver is set.
+# So each name the job needs is resolved here by a method that works (one
+# question at a time, or DNS over TCP), checked by a TCP connection to the
+# address itself, and pinned in /etc/hosts.  FreeBSD also falls back from
+# pkg.freebsd.org to the next mirror in its own SRV list that answers;
+# packages stay verified by the repository's signing keys either way.
+#
+#   sh scripts/vm-wait-network.sh
 set -u
 
-case "$(uname -s)" in
+OS="$(uname -s)"
+case "$OS" in
     FreeBSD) site=pkg.freebsd.org ;;
     OpenBSD) site=cdn.openbsd.org ;;
     NetBSD) site=cdn.NetBSD.org ;;
-    *) echo "vm-wait-network: $(uname -s) needs no wait"; exit 0 ;;
+    *) echo "vm-wait-network: $OS needs no wait"; exit 0 ;;
 esac
+PYPI_HOSTS="pypi.org files.pythonhosted.org"
+pkg_log="${TMPDIR:-/tmp}/vm-wait-network-pkg.log"
 
-# What the job needs, tested as the job does it.  FreeBSD: "pkg update"
-# itself.  Others: a TCP connection to the site on 443 or 80, IPv4 only (the
-# VM has no IPv6 and the sites publish AAAA records).  A bare "nc site 443"
-# failed on FreeBSD 14.5 while names resolved and 1.1.1.1:443 answered
-# (3.16.1.37, 2026-12-24), so a port probe never decides FreeBSD's wait.
-port_open() {
-    nc -4 -z -w 10 "$site" 443 >/dev/null 2>&1 || nc -4 -z -w 10 "$site" 80 >/dev/null 2>&1
+say() { echo "vm-wait-network: $*"; }
+
+is_ipv4() {
+    printf '%s\n' "$1" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'
 }
 
-reachable() {
-    if [ "$(uname -s)" = FreeBSD ]; then
+# Every IPv4 address for a name, one per line, by every method this VM has:
+# one-question lookups first, then DNS over TCP to public resolvers.
+ipv4_of() {
+    name="$1"
+    {
+        if command -v getent >/dev/null 2>&1; then
+            getent hosts "$name" 2>/dev/null | awk '{print $1}'
+        fi
+        for ns in 1.1.1.1 8.8.8.8; do
+            if command -v drill >/dev/null 2>&1; then
+                drill -t "$name" A "@$ns" 2>/dev/null |
+                    awk '$3 == "IN" && $4 == "A" {print $5}'
+            elif command -v dig >/dev/null 2>&1; then
+                dig +tcp +short "$name" A "@$ns" 2>/dev/null
+            elif command -v host >/dev/null 2>&1; then
+                host -T -t A "$name" "$ns" 2>/dev/null | awk '/has address/ {print $NF}'
+            fi
+        done
+    } | while read -r addr; do
+        if is_ipv4 "$addr"; then echo "$addr"; fi
+    done | awk '!seen[$0]++'
+}
+
+# A TCP connection to an address (no name involved), on any of the ports.
+answers() {
+    addr="$1"
+    shift
+    command -v nc >/dev/null 2>&1 || return 0  # nothing to check with
+    for port in "$@"; do
+        nc -z -w 5 "$addr" "$port" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+# Pin NAME to its first IPv4 address that answers on PORTS.  Prints it.
+pin() {
+    name="$1"
+    shift
+    for addr in $(ipv4_of "$name"); do
+        if answers "$addr" "$@"; then
+            if ! grep -Eq "[[:space:]]$name([[:space:]]|\$)" /etc/hosts; then
+                printf '%s\t%s\n' "$addr" "$name" | sudo tee -a /etc/hosts >/dev/null
+            fi
+            echo "$addr"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# FreeBSD's mirrors as its SRV record lists them (what pkg itself would use
+# with working DNS), pkg.freebsd.org first.
+freebsd_mirrors() {
+    echo pkg.freebsd.org
+    for ns in 1.1.1.1 8.8.8.8; do
+        command -v drill >/dev/null 2>&1 || break
+        drill -t _http._tcp.pkg.freebsd.org SRV "@$ns" 2>/dev/null |
+            awk '$4 == "SRV" {sub(/\.$/, "", $8); print $8}'
+    done | awk '!seen[$0]++'
+}
+
+# Point pkg at MIRROR, no SRV lookup, the kmods repo off (the tests need no
+# kernel modules).  pkg.freebsd.org keeps https; another mirror is used
+# over http, as pkg did by default for years -- the catalogue and every
+# package are still checked against the FreeBSD signing fingerprints.
+freebsd_repo() {
+    mirror="$1"
+    scheme=https
+    [ "$mirror" = pkg.freebsd.org ] || scheme=http
+    sudo mkdir -p /usr/local/etc/pkg/repos
+    printf 'FreeBSD: {\n  url: "%s://%s/${ABI}/quarterly",\n  mirror_type: "none"\n}\nFreeBSD-kmods: { enabled: no }\n' \
+        "$scheme" "$mirror" | sudo tee /usr/local/etc/pkg/repos/FreeBSD.conf >/dev/null
+    say "pkg uses $scheme://$mirror"
+}
+
+freebsd_ready() {
+    for mirror in $(freebsd_mirrors); do
+        if [ "$mirror" = pkg.freebsd.org ]; then
+            addr="$(pin "$mirror" 443)" || continue
+        else
+            addr="$(pin "$mirror" 80)" || continue
+        fi
+        say "$mirror is $addr and answers"
+        freebsd_repo "$mirror"
         # The log is the CI user's own file, written as that user.
         # shellcheck disable=SC2024
-        sudo pkg update -q >"$pkg_log" 2>&1
-    elif command -v nc >/dev/null 2>&1; then
-        port_open
-    else
-        ping -c 1 "$site" >/dev/null 2>&1
+        if sudo pkg update -f >"$pkg_log" 2>&1; then
+            return 0
+        fi
+        say "pkg update through $mirror failed:"
+        tail -5 "$pkg_log"
+    done
+    return 1
+}
+
+# FreeBSD: a resolver on 127.0.0.1 (local-unbound, in the base system) that
+# forwards to public resolvers.  Programs then ask over loopback -- no NAT --
+# and unbound sends each question on its own, from its own random port,
+# which is what the one-at-a-time lookups that do work look like.  This
+# covers every name a job fetches (python.org, GitHub's asset hosts,
+# crates.io, ...), not just the ones pinned below.
+LOCAL_DNS_CONF="${TMPDIR:-/tmp}/vm-wait-network-unbound.conf"
+local_resolver() {
+    command -v local-unbound >/dev/null 2>&1 || return 1
+    cat >"$LOCAL_DNS_CONF" <<'CONF'
+server:
+    interface: 127.0.0.1
+    port: 53
+    access-control: 127.0.0.0/8 allow
+    do-ip6: no
+    username: ""
+    chroot: ""
+    directory: "/tmp"
+    pidfile: "/tmp/vm-wait-network-unbound.pid"
+    module-config: "iterator"
+    outgoing-num-tcp: 10
+    infra-host-ttl: 60
+forward-zone:
+    name: "."
+    forward-addr: 1.1.1.1
+    forward-addr: 8.8.8.8
+    forward-addr: 9.9.9.9
+CONF
+    sudo local-unbound -c "$LOCAL_DNS_CONF" 2>/dev/null || true
+    sleep 1
+    if drill "$site" A @127.0.0.1 2>/dev/null | grep -q "IN[[:space:]]*A[[:space:]]"; then
+        printf 'nameserver 127.0.0.1\n' | sudo tee /etc/resolv.conf >/dev/null
+        say "local resolver on 127.0.0.1 answers; /etc/resolv.conf points at it"
+        return 0
     fi
+    say "local resolver did not answer; keeping the current resolvers"
+    return 1
 }
 
-# The network is up when names resolve and the internet answers.
-network_up() {
-    getent hosts "$site" >/dev/null 2>&1 || return 1
-    nc -4 -z -w 5 1.1.1.1 443 >/dev/null 2>&1 || nc -4 -z -w 5 8.8.8.8 443 >/dev/null 2>&1
-}
-
-# What the VM sees, printed once when giving up, so the log says why.
 diagnose() {
     echo "--- vm-wait-network diagnostics ---"
     cat /etc/resolv.conf 2>/dev/null
-    getent hosts "$site" 2>&1
-    for port in 443 80; do
-        nc -4 -z -w 5 "$site" "$port" >/dev/null 2>&1 && echo "$site:$port reachable" || echo "$site:$port NOT reachable"
+    if pgrep -f vm-wait-network-unbound >/dev/null 2>&1; then echo "local resolver: running"; else echo "local resolver: not running"; fi
+    echo "--- /etc/hosts ---"
+    cat /etc/hosts
+    for name in "$site" $PYPI_HOSTS; do
+        addrs="$(ipv4_of "$name" | tr '\n' ' ')"
+        echo "$name -> ${addrs:-no IPv4 address by any method}"
+        for addr in $addrs; do
+            for port in 443 80; do
+                if answers "$addr" "$port"; then s=answers; else s="NO answer"; fi
+                echo "  $addr:$port $s"
+            done
+        done
     done
-    nc -4 -z -w 5 1.1.1.1 443 >/dev/null 2>&1 && echo "1.1.1.1:443 reachable" || echo "1.1.1.1:443 NOT reachable"
+    if answers 1.1.1.1 443; then echo "1.1.1.1:443 answers"; else echo "1.1.1.1:443 NO answer"; fi
     [ -s "$pkg_log" ] && { echo "--- last pkg update ---"; tail -15 "$pkg_log"; }
     netstat -rn 2>/dev/null | head -8
 }
 
-# Names can fail while the network works: the VM's DNS is forwarded through
-# the runner, whose own DNS Harden-Runner replaces with a local proxy that the
-# forwarding does not always reach (FreeBSD 14.5, 3.16.1.35: ntpd could not
-# resolve anything for the VM's whole life).  Then use public resolvers.
-public_dns() {
-    nc -z -w 5 1.1.1.1 53 >/dev/null 2>&1 || nc -z -w 5 8.8.8.8 53 >/dev/null 2>&1 || return 1
-    echo "::warning::The VM reaches the internet but cannot resolve names through the runner; using public resolvers 1.1.1.1 and 8.8.8.8."
-    printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | sudo tee /etc/resolv.conf >/dev/null
-}
+if [ "$OS" = FreeBSD ]; then
+    local_resolver || true
+fi
 
-pkg_log="${TMPDIR:-/tmp}/vm-wait-network-pkg.log"
 attempt=1
-switched=no
 while :; do
-    ok=no
-    reachable && ok=yes
-    if [ "$ok" = no ] && [ "$attempt" -ge 2 ] && [ "$switched" = no ] && public_dns; then
-        switched=yes
-        reachable && ok=yes
+    ok=yes
+    if [ "$OS" = FreeBSD ]; then
+        freebsd_ready || ok=no
+    else
+        # OpenBSD and NetBSD resolve fine today: pinning is a bonus, and the
+        # plain by-name check the wait always used still counts.
+        pin "$site" 443 80 >/dev/null || answers "$site" 443 80 || ok=no
     fi
     if [ "$ok" = yes ]; then
-        echo "vm-wait-network: $site reachable (attempt $attempt)"
+        for name in $PYPI_HOSTS; do
+            pin "$name" 443 >/dev/null || say "could not pin $name (pip may still resolve it)"
+        done
+        say "$site ready (attempt $attempt)"
         exit 0
     fi
     if [ "$attempt" -ge 6 ]; then
         diagnose
-        # Names resolve and the internet answers: the network is up, and only
-        # this probe is unsure.  Warn and let the job's own steps decide --
-        # failing here would fail a job that may well have worked.
-        if network_up; then
-            echo "::warning::The VM's network is up (names resolve, the internet answers) but $site did not answer this check; carrying on."
-            exit 0
-        fi
-        echo "::error::The VM still cannot reach $site after 6 tries: its network or DNS is not working."
+        echo "::error::The VM could not reach $site (or any FreeBSD mirror) after 6 tries; see the diagnostics above."
         exit 1
     fi
-    echo "vm-wait-network: $site not reachable yet (attempt $attempt of 6); retrying in $((attempt * 10)) s"
+    if [ "$OS" = FreeBSD ] && ! grep -q '^nameserver 127.0.0.1' /etc/resolv.conf; then
+        local_resolver || true
+    fi
+    say "$site not ready yet (attempt $attempt of 6); retrying in $((attempt * 10)) s"
     sleep $((attempt * 10))
     attempt=$((attempt + 1))
 done

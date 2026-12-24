@@ -3436,7 +3436,14 @@ jobs:
     # artifacts published when it made them.  Not !failure(): that looks at
     # every job above this one, optional ones (and build-riscv64-wheels)
     # included -- how v3.16.1.4 lost its whole release.
-    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-macos, build-macos-retry1, build-macos-retry2, build-macos-x86_64-wheels, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
+    # The macOS jobs (the package attempts and the Intel macOS wheels) are
+    # NOT in `needs` (2026-12-24): GitHub's macOS pool runs dry, and a job
+    # waiting for a runner is queued, not failed, so it held the release for
+    # up to a day.  The "Wait a bounded time for the macOS builds" step waits
+    # at most MAC_WAIT_MINUTES for them; attach-macos-late attaches what
+    # finishes later.  The package is left out when the macOS tests failed
+    # in CI (needs.ci.outputs.macos, scripts/release_macos.py).
+    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
@@ -3447,8 +3454,6 @@ jobs:
       && needs.build-ubuntu.result == 'success'
       && needs.build-centos.result == 'success'
       && needs.build-opensuse.result == 'success'
-      && (needs.build-macos.result == 'success' || needs.build-macos-retry1.result == 'success'
-          || needs.build-macos-retry2.result == 'success')
       && needs.build-windows.result == 'success'
       && needs.build-freebsd.result == 'success'
       && needs.build-netbsd.result == 'success'
@@ -3491,10 +3496,51 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building consolidated release for version: $VERSION"
 
+      # The macOS jobs are not in `needs` (see above): wait for them here, at
+      # most MAC_WAIT_MINUTES, polling this run's jobs (each package attempt
+      # and its runner checks, and the wheels' called workflow).  Artifacts
+      # of jobs that finished by then are downloaded below; include_pkg /
+      # include_wheels say which may ship.
+      - name: Wait a bounded time for the macOS builds
+        id: macwait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          MACOS_TESTS: ${{ needs.ci.outputs.macos }}
+          MAC_WAIT_MINUTES: "40"
+        run: |
+          set -euo pipefail
+          args=(--run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT" --pkg-job "Build macOS .pkg Package" --minutes "$MAC_WAIT_MINUTES")
+          echo "macOS tests on main for this commit: ${MACOS_TESTS:-unknown}"
+          if [ "$MACOS_TESTS" = failed ]; then
+            echo "::warning::The macOS tests failed in CI: the macOS package is left out of this release."
+            args+=(--skip-pkg)
+          fi
+          python3 -I scripts/release_macos.py wait-builds "${args[@]}"
+
       - name: Download all artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts/
+
+      # Only what the wait step saw settled ships: a macOS package that
+      # finished during the download would otherwise ship without its notes
+      # (and attach-macos-late would find it already attached).
+      - name: Leave out the macOS builds that had not settled
+        env:
+          INCLUDE_PKG: ${{ steps.macwait.outputs.include_pkg }}
+          INCLUDE_WHEELS: ${{ steps.macwait.outputs.include_wheels }}
+        run: |
+          if [ "$INCLUDE_PKG" != true ]; then
+            rm -rf artifacts/sysmanage-agent-macos-pkg
+            echo "The macOS package is not in this release (attach-macos-late attaches it if it finishes and its tests did not fail)."
+          fi
+          if [ "$INCLUDE_WHEELS" != true ]; then
+            rm -rf artifacts/macos-x86_64-wheels
+            echo "The Intel macOS wheels are not in this release (attach-macos-late attaches them if they finish)."
+          fi
 
       # The REQUIRED jobs succeeded (this job's `if`), so each of their
       # artifacts must be here: one that is not stops the release loudly
@@ -3507,7 +3553,7 @@ jobs:
             sysmanage-agent-rpm-el8-x86_64 sysmanage-agent-rpm-el8-aarch64 \
             sysmanage-agent-rpm-azl3-x86_64 sysmanage-agent-rpm-azl3-aarch64 \
             sysmanage-agent-rpm-opensuse-leap sysmanage-agent-rpm-opensuse-tumbleweed \
-            sysmanage-agent-rpm-sles sysmanage-agent-macos-pkg \
+            sysmanage-agent-rpm-sles \
             sysmanage-agent-windows-x64-msi sysmanage-agent-windows-arm64-msi \
             sysmanage-agent-windows-x64-bundle sysmanage-agent-windows-arm64-bundle \
             sysmanage-agent-freebsd14-pkg sysmanage-agent-freebsd15-pkg \
@@ -3538,6 +3584,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          MACOS_TESTS: ${{ needs.ci.outputs.macos }}
         run: |
           python3 -I - <<'PY'
           import json, os, urllib.request
@@ -3560,6 +3607,13 @@ jobs:
                        ["Cross-built sudo (netbsd11 riscv64)"]))
           legs.append(("macos-x86_64-wheels", "Intel macOS wheels for the air-gap media (bcrypt, cryptography)",
                        ["build-macos-x86_64-wheels / *"]))
+          # Not waited for past the release's bounded wait (2026-12-24):
+          # attach-macos-late attaches it later and drops this line.  The
+          # name must stay "macOS agent package" (attach-macos-late's
+          # --drop-prefix).
+          legs.append(("sysmanage-agent-macos-pkg", "macOS agent package",
+                       ["Build macOS .pkg Package", "Build macOS .pkg Package (attempt 2)",
+                        "Build macOS .pkg Package (attempt 3)"]))
           for rel in ("7.9", "8.0"):
               for arch in ("arm64", "riscv64"):
                   legs.append((f"sysmanage-agent-openbsd-{rel}-{arch}-pkg", f"OpenBSD {rel} {arch} package",
@@ -3598,6 +3652,11 @@ jobs:
               if os.path.isdir(f"artifacts/{artifact}") and os.listdir(f"artifacts/{artifact}"):
                   continue
               why = "; ".join(b for j in jobs for b in failed(j))
+              if artifact == "sysmanage-agent-macos-pkg":
+                  if os.environ.get("MACOS_TESTS") == "failed":
+                      why = "left out: the macOS tests failed in CI"
+                  else:
+                      why = f"not finished in time, attached later when it finishes ({why or 'built'})"
               why = why or f"{jobs[-1]}: success, but it made no {artifact} artifact"
               print(f"::warning::Not in this release: {what} ({why})")
               lines.append(f"- {what} -- {why}")
@@ -3969,7 +4028,13 @@ jobs:
           # every release, for each direct-download channel that has one.
           # windows added 2026-10-17: it was missing here, so its latest.txt
           # stayed at the hand-placed 0.0.0 while the MSIs were current.
-          for channel in windows mac alpine freebsd openbsd netbsd; do
+          # mac only when this release ships the macOS package: it may come
+          # later (attach-macos-late writes mac/latest.txt then, 2026-12-24).
+          channels="windows alpine freebsd openbsd netbsd"
+          if compgen -G "$GITHUB_WORKSPACE/release-files/*macos*.pkg" >/dev/null; then
+            channels="windows mac alpine freebsd openbsd netbsd"
+          fi
+          for channel in $channels; do
             mkdir -p "repo/agent/$channel"
             printf '%s\n' "$VERSION" > "repo/agent/$channel/latest.txt"
             echo "  latest.txt: agent/$channel -> $VERSION"
@@ -4993,19 +5058,31 @@ jobs:
           fi
 
       # Whether the macOS package is signed and notarized (28.17): the
-      # paragraph the macOS package job wrote (scripts/macos-sign.sh notes).
+      # paragraph the macOS package job wrote (scripts/macos-sign.sh notes),
+      # and how the macOS tests went when they did not pass.  Between
+      # markers, so attach-macos-late can replace it when it attaches a
+      # package that finished after the release (scripts/release_macos.py).
       - name: Say in the notes whether the macOS package is signed
+        env:
+          MACOS_TESTS: ${{ needs.ci.outputs.macos }}
         run: |
+          set -euo pipefail
           NOTE=artifacts/sysmanage-agent-macos-pkg/macos-signing.md
-          if [ -s "$NOTE" ]; then
-            { echo ""; cat "$NOTE"; } >> release_notes.md
+          BODY="$RUNNER_TEMP/macos-body.md"
+          if [ -d artifacts/sysmanage-agent-macos-pkg ] && [ -s "$NOTE" ]; then
+            cp "$NOTE" "$BODY"
             if grep -q 'is not signed or notarized' "$NOTE"; then
               echo "::warning::The macOS package in this release is NOT signed or notarized (no Apple signing secrets)."
             fi
-          else
+          elif [ -d artifacts/sysmanage-agent-macos-pkg ]; then
             echo "::warning::The macOS package job wrote no macos-signing.md: the notes say the package is not signed."
-            printf '\n### macOS package signature\n\n- **The macOS package is not signed or notarized by Apple.** Check it against its .sha512 file before installing.\n' >> release_notes.md
+            printf '### macOS package signature\n\n- **The macOS package is not signed or notarized by Apple.** Check it against its .sha512 file before installing.\n' > "$BODY"
+          elif [ "$MACOS_TESTS" = failed ]; then
+            printf '### macOS package\n' > "$BODY"
+          else
+            printf '### macOS package\n\n- Not ready when this release was published: it is attached to this release when its build finishes (see the assets).\n' > "$BODY"
           fi
+          { echo ""; python3 -I scripts/release_macos.py notes-block --body "$BODY" --tests "${MACOS_TESTS:-not-run}"; } >> release_notes.md
 
       - name: Attest build provenance for the release files
         id: attest
@@ -5042,6 +5119,235 @@ jobs:
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The release waits for the macOS builds only a bounded time (its "Wait a
+  # bounded time for the macOS builds" step; GitHub's macOS pool runs dry, and
+  # a job waiting for a runner is queued, not failed).  This job attaches
+  # what finished later: the macOS package (GitHub Release, R2, provenance,
+  # notes) and the Intel macOS wheels.  It does nothing when the release
+  # already has them, and never attaches the package when the macOS tests
+  # failed in CI (scripts/release_macos.py ci-status reads them again here).
+  # 2026-12-24.
+  attach-macos-late:
+    name: Attach the macOS package if it finished after the release
+    runs-on: ubuntu-26.04
+    # Publish secrets: only after the `release` environment's reviewers
+    # approve (28.6), as the release job.
+    environment: release
+    timeout-minutes: 60
+    needs: [release, build-macos, build-macos-retry1, build-macos-retry2, build-macos-x86_64-wheels]
+    if: >-
+      ${{ !cancelled() && needs.release.result == 'success'
+      && (needs.build-macos.result == 'success'
+          || needs.build-macos-retry1.result == 'success'
+          || needs.build-macos-retry2.result == 'success') }}
+    permissions:
+      contents: write      # uploads to the GitHub release, edits its notes
+      id-token: write      # Sigstore signing of the provenance attestation
+      attestations: write  # stores the attestation with GitHub
+      actions: read        # reads the macOS tests of the push run on main
+    outputs:
+      # true when the release has the macOS package (shipped or attached
+      # here): the Homebrew tap needs its bytes.
+      available: ${{ steps.plan.outputs.available }}
+    steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the macOS tests of this commit in CI
+        id: tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: python3 -I scripts/release_macos.py ci-status --sha "$SHA"
+
+      - name: Decide what to attach
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.release.outputs.version }}
+          MACOS_TESTS: ${{ steps.tests.outputs.macos }}
+          WHEELS_RESULT: ${{ needs.build-macos-x86_64-wheels.result }}
+        run: |
+          set -euo pipefail
+          assets=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name')
+          have_pkg=false; have_wheels=false
+          if grep -qxF "sysmanage-agent-${VERSION}-macos.pkg" <<<"$assets"; then have_pkg=true; fi
+          if grep -qxF "macos-x86_64-wheels.json" <<<"$assets"; then have_wheels=true; fi
+          attach_pkg=false; attach_wheels=false
+          if [ "$have_pkg" = true ]; then
+            echo "The release already has the macOS package: nothing to attach."
+            if [ "$MACOS_TESTS" = failed ]; then
+              echo "::warning::The macOS tests have since failed in CI, but the release already ships the macOS package. Decide whether to remove it: gh release delete-asset $TAG <file> --repo $REPO (and its R2 copy)."
+            fi
+          elif [ "$MACOS_TESTS" = failed ]; then
+            echo "::warning::The macOS tests failed in CI on this commit: the macOS package is not attached."
+          else
+            attach_pkg=true
+          fi
+          if [ "$have_wheels" = false ] && [ "$WHEELS_RESULT" = success ]; then attach_wheels=true; fi
+          available=false
+          if [ "$have_pkg" = true ] || [ "$attach_pkg" = true ]; then available=true; fi
+          echo "macOS tests: $MACOS_TESTS; attach the package: $attach_pkg; attach the wheels: $attach_wheels"
+          {
+            echo "attach_pkg=$attach_pkg"
+            echo "attach_wheels=$attach_wheels"
+            echo "attach_any=$([ "$attach_pkg" = true ] || [ "$attach_wheels" = true ] && echo true || echo false)"
+            echo "available=$available"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download the macOS package
+        if: steps.plan.outputs.attach_pkg == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sysmanage-agent-macos-pkg
+          path: late/pkg
+
+      - name: Download the Intel macOS wheels
+        if: steps.plan.outputs.attach_wheels == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-x86_64-wheels
+          path: late/wheels
+
+      # The files the release's "Organize artifacts" step would have taken,
+      # with a SHA-512 beside each (scripts/release-checksums.sh).
+      - name: Gather the late files
+        if: steps.plan.outputs.attach_any == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p late-files
+          find late -name "*.pkg" -exec cp {} late-files/ \;
+          find late -name "*.pkg.sha256" -exec cp {} late-files/ \;
+          find late/wheels -name "*.whl" -exec cp {} late-files/ \; 2>/dev/null || true
+          find late/wheels -name "*.json" -exec cp {} late-files/ \; 2>/dev/null || true
+          bash scripts/release-checksums.sh late-files
+          ls -la late-files/
+
+      - name: Attest build provenance for the late files
+        id: attest
+        if: steps.plan.outputs.attach_any == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: late-files/*
+
+      - name: Upload the late files to the GitHub release
+        if: steps.plan.outputs.attach_any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.release.outputs.version }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          cp "$BUNDLE" "late-files/sysmanage-agent-$VERSION-macos-provenance.sigstore.json"
+          gh release upload "$TAG" late-files/* --clobber --repo "$REPO"
+
+      # The same R2 layout as the release's publish step.
+      - name: Publish the macOS package to Cloudflare R2
+        if: steps.plan.outputs.attach_pkg == 'true'
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          s3() { aws s3 "$@" --endpoint-url "$ENDPOINT" --region auto; }
+          # The release step's client settings (classic transfer client,
+          # single-part uploads, adaptive retries): see it for why.
+          aws configure set default.s3.preferred_transfer_client classic
+          aws configure set default.s3.multipart_threshold 512MB
+          aws configure set default.retry_mode adaptive
+          aws configure set default.max_attempts 10
+          DEST="agent/mac/packages/$VERSION"
+          for f in late-files/*macos*.pkg late-files/*macos*.pkg.sha256 late-files/*macos*.pkg.sha512; do
+            [ -f "$f" ] || continue
+            s3 cp "$f" "s3://${R2_BUCKET}/$DEST/$(basename "$f")" --only-show-errors
+          done
+          KEY="$DEST/sysmanage-agent-$VERSION-macos.pkg"
+          s3 ls "s3://${R2_BUCKET}/$KEY" >/dev/null 2>&1 \
+            || { echo "::error::published package missing from R2: $KEY"; exit 1; }
+          echo "verified in R2: $KEY"
+          # The version pointer the install docs resolve (the release writes
+          # it for mac only when it shipped the package), after the package.
+          printf '%s\n' "$VERSION" > "$RUNNER_TEMP/latest.txt"
+          s3 cp "$RUNNER_TEMP/latest.txt" "s3://${R2_BUCKET}/agent/mac/latest.txt" --only-show-errors
+          echo "  latest.txt: agent/mac -> $VERSION"
+
+      # The release's purge step for the one stable URL this job changed
+      # (agent/mac/latest.txt), with the same secret cleaning.
+      - name: Purge the CDN cache for agent/mac/latest.txt
+        if: steps.plan.outputs.attach_pkg == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN/CLOUDFLARE_ZONE_ID not set - not purging the CDN; agent/mac/latest.txt may name the previous version until the edge TTL passes."
+            exit 0
+          fi
+          TOKEN=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '\r\n' \
+            | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^[Bb]earer[[:space:]]+//')
+          echo "::add-mask::${TOKEN}"
+          ZONE=$(printf '%s' "$CLOUDFLARE_ZONE_ID" | tr -d '\r\n"' \
+            | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+          RESP=$(curl -sS -X POST \
+            "https://api.cloudflare.com/client/v4/zones/${ZONE}/purge_cache" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"files":["https://repo.sysmanage.org/agent/mac/latest.txt"]}')
+          echo "$RESP"
+          echo "$RESP" | grep -q '"success":true' || {
+            echo "::error::Cloudflare purge failed; the release job's purge step explains each error code."
+            exit 1
+          }
+
+      - name: Say in the notes that the macOS files are attached
+        if: steps.plan.outputs.attach_any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.release.outputs.version }}
+          MACOS_TESTS: ${{ steps.tests.outputs.macos }}
+          ATTACH_PKG: ${{ steps.plan.outputs.attach_pkg }}
+          ATTACH_WHEELS: ${{ steps.plan.outputs.attach_wheels }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json body --jq .body > notes.md
+          args=(--notes notes.md)
+          if [ "$ATTACH_WHEELS" = true ]; then args+=(--drop-prefix "- Intel macOS wheels"); fi
+          if [ "$ATTACH_PKG" = true ]; then
+            BODY="$RUNNER_TEMP/macos-body.md"
+            NOTE=$(find late/pkg -name macos-signing.md | head -n 1)
+            if [ -n "$NOTE" ] && [ -s "$NOTE" ]; then
+              cp "$NOTE" "$BODY"
+            else
+              printf '### macOS package signature\n\n- **The macOS package is not signed or notarized by Apple.** Check against the .sha512 file before installing.\n' > "$BODY"
+            fi
+            printf '\n- Attached after the release was published; its offline provenance bundle is sysmanage-agent-%s-macos-provenance.sigstore.json.\n' "$VERSION" >> "$BODY"
+            python3 -I scripts/release_macos.py notes-block --body "$BODY" --tests "${MACOS_TESTS:-not-run}" > "$RUNNER_TEMP/macos-block.md"
+            args+=(--block "$RUNNER_TEMP/macos-block.md" --drop-prefix "- macOS agent package")
+          fi
+          python3 -I scripts/release_macos.py swap-notes "${args[@]}"
+          gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
 
   # ROADMAP 28.28, "Behavior diff per release": Chainguard malcontent
   # compares this release's packages and source with the previous release's and lists

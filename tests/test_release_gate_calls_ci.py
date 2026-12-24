@@ -139,10 +139,16 @@ def test_reuse_job_trusts_only_a_successful_push_run_on_main():
     # The first run step (Harden-Runner, a uses: step, comes before it).
     steps = _load("ci.yml")["jobs"]["reuse"]["steps"]
     run = next(s["run"] for s in steps if "run" in s)
-    assert "event=push&branch=main&head_sha=$SHA" in run
-    # Only "success" skips; every other ending runs the pipeline here.
-    assert '[ "$conclusion" = success ]' in run
-    assert run.count('echo "tested=true"') == 1
+    # 2026-12-24: scripts/release_macos.py decides, from the push run's jobs
+    # less the macOS legs (tests/test_release_not_blocked_by_macos.py).
+    assert "scripts/release_macos.py reuse" in run
+    script = (WORKFLOWS.parents[1] / "scripts" / "release_macos.py").read_text(
+        encoding="utf-8"
+    )
+    assert "actions/workflows/ci.yml/runs?event=push&branch=main" in script
+    assert "&head_sha={sha}" in script
+    # Only "passed" skips; every other ending runs the pipeline here.
+    assert script.count('_output(tested="true"') == 1
 
 
 # 28.6 (2026-12-20): the release waits for security.yml's dependency scans
