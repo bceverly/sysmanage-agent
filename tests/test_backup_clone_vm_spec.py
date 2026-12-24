@@ -186,6 +186,15 @@ def test_a_description_without_a_vm_is_refused():
     assert clone.vm_shape_or_why("")[0] is None
 
 
+def _stop_watchers(ops):
+    """Stop the run's own job watcher: these tests call ``_finish`` themselves.
+
+    Left running, the watcher can finish the same job too on a slow runner,
+    and the clone result is sent twice (CI, 3.16.1.39, 2026-12-24)."""
+    for task in list(ops._tasks):
+        task.cancel()
+
+
 @pytest.mark.asyncio
 async def test_a_vm_spec_clone_runs_machine_then_the_seed_and_reports_the_data(
     cloning, monkeypatch, tmp_path, caplog
@@ -197,6 +206,7 @@ async def test_a_vm_spec_clone_runs_machine_then_the_seed_and_reports_the_data(
     await _configure(ops)
     caplog.set_level(logging.INFO)
     answer = await ops.backup_run(_request(vm={"memory_mib": 2048, "cpus": 1}))
+    _stop_watchers(ops)
     assert answer.get("status") == "started", answer
     assert "machine description (vm_spec)" in caplog.text
     first = ops.written[contract.job_path(PID, clone.SHEET_ACTION)][0]
@@ -232,6 +242,7 @@ async def test_a_refused_description_fails_the_clone_with_restates_reason(
     )
     await _configure(ops)
     await ops.backup_run(_request())
+    _stop_watchers(ops)
     (tmp_path / "backup").mkdir(exist_ok=True)
     with open(clone.output_path(ops.state_dir, PID, clone.SHEET_ACTION), "w",
               encoding="utf-8") as handle:  # fmt: skip

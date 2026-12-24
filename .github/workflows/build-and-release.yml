@@ -67,6 +67,8 @@ permissions:
 # never by a moving tag).  To move: pick a qemu-vX.Y.Z tag at
 # https://hub.docker.com/r/tonistiigi/binfmt/tags and pin the digest of its
 # multi-arch index (docker buildx imagetools inspect <tag>).
+# Not below qemu-v10.2.3: 10.0.4 spins forever on any sudo under s390x
+# (Alpine s390x builds hung 5 h in 'sudo -u builder', 3.16.1.36, 2026-12-24).
 #
 # Every other container image in this file is pinned the same way, as
 # <tag>@sha256:<index digest> (2026-12-21): the tag says what it is, the
@@ -79,7 +81,7 @@ env:
   # mirror hiccups Docker falls back to Docker Hub's anonymous pull limit
   # (toomanyrequests, pq-native-arch riscv64, 2026-12-23).  The digest pins
   # the same image whichever registry serves it.
-  BINFMT_IMAGE: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+  BINFMT_IMAGE: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
 
 # Release and publish jobs run on a named runner image (ubuntu-26.04),
 # never ubuntu-latest: GitHub moves -latest to a new release on its own

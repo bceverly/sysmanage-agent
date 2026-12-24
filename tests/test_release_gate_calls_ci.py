@@ -114,6 +114,11 @@ def test_every_ci_job_is_skipped_when_the_push_run_passed():
     assert jobs["reuse"].get("if") == "${{ inputs.reuse-push-run }}"
     loose = []
     for jid, job in jobs.items():
+        if jid == "all-passed":
+            # The required summary check: it must run even when the release
+            # reuses the push run (every other job skipped), and it passes on
+            # skipped jobs (tests/test_ci_summary_job.py).
+            continue
         if jid == "reuse":
             continue
         cond = str(job.get("if", ""))

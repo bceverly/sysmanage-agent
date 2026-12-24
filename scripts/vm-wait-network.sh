@@ -20,12 +20,25 @@ case "$(uname -s)" in
     *) echo "vm-wait-network: $(uname -s) needs no wait"; exit 0 ;;
 esac
 
+# IPv4 only: the VM has no IPv6, and the package sites publish AAAA records,
+# so a plain "nc host 443" could try an address the VM can never reach
+# (FreeBSD 14.5, 3.16.1.37: still failing after the resolver switch).
 reachable() {
     if command -v nc >/dev/null 2>&1; then
-        nc -z -w 10 "$site" 443 >/dev/null 2>&1
+        nc -4 -z -w 10 "$site" 443 >/dev/null 2>&1
     else
         ping -c 1 "$site" >/dev/null 2>&1
     fi
+}
+
+# What the VM sees, printed once when giving up, so the log says why.
+diagnose() {
+    echo "--- vm-wait-network diagnostics ---"
+    cat /etc/resolv.conf 2>/dev/null
+    if command -v getent >/dev/null 2>&1; then getent hosts "$site"; fi
+    if command -v drill >/dev/null 2>&1; then drill "$site" @1.1.1.1 | grep -E "IN[[:space:]]+A[[:space:]]"; fi
+    nc -4 -z -w 5 1.1.1.1 443 >/dev/null 2>&1 && echo "1.1.1.1:443 reachable" || echo "1.1.1.1:443 NOT reachable"
+    netstat -rn 2>/dev/null | head -8
 }
 
 # Names can fail while the network works: the VM's DNS is forwarded through
@@ -51,6 +64,7 @@ while :; do
         fi
     fi
     if [ "$attempt" -ge 6 ]; then
+        diagnose
         echo "::error::The VM still cannot reach $site after 6 tries: its network or DNS is not working."
         exit 1
     fi
