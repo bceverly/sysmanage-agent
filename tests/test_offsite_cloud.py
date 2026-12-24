@@ -392,3 +392,28 @@ def test_a_received_stream_cannot_set_where_it_mounts_or_shares():
     for prop in ("mountpoint", "canmount", "sharenfs", "sharesmb"):
         assert argv[argv.index(prop) - 1] == "-x"
     assert argv[-1] == "tank/restored"
+
+
+def test_the_two_newest_snapshots_are_never_removed():
+    """A full that starts a new chain (a rotated key, or a dataset restored
+    from the copy, which holds the chain it was received from) keeps only
+    its own snapshot, but the root helper refuses to destroy one of the two
+    newest: the prune leaves it for the next night instead of failing
+    (lab, 2026-12-24: four "two newest snapshots are always kept" errors)."""
+    restored = [
+        "sysmanage-offsite-20261224T160722Z",
+        "sysmanage-offsite-20261224T161401Z",
+        "sysmanage-offsite-20261224T161419Z",
+        "sysmanage-offsite-20261224T161549Z",
+    ]
+    assert ds.to_remove(restored, ("sysmanage-offsite-20261224T161549Z", None)) == [
+        "sysmanage-offsite-20261224T160722Z",
+        "sysmanage-offsite-20261224T161401Z",
+    ]
+    # the next night: new snapshot, its base is the full's; the old one goes
+    later = restored[2:] + ["sysmanage-offsite-20261225T020000Z"]
+    assert ds.to_remove(
+        later,
+        ("sysmanage-offsite-20261225T020000Z", "sysmanage-offsite-20261224T161549Z"),
+    ) == ["sysmanage-offsite-20261224T161419Z"]
+    assert ds.to_remove(restored[:1], (None,)) == []

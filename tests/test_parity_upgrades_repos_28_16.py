@@ -588,7 +588,19 @@ def test_write_root_file_installs_as_root(tmp_path):
     # a path anywhere else is refused before anything runs.
     done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
     target = "/usr/local/etc/pkg/repos/sysmanage-test.conf"
-    with patch("subprocess.run", return_value=done) as run:
+    # The directory test is pinned, not read from this machine: a FreeBSD CI
+    # VM already has /usr/local/etc/pkg/repos (scripts/vm-wait-network.sh
+    # writes its pkg mirror there), so the real one made this test depend on
+    # where it ran (3.16.1.40, 2026-12-24).
+    real_isdir = os.path.isdir
+
+    def isdir(missing):
+        return lambda p: False if p == missing else real_isdir(p)
+
+    with (
+        patch("subprocess.run", return_value=done) as run,
+        patch("os.path.isdir", isdir("/usr/local/etc/pkg/repos")),
+    ):
         assert repository_files.write_root_file(target, "x\n", "FreeBSD") is None
     argvs = [call[0][0] for call in run.call_args_list]
     assert (
@@ -596,6 +608,14 @@ def test_write_root_file_installs_as_root(tmp_path):
         == ["install", "-d", "-m", "0755", "/usr/local/etc/pkg/repos"][-4:]
     )
     assert argvs[-1][-2:][-1] == target
+    # The directory is there already: only the file is installed.
+    with (
+        patch("subprocess.run", return_value=done) as run,
+        patch("os.path.isdir", lambda p: True),
+    ):
+        assert repository_files.write_root_file(target, "x\n", "FreeBSD") is None
+    argvs = [call[0][0] for call in run.call_args_list]
+    assert len(argvs) == 1 and argvs[0][-1] == target and "-d" not in argvs[0]
     failed = subprocess.CompletedProcess([], 1, stdout="", stderr="denied")
     with patch("subprocess.run", return_value=failed):
         assert repository_files.write_root_file(target, "x") == "denied"

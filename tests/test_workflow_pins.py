@@ -229,3 +229,52 @@ def test_npm_installs_from_the_lockfile():
     assert not problems, "use npm ci (the package-lock.json):\n  " + "\n  ".join(
         problems
     )
+
+
+# Secrets a job may read without the `release` environment: CI-only tokens
+# (tests, coverage, scanners, the automation app).  Signing keys, publish and
+# store credentials and DOCS_REPO_TOKEN must sit behind `release`, whose
+# branch rule and reviewers GitHub enforces whatever a branch's copy of the
+# workflow says (ROADMAP 28.14, sysmanage docs/security/build-boxes.md).
+_NO_ENVIRONMENT_OK = {
+    "GITHUB_TOKEN",
+    "AUTO_MERGE_TOKEN",
+    "CODECOV_TOKEN",
+    "SONAR_TOKEN",
+    "SEMGREP_APP_TOKEN",
+    "SAFETY_API_KEY",
+    "SNYK_TOKEN",
+    "SYSMANAGE_APP_CLIENT_ID",
+    "SYSMANAGE_APP_PRIVATE_KEY",
+}
+_KNOWN_EXCEPTIONS = {
+    # A scheduled read-only query of the OBS build service; an environment
+    # with reviewers would hold every scheduled run.  Open (Bryan): a
+    # separate read-only OBS account for it.
+    ("os-freshness.yml", "os-freshness"): {"OBS_USERNAME", "OBS_PASSWORD"},
+}
+
+
+def _workflow_jobs(path):
+    """``{job: text}`` for each top-level job of a workflow file."""
+    text = path.read_text(encoding="utf-8")
+    if "\njobs:\n" not in text:
+        return {}
+    body = text.split("\njobs:\n", 1)[1]
+    parts = re.split(r"\n  (?=[A-Za-z0-9_-]+:\n)", "\n" + body)
+    return {p.split(":", 1)[0].strip(): p for p in parts if p.strip()}
+
+
+def test_publish_secrets_sit_behind_the_release_environment():
+    offenders = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for job, text in _workflow_jobs(path).items():
+            secrets = set(re.findall(r"secrets\.([A-Z0-9_]+)", text))
+            if re.search(r"^    environment:\s*release\b", text, re.M):
+                continue
+            allowed = _NO_ENVIRONMENT_OK | _KNOWN_EXCEPTIONS.get(
+                (path.name, job), set()
+            )
+            if secrets - allowed:
+                offenders.append(f"{path.name}:{job}: {sorted(secrets - allowed)}")
+    assert not offenders, offenders

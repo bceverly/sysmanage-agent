@@ -56,10 +56,10 @@ _OPTION_VALUES = {
     "--name": re.compile(rf"^{_VM_NAME}\Z"),
     "--arch": re.compile(rf"^(?:{'|'.join(_ARCHES)})\Z"),
     "--machine": re.compile(rf"^(?:{'|'.join(re.escape(m) for m in _MACHINES)})\Z"),
-    "--memory": re.compile(r"^[1-9][0-9]{2,6}\Z"),
-    "--vcpus": re.compile(r"^[1-9][0-9]{0,2}\Z"),
+    "--memory": re.compile(r"^[1-9]\d{2,6}\Z", re.ASCII),
+    "--vcpus": re.compile(r"^[1-9]\d{0,2}\Z", re.ASCII),
     "--cpu": re.compile(r"^host-passthrough\Z"),
-    "--disk": re.compile(r"^size=[1-9][0-9]{0,4},bus=virtio,format=qcow2\Z"),
+    "--disk": re.compile(r"^size=[1-9]\d{0,4},bus=virtio,format=qcow2\Z", re.ASCII),
     "--network": re.compile(
         rf"^(?:network|bridge)={_NET_NAME},model=virtio(?:,mac={_MAC})?\Z"
     ),

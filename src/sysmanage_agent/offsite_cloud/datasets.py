@@ -181,8 +181,14 @@ def offsite_snapshots(listing: str, dataset: str) -> List[str]:
 
 
 def to_remove(have: Iterable[str], keep: Iterable[Optional[str]]) -> List[str]:
-    kept = {k for k in keep if k}
-    return [s for s in have if s not in kept]
+    """The copy's snapshots to destroy: all but ``keep`` and, as the root
+    helper's ``offsite_prune`` insists, never one of the two newest.  A full
+    that starts a new chain (a rotated key, a dataset restored from the copy,
+    which holds the chain it was received from) keeps its predecessor one
+    more night instead of failing the prune (lab, 2026-12-24)."""
+    names = list(have)
+    kept = {k for k in keep if k} | set(sorted(names)[-2:])
+    return [s for s in names if s not in kept]
 
 
 # --- argv (the caller adds sudo and the zfs path) ---------------------------------
