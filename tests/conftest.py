@@ -601,6 +601,58 @@ def pytest_configure(config):
     security_regression.register(config)
 
 
+def pytest_collection_finish(session):
+    """Freeze everything import and collection made before the first test.
+
+    Every test runs a FULL ``gc.collect()`` before and after it (see
+    ``_gc_collect_quiet``).  With the whole suite imported (~670,000 objects)
+    each one took 0.13 s here and more on CI's runners: about 0.5 s of pure
+    garbage collection per test, so the CI test jobs crept up to their
+    60-minute limit and Python 3.13 hit it at 85% (3.16.1.38, 2026-12-24).
+    Modules and collected test items are never garbage; ``gc.freeze()`` moves
+    them out of the collector's sight, so each collection scans only what the
+    current test made -- the same cleanup, in microseconds.
+    """
+    _ = session
+    _warm_up_hypothesis()
+    gc.collect()
+    gc.freeze()
+
+
+def _warm_up_hypothesis():
+    """Run one trivial Hypothesis example before the freeze.
+
+    Hypothesis makes its own random generator on its first example and checks
+    it with ``gc.get_referrers``, which cannot see frozen objects; done
+    after the freeze, that check warns (an error here) in a fuzz test."""
+    try:
+        from hypothesis import (
+            given,
+            settings,
+        )  # pylint: disable=import-outside-toplevel
+        from hypothesis import (
+            strategies as st,
+        )  # pylint: disable=import-outside-toplevel
+    except ImportError:
+        return
+
+    @settings(database=None, max_examples=1)
+    @given(st.none())
+    def _one_example(_value):
+        return None
+
+    _one_example()  # pylint: disable=no-value-for-parameter  # @given supplies it
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionfinish(session, exitstatus):
+    """Unfreeze before the end-of-session hooks: Hypothesis's
+    ``register_random`` looks for referrers with the collector and warns
+    (an error here) when the frozen objects are hidden from it."""
+    _ = session, exitstatus
+    gc.unfreeze()
+
+
 # Pytest hooks for better test isolation
 def pytest_runtest_setup(item):
     """Setup for each test run."""

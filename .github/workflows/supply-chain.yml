@@ -136,7 +136,6 @@ jobs:
       - name: Application venv
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install --require-hashes -r requirements-lock.txt
           .venv/bin/python -m pip install -c constraints-test.txt -r requirements.txt
 

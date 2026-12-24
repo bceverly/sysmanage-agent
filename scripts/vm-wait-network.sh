@@ -9,7 +9,8 @@
 # resolver can lag its boot, and every later pkg call then failed with
 # "Transient resolver failure" for pkg.freebsd.org (3.16.1.34, 2026-12-23).
 #
-#   sh scripts/vm-wait-network.sh        (6 tries, 10..60 s apart)
+#   sh scripts/vm-wait-network.sh        (6 tries, 10..60 s apart; public
+#                                        resolvers from the 2nd if names fail)
 set -u
 
 case "$(uname -s)" in
@@ -27,8 +28,22 @@ reachable() {
     fi
 }
 
+# Names can fail while the network works: the VM's DNS is forwarded through
+# the runner, whose own DNS Harden-Runner replaces with a local proxy that the
+# forwarding does not always reach (FreeBSD 14.5, 3.16.1.35: ntpd could not
+# resolve anything for the VM's whole life).  Then use public resolvers.
+public_dns() {
+    nc -z -w 5 1.1.1.1 53 >/dev/null 2>&1 || nc -z -w 5 8.8.8.8 53 >/dev/null 2>&1 || return 1
+    echo "::warning::The VM reaches the internet but cannot resolve names through the runner; using public resolvers 1.1.1.1 and 8.8.8.8."
+    printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | sudo tee /etc/resolv.conf >/dev/null
+}
+
 attempt=1
+switched=no
 while :; do
+    if ! reachable && [ "$attempt" -ge 2 ] && [ "$switched" = no ] && public_dns; then
+        switched=yes
+    fi
     if reachable; then
         if [ "$(uname -s)" != FreeBSD ] || sudo pkg update; then
             echo "vm-wait-network: $site reachable (attempt $attempt)"

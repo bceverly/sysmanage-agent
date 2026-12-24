@@ -539,3 +539,66 @@ jobs:
         files: ./coverage.xml
         flags: backend-${{ matrix.os }}
         name: backend-coverage-${{ matrix.os }}
+
+  # The one check the main-protection ruleset requires (2026-12-24).  A job's
+  # name changes with its matrix and an OS release, and a required name no job
+  # reports leaves every pull request waiting forever (it did: the ruleset
+  # required "CI/CD Pipeline", the workflow's name, which no job reports).
+  # This name never changes.  Skipped jobs are fine -- SonarCloud on pull
+  # requests, the per-OS legs off main, everything when a release reuses
+  # main's run -- but any failed or cancelled job fails it, and a job added
+  # above must be added to `needs` too: the first step refuses to pass while
+  # one is missing.
+  all-passed:
+    name: All CI checks passed
+    if: ${{ always() }}
+    needs:
+      - reuse
+      - test-backend
+      - lint-backend
+      - build
+      - sonarcloud
+      - os-test-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows/ci.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Every job in this workflow is one this waits for
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -eu
+          awk '/^jobs:/ { in_jobs = 1; next }
+               in_jobs && /^  [A-Za-z0-9_-]+:[ ]*$/ { sub(/^  /, ""); sub(/:.*/, ""); print }' \
+            .github/workflows/ci.yml | grep -vx all-passed | sort > jobs.txt
+          printf '%s' "$NEEDS" | jq -r 'keys[]' | sort > needs.txt
+          if ! cmp -s jobs.txt needs.txt; then
+            echo "::error::'All CI checks passed' must need every other job in ci.yml; the differences:"
+            diff jobs.txt needs.txt || true
+            exit 1
+          fi
+
+      - name: Every one of them passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -eu
+          FAILED=$(printf '%s' "$NEEDS" |
+                   jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") |
+                          "\(.key) (\(.value.result))"')
+          if [ -n "$FAILED" ]; then
+            echo "::error::Not every CI job passed:"
+            printf '%s\n' "$FAILED" | sed 's/^/  /'
+            exit 1
+          fi
+          printf '%s' "$NEEDS" | jq -r 'to_entries[] | "  \(.key): \(.value.result)"'
