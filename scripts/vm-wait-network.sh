@@ -31,6 +31,9 @@ case "$OS" in
     *) echo "vm-wait-network: $OS needs no wait"; exit 0 ;;
 esac
 PYPI_HOSTS="pypi.org files.pythonhosted.org"
+# Other hosts the BSD jobs download from (sources, release assets, the
+# ports tree).  Pinned on FreeBSD too, best effort.
+SOURCE_HOSTS="github.com codeload.github.com objects.githubusercontent.com release-assets.githubusercontent.com nginx.org git.FreeBSD.org www.python.org"
 pkg_log="${TMPDIR:-/tmp}/vm-wait-network-pkg.log"
 
 say() { echo "vm-wait-network: $*"; }
@@ -212,6 +215,19 @@ while :; do
         for name in $PYPI_HOSTS; do
             pin "$name" 443 >/dev/null || say "could not pin $name (pip may still resolve it)"
         done
+        if [ "$OS" = FreeBSD ]; then
+            # curl 8.24.0 (FreeBSD 14.5 packages, 2026-12-25) asks for A and
+            # AAAA at once like getaddrinfo, so every unpinned name failed
+            # with "Could not resolve host".  Pin the usual source hosts, and
+            # make curl ask for IPv4 only (one question) for everything else:
+            # its own ~/.curlrc and root's, since the build steps use sudo.
+            for name in $SOURCE_HOSTS; do
+                pin "$name" 443 >/dev/null || say "could not pin $name"
+            done
+            printf 'ipv4\n' >"$HOME/.curlrc"
+            printf 'ipv4\n' | sudo tee /root/.curlrc >/dev/null
+            say "curl set to IPv4-only lookups (~/.curlrc, /root/.curlrc)"
+        fi
         say "$site ready (attempt $attempt)"
         exit 0
     fi
