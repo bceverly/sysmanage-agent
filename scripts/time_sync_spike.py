@@ -81,6 +81,7 @@ def _recv(stream):
 def serve(port):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as lsock:
         lsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # codeql[py/bind-socket-all-network-interfaces] a lab-only spike server, never shipped or run on a managed host
         lsock.bind(("0.0.0.0", port))  # nosec B104  # lab spike only
         lsock.listen()
         print(f"spike server on :{port}", flush=True)

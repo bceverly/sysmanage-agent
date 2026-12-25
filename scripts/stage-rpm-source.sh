@@ -49,10 +49,19 @@ tar czf "$TOPDIR/SOURCES/sysmanage-agent-vendor-$VERSION.tar.gz" -C "$WORK/vendo
 tar czf "$TOPDIR/SOURCES/$TAR_NAME.tar.gz" -C "$WORK" "$TAR_NAME/"
 
 SPEC="$TOPDIR/SPECS/sysmanage-agent.spec"
+# The changelog's date is in the RPM's header: SOURCE_DATE_EPOCH's day when it
+# is set (the release workflow sets the commit's time, so a second build of
+# the commit makes the same RPM; ROADMAP 28.28), otherwise today.
+if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
+    CHANGELOG_DATE=$(LC_ALL=C date -u -d "@$SOURCE_DATE_EPOCH" '+%a %b %d %Y' 2>/dev/null \
+        || LC_ALL=C date -u -r "$SOURCE_DATE_EPOCH" '+%a %b %d %Y')
+else
+    CHANGELOG_DATE=$(LC_ALL=C date '+%a %b %d %Y')
+fi
 # No `sed -i`: BSD sed (NetBSD/FreeBSD/macOS) takes its next argument as the
 # backup suffix, so the GNU spelling fails there (the NetBSD CI test leg).
 sed -e "s/^Version:.*/Version:        $VERSION/" \
-    -e "s/^\\* Mon Oct 14 2024/\\* $(date '+%a %b %d %Y')/" \
+    -e "s/^\\* Mon Oct 14 2024/\\* $CHANGELOG_DATE/" \
     installer/centos/sysmanage-agent.spec > "$SPEC"
 rm -rf "$WORK"
 echo "rpmbuild tree ready in $TOPDIR for $VERSION"

@@ -45,6 +45,8 @@ import subprocess  # nosec B404
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 
 # One pin for every platform (macOS's install-python-macos.sh holds the same
@@ -194,6 +196,46 @@ def _safe_members(archive: tarfile.TarFile, dest: str):
         yield member
 
 
+# GitHub's release CDN answers 429 to bursts of CI jobs (opensuse-leap RPM
+# build, 2026-12-25): retry transient answers with backoff, honoring a
+# short Retry-After.
+TRANSIENT_HTTP = frozenset({408, 425, 429, 500, 502, 503, 504})
+DOWNLOAD_ATTEMPTS = 5
+
+
+def _retry_delay(attempt: int, error: Exception) -> float:
+    delay = 15.0 * (2**attempt)
+    after = getattr(error, "headers", None) and error.headers.get("Retry-After")
+    if after and after.isdigit():
+        delay = max(delay, float(after))
+    return min(delay, 300.0)
+
+
+def _download_to(url: str, path: str, sleep=time.sleep) -> None:
+    """Save ``url`` (one of the fixed PBS_URL archive URLs) to ``path``."""
+    for attempt in range(DOWNLOAD_ATTEMPTS):
+        try:
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            response = urllib.request.urlopen(url, timeout=120)  # nosec B310
+            with response, open(path, "wb") as handle:
+                shutil.copyfileobj(response, handle)
+            return
+        except urllib.error.HTTPError as error:
+            if error.code not in TRANSIENT_HTTP or attempt == DOWNLOAD_ATTEMPTS - 1:
+                raise
+            error.close()
+            last = error
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if attempt == DOWNLOAD_ATTEMPTS - 1:
+                raise
+            last = error
+        delay = _retry_delay(attempt, last)
+        print(
+            f"pinned_python: {url}: {last}; retrying in {delay:.0f} s", file=sys.stderr
+        )
+        sleep(delay)
+
+
 def _verified_archive(triple: str, work: str, source_dir=None) -> str:
     """The pinned archive for ``triple`` in ``work``, its sha256 checked."""
     expected = SHA256.get(triple)
@@ -206,11 +248,7 @@ def _verified_archive(triple: str, work: str, source_dir=None) -> str:
     else:
         # A fixed https URL (PBS_URL plus the pinned archive name for a triple
         # in SHA256), and the file is refused below unless its sha256 matches.
-        url = f"{PBS_URL}/{name}"
-        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-        response = urllib.request.urlopen(url, timeout=120)  # nosec B310
-        with response, open(archive, "wb") as handle:
-            shutil.copyfileobj(response, handle)
+        _download_to(f"{PBS_URL}/{name}", archive)
     actual = _sha256(archive)
     if actual != expected:
         raise ValueError(f"{name} has sha256 {actual}, expected {expected}")

@@ -68,6 +68,12 @@ SHARED = [
     ("scripts/release-checksums.sh", "scripts/release-checksums.sh", ["sysmanage"]),
     # Developer ID signing and notarization of the macOS .pkg (28.17).
     ("scripts/macos-sign.sh", "scripts/macos-sign.sh", ["sysmanage"]),
+    # The ML-DSA-87 signature on each release's checksum list (28.18).
+    (
+        "scripts/release-pq-sign.sh",
+        "scripts/release-pq-sign.sh",
+        ["sysmanage", "sysmanage-professional-plus"],
+    ),
 ]
 
 

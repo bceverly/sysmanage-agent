@@ -16,6 +16,7 @@ import tempfile
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core import https_fetch
 from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.core.agent_utils import is_running_privileged
 from src.sysmanage_agent.operations import homebrew_install
@@ -341,8 +342,8 @@ class PackageManagerOperations:
         if not url.startswith("https://"):
             raise ValueError(f"{url} is not an https:// URL")  # a programming error
         request = urllib.request.Request(url, headers={"User-Agent": "sysmanage-agent"})
-        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-        with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310
+        # No redirect may leave https either (core/https_fetch, 28.6).
+        with https_fetch.urlopen(request, timeout=60) as response:
             data = response.read(_INSTALLER_MAX_BYTES + 1)
         if len(data) > _INSTALLER_MAX_BYTES:
             raise ValueError(_("The installer script is unexpectedly large"))

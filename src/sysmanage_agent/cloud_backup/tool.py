@@ -15,8 +15,10 @@ before a job when the pin is still not what is installed.
 * **everywhere else this agent runs it** (FreeBSD, OpenBSD, NetBSD, Alpine,
   other Linux processors) -- a venv of its own, from the release's
   pure-Python wheel, checked against its pinned SHA-256 before ``pip``
-  installs it.  The wheel pins its own dependencies exactly; ``pip`` takes
-  them from PyPI.  It needs Python 3.11 to 3.15 on the host;
+  installs it.  Its dependencies come from PyPI at the versions the wheel
+  pins, each file held to its SHA-256 in locks/icloudpd.txt (``pip
+  --require-hashes``; ROADMAP 28.28).  It needs Python 3.11 to 3.15 on the
+  host;
 * **macOS and Windows** -- not offered (``wrong_platform``).
 
 Both live in the agent's own state directory, owned by the agent's account:
@@ -54,6 +56,17 @@ WHEEL = (
     f"icloudpd-{VERSION}-py3-none-any.whl",
     "3ff27038ebc17105a5c75a4202e938d4485d80880f8e88b1b4f299e9edc000b8",
 )
+# The wheel's own Requires-Dist, exactly: locks/icloudpd.txt holds each
+# file's SHA-256 (scripts/cloud_tool_locks.py lock remakes it; a test fails
+# when these and the lock disagree).
+ICLOUDPD_PINS = (
+    "requests==2.34.2", "schema==0.7.8", "tqdm==4.70.1", "piexif==1.1.3",
+    "urllib3==2.8.0", "typing_extensions==4.16.0", "Flask==3.1.3",
+    "waitress==3.0.2", "tzlocal==5.4.5", "pytz==2026.5", "tzdata==2026.5",
+    "certifi==2026.10.23", "keyring==25.7.0", "keyrings-alt==5.0.2",
+    "srp==1.0.22", "fido2==2.2.1",
+)  # fmt: skip
+LOCK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "locks")
 BINARY, VENV = "binary", "venv"
 # Where a storage host can be (backup/job_runner.PLATFORM_ROLES): OpenBSD and
 # NetBSD are backed-up hosts only, so their cloud runs were advertised and
@@ -189,12 +202,29 @@ def find_python(which: Callable[[str], Optional[str]] = shutil.which) -> Optiona
     return None
 
 
-def venv_argvs(python: str, venv: str, wheel: str) -> List[List[str]]:
+def hashed_requirements(lock: str, wheel: str, digest: str) -> bytes:
+    """A requirements file for ``pip install --require-hashes``: the tool's
+    lock (locks/<lock>.txt: every dependency, every file's SHA-256) and the
+    already checked wheel by its path and SHA-256.  pip then refuses any
+    file, and any dependency, these do not name."""
+    path = os.path.join(LOCK_DIR, f"{lock}.txt")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError as error:
+        raise ToolError(
+            "install_failed", f"the hash lock for {lock} is missing ({error})"
+        ) from error
+    return (text.rstrip("\n") + f"\n{wheel} --hash=sha256:{digest}\n").encode()
+
+
+def venv_argvs(python: str, venv: str, requirements: str) -> List[List[str]]:
     pip = posixpath.join(venv, "bin", "pip")
     return [
         [python, "-m", "venv", "--clear", venv],
-        [pip, "install", "--disable-pip-version-check", "--no-input", "--quiet", wheel],
-    ]
+        [pip, "install", "--disable-pip-version-check", "--no-input", "--quiet",
+         "--require-hashes", "-r", requirements],
+    ]  # fmt: skip
 
 
 def _marker(state_dir: str, found: Dict[str, Any]) -> None:
@@ -218,6 +248,40 @@ def _remove_others(state_dir: str, keep: str) -> None:
                 os.unlink(path)
             except OSError:
                 pass
+
+
+def _install_venv(
+    base: str,
+    run: Callable[[List[str], int], Tuple[int, str]],
+    get: Callable[[str], bytes],
+    which: Callable[[str], Optional[str]],
+) -> str:
+    """The venv from the checked wheel and the hash lock; its icloudpd."""
+    python = find_python(which)
+    if python is None:
+        raise ToolError(
+            "no_python",
+            "icloudpd needs Python 3.11 to 3.15 on this host; install one "
+            "(for example: pkg install python311), then enable again",
+        )
+    name, digest = WHEEL
+    wheel = posixpath.join(base, name)
+    requirements = posixpath.join(base, "icloudpd-requirements.txt")
+    _write(wheel, checked(get(name), name, digest), 0o600)
+    venv = posixpath.join(base, f"venv-{VERSION}")
+    try:
+        # Owner-only (0o600), passed through to os.open/os.chmod in _write.
+        # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
+        _write(requirements, hashed_requirements("icloudpd", wheel, digest), 0o600)
+        for argv in venv_argvs(python, venv, requirements):
+            code, output = run(argv, PIP_SECONDS)
+            if code != 0:
+                raise ToolError("install_failed", output[-2000:] or f"exit {code}")
+    finally:
+        for leftover in (wheel, requirements):
+            if os.path.exists(leftover):
+                os.unlink(leftover)
+    return posixpath.join(venv, "bin", "icloudpd")
 
 
 def install(
@@ -245,25 +309,7 @@ def install(
         path = posixpath.join(base, name)
         _write(path, checked(get(name), name, digest), 0o700)
     else:
-        python = find_python(which)
-        if python is None:
-            raise ToolError(
-                "no_python",
-                "icloudpd needs Python 3.11 to 3.15 on this host; install one "
-                "(for example: pkg install python311), then enable again",
-            )
-        name, digest = WHEEL
-        wheel = posixpath.join(base, name)
-        _write(wheel, checked(get(name), name, digest), 0o600)
-        venv = posixpath.join(base, f"venv-{VERSION}")
-        try:
-            for argv in venv_argvs(python, venv, wheel):
-                code, output = run(argv, PIP_SECONDS)
-                if code != 0:
-                    raise ToolError("install_failed", output[-2000:] or f"exit {code}")
-        finally:
-            os.unlink(wheel)
-        path = posixpath.join(venv, "bin", "icloudpd")
+        path = _install_venv(base, run, get, which)
     code, output = run([path, "--version"], 60)
     version = parse_version(output)
     if code != 0 or version != VERSION:

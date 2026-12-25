@@ -4566,13 +4566,15 @@ SUPPLY_SEMGREP_DEP :=
 else
 SUPPLY_SEMGREP_DEP := .semgrep-venv
 endif
-SUPPLY_DEPTRY_ARGS := . --known-first-party src,main \
+SUPPLY_DEPTRY_ARGS := . --known-first-party src,main --config deptry.toml \
 	--extend-exclude "installer|packaging|scripts|parity|docs|sbom|htmlcov|logs" \
 	--requirements-files requirements-prod.txt
 SUPPLY_VULTURE_ARGS := src main.py --min-confidence 80 \
 	--exclude src/security/pqnative/vendor
 SUPPLY_MYPY_ARGS := src main.py --python-executable $(PYTHON) --python-version 3.11 --ignore-missing-imports
-SUPPLY_GATING := vulture
+# At zero, so a new finding fails: vulture (2026-12-23), osv and deptry
+# (2026-12-25; deptry's reviewed exceptions are in deptry.toml).
+SUPPLY_GATING := vulture osv deptry
 # What this repository ships, locked: lint-osv-shipped (gating) scans these.
 SUPPLY_OSV_LOCKFILES := requirements-lock.txt
 include supply-chain.mk

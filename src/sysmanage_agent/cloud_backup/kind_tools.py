@@ -293,7 +293,7 @@ def install_venv(  # pylint: disable=too-many-arguments,too-many-positional-argu
     system: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Install vdirsyncer, pyicloud or the Notes parser in a venv of its own."""
-    version, (wheel_name, digest), pins, executable = _VENVS[name]
+    version, (wheel_name, digest), _pins, executable = _VENVS[name]
     python = find_python(which)
     if python is None:
         raise tool.ToolError(
@@ -310,19 +310,22 @@ def install_venv(  # pylint: disable=too-many-arguments,too-many-positional-argu
         digest,
     )
     wheel = posixpath.join(base, wheel_name)
+    # The pins and every file's SHA-256 (locks/<name>.txt, made from the
+    # pins by scripts/cloud_tool_locks.py), installed with --require-hashes
+    # (ROADMAP 28.28): pip takes nothing the lock does not name.
     pins_file = posixpath.join(base, f"{name}-pins.txt")
     tool._write(wheel, body, 0o600)  # pylint: disable=protected-access
-    tool._write(
-        pins_file, ("\n".join(pins) + "\n").encode(), 0o600
-    )  # pylint: disable=protected-access
     venv = posixpath.join(base, f"{name}-{version}")
     pip = posixpath.join(venv, "bin", "pip")
     try:
+        tool._write(  # pylint: disable=protected-access
+            pins_file, tool.hashed_requirements(name, wheel, digest), 0o600
+        )
         for argv in (
             [python, "-m", "venv", "--clear", venv],
             [pip, "install", "--disable-pip-version-check", "--no-input",
-             "--quiet", *pip_options(name, system), "--constraint", pins_file,
-             wheel],
+             "--quiet", *pip_options(name, system), "--require-hashes",
+             "-r", pins_file],
         ):  # fmt: skip
             code, output = run(argv, tool.PIP_SECONDS)
             if code != 0:

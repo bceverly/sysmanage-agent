@@ -70,12 +70,31 @@ async def run_command_async(
         )
 
     except asyncio.TimeoutError:
-        # Try to kill the process if it timed out
-        # Errors killing a process that already timed out are ignored.
-        with contextlib.suppress(Exception):
-            process.kill()
-            await process.wait()
+        await _stop(process)
         raise
+
+
+# How long a timed-out command gets to exit after each signal.
+STOP_GRACE_SECONDS = 5.0
+
+
+async def _stop(process: asyncio.subprocess.Process) -> None:
+    """End a command that timed out: SIGTERM, then SIGKILL, each followed by
+    a bounded wait.  ``sudo -n``/``doas`` relay SIGTERM to the program they
+    run, but nothing relays SIGKILL: killing sudo left the root program
+    running and holding the output pipes, and the wait for them never ended,
+    so the "timeout" never returned (a hung ``pro attach`` through sudo, lab,
+    2026-12-25).  Errors signaling a process that already ended are ignored."""
+    for send in (process.terminate, process.kill):
+        with contextlib.suppress(Exception):
+            send()
+        try:
+            await asyncio.wait_for(process.wait(), timeout=STOP_GRACE_SECONDS)
+            return
+        except asyncio.TimeoutError:
+            continue
+        except Exception:  # pylint: disable=broad-except
+            return
 
 
 async def _create_async_process(

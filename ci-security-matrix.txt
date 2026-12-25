@@ -27,8 +27,8 @@ ci:hidden-opaque | gating | gating | gating | gating | -
 ci:lucky13 | gating | gating | gating | gating | -
 ci:malware-self-match | gating | gating | gating | gating | -
 ci:npm-audit | gating:high | - | - | - | S: the server's frontend, gating at high, expiring ignores in frontend/.npm-audit-ignore.yml (OPEN: the Pro+ frontend lockfile is audited nowhere in CI)
-ci:osv | advisory | advisory | advisory | advisory | -
-ci:osv-shipped | gating | gating | gating | - | D: ships no locked dependencies (a static site); analyze-osv counts its build tooling
+ci:osv | gating | gating | gating | gating | -
+ci:osv-shipped | gating | gating | gating | - | D: ships no locked dependencies (a static site); analyze-osv gates its build tooling
 ci:pip-audit | gating | gating | gating | - | D: no Python application dependencies; OSV-Scanner covers its lockfiles
 ci:pylint | gating | gating | gating | - | D: OPEN: pylint runs in make lint only
 ci:safety | gating | gating | gating | - | D: no Python application dependencies; OSV-Scanner covers its lockfiles

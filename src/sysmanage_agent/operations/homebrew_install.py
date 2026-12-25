@@ -37,7 +37,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
-from src.sysmanage_agent.core import macos_console
+from src.sysmanage_agent.core import https_fetch, macos_console
 
 PACKAGE_URL = "https://github.com/Homebrew/brew/releases/latest/download/Homebrew.pkg"
 # The Developer ID Installer team that signs Homebrew.pkg (checked on a real
@@ -71,9 +71,9 @@ def _download() -> str:
 
 def _fetch(request: urllib.request.Request, path: str) -> None:
     total = 0
-    # A fixed https:// URL; urllib checks the certificate.
-    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-    with urllib.request.urlopen(request, timeout=60) as response, open(  # nosec B310
+    # A fixed https:// URL; urllib checks the certificate, and no redirect
+    # may leave https (core/https_fetch, 28.6).
+    with https_fetch.urlopen(request, timeout=60) as response, open(
         path, "wb"
     ) as handle:
         while chunk := response.read(1024 * 1024):

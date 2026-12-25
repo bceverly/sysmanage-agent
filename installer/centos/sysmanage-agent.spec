@@ -18,6 +18,15 @@ Source1:        %{name}-vendor-%{version}.tar.gz
 # beside the first (server + agent on one EL9 host, found 2026-12-10).
 %global _build_id_links none
 %global __os_install_post /usr/lib/rpm/brp-compress %{nil}
+# Reproducible builds (ROADMAP 28.28): with SOURCE_DATE_EPOCH set (the
+# release workflow sets the commit's time; stage-rpm-source.sh dates the
+# changelog from it), two builds of one commit make the same RPM.  rpm clamps
+# every file's time and the build time to it and names no build machine, and
+# pip, seeing the variable, writes hash-checked .pyc files instead of ones
+# stamped with the install's clock.  Without the variable nothing changes.
+%global clamp_mtime_to_source_date_epoch 1
+%global use_source_date_epoch_as_buildtime 1
+%global _buildhost reproducible
 
 # Disable automatic Python dependency generation
 # We manually specify python3 version in Requires (3.11 on EL8, 3.12 on EL9 and

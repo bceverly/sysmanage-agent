@@ -232,6 +232,9 @@ async def test_pacman_include_only_from_pacman_d():
         ("src\n", "https://x.example.com/"),
         ("-src", "https://x.example.com/"),
         ("src", "ftp://x.example.com/"),
+        # 28.6: choco and winget check no signature, so never plain http.
+        ("src", "http://x.example.com/"),
+        ("src", "HTTP://x.example.com/"),
     ],
 )
 async def test_windows_sources_are_allow_listed(name, url):

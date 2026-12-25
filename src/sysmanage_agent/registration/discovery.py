@@ -428,22 +428,9 @@ class ServerDiscoveryClient:
         return unique_servers
 
 
-# Global instance with configurable but secure defaults
-try:
-    from config import ConfigManager  # pylint: disable=import-error
-
-    config = ConfigManager()
-    bind_address = config.get(
-        "discovery.bind_address", "127.0.0.1"
-    )  # Secure default: localhost only
-    discovery_port = config.get("discovery.port", 31337)
-    broadcast_port = config.get("discovery.broadcast_port", 31338)
-
-    discovery_client = ServerDiscoveryClient(
-        discovery_port_arg=discovery_port,
-        broadcast_port_arg=broadcast_port,
-        bind_address_arg=bind_address,
-    )
-except Exception:
-    # Fallback to secure defaults if config loading fails
-    discovery_client = ServerDiscoveryClient(bind_address_arg="127.0.0.1")
+# Global instance with the secure defaults (localhost only, ports 31337 and
+# 31338).  Discovery runs when the agent has no configuration yet, so there is
+# nothing to read settings from: the old `from config import ConfigManager`
+# here named a module that does not exist and always fell through to these
+# same defaults (deptry DEP001, 2026-12-25).
+discovery_client = ServerDiscoveryClient(bind_address_arg="127.0.0.1")

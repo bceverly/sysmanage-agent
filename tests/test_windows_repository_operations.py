@@ -188,7 +188,7 @@ class TestAddRepository:
             "result": {"stdout": "Source added", "stderr": ""},
         }
         result = await windows_ops.add_windows_repository(
-            "custom-source", "http://myrepo.com/", "chocolatey"
+            "custom-source", "https://myrepo.com/", "chocolatey"
         )
         assert result["success"] is True
         assert "successfully" in result["result"]
@@ -201,7 +201,7 @@ class TestAddRepository:
             "result": {"stdout": "Source added", "stderr": ""},
         }
         result = await windows_ops.add_windows_repository(
-            "custom-source", "http://example.com/", "winget"
+            "custom-source", "https://example.com/", "winget"
         )
         assert result["success"] is True
         assert "successfully" in result["result"]
@@ -219,7 +219,7 @@ class TestAddRepository:
     async def test_add_repository_invalid_type(self, windows_ops):
         """Test adding repository with invalid type."""
         result = await windows_ops.add_windows_repository(
-            "custom-source", "http://example.com/", "invalid"
+            "custom-source", "https://example.com/", "invalid"
         )
         assert result["success"] is False
         assert "must be" in result["error"]
@@ -228,7 +228,7 @@ class TestAddRepository:
     async def test_add_repository_no_type(self, windows_ops):
         """Test adding repository without type."""
         result = await windows_ops.add_windows_repository(
-            "custom-source", "http://example.com/", ""
+            "custom-source", "https://example.com/", ""
         )
         assert result["success"] is False
         assert "must be" in result["error"]
@@ -241,7 +241,7 @@ class TestAddRepository:
             "result": {"stdout": "", "stderr": "Error adding source"},
         }
         result = await windows_ops.add_windows_repository(
-            "custom-source", "http://myrepo.com/", "chocolatey"
+            "custom-source", "https://myrepo.com/", "chocolatey"
         )
         assert result["success"] is False
         assert "Failed to add repository" in result["error"]
@@ -253,7 +253,7 @@ class TestAddRepository:
             "Test error"
         )
         result = await windows_ops.add_windows_repository(
-            "custom-source", "http://myrepo.com/", "chocolatey"
+            "custom-source", "https://myrepo.com/", "chocolatey"
         )
         assert result["success"] is False
         assert "Test error" in result["error"]

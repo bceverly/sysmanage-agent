@@ -55,6 +55,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core import https_fetch
 from src.sysmanage_agent.core.agent_privileges import elevate
 
 from src.sysmanage_agent.operations.agent_upgrade_runner import WORKDIR_PREFIX
@@ -236,9 +237,8 @@ def _fetch(url: str, limit: int) -> bytes:
     # (proven on t480 and netbsd, 2026-12-01).
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        # The URL is https:// or a host-config mirror checked by _URL; never file://.
-        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-        with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310
+        # https:// only, redirects included (core/https_fetch, 28.6).
+        with https_fetch.urlopen(request, timeout=60) as response:
             data = response.read(limit + 1)
     except urllib.error.URLError as error:
         raise UpgradeError(f"{url}: {getattr(error, 'reason', error)}") from error

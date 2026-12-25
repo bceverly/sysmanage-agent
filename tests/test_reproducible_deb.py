@@ -53,18 +53,15 @@ def test_the_second_build_compares_with_the_first_and_fails_on_a_difference():
     assert job["needs"] == ["build-ubuntu"]
     steps = _by_name(job["steps"])
     download = steps["Download the packages build-ubuntu made"]
-    assert download["with"]["name"] == "sysmanage-agent-deb-amd64"
+    assert download["with"]["name"] == "sysmanage-agent-deb-${{ matrix.arch }}"
     compare = steps["Compare the two builds"]["run"]
     assert 'exit "$status"' in compare
     assert "continue-on-error" not in job
+    # Each leg runs on the runner build-ubuntu's leg of that architecture
+    # used (amd64, and arm64 since 2026-12-25).
+    assert job["runs-on"] == "${{ matrix.runner }}"
     matrix = job["strategy"]["matrix"]["include"]
-    assert matrix == [{"arch": "amd64", "wheelarch": "x86_64"}]
-    amd64 = [
-        leg
-        for leg in jobs["build-ubuntu"]["strategy"]["matrix"]["include"]
-        if leg["arch"] == "amd64"
-    ]
-    assert job["runs-on"] == amd64[0]["runner"]
+    assert matrix == jobs["build-ubuntu"]["strategy"]["matrix"]["include"]
 
 
 def test_nothing_in_the_build_reads_the_clock():

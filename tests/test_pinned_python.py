@@ -208,3 +208,68 @@ def test_both_snaps_run_the_pinned_python(snap):
     assert "exec $SNAP/opt/sysmanage-agent/python/bin/python3 " in text
     assert "python3.13" not in text
     assert "plugin: python" not in text
+
+
+# ---------------------------------------------------------------- download retries
+
+
+def _http_error(code, retry_after=None):
+    import email.message  # pylint: disable=import-outside-toplevel
+    import urllib.error  # pylint: disable=import-outside-toplevel
+
+    headers = email.message.Message()
+    if retry_after:
+        headers["Retry-After"] = retry_after
+    return urllib.error.HTTPError("https://x/y", code, "err", headers, io.BytesIO(b""))
+
+
+def test_a_429_is_retried_with_backoff_then_succeeds(tmp_path, monkeypatch):
+
+    module = pinned
+    answers = [_http_error(429, "40"), _http_error(503), io.BytesIO(b"archive")]
+
+    def fake_urlopen(_url, timeout=0):  # pylint: disable=unused-argument
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    slept = []
+    monkeypatch.setattr(module.urllib.request, "urlopen", fake_urlopen)
+    target = tmp_path / "a.tar.gz"
+    module._download_to("https://x/y", str(target), sleep=slept.append)
+    assert target.read_bytes() == b"archive"
+    assert slept == [40.0, 30.0]
+
+
+def test_a_permanent_http_error_is_not_retried(tmp_path, monkeypatch):
+    import urllib.error  # pylint: disable=import-outside-toplevel
+
+    module = pinned
+
+    def fake_urlopen(_url, timeout=0):  # pylint: disable=unused-argument
+        raise _http_error(404)
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", fake_urlopen)
+    slept = []
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        module._download_to("https://x/y", str(tmp_path / "a"), sleep=slept.append)
+    caught.value.close()
+    assert not slept
+
+
+def test_retries_stop_after_the_last_attempt(tmp_path, monkeypatch):
+    import urllib.error  # pylint: disable=import-outside-toplevel
+
+    module = pinned
+
+    def fake_urlopen(_url, timeout=0):  # pylint: disable=unused-argument
+        raise _http_error(429)
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", fake_urlopen)
+    slept = []
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        module._download_to("https://x/y", str(tmp_path / "a"), sleep=slept.append)
+    caught.value.close()
+    assert len(slept) == module.DOWNLOAD_ATTEMPTS - 1
+    assert max(slept) <= 300.0

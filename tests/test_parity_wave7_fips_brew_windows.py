@@ -299,12 +299,12 @@ def test_the_download_is_size_capped_and_root_only(monkeypatch, tmp_path):
     monkeypatch.setattr(hb, "PACKAGE_MAX_BYTES", 10)
     failed = tmp_path / "failed"
     failed.mkdir(mode=0o700)
-    with patch.object(hb.urllib.request, "urlopen", return_value=_body([b"x" * 6] * 2)), \
+    with patch.object(hb.https_fetch, "urlopen", return_value=_body([b"x" * 6] * 2)), \
             patch.object(hb.tempfile, "mkdtemp", return_value=str(failed)):  # fmt: skip
         with pytest.raises(ValueError):
             hb._download()
     assert not failed.exists()  # a failed download leaves nothing behind
-    with patch.object(hb.urllib.request, "urlopen", return_value=_body([b"xar!"])):
+    with patch.object(hb.https_fetch, "urlopen", return_value=_body([b"xar!"])):
         path = hb._download()
     if os.name == "posix":  # Windows has no POSIX modes; the installer is macOS-only
         assert oct(os.stat(os.path.dirname(path)).st_mode & 0o777) == "0o700"

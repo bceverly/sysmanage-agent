@@ -18,11 +18,14 @@ from src.i18n import _
 # \A ... \Z: ``$`` let a trailing newline into the command line (28.2).
 _SOURCE_NAME = re.compile(r"\A[A-Za-z0-9._][A-Za-z0-9._ -]{0,127}\Z")
 # A source location, by allow-list (28.2; it was a deny-list of cmd.exe
-# characters): an http(s) URL, a local folder (C:\packages) or a UNC share
+# characters): an https URL, a local folder (C:\packages) or a UNC share
 # (\\server\share).  Never a quote, ``%`` or ``!`` -- the only characters
 # cmd.exe still acts on inside double quotes -- nor a control character.
+# HTTPS only (28.6, 2026-12-25): neither choco nor winget checks a signature
+# over what such a source serves, so over plain http anyone on the path could
+# hand the host any package (FreeBSD and NetBSD sources: since 2026-12-20).
 _SOURCE_URL = re.compile(
-    r"\A(?:https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/:@+,;=?&-]*)?"
+    r"\A(?:https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/:@+,;=?&-]*)?"
     r"|[A-Za-z]:\\[A-Za-z0-9 ._\\-]*"
     r"|\\\\[A-Za-z0-9._-]+\\[A-Za-z0-9 ._$\\-]*)\Z"
 )

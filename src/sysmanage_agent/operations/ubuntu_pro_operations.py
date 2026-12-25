@@ -5,16 +5,38 @@
 """
 Ubuntu Pro operations module for SysManage agent.
 Handles Ubuntu Pro subscription management and service operations.
+
+NEVER ON THE SERIAL QUEUE
+-------------------------
+The inbound queue runs one command at a time.  A tenant's automatic attach
+that hung (clone lab, 2026-12-23) held it for the attach's whole 180 s
+timeout, and every command behind it waited.  So a ``pro`` command from the
+server is accepted at once (its first result says ``accepted``), runs as a
+background task, and sends its outcome later as the same command's result:
+a hang is reported as a failed attach with the reason ("timed out").  The
+``pro`` commands wait for each other (``pro`` holds its own lock), never for
+anything else, and a whole operation is cut off after
+``OPERATION_LIMIT_SECONDS``.  Called without a command id (no way to answer
+later) the operation runs inline, as before.
 """
 
 import asyncio
 import logging
 import re
 import socket
-from typing import Any, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Set
 from src.i18n import _
 from src.sysmanage_agent.operations.elevated_argv import run_elevated
 from src.sysmanage_agent.collection import pro_status_cache
+
+# ``pro attach`` alone; a hang is reported after this long.
+ATTACH_TIMEOUT_SECONDS = 180
+# A whole background operation: attach, the default services and the report.
+OPERATION_LIMIT_SECONDS = 20 * 60
+# A final result that could not be queued is tried again this often ...
+RESEND_SECONDS = 60
+# ... this many times.
+RESEND_ATTEMPTS = 30
 
 # Every service ``pro enable``/``pro disable`` knows (ubuntu-pro-client).
 # The service name comes from the server; anything else is refused before
@@ -104,6 +126,95 @@ class UbuntuProOperations:
         """Initialize Ubuntu Pro operations with agent instance."""
         self.agent_instance = agent_instance
         self.logger = logging.getLogger(__name__)
+        # ``pro`` commands run one after another, never beside each other.
+        self._pro_lock = asyncio.Lock()
+        # Background operations, kept so they are not garbage-collected.
+        self._background: Set[asyncio.Task] = set()
+
+    # ------------------------------------------------------------------
+    # off the serial queue (28.20)
+    # ------------------------------------------------------------------
+
+    async def _serialized(self, work: Callable[[], Awaitable[Dict[str, Any]]]):
+        async with self._pro_lock:
+            return await work()
+
+    async def _accept_or_run(
+        self,
+        parameters: Dict[str, Any],
+        command_type: str,
+        work: Callable[[], Awaitable[Dict[str, Any]]],
+    ) -> Dict[str, Any]:
+        """Accept the command and run ``work`` in the background, its
+        outcome sent later as this command's result; inline when there is
+        no command id to answer to."""
+        command_id = str(parameters.get("_message_id") or "")
+        if not command_id:
+            return await self._serialized(work)
+        task = asyncio.ensure_future(
+            self._run_and_report(command_id, command_type, work)
+        )
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+        self.logger.info("%s accepted; it runs in the background", command_type)
+        return {"success": True, "accepted": True}
+
+    async def _run_and_report(
+        self,
+        command_id: str,
+        command_type: str,
+        work: Callable[[], Awaitable[Dict[str, Any]]],
+    ) -> None:
+        try:
+            result = await asyncio.wait_for(
+                self._serialized(work), timeout=OPERATION_LIMIT_SECONDS
+            )
+        except asyncio.TimeoutError:
+            error = _("Command timed out after %d seconds") % OPERATION_LIMIT_SECONDS
+            result = {"success": False, "error": error}
+        except Exception as error:  # pylint: disable=broad-except
+            result = {"success": False, "error": str(error)}
+        if not result.get("success"):
+            self.logger.warning(
+                "%s failed: %s", command_type, result.get("error") or "unknown"
+            )
+        await self._send_result(command_id, command_type, result)
+
+    async def _send_result(
+        self, command_id: str, command_type: str, result: Dict[str, Any]
+    ) -> bool:
+        """The outcome, in the shape ``handle_command`` sends, retried while
+        it cannot be queued."""
+        rest = {
+            key: value
+            for key, value in result.items()
+            if key not in ("success", "error", "exit_code")
+        }
+        payload = {
+            "command_id": command_id,
+            "command_type": command_type,
+            "success": bool(result.get("success")),
+            "result": rest or None,
+            "error": result.get("error"),
+            "exit_code": result.get("exit_code"),
+        }
+        for attempt in range(RESEND_ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(RESEND_SECONDS)
+            try:
+                message = self.agent_instance.create_message("command_result", payload)
+                if await self.agent_instance.send_message(message):
+                    return True
+            except Exception as error:  # pylint: disable=broad-except
+                self.logger.warning(
+                    "Could not queue the %s result: %s", command_type, error
+                )
+        self.logger.error("Gave up sending the %s result", command_type)
+        return False
+
+    # ------------------------------------------------------------------
+    # the commands
+    # ------------------------------------------------------------------
 
     async def ubuntu_pro_attach(self, _parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Attach Ubuntu Pro subscription using provided token."""
@@ -114,7 +225,11 @@ class UbuntuProOperations:
         if not valid_pro_token(token):
             self.logger.warning("Refused an Ubuntu Pro token that is not one word")
             return {"success": False, "error": _("Invalid Ubuntu Pro token format")}
+        return await self._accept_or_run(
+            _parameters, "ubuntu_pro_attach", lambda: self._attach(token)
+        )
 
+    async def _attach(self, token: str) -> Dict[str, Any]:
         try:
             self.logger.info("Attaching Ubuntu Pro subscription...")
 
@@ -122,7 +237,8 @@ class UbuntuProOperations:
             # Use --no-auto-enable to prevent hanging on service enablement
             # (e.g., livepatch snap install hangs in LXD containers)
             result = await run_pro(
-                ["attach", "--no-auto-enable", "--", token], timeout=180
+                ["attach", "--no-auto-enable", "--", token],
+                timeout=ATTACH_TIMEOUT_SECONDS,
             )
 
             if result["success"]:
@@ -182,6 +298,9 @@ class UbuntuProOperations:
 
     async def ubuntu_pro_detach(self, _parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Detach Ubuntu Pro subscription."""
+        return await self._accept_or_run(_parameters, "ubuntu_pro_detach", self._detach)
+
+    async def _detach(self) -> Dict[str, Any]:
         try:
             self.logger.info("Detaching Ubuntu Pro subscription...")
 
@@ -224,7 +343,13 @@ class UbuntuProOperations:
         if not valid_pro_service(service_name):
             self.logger.warning("Refused an unknown Ubuntu Pro service name")
             return {"success": False, "error": _("Unknown Ubuntu Pro service")}
+        return await self._accept_or_run(
+            _parameters,
+            "ubuntu_pro_enable_service",
+            lambda: self._enable_service(service_name),
+        )
 
+    async def _enable_service(self, service_name: str) -> Dict[str, Any]:
         try:
             self.logger.info("Enabling Ubuntu Pro service: %s", service_name)
 
@@ -275,7 +400,13 @@ class UbuntuProOperations:
         if not valid_pro_service(service_name):
             self.logger.warning("Refused an unknown Ubuntu Pro service name")
             return {"success": False, "error": _("Unknown Ubuntu Pro service")}
+        return await self._accept_or_run(
+            _parameters,
+            "ubuntu_pro_disable_service",
+            lambda: self._disable_service(service_name),
+        )
 
+    async def _disable_service(self, service_name: str) -> Dict[str, Any]:
         try:
             self.logger.info("Disabling Ubuntu Pro service: %s", service_name)
 

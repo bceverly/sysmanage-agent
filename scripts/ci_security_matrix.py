@@ -123,7 +123,7 @@ DECLARED = {
         "sysmanage-docs": "no Python application dependencies; OSV-Scanner covers its lockfiles"
     },
     "ci:osv-shipped": {
-        "sysmanage-docs": "ships no locked dependencies (a static site); analyze-osv counts"
+        "sysmanage-docs": "ships no locked dependencies (a static site); analyze-osv gates"
         " its build tooling",
     },
     "ci:bandit": {
@@ -276,8 +276,9 @@ def ci_facts(texts):
         "ci:workflows-lint": _mode(every, r"make lint-workflows"),
         "ci:hidden-opaque": _mode(every, r"make lint-hidden-chars"),
         "ci:malware-self-match": _mode(every, r"make lint-malware-self-match"),
-        # analyze-osv scans every requirements file (ranges and dev tools)
-        # and stays a count; lint-osv-shipped is the gate (ROADMAP 28.6).
+        # analyze-osv scans every requirements file (ranges and dev tools);
+        # a count until the Makefile lists osv in SUPPLY_GATING (collect()
+        # then records it as gating).  lint-osv-shipped gates what ships.
         "ci:osv": _advisory(every, "make analyze-osv"),
         "ci:osv-shipped": _mode(every, r"make lint-osv-shipped"),
         "ci:lucky13": _mode(every, r"lucky13"),
@@ -331,6 +332,12 @@ def _bandit_config(repo_dir, make):
     if "--ini .bandit" in make:
         return ".bandit"
     return "IGNORED .bandit" if (repo_dir / ".bandit").is_file() else "cli"
+
+
+def supply_gating(repo_dir):
+    """The analyzers the Makefile's SUPPLY_GATING makes fail on a finding."""
+    found = re.search(r"^SUPPLY_GATING\s*:?=(.*)$", _read(repo_dir / "Makefile"), re.M)
+    return set(found.group(1).split()) if found else set()
 
 
 def local_facts(repo_dir):
@@ -403,6 +410,8 @@ def collect(repo_dir):
     facts.update(trigger_facts(texts))
     facts.update(local_facts(repo_dir))
     facts.update(action_facts(texts))
+    if facts["ci:osv"] == "advisory" and "osv" in supply_gating(repo_dir):
+        facts["ci:osv"] = "gating"
     if facts["local:bandit-config"].startswith("IGNORED"):
         problems.append(".bandit exists but bandit is never run with --ini .bandit")
     return facts, problems

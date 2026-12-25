@@ -99,33 +99,33 @@ BINARIES = {
         },
     },
     "osv-scanner": {
-        "version": "2.7.1",
+        "version": "2.8.1",
         "url": "https://github.com/google/osv-scanner/releases/download/v{v}/{asset}",
         "member": None,  # the asset IS the binary
         "assets": {
             ("linux", "amd64"): (
                 "osv-scanner_linux_amd64",
-                "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8",
+                "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f",
             ),
             ("linux", "arm64"): (
                 "osv-scanner_linux_arm64",
-                "983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81",
+                "883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc",
             ),
             ("darwin", "amd64"): (
                 "osv-scanner_darwin_amd64",
-                "b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b",
+                "a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45",
             ),
             ("darwin", "arm64"): (
                 "osv-scanner_darwin_arm64",
-                "b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3",
+                "93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5",
             ),
             ("windows", "amd64"): (
                 "osv-scanner_windows_amd64.exe",
-                "7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800",
+                "aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af",
             ),
             ("windows", "arm64"): (
                 "osv-scanner_windows_arm64.exe",
-                "5f3998b55c9268f8468502bbcb60645038fd5b145ee5e685e6ae2a32e923afc7",
+                "b69ad6146847a06e01047dd1f67512745fd725289b67394235608943f6a087d9",
             ),
         },
     },

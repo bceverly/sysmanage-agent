@@ -1,0 +1,45 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# deptry's reviewed exceptions (make analyze-deptry, ROADMAP 28.28), read
+# with --config deptry.toml (a file of its own, so pytest, black and pip do
+# not start treating the repository as a pyproject).  Each name says why
+# deptry's static view of `import` statements is wrong about it.  A new
+# finding fails the build (deptry is in SUPPLY_GATING): fix it, or add it
+# here with its reason.  Reviewed 2026-12-25.
+
+[tool.deptry.per_rule_ignores]
+
+# DEP001, imported but not declared.
+#   netifaces           optional (registration/discovery.py falls back to
+#                       the socket module); unmaintained C extension, not
+#                       shipped on purpose.
+#   systemd             python3-systemd from the distribution's package where
+#                       journald exists; native_logging.py falls back to syslog.
+#   ansible             operations/ansible_callbacks/sysmanage_json.py is a
+#                       callback plugin that ansible-playbook loads into its
+#                       own Python; the agent never imports it.
+#   pyicloud,           run only by cloud_backup/notes_cloud_helper.py and
+#   apple_notes_parser  notes_export_helper.py, each started with the Python
+#                       of its own venv, which cloud_backup/kind_tools.py
+#                       builds from a SHA-256-checked wheel and exact pins.
+DEP001 = ["netifaces", "systemd", "ansible", "pyicloud", "apple_notes_parser"]
+
+# DEP003, a transitive import: requests, in notes_cloud_helper.py, which runs
+# in the pyicloud venv above (PYICLOUD_PINS pins requests); never imported
+# by the agent's own Python.
+DEP003 = ["requests"]
+
+# DEP002, declared but never imported.
+DEP002 = [
+    # Transitive dependencies declared only to hold a floor past a fixed
+    # advisory (see requirements.txt).
+    "Mako",   # alembic
+    "idna",   # aiohttp (yarl)
+    # OPEN (decision for Bryan, 2026-12-25): no importer anywhere in the
+    # agent.  bcrypt is a compiled extension in every package; removing it
+    # touches the lock and about 18 packaging files (cross builds, Alpine,
+    # the RPM specs, the snap, the BSD runtimes, macOS wheels).
+    "bcrypt",
+]

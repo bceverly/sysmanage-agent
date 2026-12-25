@@ -69,6 +69,8 @@ import tempfile
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
+from src.sysmanage_agent.core import https_fetch
+
 logger = logging.getLogger(__name__)
 
 RELEASES_URL = "https://github.com/bceverly/restate/releases"
@@ -378,8 +380,8 @@ def fetch(url: str, limit: int) -> Tuple[str, bytes]:
     if not url.startswith(RELEASES_URL + "/"):
         raise OSError(f"{url} is not one of restate's release URLs")
     request = urllib.request.Request(url, headers={"User-Agent": "sysmanage-agent"})
-    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-    opened = urllib.request.urlopen(request, timeout=DOWNLOAD_SECONDS)  # nosec B310
+    # No redirect may leave https either (core/https_fetch, 28.6).
+    opened = https_fetch.urlopen(request, timeout=DOWNLOAD_SECONDS)
     with opened as answer:
         body = answer.read(limit + 1)
         if len(body) > limit:

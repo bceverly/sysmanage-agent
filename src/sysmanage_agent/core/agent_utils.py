@@ -235,6 +235,15 @@ class PackageCollectionScheduler:
 
 MAX_COMMAND_NESTING = 4
 
+# Handed their command id as ``_message_id``.  Phase 11.6: a deployment
+# plan's in-flight journal is keyed by it, so an agent restarted mid-plan can
+# still answer the server's row.  A malware scan answers later, as this
+# command's result (x13s, 2026-12-02: a scan held on the queue blocked every
+# other command), and so does a ``pro`` command (28.20: a hung attach did).
+# A tuple: a fuzzed command_type may be a list, which no set can hold.
+_ANSWERS_LATER = ("apply_deployment_plan", "run_malware_scan", "ubuntu_pro_attach",
+                  "ubuntu_pro_detach", "ubuntu_pro_enable_service", "ubuntu_pro_disable_service")  # fmt: skip
+
 
 class MessageProcessor:
     """Handles WebSocket message processing."""
@@ -265,14 +274,8 @@ class MessageProcessor:
             log_redaction.describe_parameters(parameters),
         )
 
-        # Phase 11.6: long-running plans use an in-flight journal keyed by
-        # the server's message_id so an agent restart mid-subprocess can
-        # emit a synthetic command_result instead of leaving the server's
-        # row in DISPATCHED forever.  Inject the id under a leading-
-        # underscore key so it can't collide with a real plan parameter.
-        # A malware scan answers later, as this command's result (x13s,
-        # 2026-12-02: a scan held on the queue blocked every other command).
-        if command_type in ("apply_deployment_plan", "run_malware_scan") and command_id:
+        # The command id, under a key no real parameter uses (_ANSWERS_LATER).
+        if command_type in _ANSWERS_LATER and command_id:
             parameters = dict(parameters)
             parameters["_message_id"] = command_id
 

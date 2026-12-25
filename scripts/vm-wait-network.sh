@@ -33,7 +33,7 @@ esac
 PYPI_HOSTS="pypi.org files.pythonhosted.org"
 # Other hosts the BSD jobs download from (sources, release assets, the
 # ports tree).  Pinned on FreeBSD too, best effort.
-SOURCE_HOSTS="github.com codeload.github.com objects.githubusercontent.com release-assets.githubusercontent.com nginx.org git.FreeBSD.org www.python.org"
+SOURCE_HOSTS="github.com codeload.github.com objects.githubusercontent.com release-assets.githubusercontent.com nginx.org git.FreeBSD.org www.python.org www.sqlite.org sqlite.org"
 pkg_log="${TMPDIR:-/tmp}/vm-wait-network-pkg.log"
 
 say() { echo "vm-wait-network: $*"; }
@@ -224,8 +224,21 @@ while :; do
             for name in $SOURCE_HOSTS; do
                 pin "$name" 443 >/dev/null || say "could not pin $name"
             done
-            printf 'ipv4\n' >"$HOME/.curlrc"
-            printf 'ipv4\n' | sudo tee /root/.curlrc >/dev/null
+            # IPv4-only was not enough (sqlite.org still failed, 2026-12-25):
+            # when it works, curl resolves names over DNS-over-HTTPS to
+            # 1.1.1.1 itself (an address, so no lookup is needed to reach
+            # it), bypassing the VM's resolver for every name.
+            curlrc='ipv4'
+            if curl -4 -fsS -o /dev/null --max-time 20 \
+                --doh-url https://1.1.1.1/dns-query https://www.sqlite.org/ 2>/dev/null; then
+                curlrc="$curlrc
+doh-url = https://1.1.1.1/dns-query"
+                say "curl resolves names over DNS-over-HTTPS (1.1.1.1)"
+            else
+                say "DNS-over-HTTPS did not answer; curl keeps the system resolver"
+            fi
+            printf '%s\n' "$curlrc" >"$HOME/.curlrc"
+            printf '%s\n' "$curlrc" | sudo tee /root/.curlrc >/dev/null
             say "curl set to IPv4-only lookups (~/.curlrc, /root/.curlrc)"
         fi
         say "$site ready (attempt $attempt)"

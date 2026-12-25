@@ -585,12 +585,12 @@ class TestWindowsRepositoryAddition:
             "result": {"stdout": "Source added", "stderr": ""},
         }
         await windows_ops.add_windows_repository(
-            "my-source", "http://example.com/", "winget"
+            "my-source", "https://example.com/", "winget"
         )
         call_args = mock_agent.system_ops.execute_shell_command.call_args[0][0]
         assert "winget source add" in call_args["command"]
         assert '--name "my-source"' in call_args["command"]
-        assert '--arg "http://example.com/"' in call_args["command"]
+        assert '--arg "https://example.com/"' in call_args["command"]
         assert "--type Microsoft.Rest" in call_args["command"]
 
     @pytest.mark.asyncio
@@ -603,12 +603,12 @@ class TestWindowsRepositoryAddition:
             "result": {"stdout": "Source added", "stderr": ""},
         }
         await windows_ops.add_windows_repository(
-            "my-source", "http://example.com/", "chocolatey"
+            "my-source", "https://example.com/", "chocolatey"
         )
         call_args = mock_agent.system_ops.execute_shell_command.call_args[0][0]
         assert "choco source add" in call_args["command"]
         assert '--name="my-source"' in call_args["command"]
-        assert '--source="http://example.com/"' in call_args["command"]
+        assert '--source="https://example.com/"' in call_args["command"]
 
     @pytest.mark.asyncio
     async def test_add_repository_type_case_insensitive(self, windows_ops, mock_agent):
@@ -620,13 +620,13 @@ class TestWindowsRepositoryAddition:
 
         # Test uppercase
         result = await windows_ops.add_windows_repository(
-            "test", "http://example.com/", "CHOCOLATEY"
+            "test", "https://example.com/", "CHOCOLATEY"
         )
         assert result["success"] is True
 
         # Test mixed case
         result = await windows_ops.add_windows_repository(
-            "test", "http://example.com/", "Winget"
+            "test", "https://example.com/", "Winget"
         )
         assert result["success"] is True
 

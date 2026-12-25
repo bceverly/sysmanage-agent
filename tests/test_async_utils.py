@@ -238,9 +238,64 @@ class TestRunCommandAsync:
                 with pytest.raises(asyncio.TimeoutError):
                     await run_command_async(["sleep", "10"], timeout=0.1)
 
-                # Process should be killed on timeout
-                mock_process.kill.assert_called_once()
+                # SIGTERM first (sudo relays it); it exited, so no SIGKILL.
+                mock_process.terminate.assert_called_once()
+                mock_process.kill.assert_not_called()
                 mock_process.wait.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_a_command_that_ignores_sigterm_is_killed(self):
+        """28.20 lab: a wait that never ends (an orphan holding the pipes)
+        is bounded; SIGKILL follows and the timeout still returns."""
+        mock_process = MagicMock()
+
+        async def never():
+            await asyncio.sleep(3600)
+
+        mock_process.wait = never
+        with patch(
+            "src.sysmanage_agent.core.async_utils._create_async_process",
+            return_value=mock_process,
+        ), patch(
+            "src.sysmanage_agent.core.async_utils._collect_process_output",
+            side_effect=asyncio.TimeoutError(),
+        ), patch(
+            "src.sysmanage_agent.core.async_utils.STOP_GRACE_SECONDS", 0.05
+        ):
+            with pytest.raises(asyncio.TimeoutError):
+                await asyncio.wait_for(
+                    run_command_async(["sleep", "10"], timeout=0.1), timeout=5
+                )
+        mock_process.terminate.assert_called_once()
+        mock_process.kill.assert_called_once()
+
+    @pytest.mark.asyncio
+    @pytest.mark.skipif(os.name != "posix", reason="POSIX signals")
+    async def test_sudo_relays_sigterm_to_the_program_it_runs(self, tmp_path):
+        """A real child that runs a grandchild holding the pipes (as sudo
+        runs the program): SIGTERM reaches both, nothing is left behind."""
+        script = tmp_path / "parent.sh"
+        pid_file = tmp_path / "child.pid"
+        script.write_text(
+            "#!/bin/sh\n"
+            f"sleep 3600 & echo $! > {pid_file}\n"
+            "trap 'kill -TERM $!; exit 143' TERM\n"
+            "wait\n"
+        )
+        script.chmod(0o755)
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(
+                run_command_async([str(script)], timeout=0.5), timeout=15
+            )
+        child = int(pid_file.read_text())
+        for _ in range(40):  # reaped by init once its parent is gone
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                break
+            await asyncio.sleep(0.05)
+        else:
+            pytest.fail("the grandchild outlived the timeout")
 
     @pytest.mark.asyncio
     async def test_run_command_async_timeout_kill_fails(self):

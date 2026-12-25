@@ -10,7 +10,7 @@
 #   backdoor  the .semgrep/backdoor.yml and .semgrep/codebase.yml rules:
 #             GATING
 #   advisory  OSV-Scanner, deptry, vulture: counts only, except the
-#             ones listed in SUPPLY_GATING in the Makefile (vulture here),
+#             ones listed in SUPPLY_GATING in the Makefile (vulture, osv, deptry),
 #             which fail on a new finding.  mypy GATES as a ratchet: no
 #             file may have more errors than mypy-baseline.txt allows
 #             (scripts/type_ratchet.py).  No continue-on-error (ROADMAP

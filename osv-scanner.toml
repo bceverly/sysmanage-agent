@@ -23,3 +23,35 @@ reason = "setuptools 82.0.1 in requirements-lock-build.txt (CVE-2026-59890, MANI
 id = "GHSA-xmj3-9gf7-h52w"
 effectiveUntil = 2027-02-28
 reason = "setuptools 82.0.1 in requirements-lock-build.txt (Windows path escape via namespace_packages.txt during legacy wheel installation). Fixed in 84.1.0, but httptools 0.9.0 (the newest; sysmanage's uvicorn speedup) declares build-system requires setuptools<=82.0.1, and this shared build lock builds it from source on the BSDs and s390x, so the lock cannot move past 82.0.1. Not reachable: this setuptools only builds wheels from PyPI sources inside pip's isolated build environment on BSD, Linux s390x/riscv64/ppc64le, Alpine and macOS; it never makes an sdist from a MANIFEST.in (the NFC/NFD advisory) and never runs on Windows (the namespace_packages.txt advisory). Runtime and release locks carry setuptools 84.2.1. Reviewed 2026-12-23; drop when httptools lifts its cap."
+
+# The scanners' own pins (make analyze-osv, which scans every requirements
+# file, dev tools included; lint-osv-shipped never sees these files).  Both
+# tool files are hash-locked (requirements-semgrep.txt, requirements-safety.txt,
+# synced across the repositories), so the versions below are what really gets
+# installed, in a venv of its own that nothing else imports.  Each override is
+# for the exact version named: the next lock that moves past it ends it.
+# Reviewed 2026-12-25 against semgrep 1.190.0 and safety 3.8.1, the newest.
+
+[[PackageOverrides]]
+name = "mcp"
+version = "1.29.0"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "semgrep pins mcp==1.29.0 (every release up to 1.190.0); the fixes are in 1.30.0. mcp is semgrep's Model Context Protocol server and client (`semgrep mcp`), which nothing here starts; the advisories are in its HTTP transports, OAuth client and bearer-token checks. Drop when semgrep lifts the pin (bump semgrep and the CI container together)."
+
+[[PackageOverrides]]
+name = "wcmatch"
+version = "8.5.2"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "semgrep pins wcmatch~=8.3; the ReDoS fixes are in 11.2 and 13.0.0. They need untrusted names matched against multi-star patterns; semgrep matches our own file paths against our own rule globs. Drop when semgrep lifts the pin."
+
+[[PackageOverrides]]
+name = "filelock"
+version = "3.32.7"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-31
+reason = "safety 3.8.1 (the newest) requires filelock<4.0; the fixes (symlink and TOCTOU races on lock files) are in 4.0.9 to 4.3.0. Only the safety scanner's own venv has it, on a CI runner or a developer machine, locking files in its own cache directory. The application venvs carry filelock 4.5.3 or newer. Drop when safety allows filelock 4."

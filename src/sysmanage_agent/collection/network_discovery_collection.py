@@ -416,6 +416,7 @@ class _MulticastListener(threading.Thread):
             # the multicast port to receive group traffic (binding the group
             # address fails on Windows); it only reads, and joins only the
             # mDNS/SSDP groups below.
+            # codeql[py/bind-socket-all-network-interfaces] a read-only mDNS/SSDP multicast listener must bind the wildcard address to receive group traffic
             sock.bind(("", port))
             for local in local_ips:
                 membership = socket.inet_aton(group) + socket.inet_aton(local)

@@ -269,6 +269,11 @@ libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/operations.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/prompt_runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/tool.py
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/locks/
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/locks/icloudpd.txt
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/locks/notes.txt
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/locks/pyicloud.txt
+libexec/sysmanage-agent/src/sysmanage_agent/cloud_backup/locks/vdirsyncer.txt
 libexec/sysmanage-agent/src/sysmanage_agent/collection/
 libexec/sysmanage-agent/src/sysmanage_agent/collection/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/agent_release_updates.py
@@ -438,6 +443,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/fact_store.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/full_disk_access.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/helper_pin.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/helper_relay.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/https_fetch.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/inflight_reconcile.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/logging_digest.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/macos_console.py

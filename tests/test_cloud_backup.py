@@ -769,9 +769,13 @@ def test_a_venv_install_uses_the_pinned_wheel(tmp_path, monkeypatch):
         tool, "WHEEL", ("icloudpd-test.whl", hashlib.sha256(body).hexdigest())
     )
     calls = []
+    requirements = []
 
     def run(argv, _timeout):
         calls.append(argv)
+        if "--require-hashes" in argv:
+            with open(argv[argv.index("-r") + 1], encoding="utf-8") as handle:
+                requirements.append(handle.read())
         if argv[1:] == ["--version"]:
             return 0, f"version:{tool.VERSION},"
         if argv[1:3] == ["-m", "venv"]:
@@ -786,12 +790,18 @@ def test_a_venv_install_uses_the_pinned_wheel(tmp_path, monkeypatch):
     found = tool.install(str(tmp_path), run, get=lambda _n: body, system="FreeBSD",
                          which=lambda name: "/usr/local/bin/" + name)  # fmt: skip
     assert found["method"] == "venv"
-    assert calls[1][0].endswith("/bin/pip") and calls[1][-1].endswith(
-        "icloudpd-test.whl"
+    # The wheel and every dependency by SHA-256 (ROADMAP 28.28): pip installs
+    # with --require-hashes from the lock plus the checked wheel.
+    assert calls[1][0].endswith("/bin/pip") and "--require-hashes" in calls[1]
+    assert len(requirements) == 1
+    text = requirements[0]
+    wheel_line = text.strip().splitlines()[-1]
+    assert wheel_line.endswith(
+        "icloudpd-test.whl --hash=sha256:" + hashlib.sha256(body).hexdigest()
     )
-    assert not os.path.exists(
-        os.path.join(tool.tool_dir(str(tmp_path)), "icloudpd-test.whl")
-    )
+    assert "requests==2.34.2" in text and "--hash=sha256:" in text
+    for leftover in ("icloudpd-test.whl", "icloudpd-requirements.txt"):
+        assert not os.path.exists(os.path.join(tool.tool_dir(str(tmp_path)), leftover))
 
 
 def test_the_version_line_is_read():
