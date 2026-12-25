@@ -770,6 +770,8 @@ def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
     workdir = _workdir(system)
     package = _download_with_legacy(base, chan, template.format(v=version),
                                     version, workdir, fetch)  # fmt: skip
+    if system == "darwin":
+        check_macos_package(package, run)
     if system == "windows":
         windows_task(workdir, package, run)
     else:
@@ -780,6 +782,40 @@ def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
             workdir, _steps(system, package, name, chan, workdir, vouch), popen
         )
     return {"started": True, "version": version, "log": workdir}
+
+
+def _captured(run):
+    """``run`` (subprocess.run) as ``argv -> (exit code, output)``."""
+
+    def call(argv: List[str]) -> Tuple[int, str]:
+        try:
+            done = run(argv, capture_output=True, text=True, timeout=120,
+                       check=False)  # fmt: skip  # nosec B603  # fixed argv
+        except subprocess.SubprocessError as error:
+            raise OSError(str(error)) from error
+        return done.returncode, (done.stdout or "") + (done.stderr or "")
+
+    return call
+
+
+def check_macos_package(package: str, run=subprocess.run) -> None:
+    """Refuse (and delete) a macOS .pkg that SysManage's Developer ID did not
+    sign (ROADMAP 28.17): besides its published checksums, ``pkgutil
+    --check-signature`` must name a Developer ID Installer certificate of
+    Team ID M2M9W5M6KG.  No exception for an unsigned package: every release
+    since the signing secrets were set is signed, and one built without them
+    says so in its release notes."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import apple_signature
+
+    problem = apple_signature.pkg_problem(package, _captured(run))
+    if problem is None:
+        return
+    try:
+        os.unlink(package)
+    except OSError:
+        pass
+    raise UpgradeError(f"{os.path.basename(package)} was refused: {problem}")
 
 
 def _steps(  # pylint: disable=too-many-arguments,too-many-positional-arguments

@@ -31,7 +31,15 @@
 #                        spctl --assess, and codesign of every Mach-O inside.
 #   notes <signed|unsigned> <pkg>...
 #                        the release-notes paragraph, on stdout.
+#   profile <in> <out>   sign a configuration profile (.mobileconfig) with the
+#                        Developer ID Application certificate (security cms),
+#                        and check the result decodes to the same profile.
 #   cleanup              delete the temporary keychain (always runs).
+#
+# The agent's bundled Python (ROADMAP 28.17) is signed under the fixed
+# identifier org.sysmanage.agent.python with installer/macos-signing/
+# python.entitlements, so a Full Disk Access grant (identifier + Team ID)
+# survives every upgrade that replaces the interpreter.
 #
 # Secrets (GitHub `release` environment), passed only to the steps that use
 # them, never echoed:
@@ -56,6 +64,8 @@ TEAM_NAME="BCE Associates, Inc."
 WORK="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 KEYCHAIN="${MACOS_SIGNING_KEYCHAIN:-$WORK/sysmanage-signing.keychain-db}"
 PYTHON="${PYTHON:-python3}"
+SIGNING_DIR="${MACOS_SIGNING_DIR:-$(cd "$(dirname "$0")/.." && pwd)/installer/macos-signing}"
+AGENT_PYTHON_ID="org.sysmanage.agent.python"
 
 say() { printf '%s\n' "$*"; }
 err() {
@@ -194,22 +204,39 @@ list_code() {
     done | sort -k1,1nr -k2
 }
 
-# Entitlements, only where a program needs one.  Nothing SysManage ships
-# needs any today; a future bundled interpreter that loads unsigned wheels
-# would name its plist here (installer/macos-signing/<name>.entitlements).
-entitlements_for() {
+# The agent's bundled interpreter (the real file; python3 is a link to it),
+# in the payload (python-dist/<triple>/python) or where the postinstall puts
+# it (/opt/sysmanage-agent/python).
+is_agent_python() {
     case "$1" in
-        *) printf '' ;;
+        */sysmanage-agent/python-dist/*/python/bin/python3* | */sysmanage-agent/python/bin/python3*) return 0 ;;
+        *) return 1 ;;
     esac
 }
 
+# A fixed signing identifier where a Full Disk Access grant must name the
+# program across releases; empty: codesign's default (the file name).
+identifier_for() {
+    if is_agent_python "$1"; then printf '%s' "$AGENT_PYTHON_ID"; else printf ''; fi
+}
+
+# Entitlements, only where a program needs one: the agent's Python loads the
+# wheels pip installed on the Mac (python.entitlements says why).
+entitlements_for() {
+    if is_agent_python "$1"; then printf '%s' "$SIGNING_DIR/python.entitlements"; else printf ''; fi
+}
+
 check_signed_code() {
-    local path="$1" t="$2" info
+    local path="$1" t="$2" want_id="${3:-}" info
     codesign --verify --strict --verbose=2 "$path" >/dev/null 2>&1 ||
         die "codesign --verify failed for $path"
     info="$(codesign -dvv "$path" 2>&1)"
     grep -q "^TeamIdentifier=$t\$" <<<"$info" ||
         die "$path is not signed by Team ID $t"
+    if [ -n "$want_id" ]; then
+        grep -q "^Identifier=$want_id\$" <<<"$info" ||
+            die "$path is not signed under the identifier $want_id"
+    fi
     grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime' <<<"$info" ||
         die "$path is signed without the hardened runtime"
     grep -q '^Timestamp=' <<<"$info" ||
@@ -217,7 +244,7 @@ check_signed_code() {
 }
 
 cmd_payload() {
-    local root="${1:?payload: give the payload directory}" list count path ent t
+    local root="${1:?payload: give the payload directory}" list count path ent id t args
     [ -d "$root" ] || die "payload: $root is not a directory"
     list="$(list_code "$root" | cut -d' ' -f2-)"
     count=0
@@ -235,16 +262,20 @@ cmd_payload() {
     say "Codesigning $count Mach-O file(s) in $root, inside-out:"
     [ "$count" -gt 0 ] || return 0
     printf '%s\n' "$list" | while IFS= read -r path; do
-        ent="$(entitlements_for "${path#"$root"/}")"
-        say "  $path"
+        # Bash 3.2 (macOS): an empty array is "unbound" under set -u, hence
+        # the ${args[@]+...} form below.
+        args=()
+        ent="$(entitlements_for "$path")"
+        id="$(identifier_for "$path")"
         if [ -n "$ent" ]; then
-            codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" \
-                --entitlements "$ent" --sign "$MACOS_CODESIGN_IDENTITY" "$path"
-        else
-            codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" \
-                --sign "$MACOS_CODESIGN_IDENTITY" "$path"
+            [ -f "$ent" ] || die "$path needs the entitlements $ent, which is missing"
+            args+=(--entitlements "$ent")
         fi
-        check_signed_code "$path" "$t"
+        [ -z "$id" ] || args+=(--identifier "$id")
+        say "  $path${id:+ (as $id)}"
+        codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" \
+            ${args[@]+"${args[@]}"} --sign "$MACOS_CODESIGN_IDENTITY" "$path"
+        check_signed_code "$path" "$t" "$id"
     done
 }
 
@@ -346,7 +377,9 @@ cmd_verify() {
         pkgutil --expand-full "$pkg" "$dir" >/dev/null
         list="$(list_code "$dir" | cut -d' ' -f2-)"
         if [ -n "$list" ]; then
-            printf '%s\n' "$list" | while IFS= read -r path; do check_signed_code "$path" "$t"; done
+            printf '%s\n' "$list" | while IFS= read -r path; do
+                check_signed_code "$path" "$t" "$(identifier_for "$path")"
+            done
         fi
         rm -rf "$dir"
         say "  pkgutil, stapler, spctl and every Mach-O inside: OK"
@@ -376,6 +409,26 @@ cmd_notes() {
     esac
 }
 
+# The Developer ID Application certificate's name, as security cms -N
+# looks it up in the keychain.
+application_name() {
+    printf 'Developer ID Application: %s (%s)' "$TEAM_NAME" "$(team)"
+}
+
+cmd_profile() {
+    local in="${1:?profile: give the unsigned profile}" out="${2:?profile: give the signed file to write}" decoded
+    [ -f "$in" ] || die "profile: $in does not exist"
+    [ -n "${MACOS_CODESIGN_IDENTITY:-}" ] || die "profile: MACOS_CODESIGN_IDENTITY is not set (run the keychain step first)."
+    say "Signing the configuration profile $in"
+    security cms -S -G -H SHA256 -N "$(application_name)" -k "$KEYCHAIN" -i "$in" -o "$out" ||
+        die "security cms could not sign $in with \"$(application_name)\""
+    decoded="$WORK/sysmanage-profile-$$.plist"
+    security cms -D -i "$out" -o "$decoded" || die "the signed profile $out does not decode"
+    cmp -s "$in" "$decoded" || die "the signed profile $out does not hold $in"
+    rm -f "$decoded"
+    say "  signed: $out"
+}
+
 cmd_cleanup() {
     if [ -f "$WORK/sysmanage-keychains.orig" ]; then
         # shellcheck disable=SC2046 # one keychain path per line, none with spaces
@@ -401,8 +454,9 @@ main() {
         notarize) cmd_notarize "$@" ;;
         verify) cmd_verify "$@" ;;
         notes) cmd_notes "$@" ;;
+        profile) cmd_profile "$@" ;;
         cleanup) cmd_cleanup ;;
-        *) die "usage: $0 check-secrets|keychain|payload <dir>|pkg|notarize|verify <pkg>...|notes <signed|unsigned> <pkg>...|cleanup" ;;
+        *) die "usage: $0 check-secrets|keychain|payload <dir>|pkg|notarize|verify <pkg>...|notes <signed|unsigned> <pkg>...|profile <in> <out>|cleanup" ;;
     esac
 }
 

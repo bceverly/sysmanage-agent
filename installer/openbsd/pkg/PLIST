@@ -424,6 +424,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/agent_lifecycle.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/agent_privileges.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/agent_utils.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/aiofiles_compat.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/apple_signature.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/async_utils.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/auth_helper.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/backoff.py
@@ -434,6 +435,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/capability_probes.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/config.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/fact_schema.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/fact_store.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/full_disk_access.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/helper_pin.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/helper_relay.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/inflight_reconcile.py

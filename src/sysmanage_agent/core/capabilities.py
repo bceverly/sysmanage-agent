@@ -419,4 +419,22 @@ def build_capability_report(  # pylint: disable=too-many-arguments
         report["privilege"] = dict(privilege)
     if release_upgrade is not None:
         report["release_upgrade"] = dict(release_upgrade)
+    # ROADMAP 28.17: on a Mac, whether the agent's interpreter has Full Disk
+    # Access (a read-only probe), so the server can say so before the first
+    # capture.  Additive, like ``privilege``; outside the limited rule.
+    access = full_disk_access_section()
+    if access is not None:
+        report["full_disk_access"] = access
     return report
+
+
+def full_disk_access_section() -> Optional[Dict[str, str]]:
+    """``core.full_disk_access.section()``, or None when the probe fails (a
+    report without the block beats no report)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import full_disk_access
+
+    try:
+        return full_disk_access.section()
+    except Exception:  # pylint: disable=broad-except
+        return None

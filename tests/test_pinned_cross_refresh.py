@@ -64,7 +64,8 @@ def _ctx(routes, today=None, signer="ok"):
 
 
 def test_this_checkout_holds_every_cross_pin():
-    assert cross.files(ROOT) == [
+    # The nginx pins (scripts/pinned_nginx_refresh.py) have their own tests.
+    assert [f for f in cross.files(ROOT) if f.startswith("installer/cross/")] == [
         "installer/cross/build-pkg.sh",
         "installer/cross/build-sudo.sh",
         "installer/cross/pins",

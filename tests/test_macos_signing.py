@@ -163,6 +163,10 @@ case "$1" in
     flags="0x10000(runtime)"; [ -n "${STUB_NO_RUNTIME:-}" ] && flags="0x0(none)"
     printf 'Executable=%s\nCodeDirectory v=20500 size=9 flags=%s hashes=1\nTimestamp=Dec 23, 2026\nTeamIdentifier=%s\n' \
       "$last" "$flags" "${STUB_TEAM:-M2M9W5M6KG}" >&2
+    case "$last" in
+      */python/bin/python3*) echo "Identifier=${STUB_PY_ID:-org.sysmanage.agent.python}" >&2 ;;
+      *) echo "Identifier=$(basename "$last")" >&2 ;;
+    esac
     exit 0 ;;
 esac
 [ -z "${STUB_CODESIGN_FAIL:-}" ]
@@ -204,6 +208,12 @@ case "$1" in
   create-keychain) touch "$4" ;;
   delete-keychain) rm -f "$2" ;;
   import) cp "$2" "$STUB_LOG.$(basename "$2")" ;;
+  cms)
+    while [ $# -gt 0 ]; do
+      case "$1" in -i) in=$2 ;; -o) out=$2 ;; -N) echo "cms-name $2" >> "$STUB_LOG" ;; esac
+      shift
+    done
+    if [ -n "${STUB_CMS_GARBLE:-}" ]; then echo garbled > "$out"; else cp "$in" "$out"; fi ;;
   find-identity)
     echo "  1) AAAA1111 \"Developer ID Application: BCE Associates, Inc. (${STUB_ID_TEAM:-M2M9W5M6KG})\""
     [ "$3" = -p ] || echo "  2) BBBB2222 \"Developer ID Installer: BCE Associates, Inc. (${STUB_ID_TEAM:-M2M9W5M6KG})\"" ;;
@@ -512,3 +522,152 @@ def test_notes(sh):
     assert unsigned.returncode == 0
     assert "**`x-1-macos.pkg` is not signed or notarized by Apple.**" in unsigned.stdout
     assert run("notes", "maybe", "x").returncode == 1
+
+
+# ------------------------------------------- the agent's bundled Python (28.17)
+
+PY_REL = "opt/sysmanage-agent/python-dist/aarch64-apple-darwin/python"
+
+
+def _python_payload(root):
+    """A payload with the bundled interpreter, its link and a dylib."""
+    bindir = root / PY_REL / "bin"
+    bindir.mkdir(parents=True)
+    (bindir / "python3.12").write_bytes(MACHO)
+    (bindir / "python3").symlink_to("python3.12")
+    libdir = root / PY_REL / "lib"
+    libdir.mkdir()
+    (libdir / "libpython3.12.dylib").write_bytes(MACHO)
+
+
+@needs_bash
+def test_the_agent_python_is_signed_under_its_fixed_identifier(sh, tmp_path):
+    run, log, tmp = sh
+    root = tmp / "payload"
+    _python_payload(root)
+    signing = tmp_path / "signing"
+    signing.mkdir()
+    (signing / "python.entitlements").write_text("<plist/>", encoding="utf-8")
+    result = run(
+        "payload",
+        str(root),
+        MACOS_CODESIGN_IDENTITY="AAAA1111",
+        MACOS_TEAM_ID=TEAM,
+        MACOS_SIGNING_DIR=str(signing),
+    )
+    assert result.returncode == 0, result.stderr
+    signs = [line for line in _read(log).splitlines() if "--sign AAAA1111" in line]
+    assert len(signs) == 2  # the link is not signed, its target is
+    python = next(line for line in signs if line.endswith("bin/python3.12"))
+    assert "--options runtime --timestamp" in python
+    assert f"--entitlements {signing}/python.entitlements" in python
+    assert "--identifier org.sysmanage.agent.python" in python
+    dylib = next(line for line in signs if line.endswith("libpython3.12.dylib"))
+    assert "--identifier" not in dylib and "--entitlements" not in dylib
+    assert "(as org.sysmanage.agent.python)" in result.stdout
+
+
+@needs_bash
+def test_the_agent_python_under_another_identifier_fails(sh, tmp_path):
+    run, _, tmp = sh
+    _python_payload(tmp / "payload")
+    signing = tmp_path / "signing"
+    signing.mkdir()
+    (signing / "python.entitlements").write_text("<plist/>", encoding="utf-8")
+    result = run(
+        "payload",
+        str(tmp / "payload"),
+        MACOS_CODESIGN_IDENTITY="AAAA1111",
+        MACOS_TEAM_ID=TEAM,
+        MACOS_SIGNING_DIR=str(signing),
+        STUB_PY_ID="python3.12",
+    )
+    assert result.returncode != 0
+    assert "not signed under the identifier org.sysmanage.agent.python" in result.stderr
+
+
+@needs_bash
+def test_the_agent_python_without_its_entitlements_fails(sh, tmp_path):
+    run, log, tmp = sh
+    _python_payload(tmp / "payload")
+    result = run(
+        "payload",
+        str(tmp / "payload"),
+        MACOS_CODESIGN_IDENTITY="AAAA1111",
+        MACOS_TEAM_ID=TEAM,
+        MACOS_SIGNING_DIR=str(tmp_path / "nowhere"),
+    )
+    assert result.returncode != 0
+    assert "which is missing" in result.stderr
+    assert "python3.12" not in " ".join(
+        line for line in _read(log).splitlines() if "--sign" in line
+    )
+
+
+def test_the_entitlements_are_minimal():
+    """Only library validation is relaxed (python.entitlements says why);
+    the file exists where the agent's payload is built."""
+    plist = ROOT / "installer" / "macos-signing" / "python.entitlements"
+    if not (ROOT / "installer" / "macos-python").is_dir():
+        pytest.skip("only the agent package bundles a Python")
+    import plistlib  # pylint: disable=import-outside-toplevel
+
+    assert plistlib.loads(plist.read_bytes()) == {
+        "com.apple.security.cs.disable-library-validation": True
+    }
+
+
+def test_the_makefile_stages_the_python_before_signing_the_payload():
+    text = (ROOT / "Makefile").read_text(encoding="utf-8")
+    if "install-python-macos.sh --stage" not in text:
+        pytest.skip("only the agent package bundles a Python")
+    stage = text.index("install-python-macos.sh --stage")
+    assert (
+        '"$$PAYLOAD_DIR/opt/sysmanage-agent/python-dist"' in text[stage : stage + 120]
+    )
+    assert stage < text.index('scripts/macos-sign.sh payload "$$PAYLOAD_DIR"', stage)
+
+
+# ------------------------------------------------------ profile signing (28.17)
+
+
+@needs_bash
+def test_profile_is_signed_with_the_application_certificate(sh):
+    run, log, tmp = sh
+    unsigned = tmp / "p.mobileconfig"
+    unsigned.write_text("<plist>profile</plist>\n", encoding="utf-8")
+    signed = tmp / "p-signed.mobileconfig"
+    result = run(
+        "profile",
+        str(unsigned),
+        str(signed),
+        MACOS_CODESIGN_IDENTITY="AAAA1111",
+        MACOS_TEAM_ID=TEAM,
+    )
+    assert result.returncode == 0, result.stderr
+    text = _read(log)
+    assert "security cms -S -G -H SHA256" in text
+    assert f"cms-name Developer ID Application: BCE Associates, Inc. ({TEAM})" in text
+    assert signed.exists()
+    assert not list((tmp / "work").glob("sysmanage-profile-*"))
+
+
+@needs_bash
+def test_profile_signing_fails_when_the_result_does_not_decode_to_it(sh):
+    run, _, tmp = sh
+    unsigned = tmp / "p.mobileconfig"
+    unsigned.write_text("<plist>profile</plist>\n", encoding="utf-8")
+    result = run(
+        "profile",
+        str(unsigned),
+        str(tmp / "out"),
+        MACOS_CODESIGN_IDENTITY="AAAA1111",
+        MACOS_TEAM_ID=TEAM,
+        STUB_CMS_GARBLE="1",
+    )
+    assert result.returncode == 1
+    assert "does not hold" in result.stderr
+    assert (
+        run("profile", str(unsigned), str(tmp / "o2"), MACOS_TEAM_ID=TEAM).returncode
+        == 1
+    )

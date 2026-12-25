@@ -42,17 +42,34 @@ macOS, where restate came from the release's package rather than Homebrew
 (its receipt says so, ``PKG_RECEIPT``): ``restate-VERSION-macos-universal.pkg``
 (restate and restate-proxy), installed with ``installer -pkg FILE -target /``,
 which upgrades in place (macbookair, 2026-12-12: 4.1.0.7 installed this way,
-Homebrew present but with no restate, so no update was ever listed).
+Homebrew present but with no restate, so no update was ever listed).  Before
+it installs, the package must be signed with the Developer ID Installer
+certificate of SysManage's team, and the restate (and restate-proxy) inside it
+must meet ``identifier "restate" and anchor apple generic and certificate
+leaf[subject.OU] = "M2M9W5M6KG"`` (``macos_signature_failure``, ROADMAP
+28.17): otherwise ``signature_refused`` and nothing is installed.
+
+Until restate's first signed release, a package with no signature at all is
+still installed when its checksum matched the release's ``SHA256SUMS``
+(``ACCEPT_UNSIGNED_RESTATE_PKG``, decision 2026-12-24), with a warning in the
+log; a package signed by anyone else, a broken signature, or a signed package
+whose programs fail their requirement are refused as before.  Set it to False
+once restate publishes signed packages.
 """
 
 import asyncio
 import hashlib
+import logging
 import ntpath
 import os
 import posixpath
 import re
+import shutil
+import tempfile
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 RELEASES_URL = "https://github.com/bceverly/restate/releases"
 EQUIP_DIR = "equip"
@@ -270,6 +287,91 @@ def _through_helper() -> bool:
     return package_vouch.needed()
 
 
+# The programs restate's macOS package carries, each signed under its own
+# name as the identifier (ROADMAP 28.17).
+MACOS_PROGRAMS = ("restate", "restate-proxy")
+
+# Transitional (decision 2026-12-24, ROADMAP 28.17): restate does not sign its
+# macOS package yet, so a wholly unsigned package whose checksum matched the
+# release is accepted.  Turn off once restate ships signed.
+ACCEPT_UNSIGNED_RESTATE_PKG = True
+
+
+def macos_programs(root: str) -> List[str]:
+    """restate / restate-proxy files inside an expanded package's payloads
+    (regular files only: a link is never what codesign should judge)."""
+    found = []
+    for folder, _dirs, files in os.walk(root):
+        if "/Payload" not in folder.replace(os.sep, "/") + "/":
+            continue
+        for name in files:
+            path = os.path.join(folder, name)
+            if (
+                name in MACOS_PROGRAMS
+                and os.path.isfile(path)
+                and not os.path.islink(path)
+            ):
+                found.append(path)
+    return sorted(found)
+
+
+async def _macos_programs_failure(
+    run: Callable, root: str
+) -> Optional[Dict[str, object]]:
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import apple_signature as apple
+
+    programs = macos_programs(root)
+    if not any(posixpath.basename(p) == "restate" for p in programs):
+        return failed("signature_refused", "the package carries no restate program")
+    for program in programs:
+        identifier = posixpath.basename(program)
+        code, out = await run(apple.code_argv(program, identifier))
+        shown = "/" + program.split("/Payload/", 1)[-1]
+        problem = apple.code_verdict(code, out, shown, identifier)
+        if problem:
+            return failed("signature_refused", problem)
+    return None
+
+
+async def macos_signature_failure(
+    package: str, run: Callable, folder: str
+) -> Optional[Dict[str, object]]:
+    """None when restate's macOS package is signed with the Developer ID
+    Installer certificate of SysManage's team and the restate (and
+    restate-proxy) inside meet their code requirement (identifier plus Team
+    ID), else the ``signature_refused`` failure: Equip installs nothing else
+    on a Mac (ROADMAP 28.17).  Checked before installing, on the expanded
+    package, so an unsigned restate never reaches /usr/local/sbin."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import apple_signature as apple
+
+    code, out = await run(apple.pkg_argv(package))
+    problem = apple.pkg_verdict(code, out)
+    if problem and ACCEPT_UNSIGNED_RESTATE_PKG and apple.pkg_unsigned(out):
+        # The release's checksum already matched (_download); restate has
+        # not signed its macOS package yet.
+        logger.warning(
+            "restate package %s is not signed; installing it on the strength "
+            "of the release checksum until restate ships signed packages",
+            posixpath.basename(package),
+        )
+        return None
+    if problem:
+        return failed("signature_refused", problem)
+    scratch = tempfile.mkdtemp(prefix="restate-pkg-", dir=folder)
+    try:
+        expanded = posixpath.join(scratch, "expanded")
+        code, out = await run([apple.PKGUTIL, "--expand-full", package, expanded])
+        if code:
+            return failed(
+                "signature_refused", f"the package could not be expanded: {out}"
+            )
+        return await _macos_programs_failure(run, expanded)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def fetch(url: str, limit: int) -> Tuple[str, bytes]:
     """``(final URL, body)``; raises OSError past ``limit`` bytes."""
     # Only ever restate's own https release URLs, built in this module.
@@ -345,6 +447,10 @@ async def install(  # pylint: disable=too-many-arguments
         await asyncio.get_running_loop().run_in_executor(
             None, _write_packages, paths, list(packages.values())
         )
+        if kind == MACOS_PKG:
+            failure = await macos_signature_failure(paths[0], run, folder)
+            if failure:
+                return failure
         if vouched is None and kind in HELPER_TOOLS and _through_helper():
             vouched = _vouched_by_server
         if vouched is not None:

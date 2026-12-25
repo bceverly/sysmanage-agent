@@ -1419,6 +1419,11 @@ installer-pkg:
 	install -m 0644 installer/common/agent-helper-backup "$$PAYLOAD_DIR/usr/local/sbin/sysmanage-agent-helper-backup"; \
 	install -m 0644 installer/common/agent-helper.json "$$PAYLOAD_DIR/private/etc/sysmanage-agent-helper.json"; \
 	echo "✓ Payload structure created"; \
+	: "The pinned Python of both architectures, in the payload (ROADMAP 28.17):"; \
+	: "signed below with the Developer ID as org.sysmanage.agent.python, it is the"; \
+	: "program Full Disk Access is granted to, the same across upgrades.  The"; \
+	: "postinstall moves this Mac's one to /opt/sysmanage-agent/python."; \
+	/bin/sh installer/macos-python/install-python-macos.sh --stage "$$PAYLOAD_DIR/opt/sysmanage-agent/python-dist" || exit 1; \
 	echo ""; \
 	echo "Creating LaunchDaemon plist..."; \
 	{ printf '%s\n' \
@@ -1484,10 +1489,11 @@ installer-pkg:
 		'# Use sysctl to detect actual hardware, not uname which may report x86_64 under Rosetta' \
 		'ACTUAL_ARCH=$$(sysctl -n machdep.cpu.brand_string | grep -q "Apple" && echo "arm64" || uname -m)' \
 		'echo "Detected architecture: $$ACTUAL_ARCH"' \
-		'# The agent needs Python 3.10+ linked to OpenSSL 3.5+ or LibreSSL 4.3+' \
-		'# (security fixes; post-quantum key exchange).  Apple and python.org Pythons' \
-		'# do not qualify, so the helper installs a pinned, sha256-verified Python' \
-		'# under /opt/sysmanage-agent/python and prints the interpreter to use.' \
+		'# The agent needs Python 3.11+ linked to OpenSSL 3.5+ or LibreSSL 4.3+' \
+		'# (security fixes; post-quantum key exchange).  The package carries the' \
+		'# pinned Python, signed with the Developer ID (org.sysmanage.agent.python);' \
+		'# the helper moves the one for this Mac to /opt/sysmanage-agent/python, prints' \
+		'# the interpreter to use (a Full Disk Access grant names it).' \
 		'if [ "$$ACTUAL_ARCH" = "arm64" ]; then' \
 		'	AGENT_PY=$$(arch -arm64 /bin/sh ./install-python-macos.sh)' \
 		'else' \

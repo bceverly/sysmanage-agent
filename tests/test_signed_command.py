@@ -221,3 +221,38 @@ def test_malformed_signatures_are_refused(server, signature):
     with pytest.raises(signed_command.Refused) as caught:
         _verify(server, envelope)
     assert caught.value.code in ("malformed", "unknown_key")
+
+
+# ML-DSA tamper: the Ed25519 half stays genuine in each, so only the
+# post-quantum half can refuse it (an attacker who broke Ed25519 alone).
+
+
+def test_mldsa_from_another_key_is_refused(server):
+    envelope = _command(server)
+    other_mldsa = pq_channel.modules()[1].MLDSA87PrivateKey.generate()
+    data = signed_command._signed_bytes(  # pylint: disable=protected-access
+        envelope, envelope["signature"]
+    )
+    envelope["signature"]["mldsa87"] = signed_command._b64e(
+        other_mldsa.sign(data)
+    )  # pylint: disable=protected-access
+    with pytest.raises(signed_command.Refused) as caught:
+        _verify(server, envelope)
+    assert caught.value.code == "bad_signature"
+
+
+def test_stripped_mldsa_signature_is_refused(server):
+    envelope = _command(server)
+    del envelope["signature"]["mldsa87"]
+    with pytest.raises(signed_command.Refused) as caught:
+        _verify(server, envelope)
+    assert caught.value.code == "malformed"
+
+
+def test_mldsa_swapped_in_from_another_message_is_refused(server):
+    envelope = _command(server)
+    other = _command(server, data={"command_type": "shutdown_system", "parameters": {}})
+    envelope["signature"]["mldsa87"] = other["signature"]["mldsa87"]
+    with pytest.raises(signed_command.Refused) as caught:
+        _verify(server, envelope)
+    assert caught.value.code == "bad_signature"

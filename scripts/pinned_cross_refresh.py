@@ -45,6 +45,10 @@ SHA-512 of the same bytes (``checked_sha512``).  A proposal writes both.
             VuXML an advisory for pkg, fixed since the pin, else low.
             Released.
 
+The nginx pins (sysmanage-nginx's nginx, PCRE2 and zlib; nginx.org's
+Windows build) are watched by scripts/pinned_nginx_refresh.py, loaded from
+beside this file (``watchers``): its entries join these.
+
 Standard library only; it runs in CI.
 """
 
@@ -56,6 +60,7 @@ import json
 import os
 import re
 import subprocess  # nosec B404  # gpg / gpgv on fixed arguments
+import sys
 import tarfile
 import tempfile
 import tomllib
@@ -633,9 +638,27 @@ WATCHERS = (
 )
 
 
+def watchers():
+    """WATCHERS, then those of scripts/pinned_nginx_refresh.py (the nginx
+    pins: sysmanage-nginx, nginx for Windows) when it is beside this file
+    (absent: an older tree, skipped).  A plain import of the file beside
+    this one, never a loader of an arbitrary path."""
+    here = Path(__file__).resolve().parent
+    found = list(WATCHERS)
+    if not (here / "pinned_nginx_refresh.py").is_file():
+        return found
+    if str(here) not in sys.path:
+        sys.path.insert(0, str(here))
+    import pinned_nginx_refresh  # pylint: disable=import-outside-toplevel
+
+    if Path(pinned_nginx_refresh.__file__).resolve().parent != here:
+        raise ImportError(f"pinned_nginx_refresh is not the one in {here}")
+    return found + list(pinned_nginx_refresh.WATCHERS)
+
+
 def files(root):
     """Every file holding a cross pin this checkout has."""
-    return sorted({w.path for w in WATCHERS if w.read(root)})
+    return sorted({w.path for w in watchers() if w.read(root)})
 
 
 def plan_entry(watcher, root, released, ctx):
@@ -666,12 +689,12 @@ def plan_entry(watcher, root, released, ctx):
 def plan_entries(root, released, fetch, today=None):
     """Every cross pin's plan entry."""
     ctx = Context(fetch, today)
-    entries = (plan_entry(w, root, released, ctx) for w in WATCHERS)
+    entries = (plan_entry(w, root, released, ctx) for w in watchers())
     return [entry for entry in entries if entry]
 
 
 def apply_entry(root, entry):
     """Move one cross pin to its plan entry's ``new``, where the tree has it."""
-    for watcher in WATCHERS:
+    for watcher in watchers():
         if watcher.name == entry["name"] and watcher.read(root):
             watcher.apply(root, entry["new"])

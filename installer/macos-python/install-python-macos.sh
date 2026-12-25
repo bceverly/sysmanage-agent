@@ -15,11 +15,24 @@
 #
 # Usage:
 #   install-python-macos.sh [--prefix DIR] [--keep-archive DIR]
+#   install-python-macos.sh --stage DIR
 #
 #   Prints the absolute path of the interpreter to use on stdout; everything
 #   else goes to stderr.  Exits nonzero when no suitable Python can be had.
 #
+#   --stage DIR (the package build, ROADMAP 28.17): fetch the pinned archive
+#   of BOTH architectures (sha256 checked), unpack each into
+#   DIR/<triple>/python and stop.  `make installer` stages them into the
+#   payload's /opt/sysmanage-agent/python-dist, where scripts/macos-sign.sh
+#   signs every Mach-O with SysManage's Developer ID, the interpreter under
+#   the fixed identifier org.sysmanage.agent.python.
+#
 # Order:
+#   0. the signed build the .pkg carries for this architecture
+#      ($SYSMANAGE_PYTHON_DIST/<triple>/python) -> moved to the prefix, and
+#      used whatever else this Mac has: it is the program a Full Disk Access
+#      grant names, and its requirement (identifier + Team ID) stays the same
+#      across upgrades, so the grant does too
 #   1. python3 (or python3.N) on PATH when it is 3.11 or newer and links
 #      OpenSSL 3.5+ or LibreSSL 4.3+ (post-quantum key exchange) -> use it
 #   2. a Python this script installed earlier, still the pinned build
@@ -36,7 +49,9 @@ MIN_MINOR=11
 
 PREFIX="/opt/sysmanage-agent/python"
 KEEP_DIR=""
+STAGE_DIR=""
 BUNDLE_DIR="${SYSMANAGE_PYTHON_BUNDLE:-/opt/sysmanage-agent/installer/python}"
+DIST_DIR="${SYSMANAGE_PYTHON_DIST:-/opt/sysmanage-agent/python-dist}"
 
 say() { printf '%s\n' "$*" >&2; }
 warn() { printf '[!] %s\n' "$*" >&2; }
@@ -45,26 +60,132 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 		--prefix) PREFIX="$2"; shift 2 ;;
 		--keep-archive) KEEP_DIR="$2"; shift 2 ;;
-		-h|--help) say "usage: $0 [--prefix DIR] [--keep-archive DIR]"; exit 0 ;;
-		*) say "usage: $0 [--prefix DIR] [--keep-archive DIR]"; exit 2 ;;
+		--stage) STAGE_DIR="$2"; shift 2 ;;
+		-h|--help) say "usage: $0 [--prefix DIR] [--keep-archive DIR] | --stage DIR"; exit 0 ;;
+		*) say "usage: $0 [--prefix DIR] [--keep-archive DIR] | --stage DIR"; exit 2 ;;
 	esac
 done
 
-# The pinned archive and its sha256 for this machine's architecture.
-# From SHA256SUMS of release $PBS_TAG.
-case "$(uname -m)" in
-	arm64|aarch64)
-		TRIPLE="aarch64-apple-darwin"
-		SHA256="36a3944fac60849b70a557f7b3ae6bbe71ffd8776a903b836e9517067de83f65" ;;
-	x86_64)
-		TRIPLE="x86_64-apple-darwin"
-		SHA256="67787e702e1deee0e5b718668371b122ae3df669298890c47a5a1b03874b1607" ;;
-	*)
-		TRIPLE=""
-		SHA256="" ;;
-esac
-ARCHIVE="cpython-${PBS_PYTHON}+${PBS_TAG}-${TRIPLE}-install_only_stripped.tar.gz"
+# pin_for MACHINE: the pinned archive's triple and sha256 for a machine
+# (uname -m), from SHA256SUMS of release $PBS_TAG, in TRIPLE / SHA256.
+pin_for() {
+	case "$1" in
+		arm64|aarch64)
+			TRIPLE="aarch64-apple-darwin"
+			SHA256="36a3944fac60849b70a557f7b3ae6bbe71ffd8776a903b836e9517067de83f65" ;;
+		x86_64)
+			TRIPLE="x86_64-apple-darwin"
+			SHA256="67787e702e1deee0e5b718668371b122ae3df669298890c47a5a1b03874b1607" ;;
+		*)
+			TRIPLE=""
+			SHA256="" ;;
+	esac
+}
+archive_for() {
+	echo "cpython-${PBS_PYTHON}+${PBS_TAG}-$1-install_only_stripped.tar.gz"
+}
+
+# This machine's.
+pin_for "$(uname -m)"
+ARCHIVE="$(archive_for "$TRIPLE")"
 STAMP="$PREFIX/.sysmanage-agent-python"
+
+sha256_of() {
+	if command -v shasum >/dev/null 2>&1; then
+		shasum -a 256 "$1" | awk '{print $1}'
+	elif command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | awk '{print $1}'
+	elif command -v openssl >/dev/null 2>&1; then
+		openssl dgst -sha256 "$1" | awk '{print $NF}'
+	else
+		return 1
+	fi
+}
+
+download() {
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL --retry 3 --connect-timeout 20 -o "$2" "$1"
+	elif command -v wget >/dev/null 2>&1; then
+		wget -q -T 20 -t 3 -O "$2" "$1"
+	else
+		warn "neither curl nor wget is installed; cannot download Python"
+		return 1
+	fi
+}
+
+# fetch_archive TRIPLE SHA256 DIR: the pinned archive of TRIPLE in DIR,
+# from the air-gap bundle or the release download, refused unless its
+# sha256 is SHA256.
+fetch_archive() {
+	f_archive="$(archive_for "$1")"
+	f_sha="$2"
+	if [ -f "$BUNDLE_DIR/$f_archive" ]; then
+		say "Using the bundled Python $PBS_PYTHON for $1 ($BUNDLE_DIR)"
+		cp "$BUNDLE_DIR/$f_archive" "$3/$f_archive" || return 1
+	else
+		say "Downloading Python $PBS_PYTHON for $1"
+		if ! download "$PBS_URL/$f_archive" "$3/$f_archive"; then
+			warn "could not download $PBS_URL/$f_archive"
+			warn "On a Mac without internet access, use the air-gap bundle, or"
+			warn "copy that file into $BUNDLE_DIR and reinstall the agent."
+			return 1
+		fi
+	fi
+	f_actual="$(sha256_of "$3/$f_archive")" || {
+		warn "no sha256 tool (shasum, sha256sum or openssl) available; refusing to install Python unverified"
+		return 1
+	}
+	if [ "$f_actual" != "$f_sha" ]; then
+		warn "$f_archive has sha256 $f_actual, expected $f_sha; refusing to install it"
+		return 1
+	fi
+}
+
+# swap_in NEW: move the unpacked tree NEW (holding bin/python3) to the
+# prefix, so a failure halfway never leaves a broken interpreter where a
+# working one was.
+swap_in() {
+	rm -rf "$PREFIX.old"
+	[ -e "$PREFIX" ] && mv "$PREFIX" "$PREFIX.old"
+	if ! mv "$1" "$PREFIX"; then
+		warn "could not install Python in $PREFIX"
+		[ -e "$PREFIX.old" ] && mv "$PREFIX.old" "$PREFIX"
+		return 1
+	fi
+	rm -rf "$PREFIX.old"
+}
+
+# --stage DIR: both architectures' trees for the package payload.
+if [ -n "$STAGE_DIR" ]; then
+	WORK="$(mktemp -d)" || exit 1
+	trap 'rm -rf "$WORK"' EXIT
+	for machine in arm64 x86_64; do
+		pin_for "$machine"
+		fetch_archive "$TRIPLE" "$SHA256" "$WORK" || exit 1
+		rm -rf "${STAGE_DIR:?}/$TRIPLE"
+		mkdir -p "$STAGE_DIR/$TRIPLE" || exit 1
+		if ! tar -xzf "$WORK/$(archive_for "$TRIPLE")" -C "$STAGE_DIR/$TRIPLE" ||
+			[ ! -e "$STAGE_DIR/$TRIPLE/python/bin/python3" ]; then
+			warn "could not unpack $(archive_for "$TRIPLE")"
+			exit 1
+		fi
+		archive_for "$TRIPLE" > "$STAGE_DIR/$TRIPLE/python/.sysmanage-agent-python"
+		say "Staged Python $PBS_PYTHON for $TRIPLE in $STAGE_DIR/$TRIPLE/python"
+	done
+	exit 0
+fi
+
+# 0. The signed build the package carries for this architecture.
+if [ -n "$TRIPLE" ] && [ -x "$DIST_DIR/$TRIPLE/python/bin/python3" ]; then
+	mkdir -p "$(dirname "$PREFIX")" || exit 1
+	if swap_in "$DIST_DIR/$TRIPLE/python"; then
+		rm -rf "$DIST_DIR"
+		say "Installed the signed Python $PBS_PYTHON the package carries in $PREFIX"
+		printf '%s\n' "$PREFIX/bin/python3"
+		exit 0
+	fi
+	exit 1
+fi
 
 # 1. A system Python new enough AND linked to a TLS library that can do
 #    post-quantum key exchange (OpenSSL 3.5+ or LibreSSL 4.3+; ROADMAP 28.18):
@@ -97,54 +218,12 @@ if [ -x "$PREFIX/bin/python3" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$ARCHIVE" 
 	exit 0
 fi
 
-sha256_of() {
-	if command -v shasum >/dev/null 2>&1; then
-		shasum -a 256 "$1" | awk '{print $1}'
-	elif command -v sha256sum >/dev/null 2>&1; then
-		sha256sum "$1" | awk '{print $1}'
-	elif command -v openssl >/dev/null 2>&1; then
-		openssl dgst -sha256 "$1" | awk '{print $NF}'
-	else
-		return 1
-	fi
-}
-
-download() {
-	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --retry 3 --connect-timeout 20 -o "$2" "$1"
-	elif command -v wget >/dev/null 2>&1; then
-		wget -q -T 20 -t 3 -O "$2" "$1"
-	else
-		warn "neither curl nor wget is installed; cannot download Python"
-		return 1
-	fi
-}
-
 WORK="$(mktemp -d)" || exit 1
 trap 'rm -rf "$WORK"' EXIT
 
 # 3. The air-gap bundle's copy, else 4. the release download.
-if [ -f "$BUNDLE_DIR/$ARCHIVE" ]; then
-	say "Using the bundled Python $PBS_PYTHON ($BUNDLE_DIR)"
-	cp "$BUNDLE_DIR/$ARCHIVE" "$WORK/$ARCHIVE" || exit 1
-else
-	say "No Python here is 3.$MIN_MINOR+ with post-quantum TLS; downloading Python $PBS_PYTHON"
-	if ! download "$PBS_URL/$ARCHIVE" "$WORK/$ARCHIVE"; then
-		warn "could not download $PBS_URL/$ARCHIVE"
-		warn "On a Mac without internet access, use the air-gap bundle, or"
-		warn "copy that file into $BUNDLE_DIR and reinstall the agent."
-		exit 1
-	fi
-fi
-
-actual="$(sha256_of "$WORK/$ARCHIVE")" || {
-	warn "no sha256 tool (shasum, sha256sum or openssl) available; refusing to install Python unverified"
-	exit 1
-}
-if [ "$actual" != "$SHA256" ]; then
-	warn "$ARCHIVE has sha256 $actual, expected $SHA256; refusing to install it"
-	exit 1
-fi
+say "No Python here is 3.$MIN_MINOR+ with post-quantum TLS"
+fetch_archive "$TRIPLE" "$SHA256" "$WORK" || exit 1
 
 # Unpack beside the prefix, then swap it in, so a failure halfway never
 # leaves a broken interpreter where a working one was.
@@ -157,15 +236,11 @@ if ! tar -xzf "$WORK/$ARCHIVE" -C "$NEW" || [ ! -x "$NEW/python/bin/python3" ]; 
 	exit 1
 fi
 printf '%s\n' "$ARCHIVE" > "$NEW/python/.sysmanage-agent-python"
-rm -rf "$PREFIX.old"
-[ -e "$PREFIX" ] && mv "$PREFIX" "$PREFIX.old"
-if ! mv "$NEW/python" "$PREFIX"; then
-	warn "could not install Python in $PREFIX"
-	[ -e "$PREFIX.old" ] && mv "$PREFIX.old" "$PREFIX"
+if ! swap_in "$NEW/python"; then
 	rm -rf "$NEW"
 	exit 1
 fi
-rm -rf "$NEW" "$PREFIX.old"
+rm -rf "$NEW"
 
 if [ -n "$KEEP_DIR" ]; then
 	mkdir -p "$KEEP_DIR" && cp "$WORK/$ARCHIVE" "$KEEP_DIR/" || exit 1

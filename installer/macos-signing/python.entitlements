@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Copyright (c) 2024-2026 Bryan Everly
+  Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+  See the LICENSE file in the project root for the full terms.
+
+  Entitlements of the agent's bundled Python (ROADMAP 28.17), signed by
+  scripts/macos-sign.sh as org.sysmanage.agent.python with the hardened
+  runtime.  One entitlement only:
+
+  disable-library-validation: the agent's virtual environment is built on
+  the Mac at install time, and pip installs its compiled wheels there
+  (cryptography, bcrypt, psutil...; on Intel Macs some are compiled from
+  source).  They are not signed by SysManage's team, so with library
+  validation the interpreter could not load them.  The other choice,
+  vendoring every wheel into the package and signing it at build time,
+  was not taken: it would replace the hash-pinned lock (each wheel checked
+  against the PyPI SHA-256 and our SHA-512 before pip installs it, and
+  installed from that folder alone) with a second, build-time copy of the
+  dependency set per architecture, and Intel Macs build two of them from
+  source.  What the hardened runtime still enforces: the interpreter's own
+  code signature, no DYLD_* environment variables, no unsigned executable
+  memory, no debugger attachment, and the identifier plus Team ID that a
+  Full Disk Access grant names.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>

@@ -25,7 +25,13 @@
 # crossenv and its tools (PyPI's SHA-256, pull request only), pkg(8) (the
 # version and distinfo SHA-256 FreeBSD's ports tree carries; rated by its
 # NEWS and FreeBSD VuXML) and the pinned Rust nightly (a warning and a pull
-# request once it is too old).  Every source pin it writes carries both
+# request once it is too old).  The nginx pins (sysmanage-nginx's nginx,
+# PCRE2 and zlib; nginx.org's Windows build in install-nginx.ps1 and the
+# air-gap bundler) by scripts/pinned_nginx_refresh.py (loaded by the cross
+# watchers): the newest patch of the pinned nginx stable line, signed by an
+# nginx.org key and rated by nginx.org's security advisories (the Windows
+# zip refused unless its nginx.exe links OpenSSL 3.5); PCRE2 and zlib held
+# to GitHub's SHA-256 and their release keys' signatures.  Every source pin it writes carries both
 # digests: the upstream one, checked against the downloaded bytes, and our
 # own SHA-512 of those bytes.  Then:
 #
@@ -227,6 +233,10 @@ jobs:
           if [ -f scripts/pinned_cross_refresh.py ]; then
             cp scripts/pinned_cross_refresh.py "$RUNNER_TEMP/pinned_cross_refresh.py"
           fi
+          # Its nginx watchers, loaded from beside the cross ones.
+          if [ -f scripts/pinned_nginx_refresh.py ]; then
+            cp scripts/pinned_nginx_refresh.py "$RUNNER_TEMP/pinned_nginx_refresh.py"
+          fi
 
       # Runs even while builds are busy (it starts none), so a waiting fix is
       # always seen; the pull request and the release wait for a quiet slot.
@@ -284,6 +294,7 @@ jobs:
             echo "python-build-standalone: every pinned archive's SHA-256 is taken from the release's SHA256SUMS; the Linux x86_64 build was downloaded, checked against it and run to read its OpenSSL."
             echo "BSD sources (installer/bsd-python/pins, where present): CPython's SHA-256 from python.org's release API; OpenSSL's tarball checked against its published SHA-256 and an OpenPGP signature by a key the pins name; each tarball downloaded, checked against that SHA-256, and its SHA-512 pinned beside it. The release workflow's bsd-runtime job rebuilds the BSD runtime from them."
             echo "BSD cross build (installer/cross, where present): sudo's tarball checked against an OpenPGP signature by its release key; libyaml's against the SHA-256 GitHub publishes; crossenv and its tools with PyPI's SHA-256; pkg's against the SHA-256 and size in ports-mgmt/pkg/distinfo; each with our SHA-512 of the checked bytes beside the upstream digest; the Rust nightly only once its manifest has every component the build asks for."
+            echo "nginx (installer/nginx-pq/pins, installer/windows/install-nginx.ps1, scripts/buildAirGapBundle.sh, where present): nginx.org's tarball or Windows zip checked against an OpenPGP signature by a key nginx.org lists (nginx.org publishes no checksum: both digests are of the signed bytes), the zip's nginx.exe read for OpenSSL 3.5; PCRE2 and zlib against GitHub's SHA-256 and their release keys' signatures. The release workflow rebuilds sysmanage-nginx from them."
             echo
             $H show "$RUNNER_TEMP/plan.json" --kind main
             echo
