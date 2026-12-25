@@ -4578,6 +4578,11 @@ SUPPLY_GATING := vulture osv deptry
 # What this repository ships, locked: lint-osv-shipped (gating) scans these.
 SUPPLY_OSV_LOCKFILES := requirements-lock.txt
 include supply-chain.mk
+# deptry reads requirements-prod.txt, which is generated (and git-ignored),
+# so a fresh checkout such as CI's has none: make it first.
+analyze-deptry: requirements-prod.txt
+requirements-prod.txt: requirements.txt scripts/update-requirements-prod.py
+	@$(PYTHON_CMD) scripts/update-requirements-prod.py > /dev/null
 
 # Hash-pinned runtime dependencies (ROADMAP 28.28, 2026-12-20).
 # requirements-prod.txt (the minimum-version source list, from requirements.txt)

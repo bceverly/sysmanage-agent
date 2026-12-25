@@ -41,6 +41,7 @@ OpenBSD, NetBSD, Alpine; ROADMAP 28.3, decision 2026-12-18): the runner hands
 the saved request to the helper on standard input (a ``stdin:`` step).
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -811,10 +812,10 @@ def check_macos_package(package: str, run=subprocess.run) -> None:
     problem = apple_signature.pkg_problem(package, _captured(run))
     if problem is None:
         return
-    try:
+    # The refusal below is what matters; a package left behind is removed
+    # with its work directory.
+    with contextlib.suppress(OSError):
         os.unlink(package)
-    except OSError:
-        pass
     raise UpgradeError(f"{os.path.basename(package)} was refused: {problem}")
 
 

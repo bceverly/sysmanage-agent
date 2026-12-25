@@ -31,9 +31,10 @@ case "$OS" in
     *) echo "vm-wait-network: $OS needs no wait"; exit 0 ;;
 esac
 PYPI_HOSTS="pypi.org files.pythonhosted.org"
-# Other hosts the BSD jobs download from (sources, release assets, the
-# ports tree).  Pinned on FreeBSD too, best effort.
-SOURCE_HOSTS="github.com codeload.github.com objects.githubusercontent.com release-assets.githubusercontent.com nginx.org git.FreeBSD.org www.python.org www.sqlite.org sqlite.org"
+# Other hosts the BSD jobs download from (sources, release assets, npm,
+# the Rust crates of the sdists pip builds, the ports tree).  Pinned on
+# FreeBSD too, best effort.
+SOURCE_HOSTS="registry.npmjs.org index.crates.io static.crates.io github.com codeload.github.com objects.githubusercontent.com release-assets.githubusercontent.com nginx.org git.FreeBSD.org www.python.org www.sqlite.org sqlite.org"
 pkg_log="${TMPDIR:-/tmp}/vm-wait-network-pkg.log"
 
 say() { echo "vm-wait-network: $*"; }

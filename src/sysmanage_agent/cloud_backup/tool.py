@@ -26,6 +26,7 @@ installing needs no root.  Nothing here starts a network listener: the web
 UI icloudpd can run is never asked for.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -244,10 +245,10 @@ def _remove_others(state_dir: str, keep: str) -> None:
         if os.path.isdir(path) and not os.path.islink(path):
             shutil.rmtree(path, ignore_errors=True)
         else:
-            try:
+            # Best effort: a leftover file only costs disk, and the next
+            # upgrade tries again.
+            with contextlib.suppress(OSError):
                 os.unlink(path)
-            except OSError:
-                pass
 
 
 def _install_venv(
