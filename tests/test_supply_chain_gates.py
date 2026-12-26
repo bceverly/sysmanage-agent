@@ -12,8 +12,8 @@ file must pass the very gate it tests.
 """
 
 import base64
+import hashlib
 import importlib.util
-import os
 import sys
 from pathlib import Path
 
@@ -241,9 +241,10 @@ class TestOpaqueHeuristics:
         assert not opaque.is_binary("caf\u00e9".encode())
 
     def test_random_looking(self):
-        token = base64.b64encode(os.urandom(48))
-        if not all(c.search(token) for c in opaque.CLASSES):
-            token = b"Zz9" + token
+        # A fixed token: 48 random bytes in base64 score about 5.2 bits per
+        # character on average but sometimes fall under ENTROPY_BITS (4.82 on
+        # CI, 2026-12-26), so a fresh os.urandom() token made this flaky.
+        token = base64.b64encode(hashlib.sha384(b"opaque-heuristic-test-0").digest())
         assert opaque.random_looking(token)
         alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
         assert not opaque.random_looking(alphabet)
