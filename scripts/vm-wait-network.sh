@@ -108,14 +108,28 @@ freebsd_mirrors() {
 # kernel modules).  pkg.freebsd.org keeps https; another mirror is used
 # over http, as pkg did by default for years -- the catalogue and every
 # package are still checked against the FreeBSD signing fingerprints.
+#
+# The override must use the repository names /etc/pkg/FreeBSD.conf uses:
+# "FreeBSD" and "FreeBSD-kmods" up to 14, "FreeBSD-ports" and
+# "FreeBSD-ports-kmods" from 15.  Writing "FreeBSD" on 15 ADDED a second
+# ports repository instead of replacing the first; with two versions of
+# pkg on offer, `pkg install` looped on "New version of pkg detected"
+# until the VM ran out of swap (freebsd15, 3.16.1.47/.48, 2026-12-25).
+# The branch (quarterly or latest) is kept from the default too.
 freebsd_repo() {
     mirror="$1"
     scheme=https
     [ "$mirror" = pkg.freebsd.org ] || scheme=http
+    conf=/etc/pkg/FreeBSD.conf
+    main=FreeBSD
+    grep -Eq '^FreeBSD-ports:' "$conf" 2>/dev/null && main=FreeBSD-ports
+    branch=$(awk -v repo="$main:" '$1 == repo {on = 1} on && /url:/ {print; exit}' "$conf" 2>/dev/null |
+        sed -nE 's|.*/([a-z_0-9]+)"?,?[[:space:]]*$|\1|p')
+    [ -n "$branch" ] || branch=quarterly
     sudo mkdir -p /usr/local/etc/pkg/repos
-    printf 'FreeBSD: {\n  url: "%s://%s/${ABI}/quarterly",\n  mirror_type: "none"\n}\nFreeBSD-kmods: { enabled: no }\n' \
-        "$scheme" "$mirror" | sudo tee /usr/local/etc/pkg/repos/FreeBSD.conf >/dev/null
-    say "pkg uses $scheme://$mirror"
+    printf '%s: {\n  url: "%s://%s/${ABI}/%s",\n  mirror_type: "none"\n}\n%s-kmods: { enabled: no }\n' \
+        "$main" "$scheme" "$mirror" "$branch" "$main" | sudo tee /usr/local/etc/pkg/repos/FreeBSD.conf >/dev/null
+    say "pkg uses $scheme://$mirror ($main, $branch)"
 }
 
 freebsd_ready() {
