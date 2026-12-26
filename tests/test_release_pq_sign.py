@@ -35,9 +35,26 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _run(*args, script=SCRIPT, env=None):
+_UNPINNED = {}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _unpinned_copy(tmp_path_factory):
+    """The repository pins the real release key beside the script (since
+    2026-12-26), so `sign` refuses the test keys made here.  The tests run a
+    copy of the script in a directory with no pin; the pin itself is tested
+    with a pin of their own (test_a_key_other_than_the_pinned_one_is_refused)."""
+    copy = tmp_path_factory.mktemp("unpinned") / SCRIPT.name
+    shutil.copy2(SCRIPT, copy)
+    _UNPINNED["script"] = copy
+    yield
+    _UNPINNED.clear()
+
+
+def _run(*args, script=None, env=None):
     full = {k: v for k, v in os.environ.items() if not k.startswith("RELEASE_PQ_")}
     full.update(env or {})
+    script = script or _UNPINNED.get("script", SCRIPT)
     return subprocess.run(
         ["bash", str(script), *map(str, args)],
         capture_output=True,
@@ -174,3 +191,19 @@ def test_python_verifies_what_openssl_signed(release, keys):
     assert isinstance(key, mldsa.MLDSA87PublicKey)
     sig = base64.b64decode((release / "SHA512SUMS.txt.pq.sig").read_text().strip())
     key.verify(sig, sums.read_bytes())
+
+
+def test_the_pinned_release_key_is_an_ml_dsa_87_public_key():
+    """The key the repository pins is a public key (never a private one) of
+    the right algorithm."""
+    pinned = ROOT / "scripts" / "release-pq-public-key.pem"
+    text = pinned.read_text(encoding="ascii")
+    assert "PRIVATE" not in text
+    shown = subprocess.run(
+        ["openssl", "pkey", "-pubin", "-in", str(pinned), "-noout", "-text"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert shown.returncode == 0, shown.stderr
+    assert shown.stdout.startswith("ML-DSA-87 Public-Key")

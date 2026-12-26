@@ -5197,12 +5197,12 @@ jobs:
       # (SHA512SUMS.txt.pq.sig, scripts/release-pq-sign.sh).  Before the
       # attestation, so the classical Sigstore signature covers both.  The
       # key is the RELEASE_PQ_SIGNING_KEY secret of the `release`
-      # environment; without it the list ships unsigned with a warning (set
-      # RELEASE_PQ_SIGN_REQUIRED to "1" once the secret exists).
+      # environment; a release without it fails
+      # (required since 2026-12-26, when the key was made).
       - name: Write and sign the checksum list (SHA-512, ML-DSA-87)
         env:
           RELEASE_PQ_SIGNING_KEY: ${{ secrets.RELEASE_PQ_SIGNING_KEY }}
-          RELEASE_PQ_SIGN_REQUIRED: "0"
+          RELEASE_PQ_SIGN_REQUIRED: "1"
         run: |
           set -euo pipefail
           bash scripts/release-pq-sign.sh list release-files release-files/SHA512SUMS.txt
@@ -5365,7 +5365,7 @@ jobs:
         if: steps.plan.outputs.attach_any == 'true'
         env:
           RELEASE_PQ_SIGNING_KEY: ${{ secrets.RELEASE_PQ_SIGNING_KEY }}
-          RELEASE_PQ_SIGN_REQUIRED: "0"
+          RELEASE_PQ_SIGN_REQUIRED: "1"
         run: |
           set -euo pipefail
           mkdir -p late-files
