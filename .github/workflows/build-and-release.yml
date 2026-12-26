@@ -5915,6 +5915,15 @@ jobs:
           EOF
           python3 -m json.tool ~/.dput.d/profiles/launchpad.json
 
+      # The runner's Python 3.10 and pip 22.0 judge dependency markers by
+      # the runner's own Python, so pip asked for async-timeout (aiohttp
+      # needs it only below 3.11) while locking wheels for 3.12; the
+      # hash-only lock refused it.  Lock with the Python the package uses.
+      - name: Set up Python for the wheel download
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.release == 'resolute' && '3.14' || '3.12' }}
+
       - name: Generate requirements-prod.txt
         run: |
           echo "Generating requirements-prod.txt..."
