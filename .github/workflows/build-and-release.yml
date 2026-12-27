@@ -1497,6 +1497,81 @@ jobs:
     environment: release
     steps: *macos-package-steps
 
+  # The same package built, signed and notarized ON LINUX (installer/
+  # macos-linux/, macos-pkg-linux.yml), on every release (2026-12-27, Bryan:
+  # "presumptively assume it works and add it in", a real Mac to confirm).
+  # The release ships it only when no Mac attempt's package settled within
+  # its bounded wait (GitHub's macOS pool runs dry): a Mac-built package
+  # always wins.  Optional: a failure here never holds the release back.
+  build-macos-linux:
+    name: Build macOS .pkg Package on Linux (fallback)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    continue-on-error: true
+    needs: [i18n-gate, ci, security-gate]
+    environment: release
+    steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install rcodesign and mkbom (pinned by digest)
+        run: echo "MACPKG_TOOLS_BIN=$(bash installer/macos-linux/tools.sh "$RUNNER_TEMP/macpkg")" >> "$GITHUB_ENV"
+
+      - name: Build, sign and notarize
+        id: build
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF: ${{ github.ref }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_DEVID_APP_P12: ${{ secrets.APPLE_DEVID_APP_P12 }}
+          APPLE_DEVID_INSTALLER_P12: ${{ secrets.APPLE_DEVID_INSTALLER_P12 }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            VERSION="${REF#refs/tags/v}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          bash installer/macos-linux/build-pkg.sh "$VERSION" --sign --notarize
+
+      # The release notes' signing paragraph, as the Mac job writes it.
+      - name: Say in the release notes that the package is signed
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          bash scripts/macos-sign.sh notes signed "sysmanage-agent-${VERSION}-macos.pkg" \
+            > installer/dist/macos-signing.md
+          cat installer/dist/macos-signing.md
+
+      - name: Upload the package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sysmanage-agent-macos-pkg-linux
+          path: |
+            installer/dist/sysmanage-agent-*-macos.pkg
+            installer/dist/sysmanage-agent-*-macos.pkg.sha256
+            installer/dist/macos-signing.md
+
   # x86_64 macOS wheels for Intel Macs (macos-x86_64-wheels.yml): bcrypt and
   # cryptography, which PyPI publishes for arm64 only at the locked versions.
   # The release attaches them for the air-gap media; optional, like the
@@ -3580,7 +3655,7 @@ jobs:
     # at most MAC_WAIT_MINUTES for them; attach-macos-late attaches what
     # finishes later.  The package is left out when the macOS tests failed
     # in CI (needs.ci.outputs.macos, scripts/release_macos.py).
-    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate]
+    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate, build-macos-linux]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
@@ -3673,11 +3748,27 @@ jobs:
         env:
           INCLUDE_PKG: ${{ steps.macwait.outputs.include_pkg }}
           INCLUDE_WHEELS: ${{ steps.macwait.outputs.include_wheels }}
+          MACOS_TESTS: ${{ needs.ci.outputs.macos }}
         run: |
           if [ "$INCLUDE_PKG" != true ]; then
             rm -rf artifacts/sysmanage-agent-macos-pkg
-            echo "The macOS package is not in this release (attach-macos-late attaches it if it finishes and its tests did not fail)."
+            echo "The Mac-built macOS package is not in this release."
           fi
+          # No Mac-built package settled: ship the Linux-built one (same
+          # package, signed and notarized with the same Developer ID), unless
+          # the macOS tests failed.  Either way its artifact is not published
+          # under its own name.
+          if [ ! -d artifacts/sysmanage-agent-macos-pkg ] \
+             && [ -n "$(ls artifacts/sysmanage-agent-macos-pkg-linux/*.pkg 2>/dev/null)" ] \
+             && [ "$MACOS_TESTS" != failed ]; then
+            mv artifacts/sysmanage-agent-macos-pkg-linux artifacts/sysmanage-agent-macos-pkg
+            printf '\nBuilt on Linux (installer/macos-linux/): no Mac runner finished in time.\n' \
+              >> artifacts/sysmanage-agent-macos-pkg/macos-signing.md
+            echo "Shipping the Linux-built macOS package."
+          elif [ ! -d artifacts/sysmanage-agent-macos-pkg ]; then
+            echo "No macOS package in this release (attach-macos-late attaches the Mac one if it finishes and its tests did not fail)."
+          fi
+          rm -rf artifacts/sysmanage-agent-macos-pkg-linux
           if [ "$INCLUDE_WHEELS" != true ]; then
             rm -rf artifacts/macos-x86_64-wheels
             echo "The Intel macOS wheels are not in this release (attach-macos-late attaches them if they finish)."
@@ -3754,7 +3845,8 @@ jobs:
           # --drop-prefix).
           legs.append(("sysmanage-agent-macos-pkg", "macOS agent package",
                        ["Build macOS .pkg Package", "Build macOS .pkg Package (attempt 2)",
-                        "Build macOS .pkg Package (attempt 3)"]))
+                        "Build macOS .pkg Package (attempt 3)",
+                        "Build macOS .pkg Package on Linux (fallback)"]))
           for rel in ("7.9", "8.0"):
               for arch in ("arm64", "riscv64"):
                   legs.append((f"sysmanage-agent-openbsd-{rel}-{arch}-pkg", f"OpenBSD {rel} {arch} package",
