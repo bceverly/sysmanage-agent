@@ -178,7 +178,10 @@ check_macho() {
 check_pkg() {
     local info
     info="$(rcodesign print-signature-info "$1" 2>/dev/null)" || die "$1: no readable package signature"
-    grep -q "subject: 'CN=Developer ID Installer: .*($2)" <<<"$info" ||
+    # Apple's own certificates lead with UID=<team>, before CN= (a throwaway
+    # test certificate starts at CN=), and the name may hold a comma
+    # ("BCE Associates, Inc."): match CN= anywhere, tied to the team twice.
+    grep -q "subject: .*CN=Developer ID Installer: .*($2), OU=$2," <<<"$info" ||
         die "$1 carries no Developer ID Installer signature of Team ID $2"
     grep -q 'rsa_signature_verifies: true' <<<"$info" || die "$1: the RSA signature does not verify"
     grep -q 'cms_signature_verifies: true' <<<"$info" || die "$1: the CMS signature does not verify"
