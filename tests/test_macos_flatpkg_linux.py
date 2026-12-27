@@ -121,6 +121,8 @@ def test_xar_round_trip_and_header(tmp_path):
     assert (magic, hsize, version, cksum) == (b"xar!", 28, 1, 1)
     packed = blob[28 : 28 + packed_len]
     assert len(zlib.decompress(packed)) == toc_len
+    # The xar format's own TOC checksum is SHA-1: checked, not chosen.
+    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
     assert blob[28 + packed_len : 28 + packed_len + 20] == hashlib.sha1(packed).digest()
     toc = zlib.decompress(packed).decode()
     # Payload is stored as is (already gzip), the rest compressed, as productbuild does.

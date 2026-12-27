@@ -90,6 +90,8 @@ def _osv_post(queries: list) -> list:
     request = urllib.request.Request(  # noqa: S310 - fixed https URL
         OSV_URL, data=body, headers={"Content-Type": "application/json"}
     )
+    # Fixed https OSV_URL, never caller input.
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310
         return json.load(response)["results"]
 
