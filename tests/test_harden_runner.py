@@ -148,13 +148,56 @@ def test_a_later_step_or_an_unpinned_one_does_not_count(tmp_path):
     assert "six" in _missing(path)
 
 
-def test_block_policy_is_accepted(tmp_path):
+def _blocking(endpoints):
+    listed = "".join(f"            {endpoint}\n" for endpoint in endpoints)
+    return "          egress-policy: block\n          allowed-endpoints: >-\n" + listed
+
+
+def test_block_policy_is_accepted_with_the_github_endpoints(tmp_path):
     path = _write(tmp_path)
     hr.main(["--root", str(tmp_path), "--fix"])
     path.write_text(
-        path.read_text().replace("egress-policy: audit", "egress-policy: block")
+        path.read_text().replace(
+            "          egress-policy: audit\n",
+            _blocking(hr.GITHUB_BASE + ("pypi.org:443",)),
+        )
     )
     assert not _missing(path)
+    first = yaml.safe_load(path.read_text())["jobs"]["six"]["steps"][0]["with"]
+    assert first["egress-policy"] == "block"
+    assert set(first["allowed-endpoints"].split()) == hr.allowed_endpoints(
+        path.read_text()
+    )
+
+
+def test_block_without_the_github_endpoints_fails(tmp_path, capsys):
+    """Block mode without the Actions service endpoints breaks checkout,
+    logs and artifacts in ways that look unrelated (2026-12-26)."""
+    path = _write(tmp_path)
+    hr.main(["--root", str(tmp_path), "--fix"])
+    text = path.read_text()
+    path.write_text(text.replace("egress-policy: audit", "egress-policy: block"))
+    assert _missing(path) == ["alias", "anchored", "four", "six"]
+    path.write_text(
+        text.replace("          egress-policy: audit\n", _blocking(hr.GITHUB_BASE[1:]))
+    )
+    assert hr.main(["--root", str(tmp_path)]) == 1
+    assert "does not allow github.com:443" in capsys.readouterr().out
+    # --fix cannot invent an allowlist: it leaves the file and still fails.
+    before = path.read_text()
+    assert hr.main(["--root", str(tmp_path), "--fix"]) == 1
+    assert path.read_text() == before
+
+
+def test_the_blocking_jobs_list_every_github_endpoint():
+    for path in hr.workflow_paths(REPO):
+        for job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].values():
+            steps = job.get("steps") or [{}]
+            options = steps[0].get("with") or {}
+            if options.get("egress-policy") != "block":
+                continue
+            listed = set(options["allowed-endpoints"].split())
+            assert set(hr.GITHUB_BASE) <= listed, path
 
 
 def test_skip_file_needs_a_reason_and_exempts(tmp_path):

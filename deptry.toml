@@ -37,9 +37,6 @@ DEP002 = [
     # advisory (see requirements.txt).
     "Mako",   # alembic
     "idna",   # aiohttp (yarl)
-    # OPEN (decision for Bryan, 2026-12-25): no importer anywhere in the
-    # agent.  bcrypt is a compiled extension in every package; removing it
-    # touches the lock and about 18 packaging files (cross builds, Alpine,
-    # the RPM specs, the snap, the BSD runtimes, macOS wheels).
-    "bcrypt",
+    # bcrypt removed 2026-12-26 (Bryan approved): no importer anywhere in
+    # the agent; dropped from the lock, the BSD ports, Alpine and the AUR.
 ]

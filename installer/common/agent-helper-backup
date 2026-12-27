@@ -126,7 +126,10 @@ KEY_DIR = "/var/run/sysmanage-agent/backup-keys"
 # (directory, name pattern, mode): agent-helper-files' families, by mode.
 FAMILIES = (
     (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf\Z"), PUBLIC),
-    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc\Z"), PUBLIC),
+    # <policy>.trusted.pq.pub: the signer's post-quantum public key (restate 5.4
+    # dual signatures); refused until 2026-12-27, which stopped every configure.
+    (RESTATE + "/keys", re.compile(rf"^{UUID}((\.trusted)?\.asc|\.trusted\.pq\.pub)\Z"),
+     PUBLIC),
     (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules\Z"), PUBLIC),
     (RESTATE + "/tokens",
      re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token\Z"), SECRET),

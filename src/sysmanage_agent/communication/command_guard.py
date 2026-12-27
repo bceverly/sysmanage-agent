@@ -214,7 +214,7 @@ def accept_announcement(agent, document: Any) -> bool:
     }
     text = json.dumps(record, sort_keys=True)
     _keep_document(agent, document)
-    _pin_helper(identity, document, _stored(agent, "get_stored_host_id_sync"))
+    _pin_helper(identity, document, _stored(agent, "get_stored_host_id_sync"), agent)
     try:
         if path.exists() and path.read_text(encoding="utf-8") == text:
             return True
@@ -237,14 +237,18 @@ def accept_announcement(agent, document: Any) -> bool:
     return True
 
 
-def _pin_helper(identity: str, document: Any, host_id: Optional[str] = None) -> None:
+def _pin_helper(
+    identity: str, document: Any, host_id: Optional[str] = None, agent: Any = None
+) -> None:
     """The root helper pins this identity now, at enrollment, and records
-    this host's id with it (28.3)."""
+    this host's id with it (28.3); a helper still bound to this host's
+    deleted id is rebound with the server's signed statement (2026-12-27)."""
     # pylint: disable-next=import-outside-toplevel
-    from src.sysmanage_agent.core import helper_pin
+    from src.sysmanage_agent.core import helper_pin, helper_rebind
 
+    rebind = helper_rebind.fetcher(agent, host_id) if agent and host_id else None
     try:
-        helper_pin.pin(identity, document, host_id=host_id)
+        helper_pin.pin(identity, document, host_id=host_id, rebind=rebind)
     except Exception as error:  # pylint: disable=broad-except
         logger.warning("Root helper identity pin failed: %s", error)
 
@@ -264,7 +268,7 @@ def pin_helper_for_host(agent) -> None:
         )
     except signed_command.Refused:
         return
-    _pin_helper(identity, document, host_id)
+    _pin_helper(identity, document, host_id, agent)
 
 
 def request_refresh() -> None:

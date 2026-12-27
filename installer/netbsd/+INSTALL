@@ -107,6 +107,10 @@ POST-INSTALL)
 		install -m 0644 -o root -g wheel \
 			${PKG_PREFIX}/share/examples/sysmanage-agent-helper.json "$HELPER_RULES"
 	fi
+	# CONF_FILES never brings a new section into a file that exists: the root
+	# helper adds the ones this version brings, with their defaults (nothing
+	# already in it changes; the old file is kept beside it).
+	${PKG_PREFIX}/sbin/sysmanage-agent-helper upgrade-rules || true
 	# Upgrade: the root helper obeys signed commands only for this host
 	# (28.3).  A helper pinned by an earlier version records the host id the
 	# agent registered with (its database), once; no database, nothing to do.

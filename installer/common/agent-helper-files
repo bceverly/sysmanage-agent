@@ -118,7 +118,7 @@ RESTATE = "/etc/restate"
 KEY_NAME = re.compile(rf"^{UUID}-\d{{1,2}}\.key\Z")
 FAMILIES = (
     (RESTATE + "/jobs.d", re.compile(rf"^{UUID}\.[a-z][a-z0-9_-]{{0,63}}\.conf\Z")),
-    (RESTATE + "/keys", re.compile(rf"^{UUID}(\.trusted)?\.asc\Z")),
+    (RESTATE + "/keys", re.compile(rf"^{UUID}((\.trusted)?\.asc|\.trusted\.pq\.pub)\Z")),
     (RESTATE + "/rules.d", re.compile(rf"^{UUID}(\.netmounts|\.self)?\.rules\Z")),
     (RESTATE + "/tokens",
      re.compile(rf"^{UUID}(\.previous|\.(replica|offsite)\.{UUID})?\.token\Z")),

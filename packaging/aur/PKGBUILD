@@ -20,7 +20,6 @@
 #   aiohttp      -> python-aiohttp
 #   cryptography -> python-cryptography
 #   psutil       -> python-psutil
-#   bcrypt       -> python-bcrypt
 #   aiofiles     -> python-aiofiles
 #   SQLAlchemy   -> python-sqlalchemy
 #   alembic      -> python-alembic
@@ -36,7 +35,6 @@ depends=(
     'python>=3.11'
     'python-aiohttp'
     'python-yaml'
-    'python-bcrypt'
     'python-psutil'
     'python-cryptography'
     'python-websockets'

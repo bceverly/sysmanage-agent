@@ -40,7 +40,7 @@ def _family(env, index):
 
 @pytest.mark.parametrize("index, name", [
     (0, f"{PID}.capture.conf"), (1, f"{PID}.asc"), (1, f"{PID}.trusted.asc"),
-    (2, f"{PID}.rules"), (2, f"{PID}.netmounts.rules"), (3, f"{PID}.previous.token"),
+    (1, f"{PID}.trusted.pq.pub"), (2, f"{PID}.rules"), (2, f"{PID}.netmounts.rules"), (3, f"{PID}.previous.token"),
     (3, f"{PID}.replica.{RUN}.token"), (4, f"{PID}.offsite.{RUN}.pem"),
     (5, "xfer-host.conf"), (6, f"{RUN}-0.key"), (8, "db.lck"),
 ])  # fmt: skip
@@ -59,6 +59,8 @@ def test_a_run_directorys_file_goes(env):
     lambda e: os.path.join(_family(e, 0), "passwd"),
     lambda e: os.path.join(_family(e, 0), f"{PID}.capture.conf.bak"),
     lambda e: os.path.join(_family(e, 1), f"{PID}.conf"),
+    lambda e: os.path.join(_family(e, 1), f"{PID}.pq.pub"),
+    lambda e: os.path.join(_family(e, 1), f"{PID}.trusted.pq.pub.bak"),
     lambda e: os.path.join(str(e.base), f"{PID}.capture.conf"),
     lambda e: os.path.join(e.part["RESTATE"], "clone", RUN, "other"),
     lambda e: os.path.join(e.part["RESTATE"], "clone", "not-a-uuid", "token"),

@@ -304,6 +304,11 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # restate 5.4: checks index.sig.pq too, so the server sends the
         # signer's post-quantum public key beside the OpenPGP one.
         found.append(DUAL_SIGNATURES)
+        # ...and this agent can store that key (its root helper takes
+        # <policy>.trusted.pq.pub in /etc/restate/keys): the server sends the
+        # key only then.  Agents before 3.16.1.52 refused the file, and every
+        # configure with it failed (production, 2026-12-27).
+        found.append(TRUSTED_PQ_FILE)
     if rekeys(features) and rekeys_protected(features):
         # restate 5.5: a rekey through the proxy signs again each index it
         # rewrites (``sign_with``), so the server may offer the rekey -- and
@@ -315,6 +320,7 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
 
 
 DUAL_SIGNATURES = "dual_signatures"
+TRUSTED_PQ_FILE = "trusted_pq_file"
 REKEY = "rekey"
 REKEY_UNDO = "rekey_undo"
 
@@ -435,6 +441,9 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # once AND its restate-proxy serves index.sig.pq -- an older proxy
         # refuses the file, so no snapshot is dual-signed before both are.
         (DUAL_SIGNATURES, _dual_signatures),
+        # This agent stores the signer's post-quantum public key there (see
+        # host_abilities): the server sends it to the storage host only then.
+        (TRUSTED_PQ_FILE, _dual_signatures),
         # Rekey (restate 5.5): its proxy takes the re-signed indexes of a
         # rekey session, and its restate drops the undo journal as a job.
         (REKEY_UNDO, _rekey_undo),
@@ -446,8 +455,30 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # once its identity is confirmed (``destroy``).
         (REPO_LIST, lambda f: (f or {}).get("repos") is True),
         (REPO_DESTROY, lambda f: (f or {}).get("destroy") is True),
+        # restate 6.0.0.10: a rekey run here rewrites the stale .sum of each
+        # pack an older rekey moved (``rekey_sums``), and a copy from a
+        # rekeyed repository brings an older copy across (``copy_rewrap``).
+        (REKEY_SUMS, repairs_sums),
+        (COPY_REWRAP, copies_rewrapped),
     )
     return [name for name, check in checks if check(features)]
+
+
+REKEY_SUMS = "rekey_sums"
+COPY_REWRAP = "copy_rewrap"
+
+
+def repairs_sums(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 6.0.0.10: a rekey writes each moved pack's .sum, and one run
+    on the storage host writes again those an older rekey left stale."""
+    return rekeys(features) and (features or {}).get(REKEY_SUMS) is True
+
+
+def copies_rewrapped(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 6.0.0.10: ``copy`` from a rekeyed repository gives each file
+    an older copy holds with the same data the source's new header (no
+    secret key, kilobytes sent), where before it refused the snapshot."""
+    return copies_remote(features) and (features or {}).get(COPY_REWRAP) is True
 
 
 REPO_LIST = "repo_list"

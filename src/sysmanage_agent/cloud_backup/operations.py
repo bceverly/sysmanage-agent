@@ -33,6 +33,7 @@ import shutil
 import subprocess  # nosec B404  # fixed argv, no shell
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.i18n import _
 from src.sysmanage_agent.core.agent_privileges import elevate
 from src.sysmanage_agent.core import root_backup
 from src.sysmanage_agent.backup import host_mount
@@ -292,9 +293,9 @@ class CloudBackupOperations:
             return self._refusal("invalid_request", str(error))
         if tool.method() is None:
             return self._refusal(tool.REASON_WRONG_PLATFORM,
-                                 "icloudpd is not offered on this system")  # fmt: skip
+                                 _("icloudpd is not offered on this system"))  # fmt: skip
         if "enable" in self._busy:
-            return self._refusal("busy", "iCloud backup is already being enabled")
+            return self._refusal("busy", _("iCloud backup is already being enabled"))
         self._busy.add("enable")
         self._spawn(self._enable(run_id, storage))
         return {"success": True, "started": True, "run_id": run_id}
@@ -347,9 +348,9 @@ class CloudBackupOperations:
         found = await asyncio.to_thread(tool.installed, self.state_dir, _read_text)
         if found is None:
             return self._refusal(tool.REASON_MISSING_TOOL,
-                                 "icloudpd is not installed: enable iCloud backup first")  # fmt: skip
+                                 _("icloudpd is not installed: enable iCloud backup first"))  # fmt: skip
         if job["dir_name"] in self._busy:
-            return self._refusal("busy", "a job for this account is already running")
+            return self._refusal("busy", _("a job for this account is already running"))
         self._busy.add(job["dir_name"])
         self._spawn(self._job(job, found))
         return {"success": True, "started": True, "run_id": job["run_id"]}
@@ -460,9 +461,9 @@ class CloudBackupOperations:
                 result = await self._icloudpd(job, executable, xmp=False)
                 if result.get("status") == runner.OK and not result.get("message"):
                     result["message"] = (
-                        "Downloaded without XMP sidecar files: icloudpd "
-                        f"{version} crashed writing one"
-                    )
+                        _("Downloaded without XMP sidecar files: icloudpd %s "
+                          "crashed writing one") % version
+                    )  # fmt: skip
             result["tool_version"] = version
             if transfer:
                 photos, size = await asyncio.to_thread(library_size, job["directory"])
@@ -495,6 +496,6 @@ class CloudBackupOperations:
         await self._result(run_id, "remove", {
             "status": runner.OK if removed else runner.FAILED,
             "reason": None if removed else "remove_failed",
-            "message": None if removed else f"{session} could not be removed",
+            "message": None if removed else _("%s could not be removed") % session,
         })  # fmt: skip
         return {"success": removed, "run_id": run_id}

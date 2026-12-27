@@ -97,10 +97,26 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Every endpoint this job's audit runs reached (2026-12-24 to 26,
+          # both repositories); anything else is refused.  A new one: add it
+          # here with its reason.  GitHub's own are required by
+          # scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            pypi.org:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,10 +150,21 @@ jobs:
       contents: read
       actions: read
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Every endpoint this job's audit runs reached (2026-12-24 to 26,
+          # both repositories); anything else is refused.  A new one: add it
+          # here with its reason.  GitHub's own are required by
+          # scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -398,8 +425,9 @@ jobs:
   # packages build-ubuntu made byte for byte.  A difference means something
   # other than the source decided what shipped (a clock, a path, a moved
   # download, or a tampered build machine), and fails this job with the files
-  # that differ.  Not a prerequisite of the release (yet): a failure here is
-  # reported, it does not hold back a release that is otherwise ready.
+  # that differ.  A prerequisite of the release since 2026-12-26 (Bryan's
+  # 2026-12-23 decision, once a tag run passed: v3.16.1.48 reproduced both
+  # amd64 and both arm64 packages): a difference holds the release back.
   # Proven locally 2026-12-23: two builds in an Ubuntu 24.04 container, in
   # different directories a minute apart, made the same .deb.
   #
@@ -859,7 +887,8 @@ jobs:
   # the el9 x86_64 RPM on a fresh runner, from the same commit with
   # build-centos's own steps (the YAML anchors), must match the RPM
   # build-centos made byte for byte; a difference fails this job with what
-  # differs.  Like reproduce-deb, not a prerequisite of the release (yet).
+  # differs.  Like reproduce-deb, a prerequisite of the release since
+  # 2026-12-26 (v3.16.1.48 reproduced its RPM, sha256 26af8387...).
   # Proven locally 2026-12-25: two builds in an Ubuntu 24.04 container, in
   # different directories a minute apart, each downloading its own wheels,
   # made the same RPM (sha256 04c540af...).
@@ -3551,7 +3580,7 @@ jobs:
     # at most MAC_WAIT_MINUTES for them; attach-macos-late attaches what
     # finishes later.  The package is left out when the macOS tests failed
     # in CI (needs.ci.outputs.macos, scripts/release_macos.py).
-    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch]
+    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
@@ -3569,7 +3598,11 @@ jobs:
       && needs.build-flatpak.result == 'success'
       && needs.build-openbsd-packages.result == 'success'
       && needs.build-alpine.result == 'success'
-      && needs.pq-native-arch.result == 'success' }}
+      && needs.pq-native-arch.result == 'success'
+      && needs.reproduce-deb.result == 'success'
+      && needs.reproduce-rpm.result == 'success'
+      && (needs.behavior-gate.result == 'success'
+          || (needs.behavior-gate.result == 'skipped' && !startsWith(github.ref, 'refs/tags/'))) }}
 
     steps:
       - name: Harden the runner (audit outbound calls)
@@ -5495,12 +5528,147 @@ jobs:
           python3 -I scripts/release_macos.py swap-notes "${args[@]}"
           gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
 
+  # ROADMAP 28.28, behavior diff as a release GATE (Bryan 2026-12-23): before
+  # anything is published, malcontent compares the source and the amd64 /
+  # x86_64 Linux packages of this tag with the previous release's, and
+  # scripts/behavior_gate.py fails the job on any new HIGH or CRITICAL
+  # capability that behavior-explained.txt does not explain (a planted
+  # reverse shell, a downloader, persistence...).  The release needs it.
+  # Only packages both releases have are compared (a new package would show
+  # every file as added).  The advisory behavior-diff after the release still
+  # covers every package at medium and above.
+  behavior-gate:
+    name: Behavior diff gate (before publishing)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs: [build-ubuntu, build-centos]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build-ubuntu.result == 'success' && needs.build-centos.result == 'success' }}
+    permissions:
+      contents: read  # the previous release's assets and this tag's artifacts
+    env:
+      # malcontent v1.28.5 (index digest, 2026-12-14), as behavior-diff.
+      MALCONTENT_IMAGE: cgr.dev/chainguard/malcontent@sha256:46b45242a3d89440b98e32527383f61edabe538c711aab360a57d8dfdcbc7bba
+    steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The malcontent pull below: mirror.gcr.io and no stale Docker Hub login.
+      - uses: ./.github/actions/harden-docker
+
+      - name: Download this tag's .deb packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sysmanage-agent-deb-amd64
+          path: gate-new
+
+      - name: Download this tag's RPM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sysmanage-agent-rpm-x86_64
+          path: gate-new
+
+      - name: Gather both sides
+        id: gather
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The newest PUBLISHED release older than this tag, by version.  Tags
+          # whose release run has not published yet (or never did) have no
+          # release and are skipped, so a gap (v3.16.1.22 -> .49) compares
+          # with the last one users actually have.
+          prev=$(gh release list --repo "$REPO" --exclude-drafts --exclude-pre-releases --limit 100 \
+                   --json tagName --jq '.[].tagName' \
+                 | grep -E '^v[0-9]+(\.[0-9]+)+$' \
+                 | { cat; echo "$TAG"; } | sort -V -u \
+                 | grep -B1 -xF "$TAG" | grep -vxF "$TAG" | tail -1 || true)
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+          if [ -z "$prev" ]; then
+            echo "::notice::No earlier release to compare with; nothing to gate."
+            exit 0
+          fi
+          base="$RUNNER_TEMP/gate"
+          mkdir -p "$base/old/source" "$base/new/source" "$base/prev"
+          # The source as the tags have it, without a versioned top directory.
+          git archive --format=tar HEAD | tar -x -C "$base/new/source"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/prev.tar.gz" "https://github.com/$REPO/archive/refs/tags/$prev.tar.gz"
+          tar xzf "$RUNNER_TEMP/prev.tar.gz" --strip-components=1 -C "$base/old/source"
+          gh release download "$prev" --repo "$REPO" --dir "$base/prev" --pattern '*.deb' --pattern '*.rpm' \
+            || echo "::notice::$prev has no .deb or .rpm to download; only the source is compared."
+          # Same name on both sides (VERSION for the version), and only the
+          # packages both have.
+          new_ver=${TAG#v}
+          old_ver=${prev#v}
+          for f in gate-new/*.deb gate-new/*.rpm; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f")
+            old_name=${name//$new_ver/$old_ver}
+            if [ -f "$base/prev/$old_name" ]; then
+              cp "$f" "$base/new/${name//$new_ver/VERSION}"
+              cp "$base/prev/$old_name" "$base/old/${name//$new_ver/VERSION}"
+              echo "compared: ${name//$new_ver/VERSION}"
+            else
+              echo "::notice::$name has no counterpart in $prev; not compared."
+            fi
+          done
+
+      - name: Diff with malcontent and gate
+        if: steps.gather.outputs.prev != ''
+        env:
+          PREV: ${{ steps.gather.outputs.prev }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -uo pipefail
+          base="$RUNNER_TEMP/gate"
+          docker run --rm -v "$base:/mal:ro" "$MALCONTENT_IMAGE" \
+            --format json --min-risk high \
+            diff --file-risk-increase /mal/old /mal/new > "$base/behavior-gate.json" 2> "$base/malcontent.log"
+          code=$?
+          tail -20 "$base/malcontent.log" || true
+          if [ "$code" -ne 0 ]; then
+            echo "::error title=Behavior diff gate::malcontent exited with $code"
+            exit "$code"
+          fi
+          python3 -I scripts/behavior_gate.py "$base/behavior-gate.json" \
+            --explained behavior-explained.txt --root /mal/new | tee "$base/behavior-gate.txt"
+          status=${PIPESTATUS[0]}
+          {
+            echo "### Behavior diff gate: $PREV -> $TAG"
+            echo ""
+            echo '```'
+            head -c 60000 "$base/behavior-gate.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Keep the report
+        if: always() && steps.gather.outputs.prev != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: behavior-gate
+          path: |
+            ${{ runner.temp }}/gate/behavior-gate.json
+            ${{ runner.temp }}/gate/behavior-gate.txt
+          if-no-files-found: warn
+          retention-days: 90
+
   # ROADMAP 28.28, "Behavior diff per release": Chainguard malcontent
   # compares this release's packages and source with the previous release's and lists
   # every file whose capabilities got riskier (new network, exec, crypto,
-  # persistence, ... behavior).  ADVISORY for now: it never fails the
-  # release; it writes the report to the run summary and an artifact, and a
-  # new risky capability needs an explanation in the release notes.  The
+  # persistence, ... behavior).  ADVISORY: it never fails the release
+  # (behavior-gate above is the gate, before publishing, at HIGH and up with
+  # explanations in behavior-explained.txt); this one covers every package
+  # at medium and up and writes the report to the run summary and an
+  # artifact.  The
   # tool runs from its image pinned by digest; nothing is installed.
   behavior-diff:
     name: Behavior diff against the previous release (malcontent, advisory)
@@ -5528,8 +5696,15 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          prev=$(gh release list --repo "$REPO" --exclude-drafts --exclude-pre-releases --limit 50 \
-                   --json tagName --jq '.[].tagName' | grep -vxF "$TAG" | head -1 || true)
+          # The newest PUBLISHED release older than this tag, by version.  Tags
+          # whose release run has not published yet (or never did) have no
+          # release and are skipped, so a gap (v3.16.1.22 -> .49) compares
+          # with the last one users actually have.
+          prev=$(gh release list --repo "$REPO" --exclude-drafts --exclude-pre-releases --limit 100 \
+                   --json tagName --jq '.[].tagName' \
+                 | grep -E '^v[0-9]+(\.[0-9]+)+$' \
+                 | { cat; echo "$TAG"; } | sort -V -u \
+                 | grep -B1 -xF "$TAG" | grep -vxF "$TAG" | tail -1 || true)
           if [ -z "$prev" ]; then
             echo "::notice::No earlier release to compare with; nothing to diff."
             echo "prev=" >> "$GITHUB_OUTPUT"
@@ -6997,10 +7172,21 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Every endpoint this job's audit runs reached (2026-12-24 to 26,
+          # both repositories); anything else is refused.  A new one: add it
+          # here with its reason.  GitHub's own are required by
+          # scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

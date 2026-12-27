@@ -1,0 +1,38 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Explanations for the behavior-diff release gate (scripts/behavior_gate.py,
+# the behavior-gate job in build-and-release.yml).  Before a release is
+# published, malcontent compares its source and amd64 / x86_64 Linux packages
+# with the previous release's; a new HIGH or CRITICAL capability stops the
+# release unless a line here explains it:
+#
+#   <path glob> <behavior id glob> <why this release needs it>
+#
+# The path is malcontent's, relative to the new side: source/<file> for the
+# source, <package with VERSION> * /<path> for a package (malcontent puts
+# its own separator character between the package and the path; match it
+# with *).  Example:
+#
+#   source/tests/fixtures/eicar_*.py malware/* test sample for the malware scanner
+#
+# A line explains the release that needs it; remove it once that release
+# has shipped (the next comparison starts from it).
+
+# Reviewed 2026-12-26 against v3.16.1.24, the latest published release (the
+# first release the gate compares with).
+*scripts/behavior_gate.py impact/remote_access/reverse_shell the gate's own docstring names reverse shells
+*tests/test_behavior_diff_job.py impact/remote_access/reverse_shell test docstring names a planted reverse shell
+*tests/test_behavior_gate.py impact/remote_access/reverse_shell gate test data: a planted reverse shell is the case it refuses
+*tests/test_malware_scan_guard.py impact/remote_access/reverse_shell malware scanner test names a webshell rule
+*tests/test_malware_scan_self.py impact/remote_access/reverse_shell malware scanner self-match test names a webshell rule
+*scripts/vm-wait-network.sh evasion/file/location/pidfile lab VM helper keeps its unbound pid in /tmp
+*src/sysmanage_agent/core/full_disk_access.py evasion/bypass_security/macos/tcc reads TCC.db only to tell whether the agent was granted Full Disk Access
+*tests/test_backup_rekey.py net/ip/host_port test fixture host:port of a lab NAS
+*tests/test_macos_signing.py credential/keychain signing test names the login keychain path
+*tests/test_sudoers_escalations_28_3*.py persist/cron/etc_d sudoers escalation tests prove /etc/cron.d writes are refused
+*tests/test_sudoers_escalations_28_3*.py fs/attributes/chattr sudoers escalation tests prove chattr is refused
+*tests/test_sudoers_escalations_28_3*.py evasion/bypass_security/linux/se_disable sudoers escalation tests prove setenforce is refused
+*src/sysmanage_agent/core/sudo_allowlist.py evasion/bypass_security/linux/se_disable the allowlist names setenforce to refuse it
+*tests/test_virtualization_grant.py fs/permission/modify test asserts a world-writable mode is refused

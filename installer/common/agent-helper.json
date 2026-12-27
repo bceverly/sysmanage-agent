@@ -1,6 +1,6 @@
 {
   "comment": "Rules for sysmanage-agent-helper, the agent's narrow root helper. Default deny: an op whose section is absent or false is refused. Keep this file owned by root and writable by root alone, or the helper reads none of it. See the helper's own header for every field.",
-  "version": 1,
+  "version": 2,
   "playbooks": {
     "comment": "signed: run a playbook only from inside a server-signed apply_config_profile command. directories: also allow playbooks from these root-owned directories. server_identity_sha256: the server identity to trust; empty: the agent pins it once, at enrollment (op pin_identity), when pin_on_first_use is true. A signed request never pins it. host_id (optional): this host's SysManage id; empty: recorded with the enrollment pin, or by root with 'sysmanage-agent-helper bind-host'. A signed command for another host is refused; 'sysmanage-agent-helper reset-pin' (root) clears both.",
     "signed": true,

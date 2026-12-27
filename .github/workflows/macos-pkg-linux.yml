@@ -1,0 +1,117 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# The agent's macOS .pkg built, signed and notarized ON LINUX (a proof, not
+# the release path).  GitHub's macOS pool runs dry; the package holds no code
+# compiled for the Mac by our build (Python sources + the pinned
+# python-build-standalone interpreters), so pkgbuild/productbuild are
+# replaced by installer/macos-linux/flatpkg.py and codesign/productsign/
+# notarytool/stapler by rcodesign (installer/macos-linux/sign-linux.sh).
+# Manual only; it releases nothing.  The artifact is what a real Mac must
+# accept (pkgutil --check-signature, spctl --assess --type install, installer)
+# before build-and-release.yml may switch to it.
+name: macOS package on Linux (proof)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stamp (without the leading v)"
+        required: true
+      notarize:
+        description: "Submit to Apple's notary service and staple"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-pkg-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, sign and notarize the macOS .pkg on Linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    environment: release
+    steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # rcodesign and mkbom, pinned by digest in installer/macos-linux/tools.sh
+      # (bundled-components.yaml build_tools: rcodesign, bomutils).
+      - name: Install rcodesign and mkbom (pinned by digest)
+        run: echo "MACPKG_TOOLS_BIN=$(bash installer/macos-linux/tools.sh "$RUNNER_TEMP/macpkg")" >> "$GITHUB_ENV"
+
+      - name: Build, sign and notarize
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          NOTARIZE: ${{ github.event.inputs.notarize }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_DEVID_APP_P12: ${{ secrets.APPLE_DEVID_APP_P12 }}
+          APPLE_DEVID_INSTALLER_P12: ${{ secrets.APPLE_DEVID_INSTALLER_P12 }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          # Reproducible timestamps: the commit's time.
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          flags=(--sign)
+          [ "$NOTARIZE" = true ] && flags+=(--notarize)
+          bash installer/macos-linux/build-pkg.sh "$VERSION" "${flags[@]}"
+
+      - name: Upload the package (not a release)
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sysmanage-agent-macos-pkg-linux
+          path: |
+            installer/dist/sysmanage-agent-*-macos.pkg
+            installer/dist/sysmanage-agent-*-macos.pkg.sha256
+
+  # Apple's own verdict, when GitHub has a Mac to give: informational only,
+  # never blocking (that is the point of building on Linux).
+  check-on-mac:
+    name: Check the Linux-built package on macOS (informational)
+    needs: [build]
+    runs-on: macos-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sysmanage-agent-macos-pkg-linux
+      - name: pkgutil, spctl, stapler, payload signatures, installer
+        run: |
+          set -euo pipefail
+          pkg="$(ls sysmanage-agent-*-macos.pkg)"
+          pkgutil --check-signature "$pkg"
+          spctl --assess --type install -vv "$pkg"
+          xcrun stapler validate "$pkg"
+          pkgutil --expand-full "$pkg" expanded
+          find expanded -type f -perm -u+x -o -name '*.dylib' -o -name '*.so' | while read -r f; do
+            if file "$f" | grep -q Mach-O; then codesign --verify --strict --verbose=2 "$f"; fi
+          done
+          sudo installer -pkg "$pkg" -target / -verboseR
+          pkgutil --pkg-info com.sysmanage.agent
+          pkgutil --files com.sysmanage.agent | grep -c .
+          /opt/sysmanage-agent/python/bin/python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'
+          codesign -dvv /opt/sysmanage-agent/python/bin/python3.12 2>&1 | grep -E 'Identifier|TeamIdentifier|flags'

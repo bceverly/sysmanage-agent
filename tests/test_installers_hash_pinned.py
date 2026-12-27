@@ -270,3 +270,20 @@ def test_a_release_never_publishes_an_unsigned_flatpak_summary():
     start = workflow.index('elif [ "${APT_SIGN_REQUIRED:-0}" = "1" ]; then')
     branch = workflow[start : workflow.index("else", start)]
     assert "FP_FAILED=1" in branch
+
+
+def test_ci_and_tool_venvs_take_pip_from_its_hashed_pin():
+    """``pip install --upgrade pip`` fetched whatever pip PyPI served
+    (ROADMAP 28.28, 2026-12-26): every CI job and tool venv installs pip
+    from requirements-lock-pip.txt with --require-hashes.  The latest-deps
+    canary takes the newest of everything on purpose."""
+    unpinned = re.compile(r"install(?: --quiet)? (?:--upgrade|-U) pip\b")
+    paths = [ROOT / "Makefile"] + sorted((ROOT / ".github/workflows").glob("*.yml"))
+    found = [
+        f"{path.relative_to(ROOT)}:{number}"
+        for path in paths
+        if path.name != "latest-deps-canary.yml"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if unpinned.search(line)
+    ]
+    assert not found, found

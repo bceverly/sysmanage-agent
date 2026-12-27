@@ -35,8 +35,10 @@
 # minor and of the pinned OpenSSL line, by the rules above; its pull request
 # writes both digests (the upstream one checked against the downloaded
 # bytes, then their SHA-512).  Another minor or line (CPython 3.13, OpenSSL
-# 3.6) is a person's change.  SQLite and libffi are moved by hand, both
-# digests together.
+# 3.6) is a person's change.  SQLite and libffi are kept current by the same
+# workflow (scripts/pinned_source_refresh.py, 2026-12-26): SQLite checked
+# against sqlite.org's SHA3-256, libffi against GitHub's SHA-256, both
+# digests written together.
 
 PY_VERSION=3.12.16
 PY_URL=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz

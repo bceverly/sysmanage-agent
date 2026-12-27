@@ -32,7 +32,6 @@ RUN_DEPENDS =		net/py-websockets${MODPY_FLAVOR} \
 			textproc/py-yaml${MODPY_FLAVOR} \
 			www/py-aiohttp${MODPY_FLAVOR} \
 			security/py-cryptography${MODPY_FLAVOR} \
-			security/py-bcrypt${MODPY_FLAVOR} \
 			sysutils/py-psutil${MODPY_FLAVOR} \
 			databases/py-sqlalchemy${MODPY_FLAVOR} \
 			databases/py-alembic${MODPY_FLAVOR} \

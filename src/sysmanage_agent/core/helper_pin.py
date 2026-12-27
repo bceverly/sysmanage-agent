@@ -23,15 +23,17 @@ helper records it with a pin it made at enrollment (the same request, or
 within a day of it, when the agent registers after first fetching the keys)
 and from then on obeys only commands signed for that host.  A helper pinned
 earlier is bound by root (``sysmanage-agent-helper bind-host``, run by the
-package upgrade where it can); a host registered again needs root's
+package upgrade where it can).  A host deleted and registered again on the
+same server is rebound with the server's signed statement (helper_rebind,
+2026-12-27); one moved to another server needs root's
 ``sysmanage-agent-helper reset-pin``.
 """
 
 import logging
 import threading
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Optional, Set, Tuple
 
-from src.sysmanage_agent.core import root_helper
+from src.sysmanage_agent.core import helper_rebind, root_helper
 
 logger = logging.getLogger(__name__)
 
@@ -41,20 +43,53 @@ _lock = threading.Lock()
 
 
 def pin(
-    identity: str, document: Any, request=None, host_id: Optional[str] = None
+    identity: str,
+    document: Any,
+    request=None,
+    host_id: Optional[str] = None,
+    rebind: Optional[Callable[[str], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Pin ``identity`` (from ``document``) in the helper, with this host's
     id when the agent has one, once per process and host id.  Blocking: call
     it from a thread.  The helper's answer, or ``{}`` when there is nothing
-    to do (no helper, a root agent, already settled)."""
+    to do (no helper, a root agent, already settled, a rebind under way).
+
+    ``rebind`` fetches the server's rebind statement from an old host id
+    (helper_rebind.fetcher): with it, a helper bound to another (deleted)
+    host is rebound to this one and pinned again."""
     key = (identity, str(host_id or ""))
     with _lock:
         if key in _settled or not root_helper.available():
             return {}
+    if helper_rebind.busy(host_id):
+        return {}
     payload = {"op": "pin_identity", "announcement": document}
     if host_id:
         payload["host_id"] = str(host_id)
-    answer = (request or root_helper.request_sync)(payload, timeout=PIN_TIMEOUT)
+    request = request or root_helper.request_sync
+    answer = request(payload, timeout=PIN_TIMEOUT)
+    code = answer.get("code")
+    if code == "bound_other" and rebind and host_id and answer.get("bound_host_id"):
+        done = helper_rebind.rebind(
+            str(host_id), answer.get("bound_host_id"), document, rebind, request
+        )
+        if done:
+            return pin(identity, document, request, host_id)
+        if done is None:
+            return answer  # try again next time
+        return _settle(key, identity, host_id, answer, reported=True)
+    return _settle(key, identity, host_id, answer)
+
+
+def _settle(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    key: Tuple[str, str],
+    identity: str,
+    host_id: Optional[str],
+    answer: Dict[str, Any],
+    reported: bool = False,
+) -> Dict[str, Any]:
+    """Report the helper's answer (``reported``: a failed rebind already
+    did) and remember it for this process."""
     code = answer.get("code")
     if answer.get("ok"):
         if answer.get("pinned"):
@@ -67,12 +102,14 @@ def pin(
             identity,
         )
     elif code == "bound_other":
-        logger.error(
-            "Root helper is bound to another host than this agent's (%s): signed "
-            "root operations will be refused until an administrator runs "
-            "'sysmanage-agent-helper reset-pin' as root and restarts the agent",
-            host_id,
-        )
+        if not reported:
+            logger.error(
+                "Root helper is bound to another host than this agent's (%s): "
+                "signed root operations will be refused until an administrator "
+                "runs 'sysmanage-agent-helper reset-pin' as root and restarts "
+                "the agent",
+                host_id,
+            )
     elif code != "unknown_op":  # an older helper: it still pins on first use
         return answer  # try again next time
     if answer.get("ok") and host_id and answer.get("host_id", host_id) is None:

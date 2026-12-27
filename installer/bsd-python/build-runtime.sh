@@ -329,7 +329,7 @@ if [ -n "$(find "$PREFIX" -type l)" ]; then
 fi
 # A venv, as the agent makes for the icloudpd tool.
 "$PY" -I -m venv "$WORK/venv" && "$WORK/venv/bin/python" -I -c "import pip" || BAD=1
-RUNTIME_IMPORTS=${RUNTIME_IMPORTS:-aiohttp aiofiles alembic bcrypt cryptography defusedxml mako packaging psutil sqlalchemy websockets yaml}
+RUNTIME_IMPORTS=${RUNTIME_IMPORTS:-aiohttp aiofiles alembic cryptography defusedxml mako packaging psutil sqlalchemy websockets yaml}
 export RUNTIME_IMPORTS
 # Warnings are errors (OpenSSL's legacy-provider warning would print at
 # every start), except third-party DeprecationWarnings: pyasn1's, raised

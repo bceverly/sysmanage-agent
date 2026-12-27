@@ -29,6 +29,7 @@ import shutil
 import tempfile
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.i18n import N_, _
 from src.sysmanage_agent.cloud_backup import layout
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
 
@@ -41,13 +42,22 @@ HELPER = posixpath.join(posixpath.dirname(__file__), "notes_export_helper.py")
 AGENT_PYTHON = "/opt/sysmanage-agent/venv/bin/python3"
 EXPORT_SECONDS = 3600
 
-FULL_DISK_ACCESS = (
+# %s is AGENT_PYTHON; translated where it is raised (full_disk_access()).
+FULL_DISK_ACCESS = N_(
     "macOS keeps Notes private, so the SysManage agent needs Full Disk Access "
     "to export them. On this Mac, open System Settings, Privacy & Security, "
     "Full Disk Access; press +, press Command-Shift-G, type "
-    f"{AGENT_PYTHON} and add it; then restart the agent "
+    "%s and add it; then restart the agent "
     "(sudo launchctl kickstart -k system/com.sysmanage.agent) and press Run now."
 )
+
+
+def full_disk_access() -> str:
+    """The Full Disk Access instructions, in the agent's language."""
+    return _(FULL_DISK_ACCESS) % AGENT_PYTHON
+
+
+NO_DATABASE = N_("This user has no Notes database on this Mac yet: open Notes once.")
 
 
 class NotesRefused(Exception):
@@ -116,14 +126,20 @@ def find_user(
     if notes_off:
         raise NotesRefused(
             "notes_not_synced",
-            f"{apple_id} is signed into iCloud for {notes_off} on this Mac, but "
-            "Notes is turned off there (System Settings, Apple Account, iCloud, "
-            "Notes).",
+            _(
+                "%(apple_id)s is signed into iCloud for %(user)s on this Mac, but "
+                "Notes is turned off there (System Settings, Apple Account, iCloud, "
+                "Notes)."
+            )
+            % {"apple_id": apple_id, "user": notes_off},
         )
     raise NotesRefused(
         "not_signed_in",
-        f"No user on this Mac is signed into iCloud as {apple_id}, so its notes "
-        "are not here. Choose a Mac signed into that Apple ID.",
+        _(
+            "No user on this Mac is signed into iCloud as %s, so its notes "
+            "are not here. Choose a Mac signed into that Apple ID."
+        )
+        % apple_id,
     )
 
 
@@ -143,17 +159,11 @@ def container_of(home: str) -> str:
     try:
         names = os.listdir(container)
     except PermissionError as error:
-        raise NotesRefused("full_disk_access", FULL_DISK_ACCESS) from error
+        raise NotesRefused("full_disk_access", full_disk_access()) from error
     except OSError as error:
-        raise NotesRefused(
-            "no_notes_database",
-            "This user has no Notes database on this Mac yet: open Notes once.",
-        ) from error
+        raise NotesRefused("no_notes_database", _(NO_DATABASE)) from error
     if DATABASE not in names:
-        raise NotesRefused(
-            "no_notes_database",
-            "This user has no Notes database on this Mac yet: open Notes once.",
-        )
+        raise NotesRefused("no_notes_database", _(NO_DATABASE))
     return container
 
 
@@ -212,7 +222,7 @@ def export_with(
     summary = summary_of(output)
     if code != 0 or not summary:
         outcome.stop(
-            pr.FAILED, "tool_failed", f"the Notes export exited with status {code}"
+            pr.FAILED, "tool_failed", _("the Notes export exited with status %s") % code
         )
         return outcome.as_dict()
     outcome.downloaded = int(summary.get("written") or 0)
@@ -223,8 +233,8 @@ def export_with(
                         "folders") if isinstance(summary.get(k), int)}  # fmt: skip
     message = None
     if outcome.details.get("locked"):
-        message = (f"{outcome.details['locked']} locked note(s) were left out: "
-                   "unlock them in Notes to include them.")  # fmt: skip
+        message = (_("%d locked note(s) were left out: unlock them in Notes to "
+                     "include them.") % outcome.details["locked"])  # fmt: skip
     outcome.stop(pr.OK, "some_locked" if message else None, message)
     result = outcome.as_dict()
     result.update(items_local=outcome.details.get("notes"))

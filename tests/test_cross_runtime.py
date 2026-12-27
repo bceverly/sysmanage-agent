@@ -536,7 +536,7 @@ def test_the_smoke_test_runs_the_native_checks():
         'assert kex == ["kex=X25519MLKEM768"], kex',
         "-I -m venv",
         "-m pip freeze --all",
-        "RUNTIME_IMPORTS=${RUNTIME_IMPORTS:-aiohttp aiofiles alembic bcrypt cryptography "
+        "RUNTIME_IMPORTS=${RUNTIME_IMPORTS:-aiohttp aiofiles alembic cryptography "
         "defusedxml mako packaging psutil sqlalchemy websockets yaml}",
     ):
         assert needle in smoke and needle in native, needle

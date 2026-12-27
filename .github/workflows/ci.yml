@@ -82,10 +82,21 @@ jobs:
       tested: ${{ steps.find.outputs.tested }}
       macos: ${{ steps.find.outputs.macos }}
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Every endpoint this job's audit runs reached (2026-12-24 to 26,
+          # both repositories); anything else is refused.  A new one: add it
+          # here with its reason.  GitHub's own are required by
+          # scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
 
       # The suites need not run again when every job of the push run on main
       # passed EXCEPT the macOS test legs (and the jobs that need one): a
@@ -156,7 +167,7 @@ jobs:
 
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --require-hashes -r requirements-lock-pip.txt
         pip install -c constraints-test.txt -r requirements.txt
         pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio hypothesis pytest-timeout
 
@@ -304,7 +315,7 @@ jobs:
 
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --require-hashes -r requirements-lock-pip.txt
         pip install -c constraints-test.txt -r requirements-dev.txt
 
     # requirements-lock.txt (hash-pinned runtime dependencies, ROADMAP 28.28)
@@ -349,7 +360,7 @@ jobs:
     - name: Install Safety
       run: |
         python -m venv /tmp/safety-venv
-        /tmp/safety-venv/bin/python -m pip install --upgrade pip
+        /tmp/safety-venv/bin/python -m pip install --require-hashes -r requirements-lock-pip.txt
         /tmp/safety-venv/bin/python -m pip install -r requirements-safety.txt
 
     - name: Run Safety scan
@@ -396,7 +407,7 @@ jobs:
 
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --require-hashes -r requirements-lock-pip.txt
         pip install -c constraints-test.txt -r requirements.txt
 
     - name: Verify imports and basic functionality
@@ -508,7 +519,7 @@ jobs:
 
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --require-hashes -r requirements-lock-pip.txt
         pip install -c constraints-test.txt -r requirements.txt
         pip install -c constraints-test.txt pytest pytest-cov pytest-asyncio pytest-xdist hypothesis
 
@@ -549,10 +560,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Every endpoint this job's audit runs reached (2026-12-24 to 26,
+          # both repositories); anything else is refused.  A new one: add it
+          # here with its reason.  GitHub's own are required by
+          # scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

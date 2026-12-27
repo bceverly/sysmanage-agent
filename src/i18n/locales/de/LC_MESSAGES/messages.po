@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-23 14:56-0500\n"
+"POT-Creation-Date: 2026-12-27 07:31-0500\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -317,7 +317,7 @@ msgstr ""
 "Die Post-Quanten-Signatur der Serveridentitätsaussage lässt sich nicht "
 "verifizieren"
 
-#: src/sysmanage_agent/backup/clone.py:114
+#: src/sysmanage_agent/backup/clone.py:116
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
@@ -325,19 +325,19 @@ msgstr ""
 "Dieses restate kann aus einem Snapshot keine virtuelle Maschine erstellen; "
 "aktualisieren Sie restate auf 3.5.0.2 oder neuer."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:203
+#: src/sysmanage_agent/backup/clone_mixin.py:220
 #, python-format
 msgid "restate's description of the virtual machine was refused: %s"
 msgstr ""
 "Die Beschreibung der virtuellen Maschine durch restate wurde abgelehnt: %s"
 
-#: src/sysmanage_agent/backup/clone_mixin.py:206
+#: src/sysmanage_agent/backup/clone_mixin.py:223
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr ""
 "Das Build-Blatt enthält keine virtuelle Maschine, die aus diesem Snapshot "
 "erstellt werden kann."
 
-#: src/sysmanage_agent/backup/clone_mixin.py:227
+#: src/sysmanage_agent/backup/clone_mixin.py:244
 msgid "restate wrote no installer seed for the clone."
 msgstr "restate hat keine Installationsvorlage für den Klon geschrieben."
 
@@ -606,39 +606,47 @@ msgstr ""
 "Dieses restate kann keine Offsite-Kopie über restate-proxy lesen; "
 "aktualisieren Sie restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:41
+#: src/sysmanage_agent/backup/rekey_mixin.py:42
 msgid "This host has no encryption key for the backup policy"
 msgstr ""
 "Dieser Host hat keinen Verschlüsselungsschlüssel für die Backup-Richtlinie"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:45
+#: src/sysmanage_agent/backup/rekey_mixin.py:46
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr ""
 "Der aktuelle Schlüssel der Backup-Richtlinie ist kein Post-Quanten-Schlüssel"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:64
+#: src/sysmanage_agent/backup/rekey_mixin.py:65
 msgid "The server sent too many signing keys"
 msgstr "Der Server hat zu viele Signaturschlüssel gesendet"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:80
+#: src/sysmanage_agent/backup/rekey_mixin.py:81
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr ""
 "Dieses restate kann ein Repository nicht neu verschlüsseln; aktualisieren "
 "Sie restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:91
+#: src/sysmanage_agent/backup/rekey_mixin.py:92
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 "Eine Neuverschlüsselung läuft über restate-proxy, das dieser Host nicht "
 "erreichen kann"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:146
+#: src/sysmanage_agent/backup/rekey_mixin.py:162
+msgid ""
+"This restate cannot write a rekeyed repository's checksums again; upgrade "
+"restate to 6.0.0.10 or later."
+msgstr ""
+"Dieses restate kann die Prüfsummen eines neu verschlüsselten Repositorys "
+"nicht erneut schreiben; aktualisieren Sie restate auf 6.0.0.10 oder neuer."
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:168
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
 "Dieses restate kann das Rückgängig-Journal einer Neuverschlüsselung nicht "
 "entfernen; aktualisieren Sie restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:150
+#: src/sysmanage_agent/backup/rekey_mixin.py:170
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
@@ -839,6 +847,418 @@ msgstr ""
 "Dieses restate kann den Snapshot eines anderen Hosts nicht über restate-"
 "proxy als Kopie dieses Hosts wiederherstellen; aktualisieren Sie restate auf"
 " 3.5.0.2 oder neuer."
+
+#: src/sysmanage_agent/cloud_backup/dav.py:71
+msgid "iCloud did not accept the app-specific password."
+msgstr "iCloud hat das app-spezifische Passwort nicht akzeptiert."
+
+#: src/sysmanage_agent/cloud_backup/dav.py:77
+#, python-format
+msgid "The app-specific password could not be had from the server: %s"
+msgstr ""
+"Das app-spezifische Passwort konnte nicht vom Server abgerufen werden: %s"
+
+#: src/sysmanage_agent/cloud_backup/dav.py:109
+msgid ""
+"iCloud did not accept the app-specific password. Make a new one at "
+"account.apple.com (Sign-In and Security, App-Specific Passwords) and enter "
+"it with Edit."
+msgstr ""
+"iCloud hat das app-spezifische Passwort nicht akzeptiert. Erstellen Sie "
+"unter account.apple.com ein neues (Anmeldung und Sicherheit, App-spezifische"
+" Passwörter) und geben Sie es über „Bearbeiten“ ein."
+
+#: src/sysmanage_agent/cloud_backup/dav.py:114
+#, python-format
+msgid "vdirsyncer exited with status %s"
+msgstr "vdirsyncer wurde mit Status %s beendet"
+
+#: src/sysmanage_agent/cloud_backup/drive.py:102
+#, python-format
+msgid "The %(secret)s could not be had from the server: %(error)s"
+msgstr ""
+"Der geheime Wert „%(secret)s“ konnte nicht vom Server abgerufen werden: "
+"%(error)s"
+
+#: src/sysmanage_agent/cloud_backup/drive.py:118
+msgid "rclone asked for a password SysManage does not give it"
+msgstr "rclone hat nach einem Passwort gefragt, das SysManage ihm nicht gibt"
+
+#: src/sysmanage_agent/cloud_backup/drive.py:123
+msgid ""
+"Apple wants a new sign-in for iCloud Drive. Press Connect and enter the two-"
+"factor code."
+msgstr ""
+"Apple verlangt eine neue Anmeldung für iCloud Drive. Klicken Sie auf "
+"„Verbinden“ und geben Sie den Zwei-Faktor-Code ein."
+
+#: src/sysmanage_agent/cloud_backup/drive.py:127
+#: src/sysmanage_agent/cloud_backup/drive.py:273
+#: src/sysmanage_agent/cloud_backup/runner.py:372
+msgid "Apple did not accept the two-factor code."
+msgstr "Apple hat den Zwei-Faktor-Code nicht akzeptiert."
+
+#: src/sysmanage_agent/cloud_backup/drive.py:139
+#: src/sysmanage_agent/cloud_backup/runner.py:389
+msgid "No two-factor code was entered in time."
+msgstr "Es wurde nicht rechtzeitig ein Zwei-Faktor-Code eingegeben."
+
+#: src/sysmanage_agent/cloud_backup/drive.py:167
+#, python-format
+msgid "rclone asked a question SysManage does not answer: %s"
+msgstr "rclone hat eine Frage gestellt, die SysManage nicht beantwortet: %s"
+
+#: src/sysmanage_agent/cloud_backup/drive.py:228
+#: src/sysmanage_agent/cloud_backup/runner.py:239
+#, python-format
+msgid "%d file(s) could not be downloaded; they are tried again next time"
+msgstr ""
+"%d Datei(en) konnten nicht heruntergeladen werden; sie werden beim nächsten "
+"Mal erneut versucht"
+
+#: src/sysmanage_agent/cloud_backup/drive.py:269
+#: src/sysmanage_agent/cloud_backup/runner.py:228
+msgid ""
+"Apple is limiting downloads for this account. Nothing is lost: the download "
+"is tried again after a cooldown."
+msgstr ""
+"Apple begrenzt die Downloads für dieses Konto. Es geht nichts verloren: Der "
+"Download wird nach einer Wartezeit erneut versucht."
+
+#: src/sysmanage_agent/cloud_backup/drive.py:276
+msgid ""
+"Apple did not accept the iCloud Drive sign-in. Check the Apple ID password, "
+"then press Connect and enter the two-factor code."
+msgstr ""
+"Apple hat die Anmeldung bei iCloud Drive nicht akzeptiert. Prüfen Sie das "
+"Apple ID-Passwort, klicken Sie dann auf „Verbinden“ und geben Sie den Zwei-"
+"Faktor-Code ein."
+
+#: src/sysmanage_agent/cloud_backup/drive.py:281
+#: src/sysmanage_agent/cloud_backup/runner.py:273
+msgid ""
+"iCloud data is not reachable from the web for this account. With Advanced "
+"Data Protection on, turn on \"Access iCloud Data on the Web\" on the iPhone "
+"(Settings, your name, iCloud), then try again."
+msgstr ""
+"Die iCloud-Daten dieses Kontos sind über das Web nicht erreichbar. Wenn der "
+"Erweiterte Datenschutz aktiv ist, schalten Sie auf dem iPhone „Auf iCloud-"
+"Daten im Web zugreifen“ ein (Einstellungen, Ihr Name, iCloud) und versuchen "
+"Sie es dann erneut."
+
+#: src/sysmanage_agent/cloud_backup/drive.py:287
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:75
+msgid ""
+"The storage host could not reach iCloud. Check its internet connection, then"
+" try again."
+msgstr ""
+"Der Speicher-Host konnte iCloud nicht erreichen. Prüfen Sie seine "
+"Internetverbindung und versuchen Sie es dann erneut."
+
+#: src/sysmanage_agent/cloud_backup/drive.py:291
+#, python-format
+msgid "rclone exited with status %s"
+msgstr "rclone wurde mit Status %s beendet"
+
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:77
+#: src/sysmanage_agent/cloud_backup/operations.py:353
+msgid "a job for this account is already running"
+msgstr "für dieses Konto läuft bereits ein Auftrag"
+
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:148
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:189
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:221
+#, python-format
+msgid "%s is not installed: press Enable iCloud backup again"
+msgstr ""
+"%s ist nicht installiert: Klicken Sie erneut auf „iCloud-Sicherung "
+"aktivieren“"
+
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:257
+msgid "Notes are exported on a Mac only"
+msgstr "Notizen werden nur auf einem Mac exportiert"
+
+#: src/sysmanage_agent/cloud_backup/kind_tools.py:120
+#, python-brace-format
+msgid ""
+"pyicloud needs cryptography and pydantic-core, which have no prebuilt "
+"packages for {system}, and pip could not build them here. Building them "
+"needs a C compiler and Rust on the storage host (for example: pkg install "
+"rust); install those, then press Repair or upgrade. Photos, iCloud Drive, "
+"Contacts and Calendars are not affected, and a managed Mac can still export "
+"the notes."
+msgstr ""
+"pyicloud benötigt cryptography und pydantic-core, für die es unter {system} "
+"keine vorgefertigten Pakete gibt, und pip konnte sie hier nicht bauen. Zum "
+"Bauen sind ein C-Compiler und Rust auf dem Speicher-Host nötig (zum "
+"Beispiel: pkg install rust); installieren Sie diese und klicken Sie dann auf"
+" „Reparieren oder aktualisieren“. Fotos, iCloud Drive, Kontakte und Kalender"
+" sind nicht betroffen, und ein verwalteter Mac kann die Notizen weiterhin "
+"exportieren."
+
+#: src/sysmanage_agent/cloud_backup/kind_tools.py:220
+#: src/sysmanage_agent/cloud_backup/tool.py:181
+#, python-format
+msgid "%(name)s is larger than %(limit)d bytes"
+msgstr "%(name)s ist größer als %(limit)d Bytes"
+
+#: src/sysmanage_agent/cloud_backup/kind_tools.py:248
+#, python-format
+msgid "%(archive)s holds no %(member)s"
+msgstr "%(archive)s enthält kein %(member)s"
+
+#: src/sysmanage_agent/cloud_backup/kind_tools.py:265
+msgid "rclone is not offered on this system"
+msgstr "rclone wird auf diesem System nicht angeboten"
+
+#: src/sysmanage_agent/cloud_backup/kind_tools.py:276
+#, python-format
+msgid "rclone version answered %s:"
+msgstr "rclone version antwortete mit %s:"
+
+#: src/sysmanage_agent/cloud_backup/kind_tools.py:311
+#, python-format
+msgid "%s needs Python 3.11 to 3.15 on this host; install one, then try again"
+msgstr ""
+"%s benötigt Python 3.11 bis 3.15 auf diesem Host; installieren Sie eine "
+"dieser Versionen und versuchen Sie es dann erneut"
+
+#: src/sysmanage_agent/cloud_backup/notes.py:47
+#, python-format
+msgid ""
+"macOS keeps Notes private, so the SysManage agent needs Full Disk Access to "
+"export them. On this Mac, open System Settings, Privacy & Security, Full "
+"Disk Access; press +, press Command-Shift-G, type %s and add it; then "
+"restart the agent (sudo launchctl kickstart -k system/com.sysmanage.agent) "
+"and press Run now."
+msgstr ""
+"macOS schützt Notizen, daher benötigt der SysManage-Agent "
+"Festplattenvollzugriff, um sie zu exportieren. Öffnen Sie auf diesem Mac "
+"Systemeinstellungen, Datenschutz & Sicherheit, Festplattenvollzugriff; "
+"klicken Sie auf +, drücken Sie Befehl-Umschalt-G, geben Sie %s ein und fügen"
+" Sie es hinzu; starten Sie dann den Agent neu (sudo launchctl kickstart -k "
+"system/com.sysmanage.agent) und klicken Sie auf „Jetzt ausführen“."
+
+#: src/sysmanage_agent/cloud_backup/notes.py:60
+msgid "This user has no Notes database on this Mac yet: open Notes once."
+msgstr ""
+"Dieser Benutzer hat auf diesem Mac noch keine Notizen-Datenbank: Öffnen Sie "
+"Notizen einmal."
+
+#: src/sysmanage_agent/cloud_backup/notes.py:130
+#, python-format
+msgid ""
+"%(apple_id)s is signed into iCloud for %(user)s on this Mac, but Notes is "
+"turned off there (System Settings, Apple Account, iCloud, Notes)."
+msgstr ""
+"%(apple_id)s ist auf diesem Mac für %(user)s bei iCloud angemeldet, aber "
+"Notizen ist dort ausgeschaltet (Systemeinstellungen, Apple Account, iCloud, "
+"Notizen)."
+
+#: src/sysmanage_agent/cloud_backup/notes.py:139
+#, python-format
+msgid ""
+"No user on this Mac is signed into iCloud as %s, so its notes are not here. "
+"Choose a Mac signed into that Apple ID."
+msgstr ""
+"Kein Benutzer auf diesem Mac ist als %s bei iCloud angemeldet, daher sind "
+"die Notizen dieses Kontos nicht hier. Wählen Sie einen Mac, der mit dieser "
+"Apple ID angemeldet ist."
+
+#: src/sysmanage_agent/cloud_backup/notes.py:225
+#, python-format
+msgid "the Notes export exited with status %s"
+msgstr "der Notizen-Export wurde mit Status %s beendet"
+
+#: src/sysmanage_agent/cloud_backup/notes.py:236
+#, python-format
+msgid "%d locked note(s) were left out: unlock them in Notes to include them."
+msgstr ""
+"%d gesperrte Notiz(en) wurden ausgelassen: Entsperren Sie sie in Notizen, um"
+" sie einzuschließen."
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:52
+msgid ""
+"Apple wants a new sign-in for this account. Press Connect on the account (as"
+" for Photos) and enter the two-factor code; Notes uses the same sign-in."
+msgstr ""
+"Apple verlangt eine neue Anmeldung für dieses Konto. Klicken Sie beim Konto "
+"auf „Verbinden“ (wie bei Fotos) und geben Sie den Zwei-Faktor-Code ein; "
+"Notizen verwendet dieselbe Anmeldung."
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:57
+msgid ""
+"This Apple ID has Advanced Data Protection on, so its notes can only be read"
+" on a device that approves it. Use a managed Mac signed into this Apple ID "
+"to export them instead (Edit, From a Mac)."
+msgstr ""
+"Für diese Apple ID ist der Erweiterte Datenschutz aktiv, daher können ihre "
+"Notizen nur auf einem Gerät gelesen werden, das dies genehmigt. Exportieren "
+"Sie sie stattdessen mit einem verwalteten Mac, der mit dieser Apple ID "
+"angemeldet ist (Bearbeiten, Von einem Mac)."
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:62
+msgid ""
+"Apple did not accept the sign-in for this account. Check the Apple ID "
+"password, then press Connect on the account (as for Photos) and enter the "
+"two-factor code."
+msgstr ""
+"Apple hat die Anmeldung für dieses Konto nicht akzeptiert. Prüfen Sie das "
+"Apple ID-Passwort, klicken Sie dann beim Konto auf „Verbinden“ (wie bei "
+"Fotos) und geben Sie den Zwei-Faktor-Code ein."
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:67
+msgid ""
+"Apple is limiting requests for this account. Nothing is lost: the notes are "
+"tried again after a cooldown."
+msgstr ""
+"Apple begrenzt die Anfragen für dieses Konto. Es geht nichts verloren: Die "
+"Notizen werden nach einer Wartezeit erneut versucht."
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:71
+msgid ""
+"This Apple ID keeps no notes in iCloud: turn on Notes for iCloud on one of "
+"its devices, then press Check."
+msgstr ""
+"Diese Apple ID speichert keine Notizen in iCloud: Schalten Sie auf einem "
+"ihrer Geräte Notizen für iCloud ein und klicken Sie dann auf „Überprüfen“."
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:83
+#, python-format
+msgid "%d note(s) could not be downloaded; they are tried again next time"
+msgstr ""
+"%d Notiz(en) konnten nicht heruntergeladen werden; sie werden beim nächsten "
+"Mal erneut versucht"
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:88
+#, python-format
+msgid ""
+"%d locked note(s) were left out: a locked note cannot be read from iCloud."
+msgstr ""
+"%d gesperrte Notiz(en) wurden ausgelassen: Eine gesperrte Notiz kann nicht "
+"aus iCloud gelesen werden."
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:173
+msgid "the Notes download ended without a result"
+msgstr "der Notizen-Download endete ohne Ergebnis"
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:225
+#: src/sysmanage_agent/cloud_backup/runner.py:356
+#, python-format
+msgid "The password could not be had from the server: %s"
+msgstr "Das Passwort konnte nicht vom Server abgerufen werden: %s"
+
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:268
+#, python-format
+msgid ""
+"The Notes download took longer than %d hours and was stopped; it carries on "
+"next time."
+msgstr ""
+"Der Notizen-Download dauerte länger als %d Stunden und wurde angehalten; er "
+"wird beim nächsten Mal fortgesetzt."
+
+#: src/sysmanage_agent/cloud_backup/operations.py:296
+#: src/sysmanage_agent/cloud_backup/tool.py:314
+msgid "icloudpd is not offered on this system"
+msgstr "icloudpd wird auf diesem System nicht angeboten"
+
+#: src/sysmanage_agent/cloud_backup/operations.py:298
+msgid "iCloud backup is already being enabled"
+msgstr "Die iCloud-Sicherung wird bereits aktiviert"
+
+#: src/sysmanage_agent/cloud_backup/operations.py:351
+msgid "icloudpd is not installed: enable iCloud backup first"
+msgstr ""
+"icloudpd ist nicht installiert: Aktivieren Sie zuerst die iCloud-Sicherung"
+
+#: src/sysmanage_agent/cloud_backup/operations.py:464
+#, python-format
+msgid "Downloaded without XMP sidecar files: icloudpd %s crashed writing one"
+msgstr ""
+"Ohne XMP-Begleitdateien heruntergeladen: icloudpd %s ist beim Schreiben "
+"einer solchen Datei abgestürzt"
+
+#: src/sysmanage_agent/cloud_backup/operations.py:499
+#, python-format
+msgid "%s could not be removed"
+msgstr "%s konnte nicht entfernt werden"
+
+#: src/sysmanage_agent/cloud_backup/runner.py:236
+msgid "icloudpd ended without confirming the sign-in"
+msgstr "icloudpd wurde beendet, ohne die Anmeldung zu bestätigen"
+
+#: src/sysmanage_agent/cloud_backup/runner.py:249
+msgid ""
+"iCloud ended its list of photos early, so not every photo was seen. Nothing "
+"is lost: the rest is downloaded on the next run."
+msgstr ""
+"iCloud hat seine Fotoliste vorzeitig beendet, daher wurden nicht alle Fotos "
+"erfasst. Es geht nichts verloren: Der Rest wird beim nächsten Lauf "
+"heruntergeladen."
+
+#: src/sysmanage_agent/cloud_backup/runner.py:256
+msgid "icloudpd crashed while writing a photo's metadata (XMP) file"
+msgstr ""
+"icloudpd ist beim Schreiben der Metadatendatei (XMP) eines Fotos abgestürzt"
+
+#: src/sysmanage_agent/cloud_backup/runner.py:264
+msgid ""
+"Apple did not accept the sign-in for this account. Check the password, then "
+"press Connect and enter the two-factor code."
+msgstr ""
+"Apple hat die Anmeldung für dieses Konto nicht akzeptiert. Prüfen Sie das "
+"Passwort, klicken Sie dann auf „Verbinden“ und geben Sie den Zwei-Faktor-"
+"Code ein."
+
+#: src/sysmanage_agent/cloud_backup/runner.py:280
+#, python-format
+msgid "icloudpd exited with status %s"
+msgstr "icloudpd wurde mit Status %s beendet"
+
+#: src/sysmanage_agent/cloud_backup/runner.py:348
+msgid "Apple did not accept the password for this account."
+msgstr "Apple hat das Passwort für dieses Konto nicht akzeptiert."
+
+#: src/sysmanage_agent/cloud_backup/runner.py:367
+msgid ""
+"Apple wants a new sign-in for this account. Press Connect and enter the two-"
+"factor code."
+msgstr ""
+"Apple verlangt eine neue Anmeldung für dieses Konto. Klicken Sie auf "
+"„Verbinden“ und geben Sie den Zwei-Faktor-Code ein."
+
+#: src/sysmanage_agent/cloud_backup/runner.py:401
+msgid ""
+"This Apple ID uses Apple's older two-step verification, which is not "
+"supported. Turn on two-factor authentication for it, then press Connect."
+msgstr ""
+"Diese Apple ID verwendet die ältere zweistufige Bestätigung von Apple, die "
+"nicht unterstützt wird. Schalten Sie dafür die Zwei-Faktor-Authentifizierung"
+" ein und klicken Sie dann auf „Verbinden“."
+
+#: src/sysmanage_agent/cloud_backup/tool.py:190
+#, python-format
+msgid "%s: SHA-256 does not match the pin"
+msgstr "%s: SHA-256 stimmt nicht mit dem festgelegten Wert überein"
+
+#: src/sysmanage_agent/cloud_backup/tool.py:226
+#, python-format
+msgid "the hash lock for %(lock)s is missing (%(error)s)"
+msgstr "die Hash-Sperrdatei für %(lock)s fehlt (%(error)s)"
+
+#: src/sysmanage_agent/cloud_backup/tool.py:276
+msgid ""
+"icloudpd needs Python 3.11 to 3.15 on this host; install one (for example: "
+"pkg install python311), then enable again"
+msgstr ""
+"icloudpd benötigt Python 3.11 bis 3.15 auf diesem Host; installieren Sie "
+"eine dieser Versionen (zum Beispiel: pkg install python311) und aktivieren "
+"Sie es dann erneut"
+
+#: src/sysmanage_agent/cloud_backup/tool.py:334
+#, python-format
+msgid "icloudpd --version answered %s:"
+msgstr "icloudpd --version antwortete mit %s:"
 
 #: src/sysmanage_agent/collection/antivirus_collection.py:73
 #, python-format
@@ -1317,12 +1737,12 @@ msgstr "Unbekanntes Gerät"
 msgid "Network discovery capture stopped: %s"
 msgstr "Netzwerkerkennung: Mitschnitt beendet: %s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:573
+#: src/sysmanage_agent/collection/network_discovery_collection.py:574
 #, python-format
 msgid "Network discovery raw capture unavailable: %s"
 msgstr "Netzwerkerkennung: direkter Mitschnitt nicht verfügbar: %s"
 
-#: src/sysmanage_agent/collection/network_discovery_collection.py:599
+#: src/sysmanage_agent/collection/network_discovery_collection.py:600
 #, python-format
 msgid ""
 "Network discovery saw more than %d devices in one window; the rest were not "
@@ -2406,7 +2826,7 @@ msgstr ""
 "Die Befehlssignaturschlüssel des Servers wurden empfangen; ab jetzt befolgt "
 "dieser Agent nur noch damit signierte Befehle"
 
-#: src/sysmanage_agent/communication/command_guard.py:349
+#: src/sysmanage_agent/communication/command_guard.py:353
 #, python-format
 msgid ""
 "Obeying a %s message that this agent cannot check: the server does not sign "
@@ -2774,7 +3194,7 @@ msgid "Could not mark polled message %s delivered"
 msgstr "Konnte die übermittelte Nachricht %s nicht als geliefert markieren"
 
 #: src/sysmanage_agent/communication/http_polling.py:187
-#: src/sysmanage_agent/communication/pq_link.py:399
+#: src/sysmanage_agent/communication/pq_link.py:405
 #, python-format
 msgid "Post-quantum channel open (%s); server key %s..."
 msgstr "Post-Quanten-Kanal geöffnet (%s); Server-Schlüssel %s..."
@@ -3072,7 +3492,7 @@ msgid "Could not determine hostname, using fallback: %s"
 msgstr ""
 "Hostname konnte nicht bestimmt werden, Verwendung der Fallback-Methode: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:220
+#: src/sysmanage_agent/communication/pq_link.py:226
 #, python-format
 msgid ""
 "Pinned this server's post-quantum key on first use (SHA-256 %s). Compare it "
@@ -3086,7 +3506,7 @@ msgstr ""
 " ab jetzt verbindet sich dieser Agent nur noch mit dem Inhaber dieses "
 "Schlüssels."
 
-#: src/sysmanage_agent/communication/pq_link.py:261
+#: src/sysmanage_agent/communication/pq_link.py:267
 #, python-format
 msgid ""
 "A message on the post-quantum channel failed authentication (%s); closing "
@@ -3095,7 +3515,7 @@ msgstr ""
 "Eine Nachricht im Post-Quanten-Kanal hat die Authentifizierung nicht "
 "bestanden (%s); die Verbindung wird geschlossen"
 
-#: src/sysmanage_agent/communication/pq_link.py:292
+#: src/sysmanage_agent/communication/pq_link.py:298
 #, python-format
 msgid ""
 "This agent has used the post-quantum channel with this server before, and "
@@ -3109,7 +3529,7 @@ msgstr ""
 "tatsächlich herabgestuft oder ersetzt wurde, löschen Sie %s und starten Sie "
 "den Agenten neu."
 
-#: src/sysmanage_agent/communication/pq_link.py:305
+#: src/sysmanage_agent/communication/pq_link.py:311
 msgid ""
 "The post-quantum channel is required, and this agent's crypto library has no"
 " ML-KEM / ML-DSA"
@@ -3117,7 +3537,7 @@ msgstr ""
 "Der Post-Quanten-Kanal ist erforderlich, aber die Kryptobibliothek dieses "
 "Agenten bietet kein ML-KEM / ML-DSA"
 
-#: src/sysmanage_agent/communication/pq_link.py:311
+#: src/sysmanage_agent/communication/pq_link.py:317
 #: src/sysmanage_agent/communication/sealed_rest.py:125
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
@@ -3125,7 +3545,7 @@ msgstr ""
 "Der gepinnte Schlüssel des Post-Quanten-Kanals (%s) ist nicht lesbar; es "
 "wird keine Verbindung hergestellt"
 
-#: src/sysmanage_agent/communication/pq_link.py:340
+#: src/sysmanage_agent/communication/pq_link.py:346
 msgid ""
 "The SysManage server is older than this agent and cannot take the connection"
 " token inside the post-quantum channel, so the token goes in the URL, "
@@ -3136,7 +3556,7 @@ msgstr ""
 "in der URL übertragen, nur durch TLS geschützt. Aktualisieren Sie den "
 "SysManage-Server."
 
-#: src/sysmanage_agent/communication/pq_link.py:350
+#: src/sysmanage_agent/communication/pq_link.py:356
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
@@ -3145,7 +3565,7 @@ msgstr ""
 "erforderlich, aber dieser Server kann das Verbindungstoken nicht innerhalb "
 "des Kanals entgegennehmen (führen Sie ein Upgrade des Servers durch)"
 
-#: src/sysmanage_agent/communication/pq_link.py:374
+#: src/sysmanage_agent/communication/pq_link.py:380
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
@@ -3153,15 +3573,15 @@ msgstr ""
 "Der Server bietet den Post-Quanten-Kanal an, aber die Kryptobibliothek "
 "dieses Agenten bietet kein ML-KEM / ML-DSA; es wird ohne ihn fortgefahren"
 
-#: src/sysmanage_agent/communication/pq_link.py:386
-#: src/sysmanage_agent/communication/pq_link.py:417
+#: src/sysmanage_agent/communication/pq_link.py:392
+#: src/sysmanage_agent/communication/pq_link.py:423
 #: src/sysmanage_agent/communication/sealed_rest.py:132
 #: src/sysmanage_agent/communication/sealed_rest.py:217
 #, python-format
 msgid "The post-quantum channel could not be established: %s"
 msgstr "Der Post-Quanten-Kanal konnte nicht aufgebaut werden: %s"
 
-#: src/sysmanage_agent/communication/pq_link.py:391
+#: src/sysmanage_agent/communication/pq_link.py:397
 msgid ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
@@ -3274,168 +3694,168 @@ msgstr "Fehler beim Paketauflisten: %s"
 msgid "Package collection scheduler error: %s"
 msgstr "Fehler im Paketerfassungs-Scheduler: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:290
+#: src/sysmanage_agent/core/agent_utils.py:293
 #, python-format
 msgid "Command %s failed: %s"
 msgstr "Kommando %s fehlgeschlagen: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:294
+#: src/sysmanage_agent/core/agent_utils.py:297
 msgid "The command returned no result"
 msgstr "Der Befehl gab kein Ergebnis zurück"
 
-#: src/sysmanage_agent/core/agent_utils.py:382
+#: src/sysmanage_agent/core/agent_utils.py:385
 #, python-format
 msgid "Failed to build capability report: %s"
 msgstr "Fehler beim Erstellen des Capability-Berichts: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:542
+#: src/sysmanage_agent/core/agent_utils.py:545
 #, python-format
 msgid "Script execution UUID %s already processed, skipping duplicate"
 msgstr ""
 "Skriptausführungs-UUID %s bereits verarbeitet, Duplikat wird übersprungen"
 
-#: src/sysmanage_agent/core/agent_utils.py:547
+#: src/sysmanage_agent/core/agent_utils.py:550
 msgid "Already processed"
 msgstr "Bereits verarbeitet"
 
-#: src/sysmanage_agent/core/agent_utils.py:573
+#: src/sysmanage_agent/core/agent_utils.py:576
 msgid "Generic command nested too deeply"
 msgstr "Generischer Befehl ist zu tief verschachtelt"
 
-#: src/sysmanage_agent/core/agent_utils.py:584
+#: src/sysmanage_agent/core/agent_utils.py:587
 msgid "Generic command missing nested command_type"
 msgstr "Generischer Befehl fehlt verschachtelter command_type"
 
-#: src/sysmanage_agent/core/agent_utils.py:593
+#: src/sysmanage_agent/core/agent_utils.py:596
 #, python-format
 msgid "Unknown command type: %s"
 msgstr "Unbekannter Befehlstyp: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:595
+#: src/sysmanage_agent/core/agent_utils.py:598
 #, python-format
 msgid "Refused a command from the server: %s"
 msgstr "Kommando von dem Server verweigert: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:664
+#: src/sysmanage_agent/core/agent_utils.py:667
 #, python-format
 msgid "Failed to queue script execution result: %s"
 msgstr "Fehler beim Einreihen des Skriptausführungsresultats: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:683
+#: src/sysmanage_agent/core/agent_utils.py:686
 #, python-format
 msgid "Error checking execution UUID: %s"
 msgstr "Fehler beim Prüfen der Ausführungs-ID: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:697
+#: src/sysmanage_agent/core/agent_utils.py:700
 msgid "No execution UUID provided, cannot track"
 msgstr "Keine Ausführungs-UUID angegeben, kann nicht verfolgt werden"
 
-#: src/sysmanage_agent/core/agent_utils.py:712
+#: src/sysmanage_agent/core/agent_utils.py:715
 #, python-format
 msgid "Execution UUID %s already exists in database"
 msgstr "Ausführungs-UUID %s existiert bereits in der Datenbank"
 
-#: src/sysmanage_agent/core/agent_utils.py:737
+#: src/sysmanage_agent/core/agent_utils.py:740
 #, python-format
 msgid "Error storing execution UUID: %s"
 msgstr "Fehler beim Speichern des Execution UUIDs: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:759
+#: src/sysmanage_agent/core/agent_utils.py:762
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
 msgstr "Ungültige oder fehlende Aktion. Zulässig sind: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:764
-#: src/sysmanage_agent/core/agent_utils.py:928
+#: src/sysmanage_agent/core/agent_utils.py:767
+#: src/sysmanage_agent/core/agent_utils.py:931
 msgid "No services specified"
 msgstr "Keine Dienste angegeben"
 
-#: src/sysmanage_agent/core/agent_utils.py:770
+#: src/sysmanage_agent/core/agent_utils.py:773
 msgid "Invalid service list"
 msgstr "Ungültige Dienstliste"
 
-#: src/sysmanage_agent/core/agent_utils.py:780
+#: src/sysmanage_agent/core/agent_utils.py:783
 msgid "Service control requires privileged mode"
 msgstr "Die Dienststeuerung erfordert den privilegierten Modus"
 
-#: src/sysmanage_agent/core/agent_utils.py:802
+#: src/sysmanage_agent/core/agent_utils.py:805
 #, python-format
 msgid "Service %(action)s completed for %(count)d services"
 msgstr "Dienstaktion %(action)s für %(count)d Dienste abgeschlossen"
 
-#: src/sysmanage_agent/core/agent_utils.py:807
+#: src/sysmanage_agent/core/agent_utils.py:810
 #, python-format
 msgid "Error in service control handler: %s"
 msgstr "Fehler im Dienststeuerungs-Handler: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:856
-#: src/sysmanage_agent/core/agent_utils.py:899
+#: src/sysmanage_agent/core/agent_utils.py:859
+#: src/sysmanage_agent/core/agent_utils.py:902
 #: src/sysmanage_agent/core/service_manager.py:196
 #: src/sysmanage_agent/operations/system_control.py:293
 msgid "Unknown error"
 msgstr "Unbekannter Fehler"
 
-#: src/sysmanage_agent/core/agent_utils.py:861
+#: src/sysmanage_agent/core/agent_utils.py:864
 #, python-format
 msgid "Service %s timed out after 30 seconds"
 msgstr "Zeitüberschreitung der Dienstaktion %s nach 30 Sekunden"
 
-#: src/sysmanage_agent/core/agent_utils.py:863
+#: src/sysmanage_agent/core/agent_utils.py:866
 #, python-format
 msgid "Service control timeout for %s: %s"
 msgstr "Zeitüberschreitung bei Dienststeuerung für %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:869
+#: src/sysmanage_agent/core/agent_utils.py:872
 #, python-format
 msgid "Service control error for %s: %s"
 msgstr "Dienststeuerungsfehler für %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:884
+#: src/sysmanage_agent/core/agent_utils.py:887
 #: src/sysmanage_agent/core/service_manager.py:66
 #, python-format
 msgid "Invalid service name: %s"
 msgstr "Ungültiger Dienstname: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:904
+#: src/sysmanage_agent/core/agent_utils.py:907
 #, python-format
 msgid "Service %s successful"
 msgstr "Dienstaktion %s erfolgreich"
 
-#: src/sysmanage_agent/core/agent_utils.py:907
+#: src/sysmanage_agent/core/agent_utils.py:910
 #, python-format
 msgid "Failed to %s service %s: %s"
 msgstr "Fehler beim %s des Dienstes %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:917
+#: src/sysmanage_agent/core/agent_utils.py:920
 #, python-format
 msgid "Failed to update roles after service control: %s"
 msgstr "Fehler beim Aktualisieren der Rollen nach Dienststeuerung: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:936
+#: src/sysmanage_agent/core/agent_utils.py:939
 msgid "Service status check requires privileged mode"
 msgstr "Die Prüfung des Dienststatus erfordert den privilegierten Modus"
 
-#: src/sysmanage_agent/core/agent_utils.py:952
+#: src/sysmanage_agent/core/agent_utils.py:955
 #, python-format
 msgid "Service status check completed for %d services"
 msgstr "Statusprüfung für %d Dienste abgeschlossen"
 
-#: src/sysmanage_agent/core/agent_utils.py:957
+#: src/sysmanage_agent/core/agent_utils.py:960
 #, python-format
 msgid "Error in service status handler: %s"
 msgstr "Fehler im Dienststatus-Handler: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:975
-#: src/sysmanage_agent/core/agent_utils.py:992
+#: src/sysmanage_agent/core/agent_utils.py:978
+#: src/sysmanage_agent/core/agent_utils.py:995
 #, python-format
 msgid "Service status error for %s: %s"
 msgstr "Dienststatusfehler für %s: %s"
 
-#: src/sysmanage_agent/core/agent_utils.py:980
+#: src/sysmanage_agent/core/agent_utils.py:983
 msgid "Service status check timed out after 10 seconds"
 msgstr "Zeitüberschreitung der Dienststatusprüfung nach 10 Sekunden"
 
-#: src/sysmanage_agent/core/agent_utils.py:982
+#: src/sysmanage_agent/core/agent_utils.py:985
 #, python-format
 msgid "Service status timeout for %s: %s"
 msgstr "Zeitüberschreitung bei Dienststatusabfrage für %s: %s"
@@ -3480,6 +3900,26 @@ msgstr ""
 "enrollment_token unter '%s' wird ignoriert; er muss im obersten Abschnitt "
 "'security' stehen"
 
+#: src/sysmanage_agent/core/helper_rebind.py:115
+#, python-format
+msgid ""
+"The server did not give the root helper a rebind statement from host %s to "
+"this host %s: %s. Signed root operations stay refused until an administrator"
+" runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
+msgstr "Der Server hat dem Root-Helfer keine Erklärung zur Neubindung von Host %s an diesen Host %s gegeben: %s. Signierte Root-Vorgänge bleiben abgelehnt, bis ein Administrator 'sysmanage-agent-helper reset-pin' als root ausführt und den Agenten neu startet"
+
+#: src/sysmanage_agent/core/helper_rebind.py:135
+#, python-format
+msgid ""
+"Root helper rebound from deleted host %s to this host %s with the server's "
+"signed statement; signed root operations work again"
+msgstr "Der Root-Helfer wurde mit der signierten Erklärung des Servers vom gelöschten Host %s an diesen Host %s neu gebunden; signierte Root-Vorgänge funktionieren wieder"
+
+#: src/sysmanage_agent/core/helper_rebind.py:145
+#, python-format
+msgid "The root helper refused the server's rebind statement: %s (%s)"
+msgstr "Der Root-Helfer hat die Erklärung zur Neubindung vom Server abgelehnt: %s (%s)"
+
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
 #, python-format
 msgid "Failed to queue synthetic command_result for in-flight journal: %s"
@@ -3502,13 +3942,15 @@ msgstr ""
 #, python-format
 msgid ""
 "The root helper refused this because its rules file %(file)s has no "
-"\"%(section)s\" section (package upgrades never change a rules file that was"
-" edited). As root, add this to that file and try again: %(text)s"
+"\"%(section)s\" section, and the helper adds only a section the file has "
+"never had (never one that was removed, and nothing to a file without a "
+"\"version\"). As root, add this to that file and try again: %(text)s"
 msgstr ""
 "Der Root-Helfer hat dies abgelehnt, weil seine Regeldatei %(file)s keinen "
-"Abschnitt \"%(section)s\" enthält (Paket-Upgrades ändern eine bearbeitete "
-"Regeldatei nie). Fügen Sie als root Folgendes in diese Datei ein und "
-"versuchen Sie es erneut: %(text)s"
+"Abschnitt \"%(section)s\" enthält, und der Helfer fügt nur einen Abschnitt "
+"hinzu, den die Datei nie hatte (nie einen entfernten und nichts zu einer "
+"Datei ohne \"version\"). Fügen Sie als root Folgendes in diese Datei ein und"
+" versuchen Sie es erneut: %(text)s"
 
 #: src/sysmanage_agent/core/service_manager.py:227
 #, python-format
@@ -3713,7 +4155,7 @@ msgstr "Fehler beim Auflisten der %s-Repositorys: %s"
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:177
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:243
 #: src/sysmanage_agent/operations/linux_repository_operations.py:39
-#: src/sysmanage_agent/operations/windows_repository_operations.py:238
+#: src/sysmanage_agent/operations/windows_repository_operations.py:241
 msgid "Repository removed successfully"
 msgstr "Repository erfolgreich entfernt"
 
@@ -3721,7 +4163,7 @@ msgstr "Repository erfolgreich entfernt"
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:188
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:244
 #: src/sysmanage_agent/operations/linux_repository_operations.py:40
-#: src/sysmanage_agent/operations/windows_repository_operations.py:239
+#: src/sysmanage_agent/operations/windows_repository_operations.py:242
 msgid "Repository enabled successfully"
 msgstr "Repository erfolgreich aktiviert"
 
@@ -3729,7 +4171,7 @@ msgstr "Repository erfolgreich aktiviert"
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:190
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:245
 #: src/sysmanage_agent/operations/linux_repository_operations.py:41
-#: src/sysmanage_agent/operations/windows_repository_operations.py:240
+#: src/sysmanage_agent/operations/windows_repository_operations.py:243
 msgid "Repository disabled successfully"
 msgstr "Repository erfolgreich deaktiviert"
 
@@ -3742,7 +4184,7 @@ msgstr "Ungültige Repository-URL: %s"
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:165
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:242
 #: src/sysmanage_agent/operations/linux_repository_operations.py:35
-#: src/sysmanage_agent/operations/windows_repository_operations.py:187
+#: src/sysmanage_agent/operations/windows_repository_operations.py:190
 msgid "Repository added successfully"
 msgstr "Repository erfolgreich hinzugefügt"
 
@@ -4078,6 +4520,7 @@ msgstr "Konnte keine benutzerdefinierten Metrik-Proben senden: %s"
 #: src/sysmanage_agent/operations/elevated_argv.py:39
 #: src/sysmanage_agent/operations/system_control.py:111
 #: src/sysmanage_agent/operations/system_control.py:114
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:173
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "Befehl hat nach %d Sekunden das Zeitlimit überschritten"
@@ -4385,7 +4828,7 @@ msgid "Installing Homebrew needs an agent running as root."
 msgstr "Für die Installation von Homebrew muss der Agent als root laufen."
 
 #: src/sysmanage_agent/operations/homebrew_install.py:166
-#: src/sysmanage_agent/operations/package_manager_operations.py:25
+#: src/sysmanage_agent/operations/package_manager_operations.py:26
 msgid "Installation failed"
 msgstr "Installation fehlgeschlagen"
 
@@ -4494,7 +4937,7 @@ msgid "agent restart while plan was in-flight; subprocess killed"
 msgstr "Agent-Neustart während Plan in Ausführung war; Subprozess beendet"
 
 #: src/sysmanage_agent/operations/linux_repository_operations.py:37
-#: src/sysmanage_agent/operations/windows_repository_operations.py:198
+#: src/sysmanage_agent/operations/windows_repository_operations.py:201
 #, python-format
 msgid "Failed to add repository: %s"
 msgstr "Repository konnte nicht hinzugefügt werden: %s"
@@ -4787,69 +5230,69 @@ msgstr "Paket ohne Namen wird übersprungen"
 msgid "No package name"
 msgstr "Kein Paketname"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:26
+#: src/sysmanage_agent/operations/package_manager_operations.py:27
 msgid "Installation timed out after 5 minutes"
 msgstr "Installation abgelaufen nach 5 Minuten"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:124
+#: src/sysmanage_agent/operations/package_manager_operations.py:125
 msgid "Package manager name is required"
 msgstr "Paketverwaltungsname ist erforderlich"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:135
+#: src/sysmanage_agent/operations/package_manager_operations.py:136
 msgid "Enabling package managers requires privileged mode"
 msgstr "Aktivierung von Paketmanagern erfordert privilegierten Modus"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:151
+#: src/sysmanage_agent/operations/package_manager_operations.py:152
 #, python-format
 msgid "Unknown package manager: %s"
 msgstr "Unbekanntes Paket-Manager: %s"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:158
+#: src/sysmanage_agent/operations/package_manager_operations.py:159
 #, python-format
 msgid "Error enabling package manager '%s': %s"
 msgstr "Fehler beim Aktivieren des Paketmanagers '%s': %s"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:170
+#: src/sysmanage_agent/operations/package_manager_operations.py:171
 msgid "Flatpak is only supported on Linux systems"
 msgstr "Flatpak wird nur auf Linux-Systemen unterstützt"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:180
+#: src/sysmanage_agent/operations/package_manager_operations.py:181
 msgid "Flatpak is already installed"
 msgstr "Flatpak ist bereits installiert"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:209
+#: src/sysmanage_agent/operations/package_manager_operations.py:210
 #, python-format
 msgid "No supported package manager found to install %s"
 msgstr "Keine unterstützte Paketverwaltung gefunden, um %s zu installieren"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:232
+#: src/sysmanage_agent/operations/package_manager_operations.py:233
 #, python-format
 msgid "%s installed successfully"
 msgstr "%s erfolgreich installiert"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:269
+#: src/sysmanage_agent/operations/package_manager_operations.py:270
 #, python-format
 msgid "Could not add Flathub repository: %s"
 msgstr "Konnte Flathub-Repository nicht hinzufügen: %s"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:276
+#: src/sysmanage_agent/operations/package_manager_operations.py:277
 msgid "Snap is only supported on Linux systems"
 msgstr "Snap wird nur auf Linux-Systemen unterstützt"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:285
+#: src/sysmanage_agent/operations/package_manager_operations.py:286
 msgid "Snap is already installed"
 msgstr "Snap ist bereits installiert"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:307
+#: src/sysmanage_agent/operations/package_manager_operations.py:308
 #, python-format
 msgid "Could not enable snapd service: %s"
 msgstr "Konnte snapd-Dienst nicht aktivieren: %s"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:316
+#: src/sysmanage_agent/operations/package_manager_operations.py:317
 msgid "Homebrew is already installed"
 msgstr "Homebrew ist bereits installiert"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:327
+#: src/sysmanage_agent/operations/package_manager_operations.py:328
 msgid ""
 "Homebrew installation requires manual intervention. Please install using: "
 "/bin/bash -c \"$(curl -fsSL "
@@ -4859,31 +5302,31 @@ msgstr ""
 "Sie mit: /bin/bash -c \"$(curl -fsSL "
 "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:348
+#: src/sysmanage_agent/operations/package_manager_operations.py:349
 msgid "The installer script is unexpectedly large"
 msgstr "Das Installationsskript ist unerwartet groß"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:384
+#: src/sysmanage_agent/operations/package_manager_operations.py:385
 msgid "Chocolatey is only supported on Windows systems"
 msgstr "Chocolatey wird nur auf Windows-Systemen unterstützt"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:393
+#: src/sysmanage_agent/operations/package_manager_operations.py:394
 msgid "Chocolatey is already installed"
 msgstr "Chocolatey ist bereits installiert"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:413
+#: src/sysmanage_agent/operations/package_manager_operations.py:414
 msgid "Chocolatey installed successfully"
 msgstr "Chocolatey wurde erfolgreich installiert"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:432
+#: src/sysmanage_agent/operations/package_manager_operations.py:433
 msgid "Scoop is only supported on Windows systems"
 msgstr "Scoop wird nur auf Windows-Systemen unterstützt"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:441
+#: src/sysmanage_agent/operations/package_manager_operations.py:442
 msgid "Scoop is already installed"
 msgstr "Scoop ist bereits installiert"
 
-#: src/sysmanage_agent/operations/package_manager_operations.py:462
+#: src/sysmanage_agent/operations/package_manager_operations.py:463
 msgid "Scoop installed successfully"
 msgstr "Scoop erfolgreich installiert"
 
@@ -5553,87 +5996,87 @@ msgid "Applying updates in the background: %d"
 msgstr "Updates werden im Hintergrund angewendet: %d"
 
 # Ubuntu Pro functionality
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:113
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:224
 msgid "Ubuntu Pro token is required"
 msgstr "Ubuntu Pro Token ist erforderlich"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:116
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:227
 msgid "Invalid Ubuntu Pro token format"
 msgstr "Ungültiges Ubuntu Pro Token-Format"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:137
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:253
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "Ubuntu Pro Abonnement erfolgreich angehängt"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:144
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:148
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "Fehler beim Anhängen von Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:153
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:269
 #, python-format
 msgid "Error attaching Ubuntu Pro: %s"
 msgstr "Fehler beim Anhängen von Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:199
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:318
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "Ubuntu Pro Abonnement erfolgreich getrennt"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:204
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:208
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:323
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:327
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "Fehler beim Trennen von Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:213
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:332
 #, python-format
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "Fehler beim Trennen von Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:223
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:274
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:342
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:399
 msgid "Service name is required"
 msgstr "Service-Name ist erforderlich"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:226
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:277
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:402
 msgid "Unknown Ubuntu Pro service"
 msgstr "Unbekannter Ubuntu Pro Dienst"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:244
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:369
 #, python-format
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "Ubuntu Pro-Dienst %s erfolgreich aktiviert"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:251
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:257
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:376
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:382
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro-Dienst %s konnte nicht aktiviert werden: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:263
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:388
 #, python-format
 msgid "Error enabling Ubuntu Pro service %s: %s"
 msgstr "Fehler beim Aktivieren des Ubuntu Pro-Diensts %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:295
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:426
 #, python-format
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "Ubuntu Pro-Dienst %s erfolgreich deaktiviert"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:302
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:308
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:439
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro-Dienst %s konnte nicht deaktiviert werden: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:314
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:445
 #, python-format
 msgid "Error disabling Ubuntu Pro service %s: %s"
 msgstr "Fehler beim Deaktivieren des Ubuntu Pro-Diensts %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:476
 #, python-format
 msgid "Failed to send OS update after Ubuntu Pro change: %s"
 msgstr "Fehler beim Senden des OS-Updates nach Ubuntu Pro Änderung: %s"
@@ -5872,39 +6315,39 @@ msgstr "Befehl nicht gefunden: %s"
 msgid "Command execution failed: %s"
 msgstr "Befehlsausführung fehlgeschlagen: %s"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:53
+#: src/sysmanage_agent/operations/windows_repository_operations.py:56
 #, python-format
 msgid "Error listing Windows repositories: %s"
 msgstr "Fehler beim Auflisten von Windows-Repositorys: %s"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:155
+#: src/sysmanage_agent/operations/windows_repository_operations.py:158
 msgid "Repository URL is required for Windows repositories"
 msgstr "Repository-URL ist für Windows-Repositories erforderlich"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:161
+#: src/sysmanage_agent/operations/windows_repository_operations.py:164
 msgid "Repository type must be 'chocolatey' or 'winget'"
 msgstr "Repository-Typ muss 'chocolatey' oder 'winget' sein"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:169
+#: src/sysmanage_agent/operations/windows_repository_operations.py:172
 msgid "Invalid source name or URL"
 msgstr "Ungültiger Quellenname oder ungültige URL"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:192
+#: src/sysmanage_agent/operations/windows_repository_operations.py:195
 #, python-format
 msgid "Failed to add Windows repository %s: %s"
 msgstr "Windows-Repository %s hinzufügen fehlgeschlagen: %s"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:204
+#: src/sysmanage_agent/operations/windows_repository_operations.py:207
 #, python-format
 msgid "Error adding Windows repository: %s"
 msgstr "Fehler beim Hinzufügen des Windows-Repositorys: %s"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:218
+#: src/sysmanage_agent/operations/windows_repository_operations.py:221
 #, python-format
 msgid "Invalid source name: %s"
 msgstr "Ungültiger Quellenname: %s"
 
-#: src/sysmanage_agent/operations/windows_repository_operations.py:224
+#: src/sysmanage_agent/operations/windows_repository_operations.py:227
 msgid "winget sources cannot be disabled; remove the source instead"
 msgstr ""
 "winget-Quellen können nicht deaktiviert werden; entfernen Sie stattdessen "
@@ -5980,7 +6423,7 @@ msgstr "Ungültige JSON-Ankündigung aus unbekannter Quelle"
 msgid "Error listening for announcements: %s"
 msgstr "Fehler beim Lauschen auf Ankündigungen: %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:178
+#: src/sysmanage_agent/registration/host_certificate.py:194
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
@@ -5991,7 +6434,7 @@ msgstr ""
 "abgelehnt (%s). Der Agent ersetzt es nicht selbstständig; ein Administrator "
 "sollte diesen Host auf dem Server prüfen."
 
-#: src/sysmanage_agent/registration/host_certificate.py:192
+#: src/sysmanage_agent/registration/host_certificate.py:208
 #, python-format
 msgid ""
 "The server requires a certificate from this host, and a certificate cannot "
@@ -6003,7 +6446,7 @@ msgstr ""
 "Konfigurieren Sie den Agenten so, dass er sich über HTTPS mit dem Server "
 "verbindet."
 
-#: src/sysmanage_agent/registration/host_certificate.py:202
+#: src/sysmanage_agent/registration/host_certificate.py:218
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
@@ -6012,7 +6455,7 @@ msgstr ""
 "Der Server verlangt ein Zertifikat von diesem Host und hat die Verbindung "
 "ohne eines abgelehnt (%s); es wird jetzt ein Zertifikat angefordert."
 
-#: src/sysmanage_agent/registration/host_certificate.py:210
+#: src/sysmanage_agent/registration/host_certificate.py:226
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
@@ -6021,21 +6464,33 @@ msgstr ""
 "Der Server hat das Zertifikat dieses Hosts abgelehnt, weil es abgelaufen ist"
 " (%s); es wird jetzt ein neues Zertifikat angefordert."
 
-#: src/sysmanage_agent/registration/host_certificate.py:232
-#: src/sysmanage_agent/registration/host_certificate.py:262
+#: src/sysmanage_agent/registration/host_certificate.py:248
+#: src/sysmanage_agent/registration/host_certificate.py:278
 #, python-format
 msgid "Certificate check failed: %s"
 msgstr "Zertifikatsprüfung fehlgeschlagen: %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:347
+#: src/sysmanage_agent/registration/host_certificate.py:353
+#, python-format
+msgid ""
+"This host's certificate was issued to host %s, but this host is now %s on "
+"the server (deleted and registered again, or moved to a new machine). "
+"Discarding it and requesting a new one."
+msgstr ""
+"Die auf diesem Host ausgestellte Zertifikat war für den Host %s ausgegeben "
+"worden, aber dieser Host ist jetzt %s im Server (entfernt und erneut "
+"registriert oder auf ein neues Gerät verschoben). Das alte Zertifikat zu "
+"verwerfen und ein neues anfordern."
+
+#: src/sysmanage_agent/registration/host_certificate.py:404
 msgid "The server's certificate response is not usable"
 msgstr "Die Zertifikatsantwort des Servers ist nicht verwendbar"
 
-#: src/sysmanage_agent/registration/host_certificate.py:352
+#: src/sysmanage_agent/registration/host_certificate.py:409
 msgid "The server issued a certificate for a different key"
 msgstr "Der Server hat ein Zertifikat für einen anderen Schlüssel ausgestellt"
 
-#: src/sysmanage_agent/registration/host_certificate.py:359
+#: src/sysmanage_agent/registration/host_certificate.py:416
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
 "changed server TLS certificate will not be accepted until the pins are reset"
@@ -6045,17 +6500,17 @@ msgstr ""
 "ausgestellt. Ein geändertes TLS-Zertifikat des Servers wird erst akzeptiert,"
 " wenn die Pins bewusst zurückgesetzt werden."
 
-#: src/sysmanage_agent/registration/host_certificate.py:368
+#: src/sysmanage_agent/registration/host_certificate.py:425
 #, python-format
 msgid "This host's certificate was issued; it is valid until %s"
 msgstr "Das Zertifikat dieses Hosts wurde ausgestellt; es ist gültig bis %s"
 
-#: src/sysmanage_agent/registration/host_certificate.py:384
+#: src/sysmanage_agent/registration/host_certificate.py:441
 #, python-format
 msgid "No certificate yet: this host is not approved (%s)"
 msgstr "Noch kein Zertifikat: Dieser Host ist nicht genehmigt (%s)"
 
-#: src/sysmanage_agent/registration/host_certificate.py:389
+#: src/sysmanage_agent/registration/host_certificate.py:446
 #, python-format
 msgid ""
 "The server says this host's certificate is still current but did not receive"
@@ -6066,7 +6521,7 @@ msgstr ""
 " aber nicht erhalten (%s). Möglicherweise entfernt etwas zwischen Agent und "
 "Server das Zertifikat; der Agent behält es und fragt später erneut."
 
-#: src/sysmanage_agent/registration/host_certificate.py:398
+#: src/sysmanage_agent/registration/host_certificate.py:455
 #, python-format
 msgid "The server did not issue a certificate: HTTP %s, %s"
 msgstr "Der Server hat kein Zertifikat ausgestellt: HTTP %s, %s"
@@ -6150,7 +6605,6 @@ msgstr "WSL-Statusabfrage nach Timeout"
 msgid "Error checking WSL support: %s"
 msgstr "Fehler beim Prüfen der WSL-Unterstützung: %s"
 
-#, python-format
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "Fehler beim Parsen von datetime %s: %s"
 

@@ -31,7 +31,12 @@
 # watchers): the newest patch of the pinned nginx stable line, signed by an
 # nginx.org key and rated by nginx.org's security advisories (the Windows
 # zip refused unless its nginx.exe links OpenSSL 3.5); PCRE2 and zlib held
-# to GitHub's SHA-256 and their release keys' signatures.  Every source pin it writes carries both
+# to GitHub's SHA-256 and their release keys' signatures.  The private
+# runtimes' other sources by scripts/pinned_source_refresh.py (loaded the
+# same way): SQLite (sqlite.org's SHA3-256), libffi, libjpeg-turbo and c-ares
+# (GitHub's SHA-256; rated by the advisories their release notes name) and
+# PostgreSQL (the SHA-256 beside the tarball; rated by its release notes),
+# each on its pinned major version.  Every source pin it writes carries both
 # digests: the upstream one, checked against the downloaded bytes, and our
 # own SHA-512 of those bytes.  Then:
 #
@@ -236,6 +241,10 @@ jobs:
           # Its nginx watchers, loaded from beside the cross ones.
           if [ -f scripts/pinned_nginx_refresh.py ]; then
             cp scripts/pinned_nginx_refresh.py "$RUNNER_TEMP/pinned_nginx_refresh.py"
+          fi
+          # The private runtimes' other sources, loaded the same way.
+          if [ -f scripts/pinned_source_refresh.py ]; then
+            cp scripts/pinned_source_refresh.py "$RUNNER_TEMP/pinned_source_refresh.py"
           fi
 
       # Runs even while builds are busy (it starts none), so a waiting fix is

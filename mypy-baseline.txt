@@ -32,7 +32,7 @@
 1 src/sysmanage_agent/cloud_backup/kind_operations.py
 1 src/sysmanage_agent/cloud_backup/kind_tools.py
 2 src/sysmanage_agent/cloud_backup/notes.py
-9 src/sysmanage_agent/cloud_backup/notes_cloud.py
+3 src/sysmanage_agent/cloud_backup/notes_cloud.py
 2 src/sysmanage_agent/cloud_backup/operations.py
 1 src/sysmanage_agent/cloud_backup/prompt_runner.py
 2 src/sysmanage_agent/cloud_backup/runner.py

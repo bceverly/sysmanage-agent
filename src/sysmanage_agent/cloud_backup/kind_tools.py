@@ -34,6 +34,7 @@ import sys
 import zipfile
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.i18n import N_, _
 from src.sysmanage_agent.cloud_backup import tool
 
 RCLONE_VERSION = "1.76.0"
@@ -115,7 +116,7 @@ _VENVS = {
     NOTES: (NOTES_VERSION, NOTES_WHEEL, NOTES_PINS, "python"),
     PYICLOUD: (PYICLOUD_VERSION, PYICLOUD_WHEEL, PYICLOUD_PINS, "python"),
 }
-BSD_BUILD_MESSAGE = (
+BSD_BUILD_MESSAGE = N_(
     "pyicloud needs cryptography and pydantic-core, which have no prebuilt "
     "packages for {system}, and pip could not build them here. Building them "
     "needs a C compiler and Rust on the storage host (for example: pkg install "
@@ -214,7 +215,11 @@ def fetch(url: str, limit: int) -> bytes:
     ) as answer:
         body = answer.read(limit + 1)
     if len(body) > limit:
-        raise tool.ToolError("download_failed", f"{url} is larger than {limit} bytes")
+        raise tool.ToolError(
+            "download_failed",
+            _("%(name)s is larger than %(limit)d bytes")
+            % {"name": url, "limit": limit},
+        )
     return body
 
 
@@ -238,7 +243,11 @@ def rclone_member(archive: zipfile.ZipFile, zip_name: str) -> str:
     """The executable inside rclone's zip: exactly ``<zip stem>/rclone``."""
     wanted = zip_name[: -len(".zip")] + "/rclone"
     if wanted not in archive.namelist():
-        raise tool.ToolError("tool_broken", f"{zip_name} holds no {wanted}")
+        raise tool.ToolError(
+            "tool_broken",
+            _("%(archive)s holds no %(member)s")
+            % {"archive": zip_name, "member": wanted},
+        )
     return wanted
 
 
@@ -253,7 +262,7 @@ def install_rclone(
     pinned = rclone_zip(system, machine)
     if pinned is None:
         raise tool.ToolError(
-            tool.REASON_WRONG_PLATFORM, "rclone is not offered on this system"
+            tool.REASON_WRONG_PLATFORM, _("rclone is not offered on this system")
         )
     zip_name, digest = pinned
     body = tool.checked(get(RCLONE_URL + zip_name, RCLONE_MAX), zip_name, digest)
@@ -263,8 +272,9 @@ def install_rclone(
     tool._write(path, executable, 0o700)  # pylint: disable=protected-access
     code, output = run([path, "version"], 60)
     if code != 0 or f"rclone v{RCLONE_VERSION}" not in output:
-        raise tool.ToolError("tool_broken", f"rclone version answered {code}: "
-                             f"{output[-500:]}")  # fmt: skip
+        # The tool's own output stays as it came, after the sentence.
+        raise tool.ToolError("tool_broken", _("rclone version answered %s:") % code
+                             + " " + output[-500:])  # fmt: skip
     found = {"version": RCLONE_VERSION, "method": tool.BINARY, "path": path}
     _write_marker(state_dir, RCLONE, found)
     _remove_older(state_dir, "rclone-", path)
@@ -298,8 +308,8 @@ def install_venv(  # pylint: disable=too-many-arguments,too-many-positional-argu
     if python is None:
         raise tool.ToolError(
             "no_python",
-            f"{name} needs Python 3.11 to 3.15 on this host; install one, "
-            "then try again",
+            _("%s needs Python 3.11 to 3.15 on this host; install one, then try again")
+            % name,
         )
     base = _base(state_dir)
     letter = wheel_name[0]
@@ -354,7 +364,9 @@ def _install_failure(
     """Why pip failed, said plainly where the cause is known."""
     system = system or platform.system()
     if name == PYICLOUD and system != "Linux":
-        return BSD_BUILD_MESSAGE.format(system=system) + "\n" + (output or "")[-1500:]
+        return (
+            _(BSD_BUILD_MESSAGE).format(system=system) + "\n" + (output or "")[-1500:]
+        )
     return (output or "")[-2000:] or f"exit {code}"
 
 

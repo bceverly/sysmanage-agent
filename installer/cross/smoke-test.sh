@@ -81,7 +81,7 @@ fi
 # A venv, as the agent makes for the icloudpd tool.
 "$PY" -I -m venv "$WORK/venv" && "$WORK/venv/bin/python" -I -c "import pip; print('venv     ', pip.__version__)" || BAD=1
 
-RUNTIME_IMPORTS=${RUNTIME_IMPORTS:-aiohttp aiofiles alembic bcrypt cryptography defusedxml mako packaging psutil sqlalchemy websockets yaml}
+RUNTIME_IMPORTS=${RUNTIME_IMPORTS:-aiohttp aiofiles alembic cryptography defusedxml mako packaging psutil sqlalchemy websockets yaml}
 export RUNTIME_IMPORTS
 # As build-runtime.sh: warnings are errors, except third-party
 # DeprecationWarnings.

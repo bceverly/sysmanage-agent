@@ -4,8 +4,9 @@
 
 """BackupOperations: a repository moved onto its post-quantum key (rekey,
 server ROADMAP 28.18) -- the host's rekey through restate-proxy, the
-storage host's root apply of what the proxy staged (restate 6.0), and its
-removal of the undo journal afterwards.  See backup.rekey.
+storage host's root apply of what the proxy staged (restate 6.0), its
+removal of the undo journal afterwards, and its rewrite of the checksums an
+older rekey left stale (restate 6.0.0.10).  See backup.rekey.
 
 Split out of ``operations/backup_operations.py`` (which composes it).
 """
@@ -138,33 +139,57 @@ class BackupRekeyMixin:
         """A rekey job of the storage host's own (``action``): a root-owned
         job file, run as every storage job is."""
         features = self._features()
-        if contract.REKEY_UNDO not in contract.storage_abilities(features):
-            return self._refusal(
-                "tool_outdated",
-                (
-                    _(
-                        "This restate cannot remove a rekey's undo journal; upgrade restate."
-                    )
-                    if action == rekey.DROP_UNDO_ACTION
-                    else _(
-                        "This restate cannot put a rekey in place on a protected "
-                        "repository; upgrade restate and restate-proxy to 6.0.0.2 or later."
-                    )
-                ),
-            )
-        build = (
-            rekey.build_apply_job
-            if action == rekey.APPLY_ACTION
-            else rekey.build_drop_undo_job
-        )
+        refused = _outdated(action, features)
+        if refused:
+            return self._refusal("tool_outdated", refused)
         try:
-            job = build(
-                params, repository=policy["repository"], state_dir=self.state_dir,
-                group=_agent_group(),
-            )  # fmt: skip
+            job = _storage_job(action, params, policy, policy_id, self.state_dir)
             await self._install_root_file(
                 contract.render_job(job), contract.job_path(policy_id, action)
             )
         except (validation.PolicyError, OSError) as error:
             return self._refusal(key_files.refusal_code(error), str(error))
         return await self._start_job(run_id, policy_id, action)
+
+
+def _outdated(action: str, features: Any) -> str:
+    """Why this storage host's restate cannot run ``action``, or ""."""
+    abilities = contract.storage_abilities(features)
+    if action == rekey.SUMS_ACTION:
+        if contract.REKEY_SUMS in abilities:
+            return ""
+        return _(
+            "This restate cannot write a rekeyed repository's checksums again; "
+            "upgrade restate to 6.0.0.10 or later."
+        )
+    if contract.REKEY_UNDO in abilities:
+        return ""
+    if action == rekey.DROP_UNDO_ACTION:
+        return _("This restate cannot remove a rekey's undo journal; upgrade restate.")
+    return _(
+        "This restate cannot put a rekey in place on a protected "
+        "repository; upgrade restate and restate-proxy to 6.0.0.2 or later."
+    )
+
+
+def _storage_job(
+    action: str,
+    params: Any,
+    policy: Dict[str, Any],
+    policy_id: str,
+    state_dir: str,
+) -> Dict[str, Any]:
+    """The storage host's rekey job for ``action``, from checked fields."""
+    common = {
+        "repository": policy["repository"],
+        "state_dir": state_dir,
+        "group": _agent_group(),
+    }
+    if action == rekey.SUMS_ACTION:
+        # The policy's post-quantum public key, installed at configure.
+        return rekey.build_sums_job(
+            params, encrypt_to=_installed_key(policy_id), **common
+        )
+    if action == rekey.APPLY_ACTION:
+        return rekey.build_apply_job(params, **common)
+    return rekey.build_drop_undo_job(params, **common)

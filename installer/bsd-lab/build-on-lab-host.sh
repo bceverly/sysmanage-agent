@@ -78,7 +78,7 @@ RUNTIME_PKGS='$PKGS'
 RUNTIME_DEPENDS='$PKGS'
 RUNTIME_LIBS='$LIBS'
 RUNTIME_SKIP='python3-saml xmlsec lxml isodate'
-RUNTIME_IMPORTS='fastapi uvicorn starlette sqlalchemy alembic psycopg psycopg_c PIL cryptography argon2 bcrypt pydantic pydantic_core ujson httptools watchfiles websockets yaml ldap3 jinja2 mako httpx requests grpc reportlab regex gevent'
+RUNTIME_IMPORTS='fastapi uvicorn starlette sqlalchemy alembic psycopg psycopg_c PIL cryptography argon2 bcrypt pydantic pydantic_core httptools watchfiles websockets yaml ldap3 mako httpx requests grpc reportlab regex'
 SETTINGS
 else
 	ARCHIVE="sysmanage-python-$NAME-$ARCH.tar.gz"

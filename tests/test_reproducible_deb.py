@@ -77,3 +77,12 @@ def test_nothing_in_the_build_reads_the_clock():
         encoding="utf-8"
     )
     assert '-newermt "@$SOURCE_DATE_EPOCH"' in python_deb
+
+
+def test_the_release_waits_for_and_requires_the_second_builds():
+    """Bryan 2026-12-23: a release prerequisite once one tag run passed
+    (v3.16.1.48 reproduced every .deb and the RPM, 2026-12-25)."""
+    release = _jobs()["release"]
+    for job in ("reproduce-deb", "reproduce-rpm"):
+        assert job in release["needs"], job
+        assert f"needs.{job}.result == 'success'" in release["if"], job

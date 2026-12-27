@@ -46,8 +46,10 @@ SHA-512 of the same bytes (``checked_sha512``).  A proposal writes both.
             Released.
 
 The nginx pins (sysmanage-nginx's nginx, PCRE2 and zlib; nginx.org's
-Windows build) are watched by scripts/pinned_nginx_refresh.py, loaded from
-beside this file (``watchers``): its entries join these.
+Windows build) are watched by scripts/pinned_nginx_refresh.py, and the
+private runtimes' other sources (SQLite, libffi, libjpeg-turbo, c-ares,
+PostgreSQL) by scripts/pinned_source_refresh.py, both loaded from beside
+this file (``watchers``): their entries join these.
 
 Standard library only; it runs in CI.
 """
@@ -638,22 +640,42 @@ WATCHERS = (
 )
 
 
+# The watcher modules loaded from beside this file, in order (absent: an
+# older tree, skipped): the nginx pins (sysmanage-nginx, nginx for Windows)
+# and the private runtimes' other sources (SQLite, libffi, libjpeg-turbo,
+# c-ares, PostgreSQL; 2026-12-26).
+SIBLING_MODULES = ("pinned_nginx_refresh", "pinned_source_refresh")
+
+
+def _sibling(name):
+    """The sibling module ``name`` (one of SIBLING_MODULES), by a literal
+    import each."""
+    # pylint: disable=import-outside-toplevel
+    if name == "pinned_nginx_refresh":
+        import pinned_nginx_refresh as module
+    elif name == "pinned_source_refresh":
+        import pinned_source_refresh as module
+    else:
+        raise ImportError(f"{name} is not one of {SIBLING_MODULES}")
+    return module
+
+
 def watchers():
-    """WATCHERS, then those of scripts/pinned_nginx_refresh.py (the nginx
-    pins: sysmanage-nginx, nginx for Windows) when it is beside this file
-    (absent: an older tree, skipped).  A plain import of the file beside
-    this one, never a loader of an arbitrary path."""
+    """WATCHERS, then those of each of SIBLING_MODULES beside this file.  A
+    plain import of a fixed name beside this one, never a loader of an
+    arbitrary path."""
     here = Path(__file__).resolve().parent
     found = list(WATCHERS)
-    if not (here / "pinned_nginx_refresh.py").is_file():
-        return found
-    if str(here) not in sys.path:
-        sys.path.insert(0, str(here))
-    import pinned_nginx_refresh  # pylint: disable=import-outside-toplevel
-
-    if Path(pinned_nginx_refresh.__file__).resolve().parent != here:
-        raise ImportError(f"pinned_nginx_refresh is not the one in {here}")
-    return found + list(pinned_nginx_refresh.WATCHERS)
+    for name in SIBLING_MODULES:
+        if not (here / f"{name}.py").is_file():
+            continue
+        if str(here) not in sys.path:
+            sys.path.insert(0, str(here))
+        module = _sibling(name)
+        if Path(module.__file__).resolve().parent != here:
+            raise ImportError(f"{name} is not the one in {here}")
+        found += list(module.WATCHERS)
+    return found
 
 
 def files(root):

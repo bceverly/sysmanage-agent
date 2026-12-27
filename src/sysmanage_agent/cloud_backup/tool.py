@@ -38,6 +38,8 @@ import sys
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.i18n import _
+
 VERSION = "1.33.0"
 RELEASE_URL = (
     "https://github.com/icloud-photos-downloader/icloud_photos_downloader"
@@ -174,13 +176,19 @@ def fetch(name: str, limit: int = MAX_DOWNLOAD) -> bytes:
     ) as answer:  # nosec B310
         body = answer.read(limit + 1)
     if len(body) > limit:
-        raise ToolError("download_failed", f"{name} is larger than {limit} bytes")
+        raise ToolError(
+            "download_failed",
+            _("%(name)s is larger than %(limit)d bytes")
+            % {"name": name, "limit": limit},
+        )
     return body
 
 
 def checked(body: bytes, name: str, digest: str) -> bytes:
     if hashlib.sha256(body).hexdigest() != digest:
-        raise ToolError("checksum_mismatch", f"{name}: SHA-256 does not match the pin")
+        raise ToolError(
+            "checksum_mismatch", _("%s: SHA-256 does not match the pin") % name
+        )
     return body
 
 
@@ -214,7 +222,9 @@ def hashed_requirements(lock: str, wheel: str, digest: str) -> bytes:
             text = handle.read()
     except OSError as error:
         raise ToolError(
-            "install_failed", f"the hash lock for {lock} is missing ({error})"
+            "install_failed",
+            _("the hash lock for %(lock)s is missing (%(error)s)")
+            % {"lock": lock, "error": error},
         ) from error
     return (text.rstrip("\n") + f"\n{wheel} --hash=sha256:{digest}\n").encode()
 
@@ -262,8 +272,10 @@ def _install_venv(
     if python is None:
         raise ToolError(
             "no_python",
-            "icloudpd needs Python 3.11 to 3.15 on this host; install one "
-            "(for example: pkg install python311), then enable again",
+            _(
+                "icloudpd needs Python 3.11 to 3.15 on this host; install one "
+                "(for example: pkg install python311), then enable again"
+            ),
         )
     name, digest = WHEEL
     wheel = posixpath.join(base, name)
@@ -298,7 +310,9 @@ def install(
     ``{"version", "method", "path"}``; raises ToolError."""
     how = method(system, machine)
     if how is None:
-        raise ToolError(REASON_WRONG_PLATFORM, "icloudpd is not offered on this system")
+        raise ToolError(
+            REASON_WRONG_PLATFORM, _("icloudpd is not offered on this system")
+        )
     base = tool_dir(state_dir)
     os.makedirs(base, mode=0o700, exist_ok=True)
     # Owner-only, also when the directory already existed (makedirs' mode
@@ -316,7 +330,8 @@ def install(
     if code != 0 or version != VERSION:
         raise ToolError(
             "tool_broken",
-            f"icloudpd --version answered {code}: {output[-500:]}",
+            # The tool's own output stays as it came, after the sentence.
+            _("icloudpd --version answered %s:") % code + " " + output[-500:],
         )
     found = {"version": version, "method": how, "path": path}
     _marker(state_dir, found)

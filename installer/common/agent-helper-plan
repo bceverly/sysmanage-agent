@@ -256,14 +256,15 @@ def _timeout(conf, command):
     return max(1, min(wanted, ceiling))
 
 
-def run_step(argv, seconds):
-    """``{"exit_code", "stdout", "stderr"}`` of the signed argv."""
+def run_step(argv, seconds, umask=None):
+    """``{"exit_code", "stdout", "stderr"}`` of the signed argv (under ``umask``
+    when given, else the helper's own 077)."""
     env = {"PATH": HELPER["SAFE_PATH"], "LC_ALL": "C", "LANG": "C", "HOME": "/root"}
     if os.path.basename(argv[0]) in _APT_TOOLS:
         env.update(DEBIAN_FRONTEND="noninteractive", DEBCONF_NONINTERACTIVE_SEEN="true")
     with subprocess.Popen(  # nosec B603 - argv exactly as the server signed it
         argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        cwd="/", env=env, start_new_session=True,
+        cwd="/", env=env, start_new_session=True, umask=-1 if umask is None else umask,
     ) as proc:  # fmt: skip
         try:
             out, err = proc.communicate(timeout=seconds)
@@ -702,6 +703,13 @@ def _in_host_namespace(argv):
     return [nsenter, *HOST_NS[1:], *argv]
 
 
+# A package tool runs under the system's usual umask, not the helper's 077: pkg_add made
+# /usr/pkg/pkgdb/<package> root's alone (drwx------), so pkg_info as the agent could no
+# longer read what was installed (netbsd, restate 6.0.0.7 and the agent 3.16.1.51,
+# 2026-12-27).  apt, dnf, pkg and the rest set their own modes; this is what they expect.
+INSTALL_UMASK = 0o022
+
+
 def _install_copies(tool, extra, copies, seconds):
     head = list(tool[0])
     found = HELPER["find_tool"]((head[0],))
@@ -713,7 +721,7 @@ def _install_copies(tool, extra, copies, seconds):
     for files in runs:
         argv = head + extra + files
         done = run_step(_in_host_namespace(argv) if SYSTEM.startswith("linux") else argv,
-                        seconds)  # fmt: skip
+                        seconds, umask=INSTALL_UMASK)  # fmt: skip
         if done["exit_code"]:
             break
     return done

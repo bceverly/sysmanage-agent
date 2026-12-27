@@ -67,6 +67,12 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
 		/usr/sbin/sysmanage-agent-helper grant-migrate >/dev/null 2>&1 || true
 	fi
 
+	# Upgrade: a rules file dpkg kept (edited) gets the root helper's new
+	# sections, with their defaults; nothing already in it changes.
+	if [ -n "$2" ]; then
+		/usr/sbin/sysmanage-agent-helper upgrade-rules || true
+	fi
+
 	# Reload systemd daemon
 	if [ -d /run/systemd/system ]; then
 		systemctl --system daemon-reload >/dev/null 2>&1 || true

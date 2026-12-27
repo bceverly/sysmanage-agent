@@ -287,3 +287,23 @@ def test_the_window_ends_where_business_hours_begin():
     assert bandwidth.window_end(schedule, at_noon, 60) == at_noon + datetime.timedelta(
         hours=1
     )
+
+
+def test_a_granted_full_of_a_dataset_with_a_base_goes_beside_its_incremental(
+    tmp_path,
+):
+    """After a post-quantum rekey the server grants the repository's dataset a
+    new full first (server backup_rekey_offsite): that night sends its
+    incremental AND a full of the same snapshot, a chain with no older
+    wrapping in it."""
+    web = "tank/backups/web-1a2b3c4d"
+    zfs, client, clock = FakeZfs(), FakeS3(), Clock()
+    base = _run(tmp_path, zfs, client, clock, storage_path="/srv/backups/web-1a2b3c4d")
+    clock.moment = NOW + datetime.timedelta(days=1)
+    night = _run(tmp_path, zfs, client, clock, storage_path="/srv/backups/web-1a2b3c4d",
+                 planned=True, bases={web: base["snapshot"]}, fulls=[web],
+                 full_window_minutes=600)  # fmt: skip
+    assert night["status"] == "ok", night
+    kinds = sorted((s["kind"], s["snapshot"]) for s in night["streams"])
+    assert kinds == [("full", night["snapshot"]), ("incremental", night["snapshot"])]
+    assert night["fulls_in_progress"] == []

@@ -32,7 +32,9 @@ RUST_TOOLCHAIN=nightly-2026-12-01
 # packages to depend on (decided 2026-12-15: we build and bundle them).
 # PostgreSQL publishes the SHA-256 (postgresql-18.7.tar.bz2.sha256), GitHub
 # the SHA-256 of libjpeg-turbo's and c-ares' release files; every SHA-512 is
-# ours, of the same checked bytes.  All fetched 2026-12-16.
+# ours, of the same checked bytes.  All fetched 2026-12-16; kept current
+# since 2026-12-26 by .github/workflows/pinned-python.yml
+# (scripts/pinned_source_refresh.py), each on its pinned major version.
 # libpq for psycopg's C implementation (psycopg[c]).
 PG_VERSION=18.7
 PG_URL=https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2

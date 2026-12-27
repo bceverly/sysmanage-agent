@@ -40,7 +40,8 @@ def _put(env, path, content="text\n"):
 
 @pytest.mark.parametrize("index, name, mode", [
     (0, f"{PID}.capture.conf", 0o644), (1, f"{PID}.asc", 0o644),
-    (1, f"{PID}.trusted.asc", 0o644), (2, f"{PID}.netmounts.rules", 0o644),
+    (1, f"{PID}.trusted.asc", 0o644), (1, f"{PID}.trusted.pq.pub", 0o644),
+    (2, f"{PID}.netmounts.rules", 0o644),
     (2, f"{PID}.self.rules", 0o644), (3, f"{PID}.token", 0o600),
     (3, f"{PID}.replica.{RUN}.token", 0o600), (4, f"{PID}.offsite.{RUN}.pem", 0o644),
     (5, "xfer-host.conf", 0o644), (6, "proxy.conf", 0o644), (6, "proxy.crt", 0o644),

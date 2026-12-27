@@ -28,6 +28,7 @@ import posixpath
 import re
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
+from src.i18n import _
 from src.sysmanage_agent.cloud_backup import kind_layout
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
 
@@ -67,14 +68,14 @@ class DavRun:
         self.prompts += 1
         if self.prompts > MAX_PROMPTS:
             raise pr.Stop(pr.NEEDS_SIGN_IN, "app_password_rejected",
-                          "iCloud did not accept the app-specific password.")  # fmt: skip
+                          _("iCloud did not accept the app-specific password."))  # fmt: skip
         if self._password is None:
             try:
                 self._password = self.scrub.add(await self.secret("app_password"))
             except Exception as error:  # pylint: disable=broad-except
                 raise pr.Stop(pr.FAILED, "password_unavailable",
-                              "The app-specific password could not be had from "
-                              f"the server: {error}") from error  # fmt: skip
+                              _("The app-specific password could not be had from "
+                                "the server: %s") % error) from error  # fmt: skip
         return self._password
 
     async def on_line(  # NOSONAR - async required by caller interface
@@ -105,12 +106,12 @@ class DavRun:
             outcome.stop(pr.OK, None, None)
         elif any(marker in text for marker in SIGN_IN_MARKERS):
             outcome.stop(pr.NEEDS_SIGN_IN, "app_password_rejected",
-                         "iCloud did not accept the app-specific password. Make a "
-                         "new one at account.apple.com (Sign-In and Security, "
-                         "App-Specific Passwords) and enter it with Edit.")  # fmt: skip
+                         _("iCloud did not accept the app-specific password. Make a "
+                           "new one at account.apple.com (Sign-In and Security, "
+                           "App-Specific Passwords) and enter it with Edit."))  # fmt: skip
         else:
             outcome.stop(pr.FAILED, "tool_failed",
-                         f"vdirsyncer exited with status {outcome.exit_code}")  # fmt: skip
+                         _("vdirsyncer exited with status %s") % outcome.exit_code)  # fmt: skip
 
 
 def write_config(job: Dict[str, Any], urls=None) -> str:

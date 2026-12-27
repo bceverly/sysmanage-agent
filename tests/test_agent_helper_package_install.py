@@ -41,12 +41,14 @@ class Installer:
 
     def __init__(self, during=None):
         self.calls = []
+        self.umasks = []
         self.exit = 0
         self.during = during
 
-    def __call__(self, argv, seconds):
+    def __call__(self, argv, seconds, umask=None):
         if self.during:
             self.during()
+        self.umasks.append(umask)
         seen = {}
         for word in argv:
             if os.path.isfile(word):
@@ -499,3 +501,17 @@ def test_any_signed_digest_that_differs_refuses_it(
 ):  # pylint: disable=redefined-outer-name
     assert env.refused(_digests_request(env, server, params)) == code
     assert not env.part["run_step"].calls
+
+
+def test_the_package_tool_runs_under_the_usual_umask(env):
+    """netbsd 2026-12-27: under the helper's 077, pkg_add left the package
+    database root's alone and the agent could not read what it installed."""
+    assert env.call(env.request())["ok"]
+    assert env.part["run_step"].umasks == [0o022]
+
+
+def test_run_step_applies_the_umask_it_is_given(helper, tmp_path):
+    part = helper.load_part("plan")
+    target = tmp_path / "made"
+    part["run_step"](["/bin/sh", "-c", f"umask > {target}"], 30, umask=0o022)
+    assert target.read_text(encoding="ascii").strip() in ("0022", "022")

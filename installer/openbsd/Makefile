@@ -30,7 +30,6 @@ RUN_DEPENDS =		net/py-websockets${MODPY_FLAVOR} \
 			databases/py-alembic${MODPY_FLAVOR} \
 			sysutils/py-psutil${MODPY_FLAVOR} \
 			textproc/py-defusedxml${MODPY_FLAVOR} \
-			security/py-bcrypt${MODPY_FLAVOR} \
 			sysutils/py-packaging${MODPY_FLAVOR}
 
 # do-build compiles one small C module: ML-KEM / ML-DSA for the

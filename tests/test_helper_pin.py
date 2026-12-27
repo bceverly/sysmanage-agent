@@ -82,7 +82,7 @@ def test_accepting_the_command_keys_pins_the_helper(tmp_path):
         command_guard.pq_link, "pinned_key", return_value="e" * 64
     ):
         assert command_guard.accept_announcement(object(), DOC)
-    pin.assert_called_once_with("e" * 64, DOC, host_id=None)
+    pin.assert_called_once_with("e" * 64, DOC, host_id=None, rebind=None)
 
 
 # ------------------------------------------------- host binding (28.3)
@@ -137,7 +137,10 @@ def test_registration_hands_the_kept_document_over_with_the_host_id():
         helper_pin, "pin"
     ) as pin:
         command_guard.pin_helper_for_host(_Agent(HOST))
-        pin.assert_called_once_with("e" * 64, DOC, host_id=HOST)
+        pin.assert_called_once()
+        assert pin.call_args.args == ("e" * 64, DOC)
+        assert pin.call_args.kwargs["host_id"] == HOST
+        assert callable(pin.call_args.kwargs["rebind"])  # the server's rebind statement
         pin.reset_mock()
         command_guard.pin_helper_for_host(_Agent(None))
         pin.assert_not_called()

@@ -30,6 +30,9 @@ HELPER_RULES=/usr/local/etc/sysmanage-agent-helper.json
 if [ ! -f "$HELPER_RULES" ]; then
     install -o root -g wheel -m 0644 "$HELPER_RULES.sample" "$HELPER_RULES"
 fi
+# @sample never brings a new section into a file that exists: the root helper
+# adds the ones this version brings, with their defaults (nothing in it changes).
+/usr/local/sbin/sysmanage-agent-helper upgrade-rules || true
 # Upgrade: the root helper obeys signed commands only for this host (28.3).
 # A helper pinned by an earlier version records the host id the agent
 # registered with (its database), once; no database, nothing to do.

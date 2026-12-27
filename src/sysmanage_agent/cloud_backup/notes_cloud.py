@@ -34,6 +34,7 @@ import re
 import shutil
 from typing import Any, Awaitable, Callable, Dict, Optional
 
+from src.i18n import _
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
 
 HELPER = posixpath.join(posixpath.dirname(__file__), "notes_cloud_helper.py")
@@ -43,6 +44,51 @@ SEEDED = "seeded.json"
 LINE_LIMIT = 1024 * 1024
 _WORD = re.compile(r"\w")
 DETAIL_KEYS = ("notes", "locked", "unreadable", "recently_deleted", "deleted_kept")
+# The helper runs in pyicloud's own venv and cannot load the agent's catalogs,
+# so its fixed messages are translated here by reason code.  Each text must
+# stay exactly the helper's (a test holds the two together).
+HELPER_MESSAGES = {
+    "session_expired": lambda: _(
+        "Apple wants a new sign-in for this account. Press Connect on the "
+        "account (as for Photos) and enter the two-factor code; Notes uses the "
+        "same sign-in."
+    ),
+    "advanced_data_protection": lambda: _(
+        "This Apple ID has Advanced Data Protection on, so its notes can only "
+        "be read on a device that approves it. Use a managed Mac signed into "
+        "this Apple ID to export them instead (Edit, From a Mac)."
+    ),
+    "auth_failed": lambda: _(
+        "Apple did not accept the sign-in for this account. Check the Apple ID "
+        "password, then press Connect on the account (as for Photos) and enter "
+        "the two-factor code."
+    ),
+    "apple_busy": lambda: _(
+        "Apple is limiting requests for this account. Nothing is lost: the "
+        "notes are tried again after a cooldown."
+    ),
+    "notes_not_in_icloud": lambda: _(
+        "This Apple ID keeps no notes in iCloud: turn on Notes for iCloud on "
+        "one of its devices, then press Check."
+    ),
+    "no_network": lambda: _(
+        "The storage host could not reach iCloud. Check its internet "
+        "connection, then try again."
+    ),
+}
+# The helper's count summaries, rebuilt from its summary's counts.
+HELPER_COUNTS = {
+    "some_failed": (
+        "failed",
+        lambda: _("%d note(s) could not be downloaded; they are tried again next time"),
+    ),
+    "some_locked": (
+        "locked",
+        lambda: _(
+            "%d locked note(s) were left out: a locked note cannot be read from iCloud."
+        ),
+    ),
+}
 
 
 def account_file(apple_id: str) -> str:
@@ -124,10 +170,11 @@ def outcome_of(helper: Dict[str, Any], tail) -> Dict[str, Any]:
     status = helper.get("status")
     if status not in (pr.OK, pr.FAILED, pr.NEEDS_SIGN_IN):
         outcome.stop(
-            pr.FAILED, "tool_failed", "the Notes download ended without a result"
+            pr.FAILED, "tool_failed", _("the Notes download ended without a result")
         )
         return outcome.as_dict()
-    summary = helper.get("summary") if isinstance(helper.get("summary"), dict) else {}
+    raw = helper.get("summary")
+    summary: Dict[str, Any] = raw if isinstance(raw, dict) else {}
     outcome.downloaded = int(summary.get("written") or 0)
     outcome.present = int(summary.get("unchanged") or 0)
     outcome.failed = int(summary.get("failed") or 0)
@@ -136,8 +183,21 @@ def outcome_of(helper: Dict[str, Any], tail) -> Dict[str, Any]:
     }
     for line in summary.get("failures") or []:
         pr.keep(outcome, str(line))
-    outcome.stop(status, helper.get("reason"), helper.get("message"))
+    reason = helper.get("reason")
+    outcome.stop(status, reason, helper_message(reason, helper.get("message"), summary))
     return outcome.as_dict()
+
+
+def helper_message(reason: Any, message: Any, summary: Dict[str, Any]) -> Any:
+    """The helper's message in the agent's language where it is a fixed one
+    (by its reason code); anything else (a tool's own text) as it came."""
+    if reason in HELPER_MESSAGES:
+        return HELPER_MESSAGES[reason]()
+    if reason in HELPER_COUNTS:
+        key, text = HELPER_COUNTS[reason]
+        if isinstance(summary.get(key), int):
+            return text() % summary[key]
+    return message
 
 
 async def _lines(stream, on_line: Callable[[str], Awaitable[None]]) -> None:
@@ -163,7 +223,8 @@ async def run(  # pylint: disable=too-many-locals
         password = await secret("password")
     except Exception as error:  # pylint: disable=broad-except
         return {"status": pr.FAILED, "reason": "password_unavailable",
-                "message": f"The password could not be had from the server: {error}"}  # fmt: skip
+                "message": _("The password could not be had from the server: %s")
+                % error}  # fmt: skip
     scrub = pr.Scrubber()
     scrub.add(password)
     found: Dict[str, Any] = {}
@@ -205,8 +266,8 @@ async def run(  # pylint: disable=too-many-locals
         pr._kill(process)  # pylint: disable=protected-access
         await process.wait()
         return {"status": pr.FAILED, "reason": "timed_out",
-                "message": f"The Notes download took longer than {seconds // 3600} hours "
-                "and was stopped; it carries on next time."}  # fmt: skip
+                "message": _("The Notes download took longer than %d hours and was "
+                             "stopped; it carries on next time.") % (seconds // 3600)}  # fmt: skip
     result = outcome_of(found, tail[-pr.TAIL_LINES :])
     result["exit_code"] = code
     if result["status"] == pr.OK and job["action"] == "download":

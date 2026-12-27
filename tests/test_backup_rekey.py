@@ -469,3 +469,126 @@ def test_a_linux_storage_host_waits_for_restate_to_apply_into_protected_dirs():
     assert not contract.applies_staged(merged, "Linux")
     assert contract.applies_staged(merged, "FreeBSD")
     assert contract.applies_staged(contract.with_proxy(NEW, PROXY), "Linux")
+
+
+# --- restate 6.0.0.10: stale checksums and copies brought across -----------
+
+SUMS = dict(NEW, rekey_sums=True, copy_rewrap=True)
+
+
+def test_a_6_0_0_10_storage_host_reports_the_sums_repair():
+    assert contract.REKEY_SUMS in contract.storage_abilities(
+        contract.with_proxy(SUMS, PROXY)
+    )
+    assert contract.REKEY_SUMS not in contract.storage_abilities(
+        contract.with_proxy(NEW, PROXY)
+    )
+    # Without the rekey itself, there is nothing to repair with.
+    bare = {k: v for k, v in SUMS.items() if k != "encryption"}
+    assert not contract.repairs_sums(bare)
+
+
+def test_copy_rewrap_needs_a_copy_into_a_proxy_too():
+    assert not contract.copies_rewrapped({"copy_rewrap": True})
+    assert not contract.copies_rewrapped(NEW)
+
+
+def test_the_sums_job_runs_on_the_storage_host_with_the_public_key_only():
+    job = rekey.build_sums_job(
+        {"policy_id": PID, "dry_run": True}, repository="/srv/b/h",
+        state_dir="/s", group="g", encrypt_to="/etc/restate/keys/x.asc",
+    )  # fmt: skip
+    assert job["command"] == "rekey" and job["dry_run"] is True
+    assert job["repository"] == "/srv/b/h"
+    assert job["encrypt_to"] == "/etc/restate/keys/x.asc"
+    assert "decrypt_with" not in job and "sign_with" not in job
+    assert job["result"] == f"/s/backup/{PID}.rekey_sums.result.json"
+    for bad in ({"policy_id": "x"}, {"policy_id": PID, "dry_run": "yes"}, "x"):
+        with pytest.raises(v.PolicyError):
+            rekey.build_sums_job(bad, repository="/r", state_dir="/s", group="g",
+                                 encrypt_to="/k")  # fmt: skip
+
+
+@pytest.mark.asyncio
+async def test_the_storage_host_repairs_the_sums_with_its_installed_key(
+    ops, monkeypatch, tmp_path
+):
+    installed, started = _storage_ops(ops, monkeypatch, SUMS)
+    key = tmp_path / f"{PID}.asc"
+    key.write_text(KEM_PUBLIC)
+    monkeypatch.setattr(contract, "key_path", lambda _pid: str(key))
+    policy = {"role": "storage", "repository": "/srv/b/h"}
+    answer = await ops.backup_run({"run_id": RID, "policy_id": PID,
+                                   "action": "rekey_sums", "dry_run": True})  # fmt: skip
+    assert answer["success"] is False  # not configured here: no policy saved
+    answer = await ops._start_storage_rekey(
+        RID, PID, policy, {"policy_id": PID, "dry_run": False}, rekey.SUMS_ACTION
+    )
+    assert answer["status"] == "started"
+    assert started == [(RID, PID, rekey.SUMS_ACTION)]
+    path, text = installed[0]
+    assert path == contract.job_path(PID, "rekey_sums")
+    assert f"encrypt_to = {key}\n" in text
+    assert "repository = /srv/b/h\n" in text and "decrypt_with" not in text
+
+
+@pytest.mark.asyncio
+async def test_the_sums_repair_is_refused_without_a_post_quantum_key_or_restate(
+    ops, monkeypatch, tmp_path
+):
+    policy = {"role": "storage", "repository": "/srv/b/h"}
+    installed, started = _storage_ops(ops, monkeypatch, NEW)
+    answer = await ops._start_storage_rekey(
+        RID, PID, policy, {"policy_id": PID}, rekey.SUMS_ACTION
+    )
+    assert answer["reason"] == "tool_outdated" and "6.0.0.10" in answer["error"]
+    installed, started = _storage_ops(ops, monkeypatch, SUMS)
+    key = tmp_path / f"{PID}.asc"
+    key.write_text(OLD)  # an OpenPGP key: nothing post-quantum to write sums for
+    monkeypatch.setattr(contract, "key_path", lambda _pid: str(key))
+    answer = await ops._start_storage_rekey(
+        RID, PID, policy, {"policy_id": PID}, rekey.SUMS_ACTION
+    )
+    assert answer["success"] is False and not installed and not started
+
+
+@pytest.mark.asyncio
+async def test_a_replica_copys_staged_files_are_applied_under_its_client(
+    ops, monkeypatch
+):
+    installed, _started = _storage_ops(ops, monkeypatch, NEW)
+    replica = "replica-" + TID
+    policy = {"role": "storage", "repository": "/srv/offsite/h"}
+    answer = await ops._start_apply(
+        RID, PID, policy, {"policy_id": PID, "client": replica}
+    )
+    assert answer["status"] == "started"
+    assert f"/{replica}/rekey-apply\n" in installed[0][1]
+    for bad in ("replica-x", "offsite-" + TID, "replica-../" + TID):
+        installed.clear()
+        refused = await ops._start_apply(
+            RID, PID, policy, {"policy_id": PID, "client": bad}
+        )
+        assert refused["success"] is False and not installed, bad
+
+
+def test_only_a_storage_policy_allows_the_sums_repair():
+    from src.sysmanage_agent.operations import (  # pylint: disable=import-outside-toplevel
+        backup_operations as ops_module,
+    )
+
+    assert "rekey_sums" in ops_module._allowed_actions({"role": "storage"})
+    assert "rekey_sums" not in ops_module._allowed_actions({"role": "host"})
+
+
+def test_the_pq_key_file_is_reported_with_dual_signatures():
+    """2026-12-27: the server sent <policy>.trusted.pq.pub to every agent
+    whose restate checks both signatures, and the helper of every agent
+    before 3.16.1.52 refused the file, so each configure failed.  The server
+    now sends it only to an agent that reports trusted_pq_file."""
+    assert "trusted_pq_file" in contract.host_abilities(NEW)
+    assert "trusted_pq_file" not in contract.host_abilities(PROXY_FEATURES)
+    both = contract.storage_abilities(contract.with_proxy(NEW, PROXY))
+    assert "trusted_pq_file" in both
+    alone = contract.storage_abilities(contract.with_proxy(NEW, {"grant_keys": []}))
+    assert "trusted_pq_file" not in alone

@@ -35,6 +35,8 @@ import time
 from collections import deque
 from typing import Any, Awaitable, Callable, Deque, Dict, List, Optional
 
+from src.i18n import _
+
 OK, FAILED, NEEDS_SIGN_IN = "ok", "failed", "needs_sign_in"
 TAIL_LINES = 60
 CODE_POLL_SECONDS = 3
@@ -222,18 +224,20 @@ def judge(outcome: Outcome, action: str) -> None:
         outcome.stop(
             FAILED,
             "apple_busy",
-            "Apple is limiting downloads for this account. Nothing is lost: "
-            "the download is tried again after a cooldown.",
+            _(
+                "Apple is limiting downloads for this account. Nothing is lost: "
+                "the download is tried again after a cooldown."
+            ),
         )
         return
     if outcome.exit_code == 0:
         if action == "connect" and not outcome.authenticated:
             outcome.stop(FAILED, "no_confirmation",
-                         "icloudpd ended without confirming the sign-in")  # fmt: skip
+                         _("icloudpd ended without confirming the sign-in"))  # fmt: skip
         elif outcome.failed:
             outcome.stop(OK, "some_failed",
-                         f"{outcome.failed} file(s) could not be downloaded; "
-                         "they are tried again next time")  # fmt: skip
+                         _("%d file(s) could not be downloaded; they are tried "
+                           "again next time") % outcome.failed)  # fmt: skip
         else:
             outcome.stop(OK, None, None)
         return
@@ -241,33 +245,39 @@ def judge(outcome: Outcome, action: str) -> None:
         outcome.stop(
             FAILED,
             "listing_incomplete",
-            "iCloud ended its list of photos early, so not every photo was "
-            "seen. Nothing is lost: the rest is downloaded on the next run.",
+            _(
+                "iCloud ended its list of photos early, so not every photo was "
+                "seen. Nothing is lost: the rest is downloaded on the next run."
+            ),
         )
         return
     if outcome.xmp_crashed:
         outcome.stop(FAILED, "xmp_crashed",
-                     "icloudpd crashed while writing a photo's metadata (XMP) "
-                     "file")  # fmt: skip
+                     _("icloudpd crashed while writing a photo's metadata (XMP) "
+                       "file"))  # fmt: skip
         return
     if outcome.sign_in_refused or any(marker in text for marker in SIGN_IN_MARKERS):
         outcome.stop(
             NEEDS_SIGN_IN,
             "auth_failed",
-            "Apple did not accept the sign-in for this account. Check the "
-            "password, then press Connect and enter the two-factor code.",
+            _(
+                "Apple did not accept the sign-in for this account. Check the "
+                "password, then press Connect and enter the two-factor code."
+            ),
         )
     elif outcome.web_access_off or any(marker in text for marker in WEB_ACCESS_MARKERS):
         outcome.stop(
             FAILED,
             "web_access_off",
-            "iCloud data is not reachable from the web for this account. With "
-            'Advanced Data Protection on, turn on "Access iCloud Data on the '
-            'Web" on the iPhone (Settings, your name, iCloud), then try again.',
+            _(
+                "iCloud data is not reachable from the web for this account. With "
+                'Advanced Data Protection on, turn on "Access iCloud Data on the '
+                'Web" on the iPhone (Settings, your name, iCloud), then try again.'
+            ),
         )
     else:
         outcome.stop(FAILED, "tool_failed",
-                     f"icloudpd exited with status {outcome.exit_code}")  # fmt: skip
+                     _("icloudpd exited with status %s") % outcome.exit_code)  # fmt: skip
 
 
 def child_env(session_dir: str) -> Dict[str, str]:
@@ -335,7 +345,7 @@ class _Run:  # pylint: disable=too-many-instance-attributes
     async def answer_password(self) -> bool:
         if self.password_given:
             self.outcome.stop(NEEDS_SIGN_IN, "auth_failed",
-                              "Apple did not accept the password for this account.")  # fmt: skip
+                              _("Apple did not accept the password for this account."))  # fmt: skip
             return False
         self.password_given = True
         await self._report("signing_in", force=True)
@@ -343,7 +353,8 @@ class _Run:  # pylint: disable=too-many-instance-attributes
             secret = await self.password()
         except Exception as error:  # pylint: disable=broad-except
             self.outcome.stop(FAILED, "password_unavailable",
-                              f"The password could not be had from the server: {error}")  # fmt: skip
+                              _("The password could not be had from the server: %s")
+                              % error)  # fmt: skip
             return False
         self.scrub.add(secret)
         await self._write(secret)
@@ -353,12 +364,12 @@ class _Run:  # pylint: disable=too-many-instance-attributes
     async def answer_code(self) -> bool:
         if self.action != "connect":
             self.outcome.stop(NEEDS_SIGN_IN, "session_expired",
-                              "Apple wants a new sign-in for this account. Press "
-                              "Connect and enter the two-factor code.")  # fmt: skip
+                              _("Apple wants a new sign-in for this account. Press "
+                                "Connect and enter the two-factor code."))  # fmt: skip
             return False
         if self.code_given:
             self.outcome.stop(NEEDS_SIGN_IN, "code_rejected",
-                              "Apple did not accept the two-factor code.")  # fmt: skip
+                              _("Apple did not accept the two-factor code."))  # fmt: skip
             return False
         await self._report("waiting_code", force=True)
         deadline = time.monotonic() + CODE_WAIT_SECONDS
@@ -375,7 +386,7 @@ class _Run:  # pylint: disable=too-many-instance-attributes
                 return True
             await asyncio.sleep(CODE_POLL_SECONDS)
         self.outcome.stop(NEEDS_SIGN_IN, "no_code",
-                          "No two-factor code was entered in time.")  # fmt: skip
+                          _("No two-factor code was entered in time."))  # fmt: skip
         return False
 
     async def prompt(self, pending: str) -> Optional[bool]:
@@ -387,9 +398,9 @@ class _Run:  # pylint: disable=too-many-instance-attributes
             return await self.answer_code()
         if TWO_STEP_PROMPT.search(pending):
             self.outcome.stop(NEEDS_SIGN_IN, "two_step",
-                              "This Apple ID uses Apple's older two-step verification, "
-                              "which is not supported. Turn on two-factor authentication "
-                              "for it, then press Connect.")  # fmt: skip
+                              _("This Apple ID uses Apple's older two-step verification, "
+                                "which is not supported. Turn on two-factor authentication "
+                                "for it, then press Connect."))  # fmt: skip
             return False
         return None
 

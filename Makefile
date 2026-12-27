@@ -227,12 +227,12 @@ $(VENV_ACTIVATE):
 ifeq ($(OS),Windows_NT)
 	@if exist $(VENV) $(RM) $(VENV) $(NULL_REDIRECT) || echo.
 	@$(PYTHON_CMD) -m venv $(VENV)
-	@$(PIP) install --upgrade pip
+	@$(PIP) install --require-hashes -r requirements-lock-pip.txt
 	@if exist requirements.txt $(PIP) install -r requirements.txt
 else
 	@$(RM) $(VENV) $(NULL_REDIRECT) || true
 	@$(PYTHON_CMD) -m venv $(VENV)
-	@$(PYTHON) -m pip install --upgrade pip
+	@$(PYTHON) -m pip install --require-hashes -r requirements-lock-pip.txt
 	@if [ -f requirements.txt ]; then $(PYTHON) -m pip install -c constraints-test.txt -r requirements.txt; fi
 endif
 
@@ -1080,13 +1080,13 @@ fuzz: setup-venv
 ifeq ($(OS),Windows_NT)
 	@echo Creating the safety tool venv ($(SAFETY_VENV))...
 	@if not exist $(SAFETY_VENV) $(PYTHON_CMD) -m venv $(SAFETY_VENV)
-	@$(SAFETY_PY) -m pip install --quiet --upgrade pip
+	@$(SAFETY_PY) -m pip install --quiet --require-hashes -r requirements-lock-pip.txt
 	@$(SAFETY_PY) -m pip install --quiet -r requirements-safety.txt
 	@type nul > .safety-venv
 else
 	@echo "Creating the safety tool venv ($(SAFETY_VENV))..."
 	@test -d $(SAFETY_VENV) || $(PYTHON_CMD) -m venv $(SAFETY_VENV)
-	@$(SAFETY_PY) -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
+	@$(SAFETY_PY) -m pip install --quiet --require-hashes -r requirements-lock-pip.txt >/dev/null 2>&1 || true
 	@$(SAFETY_PY) -m pip install --quiet -r requirements-safety.txt
 	@touch .safety-venv
 endif
@@ -1102,7 +1102,7 @@ ifeq ($(OS),Windows_NT)
 else
 	@echo "Creating the semgrep tool venv ($(SEMGREP_VENV))..."
 	@test -d $(SEMGREP_VENV) || $(PYTHON_CMD) -m venv $(SEMGREP_VENV)
-	@$(SEMGREP_VENV)/bin/python -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
+	@$(SEMGREP_VENV)/bin/python -m pip install --quiet --require-hashes -r requirements-lock-pip.txt >/dev/null 2>&1 || true
 	@$(SEMGREP_VENV)/bin/python -m pip install --quiet -r requirements-semgrep.txt \
 		|| echo "Note: semgrep not available on this platform (BSD) - skipping"
 	@touch .semgrep-venv
@@ -4592,9 +4592,11 @@ requirements-prod.txt: requirements.txt scripts/update-requirements-prod.py
 # lint-requirements-lock (in `make lint` and the release's gate) fails when
 # the lock no longer matches the source list.  The tool venv and the
 # downloaded files live in ~/.cache/sysmanage-lock, never /tmp.
+# LOCK_ARGS=--keep: a dependency added or removed, every other project
+# left at its locked version.
 lock-requirements:
 	@$(PYTHON_CMD) scripts/update-requirements-prod.py >/dev/null
-	@$(PYTHON_CMD) scripts/requirements_lock.py lock
+	@$(PYTHON_CMD) scripts/requirements_lock.py lock $(LOCK_ARGS)
 
 lint-requirements-lock:
 	@$(PYTHON_CMD) scripts/update-requirements-prod.py >/dev/null

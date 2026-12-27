@@ -468,11 +468,20 @@ def main(argv=None) -> int:
     wait.add_argument("--wheels-prefix", default="build-macos-x86_64-wheels / ")
     wait.add_argument("--minutes", type=float, default=40)
     wait.add_argument("--skip-pkg", action="store_true")
+    block = sub.add_parser("notes-block")
+    block.add_argument("--body", required=True)
+    block.add_argument("--tests", default="not-run")
+    swap = sub.add_parser("swap-notes")
+    swap.add_argument("--notes", required=True)
+    swap.add_argument("--block")
+    swap.add_argument("--drop-prefix", action="append")
     args = parser.parse_args(argv)
     handler = {
         "reuse": cmd_reuse,
         "ci-status": cmd_ci_status,
         "wait-builds": cmd_wait_builds,
+        "notes-block": cmd_notes_block,
+        "swap-notes": cmd_swap_notes,
     }
     return handler[args.cmd](args)
 

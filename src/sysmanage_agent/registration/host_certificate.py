@@ -19,7 +19,14 @@ WHEN IT ASKS
   ``host_certificate_expired`` (WebSocket or REST), and when the stored
   certificate is found expired while building a TLS context;
 * when the server sends ``request_host_certificate`` (its Agent certificates
-  card, for hosts not presenting one yet), then it reconnects to present it.
+  card, for hosts not presenting one yet), then it reconnects to present it;
+* when the stored certificate was issued to another host id than the one
+  this host now has (its subject OU): the host was deleted on the server and
+  registered again, or the agent's files were carried to a new machine.  The
+  server refuses such a certificate on every connection and never lifts that
+  refusal, so the agent discards the pair, asks for a new one with its new
+  registration's credentials and reconnects (nextcloud, moved from a laptop
+  to a VM, 2026-12-27: down for hours until the pair was moved aside by hand).
 
 A scheduled check asks only when there is no certificate, it has expired, or
 it is inside its last 30 days.  A refusal asks regardless: the server has just
@@ -109,6 +116,8 @@ class HostCertificateManager:
         self._last_trigger: Dict[str, float] = {}
         # Why the last request was not answered with a certificate.
         self._last_refusal = ""
+        # The last check discarded a certificate issued to another host.
+        self._rehomed = False
         client_tls.set_listener(self)
 
     @property
@@ -172,6 +181,13 @@ class HostCertificateManager:
 
     def certificate_refused(self, code: str, message: str) -> None:
         """The server refused this host for a certificate problem."""
+        if code == "host_certificate_invalid" and self._issued_to_other_host(
+            self._current_host_id()
+        ):
+            # Deleted and registered again, or moved to a new machine: the
+            # check discards the pair and asks for one for this host.
+            self._kick_threadsafe("rehomed", force=True, reconnect=True)
+            return
         if code == "host_certificate_invalid":
             self.logger.error(
                 _(
@@ -261,6 +277,8 @@ class HostCertificateManager:
         except Exception as error:  # pylint: disable=broad-except
             self.logger.error(_("Certificate check failed: %s"), error)
             return
+        # A pair discarded as another host's is replaced like a first one.
+        first = first or self._rehomed
         if not issued or not (reconnect or first):
             return
         if getattr(self.agent, "websocket", None):
@@ -298,10 +316,49 @@ class HostCertificateManager:
                 self._last_refusal = "host_not_approved"
                 return False
             issued = False
-            if force or self.store.needs_renewal():
+            self._rehomed = self._discard_if_rehomed(credentials[0])
+            if force or self._rehomed or self.store.needs_renewal():
                 issued = await self.request_certificate(endpoint, *credentials)
             await self._pin_if_missing(endpoint)
             return issued
+
+    def _current_host_id(self) -> str:
+        try:
+            approval = self.agent.registration_manager.get_host_approval_from_db()
+        except Exception:  # pylint: disable=broad-except
+            return ""
+        return str(getattr(approval, "host_id", "") or "")
+
+    def _issued_to_other_host(self, host_id: str) -> Optional[str]:
+        """The host id the stored certificate names (subject OU, set by the
+        server), when this host now has another one; else None."""
+        if not host_id:
+            return None
+        cert = self.store.load_client_certificate()
+        if cert is None:
+            return None
+        values = cert.subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)
+        if not values:
+            return None
+        issued_to = str(values[0].value)
+        return issued_to if issued_to != host_id else None
+
+    def _discard_if_rehomed(self, host_id: str) -> bool:
+        """Discard a certificate issued to another host id.  True if so."""
+        issued_to = self._issued_to_other_host(host_id)
+        if issued_to is None:
+            return False
+        self.logger.warning(
+            _(
+                "This host's certificate was issued to host %s, but this host is "
+                "now %s on the server (deleted and registered again, or moved to "
+                "a new machine). Discarding it and requesting a new one."
+            ),
+            issued_to,
+            host_id,
+        )
+        self.store.discard_client_certificate()
+        return True
 
     async def _credentials(self) -> Optional[Tuple[str, str]]:
         manager = self.agent.registration_manager

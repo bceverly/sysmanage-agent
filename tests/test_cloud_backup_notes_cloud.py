@@ -426,6 +426,42 @@ def test_what_stopped_a_run_is_said_plainly(name, status, reason):
     assert helper.classify(error)[:2] == (status, reason)
 
 
+@pytest.mark.usefixtures("stand_in_guard")
+def test_the_agent_translates_exactly_the_helpers_fixed_messages():
+    """The helper cannot load the agent's catalogs, so notes_cloud translates
+    its fixed messages by reason: each N_ text must be the helper's own."""
+    said = {}
+    for name in ("PyiCloudFailedLoginException", "NotesRateLimited",
+                 "NotesZoneNotFoundError", "PyiCloudConnectionException"):  # fmt: skip
+        _status, reason, message = helper.classify(type(name, (Exception,), {})())
+        said[reason] = message
+    for api in (_Api(adp=True), _Api(two_factor=True)):
+        result, _out = _run(api, FakeNotes())
+        said[result["reason"]] = result["message"]
+    assert said == {
+        reason: text() for reason, text in notes_cloud.HELPER_MESSAGES.items()
+    }
+    # A tool's own text (no fixed message) passes through as it came.
+    assert notes_cloud.helper_message("tool_failed", "Boom: x", {}) == "Boom: x"
+
+
+def test_the_helpers_count_summaries_are_rebuilt_from_its_counts():
+    result = notes_cloud.outcome_of(
+        {"status": "ok", "reason": "some_failed", "message": "ignored",
+         "summary": {"failed": 3}}, [],
+    )  # fmt: skip
+    assert result["message"] == (
+        "3 note(s) could not be downloaded; they are tried again next time"
+    )
+    result = notes_cloud.outcome_of(
+        {"status": "ok", "reason": "some_locked", "message": "ignored",
+         "summary": {"locked": 2}}, [],
+    )  # fmt: skip
+    assert result["message"] == (
+        "2 locked note(s) were left out: a locked note cannot be read from iCloud."
+    )
+
+
 # --- the agent's side: one sign-in, the cursor, stdin ----------------------------------
 
 

@@ -1,0 +1,154 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# Keep the hash-pinned Python lock current (ROADMAP 28.28: "kept current by
+# the pinned-version workflow (one reviewed pull request per update with each
+# package's change rated like the other pins)").  The same file in sysmanage
+# and sysmanage-agent.
+#
+# Weekly, and by hand: `make lock-requirements` re-resolves
+# requirements-lock.txt (and the locks derived from it) from the minimum
+# versions in requirements-prod.txt, taking the newest release of each
+# project that is at least COOLDOWN days old -- the week Dependabot waits too,
+# because a compromised release is usually caught and pulled by then.  Every
+# file's SHA-256 comes from PyPI and our SHA-512 is computed from the
+# downloaded bytes, as always.  scripts/lock_changes.py then rates each
+# project that moved (security when OSV lists an advisory the old version has
+# and the new one lacks; else major, minor, patch, added, removed), and the
+# result goes to ONE pull request, python-lock/refresh, updated in place by
+# later runs, for CI to test and a person to merge.  Nothing is merged or
+# released here.
+#
+# A security fix newer than the cooldown: run this workflow by hand with
+# cooldown 0, or take Dependabot's security pull request (not delayed) and
+# re-lock it with `make lock-requirements LOCK_ARGS=--keep`.
+#
+# What it needs: the GitHub App pinned-python.yml uses (SYSMANAGE_APP_CLIENT_ID
+# as a variable or secret, SYSMANAGE_APP_PRIVATE_KEY as a secret), with
+# Contents and Pull requests read and write: a pull request opened with the
+# workflow's own GITHUB_TOKEN starts no CI.
+name: Python lock refresh
+
+on:
+  schedule:
+    # Tuesdays, the day after Dependabot's Monday run; the agent an hour on.
+    - cron: "17 10 * * 2"
+    - cron: "17 11 * * 2"
+  workflow_dispatch:
+    inputs:
+      cooldown:
+        description: "Days a release must be out before it is taken (0: none)"
+        required: false
+        default: "7"
+        type: string
+
+concurrency:
+  group: python-lock
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Python lock refresh
+    if: >-
+      github.event_name != 'schedule' ||
+      ((github.event.schedule == '17 10 * * 2') == endsWith(github.repository, '/sysmanage'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Audit, not block: its endpoints (PyPI, OSV, GitHub) are known, but no
+      # run has recorded them yet (2026-12-26).
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Check the App is configured
+        env:
+          APP_ID: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$APP_ID" ] || [ "$HAS_KEY" != true ]; then
+            echo "::error::SYSMANAGE_APP_CLIENT_ID (a variable or a secret) and SYSMANAGE_APP_PRIVATE_KEY (a secret) are not both set; see the top of .github/workflows/python-lock.yml"
+            exit 1
+          fi
+
+      - name: A token from the App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Credentials stay in this checkout ON PURPOSE: the last step pushes the
+      # branch as the App.  No artifact is uploaded from this job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+          ref: main
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Re-lock
+        env:
+          COOLDOWN: ${{ github.event.inputs.cooldown || '7' }}
+        run: |
+          set -euo pipefail
+          case "$COOLDOWN" in ''|*[!0-9]*) echo "::error::cooldown must be a whole number of days"; exit 1 ;; esac
+          cp requirements-lock.txt "$RUNNER_TEMP/old-lock.txt"
+          if [ "$COOLDOWN" -gt 0 ]; then
+            UV_EXCLUDE_NEWER="$(date -u -d "$COOLDOWN days ago" +%Y-%m-%dT%H:%M:%SZ)"
+            export UV_EXCLUDE_NEWER
+          fi
+          make lock-requirements PYTHON3=python3 PYTHON_CMD=python3
+          make lint-requirements-lock PYTHON3=python3 PYTHON_CMD=python3
+
+      - name: Rate the changes
+        id: rate
+        env:
+          COOLDOWN: ${{ github.event.inputs.cooldown || '7' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "The lock is current: no project has a newer release at least $COOLDOWN days old." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "Re-locks the hash-pinned Python dependencies: the newest release of each project at least $COOLDOWN days old, within requirements-prod.txt's minimum versions. Every file's SHA-256 is PyPI's; the SHA-512 beside it was computed from the downloaded bytes. The derived locks were remade from it."
+            echo
+            python3 scripts/lock_changes.py "$RUNNER_TEMP/old-lock.txt" requirements-lock.txt
+            echo
+            echo "Opened by .github/workflows/python-lock.yml. CI runs on this pull request; merge it when it is green and the security rows are what you expect."
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request
+        if: steps.rate.outputs.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          ID="$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${ID}+${SLUG}[bot]@users.noreply.github.com"
+          BRANCH="python-lock/refresh"
+          git switch -C "$BRANCH"
+          git commit -q -a -m "Re-lock the Python dependencies"
+          git push -q --force origin "$BRANCH"
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "Re-lock the Python dependencies" --body-file "$RUNNER_TEMP/body.md"
+          fi

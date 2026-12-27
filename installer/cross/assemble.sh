@@ -103,10 +103,10 @@ cross_check_elf() {
 		"$BUILDPY/bin/python$PY_XY" -I "$CROSS_DIR/plt_weak.py" --check \
 			--lib "$SYSROOT/lib" --lib "$SYSROOT/usr/lib" "$root" || bad=1
 	fi
-	# Extensions whose build may fail quietly (gevent's c-ares resolver is
-	# "optional" to its setup.py; an import of the package still works).
+	# Extensions whose build may fail quietly (an import of the package
+	# still works without them).
 	if [ "$PRODUCT" = server ]; then
-		for ext in gevent/resolver/cares PIL/_imaging psycopg_c/_psycopg; do
+		for ext in PIL/_imaging psycopg_c/_psycopg; do
 			[ -n "$(find "$root" -path "*/site-packages/$ext.*so" -print -quit)" ] ||
 				{ echo "  no $ext extension module was built" >&2; bad=1; }
 		done

@@ -192,7 +192,7 @@ jobs:
       if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       run: |
         python -m venv /tmp/safety-venv
-        /tmp/safety-venv/bin/python -m pip install --upgrade pip
+        /tmp/safety-venv/bin/python -m pip install --require-hashes -r requirements-lock-pip.txt
         /tmp/safety-venv/bin/python -m pip install -r requirements-safety.txt
 
     - name: Install backend dependencies
@@ -286,7 +286,7 @@ jobs:
 
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --require-hashes -r requirements-lock-pip.txt
         pip install -c constraints-test.txt -r requirements.txt
 
     - name: Run Snyk to check for vulnerabilities

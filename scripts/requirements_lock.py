@@ -12,24 +12,19 @@ releases build for, each distribution file with the SHA-256 PyPI publishes
 for it (checked on download) followed by our own SHA-512 of the same bytes
 (decided 2026-12-15, the format installer/cross/pip_digests.py reads).
 
-  requirements_lock.py lock             regenerate requirements-lock.txt
+  requirements_lock.py lock [--keep]    regenerate requirements-lock.txt
+                                        (--keep: projects already locked
+                                        stay at their versions)
   requirements_lock.py check            the lock is current for the source
                                         list and well formed (offline; CI)
   requirements_lock.py verify DIR [LOCK ...] [--unlocked NAME]
-                                        every file in DIR against BOTH of
-                                        its digests in the LOCKs (default
-                                        requirements-lock.txt; pip's
-                                        --require-hashes accepts a file
-                                        matching either).  The release jobs
-                                        pass requirements-lock-pip.txt too,
-                                        for the pip wheel they ship
+      every file in DIR against BOTH of its digests in the LOCKs (default
+      requirements-lock.txt; pip's --require-hashes accepts a file matching
+      either).  The release jobs pass requirements-lock-pip.txt too
   requirements_lock.py sources DIR PLAIN LOCK... [--skip NAME]
-                                        every source archive and pure wheel
-                                        the LOCKs pin, from PyPI into DIR,
-                                        each held to both digests; PLAIN
-                                        gets "name==version ; marker" lines
-                                        (the BSD runtimes build from DIR
-                                        only: installer/cross/build.sh)
+      every source archive and pure wheel the LOCKs pin, from PyPI into
+      DIR, each held to both digests; PLAIN gets "name==version ; marker"
+      lines (the BSD runtimes build from DIR only: installer/cross/build.sh)
   requirements_lock.py derive OUT --require SPEC... [--cap SPEC]
       [--free NAME] [--python 3.N] [--standalone]
       OUT: the named projects and their dependencies only, at the lock's
@@ -42,15 +37,10 @@ for it (checked on download) followed by our own SHA-512 of the same bytes
       ``pip install --dry-run --report`` made against a --plain OUT) an
       installed project pip would replace keeps its pin
   requirements_lock.py local-lock DIR OUT [LOCK ...] [--unlocked NAME]
-                    [--prefer-local]    OUT: the LOCKs (default
-                                        requirements-lock.txt) with the
-                                        digests of the wheels in DIR that
-                                        we built (riscv64-wheels.yml) added,
-                                        in the same format.  Each file must
-                                        be a locked project at its locked
-                                        version, or nothing is written.  The
-                                        packages that carry those wheels
-                                        install with --require-hashes from it
+      [--prefer-local]  OUT: the LOCKs (default requirements-lock.txt) with
+      the digests of the wheels in DIR we built (riscv64-wheels.yml) added.
+      Each file must be a locked project at its locked version, or nothing
+      is written.  The packages carrying them install from it with hashes
 
 ``lock`` resolves with ``uv pip compile --universal --python-version 3.11``
 (one resolution with markers for Linux, macOS, Windows and the BSDs on
@@ -668,17 +658,34 @@ def _rendered(resolved: str, minimum: int = 11) -> list:
     return out
 
 
-def lock() -> int:
-    """Regenerate requirements-lock.txt from requirements-prod.txt."""
+def _resolve_kept(source: Path) -> str:
+    """uv's resolution of ``source`` with every project the current lock
+    pins held at its version: what ``lock --keep`` writes."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=CACHE) as work:
+        constraints = Path(work) / "kept.txt"
+        constraints.write_text(plain(parse(_text(LOCK))), encoding="utf-8")
+        return resolve(source, constraints=constraints)
+
+
+def lock(keep: bool = False) -> int:
+    """Regenerate requirements-lock.txt from requirements-prod.txt.  With
+    ``keep`` every project already locked stays at its version (a
+    dependency added or removed without upgrading the rest), and the
+    standalone derived locks, which do not follow the main lock, are left
+    as they are."""
     source_text = SOURCE.read_text(encoding="utf-8")
-    text = render(source_text, resolve(SOURCE))
+    resolved = _resolve_kept(SOURCE) if keep else resolve(SOURCE)
+    text = render(source_text, resolved)
     problems = check(source_text, text)
     if problems:
         raise LockError("; ".join(problems))
     LOCK.write_text(text, encoding="utf-8")
     print(f"[OK] wrote {LOCK.name}: {len(parse(text))} pinned projects")
     for path in derived_locks():
-        derive(path, parse_spec(recorded_digest(_text(path), DERIVE_LINE)))
+        spec = parse_spec(recorded_digest(_text(path), DERIVE_LINE))
+        if not (keep and spec["standalone"]):
+            derive(path, spec)
     return 0
 
 
@@ -850,7 +857,13 @@ def _arguments(argv):
         prog="requirements_lock.py", description=__doc__.split("\n\n", 1)[0]
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("lock", help="regenerate requirements-lock.txt")
+    lock_cmd = commands.add_parser("lock", help="regenerate requirements-lock.txt")
+    lock_cmd.add_argument(
+        "--keep",
+        action="store_true",
+        help="hold every project already locked at its version (add or remove"
+        " a dependency without upgrading the rest)",
+    )
     commands.add_parser("check", help="the lock is current (offline)")
     verify_cmd = commands.add_parser("verify", help="files in DIR against both digests")
     verify_cmd.add_argument("directory", type=Path)
@@ -956,7 +969,7 @@ def main(argv=None) -> int:
     args = _arguments(argv)
     try:
         if args.command == "lock":
-            return lock()
+            return lock(args.keep)
         if args.command == "derive":
             derive(args.out, parse_spec(shlex.join(args.spec)))
             return 0

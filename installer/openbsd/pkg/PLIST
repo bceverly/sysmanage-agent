@@ -442,6 +442,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/fact_schema.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/fact_store.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/full_disk_access.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/helper_pin.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/helper_rebind.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/helper_relay.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/https_fetch.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/inflight_reconcile.py

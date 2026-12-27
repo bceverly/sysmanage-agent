@@ -40,9 +40,9 @@ VERB = "request"
 DEFAULT_TIMEOUT = 300
 # Refusal and failure codes the helper answers with when it cannot run.
 CODE_NO_ANSWER = "helper_failed"
-# The helper's rules file has no section for the op (an upgrade never
-# rewrites a rules file the admin edited: rpm noreplace, FreeBSD's sample,
-# OpenBSD's @sample), so default deny refuses it: the answer names what to add.
+# The helper's rules file has no section for the op, and it is not one the
+# helper adds by itself (a section newer than the file's "version": upgrade-rules
+# in agent-helper-crypto), so default deny refuses it: the answer names what to add.
 CODE_SECTION_MISSING = "rules_section_missing"
 
 logger = logging.getLogger(__name__)
@@ -94,9 +94,9 @@ def explain(answer: Dict[str, Any]) -> Dict[str, Any]:
     text = json.dumps(example)[1:-1] if isinstance(example, dict) else ""
     detail = _(
         'The root helper refused this because its rules file %(file)s has no '
-        '"%(section)s" section (package upgrades never change a rules file '
-        "that was edited). As root, add this to that file and try again: "
-        "%(text)s"
+        '"%(section)s" section, and the helper adds only a section the file has '
+        "never had (never one that was removed, and nothing to a file without a "
+        '"version"). As root, add this to that file and try again: %(text)s'
     ) % {"file": answer.get("rules_file") or "", "section": answer.get("section") or "",
          "text": text}  # fmt: skip
     return {**answer, "detail": detail}

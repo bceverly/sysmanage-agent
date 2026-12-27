@@ -24,6 +24,7 @@ import re
 import time
 from typing import Any, Awaitable, Callable, Dict, Optional
 
+from src.i18n import _
 from src.sysmanage_agent.cloud_backup import kind_layout
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
 
@@ -98,8 +99,9 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
                 value = await self.secret(which)
             except Exception as error:  # pylint: disable=broad-except
                 raise pr.Stop(pr.FAILED, "password_unavailable",
-                              f"The {which} could not be had from the server: "
-                              f"{error}") from error  # fmt: skip
+                              _("The %(secret)s could not be had from the "
+                                "server: %(error)s")
+                              % {"secret": which, "error": error}) from error  # fmt: skip
             self._held[which] = self.scrub.add(value)
         return self._held[which]
 
@@ -113,16 +115,16 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
         if "configuration password" in pending.lower():
             return await self._secret("drive_key")
         raise pr.Stop(pr.FAILED, "unexpected_prompt",
-                      "rclone asked for a password SysManage does not give it")  # fmt: skip
+                      _("rclone asked for a password SysManage does not give it"))  # fmt: skip
 
     async def _code(self) -> str:
         if self.job["action"] != "connect":
             raise pr.Stop(pr.NEEDS_SIGN_IN, "session_expired",
-                          "Apple wants a new sign-in for iCloud Drive. Press "
-                          "Connect and enter the two-factor code.")  # fmt: skip
+                          _("Apple wants a new sign-in for iCloud Drive. Press "
+                            "Connect and enter the two-factor code."))  # fmt: skip
         if self.code_given:
             raise pr.Stop(pr.NEEDS_SIGN_IN, "code_rejected",
-                          "Apple did not accept the two-factor code.")  # fmt: skip
+                          _("Apple did not accept the two-factor code."))  # fmt: skip
         await self._report("waiting_code")
         waited = 0.0
         while waited < CODE_WAIT_SECONDS:
@@ -134,7 +136,7 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
             await _sleep(CODE_POLL_SECONDS)
             waited += CODE_POLL_SECONDS
         raise pr.Stop(pr.NEEDS_SIGN_IN, "no_code",
-                      "No two-factor code was entered in time.")  # fmt: skip
+                      _("No two-factor code was entered in time."))  # fmt: skip
 
     async def answer(self, pending: str, recent, idle: bool) -> Optional[str]:
         """What to write for the question rclone is waiting on, if any."""
@@ -162,7 +164,8 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
         if name == _PHONE_OPTION:
             return "1"  # the first trusted number; its code is relayed as above
         raise pr.Stop(pr.FAILED, "unexpected_prompt",
-                      f"rclone asked a question SysManage does not answer: {name}")  # fmt: skip
+                      _("rclone asked a question SysManage does not answer: %s")
+                      % name)  # fmt: skip
 
     async def _report(self, phase: str) -> None:
         try:
@@ -222,8 +225,9 @@ class DriveRun:  # pylint: disable=too-many-instance-attributes
             outcome.failed = int(self.stats.get("errors") or 0)
             outcome.present = max(0, int(self.stats.get("checks") or 0))
             outcome.stop(pr.OK, "some_failed" if outcome.failed else None,
-                         f"{outcome.failed} file(s) could not be downloaded; they "
-                         "are tried again next time" if outcome.failed else None)  # fmt: skip
+                         _("%d file(s) could not be downloaded; they are tried "
+                           "again next time") % outcome.failed
+                         if outcome.failed else None)  # fmt: skip
             return
         judge_failure(outcome, text, self.job["action"])
 
@@ -262,29 +266,29 @@ def judge_failure(outcome: pr.Outcome, text: str, action: str) -> None:
     lowered = text.lower()
     if any(m.lower() in lowered for m in APPLE_BUSY_MARKERS):
         outcome.stop(pr.FAILED, "apple_busy",
-                     "Apple is limiting downloads for this account. Nothing is "
-                     "lost: the download is tried again after a cooldown.")  # fmt: skip
+                     _("Apple is limiting downloads for this account. Nothing is "
+                       "lost: the download is tried again after a cooldown."))  # fmt: skip
     elif action == "connect" and any(m.lower() in lowered for m in CODE_MARKERS):
         outcome.stop(pr.NEEDS_SIGN_IN, "code_rejected",
-                     "Apple did not accept the two-factor code.")  # fmt: skip
+                     _("Apple did not accept the two-factor code."))  # fmt: skip
     elif any(m.lower() in lowered for m in SIGN_IN_MARKERS):
         outcome.stop(pr.NEEDS_SIGN_IN, "auth_failed",
-                     "Apple did not accept the iCloud Drive sign-in. Check the "
-                     "Apple ID password, then press Connect and enter the "
-                     "two-factor code.")  # fmt: skip
+                     _("Apple did not accept the iCloud Drive sign-in. Check the "
+                       "Apple ID password, then press Connect and enter the "
+                       "two-factor code."))  # fmt: skip
     elif any(m.lower() in lowered for m in WEB_ACCESS_MARKERS):
         outcome.stop(pr.FAILED, "web_access_off",
-                     "iCloud data is not reachable from the web for this account. "
-                     "With Advanced Data Protection on, turn on \"Access iCloud "
-                     "Data on the Web\" on the iPhone (Settings, your name, "
-                     "iCloud), then try again.")  # fmt: skip
+                     _("iCloud data is not reachable from the web for this account. "
+                       "With Advanced Data Protection on, turn on \"Access iCloud "
+                       "Data on the Web\" on the iPhone (Settings, your name, "
+                       "iCloud), then try again."))  # fmt: skip
     elif any(m in lowered for m in NETWORK_MARKERS):
         outcome.stop(pr.FAILED, "no_network",
-                     "The storage host could not reach iCloud. Check its "
-                     "internet connection, then try again.")  # fmt: skip
+                     _("The storage host could not reach iCloud. Check its "
+                       "internet connection, then try again."))  # fmt: skip
     else:
         outcome.stop(pr.FAILED, "tool_failed",
-                     f"rclone exited with status {outcome.exit_code}")  # fmt: skip
+                     _("rclone exited with status %s") % outcome.exit_code)  # fmt: skip
 
 
 async def _sleep(seconds: float) -> None:

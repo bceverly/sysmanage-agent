@@ -32,9 +32,9 @@ THE RULES FILE (default deny)
 -----------------------------
 ``/etc/sysmanage-agent-helper.json`` (``/usr/local/etc`` on FreeBSD, ``/usr/pkg/etc`` on NetBSD):
 JSON, owned by root and writable by root alone, as is every directory above it -- otherwise it is
-not read and every request is refused. A section that is absent or false refuses its ops (an absent
-one of the parts' sections as ``rules_section_missing``, naming the section, the file and what to
-add: a package upgrade never rewrites a rules file the admin edited):
+not read and every request is refused. A section that is absent or false refuses its ops (absent:
+``rules_section_missing``, naming the section, the file and what to add). A section newer than the
+file's "version" is added with its default by ``upgrade-rules`` or the request needing it (-crypto):
 
     playbooks.signed            playbooks only inside a server-signed command
     playbooks.directories       ...or from these root-owned directories
@@ -224,6 +224,8 @@ RULES = {"path": platform_paths()[0]}
 def require_section(rules, name, example):
     """A part's section: absent says what to add and where (an upgrade
     leaves an edited rules file as it was); false is op_disabled."""
+    if name not in rules and isinstance(rules.get("version"), int):  # a newer section (-crypto)
+        rules.update(load_crypto()["upgrade_quietly"](RULES["path"]))
     if name not in rules:
         wanted = json.dumps({name: example})
         raise Refused("rules_section_missing", f'{RULES["path"]} has no "{name}" section; '
@@ -883,7 +885,7 @@ BACKUP_OPS = ("file_put", "proxy_unit_user", "proxy_key_owner", "key_dir_mode", 
               "storage_sweep", "storage_init_owner", "storage_protect", "cloud_account_file")
 PARTS = {**{op: "repos" for op in REPO_OPS}, **{op: "files" for op in FILE_OPS},
          **{op: "plan" for op in PLAN_OPS}, **{op: "ops" for op in HOST_OPS},
-         **{op: "backup" for op in BACKUP_OPS}, "pin_identity": "crypto"}  # fmt: skip
+         **{op: "backup" for op in BACKUP_OPS}, "pin_identity": "crypto", "rebind_host": "crypto"}  # fmt: skip
 OPS = ("playbook", "gpg_import", "gpg_remove", "quarantine", "restore") + tuple(PARTS)
 
 
@@ -961,7 +963,7 @@ def main(argv):
     request = {}
     if argv[:1] == ["run"] and os.geteuid() == 0:
         return load_part("run")["run_main"](argv[1:])
-    if argv[:1] in (["bind-host"], ["reset-pin"]):  # root by hand or a package upgrade: -crypto
+    if argv[:1] in (["bind-host"], ["reset-pin"], ["upgrade-rules"]):  # root or a package: -crypto
         return load_crypto()["trust_main"](argv)
     if argv[:1] == ["grant-migrate"] and os.geteuid() == 0:  # a package upgrade (-plan)
         return load_part("plan")["grant_migrate_main"](argv[1:])

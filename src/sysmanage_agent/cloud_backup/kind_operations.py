@@ -26,6 +26,7 @@ import os
 import posixpath
 from typing import Any, Dict, Optional
 
+from src.i18n import _
 from src.sysmanage_agent.cloud_backup import dav, drive, kind_layout, kind_tools
 from src.sysmanage_agent.cloud_backup import layout, notes, notes_cloud
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
@@ -73,7 +74,7 @@ class KindOperations:
         if key in self.photos._busy:  # pylint: disable=protected-access
             work.close()
             return self.photos._refusal(  # pylint: disable=protected-access
-                "busy", "a job for this account is already running"
+                "busy", _("a job for this account is already running")
             )
         self.photos._busy.add(key)  # pylint: disable=protected-access
         self.photos._spawn(self._guarded(job, work))  # pylint: disable=protected-access
@@ -144,8 +145,8 @@ class KindOperations:
         )
         if found is None:
             return self.photos._refusal(tool.REASON_MISSING_TOOL,  # pylint: disable=protected-access
-                                        "rclone is not installed: press Enable "
-                                        "iCloud backup again")  # fmt: skip
+                                        _("%s is not installed: press Enable "
+                                          "iCloud backup again") % "rclone")  # fmt: skip
         return self._start(job, self._drive(job, found))
 
     async def _drive(
@@ -185,8 +186,8 @@ class KindOperations:
         )
         if found is None:
             return self.photos._refusal(tool.REASON_MISSING_TOOL,  # pylint: disable=protected-access
-                                        "vdirsyncer is not installed: press Enable "
-                                        "iCloud backup again")  # fmt: skip
+                                        _("%s is not installed: press Enable "
+                                          "iCloud backup again") % "vdirsyncer")  # fmt: skip
         return self._start(job, self._dav(job, found))
 
     async def _dav(self, job: Dict[str, Any], found: Dict[str, Any]) -> Dict[str, Any]:
@@ -217,8 +218,8 @@ class KindOperations:
         )
         if found is None:
             return self.photos._refusal(tool.REASON_MISSING_TOOL,  # pylint: disable=protected-access
-                                        "pyicloud is not installed: press Enable "
-                                        "iCloud backup again")  # fmt: skip
+                                        _("%s is not installed: press Enable "
+                                          "iCloud backup again") % "pyicloud")  # fmt: skip
         return self._start(job, self._notes_cloud(job, found))
 
     async def _notes_cloud(
@@ -253,7 +254,7 @@ class KindOperations:
             )  # pylint: disable=protected-access
         if kind_tools.notes_unavailable_reason() is not None:
             return self.photos._refusal(tool.REASON_WRONG_PLATFORM,  # pylint: disable=protected-access
-                                        "Notes are exported on a Mac only")  # fmt: skip
+                                        _("Notes are exported on a Mac only"))  # fmt: skip
         return self._start(job, self._notes(job))
 
     async def _notes(self, job: Dict[str, Any]) -> Dict[str, Any]:

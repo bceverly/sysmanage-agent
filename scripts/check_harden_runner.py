@@ -24,7 +24,12 @@ be exempted in ``supply-chain-harden-runner-skip.txt``, one
 ``<workflow file>:<job id>`` or ``*`` per line followed by the reason.
 
 The check accepts any commit-pinned version and ``egress-policy`` of audit or
-block; ``--fix`` inserts the pinned step below into the jobs missing it.
+block; ``--fix`` inserts the pinned step below into the jobs missing it.  A
+job in block mode must list ``allowed-endpoints``, and the list must name
+every endpoint in GITHUB_BASE: without them the runner cannot fetch its
+actions, upload logs or move artifacts, and the job fails in ways that look
+unrelated (block mode since 2026-12-26 for the jobs whose egress the audit
+runs showed in full).
 Stdlib only: the CI gate runs it on a bare Python.
 
 Usage:
@@ -61,6 +66,20 @@ HOSTED = re.compile(r"^ubuntu-(?:latest|\d+\.\d+)\Z")
 _PINNED_USE = r"uses:\s*" + re.escape(ACTION) + r"@[0-9a-f]{40}\b"
 _POLICY = r".*?egress-policy:\s*(?:audit|block)\b"
 FIRST_STEP_OK = re.compile(_PINNED_USE + _POLICY, re.DOTALL)
+BLOCK = re.compile(r"egress-policy:\s*block\b")
+# What every job needs in block mode: the Actions service (checkout, the
+# REST API, log and artifact uploads to productionresultssa*.blob..., the
+# hosted-compute *.githubapp.com hosts) and Harden-Runner's own API.  Seen
+# in every audited job (2026-12-24 to 2026-12-26 runs).
+GITHUB_BASE = (
+    "github.com:443",
+    "api.github.com:443",
+    "*.actions.githubusercontent.com:443",
+    "*.blob.core.windows.net:443",
+    "*.githubapp.com:443",
+    "prod.app-api.stepsecurity.io:443",
+)
+_ENDPOINT = re.compile(r"[A-Za-z0-9*][A-Za-z0-9.*-]*:\d+")
 
 
 class Job:  # pylint: disable=too-few-public-methods
@@ -73,6 +92,7 @@ class Job:  # pylint: disable=too-few-public-methods
         self.container = False
         self.steps_line = None
         self.steps_value = ""
+        self.lacks = []
 
 
 def parse_jobs(lines):
@@ -188,12 +208,37 @@ def problems_in(path, skips):
             text = first_step(lines, job.steps_line)[1]
         if not FIRST_STEP_OK.search(text):
             missing.append((job, job.steps_line))
+        elif block_problems(text):
+            job.lacks = block_problems(text)
+            missing.append((job, None))
     return lines, missing
+
+
+def allowed_endpoints(text):
+    """The endpoints of a step's ``allowed-endpoints`` (any YAML layout)."""
+    _before, found, rest = text.partition("allowed-endpoints:")
+    if not found:
+        return set()
+    block = []
+    for line in rest.splitlines():
+        if block and re.match(r"^\s*[A-Za-z_-]+:\s", line):
+            break
+        block.append(line)
+    return set(_ENDPOINT.findall(" ".join(block)))
+
+
+def block_problems(text):
+    """What a block-mode first step lacks of GITHUB_BASE (sorted)."""
+    if not BLOCK.search(text):
+        return []
+    return sorted(set(GITHUB_BASE) - allowed_endpoints(text))
 
 
 def fix(path, lines, missing):
     """Insert the step at the top of each job's own step list."""
-    for job, steps_line in sorted(missing, key=lambda item: -item[1]):
+    for job, steps_line in sorted(
+        (item for item in missing if item[1] is not None), key=lambda item: -item[1]
+    ):
         if job.steps_value.startswith("*"):
             continue  # fixed through its anchor
         lines.insert(steps_line + 1, step_text(step_indent(lines, steps_line)))
@@ -204,6 +249,13 @@ def workflow_paths(root):
     """Every workflow file under .github/workflows."""
     folder = root / WORKFLOWS
     return sorted(p for p in folder.glob("*.y*ml") if p.suffix in (".yml", ".yaml"))
+
+
+def _report_line(path, job):
+    line = f"  {path.as_posix()}: job '{job.name}'"
+    if job.lacks:
+        line += " blocks egress but does not allow " + ", ".join(job.lacks)
+    return line
 
 
 def main(argv=None):
@@ -219,15 +271,19 @@ def main(argv=None):
         if missing and args.fix:
             fix(path, lines, missing)
             lines, missing = problems_in(path, skips)
-        report += [f"  {path.as_posix()}: job '{job.name}'" for job, _ in missing]
+        report += [_report_line(path, job) for job, _ in missing]
     if report:
-        print("[FAIL] these GitHub-hosted jobs do not start with Harden-Runner:")
+        print(
+            "[FAIL] these GitHub-hosted jobs do not start with Harden-Runner"
+            " (or block without the GitHub endpoints):"
+        )
         print("\n".join(report))
         print(
             "\nThis is a problem in the workflow: an unwatched job is where a"
             " compromised action\nwould send what it steals.  To fix it:\n"
             "  1. Run: python3 scripts/check_harden_runner.py --fix\n"
-            "     (it adds the pinned step as each job's first step).\n"
+            "     (it adds the pinned step as each job's first step).  A job\n"
+            "     in block mode: add the endpoints listed to its allowed-endpoints.\n"
             f"  2. Or, only if the job cannot run it, list it in {SKIP_FILE}\n"
             "     as '<workflow file>:<job id> <reason>'.\n"
             "  3. Re-run: make lint-harden-runner"

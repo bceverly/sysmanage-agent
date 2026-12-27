@@ -420,3 +420,36 @@ def test_it_gives_up_after_the_last_attempt(monkeypatch):
     with pytest.raises(lock.urllib.error.URLError):
         lock._fetch("https://files.pythonhosted.org/x.whl")
     assert len(calls) == lock.FETCH_ATTEMPTS
+
+
+def test_lock_keep_holds_the_locked_versions(tmp_path, monkeypatch):
+    """``lock --keep`` (2026-12-26): a dependency removed or added without
+    upgrading the rest -- the current lock's pins go to uv as constraints,
+    and the standalone derived locks are not remade."""
+    current = tmp_path / "requirements-lock.txt"
+    digest = "a" * 64
+    current.write_text(
+        "alpha==1.2 \\\n"
+        f"    --hash=sha256:{digest} \\\n"
+        f"    --hash=sha512:{'b' * 128}\n"
+        "beta==2.0 ; sys_platform == 'win32' \\\n"
+        f"    --hash=sha256:{digest[:-1]}c \\\n"
+        f"    --hash=sha512:{'d' * 128}\n",
+        encoding="utf-8",
+    )
+    seen = {}
+
+    def resolve(source, python="3.11", constraints=None):
+        seen["constraints"] = Path(constraints).read_text(encoding="utf-8")
+        return "resolved"
+
+    monkeypatch.setattr(lock, "LOCK", current)
+    monkeypatch.setattr(lock, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(lock, "resolve", resolve)
+    assert lock._resolve_kept(tmp_path / "source.txt") == "resolved"
+    assert seen["constraints"].splitlines() == [
+        "alpha==1.2",
+        "beta==2.0 ; sys_platform == 'win32'",
+    ]
+    assert lock._arguments(["lock", "--keep"]).keep
+    assert not lock._arguments(["lock"]).keep

@@ -83,7 +83,6 @@ SYSTEM_DEPS = {
     "py312-aiohttp": "www/py-aiohttp",
     "py312-cryptography": "security/py-cryptography",
     "py312-psutil": "sysutils/py-psutil",
-    "py312-bcrypt": "security/py-bcrypt",
     "py312-aiofiles": "devel/py-aiofiles",
     "py312-sqlalchemy20": "databases/py-sqlalchemy20",
     "py312-alembic": "databases/py-alembic",

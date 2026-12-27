@@ -9,7 +9,6 @@ pkgbase = sysmanage-agent
 	depends = python>=3.11
 	depends = python-aiohttp
 	depends = python-yaml
-	depends = python-bcrypt
 	depends = python-psutil
 	depends = python-cryptography
 	depends = python-websockets

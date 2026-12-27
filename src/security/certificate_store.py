@@ -394,6 +394,13 @@ class CertificateStore:
                 removed = True
         return removed
 
+    def discard_client_certificate(self) -> None:
+        """Remove only this host's certificate and key (the CA and the
+        server pins stay): the pair was issued to another host record."""
+        for path in (self.client_cert_path, self.client_key_path):
+            if path.exists():
+                path.unlink()
+
     def clear_certificates(self) -> None:
         """Remove the certificate, key, CA and pins."""
         for path in [

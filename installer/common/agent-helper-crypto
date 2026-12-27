@@ -10,14 +10,18 @@ Ed25519 (RFC 8032) and ML-DSA-87 (FIPS 204, pure, empty context) verification
 with the standard library only, and the server's signed-message and
 command-keys formats, byte for byte as src/security/signed_command.py builds
 them -- tests sign with that module and verify here.  Also the helper's trust
-record (the pinned server identity and this host's id, op ``pin_identity`` and
-the root-only ``bind-host`` / ``reset-pin`` commands): see the last section.
+record (the pinned server identity and this host's id, op ``pin_identity``, op
+``rebind_host`` for a host deleted and registered again on the same server, and
+the root-only ``bind-host`` / ``reset-pin`` commands), and ``upgrade-rules``: new
+sections for an older rules file (see that section).
 """
 
 import base64
+import fcntl
 import hashlib
 import json
 import os
+import re
 import stat
 import sys
 import time
@@ -31,10 +35,11 @@ except NameError:  # loaded on its own (tests)
     class Refused(Exception):  # pylint: disable=function-redefined
         """A message that must not be obeyed."""
 
-        def __init__(self, code, detail=""):
+        def __init__(self, code, detail="", **extra):
             super().__init__(detail or code)
             self.code = code
             self.detail = detail or code
+            self.extra = extra
 
 
 HELPER = globals().get("HELPER") or {}  # the helper's globals (its State, log, rules)
@@ -364,6 +369,17 @@ def verify_envelope(envelope, keys, now):
 # agent's op ``pin_identity`` records the host id only together with a pin this helper made at
 # enrollment (within BIND_WINDOW of it) -- never later, and never from a signed request, which
 # anyone who can read another host's signed commands could hand over first.
+#
+# One exception, op ``rebind_host`` (Bryan's decision 2026-12-27): a host deleted on the server and
+# registered again keeps its helper bound to the deleted id, so every signed root operation was
+# refused until root ran reset-pin (nextcloud, moved to a new machine).  The server now signs a
+# statement for the NEW host id -- message_type and data.purpose ``helper_rebind``, data naming the
+# old id (``from_host_id``) and the new one, valid for minutes -- and only when the host asking is
+# approved, authenticated with its own token, and the old id no longer exists as a host on that
+# server.  The helper rebinds only from the id it is bound to now, only under the identity it
+# already pins (another server still needs reset-pin), and never over the rules file's
+# playbooks.host_id.  Such a statement is never a command (``verified`` refuses it), and a command
+# is never a statement.  The agent cannot make one: it needs the server's command-signing key.
 
 BIND_WINDOW = 24 * 3600
 TRUST = "trust.json"
@@ -372,6 +388,8 @@ UNBOUND = ("this helper has not recorded which host it is (it was pinned before 
 RESET = (
     "if this host was deleted and registered again, run 'sysmanage-agent-helper reset-pin' as root"
 )
+REBIND = "helper_rebind"
+REBIND_VALIDITY = 900  # the most a rebind statement may be valid for (the server signs 300 s)
 
 
 def host_id_of(value):
@@ -411,6 +429,8 @@ def trusted_keys(rules, state, announcement):
 
 def verified(rules, state, envelope, announcement, now):
     """The signature fields of a genuine command signed for THIS host."""
+    if is_rebind(envelope):
+        raise Refused("not_a_command", "the server's rebind statement is not a command")
     meta = verify_envelope(envelope, trusted_keys(rules, state, announcement), now)
     bound = bound_host(rules, state)
     if bound is None:
@@ -422,13 +442,25 @@ def verified(rules, state, envelope, announcement, now):
     return meta
 
 
+def is_rebind(envelope):
+    """Whether ``envelope`` claims to be a rebind statement (in either field)."""
+    if not isinstance(envelope, dict):
+        return False
+    data = envelope.get("data")
+    return envelope.get("message_type") == REBIND or (
+        isinstance(data, dict) and data.get("purpose") == REBIND
+    )
+
+
 def _record_host(rules, trust, offered, now):
     """Record ``offered`` with a pin made within BIND_WINDOW; the bound id."""
     recorded = host_id_of(_playbooks(rules).get("host_id") or trust.get("host_id"))
     offered = host_id_of(offered)
     if recorded and offered and offered != recorded:
         raise Refused(
-            "bound_other", f"the helper is bound to host {recorded}, not {offered}; {RESET}"
+            "bound_other",
+            f"the helper is bound to host {recorded}, not {offered}; {RESET}",
+            bound_host_id=recorded,
         )
     pinned_at = trust.get("pinned_at")
     if recorded or not offered or not isinstance(pinned_at, int):
@@ -461,11 +493,54 @@ def op_pin_identity(rules, state, request, now):
         return {"ok": True, "identity_sha256": identity, "pinned": not pin, "host_id": host}
 
 
+def rebind_statement(rules, state, request, now):
+    """``(old host id, new host id)`` of the server's genuine rebind statement
+    (``request["envelope"]``) under the pinned identity."""
+    envelope = request.get("envelope")
+    data = envelope.get("data") if isinstance(envelope, dict) else None
+    if not isinstance(data, dict) or envelope.get("message_type") != REBIND or (
+        data.get("purpose") != REBIND
+    ):
+        raise Refused("not_rebind", "this is not the server's rebind statement")
+    meta = verify_envelope(envelope, trusted_keys(rules, state, request.get("announcement")), now)
+    if meta["expires_at"] - meta["issued_at"] > REBIND_VALIDITY:
+        raise Refused("malformed", "too long a validity for a rebind statement")
+    moved_to, moved_from = host_id_of(meta["host_id"]), host_id_of(data.get("from_host_id"))
+    if moved_to is None or host_id_of(data.get("to_host_id")) != moved_to:
+        raise Refused("malformed", "the rebind statement names no valid new host")
+    if moved_from is None or moved_from == moved_to:
+        raise Refused("malformed", "the rebind statement names no valid old host")
+    return moved_from, moved_to
+
+
+def op_rebind_host(rules, state, request, now):
+    """Move the recorded host id to the one the server's rebind statement was
+    signed for, from the id recorded now (see above)."""
+    with state.lock():
+        if _playbooks(rules).get("host_id"):
+            raise Refused("rules_host", "the rules file sets playbooks.host_id, which wins: "
+                          "change it there as root to rebind this helper")  # fmt: skip
+        moved_from, moved_to = rebind_statement(rules, state, request, now)
+        trust = state.read(TRUST, {})
+        bound = host_id_of(trust.get("host_id"))
+        if bound is None:
+            raise Refused("host_unbound", UNBOUND)
+        if moved_from != bound:
+            raise Refused("wrong_host", f"the rebind statement moves host {moved_from}, this "
+                          f"helper is host {bound}")  # fmt: skip
+        trust.update(host_id=moved_to, host_bound_at=now, rebound_from=bound)
+        state.write(TRUST, trust)
+        HELPER["log"]("rebind_host", "rebound", host_id=moved_to, from_host_id=bound)
+        return {"ok": True, "host_id": moved_to, "from_host_id": bound}
+
+
 def handle(rules, state, request):
-    """The helper's dispatch for this part: op ``pin_identity``."""
-    if request.get("op") != "pin_identity":
-        raise Refused("unknown_op", str(request.get("op")))
-    return op_pin_identity(rules, state, request, int(time.time()))
+    """The helper's dispatch for this part: ops ``pin_identity``, ``rebind_host``."""
+    if request.get("op") == "pin_identity":
+        return op_pin_identity(rules, state, request, int(time.time()))
+    if request.get("op") == "rebind_host":
+        return op_rebind_host(rules, state, request, int(time.time()))
+    raise Refused("unknown_op", str(request.get("op")))
 
 
 def agent_db(system=None):
@@ -539,8 +614,129 @@ def reset_pin(rules, state):
     return 0, message + "; restart the agent: it pins both again at its next start"
 
 
+# ------------------------------------------------- new rules sections on upgrade
+#
+# No package manager brings a new section into a rules file that already exists: pkgsrc's
+# CONF_FILES, FreeBSD's and OpenBSD's @sample copy the example only when the file is absent,
+# dpkg, rpm (noreplace) and pacman keep one the admin edited.  So the helper adds them itself
+# (``upgrade-rules`` from the package's install script, and when a request needs one): only a
+# section the file has never had -- one newer than the file's own "version" -- with the
+# package's default, the admin's bytes kept as they are, the old file kept beside it.  A
+# section already in the file is never touched; one absent from a file at or above its version
+# was removed by the admin and stays removed; a file without a "version" (written by hand) is
+# left alone.  To keep a feature off, set its "enabled" to false.
+
+# The rules format's version: bump it, and the shipped example's "version", with every section
+# added.  Sections not listed here are version 1.
+RULES_VERSION = 2
+NEW_SECTIONS = {
+    "malware_scan": (2, {
+        "comment": "The malware scan's own ZFS snapshots for its change detection: "
+                   "<dataset>@sysmanage-scan-<time>, never a dataset's newest one (the next "
+                   "scan compares with it).",
+        "enabled": True}),
+    "package_installs": (2, {
+        "comment": "A package file the agent downloaded (Equip's restate release package, the "
+                   "agent's own self-upgrade), installed only when the server's signed "
+                   "package_hashes command holds its SHA-256: copied into the helper's own "
+                   "directory, checked there, and that copy installed with the helper's own "
+                   "command for the system's package tool. max_bytes: the largest package "
+                   "file. max_timeout: seconds one install may run.",
+        "enabled": True, "max_bytes": 1073741824, "max_timeout": 3600}),
+}  # fmt: skip
+_VERSION_KEY = re.compile(r'("version"\s*:\s*)\d+')
+
+
+def missing_sections(rules):
+    """``{name: default}`` for each section newer than the rules' version that they lack;
+    nothing for rules without an integer version."""
+    version = rules.get("version")
+    if type(version) is not int:  # pylint: disable=unidiomatic-typecheck  # never a bool
+        return {}
+    return {name: json.loads(json.dumps(default))
+            for name, (since, default) in sorted(NEW_SECTIONS.items())
+            if since > version and name not in rules}  # fmt: skip
+
+
+def with_sections(text, rules, added, version=RULES_VERSION):
+    """The rules file's text with ``added`` appended to its object and its version set, every
+    other byte as it was; ValueError when the result would not be exactly that."""
+    body = text.rstrip()
+    if not body.endswith("}"):
+        raise ValueError("the rules file does not end with its object's closing brace")
+    head = body[:-1].rstrip()
+    blocks = [json.dumps({name: value}, indent=2)[2:-2] for name, value in added.items()]
+    joined = ("\n" if head.endswith("{") else ",\n") + ",\n".join(blocks)
+    new, count = _VERSION_KEY.subn(lambda m: m.group(1) + str(version), head + joined + "\n}")
+    new += text[len(body):]
+    if count != 1 or json.loads(new) != {**rules, **added, "version": version}:
+        raise ValueError("the rules file could not be extended without changing what it says")
+    return new
+
+
+def _write_new(path, data, info):
+    """``data`` into a new file at ``path`` (never an existing one or a link) with the owner
+    and mode of ``info``."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+        os.fsync(fd)
+        os.fchown(fd, info.st_uid, info.st_gid)
+        os.fchmod(fd, stat.S_IMODE(info.st_mode))
+    except OSError:
+        os.close(fd)
+        os.unlink(path)
+        raise
+    os.close(fd)
+
+
+def upgrade_rules(path, now=None):
+    """Add the sections this package brings that the rules file at ``path`` has never had.
+    Returns ``(rules as now on disk, names added, backup path or None)``."""
+    directory = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)  # one upgrade at a time; released on close
+        data = HELPER["read_trusted"](path, HELPER["MAX_RULES"])
+        text = data.decode("utf-8")
+        rules = json.loads(text)
+        added = missing_sections(rules) if isinstance(rules, dict) else {}
+        if not added:
+            return rules, [], None
+        new = with_sections(text, rules, added)
+        info = os.lstat(path)
+        backup = f"{path}.bak-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime(now))}"
+        _write_new(backup, data, info)
+        _write_new(f"{path}.new-{os.getpid()}", new.encode("utf-8"), info)
+        os.replace(f"{path}.new-{os.getpid()}", path)
+    finally:
+        os.close(directory)
+    HELPER["log"]("upgrade_rules", "changed", added=",".join(added), backup=backup)
+    return json.loads(new), list(added), backup
+
+
+def upgrade_quietly(path):
+    """upgrade_rules for a request that found its section absent: the rules as now on disk,
+    or ``{}`` when they could not be read or extended (the request is refused as before)."""
+    try:
+        return upgrade_rules(path)[0]
+    except (OSError, ValueError, KeyError, Refused) as error:
+        HELPER["log"]("upgrade_rules", "failed", "error", detail=str(error))
+        return {}
+
+
+def upgrade_message(path):
+    """``upgrade-rules`` (root, from the package's install script): what it did, in a line."""
+    _rules, added, backup = upgrade_rules(path)
+    if not added:
+        return 0, f"{path} has every section this version brings"
+    return 0, f"added {', '.join(added)} to {path} (the previous file is {backup})"
+
+
 def trust_main(argv):
-    """``sysmanage-agent-helper bind-host [HOST_ID | --db PATH]`` or ``reset-pin``: root only,
+    """``sysmanage-agent-helper bind-host [HOST_ID | --db PATH]``, ``reset-pin`` or
+    ``upgrade-rules``: root only,
     never through sudoers or doas.  Prints one line; exit 0 when done."""
     try:
         if os.geteuid() != 0:
@@ -553,11 +749,13 @@ def trust_main(argv):
                 code, message = reset_pin(rules, state)
             elif argv[:1] == ["bind-host"]:
                 code, message = bind_host(rules, state, argv[1:])
+            elif argv == ["upgrade-rules"]:
+                code, message = upgrade_message(rules_path)
             else:
                 raise Refused("bad_request", "usage: sysmanage-agent-helper reset-pin")
     except Refused as error:
         code, message = (2 if error.code == "bad_request" else 1), error.detail
-    except OSError as error:
+    except (OSError, ValueError) as error:
         code, message = 1, str(error)
     print(message, file=sys.stdout if code == 0 else sys.stderr)
     return code

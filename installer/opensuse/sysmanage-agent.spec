@@ -337,6 +337,12 @@ if [ "$1" -ge 2 ]; then
     /usr/sbin/sysmanage-agent-helper grant-migrate >/dev/null 2>&1 || :
 fi
 
+# Upgrade: a rules file rpm kept (noreplace) gets the root helper's new
+# sections, with their defaults; nothing already in it changes.
+if [ "$1" -ge 2 ]; then
+    /usr/sbin/sysmanage-agent-helper upgrade-rules || :
+fi
+
 # Enable and start the service
 %if 0%{?suse_version}
 %service_add_post sysmanage-agent.service

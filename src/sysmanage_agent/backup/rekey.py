@@ -47,6 +47,13 @@ from src.sysmanage_agent.backup import job_validation as v
 REKEY_ACTION = "rekey"
 DROP_UNDO_ACTION = "rekey_drop_undo"
 APPLY_ACTION = "rekey_apply"
+# restate 6.0.0.10 (``rekey_sums``): on the storage host, as root, a rekey of
+# the repository it keeps to the policy's own post-quantum key rewrites the
+# .sum of every pack an older rekey left stale.  No secret key: every file
+# is post-quantum by then.  Its dry run counts them (``sums_rewritten``).
+SUMS_ACTION = "rekey_sums"
+# The storage host's own rekey jobs (backup_operations routes them here).
+STORAGE_ACTIONS = (DROP_UNDO_ACTION, APPLY_ACTION, SUMS_ACTION)
 UNDO_DIR = "rekey-undo"
 APPLY_DIR = "rekey-apply"
 # restate-proxy's own staging directory, per platform (restate's packaging:
@@ -54,8 +61,12 @@ APPLY_DIR = "rekey-apply"
 LINUX_STAGING = "/var/lib/restate-proxy/staging"
 BSD_STAGING = "/var/db/restate-proxy/staging"
 _PQ_PUBLIC_FIRST = "restate-public-key 1"
-# A proxy client: a host's UUID (restate-proxy's own rule for the name).
-_CLIENT = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
+# A proxy client: a host's UUID, or an off-site copy's ``replica-<UUID>``
+# (its source's copy brings the copy onto the post-quantum key, and what
+# that staged is put in place on the copy's storage host).
+_CLIENT = re.compile(
+    r"^(replica-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z"
+)
 MAX_SIGNING_KEYS = 2
 
 
@@ -177,3 +188,38 @@ def build_apply_job(
         params, key="apply", action=APPLY_ACTION, repository=repository,
         state_dir=state_dir, group=group, staging=staging,
     )  # fmt: skip
+
+
+def build_sums_job(
+    params: Any,
+    *,
+    repository: str,
+    state_dir: str,
+    group: str,
+    encrypt_to: str,
+) -> Dict[str, Any]:
+    """On the storage host, as root (restate 6.0.0.10, ``rekey_sums``): a
+    rekey of the repository it keeps to the policy's post-quantum key
+    ``encrypt_to`` (installed at configure), which writes again the .sum of
+    each pack an older rekey left stale -- a keyless ``check
+    --metadata-only`` took those packs for damaged ones.  Run on the storage
+    host itself, never through the proxy: a client sees every file rekeyed
+    and sends nothing.  No secret key; ``dry_run`` only counts them."""
+    if not isinstance(params, dict):
+        raise v.PolicyError(job_builder.NOT_AN_OBJECT)
+    policy_id = v.check_uuid(params.get("policy_id"), "policy_id")
+    dry_run = params.get("dry_run", False)
+    if not isinstance(dry_run, bool):
+        raise v.PolicyError("dry_run must be true or false")
+    job: Dict[str, Any] = {
+        "command": REKEY_ACTION,
+        "repository": repository,
+        "encrypt_to": encrypt_to,
+        "dry_run": dry_run,
+    }
+    job.update(
+        job_builder._reports(  # pylint: disable=protected-access
+            state_dir, policy_id, SUMS_ACTION, group
+        )
+    )
+    return job

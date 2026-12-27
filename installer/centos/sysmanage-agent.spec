@@ -261,6 +261,12 @@ if [ "$1" -ge 2 ]; then
     /usr/sbin/sysmanage-agent-helper grant-migrate >/dev/null 2>&1 || :
 fi
 
+# Upgrade: a rules file rpm kept (noreplace) gets the root helper's new
+# sections, with their defaults; nothing already in it changes.
+if [ "$1" -ge 2 ]; then
+    /usr/sbin/sysmanage-agent-helper upgrade-rules || :
+fi
+
 # Enable the service.  Plain systemctl here and in %%preun/%%postun, never
 # the %%systemd_* macros: the published RPMs are built on Ubuntu (rpmbuild
 # --nodeps), which has no systemd-rpm-macros, so each macro shipped as a
