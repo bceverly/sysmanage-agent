@@ -133,7 +133,14 @@ def test_the_keychain_is_deleted_at_the_end():
 
 def test_the_release_notes_say_whether_it_is_signed():
     release = _jobs()["release"]
-    step = next(s for s in release["steps"] if "macos-signing.md" in s.get("run", ""))
+    # The step that ADDS the paragraph to the notes; the macOS leave-out step
+    # also mentions the file (it appends a line for a Linux-built package).
+    step = next(
+        s
+        for s in release["steps"]
+        if "macos-signing.md" in s.get("run", "")
+        and ">> release_notes.md" in s.get("run", "")
+    )
     run = step["run"]
     assert "-macos-pkg/macos-signing.md" in run
     assert ">> release_notes.md" in run

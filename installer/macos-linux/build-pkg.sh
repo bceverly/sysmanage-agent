@@ -90,6 +90,12 @@ PKG="installer/dist/sysmanage-agent-$VERSION-macos.pkg"
 
 if $SIGN; then
     bash "$HERE/sign-linux.sh" pkg "$PKG"
+    # Check every signature BEFORE Apple sees the package: the first CI run
+    # with the real certificates (3.16.1.53, 2026-12-27) came back from the
+    # notary as "signature invalid, no secure timestamp" on all 22 Mach-O
+    # files, a verdict that names no cause.  This check names the file and
+    # what is wrong with it, without the notary round trip.
+    bash "$HERE/sign-linux.sh" check "$PKG"
 fi
 if $NOTARIZE; then
     bash "$HERE/sign-linux.sh" notarize "$PKG"

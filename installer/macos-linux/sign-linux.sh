@@ -117,7 +117,13 @@ cmd_payload() {
             case "$base" in *.dylib | *.so) base="${base%.*}" ;; esac
             args+=(--binary-identifier "$base")
         fi
-        rcodesign sign "${args[@]}" "$path" >/dev/null 2>&1 || die "rcodesign could not sign $path"
+        # rcodesign's own words are kept and shown when it fails: hidden,
+        # a failed timestamp request left nothing to go on.
+        if ! rcodesign sign "${args[@]}" "$path" >"$SECRET_DIR/rcodesign.log" 2>&1; then
+            cat "$SECRET_DIR/rcodesign.log" >&2
+            die "rcodesign could not sign $path"
+        fi
+        grep -iE 'warn|timestamp' "$SECRET_DIR/rcodesign.log" | sed "s|^|  $(basename "$path"): |" >&2 || true
         count=$((count + 1))
     done < <(list_code "$root")
     say "Codesigned $count Mach-O file(s) in $root (hardened runtime, Apple timestamp)."
@@ -158,7 +164,8 @@ cmd_notarize() {
 # by TEAM (and under WANT_ID when given).
 check_macho() {
     local info
-    rcodesign verify "$1" >/dev/null 2>&1 || die "$1: the code signature does not verify"
+    local out
+    out="$(rcodesign verify "$1" 2>&1)" || { printf '%s\n' "$out" >&2; die "$1: the code signature does not verify"; }
     info="$(rcodesign print-signature-info "$1" 2>/dev/null)" || die "$1: no readable signature"
     grep -q 'flags: CodeSignatureFlags(.*RUNTIME' <<<"$info" || die "$1 is signed without the hardened runtime"
     grep -q 'time_stamp_token:' <<<"$info" || die "$1 has no secure timestamp"

@@ -166,7 +166,11 @@ def test_the_gate_compares_only_packages_both_releases_have():
     assert 'exit "$status"' in diff
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="runs the job's pipeline in bash")
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"),
+    reason="runs the job's pipeline as the Ubuntu runner does (bash, GNU sort -V); "
+    "the BSD test VMs have neither in /usr/bin:/bin",
+)
 def test_the_gate_compares_with_the_newest_published_release_below_the_tag():
     """Tags whose release run has not published (v3.16.1.23-.48 on
     2026-12-26) have no release: the gate takes the newest published

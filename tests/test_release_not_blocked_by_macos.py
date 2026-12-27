@@ -71,9 +71,16 @@ def _names(job):
 
 
 def test_the_release_needs_no_macos_job():
-    release = _jobs()["release"]
-    assert not [n for n in _needs(release) if "macos" in n]
+    """No job on a macOS RUNNER: those wait for a runner for up to a day.
+    The Linux-built package (build-macos-linux, ubuntu, optional) may be
+    waited for; it is never in the `if`."""
+    jobs = _jobs()
+    release = jobs["release"]
+    on_mac = [n for n in _needs(release) if "macos" in str(jobs[n].get("runs-on", ""))]
+    assert not on_mac
     assert "macos" not in str(release["if"])
+    linux = jobs["build-macos-linux"]
+    assert "ubuntu" in str(linux["runs-on"]) and linux["continue-on-error"] is True
 
 
 def test_the_macos_package_is_not_a_required_artifact():
@@ -107,7 +114,12 @@ def test_the_notes_say_when_the_macos_package_is_missing():
     legs = _step(release, "List what is not in this release")["run"]
     assert f'legs.append(("{PKG_ARTIFACT}",' in legs
     assert f'"{PKG_JOB} (attempt 3)"' in legs
-    notes = next(s for s in release["steps"] if "macos-signing.md" in s.get("run", ""))
+    notes = next(
+        s
+        for s in release["steps"]
+        if "macos-signing.md" in s.get("run", "")
+        and ">> release_notes.md" in s.get("run", "")
+    )
     assert "scripts/release_macos.py notes-block" in notes["run"]
     assert "MACOS_TESTS" in notes["env"]
 
