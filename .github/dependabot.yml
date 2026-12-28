@@ -36,12 +36,16 @@ updates:
     # scanner pins (safety, semgrep, supply-chain tools) are copies of
     # sysmanage's and move there (a bump here alone fails the security check
     # matrix, as the 2026-12-21 safety-schemas bump did).
+    # Every requirements-lock*.txt is generated (make lock-requirements) or
+    # a shared hash-pinned tool list; a Dependabot edit there cannot pass
+    # lint-requirements-lock (it writes no SHA-512 lines and breaks the
+    # derive line's caps: setuptools 84 in requirements-lock-build.txt,
+    # 2026-12-28).  python-lock.yml refreshes them weekly instead, and
+    # tests/test_dependabot_generated_locks.py keeps this list complete.
     exclude-paths:
-      - "requirements-lock.txt"
+      - "requirements-lock*.txt"
       - "requirements-prod.txt"
       - "requirements-sbom.txt"
-      - "requirements-lock-tools.txt"
-      - "requirements-lock-pip.txt"
       - "requirements-copr.txt"
       - "requirements-release-tools.txt"
       - "constraints-test.txt"

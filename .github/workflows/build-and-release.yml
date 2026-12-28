@@ -7121,9 +7121,13 @@ jobs:
     # reviewers approve (28.6; Settings -> Environments -> release).
     environment: release
     timeout-minutes: 120  # includes waiting for the OBS build
-    needs: [release]
+    # build-riscv64-wheels: the ppc64le and s390x wheels PyPI does not
+    # publish (see "Add ppc64le wheels" below).
+    needs: [release, build-riscv64-wheels]
     # !cancelled(): the implicit success() also looks at every job above
-    # release, optional ones included (see the release job).
+    # release, optional ones included (see the release job).  Runs even when
+    # a foreign wheel build failed: that costs only OBS's builds for that
+    # processor.
     if: ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
 
     steps:
@@ -7142,6 +7146,7 @@ jobs:
             *.blob.core.windows.net:443
             *.githubapp.com:443
             prod.app-api.stepsecurity.io:443
+            *.blob.storage.azure.net:443
             *.ec2.archive.ubuntu.com:80
             api.opensuse.org:443
             archive.ubuntu.com:443
@@ -7253,11 +7258,33 @@ jobs:
           echo "Current OBS package contents:"
           ls -la
 
+      # OBS has no network, and PyPI has no wheels at the locked versions
+      # for part of the lock on ppc64le (psutil, PyYAML) and s390x
+      # (cryptography, MarkupSafe, psutil; cryptography's sdist cannot build
+      # offline).  The jammy sets of riscv64-wheels.yml are the whole lock
+      # built for the pinned Python, which the spec bundles on these
+      # processors.  A processor whose wheels are missing fails only its own
+      # OBS builds.
+      - name: Add ppc64le wheels
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ppc64le-wheels-jammy
+          path: ${{ runner.temp }}/foreign-wheels
+
+      - name: Add s390x wheels
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: s390x-wheels-jammy
+          path: ${{ runner.temp }}/foreign-wheels
+
       - name: Update package files
         env:
           VERSION: ${{ steps.version.outputs.version }}
           OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
           WORKSPACE: ${{ github.workspace }}
+          FOREIGN: ${{ runner.temp }}/foreign-wheels
         run: |
           cd home:"${OBS_USERNAME}"/sysmanage-agent
 
@@ -7302,6 +7329,10 @@ jobs:
           cp "$WORKSPACE"/installer/opensuse/*.example /tmp/"$TAR_NAME"/installer/opensuse/ || true
           mkdir -p "/tmp/$TAR_NAME/installer/python"
           cp "$WORKSPACE"/installer/python/pinned_python.py "$WORKSPACE"/installer/python/venv-python.sh "/tmp/$TAR_NAME/installer/python/"
+          # The spec makes requirements-lock-vendor.txt with it on ppc64le
+          # and s390x (local-lock, as debian/rules does).
+          mkdir -p "/tmp/$TAR_NAME/scripts"
+          cp "$WORKSPACE"/scripts/requirements_lock.py "/tmp/$TAR_NAME/scripts/"
 
           # Create tarball
           cd /tmp
@@ -7332,7 +7363,10 @@ jobs:
           PY=$(python3 "$WORKSPACE"/installer/python/pinned_python.py version)
           pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --only-binary=:all:
           pip3 download -r "$WORKSPACE"/requirements-lock.txt -d /tmp/vendor --python-version "$PY" --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --only-binary=:all:
-          for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+          # ppc64le and s390x always bundle it (the spec): their wheels are
+          # the ones CI built for it, added below.
+          for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu \
+              ppc64le-unknown-linux-gnu s390x-unknown-linux-gnu; do
             python3 "$WORKSPACE"/installer/python/pinned_python.py download --dest /tmp/vendor/python --triple "$triple"
           done
           # Leap 16 / SLES 16 ship python313 (OpenSSL 3.5), which can keep
@@ -7343,6 +7377,25 @@ jobs:
           # (pip's --require-hashes takes either; ROADMAP 28.28), and pip's own
           # wheel against requirements-lock-pip.txt.
           python3 "$WORKSPACE"/scripts/requirements_lock.py verify /tmp/vendor "$WORKSPACE"/requirements-lock.txt "$WORKSPACE"/requirements-lock-pip.txt
+          # The ppc64le and s390x wheels CI built (riscv64-wheels.yml) have
+          # no published digest, so they join after the check above.  The
+          # spec holds them to the lock with local-lock, and so does this
+          # job, before anything is uploaded.  A wheel PyPI publishes is
+          # already here under the same name: the checked copy is kept.
+          mkdir -p "$FOREIGN"
+          for wheel in "$FOREIGN"/*.whl; do
+            [ -f "$wheel" ] || continue
+            case "$wheel" in *riscv64*) continue ;; esac
+            [ -e "/tmp/vendor/${wheel##*/}" ] || cp "$wheel" /tmp/vendor/
+          done
+          for arch in ppc64le s390x; do
+            count=$(find "$FOREIGN" -name "*${arch}*.whl" | wc -l)
+            echo "$arch: $count wheels built by CI"
+            if [ "$count" -eq 0 ]; then
+              echo "::warning::No $arch wheels from build-riscv64-wheels; OBS's $arch builds will fail"
+            fi
+          done
+          python3 -I "$WORKSPACE"/scripts/requirements_lock.py local-lock /tmp/vendor "$RUNNER_TEMP/obs-vendor-lock.txt" "$WORKSPACE"/requirements-lock.txt "$WORKSPACE"/requirements-lock-pip.txt
 
           cd /tmp
           tar czf sysmanage-agent-vendor-"$VERSION".tar.gz vendor/
@@ -7428,6 +7481,7 @@ jobs:
           echo "OBS will now build for every repository enabled on the project (build-targets.yaml, agent-obs):"
           echo "  - SLE 15 SP7 (python311)"
           echo "  - openSUSE Leap 16.0 / SLES 16.0 and Leap 16.1 / SLES 16.1 (python313)"
+          echo "  - ppc64le and s390x everywhere: the pinned Python, with the wheels CI built"
           echo "  - openSUSE Tumbleweed"
           echo "  - openEuler 24.03 LTS (python3; repository openEuler_24.03, x86_64 + aarch64)"
 

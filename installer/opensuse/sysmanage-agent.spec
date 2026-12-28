@@ -1,5 +1,5 @@
 Name:           sysmanage-agent
-Version:        3.16.1.60
+Version:        3.16.1.61
 Release:        0
 Summary:        System management agent for SysManage
 License:        Dual (Open Source / Commercial)
@@ -162,6 +162,14 @@ rm -rf %{buildroot}/opt/sysmanage-agent/vendor/python
 # for EL8, python3 for Fedora/RHEL 9+/Amazon Linux.
 # The system Python when it can do post-quantum key exchange, else the
 # pinned one with OpenSSL 3.5 (installer/python/venv-python.sh; 28.18).
+%ifarch ppc64le s390x
+# PyPI has no wheels at the locked versions for part of the lock on these
+# processors (psutil and PyYAML on ppc64le; cryptography, MarkupSafe and
+# psutil on s390x), and OBS has no network.  vendor/ carries the wheels CI
+# built for them (riscv64-wheels.yml, its jammy set), which are for the
+# pinned Python: bundle it on every release, whatever its own Python can do.
+export SYSMANAGE_AGENT_PYTHON=bundle
+%endif
 %if 0%{?suse_version} || 0%{?el8}
 VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agent %{legacy_python_bin})
 %else
@@ -171,7 +179,17 @@ VENV_PYTHON=$(sh installer/python/venv-python.sh %{buildroot}/opt/sysmanage-agen
 "%{buildroot}/opt/sysmanage-agent/.venv/bin/python3" -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 # Hash-pinned (ROADMAP 28.28): vendor/ holds the files of the locks.
 %{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --require-hashes -r requirements-lock-pip.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
+%ifarch ppc64le s390x
+# The wheels CI built have no published digest: requirements-lock-vendor.txt
+# is the lock with their SHA-256 and SHA-512 added, and a wheel that is not a
+# locked project at its locked version fails the build here (as the .deb's
+# debian/rules does).  ensure-venv.sh rebuilds from it too.
+"$VENV_PYTHON" -I scripts/requirements_lock.py local-lock vendor \
+    %{buildroot}/opt/sysmanage-agent/requirements-lock-vendor.txt requirements-lock.txt --unlocked pip
+%{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --prefer-binary --require-hashes -r %{buildroot}/opt/sysmanage-agent/requirements-lock-vendor.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
+%else
 %{buildroot}/opt/sysmanage-agent/.venv/bin/pip install --require-hashes -r requirements-lock.txt --no-index --find-links=%{_builddir}/%{name}-%{version}/vendor
+%endif
 
 # Fix virtualenv paths to use final installation directory instead of buildroot
 sed -i 's|%{buildroot}||g' %{buildroot}/opt/sysmanage-agent/.venv/pyvenv.cfg
