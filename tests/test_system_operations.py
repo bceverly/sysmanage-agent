@@ -10,6 +10,7 @@ Tests system-level operations and commands.
 # pylint: disable=protected-access,attribute-defined-outside-init
 
 import asyncio
+import os
 import tempfile
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -451,11 +452,21 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
     @pytest.mark.asyncio
     async def test_ubuntu_pro_attach_success(self):
         """Test successful Ubuntu Pro attachment."""
+        seen = {}
+
+        async def fake_pro(args, **_kwargs):
+            if args[0] == "attach":
+                # The token is in the file pro reads, never on the command
+                # line, and nothing follows a "--" (pro drops it).
+                config = args[args.index("--attach-config") + 1]
+                with open(config, encoding="utf-8") as handle:
+                    seen["config"] = handle.read()
+                seen["mode"] = os.stat(config).st_mode & 0o777
+                seen["path"] = config
+            return {"success": True, "result": {"stdout": "Attached successfully"}}
+
         with patch(RUN_PRO, new_callable=AsyncMock) as mock_execute:
-            mock_execute.return_value = {
-                "success": True,
-                "result": {"stdout": "Attached successfully"},
-            }
+            mock_execute.side_effect = fake_pro
 
             parameters = {"token": "test-token-123"}
             with patch.object(
@@ -468,13 +479,16 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
 
             assert result["success"] is True
             commands = [c.args[0] for c in mock_execute.await_args_list]
-            assert commands[0] == [
-                "attach", "--no-auto-enable", "--", "test-token-123"
-            ]  # fmt: skip
+            assert commands[0][:3] == ["attach", "--no-auto-enable", "--attach-config"]
+            assert "--" not in commands[0]
+            assert "test-token-123" not in commands[0]
+            assert seen["config"] == "token: test-token-123\n"
+            assert seen["mode"] == 0o600
+            assert not os.path.exists(seen["path"])  # removed after the attach
             # A container here: no livepatch.
             assert commands[1:] == [
-                ["enable", "--assume-yes", "--", "esm-infra"],
-                ["enable", "--assume-yes", "--", "esm-apps"],
+                ["enable", "--assume-yes", "esm-infra"],
+                ["enable", "--assume-yes", "esm-apps"],
             ]
             assert result["services"] == {"esm-infra": True, "esm-apps": True}
 
@@ -668,7 +682,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
                     in result["result"]
                 )
                 mock_execute.assert_called_once_with(
-                    ["enable", "--assume-yes", "--", "esm-infra"]
+                    ["enable", "--assume-yes", "esm-infra"]
                 )
                 mock_update.assert_called_once()
 
@@ -729,7 +743,7 @@ class TestSystemOperations:  # pylint: disable=too-many-public-methods
                     in result["result"]
                 )
                 mock_execute.assert_called_once_with(
-                    ["disable", "--assume-yes", "--", "esm-infra"]
+                    ["disable", "--assume-yes", "esm-infra"]
                 )
                 mock_update.assert_called_once()
 

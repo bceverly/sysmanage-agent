@@ -22,15 +22,22 @@ later) the operation runs inline, as before.
 
 import asyncio
 import logging
+import os
 import re
 import socket
+import tempfile
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Set
 from src.i18n import _
 from src.sysmanage_agent.operations.elevated_argv import run_elevated
 from src.sysmanage_agent.collection import pro_status_cache
 
-# ``pro attach`` alone; a hang is reported after this long.
-ATTACH_TIMEOUT_SECONDS = 180
+# ``pro attach`` alone; a hang is reported after this long.  180 s was too
+# short on a freshly approved host (2026-12-28): the server queues the
+# automatic attach seconds after approval, while the agent's first package
+# and update scans hold apt, and ``pro attach`` refreshes apt -- nextcloud
+# and ubiquiti both timed out and were never attached.  Well inside
+# OPERATION_LIMIT_SECONDS, which also covers the default services.
+ATTACH_TIMEOUT_SECONDS = 10 * 60
 # A whole background operation: attach, the default services and the report.
 OPERATION_LIMIT_SECONDS = 20 * 60
 # A final result that could not be queued is tried again this often ...
@@ -75,6 +82,34 @@ def valid_pro_token(token: Any) -> bool:
 def valid_pro_service(service: Any) -> bool:
     """Is ``service`` a service ``pro`` knows?"""
     return isinstance(service, str) and service in PRO_SERVICES
+
+
+# ``pro`` treats everything after a "--" as extra arguments of its own and
+# drops it for attach, enable and disable (uaclient/cli/__init__.py), so no
+# ``pro`` command here may use one.  Services come from PRO_SERVICES and a
+# token never starts with "-", so neither can be read as an option.
+#
+# The attach token is staged on tmpfs (never a disk), 0600 and owned by the
+# agent; root reads it through ``pro attach --attach-config``.
+_ATTACH_CONFIG_DIR = (
+    "/dev/shm"  # nosec B108 # NOSONAR - mkstemp: private 0600, unpredictable name
+)
+
+
+def _stage_attach_config(token: str) -> str:
+    """A private (0600) YAML attach-config holding ``token``; its path."""
+    where = _ATTACH_CONFIG_DIR if os.path.isdir(_ATTACH_CONFIG_DIR) else None
+    handle, path = tempfile.mkstemp(dir=where, prefix=".sysmanage-pro-", suffix=".yaml")
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        out.write(f"token: {token}\n")
+    return path
+
+
+def _remove_quietly(path: str) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 
 async def run_pro(
@@ -233,13 +268,21 @@ class UbuntuProOperations:
         try:
             self.logger.info("Attaching Ubuntu Pro subscription...")
 
-            # Run pro attach command with the provided token
-            # Use --no-auto-enable to prevent hanging on service enablement
-            # (e.g., livepatch snap install hangs in LXD containers)
-            result = await run_pro(
-                ["attach", "--no-auto-enable", "--", token],
-                timeout=ATTACH_TIMEOUT_SECONDS,
-            )
+            # --no-auto-enable: service enablement can hang (the livepatch
+            # snap in an LXD container); the defaults are enabled after.
+            # The token goes in a private attach-config file, never argv
+            # (``ps`` shows argv to every local user), and never after a
+            # "--": pro keeps what follows "--" for itself, so it attached
+            # with no token, fell back to magic attach and polled until the
+            # timeout (2026-12-28).
+            config = _stage_attach_config(token)
+            try:
+                result = await run_pro(
+                    ["attach", "--no-auto-enable", "--attach-config", config],
+                    timeout=ATTACH_TIMEOUT_SECONDS,
+                )
+            finally:
+                _remove_quietly(config)
 
             if result["success"]:
                 self.logger.info("Ubuntu Pro attached successfully")
@@ -284,7 +327,7 @@ class UbuntuProOperations:
             wanted += CONTAINER_SKIPPED
         outcome: Dict[str, Any] = {}
         for service in wanted:
-            result = await run_pro(["enable", "--assume-yes", "--", service])
+            result = await run_pro(["enable", "--assume-yes", service])
             if result.get("success") or _already_in_state(result):
                 outcome[service] = True
             else:
@@ -354,7 +397,7 @@ class UbuntuProOperations:
             self.logger.info("Enabling Ubuntu Pro service: %s", service_name)
 
             # Run pro enable command
-            result = await run_pro(["enable", "--assume-yes", "--", service_name])
+            result = await run_pro(["enable", "--assume-yes", service_name])
 
             if result["success"] or _already_in_state(result):
                 self.logger.info(
@@ -411,7 +454,7 @@ class UbuntuProOperations:
             self.logger.info("Disabling Ubuntu Pro service: %s", service_name)
 
             # Run pro disable command
-            result = await run_pro(["disable", "--assume-yes", "--", service_name])
+            result = await run_pro(["disable", "--assume-yes", service_name])
 
             if result["success"] or _already_in_state(result):
                 self.logger.info(
