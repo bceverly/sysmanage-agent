@@ -48,14 +48,24 @@ def requirement(identifier: str, team: str = TEAM_ID) -> str:
     )
 
 
-# PLACEHOLDER -- restate's exact designated requirements (``codesign -d -r-``
-# of a signed restate / restate-proxy), to come from the restate session
-# (ROADMAP 28.17).  Do not write these by hand or guess them: until each is
-# filled in, ``code_argv`` checks the identifier + Team ID requirement built
-# by ``requirement``.  Fill in only the exact string restate's release prints.
+# restate's exact designated requirements, as ``codesign -d -r-`` printed them
+# on the signed restate 6.0.0.12 binaries (restate session, 2026-12-28;
+# ROADMAP 28.17), with codesign's "/* exists */" comments left out.  Their
+# identifiers are restate's bundle-style ones, not the file names, so the
+# identifier + Team ID fallback (``requirement``) would refuse them.
 DESIGNATED_REQUIREMENTS: Dict[str, Optional[str]] = {
-    "restate": None,
-    "restate-proxy": None,
+    "restate": (
+        'identifier "com.github.bceverly.restate.restate" and anchor apple generic and '
+        "certificate 1[field.1.2.840.113635.100.6.2.6] and "
+        "certificate leaf[field.1.2.840.113635.100.6.1.13] and "
+        "certificate leaf[subject.OU] = M2M9W5M6KG"
+    ),
+    "restate-proxy": (
+        'identifier "com.github.bceverly.restate.restate-proxy" and anchor apple generic and '
+        "certificate 1[field.1.2.840.113635.100.6.2.6] and "
+        "certificate leaf[field.1.2.840.113635.100.6.1.13] and "
+        "certificate leaf[subject.OU] = M2M9W5M6KG"
+    ),
 }
 
 

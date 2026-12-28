@@ -82,7 +82,10 @@ def test_the_code_requirement_names_identifier_and_team():
     )
     argv = apple.code_argv("/x/restate", "restate")
     assert argv[:3] == ["/usr/bin/codesign", "--verify", "--strict"]
-    assert argv[3] == "-R=" + apple.requirement("restate") and argv[4] == "/x/restate"
+    assert (
+        argv[3] == "-R=" + apple.designated_requirement("restate")
+        and argv[4] == "/x/restate"
+    )
     with pytest.raises(ValueError):
         apple.requirement('x" or true or "')
     assert apple.code_verdict(0, "", "/x", "restate") is None
@@ -236,8 +239,8 @@ def test_a_signed_restate_package_passes_and_leaves_nothing_behind(tmp_path):
     assert _check(tmp_path, run) is None
     signed = [a for a in run.calls if a[0] == apple.CODESIGN]
     assert [a[3] for a in signed] == [
-        "-R=" + apple.requirement("restate"),
-        "-R=" + apple.requirement("restate-proxy"),
+        "-R=" + apple.designated_requirement("restate"),
+        "-R=" + apple.designated_requirement("restate-proxy"),
     ]
     assert sorted(os.listdir(tmp_path)) == ["restate-6.0.0.2-macos-universal.pkg"]
 
@@ -360,19 +363,22 @@ def test_install_checks_the_signature_before_installing(tmp_path):
     assert os.listdir(tmp_path / "equip") == []
 
 
-def test_designated_requirements_are_a_placeholder_until_restate_gives_them():
-    """Not invented here: until the restate session supplies restate's exact
-    designated requirements, identifier + Team ID is what codesign checks."""
-    assert apple.DESIGNATED_REQUIREMENTS == {"restate": None, "restate-proxy": None}
-    assert apple.code_argv("/x/restate", "restate")[3] == (
-        "-R=" + apple.requirement("restate")
-    )
+def test_restates_own_designated_requirements_are_checked():
+    """Exactly what codesign -d -r- printed on the signed 6.0.0.12 binaries
+    (restate session, 2026-12-28), without its /* exists */ comments."""
+    for name in ("restate", "restate-proxy"):
+        want = (
+            f'identifier "com.github.bceverly.restate.{name}" and anchor apple generic and '
+            "certificate 1[field.1.2.840.113635.100.6.2.6] and "
+            "certificate leaf[field.1.2.840.113635.100.6.1.13] and "
+            "certificate leaf[subject.OU] = M2M9W5M6KG"
+        )
+        assert apple.code_argv(f"/x/{name}", name)[3] == "-R=" + want
+        assert "/*" not in want
 
 
 def test_a_filled_in_designated_requirement_is_the_one_checked():
     exact = 'identifier "restate" and anchor apple generic and certificate 1[x] exists'
     with patch.dict(apple.DESIGNATED_REQUIREMENTS, {"restate": exact}):
         assert apple.code_argv("/x/restate", "restate")[3] == "-R=" + exact
-        assert apple.code_argv("/x/p", "restate-proxy")[3] == (
-            "-R=" + apple.requirement("restate-proxy")
-        )
+        assert apple.code_argv("/x/p", "other")[3] == "-R=" + apple.requirement("other")
