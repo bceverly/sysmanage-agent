@@ -43,3 +43,13 @@ addFilter("script-without-shebang /usr/sbin/sysmanage-agent-helper-(backup|crypt
 # security checks may be on rpmlint's list of findings that cannot be
 # filtered, and a blocked filter would itself fail as unused.
 setBadness("sudoers-file-unauthorized", 0)
+
+# The bundled Python (installer/python/pinned_python.py; always on ppc64le and
+# s390x) is python-build-standalone's own build: its interpreter finds
+# libpython through RUNPATH $ORIGIN/../lib, and its shared libraries carry no
+# .hash section.  Neither can change without relinking it.  Each finding
+# scores 10000 against OBS's limit of 999.  setBadness, not addFilter: an
+# x86_64 build whose own Python is used has no bundle, and a filter matching
+# nothing there would be reported as unused.
+setBadness("binary-or-shlib-defines-rpath", 0)
+setBadness("missing-hash-section", 0)

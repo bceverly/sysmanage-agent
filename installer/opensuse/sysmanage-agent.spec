@@ -1,5 +1,5 @@
 Name:           sysmanage-agent
-Version:        3.16.1.62
+Version:        3.16.1.63
 Release:        0
 Summary:        System management agent for SysManage
 License:        Dual (Open Source / Commercial)
@@ -212,15 +212,36 @@ rm -f %{buildroot}/opt/sysmanage-agent/.venv/.gitignore
 # (rpmlint: zero-length); no test directory is needed at run time.
 find %{buildroot}/opt/sysmanage-agent/.venv/lib -path '*/tests/*' -type f -size 0 -delete
 
+# The bundled Python (28.18; always on ppc64le and s390x) is a runtime, not a
+# toolchain: the agent never uses its headers, static libraries, build
+# configuration, link-time libpython3.N.so, Tcl/Tk (tkinter, IDLE,
+# turtledemo) or pkg-config files.  Left in, rpmlint on Leap
+# 16 scored them far past OBS's limit of 999 (222 devel files at 50 each, the
+# Tcl/Tk libraries' build-host RUNPATH /tools/deps/lib at 10000 each).
+PY_LIBS=
+BUNDLE=%{buildroot}/opt/sysmanage-agent/python
+if [ -d "$BUNDLE" ]; then
+    rm -rf "$BUNDLE"/include "$BUNDLE"/lib/pkgconfig "$BUNDLE"/lib/tcl* "$BUNDLE"/lib/tk* \
+        "$BUNDLE"/lib/itcl* "$BUNDLE"/lib/thread* "$BUNDLE"/lib/libtcl* \
+        "$BUNDLE"/lib/python3*/tkinter "$BUNDLE"/lib/python3*/idlelib \
+        "$BUNDLE"/lib/python3*/turtledemo "$BUNDLE"/lib/python3*/lib-dynload/_tkinter.* \
+        "$BUNDLE"/lib/python3*/config-* "$BUNDLE"/lib/libpython3.[0-9]*.so "$BUNDLE"/bin/idle3*
+    find "$BUNDLE" -type f -name '*.a' -delete
+    # (rpmlint: zero-length)
+    rm -f "$BUNDLE"/lib/python3*/lib-dynload/.empty
+    PY_LIBS="$BUNDLE/lib"
+fi
+
 # Python modules are imported, never run by path: none should be executable
 # (rpmlint: script-without-shebang) or carry a shebang (rpmlint:
 # non-executable-script).  The agent's own modules and pip's vendored ones
 # have "#!/usr/bin/env python3" lines; the shebang becomes a bare "#" so line
 # numbers in tracebacks stay the same.  .venv/bin is left alone.  This runs
 # before deduplication, because sed -i would split hard links.
-find %{buildroot}/opt/sysmanage-agent/src %{buildroot}/opt/sysmanage-agent/.venv/lib \
+# The bundled Python's standard library and pip too, when it is there.
+find %{buildroot}/opt/sysmanage-agent/src %{buildroot}/opt/sysmanage-agent/.venv/lib $PY_LIBS \
     -type f -name '*.py' -perm /111 -exec chmod a-x {} +
-find %{buildroot}/opt/sysmanage-agent/src %{buildroot}/opt/sysmanage-agent/.venv/lib \
+find %{buildroot}/opt/sysmanage-agent/src %{buildroot}/opt/sysmanage-agent/.venv/lib $PY_LIBS \
     -type f -name '*.py' -exec sh -c 'for f; do case "$(head -n 1 "$f")" in "#!"*) sed -i "1s|^#!.*\$|#|" "$f";; esac; done' sh {} +
 
 # Deduplicate files to save space
