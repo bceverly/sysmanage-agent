@@ -460,8 +460,22 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # rekeyed repository brings an older copy across (``copy_rewrap``).
         (REKEY_SUMS, repairs_sums),
         (COPY_REWRAP, copies_rewrapped),
+        # The tenant's key host (28.5): a grant for its one read, with the
+        # keys a transfer's grant uses.
+        (KEY_HOST_GRANT, grants_key_host),
     )
     return [name for name, check in checks if check(features)]
+
+
+KEY_HOST_GRANT = "key_host_grant"
+_KEY_HOST_GRANT_KEYS = frozenset({"snapshot", "once", "expires"})
+
+
+def grants_key_host(features: Optional[Dict[str, Any]]) -> bool:
+    """This storage host's restate-proxy grants one read for a while."""
+    features = features or {}
+    keys = set(features.get("grant_keys") or [])
+    return features.get("restore_grant") is not False and _KEY_HOST_GRANT_KEYS <= keys
 
 
 REKEY_SUMS = "rekey_sums"

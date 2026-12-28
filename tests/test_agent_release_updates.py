@@ -155,20 +155,15 @@ def test_freebsd_repository_check():
     assert aru.freebsd_from_repository(missing) is False
 
 
-@pytest.mark.usefixtures("unprivileged_sudo")
-def test_freebsd_has_a_channel_and_installs_with_the_granted_command():
+def test_freebsd_has_a_channel_and_installs_no_package_file():
     assert upgrade.channel("freebsd", "amd64", "14.4-RELEASE-p8") == (
         "freebsd",
         "sysmanage-agent-{v}-freebsd14.pkg",
     )
-    with patch.object(upgrade.os, "geteuid", return_value=1001, create=True):
-        steps = upgrade.install_steps("freebsd", "/tmp/x/sysmanage-agent-3.16.0.4.pkg")
-    # Granted by the shipped sudoers: "pkg install *" and /usr/sbin/service.
-    assert steps == [
-        ["sudo", "-n", "/usr/local/sbin/pkg", "install", "-y",
-         "/tmp/x/sysmanage-agent-3.16.0.4.pkg"],
-        ["sudo", "-n", "/usr/sbin/service", "sysmanage_agent", "restart"],
-    ]  # fmt: skip
+    # From the signed pkg repository only (28.6, 2026-12-27):
+    # test_agent_self_upgrade_freebsd.py.
+    with pytest.raises(upgrade.UpgradeError):
+        upgrade.install_steps("freebsd", "/tmp/x/sysmanage-agent-3.16.0.4.pkg")
 
 
 def test_the_shipped_freebsd_sudoers_grants_those_commands():

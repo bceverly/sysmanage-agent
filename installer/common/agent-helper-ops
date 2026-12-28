@@ -79,6 +79,10 @@ WHAT EACH MAY DO
   FreeBSD's ``md99`` form) and its comment, added or removed in /etc/fstab.
 * swap_file_mode: chmod 0600 of ``<mount>/sysmanage.swap`` (mount /, /var,
   /home or /usr), a root-owned regular file with one link.
+* agent_pkg_repo (FreeBSD, ``{"url": <the host's https agent repository>}``):
+  the release's pkg key (FREEBSD_PKG_PUBKEY, never the agent's bytes; another
+  key there is refused) and /usr/local/etc/pkg/repos/sysmanage-agent.conf
+  (``<url>/freebsd/repo/${ABI}``, signature_type pubkey), for the self-upgrade.
 
 Every file is edited through directory descriptors (no symlink the agent
 could plant is followed), replaced atomically, and keeps its mode and owner.
@@ -89,7 +93,7 @@ home_roots.
 REFUSALS: op_disabled, rules_section_missing, unsigned, wrong_command,
 not_signed, replayed, bad_name, bad_path, bad_field, bad_uid, bad_group,
 bad_shell, bad_home, bad_content, wrong_family, wrong_release, symlink,
-not_a_file, not_found, untrusted_path, too_large, no_tool, timeout.
+not_a_file, not_found, untrusted_path, too_large, no_tool, timeout, key_mismatch.
 """
 
 import errno
@@ -179,6 +183,25 @@ ENABLED_LINE = re.compile(r'^enabled\s*:\s*"?(yes|no|true|false|on|off)"?\s*,?$'
 REPO_TOKEN = re.compile(r'^[^\s#\[\]{}"\\]{1,1024}\Z')
 BARE_TOKEN = re.compile(r"^(?:@|/|[A-Za-z][A-Za-z0-9+.-]*://)")
 PACMAN_INCLUDE = re.compile(r"^/etc/pacman\.d/[A-Za-z0-9_][A-Za-z0-9._+-]*\Z")
+# The agent's own signed FreeBSD repository (28.6): the key is the release's, held here, and
+# the agent's tree holds the same (agent_self_upgrade_freebsd.PUBKEY_PEM, tests keep them equal).
+AGENT_REPO_URL = re.compile(r"^https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]*)?\Z")
+FREEBSD_PKG_KEY_PATH = "/usr/local/etc/ssl/sysmanage-freebsd.pub"
+FREEBSD_PKG_KEY_B64 = (
+    "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAv2+Lozh86L8/8WeU1K77W+s7g31u1talBRQ1IuHqoFB6"
+    "RrZrK6HRmXMPfhQ2oF5Ut67S+AP9pILracNijfU0NaSdIHZ0xYysqtP0IlSoA6qfl/f9s3yTPsfQp1DEO6WXLTZM"
+    "bc2CJ/p4M/nMDBS4MgQPR99dpuhy3eo2kYpQRJJhNOp6eaPWm8yI2kWqLUGXg3oCEvEkViDre6gNmnEUN+aO9pC7"
+    "FF8ppWkh7xSQI91+OI6ei+h/NcHj7bE1gAcGjZBTi/HefcceIK865dkbYDxIpx9QdO9qG4hQZcehJ/D1Q3waQpzg"
+    "ewW0tTxOYZXDaT6mMg9MGvV5pisPbtQbDVXEcySuuRqgWAbGBVa9JJzIL4tuV3CxKZx1G9qx92Ap6Pxbc/JPwoaz"
+    "2nG6KZ2fWEbSDBK3H99KCDCQtQWabdhI8XGe593sYwk1zAuUNrKDYrcJ2tQL/gfdaGWlXq4UCcKMT/wXnw3ddXTC"
+    "/D9+F7JMcyCK9tXM5QKfGOByFLnWQ5VzAF3Ssc15Hk97Bs9kVUkNBPekFIIDQbG849RmjIzzy8ic6JPhAk++/iPF"
+    "YwTj9b9MMUTrqI987DiH++PFCttELhfhHDlbp/6QAfVFuKpnoE7a7fHn0piihvW0S+maad4P6SVh2s/EWL1y0iCA"
+    "goxRem9ZQOU9xPvfheNvnoUCAwEAAQ=="
+)  # fmt: skip
+FREEBSD_PKG_PUBKEY = "".join(
+    ["-----BEGIN PUBLIC KEY-----\n"]
+    + [FREEBSD_PKG_KEY_B64[i:i + 64] + "\n" for i in range(0, len(FREEBSD_PKG_KEY_B64), 64)]
+    + ["-----END PUBLIC KEY-----\n"])
 
 
 def _log(op, verdict, code="", **details):
@@ -921,7 +944,32 @@ def op_swap_file_mode(rules, _state, request, _now):
     return {"ok": True, "path": canonical}
 
 
+def op_agent_pkg_repo(rules, _state, request, _now):
+    settings(rules)
+    url = request.get("url")
+    if not sys.platform.startswith("freebsd"):
+        raise Refused("wrong_family", "the agent's pkg repository is FreeBSD's")
+    if not isinstance(url, str) or not AGENT_REPO_URL.match(url):
+        raise Refused("bad_field", "the agent repository must be an https URL")
+
+    def key(old):
+        if old is not None and "".join(old.split()) != "".join(FREEBSD_PKG_PUBKEY.split()):
+            raise Refused("key_mismatch", f"{FREEBSD_PKG_KEY_PATH} holds another key")
+        return None if old is not None else FREEBSD_PKG_PUBKEY
+
+    conf = (f'sysmanage-agent: {{\n  url: "{url.rstrip("/")}/freebsd/repo/${{ABI}}",\n'
+            f'  signature_type: "pubkey",\n  pubkey: "{FREEBSD_PKG_KEY_PATH}",\n'
+            "  enabled: yes\n}\n")
+    for path, change in ((FREEBSD_PKG_KEY_PATH, key), (f"{FREEBSD_REPOS}/sysmanage-agent.conf",
+                                                       lambda _old: conf)):  # fmt: skip
+        os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+        edit_file(path, change, 0o644)
+    _log("agent_pkg_repo", "allowed", url=url)
+    return {"ok": True}
+
+
 OPS = {
+    "agent_pkg_repo": op_agent_pkg_repo,
     "snap_install": op_snap_install,
     "apt_repository": op_apt_repository,
     "user_add": op_user_add,

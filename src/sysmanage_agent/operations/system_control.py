@@ -739,9 +739,11 @@ class SystemControl:
 
     async def _update_agent_freebsd(self) -> Dict[str, Any]:
         """Update agent on FreeBSD: with pkg where a repository carries it,
-        otherwise from the agent repository like the other BSDs (an agent
+        otherwise through agent_self_upgrade, which first configures the
+        project's signed pkg repository with its pinned key (an agent
         installed from a file is in no pkg repository, so ``pkg upgrade``
-        found nothing -- freebsd lab, 2026-12-10)."""
+        found nothing -- freebsd lab, 2026-12-10; never a package file since
+        28.6, 2026-12-27)."""
         # pylint: disable-next=import-outside-toplevel
         from src.sysmanage_agent.collection import agent_release_updates
 

@@ -6196,6 +6196,34 @@ msgstr "WSL 상태 확인이 시간 초과되었습니다"
 msgid "Error checking WSL support: %s"
 msgstr "WSL 지원 확인 오류: %s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s은(는) root가 소유하고 root만 변경할 수 있는 디렉터리여야 합니다"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "%s은(는) root가 소유한 파일이어야 합니다. 비밀 키는 root만 읽을 수 있어야 합니다(모드 600)"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s은(는) 공개 백업 키가 아닙니다"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s 옆에 공개 절반이 없으므로 키 ID를 확인할 수 없습니다"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "이 호스트의 restate는 restate-proxy를 통해 리포지토리를 읽을 수 없습니다. restate를 업그레이드하십시오."
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "이 스토리지 호스트의 restate-proxy는 키 호스트에 1회 읽기 권한을 부여할 수 없습니다. restate를 3.5.0.3 이상으로 업그레이드하십시오."
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "이 호스트의 restate는 restate-proxy를 통해 해당 읽기를 실행할 수 없습니다. restate를 업그레이드하십시오."
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "여기서는 이 호스트 자체의 백업만 제자리에 복원됩니다."
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "datetime %s 구문 분석 오류: %s"
 

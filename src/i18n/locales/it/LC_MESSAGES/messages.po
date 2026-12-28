@@ -6565,6 +6565,34 @@ msgstr "Timeout durante il controllo dello stato di WSL"
 msgid "Error checking WSL support: %s"
 msgstr "Errore durante il controllo del supporto WSL: %s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s deve essere una directory di proprietà di root che solo root può modificare"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "%s deve essere un file di proprietà di root; una chiave segreta leggibile solo da root (modalità 600)"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s non è una chiave di backup pubblica"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s non ha accanto la sua metà pubblica, quindi il suo ID chiave non può essere verificato"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "restate di questo host non può leggere un repository tramite restate-proxy; aggiorna restate."
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "restate-proxy di questo host di archiviazione non può concedere all'host della chiave una lettura; aggiorna restate alla versione 3.5.0.3 o successiva."
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "restate di questo host non può eseguire quella lettura tramite restate-proxy; aggiorna restate."
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "Qui vengono ripristinati sul posto solo i backup di questo host."
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "Errore nell'analisi di datetime %s: %s"
 

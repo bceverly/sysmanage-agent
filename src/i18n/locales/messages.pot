@@ -6046,3 +6046,30 @@ msgstr ""
 msgid "Error checking WSL support: %s"
 msgstr ""
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr ""
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr ""
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr ""
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr ""
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr ""
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr ""
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr ""
+
+msgid "Only this host's own backups are restored into place here."
+msgstr ""

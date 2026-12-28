@@ -6344,6 +6344,34 @@ msgstr "لفشل فحص حالة WSL بعد انتهاء الوقت المحدد
 msgid "Error checking WSL support: %s"
 msgstr "خطأ في التحقق من دعم WSL: %s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "يجب أن يكون %s دليلًا مملوكًا لـ root لا يستطيع تغييره إلا root"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "يجب أن يكون %s ملفًا مملوكًا لـ root؛ مفتاحًا سريًا لا يقرؤه إلا root (الوضع 600)"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s ليس مفتاح نسخ احتياطي عامًا"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "لا يوجد بجانب %s نصفه العام، لذا لا يمكن التحقق من معرّف مفتاحه"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "لا يستطيع restate على هذا المضيف قراءة مستودع عبر restate-proxy؛ قم بترقية restate."
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "لا يستطيع restate-proxy على مضيف التخزين هذا منح مضيف المفتاح تصريح قراءة واحدة؛ قم بترقية restate إلى 3.5.0.3 أو أحدث."
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "لا يستطيع restate على هذا المضيف تشغيل تلك القراءة عبر restate-proxy؛ قم بترقية restate."
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "لا تُستعاد هنا في مكانها إلا النسخ الاحتياطية الخاصة بهذا المضيف نفسه."
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "خطأ في تحليل التاريخ والوقت %s: %s"
 

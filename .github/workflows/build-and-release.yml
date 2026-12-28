@@ -223,6 +223,38 @@ jobs:
             wheelarch: aarch64
 
     steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -451,10 +483,37 @@ jobs:
             runner: ubuntu-24.04-arm
             wheelarch: aarch64
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -554,10 +613,38 @@ jobs:
           - arch: riscv64
             wheelarch: riscv64
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -700,6 +787,38 @@ jobs:
             artifact: sysmanage-agent-rpm-azl3-aarch64
 
     steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -906,10 +1025,35 @@ jobs:
             el: '9'
             artifact: sysmanage-agent-rpm-x86_64
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -979,10 +1123,37 @@ jobs:
           - sles
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1236,6 +1407,13 @@ jobs:
     environment: release
 
     steps: &macos-package-steps
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+          # Audit only: Harden-Runner watches macOS and Windows runners in audit
+          # mode only (block is Linux-only).
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1425,10 +1603,26 @@ jobs:
     outputs:
       retry: ${{ steps.check.outputs.retry }}
     steps: &macos-package-steps-runner-check
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            uploads.github.com:443
 
       - name: Did the attempt get a runner?
         id: check
@@ -1511,10 +1705,31 @@ jobs:
     needs: [i18n-gate, ci, security-gate]
     environment: release
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            appstoreconnect.apple.com:443
+            codeload.github.com:443
+            files.pythonhosted.org:443
+            notary-artifacts-prod.s3.amazonaws.com:443
+            notary-submissions-prod.s3.us-west-2.amazonaws.com:443
+            objects.githubusercontent.com:443
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            timestamp.apple.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1590,11 +1805,21 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     needs: [i18n-gate, ci, security-gate]
+    # The SignPath signing secret lives in the `release` environment (28.6),
+    # as the Apple ones do for build-macos.
+    environment: release
     strategy:
       matrix:
         arch: [x64, arm64]
 
     steps:
+      - name: Harden the runner (audit outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+          # Audit only: Harden-Runner watches macOS and Windows runners in audit
+          # mode only (block is Linux-only).
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1709,6 +1934,81 @@ jobs:
           Write-Host "MSI package built successfully:"
           Write-Host "  File: $msiFile"
           Write-Host "  Size: $((Get-Item $msiFile).Length / 1MB | ForEach-Object { '{0:N2}' -f $_ }) MB"
+
+      # Windows code signing through SignPath's open-source program (ROADMAP
+      # 28.6, decided 2026-12-27).  Nothing set: the MSI is built unsigned, as
+      # before.  Everything set: the MSI is signed before its checksum is
+      # written and before the bundle embeds it, and a signature Windows does
+      # not report as Valid fails the job.  Some but not all set: the job
+      # fails (a half-configured release would ship unsigned unnoticed).
+      # The agent's self-upgrade refuses an unsigned MSI only once
+      # windows_signature.REQUIRE_AUTHENTICODE is turned on.
+      - name: Check the SignPath settings
+        id: signpath
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+        run: |
+          $set = @($env:SIGNPATH_API_TOKEN, $env:SIGNPATH_ORGANIZATION_ID,
+                   $env:SIGNPATH_PROJECT_SLUG, $env:SIGNPATH_SIGNING_POLICY_SLUG) | Where-Object { $_ }
+          if ($set.Count -eq 0) {
+            Write-Host "SignPath is not configured: the MSI is built unsigned."
+            "sign=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            exit 0
+          }
+          if ($set.Count -ne 4) {
+            Write-Host "::error::SignPath is only partly configured: set the SIGNPATH_API_TOKEN secret and the SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and SIGNPATH_SIGNING_POLICY_SLUG variables, or none of them."
+            exit 1
+          }
+          "sign=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload the unsigned MSI for SignPath
+        id: unsigned-msi
+        if: steps.signpath.outputs.sign == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sysmanage-agent-windows-${{ matrix.arch }}-msi-unsigned
+          path: installer/dist/sysmanage-agent-*.msi
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the MSI with SignPath
+        if: steps.signpath.outputs.sign == 'true'
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-msi.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: installer/dist-signed
+
+      - name: Put the signed MSI in place and check its signature
+        if: steps.signpath.outputs.sign == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          $name = "sysmanage-agent-$env:VERSION-windows-$env:ARCH.msi"
+          $signed = Get-ChildItem installer\dist-signed -Recurse -Filter $name | Select-Object -First 1
+          if (-not $signed) {
+            Write-Host "::error::SignPath returned no $name"
+            Get-ChildItem installer\dist-signed -Recurse -ErrorAction SilentlyContinue
+            exit 1
+          }
+          Copy-Item -LiteralPath $signed.FullName -Destination "installer\dist\$name" -Force
+          $sig = Get-AuthenticodeSignature -LiteralPath "installer\dist\$name"
+          Write-Host "Authenticode: $($sig.Status), signer: $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') {
+            Write-Host "::error::the signed MSI's Authenticode signature is $($sig.Status), not Valid"
+            exit 1
+          }
 
       - name: Generate SHA256 checksum
         shell: pwsh
@@ -1859,6 +2159,11 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+          # Audit only: this job boots a BSD guest in QEMU, whose package tools
+          # pick mirrors at run time (FreeBSD SRV mirrors, NetBSD passive-FTP data
+          # ports, OpenBSD mirror redirects, NTP pools), and Harden-Runner's DNS
+          # interception already disturbs the guest's resolver; its endpoints
+          # cannot be listed.
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2029,6 +2334,11 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+          # Audit only: this job boots a BSD guest in QEMU, whose package tools
+          # pick mirrors at run time (FreeBSD SRV mirrors, NetBSD passive-FTP data
+          # ports, OpenBSD mirror redirects, NTP pools), and Harden-Runner's DNS
+          # interception already disturbs the guest's resolver; its endpoints
+          # cannot be listed.
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2292,10 +2602,39 @@ jobs:
           - {name: freebsd15, leg: freebsd15, major: '15', legacy: false, arch: amd64, optional: false}
 
     steps: &freebsd-package-steps
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            download.freebsd.org:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+            www.sudo.ws:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2669,10 +3008,25 @@ jobs:
           - {name: netbsd11, leg: netbsd11, arch: amd64, machine_arch: '', suffix: '-netbsd11', os_version: '11.0', optional: false}
 
     steps: &netbsd-package-steps
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2840,10 +3194,37 @@ jobs:
     continue-on-error: true
     needs: [i18n-gate, ci, security-gate]
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            cdn.netbsd.org:443
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+            www.sudo.ws:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2890,10 +3271,28 @@ jobs:
     needs: [i18n-gate, ci, security-gate]
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            www.openbsd.org:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -3159,10 +3558,40 @@ jobs:
     needs: [i18n-gate, ci, security-gate]
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            dl.flathub.org:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            flathub.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+            www.python.org:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -3326,6 +3755,11 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+          # Audit only: this job boots a BSD guest in QEMU, whose package tools
+          # pick mirrors at run time (FreeBSD SRV mirrors, NetBSD passive-FTP data
+          # ports, OpenBSD mirror redirects, NTP pools), and Harden-Runner's DNS
+          # interception already disturbs the guest's resolver; its endpoints
+          # cannot be listed.
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -3438,6 +3872,36 @@ jobs:
           - {arch: aarch64, runner: ubuntu-24.04-arm, suffix: "-aarch64", platform: "", optional: false}
 
     steps: &alpine-package-steps
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            dl-cdn.alpinelinux.org:443
+            files.pythonhosted.org:443
+            index.crates.io:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            sh.rustup.rs:443
+            static.crates.io:443
+            static.rust-lang.org:443
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -3680,10 +4144,52 @@ jobs:
           || (needs.behavior-gate.result == 'skipped' && !startsWith(github.ref, 'refs/tags/'))) }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            *.r2.cloudflarestorage.com:443
+            api.cloudflare.com:443
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            cdn01.quay.io:443
+            cdn02.quay.io:443
+            cdn03.quay.io:443
+            codeload.github.com:443
+            deb.debian.org:80
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            fulcio.sigstore.dev:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            quay.io:443
+            raw.githubusercontent.com:443
+            registry-1.docker.io:443
+            rekor.sigstore.dev:443
+            release-assets.githubusercontent.com:443
+            repo.sysmanage.org:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+            sysmanage.org:443
+            tuf-repo-cdn.sigstore.dev:443
+            uploads.github.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -5399,6 +5905,10 @@ jobs:
     # approve (28.6), as the release job.
     environment: release
     timeout-minutes: 60
+    # One late-check at a time per commit: macos-late-tests.yml runs it too.
+    concurrency:
+      group: macos-late-tests-${{ github.sha }}
+      cancel-in-progress: false
     needs: [release, build-macos, build-macos-retry1, build-macos-retry2, build-macos-x86_64-wheels]
     if: >-
       ${{ !cancelled() && needs.release.result == 'success'
@@ -5409,16 +5919,39 @@ jobs:
       contents: write      # uploads to the GitHub release, edits its notes
       id-token: write      # Sigstore signing of the provenance attestation
       attestations: write  # stores the attestation with GitHub
-      actions: read        # reads the macOS tests of the push run on main
+      actions: write       # reads the macOS tests of the push run on main,
+                           # and reruns them once when they fail (late-check)
     outputs:
       # true when the release has the macOS package (shipped or attached
       # here): the Homebrew tap needs its bytes.
       available: ${{ steps.plan.outputs.available }}
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.r2.cloudflarestorage.com:443
+            api.cloudflare.com:443
+            codeload.github.com:443
+            fulcio.sigstore.dev:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            rekor.sigstore.dev:443
+            release-assets.githubusercontent.com:443
+            repo.sysmanage.org:443
+            tuf-repo-cdn.sigstore.dev:443
+            uploads.github.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -5432,6 +5965,34 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: python3 -I scripts/release_macos.py ci-status --sha "$SHA"
+
+      # Its macOS tests failed after the package shipped (Bryan, 2026-12-27):
+      # rerun them once; when the rerun fails too, the package leaves the
+      # release (and R2, below) and the notes say so.  When the push run is
+      # still going this does nothing: macos-late-tests.yml runs the same
+      # check when it completes.  The App's token reruns, so the rerun's
+      # completion starts macos-late-tests.yml (one made with GITHUB_TOKEN
+      # may not).
+      - name: The App's token (Actions write) for a rerun
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-actions: write
+
+      - name: Retry or remove a shipped macOS package whose tests failed
+        id: late
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RERUN_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: python3 -I scripts/release_macos.py late-check --sha "$SHA" --tag "$TAG"
 
       - name: Decide what to attach
         id: plan
@@ -5452,7 +6013,7 @@ jobs:
           if [ "$have_pkg" = true ]; then
             echo "The release already has the macOS package: nothing to attach."
             if [ "$MACOS_TESTS" = failed ]; then
-              echo "::warning::The macOS tests have since failed in CI, but the release already ships the macOS package. Decide whether to remove it: gh release delete-asset $TAG <file> --repo $REPO (and its R2 copy)."
+              echo "::warning::The macOS tests have since failed in CI; the release still ships the macOS package while they run once more (see the step before). If the rerun fails too, macos-late-tests.yml removes it from the release and R2."
             fi
           elif [ "$MACOS_TESTS" = failed ]; then
             echo "::warning::The macOS tests failed in CI on this commit: the macOS package is not attached."
@@ -5590,6 +6151,18 @@ jobs:
             exit 1
           }
 
+      - name: Delete the R2 copy of a removed macOS package
+        if: steps.late.outputs.action == 'remove'
+        env:
+          VERSION: ${{ steps.late.outputs.version }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: bash scripts/release-macos-r2-remove.sh agent/mac/packages sysmanage-agent "$VERSION" agent/mac/latest.txt
+
       - name: Say in the notes that the macOS files are attached
         if: steps.plan.outputs.attach_any == 'true'
         env:
@@ -5641,10 +6214,27 @@ jobs:
       # malcontent v1.28.5 (index digest, 2026-12-14), as behavior-diff.
       MALCONTENT_IMAGE: cgr.dev/chainguard/malcontent@sha256:46b45242a3d89440b98e32527383f61edabe538c711aab360a57d8dfdcbc7bba
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            uploads.github.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -5775,10 +6365,27 @@ jobs:
       # malcontent v1.28.5 (index digest, 2026-12-14).
       MALCONTENT_IMAGE: cgr.dev/chainguard/malcontent@sha256:46b45242a3d89440b98e32527383f61edabe538c711aab360a57d8dfdcbc7bba
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            uploads.github.com:443
 
       - name: Download this and the previous release's packages and source
         id: fetch
@@ -5963,10 +6570,38 @@ jobs:
         tests/test_restate_proxy_post_quantum.py
         tests/test_verify_source_tarball.py
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: what this job's audit runs reached (CI logs 2026-12-16 to 27)
+          # plus what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -6050,9 +6685,12 @@ jobs:
     # Three uploads, waiting 30, 45 and 60 minutes for Launchpad to accept
     # each (deploy-launchpad's upload step), plus the build.
     timeout-minutes: 180
-    needs: [build-ubuntu, build-riscv64-wheels, pq-native-arch]
+    # behavior-gate: the PPA upload is a publish like any other, so it waits
+    # for the behavior diff gate too (28.28; the other publishers wait for it
+    # through release).
+    needs: [build-ubuntu, build-riscv64-wheels, pq-native-arch, behavior-gate]
     # Runs even when a riscv64 wheel build failed: that only costs riscv64.
-    if: startsWith(github.ref, 'refs/tags/') && !cancelled() && needs.build-ubuntu.result == 'success' && needs.pq-native-arch.result == 'success'
+    if: startsWith(github.ref, 'refs/tags/') && !cancelled() && needs.build-ubuntu.result == 'success' && needs.pq-native-arch.result == 'success' && needs.behavior-gate.result == 'success'
     strategy:
       matrix:
         include:
@@ -6068,6 +6706,9 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+          # Audit only: dput uploads to ppa.launchpad.net over FTP, whose passive
+          # data ports (20000 and up, chosen by the server per transfer) cannot be
+          # listed.
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -6486,10 +7127,39 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            api.opensuse.org:443
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            build.opensuse.org:443
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -6834,10 +7504,38 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            copr.fedorainfracloud.org:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -7344,6 +8042,9 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+          # Audit only: snapcraft builds inside an LXD container that fetches its
+          # image, snaps and packages from servers LXD and snapd choose at run
+          # time, through a nested bridge network.
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -7557,10 +8258,25 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -7947,10 +8663,26 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            github.com:22
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -8076,10 +8808,30 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            aur.archlinux.org:22
+            aur.archlinux.org:443
+            codeload.github.com:443
+            geo.mirror.pkgbuild.com:443
+            mirror.gcr.io:443
+            mirror.pkgbuild.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -8309,10 +9061,25 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -8409,10 +9176,25 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -8502,10 +9284,33 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -8628,10 +9433,26 @@ jobs:
       ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
 
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            uploads.github.com:443
 
       - name: Download the port trees
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -8677,10 +9498,25 @@ jobs:
     if: always() && needs.release.result == 'success'
     permissions: {}
     steps:
-      - name: Harden the runner (audit outbound calls)
+      - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
 
       - name: Tell sysmanage-docs a release is published
         env:

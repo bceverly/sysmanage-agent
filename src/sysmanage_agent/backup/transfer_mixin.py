@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional
 from src.sysmanage_agent.backup import drill_probe
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
+from src.sysmanage_agent.backup import key_host
 from src.sysmanage_agent.backup import proxy_access
 from src.sysmanage_agent.backup import restate_contract as contract
 from src.sysmanage_agent.backup import transfer
@@ -39,6 +40,8 @@ class BackupTransferMixin:
         self, run_id: str, policy_id: str, policy: Optional[Dict[str, Any]], params: Any
     ) -> Dict[str, Any]:
         action = (params or {}).get("action")
+        if action in key_host.ACTIONS:  # the tenant's key host (28.5)
+            return await self._start_key_host(run_id, policy_id, policy, params)  # type: ignore[attr-defined]  # BackupKeyHostMixin
         if action == transfer.GRANT_ACTION:
             return await self._start_transfer_grant(run_id, policy_id, policy, params)
         if action == transfer.ACTION:

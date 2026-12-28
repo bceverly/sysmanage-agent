@@ -6206,6 +6206,34 @@ msgstr "WSL ステータスチェックがタイムアウトしました"
 msgid "Error checking WSL support: %s"
 msgstr "WSL 対応のチェックに失敗しました：%s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s は root が所有し、root だけが変更できるディレクトリである必要があります"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "%s は root が所有するファイルである必要があります。秘密鍵は root だけが読み取れること（モード 600）"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s はバックアップの公開鍵ではありません"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s の横に公開鍵部分がないため、その鍵 ID を確認できません"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "このホストの restate は restate-proxy を介してリポジトリを読み取れません。restate をアップグレードしてください。"
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "このストレージホストの restate-proxy は鍵ホストに 1 回の読み取りを許可できません。restate を 3.5.0.3 以降にアップグレードしてください。"
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "このホストの restate は restate-proxy を介してその読み取りを実行できません。restate をアップグレードしてください。"
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "ここで元の場所に復元されるのは、このホスト自身のバックアップだけです。"
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "datetime %s の解析エラー: %s"
 

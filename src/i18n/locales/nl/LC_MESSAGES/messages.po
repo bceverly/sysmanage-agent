@@ -6521,6 +6521,34 @@ msgstr "Timeout bij controle van WSL-status"
 msgid "Error checking WSL support: %s"
 msgstr "Fout bij het controleren van WSL-ondersteuning: %s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s moet een map zijn die eigendom is van root en die alleen root kan wijzigen"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "%s moet een bestand zijn dat eigendom is van root; een geheime sleutel die alleen root kan lezen (modus 600)"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s is geen openbare back-upsleutel"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s heeft geen openbare helft ernaast, dus de sleutel-id ervan kan niet worden gecontroleerd"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "De restate van deze host kan geen repository lezen via restate-proxy; werk restate bij."
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "De restate-proxy van deze opslaghost kan de sleutelhost geen eenmalige leestoegang verlenen; werk restate bij naar 3.5.0.3 of nieuwer."
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "De restate van deze host kan die leesbewerking niet via restate-proxy uitvoeren; werk restate bij."
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "Hier worden alleen de eigen back-ups van deze host ter plaatse hersteld."
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "Fout bij ontleden van datetime %s: %s"
 

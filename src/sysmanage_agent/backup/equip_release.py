@@ -295,7 +295,13 @@ MACOS_PROGRAMS = ("restate", "restate-proxy")
 
 # Transitional (decision 2026-12-24, ROADMAP 28.17): restate does not sign its
 # macOS package yet, so a wholly unsigned package whose checksum matched the
-# release is accepted.  Turn off once restate ships signed.
+# release is accepted.  Turn off once restate ships signed.  Checked
+# 2026-12-27: restate's v6.0.0.12 GitHub release carried no macOS package yet
+# (source archives only) and the latest one, 6.0.0.7, is unsigned, so this
+# stays on until a published restate .pkg shows "Developer ID Installer: BCE
+# Associates, Inc. (M2M9W5M6KG)" (rcodesign print-signature-info or pkgutil
+# --check-signature).  The programs' exact designated requirements go in
+# apple_signature.DESIGNATED_REQUIREMENTS when the restate session gives them.
 ACCEPT_UNSIGNED_RESTATE_PKG = True
 
 

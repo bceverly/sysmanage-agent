@@ -6107,6 +6107,34 @@ msgstr "WSL 狀態檢查超時"
 msgid "Error checking WSL support: %s"
 msgstr "檢查 WSL 支持時出錯：%s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s 必須是歸 root 所有、且只有 root 可以變更的目錄"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "%s 必須是歸 root 所有的檔案；也就是僅 root 可讀取的私密金鑰（模式 600）"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s 不是公開備份金鑰"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s 旁邊沒有其公開金鑰部分，因此無法檢查其金鑰 ID"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "此主機的 restate 無法透過 restate-proxy 讀取儲存庫；請升級 restate。"
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "此儲存主機的 restate-proxy 無法授予金鑰主機單次讀取權限；請將 restate 升級到 3.5.0.3 或更新版本。"
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "此主機的 restate 無法透過 restate-proxy 執行該讀取；請升級 restate。"
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "此處只會將此主機本身的備份還原到原位置。"
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "解析 datetime %s 時發生錯誤：%s"
 

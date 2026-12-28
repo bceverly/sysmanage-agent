@@ -44,7 +44,8 @@ def _fetch(chan, asset):
 
 @pytest.fixture
 def not_root():
-    """An agent that is not root, with the helper installed (FreeBSD)."""
+    """An agent that is not root, with the helper installed (NetBSD; FreeBSD
+    installs from its signed repository, test_agent_self_upgrade_freebsd)."""
     with patch.object(package_vouch, "is_root", return_value=False), patch.object(
         root_helper, "find_helper", return_value=HELPER
     ), patch.object(agent_privileges, "is_root", return_value=False), patch.object(
@@ -61,18 +62,20 @@ def not_root():
         yield
 
 
-def _upgrade(tmp_path, vouch, system="FreeBSD"):
+def _upgrade(tmp_path, vouch, system="NetBSD"):
     chan, template = up.channel(system.lower(), "amd64", "14.3-RELEASE")
     asset = template.format(v=VERSION)
     popen = Mock()
-    with patch.object(up, "_workdir", return_value=str(tmp_path)):
+    with patch.object(up, "_workdir", return_value=str(tmp_path)), patch.object(
+        up, "as_declared", side_effect=lambda package: package
+    ):
         out = up.upgrade(None, "3.15.0.30", fetch=_fetch(chan, asset), popen=popen,
                          system=system, vouch=vouch)  # fmt: skip
     return out, asset, chan
 
 
 @pytest.mark.usefixtures("not_root")
-def test_freebsd_installs_through_the_helper_with_the_servers_checksum(tmp_path):
+def test_netbsd_installs_through_the_helper_with_the_servers_checksum(tmp_path):
     asked = []
 
     def vouch(kind, names, chan):
@@ -91,12 +94,12 @@ def test_freebsd_installs_through_the_helper_with_the_servers_checksum(tmp_path)
         HELPER,
         "request",
     ]
-    assert restart == ["sudo", "-n", "/usr/sbin/service", "sysmanage_agent", "restart"]
+    assert restart[-2:] == ["/etc/rc.d/sysmanage_agent", "restart"]
     request = json.loads(
         (tmp_path / package_vouch.REQUEST_FILE).read_text(encoding="utf-8")
     )
     assert request == {
-        "op": "package_install", "tool": "pkg-install", "option": None,
+        "op": "package_install", "tool": "pkg_add-netbsd", "option": "-u",
         "files": [{"path": str(tmp_path / asset), "name": asset}],
         "envelope": ENVELOPE, "announcement": {"keys": "the server's"},
     }  # fmt: skip
@@ -119,9 +122,9 @@ def test_without_the_servers_checksum_nothing_is_installed(tmp_path):
 
 def test_root_installs_as_before(tmp_path):
     with patch.object(package_vouch, "is_root", return_value=True):
-        steps = up._steps("freebsd", "/w/p.pkg", "p.pkg", "c", str(tmp_path),
+        steps = up._steps("netbsd", "/w/p.tgz", "p.tgz", "c", str(tmp_path),
                           None)  # fmt: skip  # pylint: disable=protected-access
-    assert steps == up.install_steps("freebsd", "/w/p.pkg")
+    assert steps == up.install_steps("netbsd", "/w/p.tgz")
 
 
 @pytest.mark.parametrize("system,tool,option", [

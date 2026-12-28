@@ -3,7 +3,7 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-"""Every GitHub-hosted Linux job starts with Harden-Runner (ROADMAP 28.28).
+"""Every GitHub-hosted job starts with Harden-Runner (ROADMAP 28.28).
 
 WHY
 ---
@@ -11,30 +11,37 @@ tj-actions/changed-files (2025) and the Ultralytics release (2024) were
 compromised in CI: a poisoned action or build step sent secrets or a payload
 to a host nobody expected.  StepSecurity's Harden-Runner records every
 outbound connection, process and file write of a job, so such a call shows
-up (audit), and later is refused unless the host is on the job's allowlist
+up (audit), and is refused unless the host is on the job's allowlist
 (block).  It must be the FIRST step of a job, before checkout, or what runs
 earlier is not watched.
 
-Scope: jobs whose ``runs-on`` is a literal GitHub-hosted Ubuntu x64 label
-(``ubuntu-latest``, ``ubuntu-24.04``, ...) and that run no job ``container:``
-(Harden-Runner cannot watch inside one and says so).  Self-hosted runners
-(beast), macOS, Windows, ARM, ``ubuntu-slim`` and matrix-chosen runners are
-outside the community tier or this check.  A job or a whole repository can
-be exempted in ``supply-chain-harden-runner-skip.txt``, one
-``<workflow file>:<job id>`` or ``*`` per line followed by the reason.
+Scope: jobs on a GitHub-hosted runner Harden-Runner supports -- Ubuntu x64
+and ARM (``ubuntu-latest``, ``ubuntu-24.04``, ``ubuntu-24.04-arm``, ...),
+macOS (``macos-*``) and Windows x64 (``windows-latest``, ``windows-2025``)
+-- written literally or chosen by ``${{ matrix.<key> }}`` (the values are
+read from the job's matrix), that run no job ``container:`` (Harden-Runner
+cannot watch inside one).  Outside it: self-hosted runners (beast; Pro+ has
+an outbound firewall there instead), Windows on ARM (``windows-11-arm``:
+Harden-Runner has no agent for it and skips), ``ubuntu-slim`` and job
+containers.  A job or a whole repository can be exempted in
+``supply-chain-harden-runner-skip.txt``, one ``<workflow file>:<job id>`` or
+``*`` per line followed by the reason.
 
-The check accepts any commit-pinned version and ``egress-policy`` of audit or
-block; ``--fix`` inserts the pinned step below into the jobs missing it.  A
-job in block mode must list ``allowed-endpoints``, and the list must name
-every endpoint in GITHUB_BASE: without them the runner cannot fetch its
-actions, upload logs or move artifacts, and the job fails in ways that look
-unrelated (block mode since 2026-12-26 for the jobs whose egress the audit
-runs showed in full).
+Policies.  ``egress-policy: block`` refuses every endpoint not listed, so a
+block job must list ``allowed-endpoints``, including every endpoint in
+GITHUB_BASE (without them the runner cannot fetch its actions, upload logs or
+move artifacts, and the job fails in ways that look unrelated).  Block works
+on Linux only: a job with any macOS or Windows runner must audit.
+``egress-policy: audit`` is the exception and must say why in a comment
+inside the step that starts ``# Audit only:`` (a BSD guest in QEMU, a
+macOS/Windows runner, a tool whose hosts are chosen at run time).  ``--fix``
+inserts an audit step with such a reason into the jobs missing the step; move
+the job to block once a run shows its endpoints.
 Stdlib only: the CI gate runs it on a bare Python.
 
 Usage:
-  python3 scripts/check_harden_runner.py          # exit 1 on a missing step
-  python3 scripts/check_harden_runner.py --fix    # insert it where missing
+  python3 scripts/check_harden_runner.py          # exit 1 on a problem
+  python3 scripts/check_harden_runner.py --fix    # insert missing steps
 
 This file is identical in all four repositories except for its license
 header; the master copy is ``sysmanage/scripts/check_harden_runner.py``.
@@ -47,11 +54,14 @@ from pathlib import Path
 
 ACTION = "step-security/harden-runner"
 PIN = "2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1"
+AUDIT_REASON = "# Audit only:"
 STEP_LINES = (
     "- name: Harden the runner (audit outbound calls)",
     f"  uses: {ACTION}@{PIN}",
     "  with:",
     "    egress-policy: audit",
+    f"    {AUDIT_REASON} new job, no run has shown its endpoints yet; move it",
+    "    # to block with its allowed-endpoints once one has.",
 )
 SKIP_FILE = Path("supply-chain-harden-runner-skip.txt")
 WORKFLOWS = Path(".github/workflows")
@@ -62,11 +72,14 @@ RUNS_ON = re.compile(r"^    runs-on:\s*(?P<value>[^#\n]*)")
 CONTAINER = re.compile(r"^    container:")
 STEPS = re.compile(r"^    steps:\s*(?P<value>[^#\n]*)")
 STEP_ITEM = re.compile(r"^(?P<indent> {4,})- ")
-HOSTED = re.compile(r"^ubuntu-(?:latest|\d+\.\d+)\Z")
+LINUX = re.compile(r"^ubuntu-(?:latest|\d+\.\d+)(?:-arm)?\Z")
+OTHER = re.compile(r"^(?:macos-[A-Za-z0-9.-]+|windows-(?:latest|\d+))\Z")
+MATRIX_RUNNER = re.compile(r"^\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}\Z")
 _PINNED_USE = r"uses:\s*" + re.escape(ACTION) + r"@[0-9a-f]{40}\b"
 _POLICY = r".*?egress-policy:\s*(?:audit|block)\b"
 FIRST_STEP_OK = re.compile(_PINNED_USE + _POLICY, re.DOTALL)
 BLOCK = re.compile(r"egress-policy:\s*block\b")
+AUDIT = re.compile(r"egress-policy:\s*audit\b")
 # What every job needs in block mode: the Actions service (checkout, the
 # REST API, log and artifact uploads to productionresultssa*.blob..., the
 # hosted-compute *.githubapp.com hosts) and Harden-Runner's own API.  Seen
@@ -88,7 +101,9 @@ class Job:  # pylint: disable=too-few-public-methods
     def __init__(self, name, start):
         self.name = name
         self.start = start
+        self.end = start + 1
         self.runs_on = None
+        self.runners = []
         self.container = False
         self.steps_line = None
         self.steps_value = ""
@@ -111,8 +126,63 @@ def parse_jobs(lines):
             jobs.append(current)
             continue
         if current is not None:
+            current.end = index + 1
             _read_job_line(current, line, index)
+    for job in jobs:
+        job.runners = runner_values(job, lines[job.start : job.end])
     return jobs
+
+
+def _inline_values(value):
+    """The scalars of ``a`` or ``[a, 'b']``."""
+    value = value.split("#", 1)[0].strip()
+    if value.startswith("["):
+        value = value.strip("[]")
+    return [v.strip().strip("'\"") for v in value.split(",") if v.strip()]
+
+
+def _block_list(following, indent):
+    """The ``- item`` lines that follow a bare ``key:`` at ``indent``."""
+    values = []
+    for item in following:
+        if not item.strip():
+            continue
+        bullet = re.match(r"^( *)-\s+(.*)\Z", item.rstrip("\n"))
+        if not bullet or len(bullet.group(1)) < indent:
+            break
+        values += _inline_values(bullet.group(2))
+    return values
+
+
+def matrix_values(key, job_lines):
+    """Every value ``key`` takes in the job's matrix (scalars, inline lists,
+    block lists and ``include:`` entries)."""
+    pattern = re.compile(
+        r"^(?P<indent>\s*)(?:-\s+)?" + re.escape(key) + r":\s*(?P<v>.*)$"
+    )
+    flow = re.compile(r"[{,]\s*" + re.escape(key) + r":\s*([^,}#]+)")
+    values = []
+    for index, line in enumerate(job_lines):
+        values += [found.strip().strip("'\"") for found in flow.findall(line)]
+        match = pattern.match(line.rstrip("\n"))
+        if not match or "runs-on" in line:
+            continue
+        inline = match.group("v").strip()
+        if inline and not inline.startswith("#"):
+            values += _inline_values(inline)
+            continue
+        values += _block_list(job_lines[index + 1 :], len(match.group("indent")))
+    return values
+
+
+def runner_values(job, job_lines):
+    """The runner labels the job can land on ([] when it has no runs-on)."""
+    if job.runs_on is None:
+        return []
+    match = MATRIX_RUNNER.match(job.runs_on)
+    if not match:
+        return [job.runs_on]
+    return sorted(set(matrix_values(match.group(1), job_lines))) or [job.runs_on]
 
 
 def _read_job_line(job, line, index):
@@ -164,14 +234,24 @@ def step_text(indent):
     return "".join(indent + line + "\n" for line in STEP_LINES) + "\n"
 
 
+def supported(label):
+    """A GitHub-hosted runner label Harden-Runner installs its agent on."""
+    return bool(LINUX.match(label) or OTHER.match(label))
+
+
 def in_scope(job):
-    """A GitHub-hosted Ubuntu x64 job that runs its own steps."""
+    """A GitHub-hosted job on a runner Harden-Runner supports, running its
+    own steps outside a job container."""
     return (
-        job.runs_on is not None
-        and bool(HOSTED.match(job.runs_on))
+        any(supported(label) for label in job.runners)
         and not job.container
         and job.steps_line is not None
     )
+
+
+def linux_only(job):
+    """Every runner the job can land on is a GitHub-hosted Ubuntu one."""
+    return bool(job.runners) and all(LINUX.match(label) for label in job.runners)
 
 
 def read_skips(path=SKIP_FILE):
@@ -208,8 +288,9 @@ def problems_in(path, skips):
             text = first_step(lines, job.steps_line)[1]
         if not FIRST_STEP_OK.search(text):
             missing.append((job, job.steps_line))
-        elif block_problems(text):
-            job.lacks = block_problems(text)
+            continue
+        job.lacks = policy_problems(text, linux_only(job))
+        if job.lacks:
             missing.append((job, None))
     return lines, missing
 
@@ -234,6 +315,22 @@ def block_problems(text):
     return sorted(set(GITHUB_BASE) - allowed_endpoints(text))
 
 
+def policy_problems(text, linux):
+    """Why the job's Harden-Runner step is not acceptable ([] when it is)."""
+    if BLOCK.search(text):
+        if not linux:
+            return ["blocks egress on a macOS or Windows runner (block is Linux-only)"]
+        lacking = block_problems(text)
+        return (
+            ["blocks egress but does not allow " + ", ".join(lacking)]
+            if lacking
+            else []
+        )
+    if AUDIT.search(text) and AUDIT_REASON not in text:
+        return [f"audits without a '{AUDIT_REASON} <reason>' comment in the step"]
+    return []
+
+
 def fix(path, lines, missing):
     """Insert the step at the top of each job's own step list."""
     for job, steps_line in sorted(
@@ -254,7 +351,7 @@ def workflow_paths(root):
 def _report_line(path, job):
     line = f"  {path.as_posix()}: job '{job.name}'"
     if job.lacks:
-        line += " blocks egress but does not allow " + ", ".join(job.lacks)
+        line += " " + "; ".join(job.lacks)
     return line
 
 
@@ -274,8 +371,8 @@ def main(argv=None):
         report += [_report_line(path, job) for job, _ in missing]
     if report:
         print(
-            "[FAIL] these GitHub-hosted jobs do not start with Harden-Runner"
-            " (or block without the GitHub endpoints):"
+            "[FAIL] these GitHub-hosted jobs do not start with Harden-Runner,"
+            " or its policy is not acceptable:"
         )
         print("\n".join(report))
         print(
@@ -283,13 +380,15 @@ def main(argv=None):
             " compromised action\nwould send what it steals.  To fix it:\n"
             "  1. Run: python3 scripts/check_harden_runner.py --fix\n"
             "     (it adds the pinned step as each job's first step).  A job\n"
-            "     in block mode: add the endpoints listed to its allowed-endpoints.\n"
+            "     in block mode: add the endpoints listed to its allowed-endpoints;\n"
+            "     on macOS or Windows: use audit.  An audit step: add a comment\n"
+            f"     '{AUDIT_REASON} <why its endpoints cannot be listed>'.\n"
             f"  2. Or, only if the job cannot run it, list it in {SKIP_FILE}\n"
             "     as '<workflow file>:<job id> <reason>'.\n"
             "  3. Re-run: make lint-harden-runner"
         )
         return 1
-    print("[OK] every GitHub-hosted Linux job starts with Harden-Runner")
+    print("[OK] every GitHub-hosted job starts with Harden-Runner")
     return 0
 
 

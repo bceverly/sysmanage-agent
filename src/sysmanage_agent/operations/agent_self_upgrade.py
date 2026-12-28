@@ -20,9 +20,11 @@ agent -- every installer stops the agent it replaces:
 
 * Windows: nssm kills the service's whole process tree, so ``msiexec`` runs
   from a one-shot SYSTEM scheduled task (as the MSI's own bootstrap does).
-* FreeBSD from a file (no pkg repository carries the agent; 2026-12-10:
-  ``pkg upgrade sysmanage-agent`` found nothing to upgrade):
-  ``agent_upgrade_runner`` too.
+* FreeBSD installed from a file (no pkg repository configured for the agent;
+  2026-12-10: ``pkg upgrade sysmanage-agent`` found nothing to upgrade): the
+  project's signed pkg repository is configured with its pinned key and
+  ``pkg upgrade`` runs from ``agent_upgrade_runner`` -- never a package file
+  (agent_self_upgrade_freebsd, 28.6, 2026-12-27).
 * macOS, OpenBSD, NetBSD, Alpine: ``agent_upgrade_runner`` in a session of
   its own (the .pkg's preinstall unloads the launchd job; rc.d and OpenRC
   stop the daemon).
@@ -36,8 +38,8 @@ agent -- every installer stops the agent it replaces:
 Privilege: never a shell.  The restart goes through what the packages grant
 (``sudo -n`` / ``doas -n``, OpenBSD's rcctl through the root helper).  An
 agent that is not root installs the package itself only through the root
-helper's ``package_install`` with the server's signed SHA-256 for it (FreeBSD,
-OpenBSD, NetBSD, Alpine; ROADMAP 28.3, decision 2026-12-18): the runner hands
+helper's ``package_install`` with the server's signed SHA-256 for it (OpenBSD,
+NetBSD, Alpine; ROADMAP 28.3, decision 2026-12-18): the runner hands
 the saved request to the helper on standard input (a ``stdin:`` step).
 """
 
@@ -393,15 +395,8 @@ def install_steps(system: str, package: str) -> List[List[str]]:
             _elevated(["/usr/sbin/pkg_add", *unsigned, "-r", package], system),
             _elevated(["/usr/sbin/rcctl", "restart", "sysmanage_agent"], system),
         ]
-    if system == "freebsd":
-        # ``pkg install FILE`` replaces the installed version (freebsd lab,
-        # 2026-12-10: smtest-pq 1.0 -> 2.0 in place) and is what the agent's
-        # sudoers already grants (``pkg install *``) -- the first upgrade runs
-        # under the OLD package's rules, so it can use no new one.
-        return [
-            _elevated(["/usr/local/sbin/pkg", "install", "-y", package], system),
-            _elevated(["/usr/sbin/service", "sysmanage_agent", "restart"], system),
-        ]
+    # FreeBSD installs no package file: agent_self_upgrade_freebsd upgrades
+    # from the signed pkg repository (28.6, 2026-12-27).
     if system == "netbsd":
         return [
             _elevated(["/usr/sbin/pkg_add", "-u", package], system),
@@ -424,7 +419,6 @@ def install_steps(system: str, package: str) -> List[List[str]]:
 # the package tool directly.  system -> (the helper's tool, its option).
 HELPER_INSTALL = {
     "openbsd": ("pkg_add", "-r"),
-    "freebsd": ("pkg-install", None),
     "netbsd": ("pkg_add-netbsd", "-u"),
     "alpine": ("apk", None),
 }
@@ -768,12 +762,15 @@ def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
     version = latest_version(base, chan, fetch)
     if not is_newer(version, current):
         return {"started": False, "version": version}
+    if system == "freebsd":
+        return _upgrade_freebsd(base, version, fetch, run, popen)
     workdir = _workdir(system)
     package = _download_with_legacy(base, chan, template.format(v=version),
                                     version, workdir, fetch)  # fmt: skip
     if system == "darwin":
         check_macos_package(package, run)
     if system == "windows":
+        check_windows_package(package, run)
         windows_task(workdir, package, run)
     else:
         name = _asset_used(template.format(v=version), package)
@@ -782,6 +779,18 @@ def upgrade(params: Optional[Dict[str, Any]], current: Optional[str],
         start_runner(
             workdir, _steps(system, package, name, chan, workdir, vouch), popen
         )
+    return {"started": True, "version": version, "log": workdir}
+
+
+def _upgrade_freebsd(base: str, version: str, fetch, run, popen) -> Dict[str, Any]:
+    """FreeBSD: from the signed pkg repository, never a package file
+    (agent_self_upgrade_freebsd, ROADMAP 28.6)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.operations import agent_self_upgrade_freebsd as signed
+
+    steps = signed.prepare(base, fetch, run)
+    workdir = _workdir("freebsd")
+    start_runner(workdir, steps, popen)
     return {"started": True, "version": version, "log": workdir}
 
 
@@ -814,6 +823,24 @@ def check_macos_package(package: str, run=subprocess.run) -> None:
         return
     # The refusal below is what matters; a package left behind is removed
     # with its work directory.
+    with contextlib.suppress(OSError):
+        os.unlink(package)
+    raise UpgradeError(f"{os.path.basename(package)} was refused: {problem}")
+
+
+def check_windows_package(package: str, run=subprocess.run) -> None:
+    """Refuse (and delete) an MSI whose Authenticode signature is not Valid
+    or not the expected publisher's (core/windows_signature, ROADMAP 28.6).
+    Only while ``windows_signature.REQUIRE_AUTHENTICODE`` is on: off until
+    SignPath-signed releases exist."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.core import windows_signature
+
+    if not windows_signature.REQUIRE_AUTHENTICODE:
+        return
+    problem = windows_signature.problem(package, run)
+    if problem is None:
+        return
     with contextlib.suppress(OSError):
         os.unlink(package)
     raise UpgradeError(f"{os.path.basename(package)} was refused: {problem}")

@@ -458,6 +458,8 @@ class BackupJobLifecycleMixin:
             )
         if action == transfer.ACTION:
             await self._transfer_cleanup(run_id, record["policy_id"])
+        # A read on the tenant's key host (28.5): its token and job file.
+        await self._key_host_finished(run_id, record["policy_id"])  # type: ignore[attr-defined]  # BackupKeyHostMixin, in BackupOperations
 
     def _forget(self, run_id: str) -> None:
         inflight = self._load(_ops().INFLIGHT_FILE)

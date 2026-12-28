@@ -6444,6 +6444,34 @@ msgstr "WSL स्थिति जाँच में समयबाहुल�
 msgid "Error checking WSL support: %s"
 msgstr "WSL समर्थन की जाँच में त्रुटि: %s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s ऐसी डायरेक्टरी होनी चाहिए जिसका स्वामी root हो और जिसे केवल root बदल सके"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "%s ऐसी फ़ाइल होनी चाहिए जिसका स्वामी root हो; एक गुप्त कुंजी जिसे केवल root पढ़ सके (मोड 600)"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s सार्वजनिक बैकअप कुंजी नहीं है"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s के बगल में उसका सार्वजनिक भाग नहीं है, इसलिए उसकी कुंजी ID जाँची नहीं जा सकती"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "इस होस्ट का restate, restate-proxy के माध्यम से रिपॉज़िटरी नहीं पढ़ सकता; restate अपग्रेड करें।"
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "इस स्टोरेज होस्ट का restate-proxy कुंजी होस्ट को एक बार पढ़ने की ग्रांट नहीं दे सकता; restate को 3.5.0.3 या बाद के संस्करण में अपग्रेड करें।"
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "इस होस्ट का restate वह पठन restate-proxy के माध्यम से नहीं चला सकता; restate अपग्रेड करें।"
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "यहाँ केवल इसी होस्ट के अपने बैकअप उनकी मूल जगह पर पुनर्स्थापित किए जाते हैं।"
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "datetime %s पार्स करने में त्रुटि: %s"
 

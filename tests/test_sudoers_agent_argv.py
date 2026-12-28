@@ -200,7 +200,8 @@ ONLY: Dict[Tuple[str, str], Tuple[str, ...]] = {
     ): (),
     # The self-upgrade's package install: as root the argv runs as it is;
     # not root, the package goes to the helper's package_install with the
-    # server's signed checksum (ROADMAP 28.3), never to sudo / doas.
+    # server's signed checksum (ROADMAP 28.3), never to sudo / doas.  FreeBSD
+    # installs no file: pkg upgrade by name from the signed repository (28.6).
     _key(
         "src/sysmanage_agent/operations/agent_self_upgrade.py",
         "/usr/sbin/pkg_add",
@@ -212,13 +213,6 @@ ONLY: Dict[Tuple[str, str], Tuple[str, ...]] = {
         "src/sysmanage_agent/operations/agent_self_upgrade.py",
         "/usr/sbin/pkg_add",
         "-u",
-        "<?>",
-    ): (),
-    _key(
-        "src/sysmanage_agent/operations/agent_self_upgrade.py",
-        "/usr/local/sbin/pkg",
-        "install",
-        "-y",
         "<?>",
     ): (),
     _key(

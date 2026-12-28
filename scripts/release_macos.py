@@ -25,6 +25,14 @@ wait-builds
     The release job's bounded wait (default 40 minutes) for this run's macOS
     package attempts and the Intel macOS wheels, so artifacts that finish in
     time ship in the release and the rest is attached later.
+late-check
+    A macOS package that shipped while its macOS tests were still running,
+    and whose tests then failed (Bryan, 2026-12-27): the failed jobs of the
+    push run are rerun ONCE (the release notes record it), and when the
+    rerun fails too the package is deleted from the release and the notes
+    say so (the caller deletes the R2 copy: action=remove).  Run by
+    macos-late-tests.yml whenever ci.yml's push run on main completes, and
+    by attach-macos-late.
 
 The macOS test state is one of:
     ok         every macOS leg passed (or was skipped among passing ones)
@@ -50,6 +58,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 
 SUMMARY_JOB = "All CI checks passed"
@@ -174,20 +183,29 @@ def _chain_result(makers: list[dict], chain: list[dict], early: bool) -> str:
 # ---------------------------------------------------------------- GitHub API
 
 
-def _get(path: str) -> dict:
+def _request(path: str, method: str = "GET", data=None, token: str | None = None):
+    """One GitHub REST call; the decoded JSON body, or {} when there is none."""
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     req = urllib.request.Request(
         f"{api}/{path}",
+        method=method,
+        data=None if data is None else json.dumps(data).encode(),
         headers={
-            "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+            "Authorization": f"Bearer {token or os.environ['GH_TOKEN']}",
             "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
         },
     )
     if not api.startswith("https://"):
         raise ValueError(f"GITHUB_API_URL is not https: {api}")
     # nosemgrep: dynamic-urllib-use-detected -- https only, the runner's GitHub API
     with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 -- https only
-        return json.load(resp)
+        body = resp.read()
+    return json.loads(body) if body else {}
+
+
+def _get(path: str) -> dict:
+    return _request(path)
 
 
 def _jobs(path: str) -> list[dict]:
@@ -452,6 +470,141 @@ def cmd_swap_notes(args) -> int:
     return 0
 
 
+# ------------------------------------------------- tests failing after a release
+
+# The shipped macOS package files: the package, its checksums and its own
+# provenance bundle.  The signed checksum lists (SHA512SUMS*.txt) stay: they
+# cannot be re-signed here, and an entry for a deleted file harms no one.
+SHIPPED_SUFFIXES = (
+    "-macos.pkg",
+    "-macos.pkg.sha256",
+    "-macos.pkg.sha512",
+    "-macos-provenance.sigstore.json",
+)
+RETRIED = "<!-- macos-tests-retried: run {run} -->"
+
+
+def shipped_assets(assets: list[dict]) -> list[dict]:
+    """The release assets that make up the shipped macOS package."""
+    return [a for a in assets if a.get("name", "").endswith(SHIPPED_SUFFIXES)]
+
+
+def late_action(macos: str, run_done: bool, shipped: bool, retried: bool) -> str:
+    """What to do about a release's macOS package after its tests ran:
+
+    none     nothing shipped, or the tests did not fail (passed, never got a
+             runner, unfinished: only a failure removes a package)
+    waiting  they failed, but the push run is still going (a rerun needs a
+             finished run; its completion comes back here)
+    retry    they failed for the first time: rerun them once
+    remove   they failed again after the rerun: delete the package
+    """
+    if not shipped or macos != "failed":
+        return "none"
+    if not run_done:
+        return "waiting"
+    return "remove" if retried else "retry"
+
+
+def removed_block(when: str) -> str:
+    """The release notes' macOS paragraph once the package is gone."""
+    body = (
+        "### macOS package\n\n"
+        f"- **The macOS package was removed from this release on {when}: its macOS"
+        " tests failed in CI after it shipped, and failed again when they were run"
+        " once more.** The previous release's macOS package is not affected; the"
+        " next release brings a new one."
+    )
+    return f"{BEGIN}\n\n{body}\n\n{END}\n"
+
+
+def mark_retried(notes: str, run_id) -> str:
+    """notes with the (invisible) record that run_id's macOS tests were rerun."""
+    mark = RETRIED.format(run=run_id)
+    return notes if mark in notes else notes.rstrip("\n") + "\n\n" + mark + "\n"
+
+
+def _tag_sha(repo: str, tag: str) -> str:
+    ref = _get(f"repos/{repo}/git/ref/tags/{tag}")["object"]
+    if ref.get("type") == "tag":  # annotated: the tag object names the commit
+        ref = _get(f"repos/{repo}/git/tags/{ref['sha']}")["object"]
+    return ref["sha"]
+
+
+def find_release(repo: str, sha: str, tag: str | None = None):
+    """The published release of commit sha (given tag, or among the newest
+    ten), or None."""
+    if tag:
+        try:
+            return _get(f"repos/{repo}/releases/tags/{tag}")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise
+    for release in _get(f"repos/{repo}/releases?per_page=10"):
+        if release.get("draft"):
+            continue
+        if _tag_sha(repo, release["tag_name"]) == sha:
+            return release
+    return None
+
+
+def _remove_package(repo: str, release: dict, shipped: list[dict]) -> None:
+    for asset in shipped:
+        _request(f"repos/{repo}/releases/assets/{asset['id']}", method="DELETE")
+        print(f"deleted from release {release['tag_name']}: {asset['name']}")
+    when = time.strftime("%Y-%m-%d", time.gmtime())
+    notes = swap_notes(release.get("body") or "", removed_block(when))
+    _request(f"repos/{repo}/releases/{release['id']}", "PATCH", {"body": notes})
+
+
+def _rerun(repo: str, run: dict, release: dict) -> None:
+    token = os.environ.get("RERUN_TOKEN") or None
+    _request(
+        f"repos/{repo}/actions/runs/{run['id']}/rerun-failed-jobs", "POST", {}, token
+    )
+    notes = mark_retried(release.get("body") or "", run["id"])
+    _request(f"repos/{repo}/releases/{release['id']}", "PATCH", {"body": notes})
+
+
+def cmd_late_check(args) -> int:
+    """Retry once, then remove, a shipped macOS package whose tests failed."""
+    repo, sha = os.environ["REPO"], args.sha
+    release = find_release(repo, sha, args.tag)
+    run = find_push_run(repo, sha)
+    if release is None or run is None:
+        print(f"No release or no CI push run on main for {sha}: nothing to check.")
+        _output(action="none")
+        return 0
+    shipped = shipped_assets(release.get("assets") or [])
+    macos = macos_status(push_run_jobs(repo, run))
+    retried = RETRIED.format(run=run["id"]) in (release.get("body") or "")
+    action = late_action(
+        macos, run.get("status") == "completed", bool(shipped), retried
+    )
+    tag, url = release["tag_name"], run.get("html_url", "")
+    print(
+        f"{tag}: macOS package shipped: {bool(shipped)}; macOS tests: {macos};"
+        f" retried: {retried}; action: {action} ({url})"
+    )
+    if action == "retry":
+        _rerun(repo, run, release)
+        print(
+            f"::warning::The macOS tests failed after {tag} shipped its macOS package;"
+            f" they are running once more ({url}).  If they fail again the package is"
+            " removed from the release."
+        )
+    elif action == "remove":
+        _remove_package(repo, release, shipped)
+        print(
+            f"::warning::The macOS tests failed again after the rerun: the macOS"
+            f" package is removed from {tag} and the release notes say so ({url})."
+        )
+    _output(action=action, tag=tag, version=tag.removeprefix("v"))
+    _summary(f"### macOS tests after the release\n\n{tag}: {macos}; {action}.\n")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -471,6 +624,9 @@ def main(argv=None) -> int:
     block = sub.add_parser("notes-block")
     block.add_argument("--body", required=True)
     block.add_argument("--tests", default="not-run")
+    late = sub.add_parser("late-check")
+    late.add_argument("--sha", required=True)
+    late.add_argument("--tag")
     swap = sub.add_parser("swap-notes")
     swap.add_argument("--notes", required=True)
     swap.add_argument("--block")
@@ -482,6 +638,7 @@ def main(argv=None) -> int:
         "wait-builds": cmd_wait_builds,
         "notes-block": cmd_notes_block,
         "swap-notes": cmd_swap_notes,
+        "late-check": cmd_late_check,
     }
     return handler[args.cmd](args)
 

@@ -219,6 +219,8 @@ libexec/sysmanage-agent/src/sysmanage_agent/backup/job_lifecycle_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/job_runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/job_validation.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/key_files.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/key_host.py
+libexec/sysmanage-agent/src/sysmanage_agent/backup/key_host_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/keys_mixin.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/network_mounts.py
 libexec/sysmanage-agent/src/sysmanage_agent/backup/network_rules_mixin.py
@@ -461,6 +463,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/core/sudo_allowlist.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/unconfigured.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/version.py
 libexec/sysmanage-agent/src/sysmanage_agent/core/windows_own_files.py
+libexec/sysmanage-agent/src/sysmanage_agent/core/windows_signature.py
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/diagnostics/diagnostic_collector.py
@@ -483,6 +486,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/operations/__init__.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/account_protection.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/account_validation.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_self_upgrade.py
+libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_self_upgrade_freebsd.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_update_source.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/agent_upgrade_runner.py
 libexec/sysmanage-agent/src/sysmanage_agent/operations/apk_pacman_repository_operations.py

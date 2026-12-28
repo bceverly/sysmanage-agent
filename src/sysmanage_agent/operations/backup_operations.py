@@ -41,6 +41,7 @@ from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_runner
 from src.sysmanage_agent.backup import job_validation as validation
 from src.sysmanage_agent.backup import key_files
+from src.sysmanage_agent.backup import key_host
 from src.sysmanage_agent.backup import proxy_access
 from src.sysmanage_agent.backup import rekey
 from src.sysmanage_agent.backup.clone_mixin import BackupCloneMixin
@@ -49,6 +50,7 @@ from src.sysmanage_agent.backup.job_lifecycle_mixin import (
     proxy_outdated_message,
 )
 from src.sysmanage_agent.backup.gone_repos_mixin import BackupGoneReposMixin
+from src.sysmanage_agent.backup.key_host_mixin import BackupKeyHostMixin
 from src.sysmanage_agent.backup.keys_mixin import BackupKeysMixin
 from src.sysmanage_agent.backup.network_rules_mixin import NetworkRulesMixin
 from src.sysmanage_agent.backup.proxy_mixin import BackupProxyMixin
@@ -229,7 +231,12 @@ def _saved_proxy(proxy: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     return {**proxy, "ca": True} if proxy.get("ca") else dict(proxy)
 
 
-_UNCONFIGURED_ACTIONS = (transfer.GRANT_ACTION, transfer.ACTION, drill_probe.ACTION)
+_UNCONFIGURED_ACTIONS = (
+    transfer.GRANT_ACTION,
+    transfer.ACTION,
+    drill_probe.ACTION,
+    *key_host.ACTIONS,
+)
 
 
 def _wrong_platform(role: str) -> str:
@@ -267,6 +274,7 @@ class BackupOperations(  # pylint: disable=too-many-ancestors
     BackupRetireMixin,
     BackupCloneMixin,
     BackupTransferMixin,
+    BackupKeyHostMixin,
     BackupGoneReposMixin,
     BackupRekeyMixin,
 ):

@@ -24,7 +24,7 @@ lists, never a shell.
 """
 
 import re
-from typing import Callable, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 TEAM_ID = "M2M9W5M6KG"
 PKGUTIL = "/usr/sbin/pkgutil"
@@ -48,12 +48,32 @@ def requirement(identifier: str, team: str = TEAM_ID) -> str:
     )
 
 
+# PLACEHOLDER -- restate's exact designated requirements (``codesign -d -r-``
+# of a signed restate / restate-proxy), to come from the restate session
+# (ROADMAP 28.17).  Do not write these by hand or guess them: until each is
+# filled in, ``code_argv`` checks the identifier + Team ID requirement built
+# by ``requirement``.  Fill in only the exact string restate's release prints.
+DESIGNATED_REQUIREMENTS: Dict[str, Optional[str]] = {
+    "restate": None,
+    "restate-proxy": None,
+}
+
+
+def designated_requirement(identifier: str) -> str:
+    """The requirement ``codesign --verify -R`` checks for ``identifier``:
+    restate's own designated requirement once it is filled in above, else
+    identifier + Team ID."""
+    exact = DESIGNATED_REQUIREMENTS.get(identifier)
+    return exact if exact else requirement(identifier)
+
+
 def pkg_argv(package: str) -> list:
     return [PKGUTIL, "--check-signature", package]
 
 
 def code_argv(path: str, identifier: str) -> list:
-    return [CODESIGN, "--verify", "--strict", f"-R={requirement(identifier)}", path]
+    return [CODESIGN, "--verify", "--strict", f"-R={designated_requirement(identifier)}",
+            path]  # fmt: skip
 
 
 def pkg_verdict(code: int, output: str, team: str = TEAM_ID) -> Optional[str]:

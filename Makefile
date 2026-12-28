@@ -872,22 +872,22 @@ i18n-merge: setup-venv
 SERVICE ?= $(or $(TRANSLATION_SERVICE_URL),http://localhost:8765)
 
 translate: setup-venv
-	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib
+	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib==1.2.0
 	@$(PYTHON) scripts/translate_i18n.py --service "$(SERVICE)" --fail-on-gaps
 	@$(MAKE) --no-print-directory i18n-verify-run SERVICE="$(SERVICE)"
 
 translate-dry: setup-venv
-	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib
+	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib==1.2.0
 	@$(PYTHON) scripts/translate_i18n.py --dry-run
 
 # Offline completeness GATE -- no service, no writes, no network.  Fails loudly
 # (non-zero) if any locale string is still untranslated.  Safe for CI / release.
 translate-check: setup-venv
-	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib
+	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib==1.2.0
 	@$(PYTHON) scripts/translate_i18n.py --check
 
 i18n-compile: setup-venv
-	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib
+	@$(PYTHON) -c "import polib" $(NULL_REDIRECT) || $(PYTHON) -m pip install --quiet polib==1.2.0
 	@$(PYTHON) scripts/i18n_validate.py --compile
 
 # Compile .mo from the committed .po BEFORE any package is built -- every

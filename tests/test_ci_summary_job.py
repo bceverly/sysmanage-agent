@@ -9,6 +9,7 @@ requests waiting forever on a check nothing reports.  The workflow refuses
 to pass with a job missing from its needs; this catches it before a push.
 """
 
+import json
 from pathlib import Path
 
 import yaml
@@ -35,3 +36,22 @@ def test_the_summary_job_waits_for_every_other_job():
 
 def test_the_summary_job_runs_even_when_a_job_failed():
     assert "always()" in str(_jobs()["all-passed"]["if"])
+
+
+def test_the_ruleset_payload_requires_the_summary_job():
+    """.github/rulesets/main-protection.json is what `gh api` sends."""
+    root = Path(__file__).resolve().parent.parent
+    ruleset = json.loads(
+        (root / ".github" / "rulesets" / "main-protection.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    checks = [r for r in ruleset["rules"] if r["type"] == "required_status_checks"]
+    assert len(checks) == 1
+    required = checks[0]["parameters"]["required_status_checks"]
+    assert [c["context"] for c in required] == [_jobs()["all-passed"]["name"]]
+    # 15368 is GitHub Actions: no other app can report the check.
+    assert all(c.get("integration_id") == 15368 for c in required)
+    assert ruleset["conditions"]["ref_name"]["include"] == ["~DEFAULT_BRANCH"]
+    # The owner still pushes to main (releases go out from main pushes).
+    assert any(a["actor_type"] == "RepositoryRole" for a in ruleset["bypass_actors"])

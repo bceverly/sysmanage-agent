@@ -146,6 +146,39 @@ jobs:
             platform: linux/s390x
             runner: ubuntu-24.04
     steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # Allowed: no audit run of this job was available, so only
+          # what its steps fetch; anything else is refused and shows as an
+          # annotation.  A new endpoint: add it here.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            codeload.github.com:443
+            esm.ubuntu.com:443
+            files.pythonhosted.org:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            packages.microsoft.com:443
+            ports.ubuntu.com:443
+            ports.ubuntu.com:80
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,8 +205,13 @@ jobs:
               # OpenSSL); riscv64 and s390x have none, and building it under
               # qemu would take an hour -- there the x86_64 digest stands in.
               # ppc64le has one, but the digest is the proof on every leg.
+              # Hash-checked (28.6): the pinned pip first, then cryptography
+              # and its dependencies at the versions and digests of
+              # requirements-lock.txt (pip 26 checks hashes in constraints).
               if [ "$(uname -m)" = aarch64 ]; then
-                pip install -q --root-user-action=ignore cryptography
+                pip install -q --root-user-action=ignore --require-hashes -r requirements-lock-pip.txt
+                pip install -q --root-user-action=ignore --require-hashes --only-binary=:all: \
+                  -c requirements-lock.txt cryptography
               fi
               for cc in gcc clang; do
                 python3 -I scripts/pqnative_arch_check.py --cc "$cc" src/security/pqnative

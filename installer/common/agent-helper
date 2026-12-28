@@ -880,7 +880,7 @@ PLAN_OPS = ("plan_step", "plan_file", "package_install", "grant")
 # Narrow host changes (-ops), backup files and storage (-backup) the agent makes as root (28.24).
 HOST_OPS = ("snap_install", "user_add", "sources_codename", "rc_script_install",
             "rc_conf_set", "grub_fips", "ufw_forward_accept", "repo_file_write",
-            "swap_fstab", "swap_file_mode", "apt_repository")
+            "swap_fstab", "swap_file_mode", "apt_repository", "agent_pkg_repo")
 BACKUP_OPS = ("file_put", "proxy_unit_user", "proxy_key_owner", "key_dir_mode", "storage_peek",
               "storage_sweep", "storage_init_owner", "storage_protect", "cloud_account_file")
 PARTS = {**{op: "repos" for op in REPO_OPS}, **{op: "files" for op in FILE_OPS},

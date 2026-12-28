@@ -48,6 +48,17 @@ ALLOWED = {
         "the upgrade runner REFUSES a work directory that group or others can "
         "write (st_mode & 0o022); it tests for the bits, never sets them"
     ),
+    ("6", "src/sysmanage_agent/backup/key_host.py"): (
+        "the key host check REFUSES a tenant key directory or file that group "
+        "or others can write (and a secret anyone but root can read); it tests "
+        "st_mode for the bits, never sets them, and never opens the secret"
+    ),
+    ("9", "src/sysmanage_agent/backup/key_host.py"): (
+        "SHA-1 here computes an OpenPGP v4 key fingerprint (RFC 4880 12.2), "
+        "which is defined as SHA-1, to name the tenant's public key; it is an "
+        "identifier compared with the server's, never a security decision or "
+        "crypto this code relies on (v6 keys use SHA-256)"
+    ),
     ("6", "src/sysmanage_agent/collection/quarantine_paths.py"): (
         "quarantine TESTS a directory for group/other write bits to decide "
         "whether a root-owned symlink in it may be followed (28.2); it never "

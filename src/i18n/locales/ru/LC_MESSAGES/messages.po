@@ -6497,6 +6497,34 @@ msgstr "Проверка статуса WSL не удалась в течени�
 msgid "Error checking WSL support: %s"
 msgstr "Ошибка проверки поддержки WSL: %s"
 
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s должен быть каталогом, принадлежащим root, который может изменять только root"
+
+#, python-format
+msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
+msgstr "%s должен быть файлом, принадлежащим root; секретный ключ, доступный для чтения только root (режим 600)"
+
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s не является открытым ключом резервного копирования"
+
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "Рядом с %s нет его открытой половины, поэтому идентификатор ключа проверить нельзя"
+
+msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
+msgstr "restate этого хоста не может читать репозиторий через restate-proxy; обновите restate."
+
+msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
+msgstr "restate-proxy этого хоста хранения не может выдать хосту ключа разрешение на одно чтение; обновите restate до версии 3.5.0.3 или новее."
+
+msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
+msgstr "restate этого хоста не может выполнить это чтение через restate-proxy; обновите restate."
+
+msgid "Only this host's own backups are restored into place here."
+msgstr "Здесь на место восстанавливаются только собственные резервные копии этого хоста."
+
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "Ошибка разбора datetime %s: %s"
 

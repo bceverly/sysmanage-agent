@@ -1,0 +1,147 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# A macOS package that shipped while its macOS tests were still running, and
+# whose tests then failed (Bryan, 2026-12-27).  The release never waits for
+# the macOS tests (a macOS runner shortage must not hold it back), so a
+# package can go out before they end.  Every time ci.yml's push run on main
+# completes, this looks at the release of that commit:
+#
+#   * the macOS tests failed and the release ships the macOS package: the
+#     failed jobs are rerun ONCE, and the release notes record it;
+#   * they failed again after that rerun: the package is deleted from the
+#     release and from R2, and the release notes say so.
+#
+# Passed, never got a runner, or no release for the commit: nothing happens.
+# scripts/release_macos.py late-check decides and does the GitHub side;
+# attach-macos-late (build-and-release.yml) runs the same check when it
+# attaches a package.  Same file in sysmanage and sysmanage-agent.
+
+name: macOS tests after a release
+
+on:
+  # workflow_run's risk is running the triggering run's code or artifacts
+  # with this repository's secrets; this checks out the default branch
+  # (this repository's own code), downloads nothing from the triggering run
+  # and passes its fields to the script only through env.
+  workflow_run:  # zizmor: ignore[dangerous-triggers] checks out and runs nothing from the triggering run
+    workflows: ["CI/CD Pipeline"]
+    types: [completed]
+
+permissions: {}
+
+# One check per commit at a time (attach-macos-late uses the same group).
+concurrency:
+  group: macos-late-tests-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Retry or remove a shipped macOS package whose tests failed
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write  # deletes the release's macOS assets, edits its notes
+      actions: write   # reruns the failed macOS tests (without the App)
+    outputs:
+      action: ${{ steps.late.outputs.action }}
+      version: ${{ steps.late.outputs.version }}
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # Only GitHub: the checkout and the REST API.  GitHub's own are
+          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/release_macos.py
+          sparse-checkout-cone-mode: false
+
+      # The App's token reruns, so the rerun's completion starts this
+      # workflow again (one made with GITHUB_TOKEN may not, and the second
+      # failure would then go unseen until the next push).  The App needs
+      # "Actions: Read and write", as for rerun-runner-failures.yml.
+      - name: The App's token (Actions write) for a rerun
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-actions: write
+
+      - name: Retry or remove
+        id: late
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RERUN_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 -I scripts/release_macos.py late-check --sha "$SHA"
+
+  # The package repository's copy.  The R2 keys are release secrets, so this
+  # waits for the `release` environment's reviewers like every publish job;
+  # the GitHub release assets are already gone by then.
+  remove-r2:
+    name: Delete the R2 copy of the removed macOS package
+    needs: check
+    if: needs.check.outputs.action == 'remove'
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # GitHub (the checkout) and R2.  GitHub's own are required by
+          # scripts/check_harden_runner.py (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.r2.cloudflarestorage.com:443
+            codeload.github.com:443
+            objects.githubusercontent.com:443
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/release-macos-r2-remove.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Delete the package from R2
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: bash scripts/release-macos-r2-remove.sh agent/mac/packages sysmanage-agent "$VERSION" agent/mac/latest.txt

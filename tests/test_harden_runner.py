@@ -99,9 +99,11 @@ def _missing(path, skips=frozenset()):
     return sorted(job.name for job, _ in hr.problems_in(path, set(skips))[1])
 
 
-def test_only_hosted_ubuntu_jobs_without_a_container_are_in_scope(tmp_path):
+def test_supported_hosted_jobs_without_a_container_are_in_scope(tmp_path):
+    """Ubuntu x64 and ARM, macOS and Windows x64; not self-hosted, not a
+    job container, not a matrix whose values cannot be read."""
     path = _write(tmp_path)
-    assert _missing(path) == ["alias", "anchored", "four", "six"]
+    assert _missing(path) == ["alias", "anchored", "arm", "four", "mac", "six"]
 
 
 def test_fix_inserts_the_step_first_and_yaml_agrees(tmp_path, capsys):
@@ -110,11 +112,13 @@ def test_fix_inserts_the_step_first_and_yaml_agrees(tmp_path, capsys):
     assert "job 'six'" in capsys.readouterr().out
     assert hr.main(["--root", str(tmp_path), "--fix"]) == 0
     jobs = yaml.safe_load(path.read_text())["jobs"]
-    for name in ("six", "four", "anchored", "alias"):
+    for name in ("six", "four", "anchored", "alias", "mac", "arm"):
         first = jobs[name]["steps"][0]
         assert first["uses"].startswith(hr.ACTION + "@")
         assert first["with"] == {"egress-policy": "audit"}
-    for name in ("in-container", "beast", "matrix", "mac", "arm"):
+    # The inserted audit step says why it audits, or the gate refuses it.
+    assert hr.AUDIT_REASON in path.read_text()
+    for name in ("in-container", "beast", "matrix"):
         assert all("harden-runner" not in str(s) for s in jobs[name]["steps"])
     # The original steps follow, unchanged.
     assert jobs["four"]["steps"][1]["name"] == "Build"
@@ -162,7 +166,7 @@ def test_block_policy_is_accepted_with_the_github_endpoints(tmp_path):
             _blocking(hr.GITHUB_BASE + ("pypi.org:443",)),
         )
     )
-    assert not _missing(path)
+    assert _missing(path) == ["mac"]  # block is Linux-only
     first = yaml.safe_load(path.read_text())["jobs"]["six"]["steps"][0]["with"]
     assert first["egress-policy"] == "block"
     assert set(first["allowed-endpoints"].split()) == hr.allowed_endpoints(
@@ -177,7 +181,7 @@ def test_block_without_the_github_endpoints_fails(tmp_path, capsys):
     hr.main(["--root", str(tmp_path), "--fix"])
     text = path.read_text()
     path.write_text(text.replace("egress-policy: audit", "egress-policy: block"))
-    assert _missing(path) == ["alias", "anchored", "four", "six"]
+    assert _missing(path) == ["alias", "anchored", "arm", "four", "mac", "six"]
     path.write_text(
         text.replace("          egress-policy: audit\n", _blocking(hr.GITHUB_BASE[1:]))
     )
@@ -221,9 +225,116 @@ def test_this_repository_passes_and_yaml_agrees():
         jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
         for name, job in jobs.items():
             runs_on = job.get("runs-on")
-            hosted = isinstance(runs_on, str) and hr.HOSTED.match(runs_on)
+            hosted = isinstance(runs_on, str) and hr.supported(runs_on)
             if not hosted or "container" in job or "steps" not in job:
                 continue
             if {"*", f"{path.name}:{name}"} & skips:
                 continue
             assert job["steps"][0]["uses"].startswith(hr.ACTION + "@"), (path, name)
+
+
+def _first_with(path, job):
+    return yaml.safe_load(path.read_text())["jobs"][job]["steps"][0]["with"]
+
+
+def test_audit_needs_a_reason(tmp_path, capsys):
+    """Audit is the exception (2026-12-27): the step must say why its
+    endpoints cannot be listed."""
+    path = _write(tmp_path)
+    hr.main(["--root", str(tmp_path), "--fix"])
+    text = path.read_text()
+    assert not _missing(path)
+    bare = "\n".join(line for line in text.splitlines() if "# Audit only:" not in line)
+    path.write_text(bare + "\n")
+    assert "six" in _missing(path)
+    assert hr.main(["--root", str(tmp_path)]) == 1
+    assert "Audit only" in capsys.readouterr().out
+
+
+def test_block_is_refused_on_macos_and_windows(tmp_path, capsys):
+    path = _write(tmp_path)
+    hr.main(["--root", str(tmp_path), "--fix"])
+    text = path.read_text()
+    blocking = text.replace(
+        "          egress-policy: audit\n", _blocking(hr.GITHUB_BASE)
+    )
+    path.write_text(blocking)
+    assert _missing(path) == ["mac"]
+    assert hr.main(["--root", str(tmp_path)]) == 1
+    assert "Linux-only" in capsys.readouterr().out
+    assert _first_with(path, "arm")["egress-policy"] == "block"
+
+
+MATRIX_WORKFLOW = """\
+name: Matrix
+on: [push]
+jobs:
+  flow:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - {arch: x86_64, runner: ubuntu-26.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    steps:
+      - run: echo flow
+  listed:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os:
+          - macos-latest
+          - windows-latest
+    steps:
+      - run: echo listed
+  inline:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, 'windows-latest']
+    steps:
+      - run: echo inline
+  arm-windows:
+    runs-on: windows-11-arm
+    steps:
+      - run: echo unsupported
+  slim:
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo slim
+"""
+
+
+def test_matrix_runners_are_read_from_the_matrix(tmp_path):
+    path = _write(tmp_path, MATRIX_WORKFLOW)
+    lines = path.read_text().splitlines(keepends=True)
+    runners = {job.name: job.runners for job in hr.parse_jobs(lines)}
+    assert runners["flow"] == ["ubuntu-24.04-arm", "ubuntu-26.04"]
+    assert runners["listed"] == ["macos-latest", "windows-latest"]
+    assert runners["inline"] == ["ubuntu-latest", "windows-latest"]
+    # Windows on ARM and ubuntu-slim have no Harden-Runner agent.
+    assert _missing(path) == ["flow", "inline", "listed"]
+
+
+def test_block_on_a_mixed_matrix_is_refused(tmp_path):
+    path = _write(tmp_path, MATRIX_WORKFLOW)
+    hr.main(["--root", str(tmp_path), "--fix"])
+    path.write_text(
+        path.read_text().replace(
+            "          egress-policy: audit\n", _blocking(hr.GITHUB_BASE)
+        )
+    )
+    assert _missing(path) == ["inline", "listed"]
+
+
+def test_every_audit_job_here_says_why():
+    for path in hr.workflow_paths(REPO):
+        text = path.read_text(encoding="utf-8")
+        for job in hr.parse_jobs(text.splitlines(keepends=True)):
+            if job.steps_line is None:
+                continue
+            _start, first = hr.first_step(
+                text.splitlines(keepends=True), job.steps_line
+            )
+            if "harden-runner@" in first and hr.AUDIT.search(first):
+                assert hr.AUDIT_REASON in first, (path.name, job.name)

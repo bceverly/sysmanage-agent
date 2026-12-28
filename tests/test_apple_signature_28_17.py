@@ -358,3 +358,21 @@ def test_install_checks_the_signature_before_installing(tmp_path):
     assert out["reason"] == "signature_refused"
     assert installed == []
     assert os.listdir(tmp_path / "equip") == []
+
+
+def test_designated_requirements_are_a_placeholder_until_restate_gives_them():
+    """Not invented here: until the restate session supplies restate's exact
+    designated requirements, identifier + Team ID is what codesign checks."""
+    assert apple.DESIGNATED_REQUIREMENTS == {"restate": None, "restate-proxy": None}
+    assert apple.code_argv("/x/restate", "restate")[3] == (
+        "-R=" + apple.requirement("restate")
+    )
+
+
+def test_a_filled_in_designated_requirement_is_the_one_checked():
+    exact = 'identifier "restate" and anchor apple generic and certificate 1[x] exists'
+    with patch.dict(apple.DESIGNATED_REQUIREMENTS, {"restate": exact}):
+        assert apple.code_argv("/x/restate", "restate")[3] == "-R=" + exact
+        assert apple.code_argv("/x/p", "restate-proxy")[3] == (
+            "-R=" + apple.requirement("restate-proxy")
+        )

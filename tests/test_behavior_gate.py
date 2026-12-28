@@ -14,6 +14,7 @@ Same file in sysmanage and sysmanage-agent.
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -152,6 +153,45 @@ def test_the_release_waits_for_the_gate_on_a_tag():
     assert job["if"].startswith(
         "${{ !cancelled() && startsWith(github.ref, 'refs/tags/')"
     )
+
+
+# Jobs with the `release` environment that only build and sign (Windows and
+# macOS signing secrets): what they make reaches users through release or
+# attach-macos-late, which wait for the gate.
+_BUILD_ONLY = re.compile(r"^build-")
+
+
+def _waits_for(jobs, name, target, seen=None):
+    """True when job NAME cannot succeed unless TARGET succeeded first."""
+    seen = set() if seen is None else seen
+    needs = jobs[name].get("needs", [])
+    needs = [needs] if isinstance(needs, str) else needs
+    cond = str(jobs[name].get("if", ""))
+    for need in needs:
+        if need in seen:
+            continue
+        seen.add(need)
+        gated = not cond or f"needs.{need}.result == 'success'" in cond
+        if gated and (need == target or _waits_for(jobs, need, target, seen)):
+            return True
+    return False
+
+
+def test_every_publishing_job_waits_for_the_gate():
+    """A job holding the release secrets publishes; none may skip the gate.
+
+    deploy-launchpad needed only the builds until 2026-12-27, so a tag's
+    source package reached the PPA before the behavior diff had looked.
+    """
+    jobs = _jobs()
+    publishers = [
+        name
+        for name, job in jobs.items()
+        if job.get("environment") == "release" and not _BUILD_ONLY.match(name)
+    ]
+    assert "release" in publishers and "deploy-launchpad" in publishers
+    missing = [n for n in publishers if not _waits_for(jobs, n, "behavior-gate")]
+    assert not missing, f"publish without the behavior gate: {missing}"
 
 
 def test_the_gate_compares_only_packages_both_releases_have():
