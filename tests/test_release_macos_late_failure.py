@@ -15,6 +15,7 @@ Same file in sysmanage and sysmanage-agent.
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -315,6 +316,33 @@ def test_r2_removal_deletes_the_package_and_rolls_latest_back(tmp_path, monkeypa
     assert not (root / P / "1.0.0.9" / "a-1.0.0.9-macos.pkg.sha512").exists()
     assert (root / P / "1.0.0.9" / "other.txt").exists()
     assert (root / "agent/mac/latest.txt").read_text().strip() == "1.0.0.8"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bash script")
+def test_r2_removal_rolls_back_without_a_gnu_sort(tmp_path, monkeypatch):
+    """NetBSD's sort has no -V: the list came back empty and latest.txt was
+    deleted instead of rolled back (BSD CI, 2026-12-28)."""
+    root = _r2(
+        tmp_path,
+        monkeypatch,
+        {
+            f"{P}/1.0.0.10/a-1.0.0.10-macos.pkg": "new",
+            f"{P}/1.0.0.9/a-1.0.0.9-macos.pkg": "older",
+            f"{P}/1.0.0.8/a-1.0.0.8-macos.pkg": "oldest",
+            "agent/mac/latest.txt": "1.0.0.10\n",
+        },
+    )
+    real = shutil.which("sort")
+    (tmp_path / "bin" / "sort").write_text(
+        "#!/bin/sh\n"
+        'for a in "$@"; do case $a in -*V*) echo "sort: unknown option -- V" >&2; exit 2 ;; esac; done\n'
+        f'exec {real} "$@"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "bin" / "sort").chmod(0o755)
+    result = _remove(P, "a", "1.0.0.10", "agent/mac/latest.txt")
+    assert result.returncode == 0, result.stderr
+    assert (root / "agent/mac/latest.txt").read_text().strip() == "1.0.0.9"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="bash script")

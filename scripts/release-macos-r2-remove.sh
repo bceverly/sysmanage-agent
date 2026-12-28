@@ -50,9 +50,12 @@ if [ "$current" != "$VERSION" ]; then
 	echo "$LATEST_KEY names ${current:-nothing}, not $VERSION: left alone."
 	exit 0
 fi
+# POSIX sort, field by field: NetBSD's sort has no -V, and an empty list
+# here deleted latest.txt (BSD CI, 2026-12-28).
 previous=""
 for v in $(s3 ls "$BUCKET/$PREFIX/" | awk '$1 == "PRE" { sub(/\/$/, "", $2); print $2 }' |
-	grep -E '^[0-9]+(\.[0-9]+)*$' | grep -vxF "$VERSION" | sort -rV); do
+	grep -E '^[0-9]+(\.[0-9]+)*$' | grep -vxF "$VERSION" |
+	sort -t. -k1,1nr -k2,2nr -k3,3nr -k4,4nr -k5,5nr); do
 	if s3 ls "$BUCKET/$PREFIX/$v/$NAME-$v-macos.pkg" >/dev/null 2>&1; then
 		previous=$v
 		break
