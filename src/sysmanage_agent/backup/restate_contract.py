@@ -85,6 +85,7 @@ BOOL_KEYS = frozenset(
         "allow_unverified",
         "syslog",
         "keep_network",
+        "rewrap",
     }
 )
 INT_KEYS = frozenset(
@@ -207,6 +208,9 @@ GATED_KEYS = frozenset(
         "hook_option",
         "keep_snapshot",
         "keep_network",
+        # rekey's ``rewrap``: rendered only when the restate reports
+        # ``rekey_rewrap`` (rewraps(); rekey.build_rekey_job).
+        "rewrap",
     }
 )
 
@@ -315,6 +319,12 @@ def host_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # 6.0 counts a file the proxy staged (202) for the storage host to
         # put in place, where an older client took it for an error.
         found.append(REKEY)
+        if rewraps(features):
+            # restate 6.0.0.15: ``rekey --rewrap`` also moves files sealed
+            # to another post-quantum key (the header reopened with the old
+            # secret, the data untouched): the server may then switch a
+            # post-quantum repository onto a tenant's own key in place.
+            found.append(REKEY_REWRAP)
     found.extend(package_coverage(features))
     return found
 
@@ -342,6 +352,30 @@ def rekeys(features: Optional[Dict[str, Any]]) -> bool:
         and encryption.get("rekey_resign") is True
         and supports_job_command(features, "rekey")
         and supports(features, "sign_with")
+    )
+
+
+REKEY_REWRAP = "rekey_rewrap"
+# restate-proxy ``--features`` (6.0.0.15): its rekey session takes a header
+# rewrapped from one post-quantum key to another.  A client facing an older
+# proxy refuses before changing anything (exit 2).
+PROXY_REKEY_REWRAP = "proxy_rekey_rewrap"
+
+
+def rewraps(features: Optional[Dict[str, Any]]) -> bool:
+    """restate 6.0.0.15: ``rekey --rewrap`` (``"rekey_rewrap": true``) moves
+    files sealed to any keys other than the target set, post-quantum ones
+    included, with the old secret given in ``decrypt_with``."""
+    return rekeys(features) and (features or {}).get(REKEY_REWRAP) is True
+
+
+def _rekey_rewrap_storage(features: Optional[Dict[str, Any]]) -> bool:
+    """The storage host takes a rewrap: its restate and its restate-proxy
+    both say so, on top of everything a rekey through it needs."""
+    return (
+        _rekey_undo(features)
+        and rewraps(features)
+        and (features or {}).get(PROXY_REKEY_REWRAP) is True
     )
 
 
@@ -460,6 +494,10 @@ def storage_abilities(features: Optional[Dict[str, Any]]) -> List[str]:
         # rekeyed repository brings an older copy across (``copy_rewrap``).
         (REKEY_SUMS, repairs_sums),
         (COPY_REWRAP, copies_rewrapped),
+        # restate 6.0.0.15: its restate and its proxy take ``rekey
+        # --rewrap`` (one post-quantum key to another): a repository, or an
+        # off-site copy of one, moves onto a tenant's own key in place.
+        (REKEY_REWRAP, _rekey_rewrap_storage),
         # The tenant's key host (28.5): a grant for its one read, with the
         # keys a transfer's grant uses.
         (KEY_HOST_GRANT, grants_key_host),
@@ -792,6 +830,7 @@ def with_proxy(
     merged[PROXY_DUAL] = (proxy or {}).get("dual_signatures") is True
     merged[PROXY_REKEY_RESIGN] = (proxy or {}).get("rekey_resign") is True
     merged[PROXY_REKEY_PROTECTED] = (proxy or {}).get(REKEY_PROTECTED) is True
+    merged[PROXY_REKEY_REWRAP] = (proxy or {}).get(REKEY_REWRAP) is True
     # No proxy here: restate's own answer stands for it.
     marker_from = proxy if proxy else features
     merged[PROXY_PQ_MARKER] = marker_from.get(POST_QUANTUM_MARKER) is True

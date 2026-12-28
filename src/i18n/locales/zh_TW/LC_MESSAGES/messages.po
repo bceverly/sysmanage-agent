@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-27 07:31-0500\n"
+"POT-Creation-Date: 2026-12-28 08:27-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -429,7 +429,7 @@ msgstr "該備份作業已在執行中。"
 msgid "The backup job could not be started."
 msgstr "無法啟動備份作業。"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:495
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:497
 msgid "Could not queue the backup report"
 msgstr "無法將備份報告加入佇列"
 
@@ -489,6 +489,50 @@ msgstr "此 restate 無法為快照簽章；請升級 restate。"
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "此 restate 無法解密加密的存放庫；請升級 restate。"
 
+#: src/sysmanage_agent/backup/key_host.py:185
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s 必須是歸 root 所有、且只有 root 可以變更的目錄"
+
+#: src/sysmanage_agent/backup/key_host.py:210
+#, python-format
+msgid ""
+"%s must be a file owned by root; a secret key readable by root alone (mode "
+"600)"
+msgstr "%s 必須是歸 root 所有的檔案；也就是僅 root 可讀取的私密金鑰（模式 600）"
+
+#: src/sysmanage_agent/backup/key_host.py:223
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s 不是公開備份金鑰"
+
+#: src/sysmanage_agent/backup/key_host.py:233
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s 旁邊沒有其公開金鑰部分，因此無法檢查其金鑰 ID"
+
+#: src/sysmanage_agent/backup/key_host.py:286
+msgid ""
+"This host's restate cannot read a repository through restate-proxy; upgrade "
+"restate."
+msgstr "此主機的 restate 無法透過 restate-proxy 讀取儲存庫；請升級 restate。"
+
+#: src/sysmanage_agent/backup/key_host.py:298
+msgid ""
+"This storage host's restate-proxy cannot grant the key host one read; "
+"upgrade restate to 3.5.0.3 or later."
+msgstr "此儲存主機的 restate-proxy 無法授予金鑰主機單次讀取權限；請將 restate 升級到 3.5.0.3 或更新版本。"
+
+#: src/sysmanage_agent/backup/key_host.py:303
+msgid ""
+"This host's restate cannot run that read through restate-proxy; upgrade "
+"restate."
+msgstr "此主機的 restate 無法透過 restate-proxy 執行該讀取；請升級 restate。"
+
+#: src/sysmanage_agent/backup/key_host.py:308
+msgid "Only this host's own backups are restored into place here."
+msgstr "此處只會將此主機本身的備份還原到原位置。"
+
 #: src/sysmanage_agent/backup/keys_mixin.py:87
 msgid "A signing run needs its key"
 msgstr "簽章執行需要其金鑰"
@@ -513,6 +557,12 @@ msgid ""
 "restate."
 msgstr "此 restate 無法透過 restate-proxy 讀取異地副本；請升級 restate。"
 
+#: src/sysmanage_agent/backup/rekey.py:133
+msgid ""
+"A rewrap needs the secret key the files are sealed to now, and the server "
+"sent none"
+msgstr "重新封裝需要目前封存這些檔案的私鑰，但伺服器沒有傳送任何私鑰"
+
 #: src/sysmanage_agent/backup/rekey_mixin.py:42
 msgid "This host has no encryption key for the backup policy"
 msgstr "此主機沒有該備份原則的加密金鑰"
@@ -521,29 +571,36 @@ msgstr "此主機沒有該備份原則的加密金鑰"
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr "該備份原則的目前金鑰不是後量子金鑰"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:65
+#: src/sysmanage_agent/backup/rekey_mixin.py:62
+#, python-format
+msgid ""
+"This restate cannot move files from one post-quantum key to another; upgrade"
+" restate to %(version)s or later."
+msgstr "此 restate 無法將檔案從一個後量子金鑰移到另一個；請將 restate 升級到 %(version)s 或更新版本。"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:82
 msgid "The server sent too many signing keys"
 msgstr "伺服器傳送的簽署金鑰過多"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:81
+#: src/sysmanage_agent/backup/rekey_mixin.py:98
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "此 restate 無法重新加密存放庫；請升級 restate。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:92
+#: src/sysmanage_agent/backup/rekey_mixin.py:112
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "重新加密需經過 restate-proxy，而此主機無法連線到它"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:162
+#: src/sysmanage_agent/backup/rekey_mixin.py:182
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade "
 "restate to 6.0.0.10 or later."
 msgstr "此 restate 無法重新寫入已更換金鑰的存放庫的檢查碼；請將 restate 升級到 6.0.0.10 或更新版本。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:168
+#: src/sysmanage_agent/backup/rekey_mixin.py:188
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr "此 restate 無法刪除重新加密的復原日誌；請升級 restate。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:170
+#: src/sysmanage_agent/backup/rekey_mixin.py:190
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
@@ -551,7 +608,7 @@ msgstr ""
 "此 restate 無法在受保護的儲存庫中套用重新加密；請將 restate 和 restate-proxy 升級至 6.0.0.2 或更新版本。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:660
+#: src/sysmanage_agent/operations/backup_operations.py:668
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "此版本的 restate 不支援：%s"
@@ -947,13 +1004,13 @@ msgstr "已略過 %d 則鎖定的備忘錄：無法從 iCloud 讀取鎖定的備
 msgid "the Notes download ended without a result"
 msgstr "備忘錄下載結束，但沒有結果"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:225
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
 #: src/sysmanage_agent/cloud_backup/runner.py:356
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr "無法從伺服器取得密碼：%s"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:268
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:269
 #, python-format
 msgid ""
 "The Notes download took longer than %d hours and was stopped; it carries on "
@@ -3573,7 +3630,9 @@ msgid ""
 "The server did not give the root helper a rebind statement from host %s to "
 "this host %s: %s. Signed root operations stay refused until an administrator"
 " runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
-msgstr "伺服器沒有向 root 協助程式提供從主機 %s 重新繫結到本主機 %s 的聲明：%s。在管理員以 root 身分執行 'sysmanage-agent-helper reset-pin' 並重新啟動代理程式之前，簽署的 root 操作仍會被拒絕"
+msgstr ""
+"伺服器沒有向 root 協助程式提供從主機 %s 重新繫結到本主機 %s 的聲明：%s。在管理員以 root 身分執行 'sysmanage-"
+"agent-helper reset-pin' 並重新啟動代理程式之前，簽署的 root 操作仍會被拒絕"
 
 #: src/sysmanage_agent/core/helper_rebind.py:135
 #, python-format
@@ -3845,35 +3904,35 @@ msgstr "無效的儲存庫 URL：%s"
 msgid "Repository added successfully"
 msgstr "存儲庫已成功添加"
 
-#: src/sysmanage_agent/operations/backup_operations.py:238
+#: src/sysmanage_agent/operations/backup_operations.py:245
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr "Mac 只能作為受備份主機，不能作為備份儲存主機。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:239
+#: src/sysmanage_agent/operations/backup_operations.py:246
 msgid "This platform cannot take that backup role."
 msgstr "此平台無法擔任該備份角色。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:466
+#: src/sysmanage_agent/operations/backup_operations.py:474
 msgid "That backup action is not configured on this host."
 msgstr "此主機上未設定該備份操作。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:474
+#: src/sysmanage_agent/operations/backup_operations.py:482
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate在此主機上不可用：%s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:508
+#: src/sysmanage_agent/operations/backup_operations.py:516
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "無法安裝備份作業：%s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:622
+#: src/sysmanage_agent/operations/backup_operations.py:630
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
 msgstr "此主機無法加密其備份：restate 找不到 gpg。安裝 GnuPG 後，備份策略會重新傳送。"
 
-#: src/sysmanage_agent/operations/backup_operations.py:798
+#: src/sysmanage_agent/operations/backup_operations.py:806
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "此 restate 無法將 %s 作為工作執行；請升級 restate。"
@@ -5509,12 +5568,12 @@ msgstr "代理已經是最新版本（%s）"
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "已開始將代理升級至 %s；安裝完成後代理會重新啟動"
 
-#: src/sysmanage_agent/operations/system_control.py:776
+#: src/sysmanage_agent/operations/system_control.py:778
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "傳送防毒狀態更新失敗：%s"
 
-#: src/sysmanage_agent/operations/system_control.py:798
+#: src/sysmanage_agent/operations/system_control.py:800
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "傳送商業防毒狀態更新失敗：%s"
@@ -6106,34 +6165,6 @@ msgstr "WSL 狀態檢查超時"
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "檢查 WSL 支持時出錯：%s"
-
-#, python-format
-msgid "%s must be a directory owned by root that only root can change"
-msgstr "%s 必須是歸 root 所有、且只有 root 可以變更的目錄"
-
-#, python-format
-msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
-msgstr "%s 必須是歸 root 所有的檔案；也就是僅 root 可讀取的私密金鑰（模式 600）"
-
-#, python-format
-msgid "%s is not a public backup key"
-msgstr "%s 不是公開備份金鑰"
-
-#, python-format
-msgid "%s has no public half beside it, so its key id cannot be checked"
-msgstr "%s 旁邊沒有其公開金鑰部分，因此無法檢查其金鑰 ID"
-
-msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
-msgstr "此主機的 restate 無法透過 restate-proxy 讀取儲存庫；請升級 restate。"
-
-msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
-msgstr "此儲存主機的 restate-proxy 無法授予金鑰主機單次讀取權限；請將 restate 升級到 3.5.0.3 或更新版本。"
-
-msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
-msgstr "此主機的 restate 無法透過 restate-proxy 執行該讀取；請升級 restate。"
-
-msgid "Only this host's own backups are restored into place here."
-msgstr "此處只會將此主機本身的備份還原到原位置。"
 
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "解析 datetime %s 時發生錯誤：%s"

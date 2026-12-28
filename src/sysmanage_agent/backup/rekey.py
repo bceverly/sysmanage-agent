@@ -30,6 +30,11 @@ secret key and seals it to the new public key, never touching the data.
   each file checked again against the undo journal and kept with its owner,
   mode and flags; one changed since it was staged is refused and stays
   staged.  ``restate rekey --undo`` discards what is staged and not applied.
+* ``rewrap`` (restate 6.0.0.15): a repository whose files are sealed to a
+  post-quantum key SysManage holds, switched onto a tenant's own key in
+  place (server ROADMAP 28.5), is moved by ``rekey --rewrap``: each header
+  sealed to keys other than exactly the new one is reopened with the old
+  secret (``decrypt_with``) and made again; the data is untouched.
 * Once the repository reads with the post-quantum key alone, the STORAGE
   host removes the undo journal (``DROP_UNDO_ACTION``): it still holds the
   RSA-wrapped session keys.  restate refuses while any file is still wrapped
@@ -41,10 +46,15 @@ import posixpath
 import re
 from typing import Any, Dict, List, Optional
 
+from src.i18n import _
 from src.sysmanage_agent.backup import job_builder
 from src.sysmanage_agent.backup import job_validation as v
 
 REKEY_ACTION = "rekey"
+# The restate release that ships ``rekey --rewrap`` (6.0.0.15, 2026-12-28).
+# Only said in messages: restate's feature report (``rekey_rewrap``) is the
+# gate.
+RESTATE_REWRAP_VERSION = "6.0.0.15"
 DROP_UNDO_ACTION = "rekey_drop_undo"
 APPLY_ACTION = "rekey_apply"
 # restate 6.0.0.10 (``rekey_sums``): on the storage host, as root, a rekey of
@@ -82,6 +92,16 @@ def is_post_quantum_public(text: Optional[str]) -> bool:
     return bool(text) and text.lstrip().startswith(_PQ_PUBLIC_FIRST)
 
 
+def wants_rewrap(params: Any) -> bool:
+    """The server asks for ``rekey --rewrap`` (restate 6.0.0.15): files
+    sealed to another POST-QUANTUM key move too, a repository switched onto
+    a tenant's own key in place.  Without it, a rekey is what it was."""
+    rewrap = params.get("rewrap", False) if isinstance(params, dict) else False
+    if not isinstance(rewrap, bool):
+        raise v.PolicyError("rewrap must be true or false")
+    return rewrap
+
+
 def build_rekey_job(
     params: Any,
     *,
@@ -104,12 +124,23 @@ def build_rekey_job(
         raise v.PolicyError("dry_run must be true or false")
     if len(sign_with or []) > MAX_SIGNING_KEYS:
         raise v.PolicyError("a rekey signs with at most two keys")
+    rewrap = wants_rewrap(params)
+    if rewrap and not dry_run and not decrypt_with:
+        # restate's own refusal (exit 2), said before anything is installed.
+        raise v.PolicyError(
+            _(
+                "A rewrap needs the secret key the files are sealed to now, "
+                "and the server sent none"
+            )
+        )
     job: Dict[str, Any] = {
         "command": REKEY_ACTION,
         "repository": repository,
         "encrypt_to": encrypt_to,
         "dry_run": dry_run,
     }
+    if rewrap:
+        job["rewrap"] = True
     if decrypt_with and not dry_run:
         job["decrypt_with"] = list(decrypt_with)
     if sign_with and not dry_run:

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-27 07:31-0500\n"
+"POT-Creation-Date: 2026-12-28 08:27-0500\n"
 "Language: hi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -470,7 +470,7 @@ msgstr "यह बैकअप जॉब पहले से चल रहा �
 msgid "The backup job could not be started."
 msgstr "बैकअप जॉब शुरू नहीं किया जा सका।"
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:495
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:497
 msgid "Could not queue the backup report"
 msgstr "बैकअप रिपोर्ट को क्यू में नहीं डाला जा सका"
 
@@ -537,6 +537,62 @@ msgstr ""
 "यह restate किसी एन्क्रिप्टेड रिपॉज़िटरी को डिक्रिप्ट नहीं कर सकता; restate "
 "अपग्रेड करें।"
 
+#: src/sysmanage_agent/backup/key_host.py:185
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr ""
+"%s ऐसी डायरेक्टरी होनी चाहिए जिसका स्वामी root हो और जिसे केवल root बदल सके"
+
+#: src/sysmanage_agent/backup/key_host.py:210
+#, python-format
+msgid ""
+"%s must be a file owned by root; a secret key readable by root alone (mode "
+"600)"
+msgstr ""
+"%s ऐसी फ़ाइल होनी चाहिए जिसका स्वामी root हो; एक गुप्त कुंजी जिसे केवल root "
+"पढ़ सके (मोड 600)"
+
+#: src/sysmanage_agent/backup/key_host.py:223
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s सार्वजनिक बैकअप कुंजी नहीं है"
+
+#: src/sysmanage_agent/backup/key_host.py:233
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr ""
+"%s के बगल में उसका सार्वजनिक भाग नहीं है, इसलिए उसकी कुंजी ID जाँची नहीं जा "
+"सकती"
+
+#: src/sysmanage_agent/backup/key_host.py:286
+msgid ""
+"This host's restate cannot read a repository through restate-proxy; upgrade "
+"restate."
+msgstr ""
+"इस होस्ट का restate, restate-proxy के माध्यम से रिपॉज़िटरी नहीं पढ़ सकता; "
+"restate अपग्रेड करें।"
+
+#: src/sysmanage_agent/backup/key_host.py:298
+msgid ""
+"This storage host's restate-proxy cannot grant the key host one read; "
+"upgrade restate to 3.5.0.3 or later."
+msgstr ""
+"इस स्टोरेज होस्ट का restate-proxy कुंजी होस्ट को एक बार पढ़ने की ग्रांट नहीं"
+" दे सकता; restate को 3.5.0.3 या बाद के संस्करण में अपग्रेड करें।"
+
+#: src/sysmanage_agent/backup/key_host.py:303
+msgid ""
+"This host's restate cannot run that read through restate-proxy; upgrade "
+"restate."
+msgstr ""
+"इस होस्ट का restate वह पठन restate-proxy के माध्यम से नहीं चला सकता; restate"
+" अपग्रेड करें।"
+
+#: src/sysmanage_agent/backup/key_host.py:308
+msgid "Only this host's own backups are restored into place here."
+msgstr ""
+"यहाँ केवल इसी होस्ट के अपने बैकअप उनकी मूल जगह पर पुनर्स्थापित किए जाते हैं।"
+
 #: src/sysmanage_agent/backup/keys_mixin.py:87
 msgid "A signing run needs its key"
 msgstr "हस्ताक्षर रन को उसकी कुंजी चाहिए"
@@ -566,6 +622,14 @@ msgstr ""
 "यह restate, restate-proxy के माध्यम से ऑफ़-साइट कॉपी नहीं पढ़ सकता; restate "
 "अपग्रेड करें।"
 
+#: src/sysmanage_agent/backup/rekey.py:133
+msgid ""
+"A rewrap needs the secret key the files are sealed to now, and the server "
+"sent none"
+msgstr ""
+"फिर से लपेटने के लिए वह गुप्त कुंजी चाहिए जिससे फ़ाइलें अभी सील हैं, और "
+"सर्वर ने कोई नहीं भेजी"
+
 #: src/sysmanage_agent/backup/rekey_mixin.py:42
 msgid "This host has no encryption key for the backup policy"
 msgstr "इस होस्ट के पास बैकअप नीति के लिए कोई एन्क्रिप्शन कुंजी नहीं है"
@@ -574,21 +638,30 @@ msgstr "इस होस्ट के पास बैकअप नीति क
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr "बैकअप नीति की वर्तमान कुंजी पोस्ट-क्वांटम कुंजी नहीं है"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:65
+#: src/sysmanage_agent/backup/rekey_mixin.py:62
+#, python-format
+msgid ""
+"This restate cannot move files from one post-quantum key to another; upgrade"
+" restate to %(version)s or later."
+msgstr ""
+"यह restate फ़ाइलों को एक पोस्ट-क्वांटम कुंजी से दूसरी पर नहीं ले जा सकता; "
+"restate को %(version)s या बाद के संस्करण में अपग्रेड करें।"
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:82
 msgid "The server sent too many signing keys"
 msgstr "सर्वर ने बहुत अधिक हस्ताक्षर कुंजियाँ भेजीं"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:81
+#: src/sysmanage_agent/backup/rekey_mixin.py:98
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr ""
 "यह restate किसी रिपॉज़िटरी को री-की नहीं कर सकता; restate को अपग्रेड करें।"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:92
+#: src/sysmanage_agent/backup/rekey_mixin.py:112
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 "री-की restate-proxy के माध्यम से होता है, जिस तक यह होस्ट नहीं पहुँच सकता"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:162
+#: src/sysmanage_agent/backup/rekey_mixin.py:182
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade "
 "restate to 6.0.0.10 or later."
@@ -596,12 +669,12 @@ msgstr ""
 "यह restate बदली गई कुंजियों वाली रिपॉज़िटरी के चेकसम फिर से नहीं लिख सकता; "
 "restate को 6.0.0.10 या बाद के संस्करण में अपग्रेड करें।"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:168
+#: src/sysmanage_agent/backup/rekey_mixin.py:188
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
 "यह restate री-की का पूर्ववत जर्नल नहीं हटा सकता; restate को अपग्रेड करें।"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:170
+#: src/sysmanage_agent/backup/rekey_mixin.py:190
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
@@ -610,7 +683,7 @@ msgstr ""
 "और restate-proxy को 6.0.0.2 या बाद के संस्करण में अपग्रेड करें।"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:660
+#: src/sysmanage_agent/operations/backup_operations.py:668
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "restate का यह संस्करण इनका समर्थन नहीं करता: %s"
@@ -1066,13 +1139,13 @@ msgstr ""
 msgid "the Notes download ended without a result"
 msgstr "नोट्स डाउनलोड बिना किसी परिणाम के समाप्त हुआ"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:225
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
 #: src/sysmanage_agent/cloud_backup/runner.py:356
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr "पासवर्ड सर्वर से प्राप्त नहीं किया जा सका: %s"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:268
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:269
 #, python-format
 msgid ""
 "The Notes download took longer than %d hours and was stopped; it carries on "
@@ -3786,19 +3859,26 @@ msgid ""
 "The server did not give the root helper a rebind statement from host %s to "
 "this host %s: %s. Signed root operations stay refused until an administrator"
 " runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
-msgstr "सर्वर ने रूट हेल्पर को होस्ट %s से इस होस्ट %s पर फिर से बाइंड करने का कथन नहीं दिया: %s। जब तक कोई व्यवस्थापक root के रूप में 'sysmanage-agent-helper reset-pin' नहीं चलाता और एजेंट को फिर से शुरू नहीं करता, तब तक हस्ताक्षरित root कार्रवाइयाँ अस्वीकार होती रहेंगी"
+msgstr ""
+"सर्वर ने रूट हेल्पर को होस्ट %s से इस होस्ट %s पर फिर से बाइंड करने का कथन "
+"नहीं दिया: %s। जब तक कोई व्यवस्थापक root के रूप में 'sysmanage-agent-helper "
+"reset-pin' नहीं चलाता और एजेंट को फिर से शुरू नहीं करता, तब तक हस्ताक्षरित "
+"root कार्रवाइयाँ अस्वीकार होती रहेंगी"
 
 #: src/sysmanage_agent/core/helper_rebind.py:135
 #, python-format
 msgid ""
 "Root helper rebound from deleted host %s to this host %s with the server's "
 "signed statement; signed root operations work again"
-msgstr "सर्वर के हस्ताक्षरित कथन से रूट हेल्पर को हटाए गए होस्ट %s से इस होस्ट %s पर फिर से बाइंड किया गया; हस्ताक्षरित root कार्रवाइयाँ फिर से काम करती हैं"
+msgstr ""
+"सर्वर के हस्ताक्षरित कथन से रूट हेल्पर को हटाए गए होस्ट %s से इस होस्ट %s पर"
+" फिर से बाइंड किया गया; हस्ताक्षरित root कार्रवाइयाँ फिर से काम करती हैं"
 
 #: src/sysmanage_agent/core/helper_rebind.py:145
 #, python-format
 msgid "The root helper refused the server's rebind statement: %s (%s)"
-msgstr "रूट हेल्पर ने सर्वर का फिर से बाइंड करने का कथन अस्वीकार कर दिया: %s (%s)"
+msgstr ""
+"रूट हेल्पर ने सर्वर का फिर से बाइंड करने का कथन अस्वीकार कर दिया: %s (%s)"
 
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
 #, python-format
@@ -4065,30 +4145,30 @@ msgstr "अमान्य रिपॉजिटरी URL: %s"
 msgid "Repository added successfully"
 msgstr "पाठक को सफलतापूर्वक जोड़ा गया"
 
-#: src/sysmanage_agent/operations/backup_operations.py:238
+#: src/sysmanage_agent/operations/backup_operations.py:245
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr ""
 "Mac केवल बैकअप लिया जाने वाला होस्ट हो सकता है, बैकअप स्टोरेज होस्ट नहीं।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:239
+#: src/sysmanage_agent/operations/backup_operations.py:246
 msgid "This platform cannot take that backup role."
 msgstr "यह प्लेटफ़ॉर्म बैकअप की वह भूमिका नहीं निभा सकता।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:466
+#: src/sysmanage_agent/operations/backup_operations.py:474
 msgid "That backup action is not configured on this host."
 msgstr "यह बैकअप एक्शन इस होस्ट पर कॉन्फ़िगर नहीं है।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:474
+#: src/sysmanage_agent/operations/backup_operations.py:482
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate इस होस्ट पर उपयोगी नहीं है: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:508
+#: src/sysmanage_agent/operations/backup_operations.py:516
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "बैकअप जॉब्स इंस्टॉल नहीं किए जा सके: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:622
+#: src/sysmanage_agent/operations/backup_operations.py:630
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
@@ -4096,7 +4176,7 @@ msgstr ""
 "यह होस्ट अपने बैकअप एन्क्रिप्ट नहीं कर सकता: restate को gpg नहीं मिलता। "
 "GnuPG इंस्टॉल करें, फिर बैकअप नीति दोबारा भेजी जाएगी।"
 
-#: src/sysmanage_agent/operations/backup_operations.py:798
+#: src/sysmanage_agent/operations/backup_operations.py:806
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "यह restate %s को जॉब के रूप में नहीं चला सकता; restate अपग्रेड करें।"
@@ -5818,12 +5898,12 @@ msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr ""
 "एजेंट का %s में अपग्रेड शुरू हो गया है; स्थापित होने पर एजेंट पुनः आरंभ होगा"
 
-#: src/sysmanage_agent/operations/system_control.py:776
+#: src/sysmanage_agent/operations/system_control.py:778
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "एंटीवायरस स्थिति अद्ययन को भेजने में विफल होगया: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:798
+#: src/sysmanage_agent/operations/system_control.py:800
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "कॉमर्शियल एंटीवायरस स्थिति अद्ययन को भेजने में विफलता: %s"
@@ -6443,34 +6523,6 @@ msgstr "WSL स्थिति जाँच में समयबाहुल�
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "WSL समर्थन की जाँच में त्रुटि: %s"
-
-#, python-format
-msgid "%s must be a directory owned by root that only root can change"
-msgstr "%s ऐसी डायरेक्टरी होनी चाहिए जिसका स्वामी root हो और जिसे केवल root बदल सके"
-
-#, python-format
-msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
-msgstr "%s ऐसी फ़ाइल होनी चाहिए जिसका स्वामी root हो; एक गुप्त कुंजी जिसे केवल root पढ़ सके (मोड 600)"
-
-#, python-format
-msgid "%s is not a public backup key"
-msgstr "%s सार्वजनिक बैकअप कुंजी नहीं है"
-
-#, python-format
-msgid "%s has no public half beside it, so its key id cannot be checked"
-msgstr "%s के बगल में उसका सार्वजनिक भाग नहीं है, इसलिए उसकी कुंजी ID जाँची नहीं जा सकती"
-
-msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
-msgstr "इस होस्ट का restate, restate-proxy के माध्यम से रिपॉज़िटरी नहीं पढ़ सकता; restate अपग्रेड करें।"
-
-msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
-msgstr "इस स्टोरेज होस्ट का restate-proxy कुंजी होस्ट को एक बार पढ़ने की ग्रांट नहीं दे सकता; restate को 3.5.0.3 या बाद के संस्करण में अपग्रेड करें।"
-
-msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
-msgstr "इस होस्ट का restate वह पठन restate-proxy के माध्यम से नहीं चला सकता; restate अपग्रेड करें।"
-
-msgid "Only this host's own backups are restored into place here."
-msgstr "यहाँ केवल इसी होस्ट के अपने बैकअप उनकी मूल जगह पर पुनर्स्थापित किए जाते हैं।"
 
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "datetime %s पार्स करने में त्रुटि: %s"

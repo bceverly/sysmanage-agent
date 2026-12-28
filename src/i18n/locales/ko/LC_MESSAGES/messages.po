@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-27 07:31-0500\n"
+"POT-Creation-Date: 2026-12-28 08:27-0500\n"
 "Language: ko\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -442,7 +442,7 @@ msgstr "해당 백업 작업은 이미 실행 중입니다."
 msgid "The backup job could not be started."
 msgstr "백업 작업을 시작할 수 없습니다."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:495
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:497
 msgid "Could not queue the backup report"
 msgstr "백업 보고서를 대기열에 추가할 수 없습니다"
 
@@ -504,6 +504,54 @@ msgstr "이 restate는 스냅샷에 서명할 수 없습니다. restate를 업�
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "이 restate는 암호화된 저장소를 복호화할 수 없습니다. restate를 업그레이드하세요."
 
+#: src/sysmanage_agent/backup/key_host.py:185
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "%s은(는) root가 소유하고 root만 변경할 수 있는 디렉터리여야 합니다"
+
+#: src/sysmanage_agent/backup/key_host.py:210
+#, python-format
+msgid ""
+"%s must be a file owned by root; a secret key readable by root alone (mode "
+"600)"
+msgstr "%s은(는) root가 소유한 파일이어야 합니다. 비밀 키는 root만 읽을 수 있어야 합니다(모드 600)"
+
+#: src/sysmanage_agent/backup/key_host.py:223
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s은(는) 공개 백업 키가 아닙니다"
+
+#: src/sysmanage_agent/backup/key_host.py:233
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "%s 옆에 공개 절반이 없으므로 키 ID를 확인할 수 없습니다"
+
+#: src/sysmanage_agent/backup/key_host.py:286
+msgid ""
+"This host's restate cannot read a repository through restate-proxy; upgrade "
+"restate."
+msgstr ""
+"이 호스트의 restate는 restate-proxy를 통해 리포지토리를 읽을 수 없습니다. restate를 업그레이드하십시오."
+
+#: src/sysmanage_agent/backup/key_host.py:298
+msgid ""
+"This storage host's restate-proxy cannot grant the key host one read; "
+"upgrade restate to 3.5.0.3 or later."
+msgstr ""
+"이 스토리지 호스트의 restate-proxy는 키 호스트에 1회 읽기 권한을 부여할 수 없습니다. restate를 3.5.0.3 "
+"이상으로 업그레이드하십시오."
+
+#: src/sysmanage_agent/backup/key_host.py:303
+msgid ""
+"This host's restate cannot run that read through restate-proxy; upgrade "
+"restate."
+msgstr ""
+"이 호스트의 restate는 restate-proxy를 통해 해당 읽기를 실행할 수 없습니다. restate를 업그레이드하십시오."
+
+#: src/sysmanage_agent/backup/key_host.py:308
+msgid "Only this host's own backups are restored into place here."
+msgstr "여기서는 이 호스트 자체의 백업만 제자리에 복원됩니다."
+
 #: src/sysmanage_agent/backup/keys_mixin.py:87
 msgid "A signing run needs its key"
 msgstr "서명 실행에는 키가 필요합니다"
@@ -528,6 +576,12 @@ msgid ""
 "restate."
 msgstr "이 restate는 restate-proxy를 통해 오프사이트 복사본을 읽을 수 없습니다. restate를 업그레이드하세요."
 
+#: src/sysmanage_agent/backup/rekey.py:133
+msgid ""
+"A rewrap needs the secret key the files are sealed to now, and the server "
+"sent none"
+msgstr "다시 감싸려면 현재 파일을 봉인한 비밀 키가 필요하지만 서버가 아무것도 보내지 않았습니다"
+
 #: src/sysmanage_agent/backup/rekey_mixin.py:42
 msgid "This host has no encryption key for the backup policy"
 msgstr "이 호스트에는 백업 정책의 암호화 키가 없습니다"
@@ -536,30 +590,39 @@ msgstr "이 호스트에는 백업 정책의 암호화 키가 없습니다"
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr "백업 정책의 현재 키가 포스트 양자 키가 아닙니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:65
+#: src/sysmanage_agent/backup/rekey_mixin.py:62
+#, python-format
+msgid ""
+"This restate cannot move files from one post-quantum key to another; upgrade"
+" restate to %(version)s or later."
+msgstr ""
+"이 restate는 파일을 한 포스트 양자 키에서 다른 포스트 양자 키로 옮길 수 없습니다. restate를 %(version)s "
+"이상으로 업그레이드하십시오."
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:82
 msgid "The server sent too many signing keys"
 msgstr "서버가 서명 키를 너무 많이 보냈습니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:81
+#: src/sysmanage_agent/backup/rekey_mixin.py:98
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "이 restate는 저장소의 키를 재설정할 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:92
+#: src/sysmanage_agent/backup/rekey_mixin.py:112
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "키 재설정은 restate-proxy를 거치는데, 이 호스트는 그곳에 연결할 수 없습니다"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:162
+#: src/sysmanage_agent/backup/rekey_mixin.py:182
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade "
 "restate to 6.0.0.10 or later."
 msgstr ""
 "이 restate는 키를 교체한 저장소의 체크섬을 다시 쓸 수 없습니다. restate를 6.0.0.10 이상으로 업그레이드하십시오."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:168
+#: src/sysmanage_agent/backup/rekey_mixin.py:188
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr "이 restate는 키 재설정의 실행 취소 저널을 제거할 수 없습니다. restate를 업그레이드하세요."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:170
+#: src/sysmanage_agent/backup/rekey_mixin.py:190
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
@@ -568,7 +631,7 @@ msgstr ""
 "업그레이드하세요."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:660
+#: src/sysmanage_agent/operations/backup_operations.py:668
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "이 restate 버전은 다음을 지원하지 않습니다: %s"
@@ -986,13 +1049,13 @@ msgstr "잠긴 메모 %d개가 제외되었습니다: 잠긴 메모는 iCloud에
 msgid "the Notes download ended without a result"
 msgstr "메모 다운로드가 결과 없이 종료되었습니다"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:225
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
 #: src/sysmanage_agent/cloud_backup/runner.py:356
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr "서버에서 암호를 가져올 수 없습니다: %s"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:268
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:269
 #, python-format
 msgid ""
 "The Notes download took longer than %d hours and was stopped; it carries on "
@@ -3632,14 +3695,19 @@ msgid ""
 "The server did not give the root helper a rebind statement from host %s to "
 "this host %s: %s. Signed root operations stay refused until an administrator"
 " runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
-msgstr "서버가 루트 도우미에게 호스트 %s에서 이 호스트 %s(으)로의 재바인딩 진술서를 발급하지 않았습니다: %s. 관리자가 root로 'sysmanage-agent-helper reset-pin'을(를) 실행하고 에이전트를 다시 시작할 때까지 서명된 root 작업은 계속 거부됩니다"
+msgstr ""
+"서버가 루트 도우미에게 호스트 %s에서 이 호스트 %s(으)로의 재바인딩 진술서를 발급하지 않았습니다: %s. 관리자가 root로 "
+"'sysmanage-agent-helper reset-pin'을(를) 실행하고 에이전트를 다시 시작할 때까지 서명된 root 작업은 계속"
+" 거부됩니다"
 
 #: src/sysmanage_agent/core/helper_rebind.py:135
 #, python-format
 msgid ""
 "Root helper rebound from deleted host %s to this host %s with the server's "
 "signed statement; signed root operations work again"
-msgstr "루트 도우미가 서버의 서명된 진술서로 삭제된 호스트 %s에서 이 호스트 %s(으)로 재바인딩되었습니다. 서명된 root 작업이 다시 작동합니다"
+msgstr ""
+"루트 도우미가 서버의 서명된 진술서로 삭제된 호스트 %s에서 이 호스트 %s(으)로 재바인딩되었습니다. 서명된 root 작업이 다시 "
+"작동합니다"
 
 #: src/sysmanage_agent/core/helper_rebind.py:145
 #, python-format
@@ -3904,36 +3972,36 @@ msgstr "잘못된 저장소 URL: %s"
 msgid "Repository added successfully"
 msgstr "레포지토리가 성공적으로 추가되었습니다"
 
-#: src/sysmanage_agent/operations/backup_operations.py:238
+#: src/sysmanage_agent/operations/backup_operations.py:245
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr "Mac은 백업 대상 호스트로만 사용할 수 있으며, 백업 스토리지 호스트로는 사용할 수 없습니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:239
+#: src/sysmanage_agent/operations/backup_operations.py:246
 msgid "This platform cannot take that backup role."
 msgstr "이 플랫폼은 해당 백업 역할을 맡을 수 없습니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:466
+#: src/sysmanage_agent/operations/backup_operations.py:474
 msgid "That backup action is not configured on this host."
 msgstr "이 호스트에는 해당 백업 동작이 구성되어 있지 않습니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:474
+#: src/sysmanage_agent/operations/backup_operations.py:482
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "restate는 이 호스트에서 사용할 수 없습니다: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:508
+#: src/sysmanage_agent/operations/backup_operations.py:516
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "백업 작업을 설치할 수 없습니다: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:622
+#: src/sysmanage_agent/operations/backup_operations.py:630
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
 msgstr ""
 "이 호스트는 백업을 암호화할 수 없습니다: restate가 gpg를 찾지 못합니다. GnuPG를 설치하면 백업 정책이 다시 전송됩니다."
 
-#: src/sysmanage_agent/operations/backup_operations.py:798
+#: src/sysmanage_agent/operations/backup_operations.py:806
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "이 restate는 %s을(를) 작업으로 실행할 수 없습니다. restate를 업그레이드하세요."
@@ -5588,12 +5656,12 @@ msgstr "에이전트는 최신 버전입니다 (%s)"
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "에이전트를 %s(으)로 업그레이드하기 시작했습니다. 설치가 끝나면 에이전트가 다시 시작됩니다"
 
-#: src/sysmanage_agent/operations/system_control.py:776
+#: src/sysmanage_agent/operations/system_control.py:778
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "_ANTIVIRUS_ 상태 업데이트 전송 실패: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:798
+#: src/sysmanage_agent/operations/system_control.py:800
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "_상업용_ANTIVIRUS_ 상태 업데이트 전송 실패: %s"
@@ -6195,34 +6263,6 @@ msgstr "WSL 상태 확인이 시간 초과되었습니다"
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "WSL 지원 확인 오류: %s"
-
-#, python-format
-msgid "%s must be a directory owned by root that only root can change"
-msgstr "%s은(는) root가 소유하고 root만 변경할 수 있는 디렉터리여야 합니다"
-
-#, python-format
-msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
-msgstr "%s은(는) root가 소유한 파일이어야 합니다. 비밀 키는 root만 읽을 수 있어야 합니다(모드 600)"
-
-#, python-format
-msgid "%s is not a public backup key"
-msgstr "%s은(는) 공개 백업 키가 아닙니다"
-
-#, python-format
-msgid "%s has no public half beside it, so its key id cannot be checked"
-msgstr "%s 옆에 공개 절반이 없으므로 키 ID를 확인할 수 없습니다"
-
-msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
-msgstr "이 호스트의 restate는 restate-proxy를 통해 리포지토리를 읽을 수 없습니다. restate를 업그레이드하십시오."
-
-msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
-msgstr "이 스토리지 호스트의 restate-proxy는 키 호스트에 1회 읽기 권한을 부여할 수 없습니다. restate를 3.5.0.3 이상으로 업그레이드하십시오."
-
-msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
-msgstr "이 호스트의 restate는 restate-proxy를 통해 해당 읽기를 실행할 수 없습니다. restate를 업그레이드하십시오."
-
-msgid "Only this host's own backups are restored into place here."
-msgstr "여기서는 이 호스트 자체의 백업만 제자리에 복원됩니다."
 
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "datetime %s 구문 분석 오류: %s"

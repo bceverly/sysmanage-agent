@@ -11,7 +11,7 @@ older rekey left stale (restate 6.0.0.10).  See backup.rekey.
 Split out of ``operations/backup_operations.py`` (which composes it).
 """
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.i18n import _
 from src.sysmanage_agent.backup import job_validation as validation
@@ -48,6 +48,23 @@ def _installed_key(policy_id: str) -> str:
     return path
 
 
+def _rewrap_refusal(params: Dict[str, Any], features: Any) -> Optional[Tuple[str, str]]:
+    """``(code, message)`` when the server asks for a rewrap this restate
+    cannot run (or asks for it in a malformed way), else None."""
+    try:
+        wanted = rekey.wants_rewrap(params)
+    except validation.PolicyError as error:
+        return key_files.refusal_code(error), str(error)
+    if wanted and not contract.rewraps(features):
+        # Asked to move files off another post-quantum key: only restate
+        # 6.0.0.15 and later can; an older one would skip them as done.
+        return "tool_outdated", _(
+            "This restate cannot move files from one post-quantum key "
+            "to another; upgrade restate to %(version)s or later."
+        ) % {"version": rekey.RESTATE_REWRAP_VERSION}
+    return None
+
+
 class BackupRekeyMixin:
     """Rekey jobs for ``BackupOperations``."""
 
@@ -80,6 +97,10 @@ class BackupRekeyMixin:
                 "tool_outdated",
                 _("This restate cannot rekey a repository; upgrade restate."),
             )
+        refused = _rewrap_refusal(params, features)
+        if refused is not None:
+            # mixin: the backup handler that includes it supplies _refusal
+            return self._refusal(*refused)  # type: ignore[attr-defined]
         keys: List[str] = []
         signers: List[str] = []
         try:

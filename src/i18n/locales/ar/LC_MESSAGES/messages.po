@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-27 07:31-0500\n"
+"POT-Creation-Date: 2026-12-28 08:27-0500\n"
 "Language: ar\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -460,7 +460,7 @@ msgstr "مهمة النسخ الاحتياطي هذه قيد التشغيل با
 msgid "The backup job could not be started."
 msgstr "تعذر بدء مهمة النسخ الاحتياطي."
 
-#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:495
+#: src/sysmanage_agent/backup/job_lifecycle_mixin.py:497
 msgid "Could not queue the backup report"
 msgstr "تعذر إدراج تقرير النسخ الاحتياطي في قائمة الانتظار"
 
@@ -524,6 +524,59 @@ msgstr "لا يستطيع restate هذا توقيع لقطة؛ قم بترقية
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "لا يستطيع restate هذا فك تشفير مستودع مشفّر؛ حدّث restate."
 
+#: src/sysmanage_agent/backup/key_host.py:185
+#, python-format
+msgid "%s must be a directory owned by root that only root can change"
+msgstr "يجب أن يكون %s دليلًا مملوكًا لـ root لا يستطيع تغييره إلا root"
+
+#: src/sysmanage_agent/backup/key_host.py:210
+#, python-format
+msgid ""
+"%s must be a file owned by root; a secret key readable by root alone (mode "
+"600)"
+msgstr ""
+"يجب أن يكون %s ملفًا مملوكًا لـ root؛ مفتاحًا سريًا لا يقرؤه إلا root (الوضع"
+" 600)"
+
+#: src/sysmanage_agent/backup/key_host.py:223
+#, python-format
+msgid "%s is not a public backup key"
+msgstr "%s ليس مفتاح نسخ احتياطي عامًا"
+
+#: src/sysmanage_agent/backup/key_host.py:233
+#, python-format
+msgid "%s has no public half beside it, so its key id cannot be checked"
+msgstr "لا يوجد بجانب %s نصفه العام، لذا لا يمكن التحقق من معرّف مفتاحه"
+
+#: src/sysmanage_agent/backup/key_host.py:286
+msgid ""
+"This host's restate cannot read a repository through restate-proxy; upgrade "
+"restate."
+msgstr ""
+"لا يستطيع restate على هذا المضيف قراءة مستودع عبر restate-proxy؛ قم بترقية "
+"restate."
+
+#: src/sysmanage_agent/backup/key_host.py:298
+msgid ""
+"This storage host's restate-proxy cannot grant the key host one read; "
+"upgrade restate to 3.5.0.3 or later."
+msgstr ""
+"لا يستطيع restate-proxy على مضيف التخزين هذا منح مضيف المفتاح تصريح قراءة "
+"واحدة؛ قم بترقية restate إلى 3.5.0.3 أو أحدث."
+
+#: src/sysmanage_agent/backup/key_host.py:303
+msgid ""
+"This host's restate cannot run that read through restate-proxy; upgrade "
+"restate."
+msgstr ""
+"لا يستطيع restate على هذا المضيف تشغيل تلك القراءة عبر restate-proxy؛ قم "
+"بترقية restate."
+
+#: src/sysmanage_agent/backup/key_host.py:308
+msgid "Only this host's own backups are restored into place here."
+msgstr ""
+"لا تُستعاد هنا في مكانها إلا النسخ الاحتياطية الخاصة بهذا المضيف نفسه."
+
 #: src/sysmanage_agent/backup/keys_mixin.py:87
 msgid "A signing run needs its key"
 msgstr "تحتاج عملية التوقيع إلى مفتاحها"
@@ -552,6 +605,14 @@ msgstr ""
 "لا يستطيع restate هذا قراءة نسخة خارج الموقع عبر restate-proxy؛ حدّث "
 "restate."
 
+#: src/sysmanage_agent/backup/rekey.py:133
+msgid ""
+"A rewrap needs the secret key the files are sealed to now, and the server "
+"sent none"
+msgstr ""
+"تتطلب إعادة التغليف المفتاح السري الذي خُتمت به الملفات حاليًا، ولم يرسل "
+"الخادم أيًّا منه"
+
 #: src/sysmanage_agent/backup/rekey_mixin.py:42
 msgid "This host has no encryption key for the backup policy"
 msgstr "لا يملك هذا المضيف مفتاح تشفير لسياسة النسخ الاحتياطي"
@@ -560,20 +621,29 @@ msgstr "لا يملك هذا المضيف مفتاح تشفير لسياسة ا�
 msgid "The backup policy's current key is not a post-quantum one"
 msgstr "المفتاح الحالي لسياسة النسخ الاحتياطي ليس مفتاحًا ما بعد كمّي"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:65
+#: src/sysmanage_agent/backup/rekey_mixin.py:62
+#, python-format
+msgid ""
+"This restate cannot move files from one post-quantum key to another; upgrade"
+" restate to %(version)s or later."
+msgstr ""
+"لا يستطيع restate هذا نقل الملفات من مفتاح ما بعد كمّي إلى آخر؛ حدّث restate"
+" إلى %(version)s أو أحدث."
+
+#: src/sysmanage_agent/backup/rekey_mixin.py:82
 msgid "The server sent too many signing keys"
 msgstr "أرسل الخادم عددًا كبيرًا جدًا من مفاتيح التوقيع"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:81
+#: src/sysmanage_agent/backup/rekey_mixin.py:98
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "لا يستطيع restate هذا إعادة تشفير مستودع؛ رقِّ restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:92
+#: src/sysmanage_agent/backup/rekey_mixin.py:112
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 "تمر إعادة التشفير عبر restate-proxy، ولا يستطيع هذا المضيف الوصول إليه"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:162
+#: src/sysmanage_agent/backup/rekey_mixin.py:182
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade "
 "restate to 6.0.0.10 or later."
@@ -581,12 +651,12 @@ msgstr ""
 "لا يستطيع restate هذا إعادة كتابة مجاميع التحقق لمستودع تغيّرت مفاتيحه؛ حدّث"
 " restate إلى 6.0.0.10 أو أحدث."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:168
+#: src/sysmanage_agent/backup/rekey_mixin.py:188
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
 "لا يستطيع restate هذا إزالة سجل التراجع عن إعادة التشفير؛ رقِّ restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:170
+#: src/sysmanage_agent/backup/rekey_mixin.py:190
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
@@ -595,7 +665,7 @@ msgstr ""
 "restate وrestate-proxy إلى الإصدار 6.0.0.2 أو أحدث."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
-#: src/sysmanage_agent/operations/backup_operations.py:660
+#: src/sysmanage_agent/operations/backup_operations.py:668
 #, python-format
 msgid "This restate does not support: %s"
 msgstr "إصدار restate هذا لا يدعم: %s"
@@ -1042,13 +1112,13 @@ msgstr ""
 msgid "the Notes download ended without a result"
 msgstr "انتهى تنزيل الملاحظات دون نتيجة"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:225
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
 #: src/sysmanage_agent/cloud_backup/runner.py:356
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr "تعذّر الحصول على كلمة السر من الخادم: %s"
 
-#: src/sysmanage_agent/cloud_backup/notes_cloud.py:268
+#: src/sysmanage_agent/cloud_backup/notes_cloud.py:269
 #, python-format
 msgid ""
 "The Notes download took longer than %d hours and was stopped; it carries on "
@@ -3732,14 +3802,19 @@ msgid ""
 "The server did not give the root helper a rebind statement from host %s to "
 "this host %s: %s. Signed root operations stay refused until an administrator"
 " runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
-msgstr "لم يقدم الخادم إلى المساعد الجذري بيان إعادة ربط من المضيف %s إلى هذا المضيف %s: %s. ستظل عمليات الجذر الموقعة مرفوضة حتى يشغل المسؤول الأمر 'sysmanage-agent-helper reset-pin' بصلاحيات root ويعيد تشغيل الوكيل"
+msgstr ""
+"لم يقدم الخادم إلى المساعد الجذري بيان إعادة ربط من المضيف %s إلى هذا المضيف"
+" %s: %s. ستظل عمليات الجذر الموقعة مرفوضة حتى يشغل المسؤول الأمر 'sysmanage-"
+"agent-helper reset-pin' بصلاحيات root ويعيد تشغيل الوكيل"
 
 #: src/sysmanage_agent/core/helper_rebind.py:135
 #, python-format
 msgid ""
 "Root helper rebound from deleted host %s to this host %s with the server's "
 "signed statement; signed root operations work again"
-msgstr "أعيد ربط المساعد الجذري من المضيف المحذوف %s إلى هذا المضيف %s ببيان الخادم الموقع؛ عادت عمليات الجذر الموقعة إلى العمل"
+msgstr ""
+"أعيد ربط المساعد الجذري من المضيف المحذوف %s إلى هذا المضيف %s ببيان الخادم "
+"الموقع؛ عادت عمليات الجذر الموقعة إلى العمل"
 
 #: src/sysmanage_agent/core/helper_rebind.py:145
 #, python-format
@@ -4006,31 +4081,31 @@ msgstr "عنوان URL للمستودع غير صالح: %s"
 msgid "Repository added successfully"
 msgstr "تم إضافة المستودع بنجاح"
 
-#: src/sysmanage_agent/operations/backup_operations.py:238
+#: src/sysmanage_agent/operations/backup_operations.py:245
 msgid "A Mac can only be a backed-up host, not a backup storage host."
 msgstr ""
 "لا يمكن لجهاز Mac إلا أن يكون مضيفًا منسوخًا احتياطيًا، وليس مضيف تخزين "
 "للنسخ الاحتياطية."
 
-#: src/sysmanage_agent/operations/backup_operations.py:239
+#: src/sysmanage_agent/operations/backup_operations.py:246
 msgid "This platform cannot take that backup role."
 msgstr "لا يمكن لهذه المنصة أداء دور النسخ الاحتياطي هذا."
 
-#: src/sysmanage_agent/operations/backup_operations.py:466
+#: src/sysmanage_agent/operations/backup_operations.py:474
 msgid "That backup action is not configured on this host."
 msgstr "إجراء النسخ الاحتياطي هذا غير مُهيأ على هذا المضيف."
 
-#: src/sysmanage_agent/operations/backup_operations.py:474
+#: src/sysmanage_agent/operations/backup_operations.py:482
 #, python-format
 msgid "restate is not usable on this host: %s"
 msgstr "لا يمكن استخدام restate على هذا المضيف: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:508
+#: src/sysmanage_agent/operations/backup_operations.py:516
 #, python-format
 msgid "Could not install the backup jobs: %s"
 msgstr "تعذر تثبيت مهام النسخ الاحتياطي: %s"
 
-#: src/sysmanage_agent/operations/backup_operations.py:622
+#: src/sysmanage_agent/operations/backup_operations.py:630
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
@@ -4038,7 +4113,7 @@ msgstr ""
 "لا يستطيع هذا المضيف تشفير نسخه الاحتياطية: لا يعثر restate على gpg. ثبّت "
 "GnuPG، وستُرسل سياسة النسخ الاحتياطي مرة أخرى."
 
-#: src/sysmanage_agent/operations/backup_operations.py:798
+#: src/sysmanage_agent/operations/backup_operations.py:806
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
 msgstr "لا يستطيع restate هذا تشغيل %s كمهمة؛ حدّث restate."
@@ -5729,12 +5804,12 @@ msgstr "الوكيل بالفعل في أحدث إصدار (%s)"
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
 msgstr "بدأت ترقية الوكيل إلى %s؛ سيُعيد الوكيل تشغيل نفسه عند تثبيته"
 
-#: src/sysmanage_agent/operations/system_control.py:776
+#: src/sysmanage_agent/operations/system_control.py:778
 #, python-format
 msgid "Failed to send antivirus status update: %s"
 msgstr "فشل في إرسال تحديث حالة برنامج مكافحة الفيروسات: %s"
 
-#: src/sysmanage_agent/operations/system_control.py:798
+#: src/sysmanage_agent/operations/system_control.py:800
 #, python-format
 msgid "Failed to send commercial antivirus status update: %s"
 msgstr "فشل في إرسال تحديث حالة برنامج مكافحة الفيروسات التجاري: %s"
@@ -6343,34 +6418,6 @@ msgstr "لفشل فحص حالة WSL بعد انتهاء الوقت المحدد
 #, python-format
 msgid "Error checking WSL support: %s"
 msgstr "خطأ في التحقق من دعم WSL: %s"
-
-#, python-format
-msgid "%s must be a directory owned by root that only root can change"
-msgstr "يجب أن يكون %s دليلًا مملوكًا لـ root لا يستطيع تغييره إلا root"
-
-#, python-format
-msgid "%s must be a file owned by root; a secret key readable by root alone (mode 600)"
-msgstr "يجب أن يكون %s ملفًا مملوكًا لـ root؛ مفتاحًا سريًا لا يقرؤه إلا root (الوضع 600)"
-
-#, python-format
-msgid "%s is not a public backup key"
-msgstr "%s ليس مفتاح نسخ احتياطي عامًا"
-
-#, python-format
-msgid "%s has no public half beside it, so its key id cannot be checked"
-msgstr "لا يوجد بجانب %s نصفه العام، لذا لا يمكن التحقق من معرّف مفتاحه"
-
-msgid "This host's restate cannot read a repository through restate-proxy; upgrade restate."
-msgstr "لا يستطيع restate على هذا المضيف قراءة مستودع عبر restate-proxy؛ قم بترقية restate."
-
-msgid "This storage host's restate-proxy cannot grant the key host one read; upgrade restate to 3.5.0.3 or later."
-msgstr "لا يستطيع restate-proxy على مضيف التخزين هذا منح مضيف المفتاح تصريح قراءة واحدة؛ قم بترقية restate إلى 3.5.0.3 أو أحدث."
-
-msgid "This host's restate cannot run that read through restate-proxy; upgrade restate."
-msgstr "لا يستطيع restate على هذا المضيف تشغيل تلك القراءة عبر restate-proxy؛ قم بترقية restate."
-
-msgid "Only this host's own backups are restored into place here."
-msgstr "لا تُستعاد هنا في مكانها إلا النسخ الاحتياطية الخاصة بهذا المضيف نفسه."
 
 #~ msgid "Error parsing datetime %s: %s"
 #~ msgstr "خطأ في تحليل التاريخ والوقت %s: %s"
