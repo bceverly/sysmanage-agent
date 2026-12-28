@@ -13,7 +13,7 @@
 # the .pkg signed with the Developer ID Installer certificate, then
 # notarized and stapled.
 #
-#   payload <dir>      codesign every Mach-O under <dir> (FLATPKG_PAYLOAD_HOOK)
+#   payload <dir>      codesign every Mach-O under <dir> (FLATPKG_SIGN_PAYLOAD=1)
 #   pkg <pkg>...       the Developer ID Installer signature, in place
 #   notarize <pkg>...  submit, wait, staple (App Store Connect API key)
 #   check <pkg>...     what Linux can check: every Mach-O in the payload

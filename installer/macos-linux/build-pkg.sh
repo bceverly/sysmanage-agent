@@ -56,9 +56,10 @@ export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
 # scripts/macos-sign.sh payload (called by the Makefile) must only list.
 unset MACOS_CODESIGN_IDENTITY
 if $SIGN; then
-    export FLATPKG_PAYLOAD_HOOK="bash $HERE/sign-linux.sh payload"
+    # flatpkg.py then runs sign-linux.sh payload (beside it) on the payload.
+    export FLATPKG_SIGN_PAYLOAD=1
 else
-    unset FLATPKG_PAYLOAD_HOOK
+    unset FLATPKG_SIGN_PAYLOAD
 fi
 
 SECRETS="APPLE_DEVID_APP_P12 APPLE_DEVID_INSTALLER_P12 APPLE_P12_PASSWORD APPLE_NOTARY_KEY_P8 APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID"

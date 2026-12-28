@@ -33,7 +33,6 @@ import gzip
 import hashlib
 import io
 import os
-import shlex
 import shutil
 import stat
 import struct
@@ -55,6 +54,18 @@ STORED = "application/octet-stream"
 # Already gzip-compressed: stored as they are, as productbuild does.
 NOT_COMPRESSED = ("Payload", "Scripts")
 CPIO_TRAILER = "TRAILER!!!"
+SIGN_LINUX = Path(__file__).resolve().parent / "sign-linux.sh"
+
+
+def _xar_sha1(data: bytes):
+    """The checksum the xar format records for the TOC and each file.
+
+    SHA-1 because that is what a flat package carries (productbuild writes
+    the same) and what read_xar checks; it guards against corruption, not
+    tampering: the package's integrity comes from the Developer ID signature
+    rcodesign adds afterwards and the release's own signatures."""
+    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- xar format checksum, not a security use (see the docstring)
+    return hashlib.sha1(data, usedforsecurity=False)
 
 
 def epoch() -> int:
@@ -183,8 +194,8 @@ def _file_xml(node: dict, ident: list, heap: list, offset: list, mtime: int) -> 
     xml = (
         f'<file id="{ident[0]}"><name>{name}</name><type>file</type>'
         f"<mode>0644</mode>{common}<data>"
-        f'<archived-checksum style="sha1">{hashlib.sha1(archived).hexdigest()}</archived-checksum>'  # nosec B324 # xar format
-        f'<extracted-checksum style="sha1">{hashlib.sha1(data).hexdigest()}</extracted-checksum>'  # nosec B324 # xar format
+        f'<archived-checksum style="sha1">{_xar_sha1(archived).hexdigest()}</archived-checksum>'
+        f'<extracted-checksum style="sha1">{_xar_sha1(data).hexdigest()}</extracted-checksum>'
         f'<encoding style="{STORED if stored else ZLIB}"/>'
         f"<size>{len(data)}</size><offset>{offset[0]}</offset><length>{len(archived)}</length>"
         f"</data></file>"
@@ -212,7 +223,7 @@ def write_xar(out: Path, tree: list, mtime: int) -> None:
     with open(out, "wb") as handle:
         handle.write(header)
         handle.write(packed)
-        handle.write(hashlib.sha1(packed).digest())  # nosec B324 # xar format
+        handle.write(_xar_sha1(packed).digest())
         for chunk in heap:
             handle.write(chunk)
 
@@ -229,7 +240,7 @@ def read_xar(path: Path) -> list:
         zlib.decompress(packed)
     )  # nosec B314 # our own build output
     want = blob[heap : heap + SHA1_SIZE]
-    if hashlib.sha1(packed).digest() != want:  # nosec B324 # xar format
+    if _xar_sha1(packed).digest() != want:
         raise SystemExit(f"flatpkg: {path}: the TOC checksum does not match")
 
     def node_of(elem) -> dict:
@@ -242,17 +253,13 @@ def read_xar(path: Path) -> list:
         data_el = elem.find("data")
         start = heap + int(data_el.findtext("offset"))
         archived = blob[start : start + int(data_el.findtext("length"))]
-        if hashlib.sha1(archived).hexdigest() != data_el.findtext(
-            "archived-checksum"
-        ):  # nosec B324
+        if _xar_sha1(archived).hexdigest() != data_el.findtext("archived-checksum"):
             raise SystemExit(
                 f"flatpkg: {path}: {name} does not match its archived checksum"
             )
         style = data_el.find("encoding").get("style")
         data = zlib.decompress(archived) if style == ZLIB else archived
-        if hashlib.sha1(data).hexdigest() != data_el.findtext(
-            "extracted-checksum"
-        ):  # nosec B324
+        if _xar_sha1(data).hexdigest() != data_el.findtext("extracted-checksum"):
             raise SystemExit(f"flatpkg: {path}: {name} does not match its checksum")
         return {"name": name, "data": data}
 
@@ -369,13 +376,14 @@ def cmd_pkgbuild(opts) -> None:
         raise SystemExit("flatpkg: only --install-location / is supported")
     mtime = epoch()
     root = Path(opts.root)
-    hook = os.environ.get("FLATPKG_PAYLOAD_HOOK")
-    if hook:
+    if os.environ.get("FLATPKG_SIGN_PAYLOAD") == "1":
         # The Developer ID codesigning of every Mach-O in the payload
-        # (sign-linux.sh payload), after the Makefile staged it.
+        # (sign-linux.sh payload, beside this file), after the Makefile
+        # staged it.  A fixed command: the environment only switches it on
+        # (build-pkg.sh), it never names what runs.
         subprocess.run(
-            [*shlex.split(hook), str(root)], check=True
-        )  # nosec B603 # set by build-pkg.sh
+            ["bash", str(SIGN_LINUX), "payload", str(root)], check=True
+        )  # nosec B603 B607 # fixed script beside this file, no shell
     payload, files, kbytes = gzip_cpio(root, mtime)
     tree = []
     with tempfile.TemporaryDirectory() as tmp:

@@ -537,11 +537,12 @@ async def test_the_sums_repair_is_refused_without_a_post_quantum_key_or_restate(
     ops, monkeypatch, tmp_path
 ):
     policy = {"role": "storage", "repository": "/srv/b/h"}
-    installed, started = _storage_ops(ops, monkeypatch, NEW)
+    installed, started = _storage_ops(ops, monkeypatch, NEW)  # restate too old
     answer = await ops._start_storage_rekey(
         RID, PID, policy, {"policy_id": PID}, rekey.SUMS_ACTION
     )
     assert answer["reason"] == "tool_outdated" and "6.0.0.10" in answer["error"]
+    assert not installed and not started
     installed, started = _storage_ops(ops, monkeypatch, SUMS)
     key = tmp_path / f"{PID}.asc"
     key.write_text(OLD)  # an OpenPGP key: nothing post-quantum to write sums for

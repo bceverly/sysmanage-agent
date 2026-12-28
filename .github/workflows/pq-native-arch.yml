@@ -149,11 +149,11 @@ jobs:
       - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: block
-          # Allowed: no audit run of this job was available, so only
-          # what its steps fetch; anything else is refused and shows as an
-          # annotation.  A new endpoint: add it here.  GitHub's own are
-          # required by scripts/check_harden_runner.py (GITHUB_BASE).
+          egress-policy: audit
+          # Audit only: this list was written from the steps, never learned
+          # from an audit run, and blocked names nobody foresaw (2026-12-28).
+          # Audit until a run's StepSecurity insights give the real endpoints,
+          # then block with them.  Audit ignores the list below until then.
           allowed-endpoints: >-
             github.com:443
             api.github.com:443

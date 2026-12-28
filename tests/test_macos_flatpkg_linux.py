@@ -224,7 +224,7 @@ def test_relocated_install_location_is_refused(tmp_path):
 )
 def test_full_package_round_trip(tmp_path, monkeypatch):
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "1700000000")
-    monkeypatch.delenv("FLATPKG_PAYLOAD_HOOK", raising=False)
+    monkeypatch.delenv("FLATPKG_SIGN_PAYLOAD", raising=False)
     root = _payload(tmp_path)
     scripts = tmp_path / "scripts"
     scripts.mkdir()
@@ -280,3 +280,48 @@ def test_full_package_round_trip(tmp_path, monkeypatch):
         ]
     )
     assert out.read_bytes() == first, "same inputs, same bytes"
+
+
+class _Stop(Exception):
+    """Ends cmd_pkgbuild right after the payload step under test."""
+
+
+def _pkgbuild_payload_step(tmp_path, monkeypatch, env):
+    """The argv cmd_pkgbuild runs for the payload, with env set (None: none)."""
+    calls = []
+
+    def fake_run(argv, check):
+        calls.append((argv, check))
+
+    def stop(*_args):
+        raise _Stop
+
+    monkeypatch.setattr(fp.subprocess, "run", fake_run)
+    monkeypatch.setattr(fp, "gzip_cpio", stop)
+    for name in ("FLATPKG_SIGN_PAYLOAD", "FLATPKG_PAYLOAD_HOOK"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    opts = SimpleNamespace(install_location="/", root=str(tmp_path))
+    with pytest.raises(_Stop):
+        fp.cmd_pkgbuild(opts)
+    return calls
+
+
+def test_payload_signing_runs_only_the_fixed_script(tmp_path, monkeypatch):
+    calls = _pkgbuild_payload_step(tmp_path, monkeypatch, {"FLATPKG_SIGN_PAYLOAD": "1"})
+    assert calls == [
+        (
+            ["bash", str(HERE.resolve() / "sign-linux.sh"), "payload", str(tmp_path)],
+            True,
+        )
+    ]
+
+
+def test_the_environment_cannot_name_a_command(tmp_path, monkeypatch):
+    # The old hook variable named the command to run; it is ignored now.
+    hook = {"FLATPKG_PAYLOAD_HOOK": "touch /nonexistent/owned"}
+    assert not _pkgbuild_payload_step(tmp_path, monkeypatch, hook)
+    assert not _pkgbuild_payload_step(
+        tmp_path, monkeypatch, {"FLATPKG_SIGN_PAYLOAD": "yes"}
+    )
