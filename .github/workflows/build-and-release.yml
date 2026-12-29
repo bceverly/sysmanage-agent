@@ -1773,6 +1773,9 @@ jobs:
       - name: Say in the release notes that the package is signed
         env:
           VERSION: ${{ steps.build.outputs.version }}
+          # The native Mac job gets MACOS_TEAM_ID from macos-sign.sh; this job
+          # never runs it, so hand the notes step the Team ID itself.
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           bash scripts/macos-sign.sh notes signed "sysmanage-agent-${VERSION}-macos.pkg" \
             > installer/dist/macos-signing.md
