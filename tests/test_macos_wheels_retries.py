@@ -34,7 +34,8 @@ def test_an_attempt_runs_only_after_its_check_says_no_runner():
         assert jobs[check]["needs"] == [previous]
         assert jobs[check]["env"]["ATTEMPT_JOB"] == jobs[previous]["name"]
         assert jobs[check]["permissions"] == {"actions": "read"}
-        assert jobs[attempt]["needs"] == [check]
+        # reuse too: the attempt's cache key is the reuse job's inputs key.
+        assert jobs[attempt]["needs"] == ["reuse", check]
         assert f"needs.{check}.outputs.retry == 'true'" in jobs[attempt]["if"]
         # The first run step (Harden-Runner, a uses: step, comes before it).
         script = next(s["run"] for s in jobs[check]["steps"] if "run" in s)

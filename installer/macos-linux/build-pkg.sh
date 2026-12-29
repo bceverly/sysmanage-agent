@@ -21,9 +21,13 @@
 # published) that installer/macos-python/install-python-macos.sh --stage
 # fetches and checks.  So no Apple SDK or Xcode is involved.
 #
-# NOT the release path yet: the release still builds on a macOS runner.
-# This script stays a cross-check until a Linux-built, signed and notarized
-# package has passed pkgutil, spctl and installer on a real Mac.
+# The release builds the package with this on every tag and ships it only
+# when no Mac-built package settled in time (build-and-release.yml
+# build-macos-linux): a Mac-built package always wins until a Linux-built,
+# signed and notarized one has passed pkgutil, spctl and installer on a real
+# Mac.  The server's twin is sysmanage/installer/macos-linux/build-pkg.sh;
+# everything else in this folder is the same file in both repositories
+# (sysmanage/scripts/sync_cross_tooling.py).
 
 set -euo pipefail
 umask 022

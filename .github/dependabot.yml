@@ -1,6 +1,10 @@
 version: 2
 # Reviewers come from .github/CODEOWNERS: GitHub retired the `reviewers`
-# key in this file (removed here 2026-12-21).
+# key in this file (removed here 2026-12-21).  No `assignees` either
+# (2026-12-29): green minor and patch PRs merge themselves
+# (.github/workflows/dependabot-auto-merge.yml), and what needs Bryan -- a
+# failure, a major, a stuck PR, an alert with no fix -- goes to the one
+# "Dependabot needs you" issue (.github/workflows/dependabot-watch.yml).
 updates:
   # Python dependencies
   - package-ecosystem: "pip"
@@ -22,9 +26,10 @@ updates:
       time: "09:00"
     open-pull-requests-limit: 5
     # The runtime dependencies are hash-pinned in requirements-lock.txt,
-    # which Dependabot cannot regenerate: check out the PR branch, run
-    # `make lock-requirements`, commit requirements-lock.txt and push, or
-    # lint-requirements-lock fails the PR.
+    # which Dependabot cannot regenerate: .github/workflows/dependabot-lock-
+    # refresh.yml runs `make lock-requirements` on the PR branch and pushes
+    # the locks (2026-12-29); by hand, check out the branch, run it, commit
+    # and push, or lint-requirements-lock fails the PR.
     #
     # Generated and shared files are left alone: requirements-lock.txt and
     # requirements-prod.txt come from requirements.txt; requirements-sbom.txt
@@ -52,20 +57,23 @@ updates:
       - "requirements-safety.txt"
       - "requirements-semgrep.txt"
       - "requirements-supplychain.txt"
-    # Minor and patch bumps arrive together in one PR; a major bump comes as
-    # its own PR, so one breaking release cannot hold back all the others.
-    # The PR limit keeps the per-package major PRs to a few at a time.
+    # Minor and patch bumps arrive together in one PR, and every major bump
+    # together in a second one (2026-12-29), so a breaking release never
+    # holds back the minor and patch updates.  The minor-patch PR merges
+    # itself when CI passes; the major PR waits for Bryan.
     # Security fixes stay in one PR whatever their size (2026-12-14).
     groups:
       pip-minor-patch:
         applies-to: version-updates
         update-types: ["minor", "patch"]
         patterns: ["*"]
+      pip-major:
+        applies-to: version-updates
+        update-types: ["major"]
+        patterns: ["*"]
       pip-security:
         applies-to: security-updates
         patterns: ["*"]
-    assignees:
-      - "bceverly"
     commit-message:
       prefix: "deps"
       include: "scope"
@@ -98,18 +106,20 @@ updates:
       day: "monday"
       time: "09:00"
     open-pull-requests-limit: 5
-    # Minor and patch bumps in one PR, a major bump in its own PR, all
+    # Minor and patch bumps in one PR, all major bumps in another, all
     # security fixes in one PR (as for pip above).
     groups:
       github-actions-minor-patch:
         applies-to: version-updates
         update-types: ["minor", "patch"]
         patterns: ["*"]
+      github-actions-major:
+        applies-to: version-updates
+        update-types: ["major"]
+        patterns: ["*"]
       github-actions-security:
         applies-to: security-updates
         patterns: ["*"]
-    assignees:
-      - "bceverly"
     commit-message:
       prefix: "ci"
       include: "scope"

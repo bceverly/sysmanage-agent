@@ -37,6 +37,8 @@ ATTEMPTS = (
 )
 PKG_ARTIFACT = "sysmanage-macos-pkg" if SERVER else "sysmanage-agent-macos-pkg"
 PKG_JOB = "Build macOS Package" if SERVER else "Build macOS .pkg Package"
+# The same package built, signed and notarized on Linux (installer/macos-linux).
+LINUX_JOB = "build-macos-pkg-linux" if SERVER else "build-macos-linux"
 WHEELS = "build-macos-x86_64-wheels"
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -72,16 +74,43 @@ def _names(job):
 
 def test_the_release_needs_no_macos_job():
     """No job on a macOS RUNNER: those wait for a runner for up to a day.
-    The Linux-built package (build-macos-linux, ubuntu, optional) may be
-    waited for; it is never in the `if`."""
+    The Linux-built package (LINUX_JOB, ubuntu, optional) is waited for; it
+    is never in the `if`."""
     jobs = _jobs()
     release = jobs["release"]
     on_mac = [n for n in _needs(release) if "macos" in str(jobs[n].get("runs-on", ""))]
     assert not on_mac
     assert "macos" not in str(release["if"])
-    linux = jobs.get("build-macos-linux")  # the agent's Linux-built fallback
-    if linux is not None:
-        assert "ubuntu" in str(linux["runs-on"]) and linux["continue-on-error"] is True
+    linux = jobs[LINUX_JOB]
+    assert "ubuntu" in str(linux["runs-on"]) and linux["continue-on-error"] is True
+    assert LINUX_JOB in _needs(release)
+    assert linux["name"] == f"{PKG_JOB} on Linux (fallback)"
+
+
+def test_the_linux_built_package_ships_only_when_no_mac_package_settled():
+    """A Mac-built package always wins; the Linux one ships only in its
+    absence and never when the macOS tests failed, and its artifact is never
+    published under its own name."""
+    jobs = _jobs()
+    linux = jobs[LINUX_JOB]
+    upload = next(s for s in linux["steps"] if "upload-artifact" in s.get("uses", ""))
+    linux_artifact = upload["with"]["name"]
+    assert linux_artifact == f"{PKG_ARTIFACT}-linux"
+    assert linux["environment"] == "release"
+    build = "\n".join(s.get("run", "") for s in linux["steps"])
+    assert "installer/macos-linux/build-pkg.sh" in build and "--notarize" in build
+    run = _step(jobs["release"], "Leave out the macOS builds that had not settled")[
+        "run"
+    ]
+    ship = run.index(f"mv artifacts/{linux_artifact} artifacts/{PKG_ARTIFACT}")
+    assert run.index(f"rm -rf artifacts/{PKG_ARTIFACT}\n") < ship
+    guard = run[:ship]
+    assert f"[ ! -d artifacts/{PKG_ARTIFACT} ]" in guard
+    assert '[ "$MACOS_TESTS" != failed ]' in guard
+    assert run.rstrip().count(f"rm -rf artifacts/{linux_artifact}") == 1
+    assert run.index(f"rm -rf artifacts/{linux_artifact}") > ship
+    legs = _step(jobs["release"], "List what is not in this release")["run"]
+    assert f'"{PKG_JOB} on Linux (fallback)"' in legs
 
 
 def test_the_macos_package_is_not_a_required_artifact():

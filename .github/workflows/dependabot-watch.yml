@@ -1,0 +1,92 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# The one place Dependabot asks Bryan for something (2026-12-29).  The same
+# file in all four repositories (scripts/sync_supply_chain_tooling.py).
+#
+# scripts/dependabot_gate.py watch keeps ONE open issue, "Dependabot needs
+# you", assigned to bceverly, listing: open Dependabot pull requests whose
+# checks failed (with the failing checks), those waiting for a review
+# (majors, and anything auto-merge was not turned on for), those open more
+# than 7 days, and open Dependabot alerts with no patched version.  The body
+# is rewritten in place (no mail); a comment is added only when the list
+# gained an item (mail); the issue closes when the list is empty.
+#
+# Runs when CI (or the lock refresh) finishes on a dependabot/ branch, and
+# daily for the alerts and the stale pull requests.  The alerts need the
+# SysManage GitHub App ("Dependabot alerts: Read"): GITHUB_TOKEN cannot read
+# them.  Without the App the issue says the alerts were not checked.
+name: Dependabot watch
+
+on:
+  # workflow_run's risk is running the triggering run's code or artifacts
+  # with this repository's secrets; this job checks out main's script only,
+  # downloads nothing and reads no field of that run.
+  workflow_run:  # zizmor: ignore[dangerous-triggers] checks out and runs nothing from the triggering run
+    workflows:
+      - CI/CD Pipeline
+      - Docs checks
+      - Dependabot lock refresh
+    types: [completed]
+    branches: ["dependabot/**"]
+  schedule:
+    - cron: "41 12 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dependabot-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Report what Dependabot needs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      issues: write
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # GitHub's API only; the base list scripts/check_harden_runner.py
+          # requires (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/dependabot_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: The App's token (Dependabot alerts)
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-vulnerability-alerts: read
+
+      - name: Update the "Dependabot needs you" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERTS_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          ASSIGNEE: bceverly
+        run: python3 scripts/dependabot_gate.py watch

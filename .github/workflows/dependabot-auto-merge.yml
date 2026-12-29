@@ -1,0 +1,147 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Dependabot minor and patch updates merge themselves once the required
+# checks pass (2026-12-29, Bryan: "notify me only if something failed or I
+# need to take some manual action").  The same file in all four
+# repositories (scripts/sync_supply_chain_tooling.py).
+#
+# On Dependabot's own pushes to its pull requests, the update types are read
+# from Dependabot's commit message ("update-type: version-update:semver-
+# minor") by scripts/dependabot_gate.py classify -- no third-party action.
+#   merge   every update is minor or patch: auto-merge (squash) is turned on,
+#           so GitHub merges when the required "All CI checks passed" check
+#           is green.  Nothing merges here directly, and nothing approves.
+#   major   labeled dependabot-major and left for Bryan.
+#   review  anything else (no update type, commits not Dependabot's):
+#           labeled dependabot-needs-review and left for Bryan.
+# A failure, a major or a stuck pull request then reaches Bryan through the
+# one "Dependabot needs you" issue (dependabot-watch.yml), not through mail
+# about each pull request.
+#
+# Auto-merge is only turned on when main REQUIRES the "All CI checks
+# passed" check (a ruleset or branch protection): without one GitHub would
+# merge at once, untested (sysmanage-professional-plus: no CI on pull
+# requests).  The token: the SysManage GitHub App's when Dependabot can read
+# its secrets (Dependabot runs see Dependabot secrets only: add
+# SYSMANAGE_APP_CLIENT_ID and SYSMANAGE_APP_PRIVATE_KEY there), so that a
+# ruleset may let the App merge without a code-owner review; otherwise the
+# built-in token, and the merge still waits for that review.
+name: Dependabot auto-merge
+
+on:
+  # pull_request (never pull_request_target): the run has the pull request's
+  # permissions only, and checks out main's copy of the script.
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    name: Merge minor and patch updates when CI passes
+    # Dependabot's own pull request (the author check is the gate), from this
+    # repository.  github.actor only skips pushes by anyone else (the lock
+    # refresh's App, a person): those would make classify see commits that
+    # are not Dependabot's and turn auto-merge off again.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'dependabot/') && github.actor == 'dependabot[bot]'  # zizmor: ignore[bot-conditions] the author check above is the gate; actor only skips other pushers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      # The labels (created on first use).
+      issues: write
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # GitHub's API only (gh); the base list scripts/check_harden_runner.py
+          # requires (GITHUB_BASE).
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+
+      # main's script, not the pull request's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/dependabot_gate.py
+          sparse-checkout-cone-mode: false
+
+      - name: The App's token (merges without a code-owner review if the ruleset allows the App)
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Classify the update and turn on auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          APP_TOKEN_OK: ${{ steps.app.outcome == 'success' }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          REQUIRED_CHECK: All CI checks passed
+        run: |
+          set -euo pipefail
+          label() {
+            gh label create "$1" --repo "$REPO" --color "$2" --description "$3" 2>/dev/null || true
+            gh pr edit "$PR" --repo "$REPO" --add-label "$1"
+          }
+          hold() {
+            # A later push may have made a minor update a major one.
+            GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PR" --repo "$REPO" --disable-auto 2>/dev/null || true
+          }
+          gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" \
+            --jq '.[] | {login: (.author.login // ""), message: .commit.message}' |
+            jq -s . > "$RUNNER_TEMP/commits.json"
+          verdict="$(python3 scripts/dependabot_gate.py classify < "$RUNNER_TEMP/commits.json")"
+          echo "Verdict: $verdict"
+          case "$verdict" in
+            merge) ;;
+            major)
+              label dependabot-major B60205 "A Dependabot major update: Bryan reviews it"
+              hold
+              exit 0 ;;
+            *)
+              label dependabot-needs-review FBCA04 "A Dependabot update that cannot merge itself"
+              hold
+              exit 0 ;;
+          esac
+          # The check main requires, from its rulesets and its branch
+          # protection (either may be absent or unreadable).
+          required="$( {
+            gh api "repos/$REPO/rules/branches/$BASE" \
+              --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' || true
+            gh api "repos/$REPO/branches/$BASE" \
+              --jq '.protection.required_status_checks.contexts[]?' || true
+          } 2>/dev/null )"
+          if ! printf '%s\n' "$required" | grep -Fxq "$REQUIRED_CHECK"; then
+            echo "::warning::$BASE does not require \"$REQUIRED_CHECK\": auto-merge would merge untested, so it is left off."
+            label dependabot-needs-review FBCA04 "A Dependabot update that cannot merge itself"
+            exit 0
+          fi
+          if [ "$APP_TOKEN_OK" != true ]; then
+            echo "::warning::No token from the SysManage App (Dependabot secrets SYSMANAGE_APP_CLIENT_ID / SYSMANAGE_APP_PRIVATE_KEY): auto-merge is turned on with GITHUB_TOKEN and waits for any required review."
+          fi
+          GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PR" --repo "$REPO" --auto --squash
+          echo "Auto-merge is on: GitHub merges #$PR when \"$REQUIRED_CHECK\" passes."

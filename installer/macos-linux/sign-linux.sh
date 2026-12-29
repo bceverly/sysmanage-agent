@@ -11,7 +11,10 @@
 # secure timestamp, the agent's Python under the fixed identifier
 # org.sysmanage.agent.python with installer/macos-signing/python.entitlements,
 # the .pkg signed with the Developer ID Installer certificate, then
-# notarized and stapled.
+# notarized and stapled.  Same file in sysmanage and sysmanage-agent
+# (scripts/sync_cross_tooling.py in sysmanage keeps the copy equal); the
+# server's two packages (server and canary) hold no Mach-O file today, so
+# `payload` signs nothing there and `check` counts none.
 #
 #   payload <dir>      codesign every Mach-O under <dir> (FLATPKG_SIGN_PAYLOAD=1)
 #   pkg <pkg>...       the Developer ID Installer signature, in place

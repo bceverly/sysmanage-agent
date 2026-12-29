@@ -4,13 +4,16 @@
 
 """The macOS flat package built on Linux (installer/macos-linux/flatpkg.py).
 
-A proof, not yet the release path: flatpkg.py stands in for pkgbuild and
-productbuild so `make installer-pkg` runs on Linux.  These tests check the
-formats themselves (xar header, TOC checksums, odc cpio, the Distribution
-productbuild writes) and the permission rule (a umask 002 build machine never
-yields a group-writable root:wheel payload).  The Bom needs bomutils' mkbom;
-that test is skipped where it is not installed.  Only a real Mac proves
-Installer and Gatekeeper accept the result.
+flatpkg.py stands in for pkgbuild and productbuild so the Makefiles' macOS
+package targets (`make installer-pkg` in sysmanage-agent, `make
+installer-macos` in sysmanage) run on Linux; the releases ship the result
+when no Mac-built package settled in time.  These tests check the formats
+themselves (xar header, TOC checksums, odc cpio, the Distribution and the
+Resources folder productbuild writes) and the permission rule (a umask 002
+build machine never yields a group-writable root:wheel payload).  The Bom
+needs bomutils' mkbom; that test is skipped where it is not installed.  Only
+a real Mac proves Installer and Gatekeeper accept the result.  Same file in
+sysmanage and sysmanage-agent (scripts/sync_cross_tooling.py in sysmanage).
 """
 
 import gzip
@@ -159,6 +162,40 @@ def test_distribution_as_productbuild_writes_it():
         fp.distribution(xml, {})
 
 
+def test_resources_are_a_folder_and_must_hold_what_the_distribution_names(tmp_path):
+    """productbuild --resources (sysmanage's server and canary packages):
+    the folder goes in as Resources/, and a conclusion file it lacks is
+    refused here rather than missing on the Mac."""
+    res = tmp_path / "resources"
+    (res / "en.lproj").mkdir(parents=True)
+    (res / "conclusion.html").write_text("<p>done</p>")
+    (res / "en.lproj" / "welcome.html").write_text("<p>hi</p>")
+    tree = fp.resource_tree(res)
+    names = [path for path, _node in fp.flatten(tree)]
+    assert names == ["conclusion.html", "en.lproj", "en.lproj/welcome.html"]
+    doc = fp.ElementTree.fromstring(
+        '<installer-gui-script><conclusion file="conclusion.html"/>'
+        '<welcome file="welcome.html"/></installer-gui-script>'
+    )
+    fp.check_resources(doc, tree)
+    missing = fp.ElementTree.fromstring(
+        '<installer-gui-script><readme file="readme.html"/></installer-gui-script>'
+    )
+    with pytest.raises(SystemExit):
+        fp.check_resources(missing, tree)
+    with pytest.raises(SystemExit):
+        fp.check_resources(missing, [])
+
+
+@posix_only
+def test_a_link_in_resources_is_refused(tmp_path):
+    res = tmp_path / "resources"
+    res.mkdir()
+    (res / "link.html").symlink_to("/etc/passwd")
+    with pytest.raises(SystemExit):
+        fp.resource_tree(res)
+
+
 def test_cksum_matches_posix_cksum():
     # `printf abc | cksum` -> 1219131554
     assert fp.cksum(b"abc") == 1219131554
@@ -236,14 +273,20 @@ def test_full_package_round_trip(tmp_path, monkeypatch):
     dist = tmp_path / "distribution.xml"
     dist.write_text(
         '<installer-gui-script minSpecVersion="1">'
+        '<conclusion file="conclusion.html" mime-type="text/html"/>'
         '<pkg-ref id="com.sysmanage.agent" onConclusion="none">c.pkg</pkg-ref></installer-gui-script>'
     )
+    resources = tmp_path / "resources"
+    resources.mkdir()
+    (resources / "conclusion.html").write_text("<p>done</p>")
     out = tmp_path / "out.pkg"
     fp.main(
         [
             "productbuild",
             "--distribution",
             str(dist),
+            "--resources",
+            str(resources),
             "--package-path",
             str(tmp_path),
             str(out),
@@ -256,8 +299,11 @@ def test_full_package_round_trip(tmp_path, monkeypatch):
         "c.pkg/Payload",
         "c.pkg/Scripts",
         "c.pkg/PackageInfo",
+        "Resources",
+        "Resources/conclusion.html",
         "Distribution",
     }
+    assert files["Resources/conclusion.html"]["data"] == b"<p>done</p>"
     bom = tmp_path / "Bom"
     bom.write_bytes(files["c.pkg/Bom"]["data"])
     payload = _read_cpio(gzip.decompress(files["c.pkg/Payload"]["data"]))
@@ -274,6 +320,8 @@ def test_full_package_round_trip(tmp_path, monkeypatch):
             "productbuild",
             "--distribution",
             str(dist),
+            "--resources",
+            str(resources),
             "--package-path",
             str(tmp_path),
             str(out),

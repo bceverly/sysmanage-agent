@@ -7,20 +7,27 @@
 
     flatpkg.py pkgbuild --root DIR --scripts DIR --identifier ID --version V
                         --install-location / OUT.pkg
-    flatpkg.py productbuild --distribution XML --package-path DIR OUT.pkg
+    flatpkg.py productbuild --distribution XML [--resources DIR]
+                            --package-path DIR OUT.pkg
     flatpkg.py list PKG          the files of a flat package (xar TOC)
     flatpkg.py extract PKG DIR   unpack a flat package
 
-Only the options `make installer-pkg` passes are accepted; anything else is
-refused rather than ignored.  installer/macos-linux/bin/pkgbuild and
-productbuild call this, so the Makefile target runs unchanged on Linux.
+Only the options the Makefiles' macOS package targets pass (`make
+installer-pkg` in sysmanage-agent; `make installer-macos` and
+`installer-macos-canary` in sysmanage, which add --resources) are accepted;
+anything else is refused rather than ignored.  installer/macos-linux/bin/
+pkgbuild and productbuild call this, so those targets run unchanged on Linux.
+Same file in sysmanage and sysmanage-agent (scripts/sync_cross_tooling.py in
+sysmanage keeps the copy equal).
 
 A flat package is a xar archive: a 28-byte header, a zlib-compressed XML
 table of contents, then the heap (the TOC's SHA-1, then each file).  A
 component package holds Bom (mkbom, from bomutils: the receipt's file list),
 Payload (gzip of an odc cpio of the root, every entry owned by root:wheel),
 Scripts (the same, of the scripts folder) and PackageInfo; a product package
-holds the component package as a folder plus Distribution, as productbuild
+holds the component package as a folder plus Distribution (and, with
+--resources, the Resources folder the Distribution's conclusion, welcome,
+readme, license and background files are read from), as productbuild
 writes them.  Signing (the Developer ID Installer signature in the TOC) is
 rcodesign's job afterwards (installer/macos-linux/sign-linux.sh).
 
@@ -231,7 +238,7 @@ def write_xar(out: Path, tree: list, mtime: int) -> None:
 def read_xar(path: Path) -> list:
     """The tree of a xar archive (as write_xar takes it), checksums checked."""
     blob = path.read_bytes()
-    magic, hsize, _version, packed_len, _toc_len, cksum = XAR_HEADER.unpack_from(blob)
+    magic, hsize, _, packed_len, _, cksum = XAR_HEADER.unpack_from(blob)
     if magic != XAR_MAGIC or cksum != XAR_CKSUM_SHA1:
         raise SystemExit(f"flatpkg: {path} is not a SHA-1 xar archive")
     packed = blob[hsize : hsize + packed_len]
@@ -435,11 +442,45 @@ def distribution(xml: bytes, components: dict) -> bytes:
     )
 
 
+# The Distribution elements whose file= names a file of the Resources folder.
+RESOURCE_ELEMENTS = ("welcome", "readme", "license", "conclusion", "background")
+
+
+def resource_tree(base: Path) -> list:
+    """The xar tree of a --resources folder (every file and folder, sorted)."""
+    tree = []
+    for path in sorted(base.iterdir()):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise SystemExit(f"flatpkg: {path}: only files and folders go in Resources")
+        if path.is_dir():
+            tree.append({"name": path.name, "children": resource_tree(path)})
+        else:
+            tree.append({"name": path.name, "data": path.read_bytes()})
+    return tree
+
+
+def check_resources(doc, resources: list) -> None:
+    """Every file the Distribution names is in Resources (or a .lproj in it),
+    as Installer looks for it: refused here rather than missing on the Mac."""
+    have = {path.split("/")[-1] for path, node in flatten(resources) if "data" in node}
+    for tag in RESOURCE_ELEMENTS:
+        for elem in doc.findall(tag):
+            name = elem.get("file")
+            if name and name not in have:
+                raise SystemExit(
+                    f"flatpkg: the Distribution's <{tag}> names {name}, which"
+                    " --resources does not hold"
+                )
+
+
 def cmd_productbuild(opts) -> None:
-    """A product package: the component packages as folders + Distribution."""
+    """A product package: the component packages as folders + Distribution,
+    and the Resources folder when --resources is given."""
     mtime = epoch()
     xml = Path(opts.distribution).read_bytes()
     doc = ElementTree.fromstring(xml)  # nosec B314 # our own Makefile's file
+    resources = resource_tree(Path(opts.resources)) if opts.resources else []
+    check_resources(doc, resources)
     tree = []
     infos = {}
     for ref in doc.findall("pkg-ref"):
@@ -449,6 +490,8 @@ def cmd_productbuild(opts) -> None:
         inner = read_xar(Path(opts.package_path) / name)
         infos[name] = next(n["data"] for n in inner if n["name"] == "PackageInfo")
         tree.append({"name": name, "children": inner})
+    if resources:
+        tree.append({"name": "Resources", "children": resources})
     tree.append({"name": "Distribution", "data": distribution(xml, infos)})
     write_xar(Path(opts.output), tree, mtime)
 
@@ -486,7 +529,7 @@ def read_bom(path: Path) -> dict:
     blob = path.read_bytes()
     if blob[:8] != b"BOMStore":
         raise SystemExit(f"flatpkg: {path} is not a Bom")
-    index_off, _index_len, vars_off = struct.unpack_from(">III", blob, 16)
+    index_off, _, vars_off = struct.unpack_from(">III", blob, 16)
 
     def block(i: int) -> bytes:
         addr, length = struct.unpack_from(">II", blob, index_off + 4 + 8 * i)
@@ -555,6 +598,7 @@ def parse(argv: list):
     pkg.add_argument("output")
     prod = sub.add_parser("productbuild", allow_abbrev=False)
     prod.add_argument("--distribution", required=True)
+    prod.add_argument("--resources")
     prod.add_argument("--package-path", required=True)
     prod.add_argument("output")
     lst = sub.add_parser("list")

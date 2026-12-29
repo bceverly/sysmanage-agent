@@ -19,8 +19,15 @@
 #
 # Server twin: sysmanage/.github/workflows/macos-x86_64-wheels.yml.
 #
-# The wheels are cached until the lock, the pins or the build change; this
-# also runs on main when they do, so a release finds the cache.
+# Rebuilt only when what they are built from changes (2026-12-29): the
+# inputs key (installer/macos-wheels/reuse.py key) covers the locked source
+# archives of the projects with no x86_64 macOS wheel (both digests), the
+# build files and the toolchain pins, and nothing else of the lock.  With
+# the same key the Ubuntu reuse job takes them from the cache or, failing
+# that, from the previous release (held to both published digests, the
+# release's ML-DSA-87-signed SHA-512 list and airgap_wheels.py selfbuilt's
+# checks): no Mac runner.  A new key builds on the Mac; this also runs on
+# main when the inputs change, so a release finds the cache.
 name: Intel macOS wheels (x86_64)
 
 on:
@@ -57,9 +64,10 @@ jobs:
   reuse:
     name: Intel macOS wheels (reuse)
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
-      hit: ${{ steps.cache.outputs.cache-hit }}
+      hit: ${{ steps.decide.outputs.hit }}
+      key: ${{ steps.inputs.outputs.key }}
     steps:
       - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -89,16 +97,88 @@ jobs:
         with:
           persist-credentials: false
 
+      # What build.sh would build (airgap_wheels.py missing, with the same
+      # locks and pinned pip as build.sh) and the key of everything the
+      # wheels are built from.  Downloads go to the runner's temp folder.
+      - name: The inputs key of the wheels
+        id: inputs
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/macos-wheels-inputs"
+          python3 -m venv "$W/venv"
+          "$W/venv/bin/python" -m pip install --quiet --disable-pip-version-check \
+            --require-hashes -r requirements-lock-pip.txt
+          PYV="$(python3 -I installer/macos-wheels/reuse.py python .)"
+          "$W/venv/bin/python" -I scripts/airgap_wheels.py missing \
+            requirements-lock.txt requirements-lock-pip.txt "$W/missing.txt" \
+            --target macos-x86_64 --python "$PYV" --keep "$W/have"
+          KEY="$(python3 -I installer/macos-wheels/reuse.py key . "$W/missing.txt" --show)"
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          echo "missing=$W/missing.txt" >> "$GITHUB_OUTPUT"
+          echo "Inputs key of the Intel macOS wheels: $KEY"
+
       - name: Reuse the wheels without a Mac
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: macos-x86_64-wheels
-          key: macos-x86_64-wheels-${{ hashFiles('requirements-lock.txt', 'requirements-lock-pip.txt', 'requirements-lock-build.txt', 'installer/macos-wheels/**', 'installer/bsd-python/pins', 'installer/macos-python/install-python-macos.sh', 'scripts/airgap_wheels.py') }}
+          key: macos-x86_64-wheels-${{ steps.inputs.outputs.key }}
           enableCrossOsArchive: true
 
+      # Not cached (GitHub evicts caches after a week unused): the newest
+      # published release that carries the wheels, when its record has the
+      # same inputs key.  Its SHA-512 lists count only when their ML-DSA-87
+      # signature verifies against the pinned public key.
+      - name: Reuse the previous release's wheels
+        id: release
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEY: ${{ steps.inputs.outputs.key }}
+          MISSING: ${{ steps.inputs.outputs.missing }}
+        run: |
+          set -uo pipefail
+          tag="$(gh api "repos/$REPO/releases?per_page=20" --jq '[.[] | select(.draft == false and .prerelease == false)
+            | select(any(.assets[]; .name == "macos-x86_64-wheels.json"))][0].tag_name // empty')" || tag=""
+          if [ -z "$tag" ]; then echo "No published release carries the Intel macOS wheels: the Mac builds them."; exit 0; fi
+          prev="$RUNNER_TEMP/macos-wheels-prev"
+          rm -rf "$prev" && mkdir -p "$prev"
+          if ! gh release download "$tag" --repo "$REPO" --dir "$prev" \
+               --pattern 'macos-x86_64-wheels.json*' --pattern '*.whl' --pattern '*.whl.sha256' \
+               --pattern '*.whl.sha512' --pattern 'SHA512SUMS*.txt' --pattern 'SHA512SUMS*.txt.pq.sig'; then
+            echo "Could not download $tag's wheels: the Mac builds them."; exit 0
+          fi
+          sums=()
+          for list in "$prev"/SHA512SUMS*.txt; do
+            [ -f "$list" ] || continue
+            if bash scripts/release-pq-sign.sh verify "$list" scripts/release-pq-public-key.pem --require; then
+              sums+=(--sums "$list")
+            fi
+          done
+          if [ "${#sums[@]}" -eq 0 ]; then echo "$tag has no verified SHA-512 list: the Mac builds the wheels."; exit 0; fi
+          # The inputs step's venv: airgap_wheels.py needs packaging (pip's own).
+          if "$RUNNER_TEMP/macos-wheels-inputs/venv/bin/python" -I installer/macos-wheels/reuse.py check \
+               "$prev" "$KEY" macos-x86_64-wheels \
+               requirements-lock.txt requirements-lock-pip.txt --missing "$MISSING" "${sums[@]}"; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            echo "Reused the Intel macOS wheels of $tag."
+          fi
+
+      - name: Did the wheels come without a Mac?
+        id: decide
+        env:
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+          RELEASE_HIT: ${{ steps.release.outputs.hit }}
+        run: |
+          if [ "$CACHE_HIT" = true ] || [ "$RELEASE_HIT" = true ]; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload the wheels
-        if: steps.cache.outputs.cache-hit == 'true'
+        if: steps.decide.outputs.hit == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-x86_64-wheels
@@ -127,12 +207,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # The reuse job's inputs key (every attempt needs that job for it);
+      # the run id when it has none, so nothing is shared under an empty key.
       - name: Reuse the wheels
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: macos-x86_64-wheels
-          key: macos-x86_64-wheels-${{ hashFiles('requirements-lock.txt', 'requirements-lock-pip.txt', 'requirements-lock-build.txt', 'installer/macos-wheels/**', 'installer/bsd-python/pins', 'installer/macos-python/install-python-macos.sh', 'scripts/airgap_wheels.py') }}
+          key: macos-x86_64-wheels-${{ needs.reuse.outputs.key || github.run_id }}
           enableCrossOsArchive: true
 
       # Builds, checks every extension is x86_64 only (and cryptography links
@@ -245,7 +327,7 @@ jobs:
     name: Intel macOS wheels (attempt 2)
     runs-on: macos-latest
     timeout-minutes: 90
-    needs: [wheels-runner-check-1]
+    needs: [reuse, wheels-runner-check-1]
     if: ${{ !cancelled() && needs.wheels-runner-check-1.outputs.retry == 'true' }}
     steps: *wheels-steps
 
@@ -268,6 +350,6 @@ jobs:
     name: Intel macOS wheels (attempt 3)
     runs-on: macos-latest
     timeout-minutes: 90
-    needs: [wheels-runner-check-2]
+    needs: [reuse, wheels-runner-check-2]
     if: ${{ !cancelled() && needs.wheels-runner-check-2.outputs.retry == 'true' }}
     steps: *wheels-steps

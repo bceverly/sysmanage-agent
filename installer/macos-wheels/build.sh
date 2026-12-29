@@ -160,11 +160,14 @@ PY=$WORK/venv/bin/python
 "$PY" -I "$ROOT/scripts/airgap_wheels.py" missing "$@" "$WORK/missing.txt" \
 	--target macos-x86_64 --python "$HELPER_PYTHON" --keep "$WORK/have"
 NAMES=$(sed -n 's/^\([A-Za-z0-9._-]*\)==.*/\1/p' "$WORK/missing.txt" | paste -sd, -)
+# What these wheels are built from (reuse.py key): recorded, so a later
+# release with the same key reuses them without a Mac.
+KEY=$("$PY" -I "$HERE/reuse.py" key "$ROOT" "$WORK/missing.txt")
 rm -f "$OUT"/*.whl "$OUT"/*.sha256 "$OUT"/*.sha512
 if [ -z "$NAMES" ]; then
 	echo "build.sh: every locked project has an x86_64 macOS wheel; nothing to build"
 	"$PY" -I "$HERE/record.py" "$OUT" "$WORK/none" "$HELPER_PYTHON" "$OPENSSL_VERSION" \
-		"$MACOS_RUST_TOOLCHAIN" "$DT"
+		"$MACOS_RUST_TOOLCHAIN" "$DT" "$KEY"
 	exit 0
 fi
 echo "build.sh: building $NAMES for macOS x86_64 (CPython $HELPER_PYTHON)"
@@ -208,5 +211,5 @@ fi
 
 cp "$WORK"/built/*.whl "$OUT"/
 "$PY" -I "$HERE/record.py" "$OUT" "$WORK/sdist" "$HELPER_PYTHON" "$OPENSSL_VERSION" \
-	"$MACOS_RUST_TOOLCHAIN" "$DT"
+	"$MACOS_RUST_TOOLCHAIN" "$DT" "$KEY"
 ls -l "$OUT"

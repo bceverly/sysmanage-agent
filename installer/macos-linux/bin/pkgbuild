@@ -3,7 +3,9 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 #
-# pkgbuild for Linux: installer/macos-linux/flatpkg.py, so `make installer-pkg`
-# runs unchanged there (installer/macos-linux/build-pkg.sh puts this folder
-# first on PATH).
+# pkgbuild for Linux: installer/macos-linux/flatpkg.py, so the Makefile's
+# macOS package target (`make installer-pkg` in sysmanage-agent, `make
+# installer-macos` in sysmanage) runs unchanged there (each repository's
+# installer/macos-linux/build-pkg.sh puts this folder first on PATH).  Same
+# file in sysmanage and sysmanage-agent (scripts/sync_cross_tooling.py).
 exec python3 -I "$(dirname "$0")/../flatpkg.py" pkgbuild "$@"

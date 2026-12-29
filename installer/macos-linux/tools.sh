@@ -16,6 +16,9 @@
 #     refused unless its SHA-256 matches.  A build tool only: nothing of it
 #     ships in the package.
 #
+# Same file in sysmanage and sysmanage-agent (scripts/sync_cross_tooling.py
+# in sysmanage keeps the copy equal).
+#
 # Usage: tools.sh [DIR]   (default ${MACPKG_TOOLS:-$HOME/.cache/macpkg-tools})
 # Prints the bin folder to put on PATH.  Never pipes a download into a shell.
 

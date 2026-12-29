@@ -5,12 +5,14 @@
 
 """The record of the wheels installer/macos-wheels/build.sh built (ROADMAP 28.35).
 
-    record.py OUT SDISTS PYTHON OPENSSL RUST DEPLOYMENT_TARGET
+    record.py OUT SDISTS PYTHON OPENSSL RUST DEPLOYMENT_TARGET [INPUTS_KEY]
 
 OUT/macos-x86_64-wheels.json names, for every wheel in OUT, the locked source
 archive in SDISTS it was built from, with both digests of each, and the
-toolchain; then every file in OUT gets a .sha256 and a .sha512 beside it (GNU
-format, as scripts/release-checksums.sh writes them).  The air-gap media
+toolchain, and the inputs key (reuse.py key: what the wheels are built
+from; a later release with the same key reuses them without a Mac); then
+every file in OUT gets a .sha256 and a .sha512 beside it (GNU format, as
+scripts/release-checksums.sh writes them).  The air-gap media
 build (scripts/airgap_wheels.py selfbuilt) holds the wheels to all of it.
 Same file in sysmanage and sysmanage-agent.
 """
@@ -43,7 +45,7 @@ def digests(path: Path) -> tuple:
     return hashlib.sha256(data).hexdigest(), hashlib.sha512(data).hexdigest()
 
 
-def record(out: Path, sdists: Path, toolchain: dict) -> dict:
+def record(out: Path, sdists: Path, toolchain: dict, inputs_key: str = "") -> dict:
     """The record of the wheels in ``out``; a wheel with no source fails."""
     sources = {}
     if sdists.is_dir():
@@ -67,13 +69,16 @@ def record(out: Path, sdists: Path, toolchain: dict) -> dict:
                 "sdist_sha512": src512,
             }
         )
-    return {
+    made = {
         "schema": 1,
         "target": "macos-x86_64",
         "built_by": "SysManage (installer/macos-wheels/build.sh)",
         "toolchain": toolchain,
         "wheels": wheels,
     }
+    if inputs_key:
+        made["inputs_key"] = inputs_key
+    return made
 
 
 def write_sidecars(out: Path) -> None:
@@ -88,14 +93,15 @@ def write_sidecars(out: Path) -> None:
 
 def main(argv=None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if len(args) != 6:
+    if len(args) not in (6, 7):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     out, sdists = Path(args[0]), Path(args[1])
     toolchain = dict(
-        zip(("python", "openssl", "rust", "macos_deployment_target"), args[2:])
+        zip(("python", "openssl", "rust", "macos_deployment_target"), args[2:6])
     )
-    text = json.dumps(record(out, sdists, toolchain), indent=2) + "\n"
+    key = args[6] if len(args) == 7 else ""
+    text = json.dumps(record(out, sdists, toolchain, key), indent=2) + "\n"
     (out / RECORD).write_text(text, encoding="utf-8")
     write_sidecars(out)
     return 0

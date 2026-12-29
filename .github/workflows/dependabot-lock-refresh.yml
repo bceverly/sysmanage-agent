@@ -1,0 +1,215 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+# Remake the hash-pinned locks on a Dependabot pull request (2026-12-29).
+# The same file in sysmanage, sysmanage-agent and sysmanage-professional-plus
+# (scripts/sync_supply_chain_tooling.py).
+#
+# Dependabot changes requirements.txt (or frontend/package*.json) but cannot
+# run the lock tool, so its pip pull requests always failed
+# lint-requirements-lock and waited for Bryan.  On Dependabot's own pushes:
+#
+#   regenerate  (no secrets, read-only token) refuses a pull request that
+#               changes anything but dependency files, then runs what a
+#               person would: scripts/dependabot_refresh.py derive (the test
+#               lock's derive line), `make lock-requirements` (newest
+#               releases at least 7 days old, as python-lock.yml; no cooldown
+#               on a security update) and dependabot_refresh.py pkgjsons (the
+#               FreeBSD port's package copies).  The result is a patch,
+#               checked to touch only those generated files.
+#   push        applies that patch to the branch Dependabot pushed, checks it
+#               again, and pushes it as the SysManage GitHub App: a push made
+#               with GITHUB_TOKEN would start no CI.  The App's token exists
+#               only in this job, which runs nothing from the pull request.
+#
+# What it needs: SYSMANAGE_APP_CLIENT_ID and SYSMANAGE_APP_PRIVATE_KEY as
+# DEPENDABOT secrets (Dependabot runs cannot read Actions secrets), the App
+# with Contents: read and write.  .semgrep-accepted.json entries whose locked
+# version moved are only warned about: a person re-reads those findings.
+name: Dependabot lock refresh
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-lock-refresh-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    name: Regenerate the locks
+    # Dependabot's own pip or npm pull request (the author check is the
+    # gate), from this repository.  github.actor only skips pushes by anyone
+    # else: the App's own push of the locks must not start another refresh.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.event.pull_request.head.ref, 'dependabot/pip/') || startsWith(github.event.pull_request.head.ref, 'dependabot/npm_and_yarn/')) && github.actor == 'dependabot[bot]'  # zizmor: ignore[bot-conditions] the author check is the gate; actor only skips other pushers
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.patch.outputs.changed }}
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+          # Audit only: the lock tool's endpoints (PyPI, uv's download) were
+          # written from the steps, never learned from an audit run, like
+          # python-lock.yml's.  Block with them once a run's StepSecurity
+          # insights give the real endpoints.
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+            files.pythonhosted.org:443
+            objects.githubusercontent.com:443
+            pypi.org:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Only dependency files changed
+        id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
+          python3 scripts/dependabot_refresh.py paths < "$RUNNER_TEMP/files.txt" >> "$GITHUB_OUTPUT"
+
+      - name: Re-lock the Python dependencies
+        if: steps.paths.outputs.pip == 'yes'
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          python3 scripts/dependabot_refresh.py derive
+          case "$HEAD_REF" in
+            *security*) echo "A security update: no cooldown." ;;
+            *)
+              UV_EXCLUDE_NEWER="$(date -u -d "7 days ago" +%Y-%m-%dT%H:%M:%SZ)"
+              export UV_EXCLUDE_NEWER ;;
+          esac
+          make lock-requirements PYTHON3=python3 PYTHON_CMD=python3
+          make lint-requirements-lock PYTHON3=python3 PYTHON_CMD=python3
+
+      - name: Copy the npm manifests into the FreeBSD port
+        if: steps.paths.outputs.npm == 'yes'
+        run: |
+          python3 scripts/dependabot_refresh.py pkgjsons
+          python3 scripts/dependabot_refresh.py semgrep
+
+      - name: The patch (generated files only)
+        id: patch
+        run: |
+          set -euo pipefail
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to regenerate." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --cached --name-only | python3 scripts/dependabot_refresh.py generated
+          git diff --cached --binary > "$RUNNER_TEMP/refresh.patch"
+          { echo "Regenerated:"; git diff --cached --stat; } >> "$GITHUB_STEP_SUMMARY"
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the patch for the push job
+        if: steps.patch.outputs.changed == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependabot-refresh-patch
+          path: ${{ runner.temp }}/refresh.patch
+          retention-days: 1
+          if-no-files-found: error
+
+  push:
+    name: Push the regenerated locks
+    needs: regenerate
+    if: needs.regenerate.outputs.changed == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+          # Audit only: new job, no run has shown its endpoints yet (the
+          # artifact download's storage hosts); move it to block with its
+          # allowed-endpoints once one has.
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            codeload.github.com:443
+
+      - name: A token from the App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      # Credentials stay in this checkout ON PURPOSE: the last step pushes the
+      # branch as the App.  No artifact is uploaded from this job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dependabot-refresh-patch
+          path: ${{ runner.temp }}/patch
+
+      # The one script run here is this branch's scripts/dependabot_refresh.py,
+      # main's own copy: the regenerate job refused the pull request unless
+      # it changes dependency files only.
+      - name: Apply, check and push
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
+            echo "The branch moved on since this run started; the newer push's run regenerates it."
+            exit 0
+          fi
+          git apply --index "$RUNNER_TEMP/patch/refresh.patch"
+          git diff --cached --name-only | python3 scripts/dependabot_refresh.py generated
+          ID="$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${ID}+${SLUG}[bot]@users.noreply.github.com"
+          git commit -q -m "Regenerate the locks for this Dependabot update" \
+            -m "Made by .github/workflows/dependabot-lock-refresh.yml: make lock-requirements and the FreeBSD port's package copies."
+          git push -q origin "HEAD:refs/heads/$HEAD_REF"
+          echo "Pushed the regenerated locks to $HEAD_REF; CI runs again on it." >> "$GITHUB_STEP_SUMMARY"
