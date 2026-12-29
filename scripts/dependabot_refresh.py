@@ -301,9 +301,8 @@ def locked_pins(root=ROOT):
 def pypi_upload_time(name, version):
     """The newest upload time of ``name`` ``version``'s files on PyPI."""
     url = f"https://pypi.org/pypi/{name}/{version}/json"
-    with urllib.request.urlopen(
-        url, timeout=30
-    ) as reply:  # nosec B310 # fixed https PyPI URL
+    # The URL is always https://pypi.org (name and version come from our own lock).
+    with urllib.request.urlopen(url, timeout=30) as reply:  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected  # fmt: skip
         files = json.load(reply).get("urls") or []
     times = [f["upload_time_iso_8601"] for f in files if f.get("upload_time_iso_8601")]
     if not times:
