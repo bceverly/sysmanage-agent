@@ -55,10 +55,44 @@ b64decode() { "$PYTHON" -I -c 'import base64, sys; sys.stdout.buffer.write(base6
 p12() {
     local kind="$1" var file
     if [ "$kind" = app ]; then var=APPLE_DEVID_APP_P12; file="${MACPKG_APP_P12:-}"; else var=APPLE_DEVID_INSTALLER_P12; file="${MACPKG_INSTALLER_P12:-}"; fi
-    if [ -n "$file" ]; then printf '%s' "$file"; return; fi
-    [ -n "${!var:-}" ] || die "$var is not set (or MACPKG_${kind^^}_P12 for a test certificate)."
-    (umask 077; printf '%s' "${!var}" | b64decode > "$SECRET_DIR/$kind.p12") || die "$var is not valid base64."
+    if [ -z "$file" ]; then
+        [ -n "${!var:-}" ] || die "$var is not set (or MACPKG_${kind^^}_P12 for a test certificate)."
+        (umask 077; printf '%s' "${!var}" | b64decode > "$SECRET_DIR/$kind-full.p12") || die "$var is not valid base64."
+        file="$SECRET_DIR/$kind-full.p12"
+    fi
+    leaf_only_p12 "$file" "$SECRET_DIR/$kind.p12" || die "$var: no private key with its own certificate inside."
     printf '%s' "$SECRET_DIR/$kind.p12"
+}
+
+# leaf_only_p12 IN OUT: OUT holds IN's private key and only the certificate
+# of that key.  A Keychain export also carries the Developer ID G2 CA, and
+# rcodesign 0.29 then signs with the CA certificate: v3.16.1.64/.67's pkgs
+# had no BCE Associates certificate in them at all (2026-12-29).  OUT is
+# 3DES/SHA-1, the PKCS#12 encryption rcodesign can open.
+leaf_only_p12() {
+    local in="$1" out="$2" pass dir legacy=()
+    pass="$(password_file)"
+    dir="$(mktemp -d "$SECRET_DIR/leaf.XXXXXX")"
+    openssl pkcs12 -in "$in" -passin "file:$pass" -nokeys -noout >/dev/null 2>&1 || legacy=(-legacy)
+    (umask 077
+     openssl pkcs12 "${legacy[@]}" -in "$in" -passin "file:$pass" -nocerts -nodes -out "$dir/key.pem" 2>/dev/null &&
+     openssl pkcs12 "${legacy[@]}" -in "$in" -passin "file:$pass" -nokeys -out "$dir/all.pem" 2>/dev/null) ||
+        { rm -rf "$dir"; return 1; }
+    # The one certificate whose public key is the private key's.
+    local want n=0 cert
+    want="$(openssl pkey -in "$dir/key.pem" -pubout 2>/dev/null)"
+    awk -v d="$dir" '/-----BEGIN CERTIFICATE-----/ { n++; f = d "/c" n ".pem" } f { print > f } /-----END CERTIFICATE-----/ { f = "" }' "$dir/all.pem"
+    for cert in "$dir"/c*.pem; do
+        [ -f "$cert" ] || continue
+        if [ -n "$want" ] && [ "$(openssl x509 -in "$cert" -noout -pubkey 2>/dev/null)" = "$want" ]; then
+            mv "$cert" "$dir/leaf.pem"; n=1; break
+        fi
+    done
+    [ "$n" = 1 ] || { rm -rf "$dir"; return 1; }
+    (umask 077; openssl pkcs12 -export -inkey "$dir/key.pem" -in "$dir/leaf.pem" -passout "file:$pass" \
+        -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 -out "$out" 2>/dev/null) ||
+        { rm -rf "$dir"; return 1; }
+    rm -rf "$dir"
 }
 
 password_file() {
@@ -184,8 +218,16 @@ check_pkg() {
     # Apple's own certificates lead with UID=<team>, before CN= (a throwaway
     # test certificate starts at CN=), and the name may hold a comma
     # ("BCE Associates, Inc."): match CN= anywhere, tied to the team twice.
-    grep -q "subject: .*CN=Developer ID Installer: .*($2), OU=$2," <<<"$info" ||
+    if ! grep -q "subject: .*CN=Developer ID Installer: .*($2), OU=$2," <<<"$info"; then
+        # Say what signed it instead (certificate subjects are public), and
+        # how long the expected Team ID is: GitHub masks the ID itself, and
+        # a stray space or a wrong .p12 looked the same (2026-12-29).
+        printf 'sign-linux.sh: expected Team ID is %s characters; the package is signed by:\n' "${#2}" >&2
+        local signers
+        signers="$(grep -E '^ *- subject: ' <<<"$info" | grep -v 'CN=Timestamp\|CN=Apple Timestamp' | sort -u | sed 's/^ */  /')" || true
+        printf '%s\n' "${signers:-  (no certificate at all: the package is unsigned)}" >&2
         die "$1 carries no Developer ID Installer signature of Team ID $2"
+    fi
     grep -q 'rsa_signature_verifies: true' <<<"$info" || die "$1: the RSA signature does not verify"
     grep -q 'cms_signature_verifies: true' <<<"$info" || die "$1: the CMS signature does not verify"
     grep -q 'checksum_verifies: true' <<<"$info" || die "$1: the table of contents checksum does not verify"

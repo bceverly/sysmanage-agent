@@ -70,3 +70,48 @@ def test_another_team_is_refused(tmp_path):
 def test_an_application_certificate_is_refused(tmp_path):
     done = _check(tmp_path, APPLE.replace("Installer", "Application"))
     assert "carries no Developer ID Installer signature" in done.stderr
+
+
+def test_a_refusal_names_the_signer_it_found(tmp_path):
+    # 3.16.1.64/3.16.1.67 refused their packages and said nothing more: was
+    # it the .p12 or the Team ID?  Now the log shows the signer's subject.
+    wrong = APPLE.replace("Installer", "Application")
+    done = _check(tmp_path, wrong)
+    assert "expected Team ID is 10 characters" in done.stderr
+    assert "Developer ID Application: BCE Associates" in done.stderr
+
+
+def test_signing_uses_only_the_keys_own_certificate(tmp_path):
+    # A Keychain .p12 also carries the Developer ID G2 CA, and rcodesign then
+    # signed with the CA certificate (v3.16.1.64/.67, 2026-12-29).
+    def ssl(*args):
+        subprocess.run(  # nosec B603 B607  # openssl on fixed arguments
+            ["openssl", *args], cwd=tmp_path, check=True, capture_output=True, timeout=60
+        )  # fmt: skip
+
+    for name in ("ca", "leaf"):
+        ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+            "-keyout", f"{name}.key", "-out", f"{name}.crt", "-subj", f"/CN={name}")  # fmt: skip
+    (tmp_path / "pw").write_text("x", encoding="utf-8")
+    ssl("pkcs12", "-export", "-inkey", "leaf.key", "-in", "leaf.crt",
+        "-certfile", "ca.crt", "-passout", "pass:x", "-out", "full.p12")  # fmt: skip
+    secret = tmp_path / "secret"
+    secret.mkdir()
+    script = (
+        f'source <(sed -n "/^die()/p;/^p12() {{/,/^}}/p;/^leaf_only_p12() {{/,/^}}/p;'
+        f'/^password_file() {{/,/^}}/p" "{SCRIPT}"); SECRET_DIR="{secret}"; p12 installer'
+    )
+    env = dict(
+        os.environ,
+        MACPKG_INSTALLER_P12=str(tmp_path / "full.p12"),
+        MACPKG_P12_PASSWORD_FILE=str(tmp_path / "pw"),
+    )
+    done = subprocess.run(  # nosec B603 B607  # our own script's functions
+        ["bash", "-c", script], capture_output=True, text=True, check=True, timeout=60, env=env
+    )  # fmt: skip
+    out = subprocess.run(  # nosec B603 B607  # openssl on our own output
+        ["openssl", "pkcs12", "-in", done.stdout.strip(), "-passin", "pass:x", "-nokeys"],
+        capture_output=True, text=True, check=True, timeout=60,
+    )  # fmt: skip
+    assert out.stdout.count("BEGIN CERTIFICATE") == 1
+    assert "CN=leaf" in out.stdout or "CN = leaf" in out.stdout
