@@ -107,7 +107,10 @@ jobs:
             *security*) echo "A security update: no cooldown." ;;
             *)
               UV_EXCLUDE_NEWER="$(date -u -d "7 days ago" +%Y-%m-%dT%H:%M:%SZ)"
-              export UV_EXCLUDE_NEWER ;;
+              export UV_EXCLUDE_NEWER
+              # Never downgrade what the locks already pin (#688, 2026-12-29).
+              python3 scripts/dependabot_refresh.py keep-locked "$RUNNER_TEMP/uv-keep-locked.toml"
+              export UV_CONFIG_FILE="$RUNNER_TEMP/uv-keep-locked.toml" ;;
           esac
           make lock-requirements PYTHON3=python3 PYTHON_CMD=python3
           make lint-requirements-lock PYTHON3=python3 PYTHON_CMD=python3

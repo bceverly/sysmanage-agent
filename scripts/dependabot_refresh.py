@@ -26,6 +26,14 @@ waited for Bryan to run `make lock-requirements` on its branch.
               not a file the refresh may write (the locks, requirements-
               prod.txt, the port's package copies).  The job that pushes
               checks the patch with it again before it commits.
+  keep-locked FILE   with UV_EXCLUDE_NEWER set (the 7-day cooldown),
+              writes uv settings to FILE that exempt every version the
+              locks already pin from that cutoff, so the re-lock never
+              DOWNGRADES a project the base branch already ships.  Without
+              it a version under 7 days old on main was resolved away (#688,
+              2026-12-29: psycopg 3.3.11 -> 3.3.10 while the BSD psycopg-c
+              pin stayed 3.3.11).  Asks PyPI each pinned version's upload
+              time; the workflow points UV_CONFIG_FILE at FILE.
   semgrep     warns (exit 0) about .semgrep-accepted.json entries whose
               locked version moved: a person re-reads the finding, so it is
               not rewritten here (tests/test_filter_semgrep_sarif.py fails
@@ -38,10 +46,14 @@ sysmanage-professional-plus (scripts/sync_supply_chain_tooling.py).
 import argparse
 import fnmatch
 import json
+import os
 import re
 import shlex
 import shutil
 import sys
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -272,38 +284,121 @@ def stale_accepted(root=ROOT):
     return stale
 
 
+# --- keep-locked -----------------------------------------------------------------
+
+_PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)==([^\s;\\]+)", re.M)
+
+
+def locked_pins(root=ROOT):
+    """{(name, version)} every hash-pinned lock in the repository pins."""
+    pins = set()
+    for pattern in ("requirements-lock*.txt", "*/requirements-lock*.txt"):
+        for path in sorted(root.glob(pattern)):
+            pins.update(_PIN.findall(path.read_text(encoding="utf-8")))
+    return pins
+
+
+def pypi_upload_time(name, version):
+    """The newest upload time of ``name`` ``version``'s files on PyPI."""
+    url = f"https://pypi.org/pypi/{name}/{version}/json"
+    with urllib.request.urlopen(
+        url, timeout=30
+    ) as reply:  # nosec B310 # fixed https PyPI URL
+        files = json.load(reply).get("urls") or []
+    times = [f["upload_time_iso_8601"] for f in files if f.get("upload_time_iso_8601")]
+    if not times:
+        raise RefreshError(f"PyPI lists no files for {name}=={version}")
+    return _when(max(times))
+
+
+def _when(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def keep_locked(out, cutoff, root=ROOT, upload_time=pypi_upload_time):
+    """Write uv settings exempting each locked version newer than ``cutoff``
+    (up to its own upload time, so nothing newer slips in); the projects."""
+    limit = _when(cutoff)
+    pins = sorted(locked_pins(root))
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        times = list(pool.map(lambda pin: upload_time(*pin), pins))
+    kept = {}
+    for (name, _version), when in zip(pins, times):
+        if when > limit:
+            stamp = (when + timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            kept[name.lower()] = max(stamp, kept.get(name.lower(), stamp))
+    body = ", ".join(f'"{name}" = "{stamp}"' for name, stamp in sorted(kept.items()))
+    Path(out).write_text(
+        f"[pip]\nexclude-newer-package = {{ {body} }}\n", encoding="utf-8"
+    )
+    return sorted(kept)
+
+
 # --- command line ---------------------------------------------------------------
 
 
-def _run(command):
-    if command == "paths":
-        pip, npm = check_paths(sys.stdin.read().splitlines())
-        print(f"pip={'yes' if pip else 'no'}")
-        print(f"npm={'yes' if npm else 'no'}")
-    elif command == "generated":
-        names = check_generated(sys.stdin.read().splitlines())
-        print(f"[OK] {len(names)} generated file(s)", file=sys.stderr)
-    elif command == "derive":
-        print(f"[OK] {TEST_LOCK}: derive line {'updated' if derive() else 'current'}")
-    elif command == "pkgjsons":
-        for rel in copy_pkgjsons():
-            print(f"[OK] copied {rel}")
-    else:
-        for text in stale_accepted():
-            print(
-                "::warning title=.semgrep-accepted.json::"
-                f"{text}: re-read the finding and update the entry by hand"
-            )
+def _cmd_keep_locked(out):
+    cutoff = os.environ.get("UV_EXCLUDE_NEWER")
+    if not cutoff or not out:
+        raise RefreshError("keep-locked needs UV_EXCLUDE_NEWER and a FILE")
+    kept = keep_locked(out, cutoff)
+    print(
+        f"[OK] {len(kept)} locked version(s) newer than the cutoff kept: {' '.join(kept)}"
+    )
+
+
+def _cmd_paths(_out):
+    pip, npm = check_paths(sys.stdin.read().splitlines())
+    print(f"pip={'yes' if pip else 'no'}")
+    print(f"npm={'yes' if npm else 'no'}")
+
+
+def _cmd_generated(_out):
+    names = check_generated(sys.stdin.read().splitlines())
+    print(f"[OK] {len(names)} generated file(s)", file=sys.stderr)
+
+
+def _cmd_derive(_out):
+    print(f"[OK] {TEST_LOCK}: derive line {'updated' if derive() else 'current'}")
+
+
+def _cmd_pkgjsons(_out):
+    for rel in copy_pkgjsons():
+        print(f"[OK] copied {rel}")
+
+
+def _cmd_semgrep(_out):
+    for text in stale_accepted():
+        print(
+            "::warning title=.semgrep-accepted.json::"
+            f"{text}: re-read the finding and update the entry by hand"
+        )
+
+
+COMMANDS = {
+    "paths": _cmd_paths,
+    "generated": _cmd_generated,
+    "derive": _cmd_derive,
+    "pkgjsons": _cmd_pkgjsons,
+    "keep-locked": _cmd_keep_locked,
+    "semgrep": _cmd_semgrep,
+}
+
+
+def _run(command, out=None):
+    COMMANDS[command](out)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument(
-        "command", choices=("paths", "generated", "derive", "pkgjsons", "semgrep")
+        "command",
+        choices=tuple(COMMANDS),
     )
+    parser.add_argument("file", nargs="?", help="keep-locked: the uv settings file")
     args = parser.parse_args(argv)
     try:
-        _run(args.command)
+        _run(args.command, args.file)
     except (RefreshError, OSError, ValueError) as error:
         print(f"::error::dependabot_refresh.py {args.command}: {error}")
         return 1

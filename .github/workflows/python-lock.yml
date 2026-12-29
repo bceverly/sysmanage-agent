@@ -127,6 +127,9 @@ jobs:
           if [ "$COOLDOWN" -gt 0 ]; then
             UV_EXCLUDE_NEWER="$(date -u -d "$COOLDOWN days ago" +%Y-%m-%dT%H:%M:%SZ)"
             export UV_EXCLUDE_NEWER
+            # Never downgrade what the locks already pin (#688, #691, 2026-12-29).
+            python3 scripts/dependabot_refresh.py keep-locked "$RUNNER_TEMP/uv-keep-locked.toml"
+            export UV_CONFIG_FILE="$RUNNER_TEMP/uv-keep-locked.toml"
           fi
           make lock-requirements PYTHON3=python3 PYTHON_CMD=python3
           make lint-requirements-lock PYTHON3=python3 PYTHON_CMD=python3
