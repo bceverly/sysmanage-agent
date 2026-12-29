@@ -144,10 +144,15 @@ class KindOperations:
             kind_tools.installed, self.state_dir, kind_tools.RCLONE, _read_text
         )
         if found is None:
-            return self.photos._refusal(tool.REASON_MISSING_TOOL,  # pylint: disable=protected-access
-                                        _("%s is not installed: press Enable "
-                                          "iCloud backup again") % "rclone")  # fmt: skip
+            return self._missing_tool("rclone")
         return self._start(job, self._drive(job, found))
+
+    def _missing_tool(self, name: str) -> Dict[str, Any]:
+        """The refusal for a tool the Enable step did not install."""
+        message = _("%s is not installed: press Enable iCloud backup again") % name
+        return self.photos._refusal(  # pylint: disable=protected-access
+            tool.REASON_MISSING_TOOL, message
+        )
 
     async def _drive(
         self, job: Dict[str, Any], found: Dict[str, Any]
@@ -185,9 +190,7 @@ class KindOperations:
             kind_tools.installed, self.state_dir, kind_tools.VDIRSYNCER, _read_text
         )
         if found is None:
-            return self.photos._refusal(tool.REASON_MISSING_TOOL,  # pylint: disable=protected-access
-                                        _("%s is not installed: press Enable "
-                                          "iCloud backup again") % "vdirsyncer")  # fmt: skip
+            return self._missing_tool("vdirsyncer")
         return self._start(job, self._dav(job, found))
 
     async def _dav(self, job: Dict[str, Any], found: Dict[str, Any]) -> Dict[str, Any]:
@@ -217,9 +220,7 @@ class KindOperations:
             kind_tools.installed, self.state_dir, kind_tools.PYICLOUD, _read_text
         )
         if found is None:
-            return self.photos._refusal(tool.REASON_MISSING_TOOL,  # pylint: disable=protected-access
-                                        _("%s is not installed: press Enable "
-                                          "iCloud backup again") % "pyicloud")  # fmt: skip
+            return self._missing_tool("pyicloud")
         return self._start(job, self._notes_cloud(job, found))
 
     async def _notes_cloud(

@@ -70,7 +70,7 @@ goxRem9ZQOU9xPvfheNvnoUCAwEAAQ==
 -----END PUBLIC KEY-----
 """
 
-_ABI = re.compile(r"FreeBSD:[0-9]{1,3}:[a-z0-9_]{1,16}", re.ASCII)
+_ABI = re.compile(r"FreeBSD:\d{1,3}:[a-z0-9_]{1,16}", re.ASCII)
 
 
 def repo_config(base: str) -> str:

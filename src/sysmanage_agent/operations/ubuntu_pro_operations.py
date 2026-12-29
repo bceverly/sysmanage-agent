@@ -108,8 +108,10 @@ def _stage_attach_config(token: str) -> str:
 def _remove_quietly(path: str) -> None:
     try:
         os.unlink(path)
-    except OSError:
-        pass
+    except OSError as error:
+        logging.getLogger(__name__).debug(
+            "Could not remove the attach-config file %s: %s", path, error
+        )
 
 
 async def run_pro(

@@ -110,7 +110,7 @@ def rebind(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     try:
         statement = fetch(bound)
     except RebindRefused as refused:
-        logger.error(
+        logger.exception(
             _(
                 "The server did not give the root helper a rebind statement from "
                 "host %s to this host %s: %s. Signed root operations stay refused "

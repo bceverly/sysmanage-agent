@@ -152,9 +152,16 @@ SAMPLES: Dict[Tuple[str, str], List[List[str]]] = {
         ],
     ],
     _key("src/sysmanage_agent/operations/ubuntu_pro_operations.py", "pro", "<*>"): [
-        ["pro", "enable", "--assume-yes", "--", "esm-infra"],
-        ["pro", "disable", "--assume-yes", "--", "livepatch"],
+        ["pro", "enable", "--assume-yes", "esm-infra"],
+        ["pro", "disable", "--assume-yes", "livepatch"],
         ["pro", "detach", "--assume-yes"],
+        [
+            "pro",
+            "attach",
+            "--no-auto-enable",
+            "--attach-config",
+            "/dev/shm/.sysmanage-pro-abc123.yaml",
+        ],
     ],
 }
 

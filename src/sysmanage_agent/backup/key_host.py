@@ -36,7 +36,6 @@ written:
 """
 
 import base64
-import binascii
 import hashlib
 import os
 import posixpath
@@ -142,7 +141,7 @@ def openpgp_fingerprint(armored: str) -> Optional[str]:
     ]
     try:
         data = base64.b64decode("".join(lines), validate=True)
-    except (binascii.Error, ValueError):
+    except ValueError:  # binascii.Error is a ValueError
         return None
     packet = _packet(data)
     if packet is None or packet[0] != 6 or not packet[1]:

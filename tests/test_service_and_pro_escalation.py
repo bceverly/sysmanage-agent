@@ -120,7 +120,7 @@ class TestProOutcome:
             result = await ops.ubuntu_pro_enable_service({"service": "livepatch"})
         assert result["success"] is True
         assert ran["cmd"] == [
-            "sudo", "-n", "pro", "enable", "--assume-yes", "--", "livepatch"
+            "sudo", "-n", "pro", "enable", "--assume-yes", "livepatch"
         ]  # fmt: skip
 
     @pytest.mark.asyncio
@@ -190,7 +190,9 @@ class TestProArgumentInjection:
         ), patch.object(agent_privileges, "is_root", return_value=True):
             result = await ops.ubuntu_pro_attach({"token": "C1abcDEF234"})
         assert result["success"] is True
-        assert ran[0] == ["pro", "attach", "--no-auto-enable", "--", "C1abcDEF234"]
+        assert ran[0][:4] == ["pro", "attach", "--no-auto-enable", "--attach-config"]
+        assert len(ran[0]) == 5
+        assert "C1abcDEF234" not in ran[0]
         assert all(isinstance(cmd, list) for cmd in ran)
 
     @pytest.mark.asyncio
