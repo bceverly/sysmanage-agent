@@ -275,14 +275,14 @@ jobs:
       run: make lint-osv-shipped PYTHON=python
 
     - name: Upload pip-audit results
-      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always() && hashFiles('pip-audit-report.json') != ''
       with:
         name: pip-audit-report
         path: pip-audit-report.json
 
     - name: Upload Safety results
-      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always() && hashFiles('safety-report.json') != ''
       with:
         name: safety-report
@@ -407,7 +407,7 @@ jobs:
         fetch-depth: 0
 
     - name: TruffleHog OSS
-      uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+      uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
       with:
         path: ./
         # --exclude-detectors=lob: the Lob detector reports hundreds of

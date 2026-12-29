@@ -432,7 +432,7 @@ jobs:
         run: scripts/check-packaged-sudoers.sh "$DEB_FILE"
 
       - name: Upload .deb as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-deb-${{ matrix.arch }}
           path: |
@@ -445,7 +445,7 @@ jobs:
         # SBOM is architecture-independent; upload it once (amd64 leg) to avoid
         # a duplicate-artifact-name collision across the matrix.
         if: matrix.arch == 'amd64'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-sbom
           path: |
@@ -738,7 +738,7 @@ jobs:
 
       - name: Upload .deb as artifact
         if: steps.wheels.outcome == 'success'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-deb-${{ matrix.arch }}
           path: |
@@ -995,7 +995,7 @@ jobs:
         run: scripts/check-packaged-sudoers.sh "$RPM_FILE"
 
       - name: Upload .rpm as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: |
@@ -1383,7 +1383,7 @@ jobs:
         run: scripts/check-packaged-sudoers.sh "$RPM_FILE"
 
       - name: Upload .rpm as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-rpm-${{ matrix.target }}
           path: |
@@ -1565,7 +1565,7 @@ jobs:
           echo "SHA256: $(cat "$PKG_FILE.sha256")"
 
       - name: Upload .pkg as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-macos-pkg
           path: |
@@ -1779,7 +1779,7 @@ jobs:
           cat installer/dist/macos-signing.md
 
       - name: Upload the package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-macos-pkg-linux
           path: |
@@ -1968,7 +1968,7 @@ jobs:
       - name: Upload the unsigned MSI for SignPath
         id: unsigned-msi
         if: steps.signpath.outputs.sign == 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-windows-${{ matrix.arch }}-msi-unsigned
           path: installer/dist/sysmanage-agent-*.msi
@@ -1977,7 +1977,7 @@ jobs:
 
       - name: Sign the MSI with SignPath
         if: steps.signpath.outputs.sign == 'true'
-        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -2094,7 +2094,7 @@ jobs:
           Get-Content "$exe.sha256"
 
       - name: Upload MSI as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-windows-${{ matrix.arch }}-msi
           path: |
@@ -2102,7 +2102,7 @@ jobs:
             installer/dist/sysmanage-agent-*.msi.sha256
 
       - name: Upload bundle as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-windows-${{ matrix.arch }}-bundle
           path: |
@@ -2284,7 +2284,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Upload the runtime
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-python-${{ matrix.name }}-amd64
           # The choice always; the runtime only where it was built.
@@ -2573,7 +2573,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Upload the runtime
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
           path: |
@@ -2951,7 +2951,7 @@ jobs:
 
       - name: Upload .pkg as artifact
         if: steps.runtime.outcome == 'success'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-${{ matrix.leg }}-pkg
           path: |
@@ -3148,7 +3148,7 @@ jobs:
 
       - name: Upload .tgz as artifact
         if: steps.runtime.outcome == 'success'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # netbsd10 keeps the artifact name the release job reads.
           name: ${{ matrix.leg == 'netbsd10' && 'sysmanage-agent-netbsd-tgz' || format('sysmanage-agent-{0}-tgz', matrix.leg) }}
@@ -3258,7 +3258,7 @@ jobs:
           ls -l sudo-pkgs
 
       - name: Upload the package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-sudo-netbsd11-riscv64
           path: sudo-pkgs/*
@@ -3543,7 +3543,7 @@ jobs:
           cat "sysmanage-agent-${VERSION}-openbsd-port.tar.gz.sha256"
 
       - name: Upload tarball as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-openbsd-port
           path: |
@@ -3723,7 +3723,7 @@ jobs:
           ls -lh sysmanage-agent-"$VERSION".flatpak
 
       - name: Upload Flatpak as artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-flatpak
           path: |
@@ -3815,7 +3815,7 @@ jobs:
           cat "${PKG_FILE}.sha256"
 
       - name: Upload OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-openbsd-${{ matrix.openbsd-version }}${{ matrix.arch != 'amd64' && format('-{0}', matrix.arch) || '' }}-pkg
           path: |
@@ -4054,7 +4054,7 @@ jobs:
           cat "${PKG_FILE}.sha256"
 
       - name: Upload Alpine ${{ matrix.alpine-version }} package
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-alpine-${{ matrix.alpine-version }}-${{ matrix.arch }}-pkg
           path: |
@@ -4935,7 +4935,25 @@ jobs:
               echo "allow-loopback-pinentry" > "$GNUPGHOME_RPM/gpg-agent.conf"
               printf '%s' "${APT_SIGNING_PASSPHRASE:-}" > "$GNUPGHOME_RPM/pp"
               chmod 600 "$GNUPGHOME_RPM/pp"
-              KEY_NOBANG="${APT_SIGNING_KEY_ID%!}"
+              # Sign with the signing subkey the imported key really holds,
+              # by fingerprint with "!" (exactly that subkey), instead of
+              # trusting APT_SIGNING_KEY_ID: each repository keeps its own
+              # copy of that secret, and a mismatched one made gpg answer
+              # "skipped: No secret key" on the first RPM (sysmanage
+              # v3.16.1.60).  Field 15 "#" marks a stub with no secret.
+              SIGN_FPR=$(GNUPGHOME="$GNUPGHOME_RPM" gpg --batch --with-colons --list-secret-keys \
+                | awk -F: '$1 == "ssb" && $12 ~ /s/ && $15 != "#" { want = 1; next }
+                           want && $1 == "fpr" { print $10; exit }
+                           { want = 0 }')
+              if [ -z "$SIGN_FPR" ]; then
+                echo "::error::APT_SIGNING_KEY holds no usable secret signing subkey (only stubs?): re-export it with gpg --armor --export-secret-subkeys <primary fingerprint>"
+                exit 1
+              fi
+              if [ -n "${APT_SIGNING_KEY_ID:-}" ] &&
+                ! GNUPGHOME="$GNUPGHOME_RPM" gpg --batch --list-secret-keys "${APT_SIGNING_KEY_ID%!}" >/dev/null 2>&1; then
+                echo "::warning::APT_SIGNING_KEY_ID does not name the key in APT_SIGNING_KEY; signing with that key's subkey instead. Fix the APT_SIGNING_KEY_ID secret."
+              fi
+              echo "Signing RPMs with subkey $SIGN_FPR"
               # rpm 6 (this Ubuntu 26.04 runner, and the x86_64 RPM jobs')
               # builds v6 packages and signs them only in its new OpenPGP
               # header, which rpm 4 (EL8, EL9, Azure Linux, SUSE) does not
@@ -4962,7 +4980,7 @@ jobs:
                 # already signed in the v6 header, adding nothing rpm 4 reads.
                 # shellcheck disable=SC2086  # RPMV4 is empty or one option
                 GNUPGHOME="$GNUPGHOME_RPM" rpmsign --resign $RPMV4 \
-                  --define "_gpg_name $KEY_NOBANG" \
+                  --define "_gpg_name $SIGN_FPR!" \
                   --define "__gpg /usr/bin/gpg" --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase-file $GNUPGHOME_RPM/pp --no-secmem-warning" \
                   "$r" >/dev/null || { echo "::error::rpmsign failed for $r"; exit 1; }
                 if [ "$(rpm -qp --qf '%{RSAHEADER:pgpsig}' "$r" 2>/dev/null)" = "(none)" ]; then
@@ -4972,7 +4990,7 @@ jobs:
               done
               echo "Signed $(echo "$RPMS" | grep -c . ) RPM(s)"
               # Publish the armored key dnf/zypper need for gpgcheck=1.
-              GNUPGHOME="$GNUPGHOME_RPM" gpg --batch --armor --export "$KEY_NOBANG" \
+              GNUPGHOME="$GNUPGHOME_RPM" gpg --batch --armor --export "$SIGN_FPR" \
                 > repo/agent/rpm/RPM-GPG-KEY-sysmanage
             fi
           fi
@@ -5882,7 +5900,7 @@ jobs:
           } >> release_notes.md
 
       - name: Create consolidated GitHub Release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: release-files/*
           body_path: release_notes.md
@@ -5976,7 +5994,7 @@ jobs:
       - name: The App's token (Actions write) for a rerun
         id: app
         continue-on-error: true
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
@@ -6334,7 +6352,7 @@ jobs:
 
       - name: Keep the report
         if: always() && steps.gather.outputs.prev != ''
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: behavior-gate
           path: |
@@ -6488,7 +6506,7 @@ jobs:
 
       - name: Keep the report
         if: always() && steps.fetch.outputs.prev != ''
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: behavior-diff
           path: ${{ runner.temp }}/mal/behavior-diff.md
@@ -6964,6 +6982,10 @@ jobs:
           DEBFULLNAME: "Bryan Everly"
           DEBEMAIL: "bryan@theeverlys.com"
           RELEASE: ${{ matrix.release }}
+          # Through the environment, never pasted into the script: a
+          # passphrase with a backtick or $( broke the script's syntax
+          # (v3.16.1.60, all three series) and would run as shell code.
+          LAUNCHPAD_GPG_PASSPHRASE: ${{ secrets.LAUNCHPAD_GPG_PASSPHRASE }}
         run: |
           # Get GPG key ID
           GPG_KEY_ID=$(gpg --list-secret-keys --keyid-format LONG | grep sec | awk '{print $2}' | cut -d'/' -f2 | head -1)
@@ -7016,7 +7038,7 @@ jobs:
             --channel launchpad sysmanage-agent_"${VERSION}"+ppa1~"${RELEASE}"1.tar.* || exit 1
 
           # Create a temporary passphrase file for GPG
-          echo "${{ secrets.LAUNCHPAD_GPG_PASSPHRASE }}" > /tmp/gpg-passphrase-"${RELEASE}"
+          (umask 077; printf '%s\n' "$LAUNCHPAD_GPG_PASSPHRASE" > /tmp/gpg-passphrase-"${RELEASE}")
 
           # Sign with passphrase from file
           # Trailing '!' pins the PRIMARY key.  Without it gpg signs with the
@@ -7106,7 +7128,7 @@ jobs:
       # The tarball the check above read, for the source-tarball-check job.
       - name: Keep the published source tarball
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-source-launchpad-${{ matrix.release }}
           path: /tmp/sysmanage-agent_*+ppa1~${{ matrix.release }}1.tar.*
@@ -7431,7 +7453,7 @@ jobs:
       # commit before anything is published.
       - name: Keep the published source tarball
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-source-obs
           path: /tmp/sysmanage-agent-${{ steps.version.outputs.version }}.tar.gz
@@ -7880,7 +7902,7 @@ jobs:
       # commit before anything is published.
       - name: Keep the published source tarball
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-source-copr
           path: /tmp/sysmanage-agent-${{ steps.version.outputs.version }}.tar.gz
@@ -9206,7 +9228,7 @@ jobs:
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-freebsd-port
           path: |
@@ -9314,7 +9336,7 @@ jobs:
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-openbsd-port-submission
           path: |
@@ -9464,7 +9486,7 @@ jobs:
 
       - name: Upload as workflow artifact
         if: steps.render.outputs.skipped != 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sysmanage-agent-netbsd-pkgsrc
           path: |
@@ -9521,7 +9543,7 @@ jobs:
         # upload replaces a file of the same name, so a second attempt is
         # safe.
         continue-on-error: true
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: port-trees/*
           fail_on_unmatched_files: true
@@ -9534,7 +9556,7 @@ jobs:
 
       - name: Attach the port trees to the GitHub Release (second attempt)
         if: steps.attach_ports.outcome == 'failure'
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0 # zizmor: ignore[superfluous-actions] -- kept: its upload/overwrite behavior is what this release relies on
         with:
           files: port-trees/*
           fail_on_unmatched_files: true

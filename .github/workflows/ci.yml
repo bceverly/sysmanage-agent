@@ -290,7 +290,7 @@ jobs:
 
     - name: Upload backend coverage to Codecov
       if: matrix.python-version == '3.12'
-      uses: codecov/codecov-action@57e3a136b779b570ffcdbf80b3bdc90e7fab3de2 # v6.0.0
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         files: ./coverage.xml
@@ -304,7 +304,7 @@ jobs:
       # !cancelled(): keep it when a test failed too, so SonarCloud still
       # analyzes main (it was skipped for days while a flaky test failed).
       if: ${{ !cancelled() && hashFiles('coverage.xml') != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.12' }}
-      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: sonar-coverage
         path: coverage.xml
@@ -397,7 +397,7 @@ jobs:
         python -m bandit --ini .bandit -r main.py src/ scripts/ -f json -o bandit-report.json --severity-level medium || true
 
     - name: Upload Bandit results
-      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bandit-security-report
         path: bandit-report.json
@@ -427,7 +427,7 @@ jobs:
         /tmp/safety-venv/bin/safety scan --output screen
 
     - name: Upload Safety results
-      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: hashFiles('safety-report.json') != ''
       with:
         name: safety-report
@@ -555,7 +555,7 @@ jobs:
       # SHA-pinned to a verified release; semgrep misreads the 40-char SHA as a
       # SonarQube API key.  Real auth is SONAR_TOKEN from GitHub Secrets.
       # nosemgrep: generic.secrets.security.detected-sonarqube-docs-api-key.detected-sonarqube-docs-api-key
-      uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
       with:
         args: >
           -Dsonar.branch.name=main
@@ -631,7 +631,7 @@ jobs:
         python -m pytest tests/ -v -n auto --dist=loadfile --cov=src --cov=main --cov-report=xml --cov-report=term-missing
 
     - name: Upload backend coverage to Codecov
-      uses: codecov/codecov-action@57e3a136b779b570ffcdbf80b3bdc90e7fab3de2 # v6.0.0
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         files: ./coverage.xml

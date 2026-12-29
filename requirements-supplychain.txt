@@ -10,4 +10,4 @@
 zizmor==1.33.1
 deptry==0.25.1
 vulture==2.16
-mypy==2.4.1
+mypy==2.5.0

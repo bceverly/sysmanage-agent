@@ -444,7 +444,7 @@ class OSInfoCollector:
             return None
 
         statuses = data.get("Status") or []
-        kernel_entry = next(
+        kernel_entry: Dict[str, Any] = next(
             (k for k in statuses if k.get("Running")), statuses[0] if statuses else {}
         )
         lp_block = kernel_entry.get("Livepatch", {}) if kernel_entry else {}
