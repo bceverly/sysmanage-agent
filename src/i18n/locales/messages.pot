@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sysmanage-agent VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 08:27-0500\n"
+"POT-Creation-Date: 2026-12-29 09:54-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -489,47 +489,47 @@ msgstr ""
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:185
+#: src/sysmanage_agent/backup/key_host.py:184
 #, python-format
 msgid "%s must be a directory owned by root that only root can change"
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:210
+#: src/sysmanage_agent/backup/key_host.py:209
 #, python-format
 msgid ""
 "%s must be a file owned by root; a secret key readable by root alone "
 "(mode 600)"
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:223
+#: src/sysmanage_agent/backup/key_host.py:222
 #, python-format
 msgid "%s is not a public backup key"
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:233
+#: src/sysmanage_agent/backup/key_host.py:232
 #, python-format
 msgid "%s has no public half beside it, so its key id cannot be checked"
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:286
+#: src/sysmanage_agent/backup/key_host.py:285
 msgid ""
 "This host's restate cannot read a repository through restate-proxy; "
 "upgrade restate."
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:298
+#: src/sysmanage_agent/backup/key_host.py:297
 msgid ""
 "This storage host's restate-proxy cannot grant the key host one read; "
 "upgrade restate to 3.5.0.3 or later."
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:303
+#: src/sysmanage_agent/backup/key_host.py:302
 msgid ""
 "This host's restate cannot run that read through restate-proxy; upgrade "
 "restate."
 msgstr ""
 
-#: src/sysmanage_agent/backup/key_host.py:308
+#: src/sysmanage_agent/backup/key_host.py:307
 msgid "Only this host's own backups are restored into place here."
 msgstr ""
 
@@ -557,7 +557,7 @@ msgid ""
 "restate."
 msgstr ""
 
-#: src/sysmanage_agent/backup/rekey.py:133
+#: src/sysmanage_agent/backup/rekey.py:132
 msgid ""
 "A rewrap needs the secret key the files are sealed to now, and the server"
 " sent none"
@@ -586,21 +586,21 @@ msgstr ""
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr ""
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:112
+#: src/sysmanage_agent/backup/rekey_mixin.py:113
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:182
+#: src/sysmanage_agent/backup/rekey_mixin.py:183
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade"
 " restate to 6.0.0.10 or later."
 msgstr ""
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:188
+#: src/sysmanage_agent/backup/rekey_mixin.py:189
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:190
+#: src/sysmanage_agent/backup/rekey_mixin.py:191
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; "
 "upgrade restate and restate-proxy to 6.0.0.2 or later."
@@ -793,12 +793,12 @@ msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/drive.py:127
 #: src/sysmanage_agent/cloud_backup/drive.py:273
-#: src/sysmanage_agent/cloud_backup/runner.py:372
+#: src/sysmanage_agent/cloud_backup/runner.py:407
 msgid "Apple did not accept the two-factor code."
 msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/drive.py:139
-#: src/sysmanage_agent/cloud_backup/runner.py:389
+#: src/sysmanage_agent/cloud_backup/runner.py:424
 msgid "No two-factor code was entered in time."
 msgstr ""
 
@@ -808,13 +808,13 @@ msgid "rclone asked a question SysManage does not answer: %s"
 msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/drive.py:228
-#: src/sysmanage_agent/cloud_backup/runner.py:239
+#: src/sysmanage_agent/cloud_backup/runner.py:241
 #, python-format
 msgid "%d file(s) could not be downloaded; they are tried again next time"
 msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/drive.py:269
-#: src/sysmanage_agent/cloud_backup/runner.py:228
+#: src/sysmanage_agent/cloud_backup/runner.py:312
 msgid ""
 "Apple is limiting downloads for this account. Nothing is lost: the "
 "download is tried again after a cooldown."
@@ -827,7 +827,7 @@ msgid ""
 msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/drive.py:281
-#: src/sysmanage_agent/cloud_backup/runner.py:273
+#: src/sysmanage_agent/cloud_backup/runner.py:275
 msgid ""
 "iCloud data is not reachable from the web for this account. With Advanced"
 " Data Protection on, turn on \"Access iCloud Data on the Web\" on the "
@@ -851,14 +851,12 @@ msgstr ""
 msgid "a job for this account is already running"
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:148
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:189
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:221
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:152
 #, python-format
 msgid "%s is not installed: press Enable iCloud backup again"
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:257
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:258
 msgid "Notes are exported on a Mac only"
 msgstr ""
 
@@ -984,7 +982,7 @@ msgid "the Notes download ended without a result"
 msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
-#: src/sysmanage_agent/cloud_backup/runner.py:356
+#: src/sysmanage_agent/cloud_backup/runner.py:391
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr ""
@@ -1019,42 +1017,49 @@ msgstr ""
 msgid "%s could not be removed"
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:236
+#: src/sysmanage_agent/cloud_backup/runner.py:238
 msgid "icloudpd ended without confirming the sign-in"
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:249
+#: src/sysmanage_agent/cloud_backup/runner.py:251
 msgid ""
 "iCloud ended its list of photos early, so not every photo was seen. "
 "Nothing is lost: the rest is downloaded on the next run."
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:256
+#: src/sysmanage_agent/cloud_backup/runner.py:258
 msgid "icloudpd crashed while writing a photo's metadata (XMP) file"
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:264
+#: src/sysmanage_agent/cloud_backup/runner.py:266
 msgid ""
 "Apple did not accept the sign-in for this account. Check the password, "
 "then press Connect and enter the two-factor code."
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:280
+#: src/sysmanage_agent/cloud_backup/runner.py:282
 #, python-format
 msgid "icloudpd exited with status %s"
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:348
+#: src/sysmanage_agent/cloud_backup/runner.py:301
+msgid ""
+"Apple wants a new sign-in for this account, but is refusing sign-ins for "
+"now. Wait a few hours, then press Connect once and enter the two-factor "
+"code; trying sooner keeps Apple's block going."
+msgstr ""
+
+#: src/sysmanage_agent/cloud_backup/runner.py:383
 msgid "Apple did not accept the password for this account."
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:367
+#: src/sysmanage_agent/cloud_backup/runner.py:402
 msgid ""
 "Apple wants a new sign-in for this account. Press Connect and enter the "
 "two-factor code."
 msgstr ""
 
-#: src/sysmanage_agent/cloud_backup/runner.py:401
+#: src/sysmanage_agent/cloud_backup/runner.py:436
 msgid ""
 "This Apple ID uses Apple's older two-step verification, which is not "
 "supported. Turn on two-factor authentication for it, then press Connect."
@@ -4159,7 +4164,7 @@ msgstr ""
 #: src/sysmanage_agent/operations/elevated_argv.py:39
 #: src/sysmanage_agent/operations/system_control.py:111
 #: src/sysmanage_agent/operations/system_control.py:114
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:173
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:210
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr ""
@@ -5528,87 +5533,87 @@ msgstr ""
 msgid "Applying updates in the background: %d"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:224
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:261
 msgid "Ubuntu Pro token is required"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:227
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
 msgid "Invalid Ubuntu Pro token format"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:253
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:298
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:305
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:309
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:269
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:314
 #, python-format
 msgid "Error attaching Ubuntu Pro: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:318
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:363
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:323
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:327
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:368
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:372
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:332
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:377
 #, python-format
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:342
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:399
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:387
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:444
 msgid "Service name is required"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:402
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:390
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:447
 msgid "Unknown Ubuntu Pro service"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:369
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:414
 #, python-format
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:376
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:382
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:421
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:427
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:388
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
 #, python-format
 msgid "Error enabling Ubuntu Pro service %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:426
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:471
 #, python-format
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:439
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:478
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:484
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:445
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:490
 #, python-format
 msgid "Error disabling Ubuntu Pro service %s: %s"
 msgstr ""
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:476
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:521
 #, python-format
 msgid "Failed to send OS update after Ubuntu Pro change: %s"
 msgstr ""

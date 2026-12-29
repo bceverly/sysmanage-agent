@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 08:27-0500\n"
+"POT-Creation-Date: 2026-12-29 09:54-0500\n"
 "Language: zh_TW\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -92,31 +92,34 @@ msgstr "無法載入此主機的憑證，因此不會出示：%s"
 
 #: src/security/client_tls.py:128
 msgid ""
-"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public"
-" key (64 hex digits), or a list of them."
+"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public "
+"key (64 hex digits), or a list of them."
 msgstr ""
-"server.server_spki_sha256 必須是伺服器 TLS 公開金鑰的十六進位 SHA-256（64 位十六進位數字），或由其組成的清單。"
+"server.server_spki_sha256 必須是伺服器 TLS 公開金鑰的十六進位 SHA-256（64 位"
+"十六進位數字），或由其組成的清單。"
 
 #: src/security/client_tls.py:155
 msgid ""
 "Refusing to connect: server.verify_ssl is false and the server's key is not "
 "pinned, so nothing would prove this is your SysManage server. Trust its "
-"certificate authority with server.ca_bundle and set verify_ssl back to true,"
-" or pin the server's key with server.server_spki_sha256 (and do not set "
+"certificate authority with server.ca_bundle and set verify_ssl back to true, "
+"or pin the server's key with server.server_spki_sha256 (and do not set "
 "server.tls_inspection)."
 msgstr ""
-"拒絕連線：server.verify_ssl 為 false 且伺服器金鑰未固定，因此無法證明這是你的 SysManage 伺服器。請透過 "
-"server.ca_bundle 信任其憑證授權單位並將 verify_ssl 改回 true，或透過 "
-"server.server_spki_sha256 固定伺服器金鑰（並且不要設定 server.tls_inspection）。"
+"拒絕連線：server.verify_ssl 為 false 且伺服器金鑰未固定，因此無法證明這是你"
+"的 SysManage 伺服器。請透過 server.ca_bundle 信任其憑證授權單位並將 "
+"verify_ssl 改回 true，或透過 server.server_spki_sha256 固定伺服器金鑰（並且不"
+"要設定 server.tls_inspection）。"
 
 #: src/security/client_tls.py:175
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on"
-" this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on "
+"this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
-"server.tls_inspection 為 true：此主機不固定伺服器的 TLS 憑證。執行 TLS "
-"檢查的代理伺服器也會移除此主機的用戶端憑證，因此伺服器必須在沒有憑證的情況下接受此主機。"
+"server.tls_inspection 為 true：此主機不固定伺服器的 TLS 憑證。執行 TLS 檢查的"
+"代理伺服器也會移除此主機的用戶端憑證，因此伺服器必須在沒有憑證的情況下接受此"
+"主機。"
 
 #: src/security/pin_reset.py:41
 msgid "Forget the server identity this agent has pinned."
@@ -176,24 +179,26 @@ msgstr "已固定此伺服器的身分；現在會檢查其 TLS 憑證"
 msgid ""
 "The server's TLS certificate changed, but the server cannot state its TLS "
 "identity right now; keeping the current pins and trying again later"
-msgstr "伺服器的 TLS 憑證已變更，但伺服器目前無法聲明其 TLS 身分；保留目前的固定資訊，稍後重試"
+msgstr ""
+"伺服器的 TLS 憑證已變更，但伺服器目前無法聲明其 TLS 身分；保留目前的固定資"
+"訊，稍後重試"
 
 #: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different"
-" certificate. If this server really was replaced, re-pin deliberately: "
-"delete %s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different "
+"certificate. If this server really was replaced, re-pin deliberately: delete "
+"%s or run the agent's reset command, then restart the agent."
 msgstr ""
-"伺服器的 TLS "
-"憑證已變更，且無法驗證此變更（%s）。可能的原因是代理伺服器或另一台伺服器出示了不同的憑證。如果此伺服器確實已被更換，請刻意重新固定：刪除 %s "
+"伺服器的 TLS 憑證已變更，且無法驗證此變更（%s）。可能的原因是代理伺服器或另一"
+"台伺服器出示了不同的憑證。如果此伺服器確實已被更換，請刻意重新固定：刪除 %s "
 "或執行代理的重設指令，然後重新啟動代理。"
 
 #: src/security/server_identity.py:185
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's"
-" identity and is now trusted"
+"The server's TLS certificate changed; the new one is signed by this server's "
+"identity and is now trusted"
 msgstr "伺服器的 TLS 憑證已變更；新憑證由此伺服器的身分簽署，現已受信任"
 
 #: src/security/server_identity.py:213
@@ -211,7 +216,9 @@ msgid ""
 "The server presented a TLS certificate this agent has not pinned (SPKI "
 "SHA-256 %s). The connection was refused. The agent is checking whether the "
 "server has signed the new certificate."
-msgstr "伺服器出示了此代理未固定的 TLS 憑證（SPKI SHA-256 %s）。連線已被拒絕。代理正在檢查伺服器是否已簽署新憑證。"
+msgstr ""
+"伺服器出示了此代理未固定的 TLS 憑證（SPKI SHA-256 %s）。連線已被拒絕。代理正"
+"在檢查伺服器是否已簽署新憑證。"
 
 #: src/security/server_pinning.py:146 src/security/server_pinning.py:154
 msgid "The server identity statement has no valid expiry"
@@ -230,8 +237,7 @@ msgid "The server's identity certificate uses an unsupported key type"
 msgstr "伺服器的身分憑證使用了不受支援的金鑰類型"
 
 #: src/security/server_pinning.py:213
-msgid ""
-"The server identity statement is not signed by its identity certificate"
+msgid "The server identity statement is not signed by its identity certificate"
 msgstr "伺服器身分聲明未由其身分憑證簽署"
 
 #: src/security/server_pinning.py:225
@@ -256,8 +262,8 @@ msgstr "伺服器身分聲明沒有後量子簽章，但此代理已固定伺服
 
 #: src/security/server_pinning.py:318
 msgid ""
-"The server identity statement is signed by a post-quantum key this agent has"
-" not pinned"
+"The server identity statement is signed by a post-quantum key this agent has "
+"not pinned"
 msgstr "伺服器身分聲明是以此代理未固定的後量子金鑰簽署的"
 
 #: src/security/server_pinning.py:329
@@ -268,7 +274,8 @@ msgstr "伺服器身分聲明的後量子簽章無法驗證"
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
-msgstr "此 restate 無法從快照建立虛擬機器；請將 restate 升級到 3.5.0.2 或更新版本。"
+msgstr ""
+"此 restate 無法從快照建立虛擬機器；請將 restate 升級到 3.5.0.2 或更新版本。"
 
 #: src/sysmanage_agent/backup/clone_mixin.py:220
 #, python-format
@@ -339,20 +346,21 @@ msgstr "那裡的儲存庫不是指定的儲存庫；未移除任何內容。"
 
 #: src/sysmanage_agent/backup/gone_repos.py:288
 msgid ""
-"protect guards this repository and SysManage did not protect it; nothing was"
-" removed."
+"protect guards this repository and SysManage did not protect it; nothing was "
+"removed."
 msgstr "protect 保護著此儲存庫，而 SysManage 並未保護它；未移除任何內容。"
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:85
-msgid ""
-"This restate cannot list or remove whole repositories; upgrade restate."
+msgid "This restate cannot list or remove whole repositories; upgrade restate."
 msgstr "此 restate 無法列出或移除整個儲存庫；請升級 restate。"
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:92
 msgid ""
 "This agent lists and removes whole repositories only through its root "
 "helper, which is not installed; reinstall the agent package."
-msgstr "此代理程式只能透過其 root 協助程式列出和移除整個儲存庫，但 root 協助程式未安裝；請重新安裝代理程式套件。"
+msgstr ""
+"此代理程式只能透過其 root 協助程式列出和移除整個儲存庫，但 root 協助程式未安"
+"裝；請重新安裝代理程式套件。"
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:109
 #: src/sysmanage_agent/backup/storage_retire.py:116
@@ -383,9 +391,11 @@ msgstr "無法移除備份儲存庫 %s：%s"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:48
 msgid ""
-"This host's restate cannot back up through restate-proxy. Upgrade restate on"
-" this host, and the backup policy is sent again."
-msgstr "此主機的 restate 無法透過 restate-proxy 備份。請在此主機上升級 restate，之後備份策略會重新傳送。"
+"This host's restate cannot back up through restate-proxy. Upgrade restate on "
+"this host, and the backup policy is sent again."
+msgstr ""
+"此主機的 restate 無法透過 restate-proxy 備份。請在此主機上升級 restate，之後"
+"備份策略會重新傳送。"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:108
 #, python-format
@@ -394,22 +404,26 @@ msgid ""
 "%(booted)s), so restate was stopped before it finished. Nothing was found "
 "wrong with the backup repository."
 msgstr ""
-"作業執行期間此主機重新啟動（開始於 %(started)s，主機開機於 %(booted)s），因此 restate "
-"在完成前被停止。未發現備份儲存庫有任何問題。"
+"作業執行期間此主機重新啟動（開始於 %(started)s，主機開機於 %(booted)s），因"
+"此 restate 在完成前被停止。未發現備份儲存庫有任何問題。"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:134
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
-" is empty: it was stopped, or the machine restarted, while it ran"
-msgstr "restate 在寫入結果之前停止（結束代碼 %(code)s），其記錄檔 %(log)s 為空：它在執行時被停止，或者機器重新啟動了"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
+"is empty: it was stopped, or the machine restarted, while it ran"
+msgstr ""
+"restate 在寫入結果之前停止（結束代碼 %(code)s），其記錄檔 %(log)s 為空：它在"
+"執行時被停止，或者機器重新啟動了"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:142
 #, python-format
 msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
 "%(unit)s on this host"
-msgstr "restate 在寫入結果之前已停止（結束代碼 %(code)s）；請在此主機上查看 journalctl -u %(unit)s"
+msgstr ""
+"restate 在寫入結果之前已停止（結束代碼 %(code)s）；請在此主機上查看 "
+"journalctl -u %(unit)s"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:159
 #, python-format
@@ -435,9 +449,11 @@ msgstr "無法將備份報告加入佇列"
 
 #: src/sysmanage_agent/backup/job_validation.py:185
 msgid ""
-"This backup target uses NFS, which this agent no longer supports. Switch the"
-" target to restate-proxy on the server, and the backup policy is sent again."
-msgstr "此備份目標使用 NFS，而此代理程式已不再支援 NFS。請在伺服器上將該目標切換為 restate-proxy，之後備份策略會重新傳送。"
+"This backup target uses NFS, which this agent no longer supports. Switch the "
+"target to restate-proxy on the server, and the backup policy is sent again."
+msgstr ""
+"此備份目標使用 NFS，而此代理程式已不再支援 NFS。請在伺服器上將該目標切換為 "
+"restate-proxy，之後備份策略會重新傳送。"
 
 #: src/sysmanage_agent/backup/key_files.py:74
 #, python-format
@@ -489,47 +505,50 @@ msgstr "此 restate 無法為快照簽章；請升級 restate。"
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
 msgstr "此 restate 無法解密加密的存放庫；請升級 restate。"
 
-#: src/sysmanage_agent/backup/key_host.py:185
+#: src/sysmanage_agent/backup/key_host.py:184
 #, python-format
 msgid "%s must be a directory owned by root that only root can change"
 msgstr "%s 必須是歸 root 所有、且只有 root 可以變更的目錄"
 
-#: src/sysmanage_agent/backup/key_host.py:210
+#: src/sysmanage_agent/backup/key_host.py:209
 #, python-format
 msgid ""
 "%s must be a file owned by root; a secret key readable by root alone (mode "
 "600)"
-msgstr "%s 必須是歸 root 所有的檔案；也就是僅 root 可讀取的私密金鑰（模式 600）"
+msgstr ""
+"%s 必須是歸 root 所有的檔案；也就是僅 root 可讀取的私密金鑰（模式 600）"
 
-#: src/sysmanage_agent/backup/key_host.py:223
+#: src/sysmanage_agent/backup/key_host.py:222
 #, python-format
 msgid "%s is not a public backup key"
 msgstr "%s 不是公開備份金鑰"
 
-#: src/sysmanage_agent/backup/key_host.py:233
+#: src/sysmanage_agent/backup/key_host.py:232
 #, python-format
 msgid "%s has no public half beside it, so its key id cannot be checked"
 msgstr "%s 旁邊沒有其公開金鑰部分，因此無法檢查其金鑰 ID"
 
-#: src/sysmanage_agent/backup/key_host.py:286
+#: src/sysmanage_agent/backup/key_host.py:285
 msgid ""
 "This host's restate cannot read a repository through restate-proxy; upgrade "
 "restate."
 msgstr "此主機的 restate 無法透過 restate-proxy 讀取儲存庫；請升級 restate。"
 
-#: src/sysmanage_agent/backup/key_host.py:298
+#: src/sysmanage_agent/backup/key_host.py:297
 msgid ""
 "This storage host's restate-proxy cannot grant the key host one read; "
 "upgrade restate to 3.5.0.3 or later."
-msgstr "此儲存主機的 restate-proxy 無法授予金鑰主機單次讀取權限；請將 restate 升級到 3.5.0.3 或更新版本。"
+msgstr ""
+"此儲存主機的 restate-proxy 無法授予金鑰主機單次讀取權限；請將 restate 升級到 "
+"3.5.0.3 或更新版本。"
 
-#: src/sysmanage_agent/backup/key_host.py:303
+#: src/sysmanage_agent/backup/key_host.py:302
 msgid ""
 "This host's restate cannot run that read through restate-proxy; upgrade "
 "restate."
 msgstr "此主機的 restate 無法透過 restate-proxy 執行該讀取；請升級 restate。"
 
-#: src/sysmanage_agent/backup/key_host.py:308
+#: src/sysmanage_agent/backup/key_host.py:307
 msgid "Only this host's own backups are restored into place here."
 msgstr "此處只會將此主機本身的備份還原到原位置。"
 
@@ -543,8 +562,8 @@ msgstr "此 restate 無法使用兩把金鑰簽署；請升級 restate。"
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the"
-" previous one."
+"An off-site copy holds the current repository only; it cannot be read as the "
+"previous one."
 msgstr "異地副本僅保存目前的存放庫；無法將其作為先前的存放庫讀取。"
 
 #: src/sysmanage_agent/backup/offsite.py:129
@@ -557,7 +576,7 @@ msgid ""
 "restate."
 msgstr "此 restate 無法透過 restate-proxy 讀取異地副本；請升級 restate。"
 
-#: src/sysmanage_agent/backup/rekey.py:133
+#: src/sysmanage_agent/backup/rekey.py:132
 msgid ""
 "A rewrap needs the secret key the files are sealed to now, and the server "
 "sent none"
@@ -574,9 +593,11 @@ msgstr "該備份原則的目前金鑰不是後量子金鑰"
 #: src/sysmanage_agent/backup/rekey_mixin.py:62
 #, python-format
 msgid ""
-"This restate cannot move files from one post-quantum key to another; upgrade"
-" restate to %(version)s or later."
-msgstr "此 restate 無法將檔案從一個後量子金鑰移到另一個；請將 restate 升級到 %(version)s 或更新版本。"
+"This restate cannot move files from one post-quantum key to another; upgrade "
+"restate to %(version)s or later."
+msgstr ""
+"此 restate 無法將檔案從一個後量子金鑰移到另一個；請將 restate 升級到 "
+"%(version)s 或更新版本。"
 
 #: src/sysmanage_agent/backup/rekey_mixin.py:82
 msgid "The server sent too many signing keys"
@@ -586,26 +607,29 @@ msgstr "伺服器傳送的簽署金鑰過多"
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "此 restate 無法重新加密存放庫；請升級 restate。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:112
+#: src/sysmanage_agent/backup/rekey_mixin.py:113
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "重新加密需經過 restate-proxy，而此主機無法連線到它"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:182
+#: src/sysmanage_agent/backup/rekey_mixin.py:183
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade "
 "restate to 6.0.0.10 or later."
-msgstr "此 restate 無法重新寫入已更換金鑰的存放庫的檢查碼；請將 restate 升級到 6.0.0.10 或更新版本。"
+msgstr ""
+"此 restate 無法重新寫入已更換金鑰的存放庫的檢查碼；請將 restate 升級到 "
+"6.0.0.10 或更新版本。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:188
+#: src/sysmanage_agent/backup/rekey_mixin.py:189
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr "此 restate 無法刪除重新加密的復原日誌；請升級 restate。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:190
+#: src/sysmanage_agent/backup/rekey_mixin.py:191
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
 msgstr ""
-"此 restate 無法在受保護的儲存庫中套用重新加密；請將 restate 和 restate-proxy 升級至 6.0.0.2 或更新版本。"
+"此 restate 無法在受保護的儲存庫中套用重新加密；請將 restate 和 restate-proxy "
+"升級至 6.0.0.2 或更新版本。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
 #: src/sysmanage_agent/operations/backup_operations.py:668
@@ -615,14 +639,13 @@ msgstr "此版本的 restate 不支援：%s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run"
-" for it."
+"This backup policy has a copy job of its own, so an off-site copy cannot run "
+"for it."
 msgstr "此備份策略有自己的複製工作，因此無法為其執行異地複製。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade "
-"restate."
+"This restate cannot copy a snapshot to another storage host; upgrade restate."
 msgstr "此 restate 無法將快照複製到另一台儲存主機；請升級 restate。"
 
 #: src/sysmanage_agent/backup/retire_mixin.py:88
@@ -665,14 +688,18 @@ msgstr "無法執行儲存稽核：%s"
 msgid ""
 "The backup service account %(account)s (user and group) does not exist on "
 "this storage host. Create it, then prepare again."
-msgstr "此儲存主機上不存在備份服務帳戶 %(account)s（使用者與群組）。請建立它，然後重新準備。"
+msgstr ""
+"此儲存主機上不存在備份服務帳戶 %(account)s（使用者與群組）。請建立它，然後重"
+"新準備。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:171
 #, python-format
 msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
 "Run the agent as root, or move the directory aside, then prepare again."
-msgstr "代理程式無法讀取 %(path)s，因此無法判斷其中是否有備份。請以 root 身分執行代理程式，或將該目錄移到別處，然後重新準備。"
+msgstr ""
+"代理程式無法讀取 %(path)s，因此無法判斷其中是否有備份。請以 root 身分執行代理"
+"程式，或將該目錄移到別處，然後重新準備。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:182
 #, python-format
@@ -682,8 +709,9 @@ msgid ""
 "prepare again, and copy its contents into the new dataset as root; or 2) "
 "remove it if those backups are no longer needed."
 msgstr ""
-"%(path)s 中已有檔案，但它不是獨立的 ZFS 資料集，而準備作業從不移動備份。請 1) 將其重新命名（例如改為 "
-"%(path)s.old），重新準備，再以 root 身分將其內容複製到新資料集中；或 2) 若不再需要這些備份，則將其刪除。"
+"%(path)s 中已有檔案，但它不是獨立的 ZFS 資料集，而準備作業從不移動備份。請 "
+"1) 將其重新命名（例如改為 %(path)s.old），重新準備，再以 root 身分將其內容複"
+"製到新資料集中；或 2) 若不再需要這些備份，則將其刪除。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:190
 #, python-format
@@ -693,14 +721,17 @@ msgid ""
 "%(path)s.old), prepare again, and copy its contents into the new subvolume "
 "as root; or 2) remove it if those backups are no longer needed."
 msgstr ""
-"%(path)s 中已有檔案，但它不是獨立的 btrfs 子磁碟區，而準備作業從不移動備份。請 1) 將其重新命名（例如改為 "
-"%(path)s.old），重新準備，再以 root 身分將其內容複製到新子磁碟區中；或 2) 若不再需要這些備份，則將其刪除。"
+"%(path)s 中已有檔案，但它不是獨立的 btrfs 子磁碟區，而準備作業從不移動備份。"
+"請 1) 將其重新命名（例如改為 %(path)s.old），重新準備，再以 root 身分將其內容"
+"複製到新子磁碟區中；或 2) 若不再需要這些備份，則將其刪除。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:217
 msgid ""
 "On FreeBSD the repository is protected with an append-only ACL, which needs "
 "ZFS. Put the storage path on ZFS, then prepare again."
-msgstr "在 FreeBSD 上，儲存庫以僅可附加的 ACL 保護，這需要 ZFS。請將儲存路徑放在 ZFS 上，然後重新準備。"
+msgstr ""
+"在 FreeBSD 上，儲存庫以僅可附加的 ACL 保護，這需要 ZFS。請將儲存路徑放在 ZFS "
+"上，然後重新準備。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:254
 #, python-format
@@ -714,15 +745,18 @@ msgid ""
 "dataset would not land at the repository. Create a dataset mounted there "
 "(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
 msgstr ""
-"儲存路徑 %(path)s 處未掛載 ZFS 資料集，因此子資料集不會位於存放庫所在位置。請在該處建立一個掛載的資料集（zfs create -o "
-"mountpoint=%(path)s POOL/NAME），然後重新準備。"
+"儲存路徑 %(path)s 處未掛載 ZFS 資料集，因此子資料集不會位於存放庫所在位置。請"
+"在該處建立一個掛載的資料集（zfs create -o mountpoint=%(path)s POOL/NAME），然"
+"後重新準備。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:372
 #, python-format
 msgid ""
 "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
 "root), then prepare again."
-msgstr "%(path)s 是空目錄，不是 btrfs 子磁碟區。請將其刪除（以 root 身分執行 rmdir），然後重新準備。"
+msgstr ""
+"%(path)s 是空目錄，不是 btrfs 子磁碟區。請將其刪除（以 root 身分執行 "
+"rmdir），然後重新準備。"
 
 #: src/sysmanage_agent/backup/storage_retire.py:74
 msgid "The repository must be an absolute path."
@@ -753,15 +787,17 @@ msgstr "%s 不包含 restate 存儲庫；已保持原樣。"
 msgid ""
 "This storage host's restate-proxy cannot grant one restore of one snapshot; "
 "upgrade restate to 3.5.0.3 or later."
-msgstr "此儲存主機的 restate-proxy 無法授予對單一快照的單次還原；請將 restate 升級至 3.5.0.3 或更新版本。"
+msgstr ""
+"此儲存主機的 restate-proxy 無法授予對單一快照的單次還原；請將 restate 升級至 "
+"3.5.0.3 或更新版本。"
 
 #: src/sysmanage_agent/backup/transfer.py:162
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as"
-" a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as "
+"a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
-"此 restate 無法透過 restate-proxy 將另一台主機的快照還原為本主機的副本；請將 restate 升級至 3.5.0.2 "
-"或更新版本。"
+"此 restate 無法透過 restate-proxy 將另一台主機的快照還原為本主機的副本；請將 "
+"restate 升級至 3.5.0.2 或更新版本。"
 
 #: src/sysmanage_agent/cloud_backup/dav.py:71
 msgid "iCloud did not accept the app-specific password."
@@ -778,7 +814,8 @@ msgid ""
 "account.apple.com (Sign-In and Security, App-Specific Passwords) and enter "
 "it with Edit."
 msgstr ""
-"iCloud 未接受 App 專用密碼。請在 account.apple.com（登入與安全性，App 專用密碼）建立新密碼，然後透過「編輯」輸入。"
+"iCloud 未接受 App 專用密碼。請在 account.apple.com（登入與安全性，App 專用密"
+"碼）建立新密碼，然後透過「編輯」輸入。"
 
 #: src/sysmanage_agent/cloud_backup/dav.py:114
 #, python-format
@@ -802,12 +839,12 @@ msgstr "Apple 要求重新登入 iCloud 雲碟。請按「連線」並輸入雙�
 
 #: src/sysmanage_agent/cloud_backup/drive.py:127
 #: src/sysmanage_agent/cloud_backup/drive.py:273
-#: src/sysmanage_agent/cloud_backup/runner.py:372
+#: src/sysmanage_agent/cloud_backup/runner.py:407
 msgid "Apple did not accept the two-factor code."
 msgstr "Apple 未接受雙重認證碼。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:139
-#: src/sysmanage_agent/cloud_backup/runner.py:389
+#: src/sysmanage_agent/cloud_backup/runner.py:424
 msgid "No two-factor code was entered in time."
 msgstr "未在時限內輸入雙重認證碼。"
 
@@ -817,39 +854,42 @@ msgid "rclone asked a question SysManage does not answer: %s"
 msgstr "rclone 提出了 SysManage 不回答的問題：%s"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:228
-#: src/sysmanage_agent/cloud_backup/runner.py:239
+#: src/sysmanage_agent/cloud_backup/runner.py:241
 #, python-format
 msgid "%d file(s) could not be downloaded; they are tried again next time"
 msgstr "%d 個檔案無法下載；下次會再試一次"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:269
-#: src/sysmanage_agent/cloud_backup/runner.py:228
+#: src/sysmanage_agent/cloud_backup/runner.py:312
 msgid ""
 "Apple is limiting downloads for this account. Nothing is lost: the download "
 "is tried again after a cooldown."
-msgstr "Apple 正在限制此帳號的下載。不會遺失任何內容：冷卻期過後會再次嘗試下載。"
+msgstr ""
+"Apple 正在限制此帳號的下載。不會遺失任何內容：冷卻期過後會再次嘗試下載。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:276
 msgid ""
 "Apple did not accept the iCloud Drive sign-in. Check the Apple ID password, "
 "then press Connect and enter the two-factor code."
-msgstr "Apple 未接受 iCloud 雲碟登入。請檢查 Apple ID 密碼，然後按「連線」並輸入雙重認證碼。"
+msgstr ""
+"Apple 未接受 iCloud 雲碟登入。請檢查 Apple ID 密碼，然後按「連線」並輸入雙重"
+"認證碼。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:281
-#: src/sysmanage_agent/cloud_backup/runner.py:273
+#: src/sysmanage_agent/cloud_backup/runner.py:275
 msgid ""
 "iCloud data is not reachable from the web for this account. With Advanced "
 "Data Protection on, turn on \"Access iCloud Data on the Web\" on the iPhone "
 "(Settings, your name, iCloud), then try again."
 msgstr ""
-"無法透過網頁取用此帳號的 iCloud 資料。若已開啟進階資料保護，請在 iPhone 上開啟「在網頁上取用 iCloud "
-"資料」（設定，你的名稱，iCloud），然後再試一次。"
+"無法透過網頁取用此帳號的 iCloud 資料。若已開啟進階資料保護，請在 iPhone 上開"
+"啟「在網頁上取用 iCloud 資料」（設定，你的名稱，iCloud），然後再試一次。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:287
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:75
 msgid ""
-"The storage host could not reach iCloud. Check its internet connection, then"
-" try again."
+"The storage host could not reach iCloud. Check its internet connection, then "
+"try again."
 msgstr "儲存主機無法連上 iCloud。請檢查其網際網路連線，然後再試一次。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:291
@@ -862,14 +902,12 @@ msgstr "rclone 已結束，狀態為 %s"
 msgid "a job for this account is already running"
 msgstr "此帳號已有作業正在執行"
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:148
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:189
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:221
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:152
 #, python-format
 msgid "%s is not installed: press Enable iCloud backup again"
 msgstr "%s 未安裝：請再按一次「啟用 iCloud 備份」"
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:257
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:258
 msgid "Notes are exported on a Mac only"
 msgstr "備忘錄只能在 Mac 上匯出"
 
@@ -883,9 +921,10 @@ msgid ""
 "Contacts and Calendars are not affected, and a managed Mac can still export "
 "the notes."
 msgstr ""
-"pyicloud 需要 cryptography 和 pydantic-core，但它們沒有適用於 {system} 的預先建置套件，且 pip "
-"無法在此處建置它們。建置它們需要儲存主機上有 C 編譯器和 Rust（例如：pkg install "
-"rust）；請安裝這些工具，然後按「修復或升級」。照片、iCloud 雲碟、聯絡人和行事曆不受影響，受管理的 Mac 仍可匯出備忘錄。"
+"pyicloud 需要 cryptography 和 pydantic-core，但它們沒有適用於 {system} 的預先"
+"建置套件，且 pip 無法在此處建置它們。建置它們需要儲存主機上有 C 編譯器和 Rust"
+"（例如：pkg install rust）；請安裝這些工具，然後按「修復或升級」。照片、"
+"iCloud 雲碟、聯絡人和行事曆不受影響，受管理的 Mac 仍可匯出備忘錄。"
 
 #: src/sysmanage_agent/cloud_backup/kind_tools.py:220
 #: src/sysmanage_agent/cloud_backup/tool.py:181
@@ -910,7 +949,8 @@ msgstr "rclone version 的回應為 %s："
 #: src/sysmanage_agent/cloud_backup/kind_tools.py:311
 #, python-format
 msgid "%s needs Python 3.11 to 3.15 on this host; install one, then try again"
-msgstr "%s 需要此主機上有 Python 3.11 至 3.15；請安裝其中一個版本，然後再試一次"
+msgstr ""
+"%s 需要此主機上有 Python 3.11 至 3.15；請安裝其中一個版本，然後再試一次"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:47
 #, python-format
@@ -921,9 +961,10 @@ msgid ""
 "restart the agent (sudo launchctl kickstart -k system/com.sysmanage.agent) "
 "and press Run now."
 msgstr ""
-"macOS 會保護備忘錄的隱私，因此 SysManage 代理需要完整磁碟取用權限才能匯出備忘錄。請在此 Mac "
-"上打開「系統設定」、「隱私權與安全性」、「完整磁碟取用權限」；按 +，按 Command-Shift-G，輸入 %s 並加入；然後重新啟動代理（sudo"
-" launchctl kickstart -k system/com.sysmanage.agent），再按「立即執行」。"
+"macOS 會保護備忘錄的隱私，因此 SysManage 代理需要完整磁碟取用權限才能匯出備忘"
+"錄。請在此 Mac 上打開「系統設定」、「隱私權與安全性」、「完整磁碟取用權限」；"
+"按 +，按 Command-Shift-G，輸入 %s 並加入；然後重新啟動代理（sudo launchctl "
+"kickstart -k system/com.sysmanage.agent），再按「立即執行」。"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:60
 msgid "This user has no Notes database on this Mac yet: open Notes once."
@@ -935,15 +976,17 @@ msgid ""
 "%(apple_id)s is signed into iCloud for %(user)s on this Mac, but Notes is "
 "turned off there (System Settings, Apple Account, iCloud, Notes)."
 msgstr ""
-"%(apple_id)s 已在這台 Mac 上為 %(user)s 登入 iCloud，但那裡的備忘錄已關閉（系統設定，Apple "
-"帳號，iCloud，備忘錄）。"
+"%(apple_id)s 已在這台 Mac 上為 %(user)s 登入 iCloud，但那裡的備忘錄已關閉（系"
+"統設定，Apple 帳號，iCloud，備忘錄）。"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:139
 #, python-format
 msgid ""
 "No user on this Mac is signed into iCloud as %s, so its notes are not here. "
 "Choose a Mac signed into that Apple ID."
-msgstr "這台 Mac 上沒有使用者以 %s 登入 iCloud，因此其備忘錄不在這裡。請選擇一台已登入該 Apple ID 的 Mac。"
+msgstr ""
+"這台 Mac 上沒有使用者以 %s 登入 iCloud，因此其備忘錄不在這裡。請選擇一台已登"
+"入該 Apple ID 的 Mac。"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:225
 #, python-format
@@ -957,37 +1000,45 @@ msgstr "已略過 %d 則鎖定的備忘錄：請在備忘錄中解鎖以將其�
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:52
 msgid ""
-"Apple wants a new sign-in for this account. Press Connect on the account (as"
-" for Photos) and enter the two-factor code; Notes uses the same sign-in."
-msgstr "Apple 要求重新登入此帳號。請在該帳號上按「連線」（與照片相同）並輸入雙重認證碼；備忘錄使用同一個登入。"
+"Apple wants a new sign-in for this account. Press Connect on the account (as "
+"for Photos) and enter the two-factor code; Notes uses the same sign-in."
+msgstr ""
+"Apple 要求重新登入此帳號。請在該帳號上按「連線」（與照片相同）並輸入雙重認證"
+"碼；備忘錄使用同一個登入。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:57
 msgid ""
-"This Apple ID has Advanced Data Protection on, so its notes can only be read"
-" on a device that approves it. Use a managed Mac signed into this Apple ID "
-"to export them instead (Edit, From a Mac)."
+"This Apple ID has Advanced Data Protection on, so its notes can only be read "
+"on a device that approves it. Use a managed Mac signed into this Apple ID to "
+"export them instead (Edit, From a Mac)."
 msgstr ""
-"此 Apple ID 已開啟進階資料保護，因此其備忘錄只能在核准存取的裝置上讀取。請改用已登入此 Apple ID 的受管理 Mac "
-"來匯出（編輯，從已登入此 Apple ID 的 Mac）。"
+"此 Apple ID 已開啟進階資料保護，因此其備忘錄只能在核准存取的裝置上讀取。請改"
+"用已登入此 Apple ID 的受管理 Mac 來匯出（編輯，從已登入此 Apple ID 的 Mac）。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:62
 msgid ""
 "Apple did not accept the sign-in for this account. Check the Apple ID "
 "password, then press Connect on the account (as for Photos) and enter the "
 "two-factor code."
-msgstr "Apple 未接受此帳號的登入。請檢查 Apple ID 密碼，然後在該帳號上按「連線」（與照片相同）並輸入雙重認證碼。"
+msgstr ""
+"Apple 未接受此帳號的登入。請檢查 Apple ID 密碼，然後在該帳號上按「連線」（與"
+"照片相同）並輸入雙重認證碼。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:67
 msgid ""
 "Apple is limiting requests for this account. Nothing is lost: the notes are "
 "tried again after a cooldown."
-msgstr "Apple 正在限制此帳號的請求。不會遺失任何內容：冷卻期過後會再次嘗試取得備忘錄。"
+msgstr ""
+"Apple 正在限制此帳號的請求。不會遺失任何內容：冷卻期過後會再次嘗試取得備忘"
+"錄。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:71
 msgid ""
 "This Apple ID keeps no notes in iCloud: turn on Notes for iCloud on one of "
 "its devices, then press Check."
-msgstr "此 Apple ID 未在 iCloud 中保存備忘錄：請在其中一部裝置上為 iCloud 開啟備忘錄，然後按「檢查」。"
+msgstr ""
+"此 Apple ID 未在 iCloud 中保存備忘錄：請在其中一部裝置上為 iCloud 開啟備忘"
+"錄，然後按「檢查」。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:83
 #, python-format
@@ -1005,7 +1056,7 @@ msgid "the Notes download ended without a result"
 msgstr "備忘錄下載結束，但沒有結果"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
-#: src/sysmanage_agent/cloud_backup/runner.py:356
+#: src/sysmanage_agent/cloud_backup/runner.py:391
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr "無法從伺服器取得密碼：%s"
@@ -1040,46 +1091,59 @@ msgstr "下載時未包含 XMP 附屬檔案：icloudpd %s 在寫入此類檔案�
 msgid "%s could not be removed"
 msgstr "無法移除 %s"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:236
+#: src/sysmanage_agent/cloud_backup/runner.py:238
 msgid "icloudpd ended without confirming the sign-in"
 msgstr "icloudpd 已結束，但未確認登入"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:249
+#: src/sysmanage_agent/cloud_backup/runner.py:251
 msgid ""
 "iCloud ended its list of photos early, so not every photo was seen. Nothing "
 "is lost: the rest is downloaded on the next run."
-msgstr "iCloud 提前結束了照片列表，因此並非所有照片都已查看。不會遺失任何內容：其餘部分會在下次執行時下載。"
+msgstr ""
+"iCloud 提前結束了照片列表，因此並非所有照片都已查看。不會遺失任何內容：其餘部"
+"分會在下次執行時下載。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:256
+#: src/sysmanage_agent/cloud_backup/runner.py:258
 msgid "icloudpd crashed while writing a photo's metadata (XMP) file"
 msgstr "icloudpd 在寫入照片的中繼資料 (XMP) 檔案時當機"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:264
+#: src/sysmanage_agent/cloud_backup/runner.py:266
 msgid ""
 "Apple did not accept the sign-in for this account. Check the password, then "
 "press Connect and enter the two-factor code."
 msgstr "Apple 未接受此帳號的登入。請檢查密碼，然後按「連線」並輸入雙重認證碼。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:280
+#: src/sysmanage_agent/cloud_backup/runner.py:282
 #, python-format
 msgid "icloudpd exited with status %s"
 msgstr "icloudpd 已結束，狀態為 %s"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:348
+#: src/sysmanage_agent/cloud_backup/runner.py:301
+msgid ""
+"Apple wants a new sign-in for this account, but is refusing sign-ins for "
+"now. Wait a few hours, then press Connect once and enter the two-factor "
+"code; trying sooner keeps Apple's block going."
+msgstr ""
+"Apple 要求重新登入此帳號，但目前拒絕登入。請等待幾個小時，然後按一次「連線」"
+"並輸入雙重認證碼；提前嘗試會讓 Apple 的封鎖持續下去。"
+
+#: src/sysmanage_agent/cloud_backup/runner.py:383
 msgid "Apple did not accept the password for this account."
 msgstr "Apple 未接受此帳號的密碼。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:367
+#: src/sysmanage_agent/cloud_backup/runner.py:402
 msgid ""
 "Apple wants a new sign-in for this account. Press Connect and enter the two-"
 "factor code."
 msgstr "Apple 要求重新登入此帳號。請按「連線」並輸入雙重認證碼。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:401
+#: src/sysmanage_agent/cloud_backup/runner.py:436
 msgid ""
 "This Apple ID uses Apple's older two-step verification, which is not "
 "supported. Turn on two-factor authentication for it, then press Connect."
-msgstr "此 Apple ID 使用 Apple 舊版的雙步驟驗證，此方式不受支援。請為它開啟雙重認證，然後按「連線」。"
+msgstr ""
+"此 Apple ID 使用 Apple 舊版的雙步驟驗證，此方式不受支援。請為它開啟雙重認證，"
+"然後按「連線」。"
 
 #: src/sysmanage_agent/cloud_backup/tool.py:190
 #, python-format
@@ -1096,8 +1160,8 @@ msgid ""
 "icloudpd needs Python 3.11 to 3.15 on this host; install one (for example: "
 "pkg install python311), then enable again"
 msgstr ""
-"icloudpd 需要此主機上有 Python 3.11 至 3.15；請安裝其中一個版本（例如：pkg install "
-"python311），然後再次啟用"
+"icloudpd 需要此主機上有 Python 3.11 至 3.15；請安裝其中一個版本（例如：pkg "
+"install python311），然後再次啟用"
 
 #: src/sysmanage_agent/cloud_backup/tool.py:334
 #, python-format
@@ -1121,7 +1185,9 @@ msgstr "重新啟動不安全：%s 僅部分安裝，主機可能無法開機。
 msgid ""
 "Not safe to reboot: kernel %s has no initramfs, so the host may not boot. "
 "Repair the package manager first."
-msgstr "重新啟動不安全：核心 %s 沒有 initramfs，主機可能無法開機。請先修復套件管理員。"
+msgstr ""
+"重新啟動不安全：核心 %s 沒有 initramfs，主機可能無法開機。請先修復套件管理"
+"員。"
 
 #: src/sysmanage_agent/collection/boot_safety.py:199
 #, python-format
@@ -1169,8 +1235,7 @@ msgstr "查詢Windows憑證庫 %s 失敗：%s"
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first "
-"%d"
+"Certificate bundle %s holds more than %d certificates; reporting the first %d"
 msgstr "證書捆綁 %s 包含超過 %d 個證書；報告前 %d 個"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
@@ -1714,7 +1779,9 @@ msgstr "收集 pkgin 套件時發生錯誤：%s"
 msgid ""
 "Skipping yum collection on host with dnf available (yum is a dnf wrapper on "
 "RHEL/Fedora 8+)"
-msgstr "在有 dnf 可用的主機上跳過 yum 收集（在 RHEL/Fedora 8+ 上，yum 是 dnf 的包裝器）"
+msgstr ""
+"在有 dnf 可用的主機上跳過 yum 收集（在 RHEL/Fedora 8+ 上，yum 是 dnf 的包裝"
+"器）"
 
 #: src/sysmanage_agent/collection/package_collector_linux.py:65
 #: src/sysmanage_agent/collection/package_collector_windows.py:142
@@ -1866,7 +1933,9 @@ msgstr "沒有 PID 為 %d 的程序"
 msgid ""
 "PID %(pid)d is now '%(actual)s', not '%(expected)s' (process may have been "
 "recycled); kill refused"
-msgstr "PID %(pid)d 現在是 '%(actual)s'，而非 '%(expected)s'（程序可能已被重用）；已拒絕終止"
+msgstr ""
+"PID %(pid)d 現在是 '%(actual)s'，而非 '%(expected)s'（程序可能已被重用）；已"
+"拒絕終止"
 
 #: src/sysmanage_agent/collection/process_collection.py:241
 #, python-format
@@ -2278,12 +2347,13 @@ msgstr "無法檢測 macOS 版本升級：%s"
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:68
 msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Set it on"
-" the host's page in SysManage (Set volume owner password), or install the "
+"This Mac needs a volume owner's password to install macOS updates. Set it on "
+"the host's page in SysManage (Set volume owner password), or install the "
 "update from System Settings > General > Software Update on the Mac."
 msgstr ""
-"這台 Mac 需要卷宗擁有者的密碼才能安裝 macOS 更新。請在 SysManage 的主機頁面上設定 (設定卷宗擁有者密碼)，或在 Mac "
-"上透過「系統設定」>「一般」>「軟體更新」安裝更新。"
+"這台 Mac 需要卷宗擁有者的密碼才能安裝 macOS 更新。請在 SysManage 的主機頁面上"
+"設定 (設定卷宗擁有者密碼)，或在 Mac 上透過「系統設定」>「一般」>「軟體更新」"
+"安裝更新。"
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:139
 #, python-format
@@ -2635,7 +2705,8 @@ msgstr "忽略伺服器的命令金鑰：%s"
 msgid ""
 "Received the server's command-signing keys; from now on this agent obeys "
 "only commands signed with them"
-msgstr "已收到伺服器的命令簽署金鑰；從現在起此代理程式只執行以這些金鑰簽署的命令"
+msgstr ""
+"已收到伺服器的命令簽署金鑰；從現在起此代理程式只執行以這些金鑰簽署的命令"
 
 #: src/sysmanage_agent/communication/command_guard.py:353
 #, python-format
@@ -2644,8 +2715,9 @@ msgid ""
 "its messages yet, or this agent has no command keys from it.  Set "
 "security.require_signed_commands to refuse such messages."
 msgstr ""
-"正在執行此代理程式無法檢查的 %s 訊息：伺服器尚未簽署其訊息，或此代理程式沒有來自伺服器的命令金鑰。  設定 "
-"security.require_signed_commands 可拒絕此類訊息。"
+"正在執行此代理程式無法檢查的 %s 訊息：伺服器尚未簽署其訊息，或此代理程式沒有"
+"來自伺服器的命令金鑰。  設定 security.require_signed_commands 可拒絕此類訊"
+"息。"
 
 #: src/sysmanage_agent/communication/data_collector.py:84
 #, python-format
@@ -3005,8 +3077,8 @@ msgstr "處理輪詢消息 %s 時發生錯誤"
 
 #: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
-" must complete first."
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
+"must complete first."
 msgstr "無法使用 HTTP 回退：此代理程式沒有存儲的 host_id。註冊必須先完成。"
 
 #: src/sysmanage_agent/communication/http_polling.py:268
@@ -3016,8 +3088,8 @@ msgid ""
 "WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
 "Allow WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
-"使用 HTTP 輪詢而不是 WebSocket：此網路拒絕了 WebSocket 升級。命令將會以最多幾秒的延遲到達。允許 WebSocket 升級至 "
-"%s 以恢復即時交付。"
+"使用 HTTP 輪詢而不是 WebSocket：此網路拒絕了 WebSocket 升級。命令將會以最多幾"
+"秒的延遲到達。允許 WebSocket 升級至 %s 以恢復即時交付。"
 
 #: src/sysmanage_agent/communication/http_polling.py:294
 #, python-format
@@ -3055,8 +3127,7 @@ msgstr "無法解析消息時間戳以檢查過期：%s"
 
 #: src/sysmanage_agent/communication/message_handler.py:438
 #: src/sysmanage_agent/communication/message_handler.py:865
-msgid ""
-"Host registration is pending approval. Will continue periodic attempts."
+msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr "主機註冊正在等待批准。將繼續定期嘗試。"
 
 #: src/sysmanage_agent/communication/message_handler.py:449
@@ -3077,8 +3148,8 @@ msgstr "此主機的註冊遭到拒絕；將在 %d 秒後再次詢問伺服器�
 #: src/sysmanage_agent/communication/message_handler.py:511
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
-" WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
+"WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
 "伺服器報告主機未註冊 (第 %(n)d/%(limit)d 次警告) -- 重新連接而不丟棄 "
@@ -3090,7 +3161,9 @@ msgid ""
 "host_not_registered persisted (%(n)d strikes) -- registering this host "
 "again; its stored identity is kept until the server's registration reply "
 "replaces it."
-msgstr "host_not_registered 持續出現 (%(n)d 擊中) -- 重新註冊此主機；其儲存的身份將保留至伺服器註冊回覆替換它。"
+msgstr ""
+"host_not_registered 持續出現 (%(n)d 擊中) -- 重新註冊此主機；其儲存的身份將保"
+"留至伺服器註冊回覆替換它。"
 
 #: src/sysmanage_agent/communication/message_handler.py:590
 #, python-format
@@ -3251,7 +3324,8 @@ msgstr "錯誤修剪已完成的隊列消息：%s"
 msgid ""
 ">>> [CREATE_CHILD_HOST_DUPLICATE] Skipping duplicate vm_name=%s "
 "queue_message_id=%s"
-msgstr ">>> [CREATE_CHILD_HOST_DUPLICATE] 略過重複 vm_name=%s queue_message_id=%s"
+msgstr ""
+">>> [CREATE_CHILD_HOST_DUPLICATE] 略過重複 vm_name=%s queue_message_id=%s"
 
 # KVM/libvirt operations
 #: src/sysmanage_agent/communication/network_utils.py:163
@@ -3268,7 +3342,8 @@ msgid ""
 "of this key."
 msgstr ""
 "已在首次使用時固定此伺服器的後量子金鑰（SHA-256 %s）。請將其與伺服器「設定 > "
-"配置」頁面（後量子代理程式通道）上的指紋進行比對；從現在起，此代理只會連線到持有此金鑰的伺服器。"
+"配置」頁面（後量子代理程式通道）上的指紋進行比對；從現在起，此代理只會連線到"
+"持有此金鑰的伺服器。"
 
 #: src/sysmanage_agent/communication/pq_link.py:267
 #, python-format
@@ -3285,13 +3360,13 @@ msgid ""
 "connecting. If the server really was downgraded or replaced, delete %s and "
 "restart the agent."
 msgstr ""
-"此代理先前曾與此伺服器使用過後量子通道，但伺服器這次沒有提供。這正是中間人會做的事；不進行連線。如果伺服器確實被降級或替換，請刪除 %s "
-"並重新啟動代理。"
+"此代理先前曾與此伺服器使用過後量子通道，但伺服器這次沒有提供。這正是中間人會"
+"做的事；不進行連線。如果伺服器確實被降級或替換，請刪除 %s 並重新啟動代理。"
 
 #: src/sysmanage_agent/communication/pq_link.py:311
 msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no"
-" ML-KEM / ML-DSA"
+"The post-quantum channel is required, and this agent's crypto library has no "
+"ML-KEM / ML-DSA"
 msgstr "需要後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA"
 
 #: src/sysmanage_agent/communication/pq_link.py:317
@@ -3302,24 +3377,28 @@ msgstr "後量子通道的固定金鑰（%s）無法讀取；不進行連線"
 
 #: src/sysmanage_agent/communication/pq_link.py:346
 msgid ""
-"The SysManage server is older than this agent and cannot take the connection"
-" token inside the post-quantum channel, so the token goes in the URL, "
+"The SysManage server is older than this agent and cannot take the connection "
+"token inside the post-quantum channel, so the token goes in the URL, "
 "protected by TLS only. Upgrade the SysManage server."
 msgstr ""
-"SysManage 伺服器比此代理程式舊，無法在後量子通道內接收連線權杖，因此權杖放在 URL 中，僅受 TLS 保護。請升級 SysManage "
-"伺服器。"
+"SysManage 伺服器比此代理程式舊，無法在後量子通道內接收連線權杖，因此權杖放在 "
+"URL 中，僅受 TLS 保護。請升級 SysManage 伺服器。"
 
 #: src/sysmanage_agent/communication/pq_link.py:356
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
-msgstr "不進行連線：需要後量子通道，但此伺服器無法在通道內接收連接令牌（請升級伺服器）"
+msgstr ""
+"不進行連線：需要後量子通道，但此伺服器無法在通道內接收連接令牌（請升級伺服"
+"器）"
 
 #: src/sysmanage_agent/communication/pq_link.py:380
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
-msgstr "伺服器提供後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA；將在不使用它的情況下繼續"
+msgstr ""
+"伺服器提供後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA；將在不使用它"
+"的情況下繼續"
 
 #: src/sysmanage_agent/communication/pq_link.py:392
 #: src/sysmanage_agent/communication/pq_link.py:423
@@ -3334,7 +3413,8 @@ msgid ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
 msgstr ""
-"如果此伺服器確實被替換且其後量子金鑰已遺失，請重設代理的固定（python -m src.security.pin_reset）並重新啟動代理。"
+"如果此伺服器確實被替換且其後量子金鑰已遺失，請重設代理的固定（python -m "
+"src.security.pin_reset）並重新啟動代理。"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:60
 msgid ""
@@ -3350,8 +3430,8 @@ msgstr "不進行輪詢：需要後量子通道，但此伺服器無法密封輪
 
 #: src/sysmanage_agent/communication/sealed_rest.py:73
 msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto"
-" library has no ML-KEM / ML-DSA"
+"Not connecting: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
 msgstr "不進行連線：需要後量子通道，但此代理的加密程式庫沒有 ML-KEM / ML-DSA"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:79
@@ -3363,13 +3443,14 @@ msgstr "不進行連線：需要後量子通道，但此伺服器無法密封請
 #: src/sysmanage_agent/communication/sealed_rest.py:155
 #, python-format
 msgid ""
-"This server's signed poll key no longer says what it takes sealed, though it"
-" did before: the server was downgraded, or someone is replaying an old "
-"document. Not connecting. If the server really was downgraded, delete %s and"
-" restart the agent."
+"This server's signed poll key no longer says what it takes sealed, though it "
+"did before: the server was downgraded, or someone is replaying an old "
+"document. Not connecting. If the server really was downgraded, delete %s and "
+"restart the agent."
 msgstr ""
-"此伺服器的已簽署輪詢金鑰不再說明它以密封方式接收哪些內容，而之前曾經說明：伺服器已降級，或有人在重送舊文件。不進行連線。如果伺服器確實已降級，請刪除 "
-"%s 並重新啟動代理程式。"
+"此伺服器的已簽署輪詢金鑰不再說明它以密封方式接收哪些內容，而之前曾經說明：伺"
+"服器已降級，或有人在重送舊文件。不進行連線。如果伺服器確實已降級，請刪除 %s "
+"並重新啟動代理程式。"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:177
 #, python-format
@@ -3378,14 +3459,17 @@ msgid ""
 "the SysManage server is older than this agent and cannot take %s inside it. "
 "Upgrade the SysManage server."
 msgstr ""
-"不進行連線：此代理程式設定為必須使用後量子通道，而 SysManage 伺服器比此代理程式舊，無法在其中接收 %s。請升級 SysManage 伺服器。"
+"不進行連線：此代理程式設定為必須使用後量子通道，而 SysManage 伺服器比此代理程"
+"式舊，無法在其中接收 %s。請升級 SysManage 伺服器。"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:185
 #, python-format
 msgid ""
 "The SysManage server is older than this agent and cannot take %s inside the "
 "post-quantum seal, so it goes over TLS only. Upgrade the SysManage server."
-msgstr "SysManage 伺服器比此代理程式舊，無法在後量子密封內接收 %s，因此僅透過 TLS 傳送。請升級 SysManage 伺服器。"
+msgstr ""
+"SysManage 伺服器比此代理程式舊，無法在後量子密封內接收 %s，因此僅透過 TLS 傳"
+"送。請升級 SysManage 伺服器。"
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:61
 #, python-format
@@ -3622,24 +3706,28 @@ msgstr "載入配置文件失敗：%s"
 msgid ""
 "enrollment_token found at '%s' is ignored; it must be under the top-level "
 "'security' section"
-msgstr "位於 '%s' 的 enrollment_token 已被忽略；它必須位於最上層 'security' 區段下"
+msgstr ""
+"位於 '%s' 的 enrollment_token 已被忽略；它必須位於最上層 'security' 區段下"
 
 #: src/sysmanage_agent/core/helper_rebind.py:115
 #, python-format
 msgid ""
 "The server did not give the root helper a rebind statement from host %s to "
-"this host %s: %s. Signed root operations stay refused until an administrator"
-" runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
+"this host %s: %s. Signed root operations stay refused until an administrator "
+"runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
 msgstr ""
-"伺服器沒有向 root 協助程式提供從主機 %s 重新繫結到本主機 %s 的聲明：%s。在管理員以 root 身分執行 'sysmanage-"
-"agent-helper reset-pin' 並重新啟動代理程式之前，簽署的 root 操作仍會被拒絕"
+"伺服器沒有向 root 協助程式提供從主機 %s 重新繫結到本主機 %s 的聲明：%s。在管"
+"理員以 root 身分執行 'sysmanage-agent-helper reset-pin' 並重新啟動代理程式之"
+"前，簽署的 root 操作仍會被拒絕"
 
 #: src/sysmanage_agent/core/helper_rebind.py:135
 #, python-format
 msgid ""
 "Root helper rebound from deleted host %s to this host %s with the server's "
 "signed statement; signed root operations work again"
-msgstr "root 協助程式已憑伺服器簽署的聲明從已刪除的主機 %s 重新繫結到本主機 %s；簽署的 root 操作恢復正常"
+msgstr ""
+"root 協助程式已憑伺服器簽署的聲明從已刪除的主機 %s 重新繫結到本主機 %s；簽署"
+"的 root 操作恢復正常"
 
 #: src/sysmanage_agent/core/helper_rebind.py:145
 #, python-format
@@ -3669,9 +3757,10 @@ msgid ""
 "never had (never one that was removed, and nothing to a file without a "
 "\"version\"). As root, add this to that file and try again: %(text)s"
 msgstr ""
-"根協助程式拒絕了此操作，因為其規則檔 %(file)s 中沒有 \"%(section)s\" "
-"區段，而協助程式只會新增檔案中從未有過的區段（絕不恢復已移除的區段，也不會向沒有 \"version\" 的檔案新增任何內容）。請以 root "
-"身分將以下內容新增到該檔案，然後再試一次：%(text)s"
+"根協助程式拒絕了此操作，因為其規則檔 %(file)s 中沒有 \"%(section)s\" 區段，而"
+"協助程式只會新增檔案中從未有過的區段（絕不恢復已移除的區段，也不會向沒有 "
+"\"version\" 的檔案新增任何內容）。請以 root 身分將以下內容新增到該檔案，然後"
+"再試一次：%(text)s"
 
 #: src/sysmanage_agent/core/service_manager.py:227
 #, python-format
@@ -3693,8 +3782,8 @@ msgid ""
 "Edit %s: set server.url to your SysManage server and, for a multi-tenant "
 "server, security.enrollment_token; then restart the sysmanage-agent service."
 msgstr ""
-"請編輯 %s：將 server.url 設定為您的 SysManage 伺服器；如果是多租戶伺服器，還要設定 "
-"security.enrollment_token；然後重新啟動 sysmanage-agent 服務。"
+"請編輯 %s：將 server.url 設定為您的 SysManage 伺服器；如果是多租戶伺服器，還"
+"要設定 security.enrollment_token；然後重新啟動 sysmanage-agent 服務。"
 
 #: src/sysmanage_agent/core/unconfigured.py:91
 #, python-format
@@ -3930,7 +4019,8 @@ msgstr "無法安裝備份作業：%s"
 msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
-msgstr "此主機無法加密其備份：restate 找不到 gpg。安裝 GnuPG 後，備份策略會重新傳送。"
+msgstr ""
+"此主機無法加密其備份：restate 找不到 gpg。安裝 GnuPG 後，備份策略會重新傳送。"
 
 #: src/sysmanage_agent/operations/backup_operations.py:806
 #, python-format
@@ -4003,13 +4093,16 @@ msgstr "添加 NetBSD 存放庫時出錯：%s"
 msgid ""
 "A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
 "key path, or must be explicitly marked as an unsigned internal repository"
-msgstr "FreeBSD 儲存庫需要簽章類型（pubkey 或 fingerprints）和金鑰路徑，否則必須明確標示為未簽署的內部儲存庫"
+msgstr ""
+"FreeBSD 儲存庫需要簽章類型（pubkey 或 fingerprints）和金鑰路徑，否則必須明確"
+"標示為未簽署的內部儲存庫"
 
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:118
 msgid ""
-"Invalid signature key path: it must be an absolute path under /etc, "
-"/usr/local/etc or /usr/share/keys"
-msgstr "簽章金鑰路徑無效：必須是 /etc、/usr/local/etc 或 /usr/share/keys 下的絕對路徑"
+"Invalid signature key path: it must be an absolute path under /etc, /usr/"
+"local/etc or /usr/share/keys"
+msgstr ""
+"簽章金鑰路徑無效：必須是 /etc、/usr/local/etc 或 /usr/share/keys 下的絕對路徑"
 
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:148
 msgid "Repository URL is required for FreeBSD pkg"
@@ -4126,14 +4219,18 @@ msgstr "command_policy.allow 指定了未知的命令類別 (%s)；已忽略。�
 msgid ""
 "command_policy.allow in the agent configuration is not readable (%s); this "
 "host accepts inventory commands only until it is fixed"
-msgstr "無法讀取代理程式設定中的 command_policy.allow (%s)；在修正之前，此主機只接受清單類命令"
+msgstr ""
+"無法讀取代理程式設定中的 command_policy.allow (%s)；在修正之前，此主機只接受"
+"清單類命令"
 
 #: src/sysmanage_agent/operations/command_policy.py:297
 #, python-format
 msgid ""
 "Refused by this host's command policy: %s commands are not accepted here "
 "(command_policy.allow in the agent configuration file)."
-msgstr "已被此主機的命令策略拒絕：此處不接受 %s 類命令（代理程式設定檔中的 command_policy.allow）。"
+msgstr ""
+"已被此主機的命令策略拒絕：此處不接受 %s 類命令（代理程式設定檔中的 "
+"command_policy.allow）。"
 
 #: src/sysmanage_agent/operations/command_policy.py:314
 #, python-format
@@ -4210,7 +4307,7 @@ msgstr "無法發送自定義指標樣本：%s"
 #: src/sysmanage_agent/operations/elevated_argv.py:39
 #: src/sysmanage_agent/operations/system_control.py:111
 #: src/sysmanage_agent/operations/system_control.py:114
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:173
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:210
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "命令在 %d 秒後逾時"
@@ -4224,13 +4321,17 @@ msgstr "無法讀取 %s：%s"
 msgid ""
 "openSUSE ships no FIPS-validated modules; FIPS mode is a SUSE Linux "
 "Enterprise feature."
-msgstr "openSUSE 不提供經過 FIPS 驗證的模組；FIPS 模式是 SUSE Linux Enterprise 的功能。"
+msgstr ""
+"openSUSE 不提供經過 FIPS 驗證的模組；FIPS 模式是 SUSE Linux Enterprise 的功"
+"能。"
 
 #: src/sysmanage_agent/operations/fips_switch.py:200
 msgid ""
 "This release turns FIPS mode on only at installation (Red Hat removed fips-"
 "mode-setup in RHEL 10); it cannot be switched afterwards."
-msgstr "此版本僅在安裝時啟用 FIPS 模式（Red Hat 已在 RHEL 10 中移除 fips-mode-setup）；之後無法切換。"
+msgstr ""
+"此版本僅在安裝時啟用 FIPS 模式（Red Hat 已在 RHEL 10 中移除 fips-mode-"
+"setup）；之後無法切換。"
 
 #: src/sysmanage_agent/operations/fips_switch.py:203
 #, python-format
@@ -4457,7 +4558,8 @@ msgstr "root 協助程式拒絕了金鑰要求：%s"
 msgid ""
 "Running gpg as a specific Windows user is not supported by the agent; "
 "imported into the current keyring instead."
-msgstr "代理不支援在 Windows 上以特定用戶身份運行 gpg；金鑰將被導入當前的金鑰環中"
+msgstr ""
+"代理不支援在 Windows 上以特定用戶身份運行 gpg；金鑰將被導入當前的金鑰環中"
 
 #: src/sysmanage_agent/operations/gpg_operations.py:530
 #, python-format
@@ -4490,7 +4592,9 @@ msgstr "Homebrew 安裝程式逾時"
 msgid ""
 "No one is logged in at this Mac's screen; Homebrew is installed for that "
 "person, so it can be installed once someone logs in."
-msgstr "這台 Mac 的螢幕上沒有人登入；Homebrew 是為該使用者安裝的，因此需在有人登入後才能安裝。"
+msgstr ""
+"這台 Mac 的螢幕上沒有人登入；Homebrew 是為該使用者安裝的，因此需在有人登入後"
+"才能安裝。"
 
 #: src/sysmanage_agent/operations/homebrew_install.py:141
 msgid "Installing Homebrew needs an agent running as root."
@@ -4711,13 +4815,16 @@ msgstr "UFW 規則失敗：%s - %s"
 msgid ""
 "The server holds a volume owner password for this Mac but did not send it: "
 "this host has no current client certificate to encrypt it to"
-msgstr "伺服器保存了這台 Mac 的卷宗擁有者密碼，但沒有傳送：此主機沒有可用於加密的有效用戶端憑證"
+msgstr ""
+"伺服器保存了這台 Mac 的卷宗擁有者密碼，但沒有傳送：此主機沒有可用於加密的有效"
+"用戶端憑證"
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:80
 msgid ""
 "The volume owner password could not be opened with this host's key (its "
 "certificate changed after the command was queued); try again"
-msgstr "無法用此主機的金鑰開啟卷宗擁有者密碼 (指令排入佇列後其憑證已變更)；請再試一次"
+msgstr ""
+"無法用此主機的金鑰開啟卷宗擁有者密碼 (指令排入佇列後其憑證已變更)；請再試一次"
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:84
 msgid "The server could not read the volume owner password from OpenBAO"
@@ -4944,9 +5051,9 @@ msgstr "Homebrew 已安裝"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:328
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: "
-"/bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: /"
+"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
+"install/HEAD/install.sh)\""
 msgstr ""
 "Homebrew 安裝需要手動介入。請使用以下命令安裝：/bin/bash -c \"$(curl -fsSL "
 "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
@@ -5106,8 +5213,7 @@ msgstr "%s 失敗：%s"
 #: src/sysmanage_agent/operations/protected_paths.py:219
 #, python-format
 msgid ""
-"A deployment may not change the agent's own configuration, rules or state: "
-"%s"
+"A deployment may not change the agent's own configuration, rules or state: %s"
 msgstr "部署可能不會改變代理自己的配置、規則或狀態：%s"
 
 #: src/sysmanage_agent/operations/query_pack_operations.py:49
@@ -5164,7 +5270,8 @@ msgid ""
 "leapp is not installed and no repository provides it; add the ELevate "
 "repository (https://wiki.almalinux.org/elevate/) first"
 msgstr ""
-"未安裝 leapp，也沒有提供它的軟體庫；請先新增 ELevate 軟體庫（https://wiki.almalinux.org/elevate/）"
+"未安裝 leapp，也沒有提供它的軟體庫；請先新增 ELevate 軟體庫（https://"
+"wiki.almalinux.org/elevate/）"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:144
 #, python-format
@@ -5176,7 +5283,8 @@ msgid ""
 "macOS upgrades on Apple Silicon need a volume owner's password; set it in "
 "SysManage (Set volume owner password) and try again"
 msgstr ""
-"在搭載 Apple 晶片的 Mac 上升級 macOS 需要卷宗擁有者的密碼；請在 SysManage 中設定 (設定卷宗擁有者密碼) 後再試一次"
+"在搭載 Apple 晶片的 Mac 上升級 macOS 需要卷宗擁有者的密碼；請在 SysManage 中"
+"設定 (設定卷宗擁有者密碼) 後再試一次"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:205
 msgid ""
@@ -5279,8 +5387,7 @@ msgstr "重新掃描第三方存儲庫時發生錯誤：%s"
 #: src/sysmanage_agent/operations/script_approval.py:73
 #, python-format
 msgid ""
-"Refused %s: script execution is turned off in this host's agent "
-"configuration"
+"Refused %s: script execution is turned off in this host's agent configuration"
 msgstr "拒絕 %s：此主機代理的腳本執行已關閉"
 
 #: src/sysmanage_agent/operations/script_approval.py:84
@@ -5297,7 +5404,9 @@ msgstr "已拒絕未經批准的腳本"
 msgid ""
 "This host requires approval for scripts, and this script was not approved. "
 "Run it from a saved script that goes through approval."
-msgstr "此主機的腳本需要經過批准，而此腳本尚未獲得批准。請從會經過批准流程的已儲存腳本執行它。"
+msgstr ""
+"此主機的腳本需要經過批准，而此腳本尚未獲得批准。請從會經過批准流程的已儲存腳"
+"本執行它。"
 
 #: src/sysmanage_agent/operations/script_approval.py:131
 msgid "Refused custom metric scripts: this host requires approval for scripts"
@@ -5305,9 +5414,10 @@ msgstr "拒絕自定義計量腳本：此主機需要批准腳本"
 
 #: src/sysmanage_agent/operations/script_approval.py:138
 msgid ""
-"This host requires approval for scripts, and custom metric scripts cannot be"
-" approved, so they do not run here."
-msgstr "此主機需要審批才能執行腳本，自定義計量腳本不能被審批，因此不會在此處運行。"
+"This host requires approval for scripts, and custom metric scripts cannot be "
+"approved, so they do not run here."
+msgstr ""
+"此主機需要審批才能執行腳本，自定義計量腳本不能被審批，因此不會在此處運行。"
 
 #: src/sysmanage_agent/operations/script_operations.py:66
 msgid "Unsupported shell type"
@@ -5388,7 +5498,9 @@ msgstr "無法為 %d MB 交換檔案留出足夠的空閒空間。"
 msgid ""
 "SysManage adds a swap volume only to a root pool named rpool or zroot, and "
 "this one is %s; add swap by hand."
-msgstr "SysManage 只會在名為 rpool 或 zroot 的根集區中新增交換磁碟區，而此集區為 %s；請手動新增交換空間。"
+msgstr ""
+"SysManage 只會在名為 rpool 或 zroot 的根集區中新增交換磁碟區，而此集區為 %s；"
+"請手動新增交換空間。"
 
 #: src/sysmanage_agent/operations/swap_file.py:82
 msgid "The swap size must be a whole number of MB."
@@ -5396,8 +5508,7 @@ msgstr "交換檔案大小必須是 MB 整數。"
 
 #: src/sysmanage_agent/operations/swap_file.py:87
 #, python-format
-msgid ""
-"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr "交換檔案大小必須是從 %(low)d 到 %(high)d MB 的 GB 整數。"
 
 #: src/sysmanage_agent/operations/swap_file.py:138
@@ -5474,9 +5585,10 @@ msgstr "系統將在一分鐘內開始重新啟動"
 #: src/sysmanage_agent/operations/system_control.py:332
 #, python-format
 msgid ""
-"Reboot deferred: it waits for the running backup job (%(job)s) to finish, at"
-" most until %(deadline)s."
-msgstr "重新啟動已延後：將等待執行中的備份作業（%(job)s）完成，最晚至 %(deadline)s。"
+"Reboot deferred: it waits for the running backup job (%(job)s) to finish, at "
+"most until %(deadline)s."
+msgstr ""
+"重新啟動已延後：將等待執行中的備份作業（%(job)s）完成，最晚至 %(deadline)s。"
 
 #: src/sysmanage_agent/operations/system_control.py:366
 msgid "System reboot scheduled in 1 minute"
@@ -5518,9 +5630,11 @@ msgstr ""
 #: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid ""
-"The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
-" its service runs %(command)s before starting it again."
-msgstr "Flatpak 沙箱無法自行更新代理：代理現在停止，其服務會在重新啟動它之前執行 %(command)s。"
+"The Flatpak sandbox cannot update the agent itself: the agent stops now, and "
+"its service runs %(command)s before starting it again."
+msgstr ""
+"Flatpak 沙箱無法自行更新代理：代理現在停止，其服務會在重新啟動它之前執行 "
+"%(command)s。"
 
 #: src/sysmanage_agent/operations/system_control.py:601
 msgid "Cannot detect Linux distribution"
@@ -5541,8 +5655,8 @@ msgid ""
 "from a downloaded package), so it cannot update itself. Add the SysManage "
 "package repository, or install the new package by hand."
 msgstr ""
-"此主機上沒有任何套件儲存庫提供 sysmanage-agent（它是從下載的套件安裝的），因此無法自行更新。請新增 SysManage "
-"套件儲存庫，或手動安裝新套件。"
+"此主機上沒有任何套件儲存庫提供 sysmanage-agent（它是從下載的套件安裝的），因"
+"此無法自行更新。請新增 SysManage 套件儲存庫，或手動安裝新套件。"
 
 #: src/sysmanage_agent/operations/system_control.py:668
 msgid "Agent updated successfully"
@@ -5588,87 +5702,87 @@ msgid "Applying updates in the background: %d"
 msgstr "正在背景套用更新：%d"
 
 # Ubuntu Pro functionality
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:224
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:261
 msgid "Ubuntu Pro token is required"
 msgstr "需要 Ubuntu Pro 權杖"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:227
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
 msgid "Invalid Ubuntu Pro token format"
 msgstr "Ubuntu Pro 令牌格式無效"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:253
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:298
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "Ubuntu Pro 訂閱附加成功"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:305
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:309
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "附加 Ubuntu Pro 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:269
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:314
 #, python-format
 msgid "Error attaching Ubuntu Pro: %s"
 msgstr "附加 Ubuntu Pro 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:318
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:363
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "Ubuntu Pro 訂閱分離成功"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:323
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:327
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:368
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:372
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "分離 Ubuntu Pro 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:332
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:377
 #, python-format
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "分離 Ubuntu Pro 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:342
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:399
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:387
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:444
 msgid "Service name is required"
 msgstr "服務名稱是必需的"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:402
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:390
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:447
 msgid "Unknown Ubuntu Pro service"
 msgstr "未知 Ubuntu Pro 服務"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:369
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:414
 #, python-format
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "Ubuntu Pro 服務 %s 已成功啟用"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:376
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:382
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:421
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:427
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "啟用 Ubuntu Pro 服務 %s 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:388
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
 #, python-format
 msgid "Error enabling Ubuntu Pro service %s: %s"
 msgstr "啟用 Ubuntu Pro 服務 %s 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:426
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:471
 #, python-format
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "Ubuntu Pro 服務 %s 已成功停用"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:439
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:478
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:484
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "停用 Ubuntu Pro 服務 %s 失敗：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:445
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:490
 #, python-format
 msgid "Error disabling Ubuntu Pro service %s: %s"
 msgstr "停用 Ubuntu Pro 服務 %s 時發生錯誤：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:476
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:521
 #, python-format
 msgid "Failed to send OS update after Ubuntu Pro change: %s"
 msgstr "Ubuntu Pro 變更後傳送作業系統更新失敗：%s"
@@ -5677,10 +5791,11 @@ msgstr "Ubuntu Pro 變更後傳送作業系統更新失敗：%s"
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
-" update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
+"update again."
 msgstr ""
-"磁碟空間不足：%(path)s 僅剩 %(free)s 可用，而此更新至少需要 %(need)s。未做任何變更；請釋出空間或擴大磁碟，然後再次更新。"
+"磁碟空間不足：%(path)s 僅剩 %(free)s 可用，而此更新至少需要 %(need)s。未做任"
+"何變更；請釋出空間或擴大磁碟，然後再次更新。"
 
 #: src/sysmanage_agent/operations/update_manager.py:101
 #, python-format
@@ -6012,9 +6127,11 @@ msgstr "監聽公告期間發生錯誤：%s"
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this"
-" host on the server."
-msgstr "伺服器拒絕了此主機的憑證，認為它對此主機無效（%s）。代理不會自行更換它；管理員應在伺服器上檢查此主機。"
+"The agent does not replace it on its own; an administrator should check this "
+"host on the server."
+msgstr ""
+"伺服器拒絕了此主機的憑證，認為它對此主機無效（%s）。代理不會自行更換它；管理"
+"員應在伺服器上檢查此主機。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:208
 #, python-format
@@ -6022,14 +6139,17 @@ msgid ""
 "The server requires a certificate from this host, and a certificate cannot "
 "be presented over plain HTTP (%s). Configure the agent to connect to the "
 "server over HTTPS."
-msgstr "伺服器要求此主機提供憑證，而透過未加密的 HTTP 無法出示憑證 (%s)。請將代理程式設定為透過 HTTPS 連線到伺服器。"
+msgstr ""
+"伺服器要求此主機提供憑證，而透過未加密的 HTTP 無法出示憑證 (%s)。請將代理程式"
+"設定為透過 HTTPS 連線到伺服器。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:218
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
 "without one (%s); requesting a certificate now."
-msgstr "伺服器要求此主機提供憑證，並拒絕了沒有憑證的連線（%s）；現在正在請求憑證。"
+msgstr ""
+"伺服器要求此主機提供憑證，並拒絕了沒有憑證的連線（%s）；現在正在請求憑證。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:226
 #, python-format
@@ -6051,7 +6171,8 @@ msgid ""
 "the server (deleted and registered again, or moved to a new machine). "
 "Discarding it and requesting a new one."
 msgstr ""
-"此主機的憑證是發行給主機 %s 的，但現在這台主機已在伺服器上變為 %s 狀態（已被刪除並重新註冊，或移至新的電腦）。我們將放棄舊憑證並請求一個新的。"
+"此主機的憑證是發行給主機 %s 的，但現在這台主機已在伺服器上變為 %s 狀態（已被"
+"刪除並重新註冊，或移至新的電腦）。我們將放棄舊憑證並請求一個新的。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:404
 msgid "The server's certificate response is not usable"
@@ -6064,9 +6185,11 @@ msgstr "伺服器為另一個金鑰簽發了憑證"
 #: src/sysmanage_agent/registration/host_certificate.py:416
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset"
-" deliberately."
-msgstr "新的主機憑證由已固定 CA 以外的 CA 簽發。在刻意重設固定資訊之前，不會接受已變更的伺服器 TLS 憑證。"
+"changed server TLS certificate will not be accepted until the pins are reset "
+"deliberately."
+msgstr ""
+"新的主機憑證由已固定 CA 以外的 CA 簽發。在刻意重設固定資訊之前，不會接受已變"
+"更的伺服器 TLS 憑證。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:425
 #, python-format
@@ -6081,10 +6204,12 @@ msgstr "尚無憑證：此主機未獲核准（%s）"
 #: src/sysmanage_agent/registration/host_certificate.py:446
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive"
-" it (%s). Something between the agent and the server may be removing it; the"
-" agent keeps the certificate and asks again later."
-msgstr "伺服器表示此主機的憑證仍然有效，但未收到該憑證（%s）。代理與伺服器之間可能有東西正在移除它；代理會保留該憑證，稍後再次請求。"
+"The server says this host's certificate is still current but did not receive "
+"it (%s). Something between the agent and the server may be removing it; the "
+"agent keeps the certificate and asks again later."
+msgstr ""
+"伺服器表示此主機的憑證仍然有效，但未收到該憑證（%s）。代理與伺服器之間可能有"
+"東西正在移除它；代理會保留該憑證，稍後再次請求。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:455
 #, python-format
@@ -6170,20 +6295,25 @@ msgstr "檢查 WSL 支持時出錯：%s"
 #~ msgstr "解析 datetime %s 時發生錯誤：%s"
 
 #~ msgid ""
-#~ "This Mac needs a volume owner's password to install macOS updates. Install "
-#~ "it from System Settings > General > Software Update on the Mac."
-#~ msgstr "此 Mac 需要卷宗擁有者的密碼才能安裝 macOS 更新。請在這台 Mac 上透過「系統設定」>「一般」>「軟體更新」進行安裝。"
+#~ "This Mac needs a volume owner's password to install macOS updates. "
+#~ "Install it from System Settings > General > Software Update on the Mac."
+#~ msgstr ""
+#~ "此 Mac 需要卷宗擁有者的密碼才能安裝 macOS 更新。請在這台 Mac 上透過「系統"
+#~ "設定」>「一般」>「軟體更新」進行安裝。"
 
 #~ msgid ""
 #~ "macOS upgrades on Apple Silicon need a volume owner's password, which the "
 #~ "agent does not have"
-#~ msgstr "在 Apple Silicon 上升級 macOS 需要磁碟區擁有者的密碼，而代理程式沒有該密碼"
+#~ msgstr ""
+#~ "在 Apple Silicon 上升級 macOS 需要磁碟區擁有者的密碼，而代理程式沒有該密碼"
 
 #, python-format
 #~ msgid ""
 #~ "host_not_registered persisted (%(n)d strikes) -- treating this host as "
 #~ "genuinely gone; clearing stored host_id and re-registering."
-#~ msgstr "主機未註冊狀態持續 (%(n)d 次警告) -- 視為該主機確實已離線；清除存儲的 host_id 並重新註冊。"
+#~ msgstr ""
+#~ "主機未註冊狀態持續 (%(n)d 次警告) -- 視為該主機確實已離線；清除存儲的 "
+#~ "host_id 並重新註冊。"
 
 #, python-format
 #~ msgid "Error clearing stored host_id: %s"
@@ -6298,7 +6428,9 @@ msgstr "檢查 WSL 支持時出錯：%s"
 #~ msgid ""
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
-#~ msgstr "廣播 %s：存貨刷新請求，但 data_collector 欠缺 send_software_inventory_update 功能"
+#~ msgstr ""
+#~ "廣播 %s：存貨刷新請求，但 data_collector 欠缺 "
+#~ "send_software_inventory_update 功能"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -6449,7 +6581,8 @@ msgstr "檢查 WSL 支持時出錯：%s"
 #~ msgstr "找到%s包：%s v%s"
 
 #, python-format
-#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid ""
+#~ "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "跳過重複的角色：%s，服務為 %s（已安裝套件 %s）"
 
 #, python-format
@@ -6709,8 +6842,8 @@ msgstr "檢查 WSL 支持時出錯：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates may "
-#~ "not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates "
+#~ "may not be accessible"
 #~ msgstr "在非特權模式下執行憑證收集 - 某些憑證可能無法存取"
 
 #~ msgid "Collecting SSL certificates from system"
@@ -6809,7 +6942,8 @@ msgstr "檢查 WSL 支持時出錯：%s"
 #~ msgstr "已恢復 %d 條卡住的訊息"
 
 #, python-format
-#~ msgid "Creating outbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating outbound queue processing task from on_connection_established"
 #~ msgstr "從 on_connection_established 建立出去消息處理任務"
 
 #, python-format
@@ -6820,7 +6954,8 @@ msgstr "檢查 WSL 支持時出錯：%s"
 #~ msgstr "進程中的出站隊列處理器正在運行，不再啟動新的"
 
 #, python-format
-#~ msgid "Creating inbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating inbound queue processing task from on_connection_established"
 #~ msgstr "從 on_connection_established 建立進來消息處理任務"
 
 #, python-format
@@ -7319,7 +7454,8 @@ msgstr "檢查 WSL 支持時出錯：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come separately"
+#~ "Registration success but no host_id provided - approval may come "
+#~ "separately"
 #~ msgstr "註冊成功但未提供 host_id - 批准可能會單獨來到"
 
 #, python-format
@@ -7470,9 +7606,11 @@ msgstr "檢查 WSL 支持時出錯：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
-#~ " licensed: %s)"
-#~ msgstr "在 macOS 上偵測到 Microsoft Defender for Endpoint（版本：%s，已啟用：%s，已授權：%s）"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
+#~ "%s, licensed: %s)"
+#~ msgstr ""
+#~ "在 macOS 上偵測到 Microsoft Defender for Endpoint（版本：%s，已啟用：%s，"
+#~ "已授權：%s）"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -7742,7 +7880,9 @@ msgstr "檢查 WSL 支持時出錯：%s"
 #~ msgid ""
 #~ "OpenBSD autoinstall in progress. The VM will automatically install and "
 #~ "reboot. This may take 10-15 minutes."
-#~ msgstr "OpenBSD 自動安裝進行中。虛擬機將自動安裝並重新啟動。這可能需要 10-15 分鐘。"
+#~ msgstr ""
+#~ "OpenBSD 自動安裝進行中。虛擬機將自動安裝並重新啟動。這可能需要 10-15 分"
+#~ "鐘。"
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
 #~ msgstr "自動安裝 HTTP 請求: %s 來自 %s"
@@ -7869,7 +8009,8 @@ msgstr "檢查 WSL 支持時出錯：%s"
 #~ msgid ""
 #~ "KVM is not available on this system. Ensure /dev/kvm exists and CPU "
 #~ "virtualization is enabled in BIOS."
-#~ msgstr "此系統上無法使用 KVM。請確保 /dev/kvm 存在且 BIOS 中已啟用 CPU 虛擬化。"
+#~ msgstr ""
+#~ "此系統上無法使用 KVM。請確保 /dev/kvm 存在且 BIOS 中已啟用 CPU 虛擬化。"
 
 #~ msgid "KVM is already initialized and ready to use"
 #~ msgstr "KVM 已初始化並可使用"

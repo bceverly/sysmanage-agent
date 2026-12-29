@@ -91,6 +91,13 @@ APPLE_BUSY_MARKERS = (
     "Apple iCloud is temporary refusing to serve icloudpd",
     "Cannot connect to Apple iCloud service",
 )
+# icloudpd's saved session has run out (Apple answered 421), so it signs in
+# again with the password.  When Apple then refuses that sign-in (503), it is
+# no download throttle: a new sign-in is needed, which wants the two-factor
+# code, and every automatic try is one more sign-in that keeps Apple's block
+# going (production, 2026-12-29).  Reported as "apple_sign_in_busy": the
+# server waits for the operator's Connect instead of retrying.
+SESSION_LAPSED = "Authentication required for Account"
 # iCloud's listing ended before the count it reported (icloudpd 1.33.0,
 # upstream #1390; exit 1): not everything was seen, so this is no full pass.
 LISTING_SHORT = "iCloud listed only "
@@ -122,6 +129,7 @@ class Outcome:
         self.sign_in_refused = False
         self.web_access_off = False
         self.apple_busy = False
+        self.session_lapsed = False
         self.listing_short = False
         self.xmp_crashed = False
         self.started = time.monotonic()
@@ -206,6 +214,7 @@ def _classify_log_line(outcome: Outcome, line: str, level: str, message: str):
     outcome.sign_in_refused |= any(m in message for m in SIGN_IN_MARKERS)
     outcome.web_access_off |= any(m in message for m in WEB_ACCESS_MARKERS)
     outcome.apple_busy |= message.startswith(APPLE_BUSY_MARKERS)
+    outcome.session_lapsed |= message.startswith(SESSION_LAPSED)
     outcome.listing_short |= message.startswith(LISTING_SHORT)
     outcome.tail.append(line)
 
@@ -221,14 +230,7 @@ def judge(outcome: Outcome, action: str) -> None:
         # Before the exit: icloudpd 1.32.3 can log Apple's refusal and still
         # exit 0, and judged on the exit, nas's first full pass (2026-11-06)
         # was recorded as complete at about half the library.
-        outcome.stop(
-            FAILED,
-            "apple_busy",
-            _(
-                "Apple is limiting downloads for this account. Nothing is lost: "
-                "the download is tried again after a cooldown."
-            ),
-        )
+        _judge_apple_refusal(outcome, action)
         return
     if outcome.exit_code == 0:
         if action == "connect" and not outcome.authenticated:
@@ -278,6 +280,39 @@ def judge(outcome: Outcome, action: str) -> None:
     else:
         outcome.stop(FAILED, "tool_failed",
                      _("icloudpd exited with status %s") % outcome.exit_code)  # fmt: skip
+
+
+def sign_in_refused_by_apple(outcome: Outcome, action: str) -> bool:
+    """Apple refused a SIGN-IN, not a download: the run never signed in, and
+    either the saved session had run out (421) or the run was a sign-in."""
+    return (
+        outcome.apple_busy
+        and not outcome.authenticated
+        and (outcome.session_lapsed or action == "connect")
+    )
+
+
+def _judge_apple_refusal(outcome: Outcome, action: str) -> None:
+    if sign_in_refused_by_apple(outcome, action):
+        outcome.stop(
+            NEEDS_SIGN_IN,
+            "apple_sign_in_busy",
+            _(
+                "Apple wants a new sign-in for this account, but is refusing "
+                "sign-ins for now. Wait a few hours, then press Connect once and "
+                "enter the two-factor code; trying sooner keeps Apple's block "
+                "going."
+            ),
+        )
+        return
+    outcome.stop(
+        FAILED,
+        "apple_busy",
+        _(
+            "Apple is limiting downloads for this account. Nothing is lost: "
+            "the download is tried again after a cooldown."
+        ),
+    )
 
 
 def child_env(session_dir: str) -> Dict[str, str]:

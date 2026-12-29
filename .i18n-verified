@@ -397,6 +397,7 @@ ar	4f30168e0e589c4f	model
 ar	4f57127cf6df144d	model
 ar	4f76c2d68244674b	model
 ar	4fe3433c73c1c5cf	human human: hand-translated for ROADMAP 28.16 area A
+ar	501f806dcb757fdb	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 ar	5042c72ea3b23a52	model
 ar	5091e62dfe7b12ab	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 ar	50cec17b394b133b	model
@@ -1544,6 +1545,7 @@ de	458582f2f2c9d490	human Hand-translated (clone to a virtual machine), reviewed
 de	4602cae202b1aff7	model
 de	460d7766d77b533a	human human: hand-translated for ROADMAP 28.16 area A
 de	46b2bebf0af0d16d	human hand-translated, reviewed
+de	46be45b5cf1f7439	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 de	46d2eb6f8025d0f4	human hand-translated, reviewed
 de	471bc31f97c7af52	model
 de	472969e4e11c2912	model
@@ -3606,6 +3608,7 @@ es	f91233fb411dd877	model
 es	f91296fb20109e37	human hand-translated, reviewed
 es	f913d35d3b71e132	model
 es	f92fb69ce7c63110	model
+es	f963e53b02b2678a	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 es	f9682803dfcb5ae9	model
 es	f981c4696f60f087	model
 es	fa2912b4d6f14f4b	model
@@ -3879,6 +3882,7 @@ fr	369358a8506c7791	human human: hand-translated for ROADMAP 28.16 area A
 fr	36ad28ec41ac38ff	human hand-translated, reviewed
 fr	36df99ef09772a65	model
 fr	3708ee1e0903af19	model
+fr	3712cad3680b49bb	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 fr	375b9cf5c1b7a02e	human hand-translated (ROADMAP 28.24 agent side), reviewed
 fr	37ce7644527e7d6e	model
 fr	37e69ebb3089fdb8	model
@@ -5163,6 +5167,7 @@ hi	4103669e5d2c8995	model
 hi	411d16742e13a61f	model
 hi	41d85f006c95983a	model
 hi	41deb78dd91c43b5	model
+hi	41ef18e97f9c677e	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 hi	424d16cadef6b50b	model
 hi	42ef972a33bec6b3	model
 hi	42f4186e00168ae0	model
@@ -6368,6 +6373,7 @@ it	3fdf68195e405c26	model
 it	400ed80ce109b025	model
 it	401eaf489daa3d10	human hand-reviewed Phase 24 backup string (read and corrected by Claude)
 it	4052c85f04455d53	model
+it	406750f402644214	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 it	40ee7f4459321ea2	model
 it	40f618fcec027d06	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 it	4134206c1d815ca7	model
@@ -7448,6 +7454,7 @@ ja	2445c8a95a7086d4	model
 ja	24773cb03de0be8c	model
 ja	24821a5fc35524a3	human hand-translated 2026-12-13 (Flatpak self-update wording, ROADMAP 28.16); placeholders and glossary terms checked
 ja	24aa9320e32c4ff1	model
+ja	2532ffaabd33fde4	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 ja	2550c9fd487c5627	model
 ja	2638e90810ae1478	model
 ja	2670ba4dfc37a198	human human: hand-translated for ROADMAP 28.16 area A
@@ -9039,6 +9046,7 @@ ko	7bb6a0e0151513bc	model
 ko	7c0ada72b138d59f	model
 ko	7ca5bf90faaeb04a	model
 ko	7cc985bcdce1c302	model
+ko	7cff4131b8d1e49b	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 ko	7d587b0139078664	human hand-translated, reviewed
 ko	7dc2cf4730988d25	human hand translation, reviewed (parity wave 7)
 ko	7dcec15617b244a9	human hand-translated (ROADMAP 28.24 agent side), reviewed
@@ -10411,6 +10419,7 @@ nl	95fcd20947d21365	model
 nl	95fd8c7be237e0a0	model
 nl	9609a52d8d986f94	model
 nl	961ae260d66e8f9e	model
+nl	9629abd7a35efabe	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 nl	962dd10abd4a19bc	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
 nl	9705eac60cdae759	model
 nl	970705c15c586dd1	model
@@ -11729,6 +11738,7 @@ pt	a99a9a8bab9bc6e2	model
 pt	a9c35db054cc1095	human hand-translated, reviewed
 pt	a9cc6e5f24803a79	model
 pt	a9f247caacb80edc	human hand-translated ROADMAP 25.10 agent mTLS string (written by Claude, not model-verified)
+pt	aab5e495ccdca808	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 pt	aab7447d1ba36165	model
 pt	ab427e5c104757f6	model
 pt	ab6174cdcce061d1	model
@@ -12686,6 +12696,7 @@ ru	7688f623148c8625	human Hand-translated 2026-12-11 (agent newer than its serve
 ru	76dc6697d73ca867	model
 ru	771568a7cbfc5181	human Hand-translated (kernel and package cleanup, 27.8)
 ru	77281bb98eaa3881	model
+ru	772b096dfa6fb2c3	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 ru	77451b0b27db789d	model
 ru	77963aa721a3b38d	model
 ru	77f1d01d3054d01b	model
@@ -13522,6 +13533,7 @@ zh_CN	27bd7db5798a35f2	model
 zh_CN	287b773ceb122c4a	model
 zh_CN	28b37cc14cdbe76e	model
 zh_CN	28ff1dad1d89e475	model
+zh_CN	290bc4e374f64498	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 zh_CN	291bfcc85eb48e3f	human hand-translated (ROADMAP 28.24 agent side), reviewed
 zh_CN	294bc4d95506dde0	model
 zh_CN	2978065919179177	model
@@ -15053,6 +15065,7 @@ zh_TW	6b9b1202f98d6706	human hand-translated, reviewed
 zh_TW	6bf14ffb46cf7a89	model
 zh_TW	6c116e3ac95edb20	model
 zh_TW	6c2d3f00e05c65b2	model
+zh_TW	6cb3486cb61ebf99	human human: hand-translated by Claude for the apple_sign_in_busy reason; terms match the existing Connect / two-factor sign-in strings in this locale
 zh_TW	6cc6c8623b6fcd1d	model
 zh_TW	6d0a3ccd475474e5	model
 zh_TW	6dbbc78c636856fb	model

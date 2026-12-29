@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 08:27-0500\n"
+"POT-Creation-Date: 2026-12-29 09:54-0500\n"
 "Language: ru\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -97,8 +97,8 @@ msgstr "Не удалось загрузить сертификат этого �
 
 #: src/security/client_tls.py:128
 msgid ""
-"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public"
-" key (64 hex digits), or a list of them."
+"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public "
+"key (64 hex digits), or a list of them."
 msgstr ""
 "server.server_spki_sha256 должен быть шестнадцатеричным SHA-256 открытого "
 "ключа TLS сервера (64 шестнадцатеричные цифры) или списком таких значений."
@@ -107,8 +107,8 @@ msgstr ""
 msgid ""
 "Refusing to connect: server.verify_ssl is false and the server's key is not "
 "pinned, so nothing would prove this is your SysManage server. Trust its "
-"certificate authority with server.ca_bundle and set verify_ssl back to true,"
-" or pin the server's key with server.server_spki_sha256 (and do not set "
+"certificate authority with server.ca_bundle and set verify_ssl back to true, "
+"or pin the server's key with server.server_spki_sha256 (and do not set "
 "server.tls_inspection)."
 msgstr ""
 "Подключение отклонено: server.verify_ssl имеет значение false, а ключ "
@@ -119,8 +119,8 @@ msgstr ""
 
 #: src/security/client_tls.py:175
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on"
-" this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on "
+"this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
 "server.tls_inspection равно true: TLS-сертификат сервера на этом хосте не "
@@ -172,21 +172,21 @@ msgstr "Ответ с идентификационными данными сер
 #: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
 msgstr ""
-"Сервер пока не может сообщить свои идентификационные данные TLS; закрепление"
-" будет повторено"
+"Сервер пока не может сообщить свои идентификационные данные TLS; закрепление "
+"будет повторено"
 
 #: src/security/server_identity.py:139
 #, python-format
 msgid "Could not pin this server's identity: %s. Pinning will be retried."
 msgstr ""
-"Не удалось закрепить идентификационные данные этого сервера: %s. Закрепление"
-" будет повторено."
+"Не удалось закрепить идентификационные данные этого сервера: %s. Закрепление "
+"будет повторено."
 
 #: src/security/server_identity.py:144
 msgid "Pinned this server's identity; its TLS certificate is now checked"
 msgstr ""
-"Идентификационные данные этого сервера закреплены; теперь его TLS-сертификат"
-" проверяется"
+"Идентификационные данные этого сервера закреплены; теперь его TLS-сертификат "
+"проверяется"
 
 #: src/security/server_identity.py:163
 msgid ""
@@ -194,27 +194,27 @@ msgid ""
 "identity right now; keeping the current pins and trying again later"
 msgstr ""
 "TLS-сертификат сервера изменился, но сервер сейчас не может сообщить свои "
-"идентификационные данные TLS; текущие закрепления сохраняются, попытка будет"
-" повторена позже"
+"идентификационные данные TLS; текущие закрепления сохраняются, попытка будет "
+"повторена позже"
 
 #: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different"
-" certificate. If this server really was replaced, re-pin deliberately: "
-"delete %s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different "
+"certificate. If this server really was replaced, re-pin deliberately: delete "
+"%s or run the agent's reset command, then restart the agent."
 msgstr ""
-"TLS-сертификат сервера изменился, и это изменение не удалось проверить (%s)."
-" Вероятная причина: прокси или другой сервер предъявляет другой сертификат. "
+"TLS-сертификат сервера изменился, и это изменение не удалось проверить (%s). "
+"Вероятная причина: прокси или другой сервер предъявляет другой сертификат. "
 "Если этот сервер действительно заменён, выполните повторное закрепление "
 "намеренно: удалите %s или запустите команду сброса агента, затем "
 "перезапустите агент."
 
 #: src/security/server_identity.py:185
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's"
-" identity and is now trusted"
+"The server's TLS certificate changed; the new one is signed by this server's "
+"identity and is now trusted"
 msgstr ""
 "TLS-сертификат сервера изменился; новый подписан идентификационными данными "
 "этого сервера и теперь считается доверенным"
@@ -260,8 +260,7 @@ msgstr ""
 "Идентификационный сертификат сервера использует неподдерживаемый тип ключа"
 
 #: src/security/server_pinning.py:213
-msgid ""
-"The server identity statement is not signed by its identity certificate"
+msgid "The server identity statement is not signed by its identity certificate"
 msgstr ""
 "Заявление об идентификационных данных сервера не подписано его "
 "идентификационным сертификатом"
@@ -290,8 +289,8 @@ msgstr ""
 
 #: src/security/server_pinning.py:318
 msgid ""
-"The server identity statement is signed by a post-quantum key this agent has"
-" not pinned"
+"The server identity statement is signed by a post-quantum key this agent has "
+"not pinned"
 msgstr ""
 "Заявление об идентификации сервера подписано постквантовым ключом, который "
 "этот агент не закреплял"
@@ -299,16 +298,15 @@ msgstr ""
 #: src/security/server_pinning.py:329
 msgid "The server identity statement's post-quantum signature does not verify"
 msgstr ""
-"Постквантовая подпись заявления об идентификации сервера не проходит "
-"проверку"
+"Постквантовая подпись заявления об идентификации сервера не проходит проверку"
 
 #: src/sysmanage_agent/backup/clone.py:116
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
 msgstr ""
-"Этот restate не может создать виртуальную машину из снимка; обновите restate"
-" до версии 3.5.0.2 или новее."
+"Этот restate не может создать виртуальную машину из снимка; обновите restate "
+"до версии 3.5.0.2 или новее."
 
 #: src/sysmanage_agent/backup/clone_mixin.py:220
 #, python-format
@@ -318,8 +316,7 @@ msgstr "Описание виртуальной машины от restate отк
 #: src/sysmanage_agent/backup/clone_mixin.py:223
 msgid "The build sheet has no virtual machine to make from this snapshot."
 msgstr ""
-"В листе сборки нет виртуальной машины, которую можно создать из этого "
-"снимка."
+"В листе сборки нет виртуальной машины, которую можно создать из этого снимка."
 
 #: src/sysmanage_agent/backup/clone_mixin.py:244
 msgid "restate wrote no installer seed for the clone."
@@ -382,15 +379,14 @@ msgstr "Репозиторий там не тот, что указан; ниче
 
 #: src/sysmanage_agent/backup/gone_repos.py:288
 msgid ""
-"protect guards this repository and SysManage did not protect it; nothing was"
-" removed."
+"protect guards this repository and SysManage did not protect it; nothing was "
+"removed."
 msgstr ""
 "protect защищает этот репозиторий, а SysManage его не защищал; ничего не "
 "удалено."
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:85
-msgid ""
-"This restate cannot list or remove whole repositories; upgrade restate."
+msgid "This restate cannot list or remove whole repositories; upgrade restate."
 msgstr ""
 "Этот restate не умеет выводить список или удалять репозитории целиком; "
 "обновите restate."
@@ -433,8 +429,8 @@ msgstr "Не удалось удалить репозиторий резервн
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:48
 msgid ""
-"This host's restate cannot back up through restate-proxy. Upgrade restate on"
-" this host, and the backup policy is sent again."
+"This host's restate cannot back up through restate-proxy. Upgrade restate on "
+"this host, and the backup policy is sent again."
 msgstr ""
 "restate на этом хосте не может создавать резервные копии через restate-"
 "proxy. Обновите restate на этом хосте, и политика резервного копирования "
@@ -454,8 +450,8 @@ msgstr ""
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:134
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
-" is empty: it was stopped, or the machine restarted, while it ran"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
+"is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
 "restate остановился (код выхода %(code)s), не записав результат, и его "
 "журнал %(log)s пуст: его остановили или машину перезапустили во время работы"
@@ -493,11 +489,11 @@ msgstr "Не удалось поставить отчет о резервном 
 
 #: src/sysmanage_agent/backup/job_validation.py:185
 msgid ""
-"This backup target uses NFS, which this agent no longer supports. Switch the"
-" target to restate-proxy on the server, and the backup policy is sent again."
+"This backup target uses NFS, which this agent no longer supports. Switch the "
+"target to restate-proxy on the server, and the backup policy is sent again."
 msgstr ""
-"Эта цель резервного копирования использует NFS, который этот агент больше не"
-" поддерживает. Переключите цель на restate-proxy на сервере, и политика "
+"Эта цель резервного копирования использует NFS, который этот агент больше не "
+"поддерживает. Переключите цель на restate-proxy на сервере, и политика "
 "резервного копирования будет отправлена снова."
 
 #: src/sysmanage_agent/backup/key_files.py:74
@@ -556,14 +552,14 @@ msgstr ""
 "Этот restate не может расшифровать зашифрованный репозиторий; обновите "
 "restate."
 
-#: src/sysmanage_agent/backup/key_host.py:185
+#: src/sysmanage_agent/backup/key_host.py:184
 #, python-format
 msgid "%s must be a directory owned by root that only root can change"
 msgstr ""
 "%s должен быть каталогом, принадлежащим root, который может изменять только "
 "root"
 
-#: src/sysmanage_agent/backup/key_host.py:210
+#: src/sysmanage_agent/backup/key_host.py:209
 #, python-format
 msgid ""
 "%s must be a file owned by root; a secret key readable by root alone (mode "
@@ -572,19 +568,19 @@ msgstr ""
 "%s должен быть файлом, принадлежащим root; секретный ключ, доступный для "
 "чтения только root (режим 600)"
 
-#: src/sysmanage_agent/backup/key_host.py:223
+#: src/sysmanage_agent/backup/key_host.py:222
 #, python-format
 msgid "%s is not a public backup key"
 msgstr "%s не является открытым ключом резервного копирования"
 
-#: src/sysmanage_agent/backup/key_host.py:233
+#: src/sysmanage_agent/backup/key_host.py:232
 #, python-format
 msgid "%s has no public half beside it, so its key id cannot be checked"
 msgstr ""
 "Рядом с %s нет его открытой половины, поэтому идентификатор ключа проверить "
 "нельзя"
 
-#: src/sysmanage_agent/backup/key_host.py:286
+#: src/sysmanage_agent/backup/key_host.py:285
 msgid ""
 "This host's restate cannot read a repository through restate-proxy; upgrade "
 "restate."
@@ -592,15 +588,15 @@ msgstr ""
 "restate этого хоста не может читать репозиторий через restate-proxy; "
 "обновите restate."
 
-#: src/sysmanage_agent/backup/key_host.py:298
+#: src/sysmanage_agent/backup/key_host.py:297
 msgid ""
 "This storage host's restate-proxy cannot grant the key host one read; "
 "upgrade restate to 3.5.0.3 or later."
 msgstr ""
-"restate-proxy этого хоста хранения не может выдать хосту ключа разрешение на"
-" одно чтение; обновите restate до версии 3.5.0.3 или новее."
+"restate-proxy этого хоста хранения не может выдать хосту ключа разрешение на "
+"одно чтение; обновите restate до версии 3.5.0.3 или новее."
 
-#: src/sysmanage_agent/backup/key_host.py:303
+#: src/sysmanage_agent/backup/key_host.py:302
 msgid ""
 "This host's restate cannot run that read through restate-proxy; upgrade "
 "restate."
@@ -608,7 +604,7 @@ msgstr ""
 "restate этого хоста не может выполнить это чтение через restate-proxy; "
 "обновите restate."
 
-#: src/sysmanage_agent/backup/key_host.py:308
+#: src/sysmanage_agent/backup/key_host.py:307
 msgid "Only this host's own backups are restored into place here."
 msgstr ""
 "Здесь на место восстанавливаются только собственные резервные копии этого "
@@ -624,8 +620,8 @@ msgstr "Этот restate не умеет подписывать двумя кл�
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the"
-" previous one."
+"An off-site copy holds the current repository only; it cannot be read as the "
+"previous one."
 msgstr ""
 "Внешняя копия содержит только текущий репозиторий; её нельзя прочитать как "
 "предыдущий."
@@ -643,7 +639,7 @@ msgstr ""
 "Этот restate не может читать внешнюю копию через restate-proxy; обновите "
 "restate."
 
-#: src/sysmanage_agent/backup/rekey.py:133
+#: src/sysmanage_agent/backup/rekey.py:132
 msgid ""
 "A rewrap needs the secret key the files are sealed to now, and the server "
 "sent none"
@@ -653,8 +649,7 @@ msgstr ""
 
 #: src/sysmanage_agent/backup/rekey_mixin.py:42
 msgid "This host has no encryption key for the backup policy"
-msgstr ""
-"У этого хоста нет ключа шифрования для политики резервного копирования"
+msgstr "У этого хоста нет ключа шифрования для политики резервного копирования"
 
 #: src/sysmanage_agent/backup/rekey_mixin.py:46
 msgid "The backup policy's current key is not a post-quantum one"
@@ -663,8 +658,8 @@ msgstr "Текущий ключ политики резервного копир
 #: src/sysmanage_agent/backup/rekey_mixin.py:62
 #, python-format
 msgid ""
-"This restate cannot move files from one post-quantum key to another; upgrade"
-" restate to %(version)s or later."
+"This restate cannot move files from one post-quantum key to another; upgrade "
+"restate to %(version)s or later."
 msgstr ""
 "Этот restate не может перенести файлы с одного постквантового ключа на "
 "другой; обновите restate до %(version)s или новее."
@@ -677,13 +672,13 @@ msgstr "Сервер прислал слишком много ключей по�
 msgid "This restate cannot rekey a repository; upgrade restate."
 msgstr "Этот restate не умеет перешифровывать репозиторий; обновите restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:112
+#: src/sysmanage_agent/backup/rekey_mixin.py:113
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr ""
 "Перешифрование идёт через restate-proxy, до которого этот хост не может "
 "достучаться"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:182
+#: src/sysmanage_agent/backup/rekey_mixin.py:183
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade "
 "restate to 6.0.0.10 or later."
@@ -691,13 +686,12 @@ msgstr ""
 "Этот restate не умеет заново записывать контрольные суммы репозитория со "
 "сменёнными ключами; обновите restate до 6.0.0.10 или новее."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:188
+#: src/sysmanage_agent/backup/rekey_mixin.py:189
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
 msgstr ""
-"Этот restate не умеет удалять журнал отмены перешифрования; обновите "
-"restate."
+"Этот restate не умеет удалять журнал отмены перешифрования; обновите restate."
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:190
+#: src/sysmanage_agent/backup/rekey_mixin.py:191
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
@@ -713,16 +707,15 @@ msgstr "Эта версия restate не поддерживает: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run"
-" for it."
+"This backup policy has a copy job of its own, so an off-site copy cannot run "
+"for it."
 msgstr ""
-"У этой политики резервного копирования есть собственное задание копирования,"
-" поэтому внешнее копирование для неё запустить нельзя."
+"У этой политики резервного копирования есть собственное задание копирования, "
+"поэтому внешнее копирование для неё запустить нельзя."
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade "
-"restate."
+"This restate cannot copy a snapshot to another storage host; upgrade restate."
 msgstr ""
 "Эта версия restate не может скопировать снимок на другой хост хранения; "
 "обновите restate."
@@ -780,8 +773,8 @@ msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
 "Run the agent as root, or move the directory aside, then prepare again."
 msgstr ""
-"Агент не может прочитать %(path)s и поэтому не может определить, есть ли там"
-" резервные копии. Запустите агент от root или переместите каталог в другое "
+"Агент не может прочитать %(path)s и поэтому не может определить, есть ли там "
+"резервные копии. Запустите агент от root или переместите каталог в другое "
 "место, затем повторите подготовку."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:182
@@ -794,9 +787,9 @@ msgid ""
 msgstr ""
 "%(path)s уже содержит файлы, но не является отдельным набором данных ZFS, а "
 "подготовка никогда не перемещает резервные копии. Либо 1) переименуйте его "
-"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое"
-" в новый набор данных от root; либо 2) удалите его, если эти резервные копии"
-" больше не нужны."
+"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое "
+"в новый набор данных от root; либо 2) удалите его, если эти резервные копии "
+"больше не нужны."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:190
 #, python-format
@@ -808,17 +801,17 @@ msgid ""
 msgstr ""
 "%(path)s уже содержит файлы, но не является отдельным подтомом btrfs, а "
 "подготовка никогда не перемещает резервные копии. Либо 1) переименуйте его "
-"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое"
-" в новый подтом от root; либо 2) удалите его, если эти резервные копии "
-"больше не нужны."
+"(например, в %(path)s.old), повторите подготовку и скопируйте его содержимое "
+"в новый подтом от root; либо 2) удалите его, если эти резервные копии больше "
+"не нужны."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:217
 msgid ""
 "On FreeBSD the repository is protected with an append-only ACL, which needs "
 "ZFS. Put the storage path on ZFS, then prepare again."
 msgstr ""
-"В FreeBSD репозиторий защищается списком ACL, разрешающим только добавление,"
-" а для него нужна ZFS. Разместите путь хранилища на ZFS и повторите "
+"В FreeBSD репозиторий защищается списком ACL, разрешающим только добавление, "
+"а для него нужна ZFS. Разместите путь хранилища на ZFS и повторите "
 "подготовку."
 
 #: src/sysmanage_agent/backup/storage_prepare.py:254
@@ -871,8 +864,7 @@ msgstr ""
 #: src/sysmanage_agent/backup/storage_retire.py:194
 #, python-format
 msgid "%s does not hold a restate repository; it was left alone."
-msgstr ""
-"%s не содержит репозитория для restate; он был оставлен без изменений."
+msgstr "%s не содержит репозитория для restate; он был оставлен без изменений."
 
 #: src/sysmanage_agent/backup/transfer.py:115
 msgid ""
@@ -884,8 +876,8 @@ msgstr ""
 
 #: src/sysmanage_agent/backup/transfer.py:162
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as"
-" a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as "
+"a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
 "Этот restate не может восстановить снимок другого хоста через restate-proxy "
 "как копию этого хоста; обновите restate до версии 3.5.0.2 или новее."
@@ -934,12 +926,12 @@ msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/drive.py:127
 #: src/sysmanage_agent/cloud_backup/drive.py:273
-#: src/sysmanage_agent/cloud_backup/runner.py:372
+#: src/sysmanage_agent/cloud_backup/runner.py:407
 msgid "Apple did not accept the two-factor code."
 msgstr "Apple не принял код двухфакторной аутентификации."
 
 #: src/sysmanage_agent/cloud_backup/drive.py:139
-#: src/sysmanage_agent/cloud_backup/runner.py:389
+#: src/sysmanage_agent/cloud_backup/runner.py:424
 msgid "No two-factor code was entered in time."
 msgstr "Код двухфакторной аутентификации не был введён вовремя."
 
@@ -949,14 +941,14 @@ msgid "rclone asked a question SysManage does not answer: %s"
 msgstr "rclone задал вопрос, на который SysManage не отвечает: %s"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:228
-#: src/sysmanage_agent/cloud_backup/runner.py:239
+#: src/sysmanage_agent/cloud_backup/runner.py:241
 #, python-format
 msgid "%d file(s) could not be downloaded; they are tried again next time"
 msgstr ""
 "Не удалось загрузить файлов: %d; попытка будет повторена в следующий раз"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:269
-#: src/sysmanage_agent/cloud_backup/runner.py:228
+#: src/sysmanage_agent/cloud_backup/runner.py:312
 msgid ""
 "Apple is limiting downloads for this account. Nothing is lost: the download "
 "is tried again after a cooldown."
@@ -973,7 +965,7 @@ msgstr ""
 "нажмите «Подключить» и введите код двухфакторной аутентификации."
 
 #: src/sysmanage_agent/cloud_backup/drive.py:281
-#: src/sysmanage_agent/cloud_backup/runner.py:273
+#: src/sysmanage_agent/cloud_backup/runner.py:275
 msgid ""
 "iCloud data is not reachable from the web for this account. With Advanced "
 "Data Protection on, turn on \"Access iCloud Data on the Web\" on the iPhone "
@@ -986,8 +978,8 @@ msgstr ""
 #: src/sysmanage_agent/cloud_backup/drive.py:287
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:75
 msgid ""
-"The storage host could not reach iCloud. Check its internet connection, then"
-" try again."
+"The storage host could not reach iCloud. Check its internet connection, then "
+"try again."
 msgstr ""
 "Хост хранения не смог связаться с iCloud. Проверьте его подключение к "
 "интернету и повторите попытку."
@@ -1002,15 +994,13 @@ msgstr "rclone завершился с кодом %s"
 msgid "a job for this account is already running"
 msgstr "для этой учётной записи уже выполняется задача"
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:148
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:189
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:221
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:152
 #, python-format
 msgid "%s is not installed: press Enable iCloud backup again"
 msgstr ""
 "%s не установлен: снова нажмите «Включить резервное копирование iCloud»"
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:257
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:258
 msgid "Notes are exported on a Mac only"
 msgstr "Заметки экспортируются только на Mac"
 
@@ -1086,8 +1076,8 @@ msgid ""
 "%(apple_id)s is signed into iCloud for %(user)s on this Mac, but Notes is "
 "turned off there (System Settings, Apple Account, iCloud, Notes)."
 msgstr ""
-"%(apple_id)s выполнил вход в iCloud для %(user)s на этом Mac, но Заметки там"
-" выключены («Системные настройки», «Аккаунт Apple», iCloud, «Заметки»)."
+"%(apple_id)s выполнил вход в iCloud для %(user)s на этом Mac, но Заметки там "
+"выключены («Системные настройки», «Аккаунт Apple», iCloud, «Заметки»)."
 
 #: src/sysmanage_agent/cloud_backup/notes.py:139
 #, python-format
@@ -1113,18 +1103,18 @@ msgstr ""
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:52
 msgid ""
-"Apple wants a new sign-in for this account. Press Connect on the account (as"
-" for Photos) and enter the two-factor code; Notes uses the same sign-in."
+"Apple wants a new sign-in for this account. Press Connect on the account (as "
+"for Photos) and enter the two-factor code; Notes uses the same sign-in."
 msgstr ""
-"Apple требует повторного входа для этой учётной записи. Нажмите «Подключить»"
-" у учётной записи (как для Фото) и введите код двухфакторной аутентификации;"
-" Заметки используют тот же вход."
+"Apple требует повторного входа для этой учётной записи. Нажмите «Подключить» "
+"у учётной записи (как для Фото) и введите код двухфакторной аутентификации; "
+"Заметки используют тот же вход."
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:57
 msgid ""
-"This Apple ID has Advanced Data Protection on, so its notes can only be read"
-" on a device that approves it. Use a managed Mac signed into this Apple ID "
-"to export them instead (Edit, From a Mac)."
+"This Apple ID has Advanced Data Protection on, so its notes can only be read "
+"on a device that approves it. Use a managed Mac signed into this Apple ID to "
+"export them instead (Edit, From a Mac)."
 msgstr ""
 "Для этого Apple ID включена расширенная защита данных, поэтому его заметки "
 "можно прочитать только на устройстве, которое это одобряет. Вместо этого "
@@ -1176,7 +1166,7 @@ msgid "the Notes download ended without a result"
 msgstr "загрузка Заметок завершилась без результата"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
-#: src/sysmanage_agent/cloud_backup/runner.py:356
+#: src/sysmanage_agent/cloud_backup/runner.py:391
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr "Не удалось получить пароль с сервера: %s"
@@ -1215,11 +1205,11 @@ msgstr ""
 msgid "%s could not be removed"
 msgstr "Не удалось удалить %s"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:236
+#: src/sysmanage_agent/cloud_backup/runner.py:238
 msgid "icloudpd ended without confirming the sign-in"
 msgstr "icloudpd завершился, не подтвердив вход"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:249
+#: src/sysmanage_agent/cloud_backup/runner.py:251
 msgid ""
 "iCloud ended its list of photos early, so not every photo was seen. Nothing "
 "is lost: the rest is downloaded on the next run."
@@ -1228,12 +1218,12 @@ msgstr ""
 "не все фотографии. Ничего не потеряно: остальное будет загружено при "
 "следующем запуске."
 
-#: src/sysmanage_agent/cloud_backup/runner.py:256
+#: src/sysmanage_agent/cloud_backup/runner.py:258
 msgid "icloudpd crashed while writing a photo's metadata (XMP) file"
 msgstr ""
 "icloudpd аварийно завершился при записи файла метаданных (XMP) фотографии"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:264
+#: src/sysmanage_agent/cloud_backup/runner.py:266
 msgid ""
 "Apple did not accept the sign-in for this account. Check the password, then "
 "press Connect and enter the two-factor code."
@@ -1241,24 +1231,35 @@ msgstr ""
 "Apple не принял вход для этой учётной записи. Проверьте пароль, затем "
 "нажмите «Подключить» и введите код двухфакторной аутентификации."
 
-#: src/sysmanage_agent/cloud_backup/runner.py:280
+#: src/sysmanage_agent/cloud_backup/runner.py:282
 #, python-format
 msgid "icloudpd exited with status %s"
 msgstr "icloudpd завершился с кодом %s"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:348
+#: src/sysmanage_agent/cloud_backup/runner.py:301
+msgid ""
+"Apple wants a new sign-in for this account, but is refusing sign-ins for "
+"now. Wait a few hours, then press Connect once and enter the two-factor "
+"code; trying sooner keeps Apple's block going."
+msgstr ""
+"Apple требует повторного входа для этой учётной записи, но сейчас отклоняет "
+"попытки входа. Подождите несколько часов, затем один раз нажмите "
+"«Подключить» и введите код двухфакторной аутентификации; более ранние "
+"попытки продлевают блокировку Apple."
+
+#: src/sysmanage_agent/cloud_backup/runner.py:383
 msgid "Apple did not accept the password for this account."
 msgstr "Apple не принял пароль для этой учётной записи."
 
-#: src/sysmanage_agent/cloud_backup/runner.py:367
+#: src/sysmanage_agent/cloud_backup/runner.py:402
 msgid ""
 "Apple wants a new sign-in for this account. Press Connect and enter the two-"
 "factor code."
 msgstr ""
-"Apple требует повторного входа для этой учётной записи. Нажмите «Подключить»"
-" и введите код двухфакторной аутентификации."
+"Apple требует повторного входа для этой учётной записи. Нажмите «Подключить» "
+"и введите код двухфакторной аутентификации."
 
-#: src/sysmanage_agent/cloud_backup/runner.py:401
+#: src/sysmanage_agent/cloud_backup/runner.py:436
 msgid ""
 "This Apple ID uses Apple's older two-step verification, which is not "
 "supported. Turn on two-factor authentication for it, then press Connect."
@@ -1361,8 +1362,7 @@ msgstr "Не удалось запросить хранилище сертифи
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first "
-"%d"
+"Certificate bundle %s holds more than %d certificates; reporting the first %d"
 msgstr ""
 "Бундл сертификатов %s содержит более %d сертификатов; отчитывается первый %d"
 
@@ -2318,8 +2318,8 @@ msgstr "Не удалось обновить OpenBSD"
 #: src/sysmanage_agent/collection/update_detection_bsd.py:273
 msgid "OpenBSD upgrade timed out after 30 minutes"
 msgstr ""
-"Обновление OpenBSD завершилось ошибкой из-за превышения времени ожидания (30"
-" минут)"
+"Обновление OpenBSD завершилось ошибкой из-за превышения времени ожидания (30 "
+"минут)"
 
 #: src/sysmanage_agent/collection/update_detection_bsd.py:378
 msgid "FreeBSD upgrade failed"
@@ -2487,14 +2487,14 @@ msgstr "Не удалось обнаружить обновление верси
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:68
 msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Set it on"
-" the host's page in SysManage (Set volume owner password), or install the "
+"This Mac needs a volume owner's password to install macOS updates. Set it on "
+"the host's page in SysManage (Set volume owner password), or install the "
 "update from System Settings > General > Software Update on the Mac."
 msgstr ""
 "Для установки обновлений macOS этому Mac нужен пароль владельца тома. "
-"Задайте его на странице хоста в SysManage (Задать пароль владельца тома) или"
-" установите обновление на самом Mac в разделе Системные настройки > Основные"
-" > Обновление ПО."
+"Задайте его на странице хоста в SysManage (Задать пароль владельца тома) или "
+"установите обновление на самом Mac в разделе Системные настройки > Основные "
+"> Обновление ПО."
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:139
 #, python-format
@@ -2866,8 +2866,7 @@ msgid ""
 msgstr ""
 "Выполняется сообщение %s, которое этот агент не может проверить: сервер еще "
 "не подписывает свои сообщения, или у этого агента нет его ключей команд.  "
-"Установите security.require_signed_commands, чтобы отклонять такие "
-"сообщения."
+"Установите security.require_signed_commands, чтобы отклонять такие сообщения."
 
 #: src/sysmanage_agent/communication/data_collector.py:84
 #, python-format
@@ -3237,8 +3236,8 @@ msgstr "Ошибка при обработке опрошенного сообщ
 
 #: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
-" must complete first."
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
+"must complete first."
 msgstr ""
 "Невозможно использовать HTTP-резервное соединение: у этого агента нет "
 "сохраненного host_id. Регистрация должна быть завершена сначала."
@@ -3294,8 +3293,7 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/message_handler.py:438
 #: src/sysmanage_agent/communication/message_handler.py:865
-msgid ""
-"Host registration is pending approval. Will continue periodic attempts."
+msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr ""
 "Регистрация узла ожидает одобрения. Будут продолжены периодические попытки."
 
@@ -3318,12 +3316,12 @@ msgstr ""
 #: src/sysmanage_agent/communication/message_handler.py:511
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
-" WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
+"WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
-"Сервер сообщил о ошибке host_not_registered (недействительно %(n)d/%(limit)d"
-" раза) -- переподключаюсь БЕЗ сброса host_id, чтобы сервер мог повторно "
+"Сервер сообщил о ошибке host_not_registered (недействительно %(n)d/%(limit)d "
+"раза) -- переподключаюсь БЕЗ сброса host_id, чтобы сервер мог повторно "
 "определить этот хост из индекса его арендатора; перезарегистрирую только "
 "если ошибка сохранится."
 
@@ -3335,8 +3333,8 @@ msgid ""
 "replaces it."
 msgstr ""
 "host_not_registered повторяется (%(n)d раз) -- хост регистрируется заново; "
-"его сохраненные учетные данные остаются до тех пор, пока их не заменит ответ"
-" сервера на регистрацию."
+"его сохраненные учетные данные остаются до тех пор, пока их не заменит ответ "
+"сервера на регистрацию."
 
 #: src/sysmanage_agent/communication/message_handler.py:590
 #, python-format
@@ -3490,8 +3488,7 @@ msgstr "Не удалось создать задачу обработки эк�
 #: src/sysmanage_agent/communication/message_handler_queue.py:735
 #, python-format
 msgid "Failed to create inbound queue processing task: %s"
-msgstr ""
-"Не удалось создать задачу для обработки входящей очереди сообщений: %s"
+msgstr "Не удалось создать задачу для обработки входящей очереди сообщений: %s"
 
 #: src/sysmanage_agent/communication/message_handler_queue.py:826
 #, python-format
@@ -3521,8 +3518,8 @@ msgid ""
 "quantum agent channel); from now on this agent connects only to the holder "
 "of this key."
 msgstr ""
-"Постквантовый ключ этого сервера закреплён при первом использовании (SHA-256"
-" %s). Сравните его с отпечатком на странице сервера «Настройки > Настройка» "
+"Постквантовый ключ этого сервера закреплён при первом использовании (SHA-256 "
+"%s). Сравните его с отпечатком на странице сервера «Настройки > Настройка» "
 "(Постквантовый канал агента); отныне агент подключается только к владельцу "
 "этого ключа."
 
@@ -3550,8 +3547,8 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:311
 msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no"
-" ML-KEM / ML-DSA"
+"The post-quantum channel is required, and this agent's crypto library has no "
+"ML-KEM / ML-DSA"
 msgstr ""
 "Постквантовый канал необходим, но криптографическая библиотека агента не "
 "поддерживает ML-KEM / ML-DSA"
@@ -3566,8 +3563,8 @@ msgstr ""
 
 #: src/sysmanage_agent/communication/pq_link.py:346
 msgid ""
-"The SysManage server is older than this agent and cannot take the connection"
-" token inside the post-quantum channel, so the token goes in the URL, "
+"The SysManage server is older than this agent and cannot take the connection "
+"token inside the post-quantum channel, so the token goes in the URL, "
 "protected by TLS only. Upgrade the SysManage server."
 msgstr ""
 "Сервер SysManage старше этого агента и не может принять токен подключения "
@@ -3579,8 +3576,8 @@ msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
 msgstr ""
-"Подключение не выполняется: постквантовый канал необходим, но этот сервер не"
-" может принимать токен подключения внутри канала (обновите сервер)"
+"Подключение не выполняется: постквантовый канал необходим, но этот сервер не "
+"может принимать токен подключения внутри канала (обновите сервер)"
 
 #: src/sysmanage_agent/communication/pq_link.py:380
 msgid ""
@@ -3620,13 +3617,13 @@ msgid ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
 msgstr ""
-"Опрос не выполняется: постквантовый канал необходим, но этот сервер не может"
-" запечатывать запросы опроса (обновите сервер)"
+"Опрос не выполняется: постквантовый канал необходим, но этот сервер не может "
+"запечатывать запросы опроса (обновите сервер)"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:73
 msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto"
-" library has no ML-KEM / ML-DSA"
+"Not connecting: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
 msgstr ""
 "Подключение не выполняется: постквантовый канал необходим, но "
 "криптографическая библиотека этого агента не поддерживает ML-KEM / ML-DSA"
@@ -3636,19 +3633,19 @@ msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
 msgstr ""
-"Подключение не выполняется: постквантовый канал необходим, но этот сервер не"
-" может запечатывать запросы (обновите сервер)"
+"Подключение не выполняется: постквантовый канал необходим, но этот сервер не "
+"может запечатывать запросы (обновите сервер)"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:155
 #, python-format
 msgid ""
-"This server's signed poll key no longer says what it takes sealed, though it"
-" did before: the server was downgraded, or someone is replaying an old "
-"document. Not connecting. If the server really was downgraded, delete %s and"
-" restart the agent."
+"This server's signed poll key no longer says what it takes sealed, though it "
+"did before: the server was downgraded, or someone is replaying an old "
+"document. Not connecting. If the server really was downgraded, delete %s and "
+"restart the agent."
 msgstr ""
-"Подписанный ключ опроса этого сервера больше не сообщает, что он принимает в"
-" запечатанном виде, хотя раньше сообщал: сервер был откачен до более старой "
+"Подписанный ключ опроса этого сервера больше не сообщает, что он принимает в "
+"запечатанном виде, хотя раньше сообщал: сервер был откачен до более старой "
 "версии, или кто-то повторно отправляет старый документ. Подключение не "
 "выполняется. Если сервер действительно был откачен, удалите %s и "
 "перезапустите агент."
@@ -3917,13 +3914,13 @@ msgstr ""
 #, python-format
 msgid ""
 "The server did not give the root helper a rebind statement from host %s to "
-"this host %s: %s. Signed root operations stay refused until an administrator"
-" runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
+"this host %s: %s. Signed root operations stay refused until an administrator "
+"runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
 msgstr ""
 "Сервер не выдал корневому помощнику заявление о перепривязке с хоста %s на "
 "этот хост %s: %s. Подписанные корневые операции будут отклоняться, пока "
-"администратор не выполнит 'sysmanage-agent-helper reset-pin' от имени root и"
-" не перезапустит агент"
+"администратор не выполнит 'sysmanage-agent-helper reset-pin' от имени root и "
+"не перезапустит агент"
 
 #: src/sysmanage_agent/core/helper_rebind.py:135
 #, python-format
@@ -4122,8 +4119,7 @@ msgstr "Отклонено: недопустимое имя пользовате
 
 #: src/sysmanage_agent/operations/account_validation.py:111
 msgid "Refused: the full name holds characters it may not"
-msgstr ""
-"Отклонено: полное имя содержит символы, которые оно не может содержать"
+msgstr "Отклонено: полное имя содержит символы, которые оно не может содержать"
 
 #: src/sysmanage_agent/operations/account_validation.py:118
 #: src/sysmanage_agent/operations/account_validation.py:129
@@ -4310,17 +4306,17 @@ msgid ""
 "A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
 "key path, or must be explicitly marked as an unsigned internal repository"
 msgstr ""
-"Для репозитория FreeBSD нужен тип подписи (pubkey или fingerprints) и путь к"
-" ключу, либо он должен быть явно помечен как неподписанный внутренний "
+"Для репозитория FreeBSD нужен тип подписи (pubkey или fingerprints) и путь к "
+"ключу, либо он должен быть явно помечен как неподписанный внутренний "
 "репозиторий"
 
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:118
 msgid ""
-"Invalid signature key path: it must be an absolute path under /etc, "
-"/usr/local/etc or /usr/share/keys"
+"Invalid signature key path: it must be an absolute path under /etc, /usr/"
+"local/etc or /usr/share/keys"
 msgstr ""
-"Недопустимый путь к ключу подписи: это должен быть абсолютный путь в /etc, "
-"/usr/local/etc или /usr/share/keys"
+"Недопустимый путь к ключу подписи: это должен быть абсолютный путь в /etc, /"
+"usr/local/etc или /usr/share/keys"
 
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:148
 msgid "Repository URL is required for FreeBSD pkg"
@@ -4537,7 +4533,7 @@ msgstr "Не удалось отправить образцы пользоват
 #: src/sysmanage_agent/operations/elevated_argv.py:39
 #: src/sysmanage_agent/operations/system_control.py:111
 #: src/sysmanage_agent/operations/system_control.py:114
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:173
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:210
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "Превышено время ожидания команды через %d секунд"
@@ -4595,8 +4591,7 @@ msgstr "Файлы не предоставлены"
 #: src/sysmanage_agent/operations/generic_deployment.py:590
 #, python-format
 msgid "Rolled back %s from backup %s after failed deployment"
-msgstr ""
-"Восстановление %s из резервной копии %s после неудачного развертывания"
+msgstr "Восстановление %s из резервной копии %s после неудачного развертывания"
 
 #: src/sysmanage_agent/operations/generic_deployment.py:597
 #, python-format
@@ -5291,13 +5286,13 @@ msgstr "Homebrew уже установлен"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:328
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: "
-"/bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: /"
+"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
+"install/HEAD/install.sh)\""
 msgstr ""
-"Установка Homebrew требует ручного вмешательства. Установите с помощью: "
-"/bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+"Установка Homebrew требует ручного вмешательства. Установите с помощью: /bin/"
+"bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/"
+"HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:349
 msgid "The installer script is unexpectedly large"
@@ -5456,8 +5451,7 @@ msgstr "Сбой %s: %s"
 #: src/sysmanage_agent/operations/protected_paths.py:219
 #, python-format
 msgid ""
-"A deployment may not change the agent's own configuration, rules or state: "
-"%s"
+"A deployment may not change the agent's own configuration, rules or state: %s"
 msgstr ""
 "Развертывание не может изменять собственную конфигурацию, правила или "
 "состояние агента: %s"
@@ -5499,8 +5493,8 @@ msgstr "Не найдены источники APT для перевода на 
 #: src/sysmanage_agent/operations/release_upgrade.py:333
 msgid "Arch Linux is a rolling release; there is no release to upgrade to"
 msgstr ""
-"Arch Linux - это дистрибутив с непрерывным обновлением; выпуска, до которого"
-" можно обновиться, нет"
+"Arch Linux - это дистрибутив с непрерывным обновлением; выпуска, до которого "
+"можно обновиться, нет"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:114
 #, python-format
@@ -5542,8 +5536,8 @@ msgid ""
 "Windows Server has no feature updates; an in-place upgrade needs the "
 "installation media"
 msgstr ""
-"Для Windows Server нет обновлений компонентов; для обновления на месте нужен"
-" установочный носитель"
+"Для Windows Server нет обновлений компонентов; для обновления на месте нужен "
+"установочный носитель"
 
 #: src/sysmanage_agent/operations/release_upgrade_resume.py:167
 msgid "The new release's userland is installed"
@@ -5642,11 +5636,9 @@ msgstr "Ошибка при повторном сканировании стор
 #: src/sysmanage_agent/operations/script_approval.py:73
 #, python-format
 msgid ""
-"Refused %s: script execution is turned off in this host's agent "
-"configuration"
+"Refused %s: script execution is turned off in this host's agent configuration"
 msgstr ""
-"Отклонено %s: выполнение скриптов отключено в конфигурации агента этого "
-"хоста"
+"Отклонено %s: выполнение скриптов отключено в конфигурации агента этого хоста"
 
 #: src/sysmanage_agent/operations/script_approval.py:84
 msgid ""
@@ -5676,8 +5668,8 @@ msgstr ""
 
 #: src/sysmanage_agent/operations/script_approval.py:138
 msgid ""
-"This host requires approval for scripts, and custom metric scripts cannot be"
-" approved, so they do not run here."
+"This host requires approval for scripts, and custom metric scripts cannot be "
+"approved, so they do not run here."
 msgstr ""
 "Этот хост требует одобрения скриптов, и пользовательские скрипты метрик не "
 "могут быть одобрены, поэтому они здесь не запускаются."
@@ -5773,11 +5765,9 @@ msgstr "Размер обмена должен быть целым числом 
 
 #: src/sysmanage_agent/operations/swap_file.py:87
 #, python-format
-msgid ""
-"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
 msgstr ""
-"Размер обмена должен быть целым числом в диапазоне от %(low)d до %(high)d "
-"ГБ."
+"Размер обмена должен быть целым числом в диапазоне от %(low)d до %(high)d ГБ."
 
 #: src/sysmanage_agent/operations/swap_file.py:138
 #, python-format
@@ -5855,11 +5845,11 @@ msgstr "Перезагрузка системы начнётся в течени
 #: src/sysmanage_agent/operations/system_control.py:332
 #, python-format
 msgid ""
-"Reboot deferred: it waits for the running backup job (%(job)s) to finish, at"
-" most until %(deadline)s."
+"Reboot deferred: it waits for the running backup job (%(job)s) to finish, at "
+"most until %(deadline)s."
 msgstr ""
-"Перезагрузка отложена: она ждёт завершения выполняющегося задания резервного"
-" копирования (%(job)s), но не дольше чем до %(deadline)s."
+"Перезагрузка отложена: она ждёт завершения выполняющегося задания резервного "
+"копирования (%(job)s), но не дольше чем до %(deadline)s."
 
 #: src/sysmanage_agent/operations/system_control.py:366
 msgid "System reboot scheduled in 1 minute"
@@ -5902,8 +5892,8 @@ msgstr ""
 #: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid ""
-"The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
-" its service runs %(command)s before starting it again."
+"The Flatpak sandbox cannot update the agent itself: the agent stops now, and "
+"its service runs %(command)s before starting it again."
 msgstr ""
 "Песочница Flatpak не может сама обновить агент: агент сейчас остановится, а "
 "его служба выполнит %(command)s перед повторным запуском."
@@ -5954,8 +5944,7 @@ msgstr "Агент уже находится на последней верси�
 #: src/sysmanage_agent/operations/system_control.py:714
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
-msgstr ""
-"Обновление агента до %s началось; агент перезапустится после установки"
+msgstr "Обновление агента до %s началось; агент перезапустится после установки"
 
 #: src/sysmanage_agent/operations/system_control.py:778
 #, python-format
@@ -5977,87 +5966,87 @@ msgid "Applying updates in the background: %d"
 msgstr "Обновления применяются в фоновом режиме: %d"
 
 # Ubuntu Pro functionality
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:224
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:261
 msgid "Ubuntu Pro token is required"
 msgstr "Требуется токен Ubuntu Pro"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:227
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
 msgid "Invalid Ubuntu Pro token format"
 msgstr "Недопустимый формат токена Ubuntu Pro"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:253
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:298
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "Подписка Ubuntu Pro успешно подключена"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:305
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:309
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "Ошибка подключения Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:269
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:314
 #, python-format
 msgid "Error attaching Ubuntu Pro: %s"
 msgstr "Ошибка при подключении Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:318
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:363
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "Подписка Ubuntu Pro успешно отключена"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:323
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:327
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:368
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:372
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "Ошибка отключения Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:332
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:377
 #, python-format
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "Ошибка при отключении Ubuntu Pro: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:342
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:399
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:387
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:444
 msgid "Service name is required"
 msgstr "Необходимо указать имя службы"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:402
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:390
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:447
 msgid "Unknown Ubuntu Pro service"
 msgstr "Неизвестная служба Ubuntu Pro"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:369
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:414
 #, python-format
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "Служба Ubuntu Pro %s успешно включена"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:376
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:382
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:421
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:427
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "Не удалось включить службу Ubuntu Pro %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:388
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
 #, python-format
 msgid "Error enabling Ubuntu Pro service %s: %s"
 msgstr "Ошибка включения службы Ubuntu Pro %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:426
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:471
 #, python-format
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "Служба Ubuntu Pro %s успешно отключена"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:439
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:478
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:484
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "Не удалось отключить службу Ubuntu Pro %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:445
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:490
 #, python-format
 msgid "Error disabling Ubuntu Pro service %s: %s"
 msgstr "Ошибка отключения службы Ubuntu Pro %s: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:476
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:521
 #, python-format
 msgid "Failed to send OS update after Ubuntu Pro change: %s"
 msgstr "Ошибка отправки обновления ОС после изменения Ubuntu Pro: %s"
@@ -6066,8 +6055,8 @@ msgstr "Ошибка отправки обновления ОС после из�
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
-" update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
+"update again."
 msgstr ""
 "Недостаточно места на диске: на %(path)s свободно %(free)s, а этому "
 "обновлению нужно не менее %(need)s.  Ничего не изменено; освободите место "
@@ -6162,8 +6151,7 @@ msgstr "Пользователь %s и группа по умолчанию ус
 #: src/sysmanage_agent/operations/user_account_operations.py:25
 #, python-format
 msgid "User %s deleted but default group deletion failed: %s"
-msgstr ""
-"Пользователь %s удалён, но удаление по умолчанию группы не удалось: %s"
+msgstr "Пользователь %s удалён, но удаление по умолчанию группы не удалось: %s"
 
 #: src/sysmanage_agent/operations/user_account_operations.py:55
 #: src/sysmanage_agent/operations/user_account_operations.py:151
@@ -6404,12 +6392,12 @@ msgstr "Ошибка при прослушивании объявлений: %s"
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this"
-" host on the server."
+"The agent does not replace it on its own; an administrator should check this "
+"host on the server."
 msgstr ""
 "Сервер отклонил сертификат этого хоста как недействительный для этого хоста "
-"(%s). Агент не заменяет его самостоятельно; администратору следует проверить"
-" этот хост на сервере."
+"(%s). Агент не заменяет его самостоятельно; администратору следует проверить "
+"этот хост на сервере."
 
 #: src/sysmanage_agent/registration/host_certificate.py:208
 #, python-format
@@ -6468,8 +6456,8 @@ msgstr "Сервер выпустил сертификат для другого
 #: src/sysmanage_agent/registration/host_certificate.py:416
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset"
-" deliberately."
+"changed server TLS certificate will not be accepted until the pins are reset "
+"deliberately."
 msgstr ""
 "Новый сертификат хоста выпущен не тем CA, который закреплён. Изменённый TLS-"
 "сертификат сервера не будет принят, пока закрепления не будут намеренно "
@@ -6488,9 +6476,9 @@ msgstr "Сертификата пока нет: этот хост не одоб�
 #: src/sysmanage_agent/registration/host_certificate.py:446
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive"
-" it (%s). Something between the agent and the server may be removing it; the"
-" agent keeps the certificate and asks again later."
+"The server says this host's certificate is still current but did not receive "
+"it (%s). Something between the agent and the server may be removing it; the "
+"agent keeps the certificate and asks again later."
 msgstr ""
 "Сервер сообщает, что сертификат этого хоста ещё действителен, но он его не "
 "получил (%s). Возможно, что-то между агентом и сервером удаляет его; агент "
@@ -6582,19 +6570,19 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Ошибка разбора datetime %s: %s"
 
 #~ msgid ""
-#~ "This Mac needs a volume owner's password to install macOS updates. Install "
-#~ "it from System Settings > General > Software Update on the Mac."
+#~ "This Mac needs a volume owner's password to install macOS updates. "
+#~ "Install it from System Settings > General > Software Update on the Mac."
 #~ msgstr ""
-#~ "Этому Mac нужен пароль владельца тома, чтобы устанавливать обновления macOS."
-#~ " Установите обновление на самом Mac: Системные настройки > Основные > "
-#~ "Обновление ПО."
+#~ "Этому Mac нужен пароль владельца тома, чтобы устанавливать обновления "
+#~ "macOS. Установите обновление на самом Mac: Системные настройки > Основные "
+#~ "> Обновление ПО."
 
 #~ msgid ""
 #~ "macOS upgrades on Apple Silicon need a volume owner's password, which the "
 #~ "agent does not have"
 #~ msgstr ""
-#~ "Для обновления macOS на Apple Silicon нужен пароль владельца тома, которого "
-#~ "у агента нет"
+#~ "Для обновления macOS на Apple Silicon нужен пароль владельца тома, "
+#~ "которого у агента нет"
 
 #, python-format
 #~ msgid ""
@@ -6623,7 +6611,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "The agent restarts now; Flatpak updates it before it starts again"
 #~ msgstr ""
-#~ "Агент перезапускается сейчас; Flatpak обновляет его перед повторным запуском"
+#~ "Агент перезапускается сейчас; Flatpak обновляет его перед повторным "
+#~ "запуском"
 
 #, python-format
 #~ msgid "Failed to detect Fedora version upgrades: %s"
@@ -6720,8 +6709,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
 #~ msgstr ""
-#~ "Рассылка %s: запрос на обновление инвентаря, но data_collector отсутствует "
-#~ "send_software_inventory_update"
+#~ "Рассылка %s: запрос на обновление инвентаря, но data_collector "
+#~ "отсутствует send_software_inventory_update"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -6750,7 +6739,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Message %s failed (attempt %d/%d), scheduled for retry in %d seconds"
 #~ msgstr ""
-#~ "Сообщение %s не удалось (попытка %d/%d), повтор запланирован через %d секунд"
+#~ "Сообщение %s не удалось (попытка %d/%d), повтор запланирован через %d "
+#~ "секунд"
 
 #, python-format
 #~ msgid "Cleaned up %d old messages"
@@ -6874,7 +6864,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Обнаружен пакет %s: %s v%s"
 
 #, python-format
-#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgid ""
+#~ "Skipping duplicate role: %s with service %s (already have package %s)"
 #~ msgstr "Пропуск повторяющейся роли: %s с сервисом %s (уже имеем пакет %s)"
 
 #, python-format
@@ -6934,8 +6925,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Update detection completed: %d updates found (%d security, %d system, %d "
 #~ "application)"
 #~ msgstr ""
-#~ "Обнаружение обновлений завершено: найдено %d обновлений (%d безопасности, %d"
-#~ " системных, %d приложений)"
+#~ "Обнаружение обновлений завершено: найдено %d обновлений (%d безопасности, "
+#~ "%d системных, %d приложений)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -7028,13 +7019,14 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid ".wslconfig not found, creating to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ ".wslconfig не найден, создание для предотвращения автоматического выключения"
-#~ " WSL в %s"
+#~ ".wslconfig не найден, создание для предотвращения автоматического "
+#~ "выключения WSL в %s"
 
 #, python-format
 #~ msgid "Updating .wslconfig to prevent WSL auto-shutdown at %s"
 #~ msgstr ""
-#~ "Обновление .wslconfig для предотвращения автоматического отключения WSL в %s"
+#~ "Обновление .wslconfig для предотвращения автоматического отключения WSL в "
+#~ "%s"
 
 #~ msgid ".wslconfig saved successfully"
 #~ msgstr ".wslconfig успешно сохранен"
@@ -7060,7 +7052,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "WSL distribution %s no longer exists, stopping keep-alive"
 #~ msgstr ""
-#~ "Распределение WSL %s больше не существует, остановка поддержания активности"
+#~ "Распределение WSL %s больше не существует, остановка поддержания "
+#~ "активности"
 
 #~ msgid "Initial data updates sent successfully"
 #~ msgstr "Начальные обновления данных успешно отправлены"
@@ -7077,7 +7070,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Отправка начальных данных доступа пользователей..."
 
 #~ msgid "Sending initial software inventory data..."
-#~ msgstr "Отправка начальных данных инвентаризации программного обеспечения..."
+#~ msgstr ""
+#~ "Отправка начальных данных инвентаризации программного обеспечения..."
 
 # OS Version Update Messages
 #~ msgid "Sending initial update check..."
@@ -7096,7 +7090,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Found and sent %d certificates during initial collection"
-#~ msgstr "Найдено и отправлено %d сертификатов во время первичной сборки данных"
+#~ msgstr ""
+#~ "Найдено и отправлено %d сертификатов во время первичной сборки данных"
 
 #~ msgid "No certificates found during initial collection"
 #~ msgstr "В системе не найдено сертификатов"
@@ -7143,11 +7138,11 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates may "
-#~ "not be accessible"
+#~ "Running certificate collection in unprivileged mode - some certificates "
+#~ "may not be accessible"
 #~ msgstr ""
-#~ "Сбор сертификатов в непривилегированном режиме - некоторые сертификаты могут"
-#~ " быть недоступны"
+#~ "Сбор сертификатов в непривилегированном режиме - некоторые сертификаты "
+#~ "могут быть недоступны"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "Сбор SSL-сертификатов с системы"
@@ -7179,7 +7174,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Ignoring stale error message [%s] from %s (registration at %s)"
 #~ msgstr ""
-#~ "Игнорирование устаревшего сообщения об ошибке [%s] от %s (регистрация в %s)"
+#~ "Игнорирование устаревшего сообщения об ошибке [%s] от %s (регистрация в "
+#~ "%s)"
 
 #~ msgid "Stored host_id cleared from database"
 #~ msgstr "Записи одобрения узла и связанные данные удалены из БД"
@@ -7246,7 +7242,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Восстановлено %d зависших сообщений"
 
 #, python-format
-#~ msgid "Creating outbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating outbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Создание задачи обработки исходящей очереди из on_connection_established"
 
@@ -7258,7 +7255,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Выходящий обработчик очереди уже запущен, не начинать новый"
 
 #, python-format
-#~ msgid "Creating inbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating inbound queue processing task from on_connection_established"
 #~ msgstr ""
 #~ "Создание задачи обработки входящей очереди из on_connection_established"
 
@@ -7302,7 +7300,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Queued script execution result for execution_id: %s"
-#~ msgstr "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
+#~ msgstr ""
+#~ "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
 
 #, python-format
 #~ msgid "Stored execution UUID %s for tracking"
@@ -7483,7 +7482,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Правила NAT уже настроены в before.rules"
 
 #~ msgid "UFW not installed; skipping LXD bridge firewall config"
-#~ msgstr "UFW не установлен; пропускаем конфигурацию брандмауэра для моста LXD"
+#~ msgstr ""
+#~ "UFW не установлен; пропускаем конфигурацию брандмауэра для моста LXD"
 
 #, python-format
 #~ msgid "Configuring UFW firewall for LXD bridge: %s"
@@ -7583,7 +7583,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Updated OS information sent to server after Ubuntu Pro change"
 #~ msgstr ""
-#~ "Обновленная информация об ОС отправлена на сервер после изменения Ubuntu Pro"
+#~ "Обновленная информация об ОС отправлена на сервер после изменения Ubuntu "
+#~ "Pro"
 
 #, python-format
 #~ msgid "Sending reboot status update: %s"
@@ -7595,7 +7596,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Received update request: package='%s', manager='%s', bundle_id='%s'"
-#~ msgstr "Получен запрос обновления: package='%s', manager='%s', bundle_id='%s'"
+#~ msgstr ""
+#~ "Получен запрос обновления: package='%s', manager='%s', bundle_id='%s'"
 
 #, python-format
 #~ msgid "Using detected package manager '%s' for %s"
@@ -7607,7 +7609,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #, python-format
 #~ msgid "Waiting for reconnection to send update results (attempt %d/%d)"
 #~ msgstr ""
-#~ "Ожидание переподключения для отправки результатов обновления (попытка %d/%d)"
+#~ "Ожидание переподключения для отправки результатов обновления (попытка %d/"
+#~ "%d)"
 
 #~ msgid "Rescanning for available updates after batch completion"
 #~ msgstr "Повторное сканирование доступных обновлений после завершения пакета"
@@ -7675,7 +7678,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Script execution enabled from config: %s"
-#~ msgstr "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
+#~ msgstr ""
+#~ "Результат выполнения скрипта поставлен в очередь для execution_id: %s"
 
 #, python-format
 #~ msgid "Basic info script_execution_enabled: %s"
@@ -7743,7 +7747,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "No valid certificates found, checking host approval status..."
 #~ msgstr ""
-#~ "Не найдено действительных сертификатов, проверка статуса одобрения хоста..."
+#~ "Не найдено действительных сертификатов, проверка статуса одобрения "
+#~ "хоста..."
 
 #, python-format
 #~ msgid "Retrieved server fingerprint for validation: %s"
@@ -7760,17 +7765,19 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Запрошено одобрение узла для host_id: %s"
 
 #~ msgid "Registration confirmed, sending initial inventory data..."
-#~ msgstr "Отправка начальных данных инвентаризации программного обеспечения..."
+#~ msgstr ""
+#~ "Отправка начальных данных инвентаризации программного обеспечения..."
 
 #~ msgid "Registration received but approval pending"
 #~ msgstr "Регистрация получена, но ожидается одобрение"
 
 #, python-format
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come separately"
+#~ "Registration success but no host_id provided - approval may come "
+#~ "separately"
 #~ msgstr ""
-#~ "Успешная регистрация, но не предоставлен ID хоста - одобрение может прийти "
-#~ "отдельно"
+#~ "Успешная регистрация, но не предоставлен ID хоста - одобрение может "
+#~ "прийти отдельно"
 
 #, python-format
 #~ msgid "Received host approval notification: host_id=%s, status=%s"
@@ -7782,8 +7789,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Queued system_info after approval to update backend connection"
 #~ msgstr ""
-#~ "Системная информация отправлена после одобрения для обновления соединения с "
-#~ "сервером"
+#~ "Системная информация отправлена после одобрения для обновления соединения "
+#~ "с сервером"
 
 #, python-format
 #~ msgid "Deleted %d old host approval record(s) before storing new approval"
@@ -7814,8 +7821,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ "Server reports host is not registered. Clearing stored host_id and "
 #~ "triggering re-registration..."
 #~ msgstr ""
-#~ "Сервер сообщает, что хост не зарегистрирован. Очищаю сохраненный host_id и "
-#~ "запускаю перерегистрацию..."
+#~ "Сервер сообщает, что хост не зарегистрирован. Очищаю сохраненный host_id "
+#~ "и запускаю перерегистрацию..."
 
 #~ msgid "[BANNER] %s"
 #~ msgstr "[%s]"
@@ -7925,11 +7932,11 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
-#~ " licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
+#~ "%s, licensed: %s)"
 #~ msgstr ""
-#~ "Обнаружен Microsoft Defender for Endpoint на macOS (версия: %s, включен: %s,"
-#~ " лицензирован: %s)"
+#~ "Обнаружен Microsoft Defender for Endpoint на macOS (версия: %s, включен: "
+#~ "%s, лицензирован: %s)"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -8018,7 +8025,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #, python-format
 #~ msgid "Chocolatey command result: returncode=%d, stdout='%s', stderr='%s'"
-#~ msgstr "Результат команды Chocolatey: returncode=%d, stdout='%s', stderr='%s'"
+#~ msgstr ""
+#~ "Результат команды Chocolatey: returncode=%d, stdout='%s', stderr='%s'"
 
 #, python-format
 #~ msgid "Windows Update command result: returncode=%d, output='%s'"
@@ -8177,7 +8185,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 #~ msgstr "Обнаружение обновлений прошивки fwupd"
 
 #~ msgid "Could not refresh fwupd metadata (may need privileges)"
-#~ msgstr "Не удалось обновить метаданные fwupd (могут потребоваться привилегии)"
+#~ msgstr ""
+#~ "Не удалось обновить метаданные fwupd (могут потребоваться привилегии)"
 
 #~ msgid "No firmware updates available"
 #~ msgstr "Обновления прошивки недоступны"
@@ -8433,7 +8442,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid " - configuration saved to /etc/modprobe.d/kvm.conf for persistence"
 #~ msgstr ""
-#~ " - конфигурация сохранена в /etc/modprobe.d/kvm.conf для сохранения настроек"
+#~ " - конфигурация сохранена в /etc/modprobe.d/kvm.conf для сохранения "
+#~ "настроек"
 
 # FreeBSD KVM Support
 #~ msgid "Decompressing xz archive: %s"
@@ -8506,7 +8516,8 @@ msgstr "Ошибка проверки поддержки WSL: %s"
 
 #~ msgid "Virtualization status update queued for sending to server"
 #~ msgstr ""
-#~ "Обновление статуса виртуализации добавлено в очередь для отправки на сервер"
+#~ "Обновление статуса виртуализации добавлено в очередь для отправки на "
+#~ "сервер"
 
 #~ msgid "qemu-img not found, will try to install: %s"
 #~ msgstr "qemu-img не найден, попытка установки: %s"

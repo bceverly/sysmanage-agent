@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-28 08:27-0500\n"
+"POT-Creation-Date: 2026-12-29 09:54-0500\n"
 "Language: ja\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
@@ -63,7 +63,8 @@ msgstr "メッセージ%sのデシリアライゼーションに失敗しまし�
 #: src/database/queue_manager.py:639
 #, python-format
 msgid "Message %s (type: %s) exceeded max retries, marked as failed"
-msgstr "メッセージ %s (タイプ: %s) は最大再試行回数を超え、失敗としてマークされました"
+msgstr ""
+"メッセージ %s (タイプ: %s) は最大再試行回数を超え、失敗としてマークされました"
 
 #: src/security/agent_pq_key.py:68
 #, python-format
@@ -83,7 +84,8 @@ msgstr "⚠️  {config_dir} にアクセスできません、{fallback_dir} に
 #: src/security/client_tls.py:94
 #, python-format
 msgid "This host's certificate expired on %s; requesting a new one"
-msgstr "このホストの証明書は %s に期限切れになりました。新しい証明書を要求しています"
+msgstr ""
+"このホストの証明書は %s に期限切れになりました。新しい証明書を要求しています"
 
 #: src/security/client_tls.py:105
 #, python-format
@@ -92,33 +94,35 @@ msgstr "このホストの証明書を読み込めなかったため、提示し
 
 #: src/security/client_tls.py:128
 msgid ""
-"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public"
-" key (64 hex digits), or a list of them."
+"server.server_spki_sha256 must be the hex SHA-256 of the server's TLS public "
+"key (64 hex digits), or a list of them."
 msgstr ""
-"server.server_spki_sha256 には、サーバーの TLS 公開鍵の 16 進 SHA-256 (16 進 64 "
-"桁)、またはそのリストを指定する必要があります。"
+"server.server_spki_sha256 には、サーバーの TLS 公開鍵の 16 進 SHA-256 (16 進 "
+"64 桁)、またはそのリストを指定する必要があります。"
 
 #: src/security/client_tls.py:155
 msgid ""
 "Refusing to connect: server.verify_ssl is false and the server's key is not "
 "pinned, so nothing would prove this is your SysManage server. Trust its "
-"certificate authority with server.ca_bundle and set verify_ssl back to true,"
-" or pin the server's key with server.server_spki_sha256 (and do not set "
+"certificate authority with server.ca_bundle and set verify_ssl back to true, "
+"or pin the server's key with server.server_spki_sha256 (and do not set "
 "server.tls_inspection)."
 msgstr ""
-"接続を拒否しました: server.verify_ssl が false で、サーバーの鍵が固定されていないため、これがあなたの SysManage "
-"サーバーであることを証明するものがありません。server.ca_bundle でその認証局を信頼して verify_ssl を true "
-"に戻すか、server.server_spki_sha256 でサーバーの鍵を固定してください (server.tls_inspection "
-"は設定しないでください)。"
+"接続を拒否しました: server.verify_ssl が false で、サーバーの鍵が固定されてい"
+"ないため、これがあなたの SysManage サーバーであることを証明するものがありませ"
+"ん。server.ca_bundle でその認証局を信頼して verify_ssl を true に戻すか、"
+"server.server_spki_sha256 でサーバーの鍵を固定してください "
+"(server.tls_inspection は設定しないでください)。"
 
 #: src/security/client_tls.py:175
 msgid ""
-"server.tls_inspection is true: the server's TLS certificate is not pinned on"
-" this host. A TLS-inspecting proxy also removes this host's client "
+"server.tls_inspection is true: the server's TLS certificate is not pinned on "
+"this host. A TLS-inspecting proxy also removes this host's client "
 "certificate, so the server must accept this host without one."
 msgstr ""
-"server.tls_inspection が true です。このホストではサーバーの TLS 証明書をピン留めしません。TLS "
-"を検査するプロキシはこのホストのクライアント証明書も取り除くため、サーバーはこのホストを証明書なしで受け入れる必要があります。"
+"server.tls_inspection が true です。このホストではサーバーの TLS 証明書をピン"
+"留めしません。TLS を検査するプロキシはこのホストのクライアント証明書も取り除"
+"くため、サーバーはこのホストを証明書なしで受け入れる必要があります。"
 
 #: src/security/pin_reset.py:41
 msgid "Forget the server identity this agent has pinned."
@@ -150,7 +154,9 @@ msgstr "ファイルを削除できませんでした: %s"
 
 #: src/security/pin_reset.py:64
 msgid "Restart the agent; it pins the server again on its next connection."
-msgstr "エージェントを再起動してください。次回の接続時にサーバーを再びピン留めします。"
+msgstr ""
+"エージェントを再起動してください。次回の接続時にサーバーを再びピン留めしま"
+"す。"
 
 #: src/security/server_identity.py:104
 #, python-format
@@ -163,40 +169,51 @@ msgstr "サーバーのアイデンティティの応答が不完全です"
 
 #: src/security/server_identity.py:134
 msgid "The server cannot state its TLS identity yet; pinning will be retried"
-msgstr "サーバーはまだ TLS アイデンティティを示せません。ピン留めは再試行されます"
+msgstr ""
+"サーバーはまだ TLS アイデンティティを示せません。ピン留めは再試行されます"
 
 #: src/security/server_identity.py:139
 #, python-format
 msgid "Could not pin this server's identity: %s. Pinning will be retried."
-msgstr "このサーバーのアイデンティティをピン留めできませんでした: %s。ピン留めは再試行されます。"
+msgstr ""
+"このサーバーのアイデンティティをピン留めできませんでした: %s。ピン留めは再試"
+"行されます。"
 
 #: src/security/server_identity.py:144
 msgid "Pinned this server's identity; its TLS certificate is now checked"
-msgstr "このサーバーのアイデンティティをピン留めしました。今後は TLS 証明書を検証します"
+msgstr ""
+"このサーバーのアイデンティティをピン留めしました。今後は TLS 証明書を検証しま"
+"す"
 
 #: src/security/server_identity.py:163
 msgid ""
 "The server's TLS certificate changed, but the server cannot state its TLS "
 "identity right now; keeping the current pins and trying again later"
-msgstr "サーバーの TLS 証明書が変更されましたが、サーバーは現在 TLS アイデンティティを示せません。現在のピンを維持し、後で再試行します"
+msgstr ""
+"サーバーの TLS 証明書が変更されましたが、サーバーは現在 TLS アイデンティティ"
+"を示せません。現在のピンを維持し、後で再試行します"
 
 #: src/security/server_identity.py:172
 #, python-format
 msgid ""
 "The server's TLS certificate changed and the change could not be verified "
-"(%s). The likely cause is a proxy, or another server, presenting a different"
-" certificate. If this server really was replaced, re-pin deliberately: "
-"delete %s or run the agent's reset command, then restart the agent."
+"(%s). The likely cause is a proxy, or another server, presenting a different "
+"certificate. If this server really was replaced, re-pin deliberately: delete "
+"%s or run the agent's reset command, then restart the agent."
 msgstr ""
-"サーバーの TLS 証明書が変更され、その変更を検証できませんでした "
-"(%s)。考えられる原因は、プロキシまたは別のサーバーが異なる証明書を提示していることです。このサーバーが本当に置き換えられた場合は、意図的にピン留めし直してください。%s"
-" を削除するか、エージェントのリセットコマンドを実行してから、エージェントを再起動します。"
+"サーバーの TLS 証明書が変更され、その変更を検証できませんでした (%s)。考えら"
+"れる原因は、プロキシまたは別のサーバーが異なる証明書を提示していることです。"
+"このサーバーが本当に置き換えられた場合は、意図的にピン留めし直してください。"
+"%s を削除するか、エージェントのリセットコマンドを実行してから、エージェントを"
+"再起動します。"
 
 #: src/security/server_identity.py:185
 msgid ""
-"The server's TLS certificate changed; the new one is signed by this server's"
-" identity and is now trusted"
-msgstr "サーバーの TLS 証明書が変更されました。新しい証明書はこのサーバーのアイデンティティによって署名されており、信頼されるようになりました"
+"The server's TLS certificate changed; the new one is signed by this server's "
+"identity and is now trusted"
+msgstr ""
+"サーバーの TLS 証明書が変更されました。新しい証明書はこのサーバーのアイデン"
+"ティティによって署名されており、信頼されるようになりました"
 
 #: src/security/server_identity.py:213
 #, python-format
@@ -214,8 +231,9 @@ msgid ""
 "SHA-256 %s). The connection was refused. The agent is checking whether the "
 "server has signed the new certificate."
 msgstr ""
-"サーバーが、このエージェントがピン留めしていない TLS 証明書を提示しました (SPKI SHA-256 "
-"%s)。接続は拒否されました。エージェントは、サーバーが新しい証明書に署名しているかどうかを確認しています。"
+"サーバーが、このエージェントがピン留めしていない TLS 証明書を提示しました "
+"(SPKI SHA-256 %s)。接続は拒否されました。エージェントは、サーバーが新しい証明"
+"書に署名しているかどうかを確認しています。"
 
 #: src/security/server_pinning.py:146 src/security/server_pinning.py:154
 msgid "The server identity statement has no valid expiry"
@@ -223,7 +241,9 @@ msgstr "サーバーのアイデンティティのステートメントに有効
 
 #: src/security/server_pinning.py:186
 msgid "The server's identity certificate was not issued by the pinned CA"
-msgstr "サーバーのアイデンティティ証明書は、ピン留めされた CA によって発行されていません"
+msgstr ""
+"サーバーのアイデンティティ証明書は、ピン留めされた CA によって発行されていま"
+"せん"
 
 #: src/security/server_pinning.py:190
 msgid "The server's identity certificate is outside its validity period"
@@ -231,12 +251,15 @@ msgstr "サーバーのアイデンティティ証明書は有効期間外です
 
 #: src/security/server_pinning.py:209
 msgid "The server's identity certificate uses an unsupported key type"
-msgstr "サーバーのアイデンティティ証明書はサポートされていない鍵の種類を使用しています"
+msgstr ""
+"サーバーのアイデンティティ証明書はサポートされていない鍵の種類を使用していま"
+"す"
 
 #: src/security/server_pinning.py:213
-msgid ""
-"The server identity statement is not signed by its identity certificate"
-msgstr "サーバーのアイデンティティのステートメントは、そのアイデンティティ証明書で署名されていません"
+msgid "The server identity statement is not signed by its identity certificate"
+msgstr ""
+"サーバーのアイデンティティのステートメントは、そのアイデンティティ証明書で署"
+"名されていません"
 
 #: src/security/server_pinning.py:225
 msgid "The server identity statement has expired"
@@ -250,19 +273,24 @@ msgstr "サーバーの CA は、このエージェントがピン留めした C
 msgid ""
 "The certificate on this connection is not one the server's signed statement "
 "lists"
-msgstr "この接続の証明書は、サーバーの署名付きステートメントに記載されていません"
+msgstr ""
+"この接続の証明書は、サーバーの署名付きステートメントに記載されていません"
 
 #: src/security/server_pinning.py:305
 msgid ""
 "The server identity statement has no post-quantum signature, but this agent "
 "pinned the server's post-quantum key"
-msgstr "サーバー識別ステートメントにポスト量子署名がありませんが、このエージェントはサーバーのポスト量子鍵をピン留めしています"
+msgstr ""
+"サーバー識別ステートメントにポスト量子署名がありませんが、このエージェントは"
+"サーバーのポスト量子鍵をピン留めしています"
 
 #: src/security/server_pinning.py:318
 msgid ""
-"The server identity statement is signed by a post-quantum key this agent has"
-" not pinned"
-msgstr "サーバー識別ステートメントは、このエージェントがピン留めしていないポスト量子鍵で署名されています"
+"The server identity statement is signed by a post-quantum key this agent has "
+"not pinned"
+msgstr ""
+"サーバー識別ステートメントは、このエージェントがピン留めしていないポスト量子"
+"鍵で署名されています"
 
 #: src/security/server_pinning.py:329
 msgid "The server identity statement's post-quantum signature does not verify"
@@ -272,7 +300,9 @@ msgstr "サーバー識別ステートメントのポスト量子署名を検証
 msgid ""
 "This restate cannot make a virtual machine from a snapshot; upgrade restate "
 "to 3.5.0.2 or later."
-msgstr "この restate はスナップショットから仮想マシンを作成できません。restate を 3.5.0.2 以降に更新してください。"
+msgstr ""
+"この restate はスナップショットから仮想マシンを作成できません。restate を "
+"3.5.0.2 以降に更新してください。"
 
 #: src/sysmanage_agent/backup/clone_mixin.py:220
 #, python-format
@@ -281,7 +311,8 @@ msgstr "restate による仮想マシンの記述は拒否されました: %s"
 
 #: src/sysmanage_agent/backup/clone_mixin.py:223
 msgid "The build sheet has no virtual machine to make from this snapshot."
-msgstr "ビルドシートには、このスナップショットから作成する仮想マシンがありません。"
+msgstr ""
+"ビルドシートには、このスナップショットから作成する仮想マシンがありません。"
 
 #: src/sysmanage_agent/backup/clone_mixin.py:244
 msgid "restate wrote no installer seed for the clone."
@@ -335,35 +366,44 @@ msgstr "これは別のリポジトリの残りです。何も削除されてい
 #: src/sysmanage_agent/backup/gone_repos.py:280
 msgid ""
 "restate could not look at the repository's directory; nothing was removed."
-msgstr "restate はリポジトリのディレクトリを確認できませんでした。何も削除されていません。"
+msgstr ""
+"restate はリポジトリのディレクトリを確認できませんでした。何も削除されていま"
+"せん。"
 
 #: src/sysmanage_agent/backup/gone_repos.py:285
 msgid "The repository there is not the one named; nothing was removed."
-msgstr "そこにあるリポジトリは指定されたものではありません。何も削除されていません。"
+msgstr ""
+"そこにあるリポジトリは指定されたものではありません。何も削除されていません。"
 
 #: src/sysmanage_agent/backup/gone_repos.py:288
 msgid ""
-"protect guards this repository and SysManage did not protect it; nothing was"
-" removed."
-msgstr "protect がこのリポジトリを保護しており、SysManage が保護したものではありません。何も削除されていません。"
+"protect guards this repository and SysManage did not protect it; nothing was "
+"removed."
+msgstr ""
+"protect がこのリポジトリを保護しており、SysManage が保護したものではありませ"
+"ん。何も削除されていません。"
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:85
-msgid ""
-"This restate cannot list or remove whole repositories; upgrade restate."
-msgstr "この restate はリポジトリ全体の一覧表示や削除ができません。restate をアップグレードしてください。"
+msgid "This restate cannot list or remove whole repositories; upgrade restate."
+msgstr ""
+"この restate はリポジトリ全体の一覧表示や削除ができません。restate をアップグ"
+"レードしてください。"
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:92
 msgid ""
 "This agent lists and removes whole repositories only through its root "
 "helper, which is not installed; reinstall the agent package."
 msgstr ""
-"このエージェントはリポジトリ全体の一覧表示と削除をルートヘルパー経由でのみ行いますが、ルートヘルパーがインストールされていません。エージェントパッケージを再インストールしてください。"
+"このエージェントはリポジトリ全体の一覧表示と削除をルートヘルパー経由でのみ行"
+"いますが、ルートヘルパーがインストールされていません。エージェントパッケージ"
+"を再インストールしてください。"
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:109
 #: src/sysmanage_agent/backup/storage_retire.py:116
 #, python-format
 msgid "%s is in use by a backup policy on this storage host."
-msgstr "%s は、このストレージホスト上のバックアップポリシーで使用されています。"
+msgstr ""
+"%s は、このストレージホスト上のバックアップポリシーで使用されています。"
 
 #: src/sysmanage_agent/backup/gone_repos_mixin.py:134
 #, python-format
@@ -388,11 +428,11 @@ msgstr "バックアップリポジトリ %s を削除できませんでした: 
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:48
 msgid ""
-"This host's restate cannot back up through restate-proxy. Upgrade restate on"
-" this host, and the backup policy is sent again."
+"This host's restate cannot back up through restate-proxy. Upgrade restate on "
+"this host, and the backup policy is sent again."
 msgstr ""
-"このホストの restate は restate-proxy 経由でバックアップできません。このホストの restate "
-"を更新すると、バックアップポリシーが再送信されます。"
+"このホストの restate は restate-proxy 経由でバックアップできません。このホス"
+"トの restate を更新すると、バックアップポリシーが再送信されます。"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:108
 #, python-format
@@ -401,17 +441,18 @@ msgid ""
 "%(booted)s), so restate was stopped before it finished. Nothing was found "
 "wrong with the backup repository."
 msgstr ""
-"ジョブの実行中にこのホストが再起動したため（開始 %(started)s、ホスト起動 %(booted)s）、restate "
-"は完了前に停止しました。バックアップリポジトリに問題は見つかっていません。"
+"ジョブの実行中にこのホストが再起動したため（開始 %(started)s、ホスト起動 "
+"%(booted)s）、restate は完了前に停止しました。バックアップリポジトリに問題は"
+"見つかっていません。"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:134
 #, python-format
 msgid ""
-"restate stopped (exit %(code)s) before writing a result, and its log %(log)s"
-" is empty: it was stopped, or the machine restarted, while it ran"
+"restate stopped (exit %(code)s) before writing a result, and its log %(log)s "
+"is empty: it was stopped, or the machine restarted, while it ran"
 msgstr ""
-"restate は結果を書き込む前に停止しました（終了コード %(code)s）。ログ %(log)s "
-"は空です。実行中に停止されたか、マシンが再起動されました"
+"restate は結果を書き込む前に停止しました（終了コード %(code)s）。ログ "
+"%(log)s は空です。実行中に停止されたか、マシンが再起動されました"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:142
 #, python-format
@@ -419,8 +460,8 @@ msgid ""
 "restate stopped (exit %(code)s) before writing a result; see journalctl -u "
 "%(unit)s on this host"
 msgstr ""
-"restate は結果を書き込む前に停止しました（終了コード %(code)s）。このホストで journalctl -u %(unit)s "
-"を確認してください"
+"restate は結果を書き込む前に停止しました（終了コード %(code)s）。このホスト"
+"で journalctl -u %(unit)s を確認してください"
 
 #: src/sysmanage_agent/backup/job_lifecycle_mixin.py:159
 #, python-format
@@ -446,11 +487,12 @@ msgstr "バックアップレポートをキューに追加できませんでし
 
 #: src/sysmanage_agent/backup/job_validation.py:185
 msgid ""
-"This backup target uses NFS, which this agent no longer supports. Switch the"
-" target to restate-proxy on the server, and the backup policy is sent again."
+"This backup target uses NFS, which this agent no longer supports. Switch the "
+"target to restate-proxy on the server, and the backup policy is sent again."
 msgstr ""
-"このバックアップターゲットは NFS を使用していますが、このエージェントは NFS をサポートしなくなりました。サーバーでターゲットを "
-"restate-proxy に切り替えると、バックアップポリシーが再送信されます。"
+"このバックアップターゲットは NFS を使用していますが、このエージェントは NFS "
+"をサポートしなくなりました。サーバーでターゲットを restate-proxy に切り替える"
+"と、バックアップポリシーが再送信されます。"
 
 #: src/sysmanage_agent/backup/key_files.py:74
 #, python-format
@@ -482,7 +524,8 @@ msgstr "このホストはまだ承認されていません"
 #: src/sysmanage_agent/backup/key_files.py:197
 #, python-format
 msgid "The server did not release the backup key: HTTP %(status)s, %(detail)s"
-msgstr "サーバーがバックアップキーを渡しませんでした: HTTP %(status)s、%(detail)s"
+msgstr ""
+"サーバーがバックアップキーを渡しませんでした: HTTP %(status)s、%(detail)s"
 
 #: src/sysmanage_agent/backup/key_files.py:205
 #: src/sysmanage_agent/core/package_vouch.py:80
@@ -491,62 +534,73 @@ msgstr "理由は示されていません"
 
 #: src/sysmanage_agent/backup/key_files.py:224
 msgid "This operating system has no RAM file system for backup keys"
-msgstr "このオペレーティングシステムにはバックアップキー用の RAM ファイルシステムがありません"
+msgstr ""
+"このオペレーティングシステムにはバックアップキー用の RAM ファイルシステムがあ"
+"りません"
 
 #: src/sysmanage_agent/backup/key_files.py:438
 #: src/sysmanage_agent/backup/keys_mixin.py:78
 msgid "This restate cannot sign a snapshot; upgrade restate."
-msgstr "この restate はスナップショットに署名できません。restate をアップグレードしてください。"
+msgstr ""
+"この restate はスナップショットに署名できません。restate をアップグレードして"
+"ください。"
 
 #: src/sysmanage_agent/backup/key_files.py:441
 msgid "This restate cannot decrypt an encrypted repository; upgrade restate."
-msgstr "この restate は暗号化されたリポジトリを復号できません。restate を更新してください。"
+msgstr ""
+"この restate は暗号化されたリポジトリを復号できません。restate を更新してくだ"
+"さい。"
 
-#: src/sysmanage_agent/backup/key_host.py:185
+#: src/sysmanage_agent/backup/key_host.py:184
 #, python-format
 msgid "%s must be a directory owned by root that only root can change"
-msgstr "%s は root が所有し、root だけが変更できるディレクトリである必要があります"
+msgstr ""
+"%s は root が所有し、root だけが変更できるディレクトリである必要があります"
 
-#: src/sysmanage_agent/backup/key_host.py:210
+#: src/sysmanage_agent/backup/key_host.py:209
 #, python-format
 msgid ""
 "%s must be a file owned by root; a secret key readable by root alone (mode "
 "600)"
-msgstr "%s は root が所有するファイルである必要があります。秘密鍵は root だけが読み取れること（モード 600）"
+msgstr ""
+"%s は root が所有するファイルである必要があります。秘密鍵は root だけが読み取"
+"れること（モード 600）"
 
-#: src/sysmanage_agent/backup/key_host.py:223
+#: src/sysmanage_agent/backup/key_host.py:222
 #, python-format
 msgid "%s is not a public backup key"
 msgstr "%s はバックアップの公開鍵ではありません"
 
-#: src/sysmanage_agent/backup/key_host.py:233
+#: src/sysmanage_agent/backup/key_host.py:232
 #, python-format
 msgid "%s has no public half beside it, so its key id cannot be checked"
 msgstr "%s の横に公開鍵部分がないため、その鍵 ID を確認できません"
 
-#: src/sysmanage_agent/backup/key_host.py:286
+#: src/sysmanage_agent/backup/key_host.py:285
 msgid ""
 "This host's restate cannot read a repository through restate-proxy; upgrade "
 "restate."
 msgstr ""
-"このホストの restate は restate-proxy を介してリポジトリを読み取れません。restate をアップグレードしてください。"
+"このホストの restate は restate-proxy を介してリポジトリを読み取れません。"
+"restate をアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/key_host.py:298
+#: src/sysmanage_agent/backup/key_host.py:297
 msgid ""
 "This storage host's restate-proxy cannot grant the key host one read; "
 "upgrade restate to 3.5.0.3 or later."
 msgstr ""
-"このストレージホストの restate-proxy は鍵ホストに 1 回の読み取りを許可できません。restate を 3.5.0.3 "
-"以降にアップグレードしてください。"
+"このストレージホストの restate-proxy は鍵ホストに 1 回の読み取りを許可できま"
+"せん。restate を 3.5.0.3 以降にアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/key_host.py:303
+#: src/sysmanage_agent/backup/key_host.py:302
 msgid ""
 "This host's restate cannot run that read through restate-proxy; upgrade "
 "restate."
 msgstr ""
-"このホストの restate は restate-proxy を介してその読み取りを実行できません。restate をアップグレードしてください。"
+"このホストの restate は restate-proxy を介してその読み取りを実行できません。"
+"restate をアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/key_host.py:308
+#: src/sysmanage_agent/backup/key_host.py:307
 msgid "Only this host's own backups are restored into place here."
 msgstr "ここで元の場所に復元されるのは、このホスト自身のバックアップだけです。"
 
@@ -556,13 +610,17 @@ msgstr "署名の実行には鍵が必要です"
 
 #: src/sysmanage_agent/backup/keys_mixin.py:91
 msgid "This restate cannot sign with two keys; upgrade restate."
-msgstr "この restate は 2 つの鍵で署名できません。restate をアップグレードしてください。"
+msgstr ""
+"この restate は 2 つの鍵で署名できません。restate をアップグレードしてくださ"
+"い。"
 
 #: src/sysmanage_agent/backup/offsite.py:116
 msgid ""
-"An off-site copy holds the current repository only; it cannot be read as the"
-" previous one."
-msgstr "オフサイトコピーは現在のリポジトリのみを保持しています。以前のリポジトリとして読み取ることはできません。"
+"An off-site copy holds the current repository only; it cannot be read as the "
+"previous one."
+msgstr ""
+"オフサイトコピーは現在のリポジトリのみを保持しています。以前のリポジトリとし"
+"て読み取ることはできません。"
 
 #: src/sysmanage_agent/backup/offsite.py:129
 msgid "That off-site copy is not configured for this backup policy."
@@ -573,13 +631,16 @@ msgid ""
 "This restate cannot read an off-site copy through restate-proxy; upgrade "
 "restate."
 msgstr ""
-"この restate は restate-proxy 経由でオフサイトコピーを読み取れません。restate をアップグレードしてください。"
+"この restate は restate-proxy 経由でオフサイトコピーを読み取れません。"
+"restate をアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/rekey.py:133
+#: src/sysmanage_agent/backup/rekey.py:132
 msgid ""
 "A rewrap needs the secret key the files are sealed to now, and the server "
 "sent none"
-msgstr "包み直しには現在ファイルを封印している秘密鍵が必要ですが、サーバーからは何も送られてきませんでした"
+msgstr ""
+"包み直しには現在ファイルを封印している秘密鍵が必要ですが、サーバーからは何も"
+"送られてきませんでした"
 
 #: src/sysmanage_agent/backup/rekey_mixin.py:42
 msgid "This host has no encryption key for the backup policy"
@@ -592,11 +653,11 @@ msgstr "バックアップポリシーの現在の鍵はポスト量子鍵では
 #: src/sysmanage_agent/backup/rekey_mixin.py:62
 #, python-format
 msgid ""
-"This restate cannot move files from one post-quantum key to another; upgrade"
-" restate to %(version)s or later."
+"This restate cannot move files from one post-quantum key to another; upgrade "
+"restate to %(version)s or later."
 msgstr ""
-"この restate は、ファイルをあるポスト量子鍵から別のポスト量子鍵へ移せません。restate を %(version)s "
-"以降にアップグレードしてください。"
+"この restate は、ファイルをあるポスト量子鍵から別のポスト量子鍵へ移せません。"
+"restate を %(version)s 以降にアップグレードしてください。"
 
 #: src/sysmanage_agent/backup/rekey_mixin.py:82
 msgid "The server sent too many signing keys"
@@ -604,30 +665,35 @@ msgstr "サーバーが送信した署名鍵が多すぎます"
 
 #: src/sysmanage_agent/backup/rekey_mixin.py:98
 msgid "This restate cannot rekey a repository; upgrade restate."
-msgstr "この restate はリポジトリを再鍵化できません。restate をアップグレードしてください。"
+msgstr ""
+"この restate はリポジトリを再鍵化できません。restate をアップグレードしてくだ"
+"さい。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:112
+#: src/sysmanage_agent/backup/rekey_mixin.py:113
 msgid "A rekey goes through restate-proxy, which this host cannot reach"
 msgstr "再鍵化は restate-proxy を経由しますが、このホストからは到達できません"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:182
+#: src/sysmanage_agent/backup/rekey_mixin.py:183
 msgid ""
 "This restate cannot write a rekeyed repository's checksums again; upgrade "
 "restate to 6.0.0.10 or later."
 msgstr ""
-"この restate は鍵を更新したリポジトリのチェックサムを書き直せません。restate を 6.0.0.10 以降にアップグレードしてください。"
+"この restate は鍵を更新したリポジトリのチェックサムを書き直せません。restate "
+"を 6.0.0.10 以降にアップグレードしてください。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:188
+#: src/sysmanage_agent/backup/rekey_mixin.py:189
 msgid "This restate cannot remove a rekey's undo journal; upgrade restate."
-msgstr "この restate は再鍵化の取り消しジャーナルを削除できません。restate をアップグレードしてください。"
+msgstr ""
+"この restate は再鍵化の取り消しジャーナルを削除できません。restate をアップグ"
+"レードしてください。"
 
-#: src/sysmanage_agent/backup/rekey_mixin.py:190
+#: src/sysmanage_agent/backup/rekey_mixin.py:191
 msgid ""
 "This restate cannot put a rekey in place on a protected repository; upgrade "
 "restate and restate-proxy to 6.0.0.2 or later."
 msgstr ""
-"この restate は保護されたリポジトリで再鍵化を適用できません。restate と restate-proxy を 6.0.0.2 "
-"以降にアップグレードしてください。"
+"この restate は保護されたリポジトリで再鍵化を適用できません。restate と "
+"restate-proxy を 6.0.0.2 以降にアップグレードしてください。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:129
 #: src/sysmanage_agent/operations/backup_operations.py:668
@@ -637,15 +703,18 @@ msgstr "このrestateは以下の機能をサポートしていません: %s"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:149
 msgid ""
-"This backup policy has a copy job of its own, so an off-site copy cannot run"
-" for it."
-msgstr "このバックアップポリシーには独自のコピージョブがあるため、オフサイトコピーを実行できません。"
+"This backup policy has a copy job of its own, so an off-site copy cannot run "
+"for it."
+msgstr ""
+"このバックアップポリシーには独自のコピージョブがあるため、オフサイトコピーを"
+"実行できません。"
 
 #: src/sysmanage_agent/backup/replica_mixin.py:157
 msgid ""
-"This restate cannot copy a snapshot to another storage host; upgrade "
-"restate."
-msgstr "この restate は別のストレージホストにスナップショットをコピーできません。restate をアップグレードしてください。"
+"This restate cannot copy a snapshot to another storage host; upgrade restate."
+msgstr ""
+"この restate は別のストレージホストにスナップショットをコピーできません。"
+"restate をアップグレードしてください。"
 
 #: src/sysmanage_agent/backup/retire_mixin.py:88
 #, python-format
@@ -655,7 +724,8 @@ msgstr "古いリポジトリ %sの削除に失敗しました: %s"
 #: src/sysmanage_agent/backup/stay_awake.py:155
 #, python-format
 msgid "Could not keep this machine awake for a backup run: %s"
-msgstr "バックアップ実行中にこのマシンをスリープさせないようにできませんでした: %s"
+msgstr ""
+"バックアップ実行中にこのマシンをスリープさせないようにできませんでした: %s"
 
 #: src/sysmanage_agent/backup/stay_awake.py:168
 #, python-format
@@ -670,7 +740,8 @@ msgstr "封印したスナップショットを一覧表示できませんでし
 #: src/sysmanage_agent/backup/storage_actions_mixin.py:172
 #, python-format
 msgid "Could not remove the old sealed snapshot %(name)s: %(error)s"
-msgstr "古い封印済みスナップショット %(name)s を削除できませんでした: %(error)s"
+msgstr ""
+"古い封印済みスナップショット %(name)s を削除できませんでした: %(error)s"
 
 #: src/sysmanage_agent/backup/storage_actions_mixin.py:342
 #, python-format
@@ -688,8 +759,8 @@ msgid ""
 "The backup service account %(account)s (user and group) does not exist on "
 "this storage host. Create it, then prepare again."
 msgstr ""
-"バックアップ用サービスアカウント %(account)s (ユーザーとグループ) "
-"がこのストレージホストに存在しません。作成してから、もう一度準備してください。"
+"バックアップ用サービスアカウント %(account)s (ユーザーとグループ) がこのスト"
+"レージホストに存在しません。作成してから、もう一度準備してください。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:171
 #, python-format
@@ -697,8 +768,9 @@ msgid ""
 "The agent cannot read %(path)s, so it cannot tell whether it holds backups. "
 "Run the agent as root, or move the directory aside, then prepare again."
 msgstr ""
-"エージェントは %(path)s を読み取れないため、バックアップが含まれているか判断できません。エージェントを root "
-"で実行するか、ディレクトリを別の場所に移動してから、もう一度準備してください。"
+"エージェントは %(path)s を読み取れないため、バックアップが含まれているか判断"
+"できません。エージェントを root で実行するか、ディレクトリを別の場所に移動し"
+"てから、もう一度準備してください。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:182
 #, python-format
@@ -708,9 +780,10 @@ msgid ""
 "prepare again, and copy its contents into the new dataset as root; or 2) "
 "remove it if those backups are no longer needed."
 msgstr ""
-"%(path)s にはすでにファイルがありますが、独自の ZFS データセットではありません。準備ではバックアップを移動しません。1) 名前を変更し "
-"(例: %(path)s.old)、もう一度準備して、その内容を root で新しいデータセットにコピーするか、2) "
-"それらのバックアップが不要なら削除してください。"
+"%(path)s にはすでにファイルがありますが、独自の ZFS データセットではありませ"
+"ん。準備ではバックアップを移動しません。1) 名前を変更し (例: %(path)s.old)、"
+"もう一度準備して、その内容を root で新しいデータセットにコピーするか、2) それ"
+"らのバックアップが不要なら削除してください。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:190
 #, python-format
@@ -720,17 +793,18 @@ msgid ""
 "%(path)s.old), prepare again, and copy its contents into the new subvolume "
 "as root; or 2) remove it if those backups are no longer needed."
 msgstr ""
-"%(path)s にはすでにファイルがありますが、独自の btrfs サブボリュームではありません。準備ではバックアップを移動しません。1) "
-"名前を変更し (例: %(path)s.old)、もう一度準備して、その内容を root で新しいサブボリュームにコピーするか、2) "
-"それらのバックアップが不要なら削除してください。"
+"%(path)s にはすでにファイルがありますが、独自の btrfs サブボリュームではあり"
+"ません。準備ではバックアップを移動しません。1) 名前を変更し (例: "
+"%(path)s.old)、もう一度準備して、その内容を root で新しいサブボリュームにコ"
+"ピーするか、2) それらのバックアップが不要なら削除してください。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:217
 msgid ""
 "On FreeBSD the repository is protected with an append-only ACL, which needs "
 "ZFS. Put the storage path on ZFS, then prepare again."
 msgstr ""
-"FreeBSD ではリポジトリを追記専用の ACL で保護しますが、これには ZFS が必要です。ストレージのパスを ZFS "
-"上に置いてから、もう一度準備してください。"
+"FreeBSD ではリポジトリを追記専用の ACL で保護しますが、これには ZFS が必要で"
+"す。ストレージのパスを ZFS 上に置いてから、もう一度準備してください。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:254
 #, python-format
@@ -744,9 +818,10 @@ msgid ""
 "dataset would not land at the repository. Create a dataset mounted there "
 "(zfs create -o mountpoint=%(path)s POOL/NAME), then prepare again."
 msgstr ""
-"ストレージパス %(path)s には ZFS "
-"データセットがマウントされていないため、子データセットはリポジトリの位置に作成されません。そこにマウントされるデータセットを作成してから (zfs "
-"create -o mountpoint=%(path)s POOL/NAME)、もう一度準備してください。"
+"ストレージパス %(path)s には ZFS データセットがマウントされていないため、子"
+"データセットはリポジトリの位置に作成されません。そこにマウントされるデータ"
+"セットを作成してから (zfs create -o mountpoint=%(path)s POOL/NAME)、もう一度"
+"準備してください。"
 
 #: src/sysmanage_agent/backup/storage_prepare.py:372
 #, python-format
@@ -754,7 +829,8 @@ msgid ""
 "%(path)s is an empty directory, not a btrfs subvolume. Remove it (rmdir as "
 "root), then prepare again."
 msgstr ""
-"%(path)s は空のディレクトリで、btrfs サブボリュームではありません。削除してから (root で rmdir)、もう一度準備してください。"
+"%(path)s は空のディレクトリで、btrfs サブボリュームではありません。削除してか"
+"ら (root で rmdir)、もう一度準備してください。"
 
 #: src/sysmanage_agent/backup/storage_retire.py:74
 msgid "The repository must be an absolute path."
@@ -766,7 +842,8 @@ msgstr "リポジトリのパスが正規化されていません。"
 
 #: src/sysmanage_agent/backup/storage_retire.py:130
 msgid "This storage host does not keep a repository for that policy."
-msgstr "このストレージホストは、そのポリシーのためにリポジトリを保持していません。"
+msgstr ""
+"このストレージホストは、そのポリシーのためにリポジトリを保持していません。"
 
 #: src/sysmanage_agent/backup/storage_retire.py:135
 msgid "That is not the repository this policy uses here."
@@ -774,7 +851,9 @@ msgstr "それは、このポリシーが使用するリポジトリではあり
 
 #: src/sysmanage_agent/backup/storage_retire.py:140
 msgid "This storage host never kept that repository for this policy."
-msgstr "このストレージホストは、このポリシーのためにそのリポジトリを一度も保持したことがありません。"
+msgstr ""
+"このストレージホストは、このポリシーのためにそのリポジトリを一度も保持したこ"
+"とがありません。"
 
 #: src/sysmanage_agent/backup/storage_retire.py:194
 #, python-format
@@ -786,16 +865,17 @@ msgid ""
 "This storage host's restate-proxy cannot grant one restore of one snapshot; "
 "upgrade restate to 3.5.0.3 or later."
 msgstr ""
-"このストレージホストの restate-proxy は、1 つのスナップショットの 1 回の復元を許可できません。restate を 3.5.0.3 "
-"以降にアップグレードしてください。"
+"このストレージホストの restate-proxy は、1 つのスナップショットの 1 回の復元"
+"を許可できません。restate を 3.5.0.3 以降にアップグレードしてください。"
 
 #: src/sysmanage_agent/backup/transfer.py:162
 msgid ""
-"This restate cannot restore another host's snapshot through restate-proxy as"
-" a copy of this host; upgrade restate to 3.5.0.2 or later."
+"This restate cannot restore another host's snapshot through restate-proxy as "
+"a copy of this host; upgrade restate to 3.5.0.2 or later."
 msgstr ""
-"この restate は、別のホストのスナップショットを restate-proxy 経由でこのホストのコピーとして復元できません。restate を "
-"3.5.0.2 以降にアップグレードしてください。"
+"この restate は、別のホストのスナップショットを restate-proxy 経由でこのホス"
+"トのコピーとして復元できません。restate を 3.5.0.2 以降にアップグレードしてく"
+"ださい。"
 
 #: src/sysmanage_agent/cloud_backup/dav.py:71
 msgid "iCloud did not accept the app-specific password."
@@ -812,8 +892,9 @@ msgid ""
 "account.apple.com (Sign-In and Security, App-Specific Passwords) and enter "
 "it with Edit."
 msgstr ""
-"iCloud が App 用パスワードを受け付けませんでした。account.apple.com (サインインとセキュリティ、App 用パスワード) "
-"で新しいパスワードを作成し、「編集」から入力してください。"
+"iCloud が App 用パスワードを受け付けませんでした。account.apple.com (サインイ"
+"ンとセキュリティ、App 用パスワード) で新しいパスワードを作成し、「編集」から"
+"入力してください。"
 
 #: src/sysmanage_agent/cloud_backup/dav.py:114
 #, python-format
@@ -823,7 +904,8 @@ msgstr "vdirsyncer がステータス %s で終了しました"
 #: src/sysmanage_agent/cloud_backup/drive.py:102
 #, python-format
 msgid "The %(secret)s could not be had from the server: %(error)s"
-msgstr "シークレット値「%(secret)s」をサーバから取得できませんでした: %(error)s"
+msgstr ""
+"シークレット値「%(secret)s」をサーバから取得できませんでした: %(error)s"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:118
 msgid "rclone asked for a password SysManage does not give it"
@@ -833,16 +915,18 @@ msgstr "rclone が SysManage の渡さないパスワードを要求しました
 msgid ""
 "Apple wants a new sign-in for iCloud Drive. Press Connect and enter the two-"
 "factor code."
-msgstr "Apple が iCloud Drive への再サインインを求めています。「接続」を押して 2 ファクタ認証コードを入力してください。"
+msgstr ""
+"Apple が iCloud Drive への再サインインを求めています。「接続」を押して 2 ファ"
+"クタ認証コードを入力してください。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:127
 #: src/sysmanage_agent/cloud_backup/drive.py:273
-#: src/sysmanage_agent/cloud_backup/runner.py:372
+#: src/sysmanage_agent/cloud_backup/runner.py:407
 msgid "Apple did not accept the two-factor code."
 msgstr "Apple が 2 ファクタ認証コードを受け付けませんでした。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:139
-#: src/sysmanage_agent/cloud_backup/runner.py:389
+#: src/sysmanage_agent/cloud_backup/runner.py:424
 msgid "No two-factor code was entered in time."
 msgstr "2 ファクタ認証コードが時間内に入力されませんでした。"
 
@@ -852,42 +936,48 @@ msgid "rclone asked a question SysManage does not answer: %s"
 msgstr "rclone が SysManage の答えない質問をしました: %s"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:228
-#: src/sysmanage_agent/cloud_backup/runner.py:239
+#: src/sysmanage_agent/cloud_backup/runner.py:241
 #, python-format
 msgid "%d file(s) could not be downloaded; they are tried again next time"
-msgstr "%d 個のファイルをダウンロードできませんでした。次回もう一度試行されます"
+msgstr ""
+"%d 個のファイルをダウンロードできませんでした。次回もう一度試行されます"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:269
-#: src/sysmanage_agent/cloud_backup/runner.py:228
+#: src/sysmanage_agent/cloud_backup/runner.py:312
 msgid ""
 "Apple is limiting downloads for this account. Nothing is lost: the download "
 "is tried again after a cooldown."
-msgstr "Apple がこのアカウントのダウンロードを制限しています。データは失われません。待機時間の後にダウンロードが再試行されます。"
+msgstr ""
+"Apple がこのアカウントのダウンロードを制限しています。データは失われません。"
+"待機時間の後にダウンロードが再試行されます。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:276
 msgid ""
 "Apple did not accept the iCloud Drive sign-in. Check the Apple ID password, "
 "then press Connect and enter the two-factor code."
 msgstr ""
-"Apple が iCloud Drive へのサインインを受け付けませんでした。Apple ID のパスワードを確認してから「接続」を押し、2 "
-"ファクタ認証コードを入力してください。"
+"Apple が iCloud Drive へのサインインを受け付けませんでした。Apple ID のパス"
+"ワードを確認してから「接続」を押し、2 ファクタ認証コードを入力してください。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:281
-#: src/sysmanage_agent/cloud_backup/runner.py:273
+#: src/sysmanage_agent/cloud_backup/runner.py:275
 msgid ""
 "iCloud data is not reachable from the web for this account. With Advanced "
 "Data Protection on, turn on \"Access iCloud Data on the Web\" on the iPhone "
 "(Settings, your name, iCloud), then try again."
 msgstr ""
-"このアカウントの iCloud データは Web からアクセスできません。高度なデータ保護がオンの場合は、iPhone で「Web で iCloud "
-"データにアクセス」をオンにして (設定、ユーザ名、iCloud)、もう一度お試しください。"
+"このアカウントの iCloud データは Web からアクセスできません。高度なデータ保護"
+"がオンの場合は、iPhone で「Web で iCloud データにアクセス」をオンにして (設"
+"定、ユーザ名、iCloud)、もう一度お試しください。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:287
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:75
 msgid ""
-"The storage host could not reach iCloud. Check its internet connection, then"
-" try again."
-msgstr "ストレージホストが iCloud に接続できませんでした。インターネット接続を確認してから、もう一度お試しください。"
+"The storage host could not reach iCloud. Check its internet connection, then "
+"try again."
+msgstr ""
+"ストレージホストが iCloud に接続できませんでした。インターネット接続を確認し"
+"てから、もう一度お試しください。"
 
 #: src/sysmanage_agent/cloud_backup/drive.py:291
 #, python-format
@@ -899,14 +989,14 @@ msgstr "rclone がステータス %s で終了しました"
 msgid "a job for this account is already running"
 msgstr "このアカウントのジョブがすでに実行中です"
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:148
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:189
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:221
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:152
 #, python-format
 msgid "%s is not installed: press Enable iCloud backup again"
-msgstr "%s がインストールされていません: もう一度「iCloud バックアップを有効にする」を押してください"
+msgstr ""
+"%s がインストールされていません: もう一度「iCloud バックアップを有効にする」"
+"を押してください"
 
-#: src/sysmanage_agent/cloud_backup/kind_operations.py:257
+#: src/sysmanage_agent/cloud_backup/kind_operations.py:258
 msgid "Notes are exported on a Mac only"
 msgstr "メモは Mac でのみ書き出されます"
 
@@ -920,10 +1010,12 @@ msgid ""
 "Contacts and Calendars are not affected, and a managed Mac can still export "
 "the notes."
 msgstr ""
-"pyicloud には cryptography と pydantic-core が必要ですが、{system} 用のビルド済みパッケージがなく、pip"
-" はここでそれらをビルドできませんでした。ビルドするにはストレージホストに C コンパイラと Rust が必要です (例: pkg install "
-"rust)。これらをインストールしてから「修復またはアップグレード」を押してください。写真、iCloud "
-"Drive、連絡先、カレンダーには影響がなく、管理対象の Mac から引き続きメモを書き出せます。"
+"pyicloud には cryptography と pydantic-core が必要ですが、{system} 用のビルド"
+"済みパッケージがなく、pip はここでそれらをビルドできませんでした。ビルドする"
+"にはストレージホストに C コンパイラと Rust が必要です (例: pkg install "
+"rust)。これらをインストールしてから「修復またはアップグレード」を押してくださ"
+"い。写真、iCloud Drive、連絡先、カレンダーには影響がなく、管理対象の Mac から"
+"引き続きメモを書き出せます。"
 
 #: src/sysmanage_agent/cloud_backup/kind_tools.py:220
 #: src/sysmanage_agent/cloud_backup/tool.py:181
@@ -948,7 +1040,9 @@ msgstr "rclone version の応答 %s:"
 #: src/sysmanage_agent/cloud_backup/kind_tools.py:311
 #, python-format
 msgid "%s needs Python 3.11 to 3.15 on this host; install one, then try again"
-msgstr "%s にはこのホスト上に Python 3.11 から 3.15 が必要です。いずれかをインストールしてから、もう一度お試しください"
+msgstr ""
+"%s にはこのホスト上に Python 3.11 から 3.15 が必要です。いずれかをインストー"
+"ルしてから、もう一度お試しください"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:47
 #, python-format
@@ -959,14 +1053,18 @@ msgid ""
 "restart the agent (sudo launchctl kickstart -k system/com.sysmanage.agent) "
 "and press Run now."
 msgstr ""
-"macOS はメモを保護しているため、SysManage エージェントがメモを書き出すにはフルディスクアクセスが必要です。この Mac "
-"で「システム設定」、「プライバシーとセキュリティ」、「フルディスクアクセス」を開き、+ を押して Command-Shift-G を押し、%s "
-"と入力して追加してください。その後エージェントを再起動し (sudo launchctl kickstart -k "
-"system/com.sysmanage.agent)、「今すぐ実行」を押してください。"
+"macOS はメモを保護しているため、SysManage エージェントがメモを書き出すにはフ"
+"ルディスクアクセスが必要です。この Mac で「システム設定」、「プライバシーとセ"
+"キュリティ」、「フルディスクアクセス」を開き、+ を押して Command-Shift-G を押"
+"し、%s と入力して追加してください。その後エージェントを再起動し (sudo "
+"launchctl kickstart -k system/com.sysmanage.agent)、「今すぐ実行」を押してく"
+"ださい。"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:60
 msgid "This user has no Notes database on this Mac yet: open Notes once."
-msgstr "このユーザにはこの Mac 上にまだメモのデータベースがありません: メモを一度開いてください。"
+msgstr ""
+"このユーザにはこの Mac 上にまだメモのデータベースがありません: メモを一度開い"
+"てください。"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:130
 #, python-format
@@ -974,8 +1072,8 @@ msgid ""
 "%(apple_id)s is signed into iCloud for %(user)s on this Mac, but Notes is "
 "turned off there (System Settings, Apple Account, iCloud, Notes)."
 msgstr ""
-"%(apple_id)s はこの Mac で %(user)s の iCloud にサインインしていますが、そこではメモがオフになっています "
-"(システム設定、Apple アカウント、iCloud、メモ)。"
+"%(apple_id)s はこの Mac で %(user)s の iCloud にサインインしていますが、そこ"
+"ではメモがオフになっています (システム設定、Apple アカウント、iCloud、メモ)。"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:139
 #, python-format
@@ -983,8 +1081,9 @@ msgid ""
 "No user on this Mac is signed into iCloud as %s, so its notes are not here. "
 "Choose a Mac signed into that Apple ID."
 msgstr ""
-"この Mac には %s として iCloud にサインインしているユーザがいないため、そのメモはここにありません。その Apple ID "
-"でサインインしている Mac を選択してください。"
+"この Mac には %s として iCloud にサインインしているユーザがいないため、そのメ"
+"モはここにありません。その Apple ID でサインインしている Mac を選択してくださ"
+"い。"
 
 #: src/sysmanage_agent/cloud_backup/notes.py:225
 #, python-format
@@ -994,24 +1093,29 @@ msgstr "メモの書き出しがステータス %s で終了しました"
 #: src/sysmanage_agent/cloud_backup/notes.py:236
 #, python-format
 msgid "%d locked note(s) were left out: unlock them in Notes to include them."
-msgstr "ロックされたメモ %d 件が除外されました: 含めるにはメモでロックを解除してください。"
+msgstr ""
+"ロックされたメモ %d 件が除外されました: 含めるにはメモでロックを解除してくだ"
+"さい。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:52
 msgid ""
-"Apple wants a new sign-in for this account. Press Connect on the account (as"
-" for Photos) and enter the two-factor code; Notes uses the same sign-in."
+"Apple wants a new sign-in for this account. Press Connect on the account (as "
+"for Photos) and enter the two-factor code; Notes uses the same sign-in."
 msgstr ""
-"Apple がこのアカウントへの再サインインを求めています。アカウントの「接続」を押し (写真と同様)、2 "
-"ファクタ認証コードを入力してください。メモも同じサインインを使います。"
+"Apple がこのアカウントへの再サインインを求めています。アカウントの「接続」を"
+"押し (写真と同様)、2 ファクタ認証コードを入力してください。メモも同じサインイ"
+"ンを使います。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:57
 msgid ""
-"This Apple ID has Advanced Data Protection on, so its notes can only be read"
-" on a device that approves it. Use a managed Mac signed into this Apple ID "
-"to export them instead (Edit, From a Mac)."
+"This Apple ID has Advanced Data Protection on, so its notes can only be read "
+"on a device that approves it. Use a managed Mac signed into this Apple ID to "
+"export them instead (Edit, From a Mac)."
 msgstr ""
-"この Apple ID では高度なデータ保護がオンになっているため、メモは承認したデバイスでしか読み取れません。代わりに、この Apple ID "
-"でサインインしている管理対象の Mac を使って書き出してください (編集、この Apple ID でサインインしている Mac から)。"
+"この Apple ID では高度なデータ保護がオンになっているため、メモは承認したデバ"
+"イスでしか読み取れません。代わりに、この Apple ID でサインインしている管理対"
+"象の Mac を使って書き出してください (編集、この Apple ID でサインインしてい"
+"る Mac から)。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:62
 msgid ""
@@ -1019,22 +1123,25 @@ msgid ""
 "password, then press Connect on the account (as for Photos) and enter the "
 "two-factor code."
 msgstr ""
-"Apple がこのアカウントのサインインを受け付けませんでした。Apple ID のパスワードを確認してから、アカウントの「接続」を押し "
-"(写真と同様)、2 ファクタ認証コードを入力してください。"
+"Apple がこのアカウントのサインインを受け付けませんでした。Apple ID のパスワー"
+"ドを確認してから、アカウントの「接続」を押し (写真と同様)、2 ファクタ認証コー"
+"ドを入力してください。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:67
 msgid ""
 "Apple is limiting requests for this account. Nothing is lost: the notes are "
 "tried again after a cooldown."
-msgstr "Apple がこのアカウントのリクエストを制限しています。データは失われません。待機時間の後にメモが再試行されます。"
+msgstr ""
+"Apple がこのアカウントのリクエストを制限しています。データは失われません。待"
+"機時間の後にメモが再試行されます。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:71
 msgid ""
 "This Apple ID keeps no notes in iCloud: turn on Notes for iCloud on one of "
 "its devices, then press Check."
 msgstr ""
-"この Apple ID は iCloud にメモを保存していません: いずれかのデバイスで iCloud "
-"のメモをオンにしてから、「確認する」を押してください。"
+"この Apple ID は iCloud にメモを保存していません: いずれかのデバイスで "
+"iCloud のメモをオンにしてから、「確認する」を押してください。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:83
 #, python-format
@@ -1045,14 +1152,16 @@ msgstr "%d 件のメモをダウンロードできませんでした。次回も
 #, python-format
 msgid ""
 "%d locked note(s) were left out: a locked note cannot be read from iCloud."
-msgstr "ロックされたメモ %d 件が除外されました: ロックされたメモは iCloud から読み取れません。"
+msgstr ""
+"ロックされたメモ %d 件が除外されました: ロックされたメモは iCloud から読み取"
+"れません。"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:173
 msgid "the Notes download ended without a result"
 msgstr "メモのダウンロードが結果なしで終了しました"
 
 #: src/sysmanage_agent/cloud_backup/notes_cloud.py:226
-#: src/sysmanage_agent/cloud_backup/runner.py:356
+#: src/sysmanage_agent/cloud_backup/runner.py:391
 #, python-format
 msgid "The password could not be had from the server: %s"
 msgstr "パスワードをサーバから取得できませんでした: %s"
@@ -1062,7 +1171,9 @@ msgstr "パスワードをサーバから取得できませんでした: %s"
 msgid ""
 "The Notes download took longer than %d hours and was stopped; it carries on "
 "next time."
-msgstr "メモのダウンロードが %d 時間を超えたため停止しました。次回続きから再開します。"
+msgstr ""
+"メモのダウンロードが %d 時間を超えたため停止しました。次回続きから再開しま"
+"す。"
 
 #: src/sysmanage_agent/cloud_backup/operations.py:296
 #: src/sysmanage_agent/cloud_backup/tool.py:314
@@ -1075,62 +1186,82 @@ msgstr "iCloud バックアップはすでに有効化の処理中です"
 
 #: src/sysmanage_agent/cloud_backup/operations.py:351
 msgid "icloudpd is not installed: enable iCloud backup first"
-msgstr "icloudpd がインストールされていません: 先に iCloud バックアップを有効にしてください"
+msgstr ""
+"icloudpd がインストールされていません: 先に iCloud バックアップを有効にしてく"
+"ださい"
 
 #: src/sysmanage_agent/cloud_backup/operations.py:464
 #, python-format
 msgid "Downloaded without XMP sidecar files: icloudpd %s crashed writing one"
-msgstr "XMP サイドカーファイルなしでダウンロードしました: icloudpd %s がその書き込み中にクラッシュしました"
+msgstr ""
+"XMP サイドカーファイルなしでダウンロードしました: icloudpd %s がその書き込み"
+"中にクラッシュしました"
 
 #: src/sysmanage_agent/cloud_backup/operations.py:499
 #, python-format
 msgid "%s could not be removed"
 msgstr "%s を削除できませんでした"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:236
+#: src/sysmanage_agent/cloud_backup/runner.py:238
 msgid "icloudpd ended without confirming the sign-in"
 msgstr "icloudpd がサインインを確認せずに終了しました"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:249
+#: src/sysmanage_agent/cloud_backup/runner.py:251
 msgid ""
 "iCloud ended its list of photos early, so not every photo was seen. Nothing "
 "is lost: the rest is downloaded on the next run."
 msgstr ""
-"iCloud が写真の一覧を途中で終えたため、すべての写真を確認できませんでした。データは失われません: 残りは次回の実行でダウンロードされます。"
+"iCloud が写真の一覧を途中で終えたため、すべての写真を確認できませんでした。"
+"データは失われません: 残りは次回の実行でダウンロードされます。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:256
+#: src/sysmanage_agent/cloud_backup/runner.py:258
 msgid "icloudpd crashed while writing a photo's metadata (XMP) file"
-msgstr "icloudpd が写真のメタデータ (XMP) ファイルの書き込み中にクラッシュしました"
+msgstr ""
+"icloudpd が写真のメタデータ (XMP) ファイルの書き込み中にクラッシュしました"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:264
+#: src/sysmanage_agent/cloud_backup/runner.py:266
 msgid ""
 "Apple did not accept the sign-in for this account. Check the password, then "
 "press Connect and enter the two-factor code."
 msgstr ""
-"Apple がこのアカウントのサインインを受け付けませんでした。パスワードを確認してから「接続」を押し、2 ファクタ認証コードを入力してください。"
+"Apple がこのアカウントのサインインを受け付けませんでした。パスワードを確認し"
+"てから「接続」を押し、2 ファクタ認証コードを入力してください。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:280
+#: src/sysmanage_agent/cloud_backup/runner.py:282
 #, python-format
 msgid "icloudpd exited with status %s"
 msgstr "icloudpd がステータス %s で終了しました"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:348
+#: src/sysmanage_agent/cloud_backup/runner.py:301
+msgid ""
+"Apple wants a new sign-in for this account, but is refusing sign-ins for "
+"now. Wait a few hours, then press Connect once and enter the two-factor "
+"code; trying sooner keeps Apple's block going."
+msgstr ""
+"Apple がこのアカウントへの再サインインを求めていますが、現在はサインインを拒"
+"否しています。数時間待ってから「接続」を 1 回だけ押し、2 ファクタ認証コードを"
+"入力してください。それより早く試すと Apple のブロックが続きます。"
+
+#: src/sysmanage_agent/cloud_backup/runner.py:383
 msgid "Apple did not accept the password for this account."
 msgstr "Apple がこのアカウントのパスワードを受け付けませんでした。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:367
+#: src/sysmanage_agent/cloud_backup/runner.py:402
 msgid ""
 "Apple wants a new sign-in for this account. Press Connect and enter the two-"
 "factor code."
-msgstr "Apple がこのアカウントへの再サインインを求めています。「接続」を押して 2 ファクタ認証コードを入力してください。"
+msgstr ""
+"Apple がこのアカウントへの再サインインを求めています。「接続」を押して 2 ファ"
+"クタ認証コードを入力してください。"
 
-#: src/sysmanage_agent/cloud_backup/runner.py:401
+#: src/sysmanage_agent/cloud_backup/runner.py:436
 msgid ""
 "This Apple ID uses Apple's older two-step verification, which is not "
 "supported. Turn on two-factor authentication for it, then press Connect."
 msgstr ""
-"この Apple ID は Apple の旧式の 2 ステップ確認を使用しており、これはサポートされていません。この Apple ID で 2 "
-"ファクタ認証をオンにしてから「接続」を押してください。"
+"この Apple ID は Apple の旧式の 2 ステップ確認を使用しており、これはサポート"
+"されていません。この Apple ID で 2 ファクタ認証をオンにしてから「接続」を押し"
+"てください。"
 
 #: src/sysmanage_agent/cloud_backup/tool.py:190
 #, python-format
@@ -1147,8 +1278,8 @@ msgid ""
 "icloudpd needs Python 3.11 to 3.15 on this host; install one (for example: "
 "pkg install python311), then enable again"
 msgstr ""
-"icloudpd にはこのホスト上に Python 3.11 から 3.15 が必要です。いずれかをインストールしてから (例: pkg install"
-" python311)、もう一度有効にしてください"
+"icloudpd にはこのホスト上に Python 3.11 から 3.15 が必要です。いずれかをイン"
+"ストールしてから (例: pkg install python311)、もう一度有効にしてください"
 
 #: src/sysmanage_agent/cloud_backup/tool.py:334
 #, python-format
@@ -1166,7 +1297,8 @@ msgid ""
 "Not safe to reboot: %s is only partly installed, so the host may not boot. "
 "Repair the package manager first."
 msgstr ""
-"再起動は安全ではありません：%s のインストールが途中のため、ホストが起動しない可能性があります。まずパッケージマネージャーを修復してください。"
+"再起動は安全ではありません：%s のインストールが途中のため、ホストが起動しない"
+"可能性があります。まずパッケージマネージャーを修復してください。"
 
 #: src/sysmanage_agent/collection/boot_safety.py:168
 #, python-format
@@ -1174,15 +1306,17 @@ msgid ""
 "Not safe to reboot: kernel %s has no initramfs, so the host may not boot. "
 "Repair the package manager first."
 msgstr ""
-"再起動は安全ではありません：カーネル %s に initramfs "
-"がないため、ホストが起動しない可能性があります。まずパッケージマネージャーを修復してください。"
+"再起動は安全ではありません：カーネル %s に initramfs がないため、ホストが起動"
+"しない可能性があります。まずパッケージマネージャーを修復してください。"
 
 #: src/sysmanage_agent/collection/boot_safety.py:199
 #, python-format
 msgid ""
 "Not rebooting: a package manager (%s) is running. Reboot when it has "
 "finished."
-msgstr "再起動しません：パッケージマネージャー (%s) が実行中です。終了してから再起動してください。"
+msgstr ""
+"再起動しません：パッケージマネージャー (%s) が実行中です。終了してから再起動"
+"してください。"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:55
 #, python-format
@@ -1223,9 +1357,9 @@ msgstr "Windows 証明書ストア %s のクエリに失敗しました: %s"
 #: src/sysmanage_agent/collection/certificate_collection.py:640
 #, python-format
 msgid ""
-"Certificate bundle %s holds more than %d certificates; reporting the first "
-"%d"
-msgstr "証明書バンドル %s は %d 以上の証明書を保持しています；最初の %d を報告します"
+"Certificate bundle %s holds more than %d certificates; reporting the first %d"
+msgstr ""
+"証明書バンドル %s は %d 以上の証明書を保持しています；最初の %d を報告します"
 
 #: src/sysmanage_agent/collection/certificate_collection.py:704
 #, python-format
@@ -1634,7 +1768,9 @@ msgstr "ネットワーク検出: 直接キャプチャは利用できません:
 msgid ""
 "Network discovery saw more than %d devices in one window; the rest were not "
 "recorded"
-msgstr "ネットワーク検出が1つの期間で%d台を超えるデバイスを検出しました。残りは記録されていません"
+msgstr ""
+"ネットワーク検出が1つの期間で%d台を超えるデバイスを検出しました。残りは記録さ"
+"れていません"
 
 #: src/sysmanage_agent/collection/os_info_collection.py:162
 msgid "Ubuntu Pro status check timed out"
@@ -1768,7 +1904,9 @@ msgstr "pkginパッケージの収集に失敗しました: %s"
 msgid ""
 "Skipping yum collection on host with dnf available (yum is a dnf wrapper on "
 "RHEL/Fedora 8+)"
-msgstr "dnf が利用可能なホストで yum 収集をスキップ (RHEL/Fedora 8+ では yum は dnf のラッパー)"
+msgstr ""
+"dnf が利用可能なホストで yum 収集をスキップ (RHEL/Fedora 8+ では yum は dnf "
+"のラッパー)"
 
 #: src/sysmanage_agent/collection/package_collector_linux.py:65
 #: src/sysmanage_agent/collection/package_collector_windows.py:142
@@ -1866,7 +2004,8 @@ msgstr "Homebrew パッケージの収集エラー: %s"
 #: src/sysmanage_agent/collection/package_collector_windows.py:201
 #, python-format
 msgid "Error collecting winget packages via REST API: %s"
-msgstr "REST API を使用して winget パッケージの収集中にエラーが発生しました: %s"
+msgstr ""
+"REST API を使用して winget パッケージの収集中にエラーが発生しました: %s"
 
 #: src/sysmanage_agent/collection/package_collector_windows.py:202
 msgid "No packages collected from winget REST API"
@@ -1893,7 +2032,9 @@ msgstr "インストールが完了していないパッケージ: %s"
 #: src/sysmanage_agent/collection/package_manager_health.py:222
 msgid ""
 "pacman's lock file was left behind by a pacman that is no longer running"
-msgstr "pacman のロックファイルが、すでに実行されていない pacman によって残されています"
+msgstr ""
+"pacman のロックファイルが、すでに実行されていない pacman によって残されていま"
+"す"
 
 #: src/sysmanage_agent/collection/package_manager_health.py:232
 #, python-format
@@ -1921,8 +2062,8 @@ msgid ""
 "PID %(pid)d is now '%(actual)s', not '%(expected)s' (process may have been "
 "recycled); kill refused"
 msgstr ""
-"PID %(pid)d は現在 '%(actual)s' であり、'%(expected)s' "
-"ではありません（プロセスが再利用された可能性があります）。終了を拒否しました"
+"PID %(pid)d は現在 '%(actual)s' であり、'%(expected)s' ではありません（プロセ"
+"スが再利用された可能性があります）。終了を拒否しました"
 
 #: src/sysmanage_agent/collection/process_collection.py:241
 #, python-format
@@ -1967,7 +2108,9 @@ msgstr "再起動が必要な更新が待ち受けている: %s"
 #: src/sysmanage_agent/operations/update_manager.py:29
 #, python-format
 msgid "Kernel %(installed)s is installed; %(running)s is running"
-msgstr "カーネル %(installed)s がインストールされていますが、実行中は %(running)s です"
+msgstr ""
+"カーネル %(installed)s がインストールされていますが、実行中は %(running)s で"
+"す"
 
 #: src/sysmanage_agent/collection/reboot_state.py:149
 msgid "An upgrade is waiting for a restart"
@@ -1994,7 +2137,9 @@ msgstr "リリースターゲットを保存できませんでした: %s"
 #: src/sysmanage_agent/collection/role_detection.py:161
 #: src/sysmanage_agent/collection/software_inventory_bsd.py:79
 msgid "No packages detected or unsupported package manager"
-msgstr "検出されたパッケージまたはサポートされていないパッケージマネージャーはありません"
+msgstr ""
+"検出されたパッケージまたはサポートされていないパッケージマネージャーはありま"
+"せん"
 
 #: src/sysmanage_agent/collection/role_detection.py:184
 #, python-format
@@ -2260,7 +2405,9 @@ msgstr "保留中のパッチ"
 msgid ""
 "A release upgrade is waiting for its reboot; base-system patches are "
 "installed after it finishes"
-msgstr "リリースアップグレードが再起動を待っています。ベースシステムのパッチはその完了後にインストールされます"
+msgstr ""
+"リリースアップグレードが再起動を待っています。ベースシステムのパッチはその完"
+"了後にインストールされます"
 
 #: src/sysmanage_agent/collection/update_detection_freebsd_base.py:197
 msgid "freebsd-update could not fetch the base-system patches"
@@ -2334,13 +2481,14 @@ msgstr "macOSバージョンアップグレードの検出に失敗しました:
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:68
 msgid ""
-"This Mac needs a volume owner's password to install macOS updates. Set it on"
-" the host's page in SysManage (Set volume owner password), or install the "
+"This Mac needs a volume owner's password to install macOS updates. Set it on "
+"the host's page in SysManage (Set volume owner password), or install the "
 "update from System Settings > General > Software Update on the Mac."
 msgstr ""
-"この Mac で macOS アップデートをインストールするには、ボリュームの所有者のパスワードが必要です。SysManage "
-"のホストのページで設定する (ボリュームの所有者のパスワードを設定) か、Mac "
-"の「システム設定」>「一般」>「ソフトウェアアップデート」からアップデートをインストールしてください。"
+"この Mac で macOS アップデートをインストールするには、ボリュームの所有者のパ"
+"スワードが必要です。SysManage のホストのページで設定する (ボリュームの所有者"
+"のパスワードを設定) か、Mac の「システム設定」>「一般」>「ソフトウェアアップ"
+"デート」からアップデートをインストールしてください。"
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:139
 #, python-format
@@ -2349,7 +2497,8 @@ msgstr "Appストアのアップデートが検出できませんでした: %s"
 
 #: src/sysmanage_agent/collection/update_detection_macos_apply.py:174
 msgid "Software Update no longer lists this update."
-msgstr "ソフトウェアアップデートのリストにこのアップデートが表示されなくなりました。"
+msgstr ""
+"ソフトウェアアップデートのリストにこのアップデートが表示されなくなりました。"
 
 #: src/sysmanage_agent/collection/update_detection_openbsd_pkg.py:151
 #, python-format
@@ -2650,7 +2799,9 @@ msgstr "すでに一度受信済みです (リプレイ)"
 msgid ""
 "this agent requires signed commands but has no command keys from the server "
 "yet"
-msgstr "このエージェントは署名付きコマンドを必須としていますが、まだサーバーからコマンド鍵を受け取っていません"
+msgstr ""
+"このエージェントは署名付きコマンドを必須としていますが、まだサーバーからコマ"
+"ンド鍵を受け取っていません"
 
 #: src/sysmanage_agent/communication/command_guard.py:83
 msgid "this agent's crypto library cannot check ML-DSA signatures"
@@ -2692,7 +2843,9 @@ msgstr "サーバーのコマンド鍵を無視します: %s"
 msgid ""
 "Received the server's command-signing keys; from now on this agent obeys "
 "only commands signed with them"
-msgstr "サーバーのコマンド署名鍵を受け取りました。今後このエージェントは、それらで署名されたコマンドのみに従います"
+msgstr ""
+"サーバーのコマンド署名鍵を受け取りました。今後このエージェントは、それらで署"
+"名されたコマンドのみに従います"
 
 #: src/sysmanage_agent/communication/command_guard.py:353
 #, python-format
@@ -2701,9 +2854,10 @@ msgid ""
 "its messages yet, or this agent has no command keys from it.  Set "
 "security.require_signed_commands to refuse such messages."
 msgstr ""
-"このエージェントが検証できない %s メッセージに従います: "
-"サーバーがまだメッセージに署名していないか、このエージェントがサーバーのコマンド鍵を持っていません。  このようなメッセージを拒否するには "
-"security.require_signed_commands を設定してください。"
+"このエージェントが検証できない %s メッセージに従います: サーバーがまだメッ"
+"セージに署名していないか、このエージェントがサーバーのコマンド鍵を持っていま"
+"せん。  このようなメッセージを拒否するには security.require_signed_commands "
+"を設定してください。"
 
 #: src/sysmanage_agent/communication/data_collector.py:84
 #, python-format
@@ -2881,7 +3035,8 @@ msgstr "ハードウェアの健全性の収集/送信中にエラーが発生�
 #: src/sysmanage_agent/communication/data_collector.py:425
 #, python-format
 msgid "Error collecting/sending package manager health: %s"
-msgstr "パッケージマネージャーの健康状態の収集/送信中にエラーが発生しました: %s"
+msgstr ""
+"パッケージマネージャーの健康状態の収集/送信中にエラーが発生しました: %s"
 
 #: src/sysmanage_agent/communication/data_collector.py:429
 #, python-format
@@ -3027,7 +3182,9 @@ msgstr "コンプライアンス証跡の送信に失敗しました"
 msgid ""
 "Hardware events from %s need a privileged agent; the periodic report "
 "continues"
-msgstr "%s からのハードウェアイベントには特権エージェントが必要です。定期レポートは継続します"
+msgstr ""
+"%s からのハードウェアイベントには特権エージェントが必要です。定期レポートは継"
+"続します"
 
 #: src/sysmanage_agent/communication/hardware_event_loop.py:96
 #, python-format
@@ -3045,7 +3202,9 @@ msgstr "アウトバウンドキューの読み取りができませんでした
 #: src/sysmanage_agent/communication/http_polling.py:146
 #, python-format
 msgid "Queued message %s is not readable JSON; not polling it"
-msgstr "キュー内のメッセージ %s は読み取り可能な JSON ではありません。ポーリングでは送信しません"
+msgstr ""
+"キュー内のメッセージ %s は読み取り可能な JSON ではありません。ポーリングでは"
+"送信しません"
 
 #: src/sysmanage_agent/communication/http_polling.py:162
 #, python-format
@@ -3065,9 +3224,11 @@ msgstr "ポーリングされたメッセージ%sの処理中にエラーが発�
 
 #: src/sysmanage_agent/communication/http_polling.py:258
 msgid ""
-"Cannot use the HTTP fallback: this agent has no stored host_id. Registration"
-" must complete first."
-msgstr "HTTP フォールバックを使用できません: このエージェントには保存された host_id がありません。登録を最初に行う必要があります。"
+"Cannot use the HTTP fallback: this agent has no stored host_id. Registration "
+"must complete first."
+msgstr ""
+"HTTP フォールバックを使用できません: このエージェントには保存された host_id "
+"がありません。登録を最初に行う必要があります。"
 
 #: src/sysmanage_agent/communication/http_polling.py:268
 #, python-format
@@ -3076,8 +3237,9 @@ msgid ""
 "WebSocket upgrade. Commands will arrive with up to a few seconds of delay. "
 "Allow WebSocket upgrades to %s to restore immediate delivery."
 msgstr ""
-"WebSocket の代わりに HTTP ポーリングを使用しています: このネットワークは WebSocket "
-"アップグレードを拒否しました。コマンドは最大数秒の遅延で到着します。WebSocket アップグレードを %s に許可するように設定してください。"
+"WebSocket の代わりに HTTP ポーリングを使用しています: このネットワークは "
+"WebSocket アップグレードを拒否しました。コマンドは最大数秒の遅延で到着しま"
+"す。WebSocket アップグレードを %s に許可するように設定してください。"
 
 #: src/sysmanage_agent/communication/http_polling.py:294
 #, python-format
@@ -3086,7 +3248,9 @@ msgstr "ポーリングに失敗しました (%s); %d秒後に再試行します
 
 #: src/sysmanage_agent/communication/http_polling.py:304
 msgid "Re-testing whether this network now allows WebSocket connections"
-msgstr "このネットワークが WebSocket 接続を許可するようになったかどうかを再テストしています"
+msgstr ""
+"このネットワークが WebSocket 接続を許可するようになったかどうかを再テストして"
+"います"
 
 #: src/sysmanage_agent/communication/message_handler.py:247
 #, python-format
@@ -3111,12 +3275,13 @@ msgstr "サーバーエラー [%s]: %s"
 #: src/sysmanage_agent/communication/message_handler.py:385
 #, python-format
 msgid "Could not parse message timestamp for stale check: %s"
-msgstr "メッセージタイムスタンプを解析できませんでした。古いデータチェックのために：%s"
+msgstr ""
+"メッセージタイムスタンプを解析できませんでした。古いデータチェックのために："
+"%s"
 
 #: src/sysmanage_agent/communication/message_handler.py:438
 #: src/sysmanage_agent/communication/message_handler.py:865
-msgid ""
-"Host registration is pending approval. Will continue periodic attempts."
+msgid "Host registration is pending approval. Will continue periodic attempts."
 msgstr "ホスト登録が承認待ちです。定期的な試行を継続します"
 
 #: src/sysmanage_agent/communication/message_handler.py:449
@@ -3132,17 +3297,19 @@ msgstr "サーバーがメッセージのキューに追加に失敗しました
 #, python-format
 msgid ""
 "This host's registration was refused; asking the server again in %d seconds."
-msgstr "このホストの登録は拒否されました。%d 秒後にサーバーへ再度問い合わせます。"
+msgstr ""
+"このホストの登録は拒否されました。%d 秒後にサーバーへ再度問い合わせます。"
 
 #: src/sysmanage_agent/communication/message_handler.py:511
 #, python-format
 msgid ""
-"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting"
-" WITHOUT discarding host_id so the server can re-resolve this host from its "
+"Server reported host_not_registered (strike %(n)d/%(limit)d) -- reconnecting "
+"WITHOUT discarding host_id so the server can re-resolve this host from its "
 "tenant index; will re-register only if it persists."
 msgstr ""
-"サーバーから host_not_registered (ストライク %(n)d/%(limit)d) が報告されました -- "
-"ホストIDを破棄せずに再接続します。サーバーがこのホストをテナントインデックスから再解決できるように; 再登録は、これが継続する場合のみ行います。"
+"サーバーから host_not_registered (ストライク %(n)d/%(limit)d) が報告されまし"
+"た -- ホストIDを破棄せずに再接続します。サーバーがこのホストをテナントイン"
+"デックスから再解決できるように; 再登録は、これが継続する場合のみ行います。"
 
 #: src/sysmanage_agent/communication/message_handler.py:524
 #, python-format
@@ -3151,8 +3318,8 @@ msgid ""
 "again; its stored identity is kept until the server's registration reply "
 "replaces it."
 msgstr ""
-"host_not_registeredが持続しました（%(n)dが複数回表示されます）-- "
-"このホストを再度登録します。登録応答が届くまで、その保存された識別子は保持されます。"
+"host_not_registeredが持続しました（%(n)dが複数回表示されます）-- このホストを"
+"再度登録します。登録応答が届くまで、その保存された識別子は保持されます。"
 
 #: src/sysmanage_agent/communication/message_handler.py:590
 #, python-format
@@ -3183,7 +3350,9 @@ msgstr "WEBSOCKET_UNKNOWN_ERROR: メッセージ受信者エラー: %s"
 msgid ""
 "Message receiver: websocket cleared by concurrent disconnect; exiting "
 "receive loop to allow reconnect"
-msgstr "メッセージ受信者：WebSocketの同時切断によりクリア；再接続を許可するため、受信ループから退出します"
+msgstr ""
+"メッセージ受信者：WebSocketの同時切断によりクリア；再接続を許可するため、受信"
+"ループから退出します"
 
 #: src/sysmanage_agent/communication/message_handler.py:755
 msgid "Refused a malformed message from the server"
@@ -3314,7 +3483,8 @@ msgid ""
 ">>> [CREATE_CHILD_HOST_DUPLICATE] Skipping duplicate vm_name=%s "
 "queue_message_id=%s"
 msgstr ""
-">>> [CREATE_CHILD_HOST_DUPLICATE] 重複のvm_name=%s queue_message_id=%sをスキップします"
+">>> [CREATE_CHILD_HOST_DUPLICATE] 重複のvm_name=%s queue_message_id=%sをス"
+"キップします"
 
 # KVM/libvirt operations
 #: src/sysmanage_agent/communication/network_utils.py:163
@@ -3330,15 +3500,18 @@ msgid ""
 "quantum agent channel); from now on this agent connects only to the holder "
 "of this key."
 msgstr ""
-"このサーバーのポスト量子鍵を初回使用時にピン留めしました (SHA-256 %s)。サーバーの 設定 > 構成 ページ "
-"(ポスト量子エージェントチャネル) にあるフィンガープリントと比較してください。今後、このエージェントはこの鍵の所有者にのみ接続します。"
+"このサーバーのポスト量子鍵を初回使用時にピン留めしました (SHA-256 %s)。サー"
+"バーの 設定 > 構成 ページ (ポスト量子エージェントチャネル) にあるフィンガープ"
+"リントと比較してください。今後、このエージェントはこの鍵の所有者にのみ接続し"
+"ます。"
 
 #: src/sysmanage_agent/communication/pq_link.py:267
 #, python-format
 msgid ""
 "A message on the post-quantum channel failed authentication (%s); closing "
 "the connection"
-msgstr "ポスト量子チャネル上のメッセージの認証に失敗しました (%s)。接続を閉じます"
+msgstr ""
+"ポスト量子チャネル上のメッセージの認証に失敗しました (%s)。接続を閉じます"
 
 #: src/sysmanage_agent/communication/pq_link.py:298
 #, python-format
@@ -3348,44 +3521,51 @@ msgid ""
 "connecting. If the server really was downgraded or replaced, delete %s and "
 "restart the agent."
 msgstr ""
-"このエージェントは以前このサーバーとポスト量子チャネルを使用しましたが、今回サーバーはそれを提示しませんでした。これは中間者が行う動作です。接続しません。サーバーが実際にダウングレードまたは置き換えられた場合は、%s"
-" を削除してエージェントを再起動してください。"
+"このエージェントは以前このサーバーとポスト量子チャネルを使用しましたが、今回"
+"サーバーはそれを提示しませんでした。これは中間者が行う動作です。接続しませ"
+"ん。サーバーが実際にダウングレードまたは置き換えられた場合は、%s を削除して"
+"エージェントを再起動してください。"
 
 #: src/sysmanage_agent/communication/pq_link.py:311
 msgid ""
-"The post-quantum channel is required, and this agent's crypto library has no"
-" ML-KEM / ML-DSA"
-msgstr "ポスト量子チャネルが必須ですが、このエージェントの暗号ライブラリには ML-KEM / ML-DSA がありません"
+"The post-quantum channel is required, and this agent's crypto library has no "
+"ML-KEM / ML-DSA"
+msgstr ""
+"ポスト量子チャネルが必須ですが、このエージェントの暗号ライブラリには ML-"
+"KEM / ML-DSA がありません"
 
 #: src/sysmanage_agent/communication/pq_link.py:317
 #: src/sysmanage_agent/communication/sealed_rest.py:125
 #, python-format
 msgid "The post-quantum channel pin %s is unreadable; not connecting"
-msgstr "ポスト量子チャネルのピン留めされた鍵 (%s) を読み取れません。接続しません"
+msgstr ""
+"ポスト量子チャネルのピン留めされた鍵 (%s) を読み取れません。接続しません"
 
 #: src/sysmanage_agent/communication/pq_link.py:346
 msgid ""
-"The SysManage server is older than this agent and cannot take the connection"
-" token inside the post-quantum channel, so the token goes in the URL, "
+"The SysManage server is older than this agent and cannot take the connection "
+"token inside the post-quantum channel, so the token goes in the URL, "
 "protected by TLS only. Upgrade the SysManage server."
 msgstr ""
-"SysManage サーバーはこのエージェントより古く、耐量子チャネル内で接続トークンを受け取れません。そのため、トークンは TLS のみで保護された "
-"URL で送信されます。SysManage サーバーをアップグレードしてください。"
+"SysManage サーバーはこのエージェントより古く、耐量子チャネル内で接続トークン"
+"を受け取れません。そのため、トークンは TLS のみで保護された URL で送信されま"
+"す。SysManage サーバーをアップグレードしてください。"
 
 #: src/sysmanage_agent/communication/pq_link.py:356
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "take the connection token inside it (upgrade the server)"
 msgstr ""
-"接続しません: ポスト量子チャネルが必須ですが、このサーバーはチャネル内で接続トークンを受け取れません (サーバーをアップグレードしてください)"
+"接続しません: ポスト量子チャネルが必須ですが、このサーバーはチャネル内で接続"
+"トークンを受け取れません (サーバーをアップグレードしてください)"
 
 #: src/sysmanage_agent/communication/pq_link.py:380
 msgid ""
 "The server offers the post-quantum channel, but this agent's crypto library "
 "has no ML-KEM / ML-DSA; continuing without it"
 msgstr ""
-"サーバーはポスト量子チャネルを提供していますが、このエージェントの暗号ライブラリには ML-KEM / ML-DSA "
-"がありません。ポスト量子チャネルなしで続行します"
+"サーバーはポスト量子チャネルを提供していますが、このエージェントの暗号ライブ"
+"ラリには ML-KEM / ML-DSA がありません。ポスト量子チャネルなしで続行します"
 
 #: src/sysmanage_agent/communication/pq_link.py:392
 #: src/sysmanage_agent/communication/pq_link.py:423
@@ -3400,44 +3580,54 @@ msgid ""
 "If this server really was replaced and its post-quantum key lost, run the "
 "agent's pin reset (python -m src.security.pin_reset) and restart the agent."
 msgstr ""
-"このサーバーが実際に置き換えられ、そのポスト量子鍵が失われた場合は、エージェントのピン留めをリセット (python -m "
-"src.security.pin_reset) し、エージェントを再起動してください。"
+"このサーバーが実際に置き換えられ、そのポスト量子鍵が失われた場合は、エージェ"
+"ントのピン留めをリセット (python -m src.security.pin_reset) し、エージェント"
+"を再起動してください。"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:60
 msgid ""
 "Not polling: the post-quantum channel is required and this agent's crypto "
 "library has no ML-KEM / ML-DSA"
-msgstr "ポーリングしません: ポスト量子チャネルが必須ですが、このエージェントの暗号ライブラリには ML-KEM / ML-DSA がありません"
+msgstr ""
+"ポーリングしません: ポスト量子チャネルが必須ですが、このエージェントの暗号ラ"
+"イブラリには ML-KEM / ML-DSA がありません"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:66
 msgid ""
 "Not polling: the post-quantum channel is required and this server cannot "
 "seal polls (upgrade the server)"
 msgstr ""
-"ポーリングしません: ポスト量子チャネルが必須ですが、このサーバーはポーリング要求を封緘できません (サーバーをアップグレードしてください)"
+"ポーリングしません: ポスト量子チャネルが必須ですが、このサーバーはポーリング"
+"要求を封緘できません (サーバーをアップグレードしてください)"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:73
 msgid ""
-"Not connecting: the post-quantum channel is required and this agent's crypto"
-" library has no ML-KEM / ML-DSA"
-msgstr "接続しません: ポスト量子チャネルが必須ですが、このエージェントの暗号ライブラリには ML-KEM / ML-DSA がありません"
+"Not connecting: the post-quantum channel is required and this agent's crypto "
+"library has no ML-KEM / ML-DSA"
+msgstr ""
+"接続しません: ポスト量子チャネルが必須ですが、このエージェントの暗号ライブラ"
+"リには ML-KEM / ML-DSA がありません"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:79
 msgid ""
 "Not connecting: the post-quantum channel is required and this server cannot "
 "seal requests (upgrade the server)"
-msgstr "接続しません: ポスト量子チャネルが必須ですが、このサーバーは要求を封緘できません (サーバーをアップグレードしてください)"
+msgstr ""
+"接続しません: ポスト量子チャネルが必須ですが、このサーバーは要求を封緘できま"
+"せん (サーバーをアップグレードしてください)"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:155
 #, python-format
 msgid ""
-"This server's signed poll key no longer says what it takes sealed, though it"
-" did before: the server was downgraded, or someone is replaying an old "
-"document. Not connecting. If the server really was downgraded, delete %s and"
-" restart the agent."
+"This server's signed poll key no longer says what it takes sealed, though it "
+"did before: the server was downgraded, or someone is replaying an old "
+"document. Not connecting. If the server really was downgraded, delete %s and "
+"restart the agent."
 msgstr ""
-"このサーバーの署名付きポーリング鍵が、以前は示していた封印して受け取る内容を示さなくなりました。サーバーがダウングレードされたか、誰かが古い文書を再送しています。接続しません。サーバーを実際にダウングレードした場合は、%s"
-" を削除してエージェントを再起動してください。"
+"このサーバーの署名付きポーリング鍵が、以前は示していた封印して受け取る内容を"
+"示さなくなりました。サーバーがダウングレードされたか、誰かが古い文書を再送し"
+"ています。接続しません。サーバーを実際にダウングレードした場合は、%s を削除し"
+"てエージェントを再起動してください。"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:177
 #, python-format
@@ -3446,8 +3636,9 @@ msgid ""
 "the SysManage server is older than this agent and cannot take %s inside it. "
 "Upgrade the SysManage server."
 msgstr ""
-"接続しません: このエージェントは耐量子チャネルを必須にするよう設定されていますが、SysManage サーバーはこのエージェントより古く、その中で "
-"%s を受け取れません。SysManage サーバーをアップグレードしてください。"
+"接続しません: このエージェントは耐量子チャネルを必須にするよう設定されていま"
+"すが、SysManage サーバーはこのエージェントより古く、その中で %s を受け取れま"
+"せん。SysManage サーバーをアップグレードしてください。"
 
 #: src/sysmanage_agent/communication/sealed_rest.py:185
 #, python-format
@@ -3455,8 +3646,9 @@ msgid ""
 "The SysManage server is older than this agent and cannot take %s inside the "
 "post-quantum seal, so it goes over TLS only. Upgrade the SysManage server."
 msgstr ""
-"SysManage サーバーはこのエージェントより古く、耐量子の封印内で %s を受け取れないため、TLS のみで送信します。SysManage "
-"サーバーをアップグレードしてください。"
+"SysManage サーバーはこのエージェントより古く、耐量子の封印内で %s を受け取れ"
+"ないため、TLS のみで送信します。SysManage サーバーをアップグレードしてくださ"
+"い。"
 
 #: src/sysmanage_agent/core/agent_lifecycle.py:61
 #, python-format
@@ -3560,7 +3752,8 @@ msgstr "実行 UUID の保存エラー: %s"
 #: src/sysmanage_agent/core/agent_utils.py:762
 #, python-format
 msgid "Invalid or missing action. Must be one of: %s"
-msgstr "アクションが無効か指定されていません。次のいずれかを指定してください: %s"
+msgstr ""
+"アクションが無効か指定されていません。次のいずれかを指定してください: %s"
 
 #: src/sysmanage_agent/core/agent_utils.py:767
 #: src/sysmanage_agent/core/agent_utils.py:931
@@ -3693,18 +3886,21 @@ msgstr "設定ファイルの読み込みに失敗しました: %s"
 msgid ""
 "enrollment_token found at '%s' is ignored; it must be under the top-level "
 "'security' section"
-msgstr "'%s' にある enrollment_token は無視されます。最上位の 'security' セクションに置く必要があります"
+msgstr ""
+"'%s' にある enrollment_token は無視されます。最上位の 'security' セクションに"
+"置く必要があります"
 
 #: src/sysmanage_agent/core/helper_rebind.py:115
 #, python-format
 msgid ""
 "The server did not give the root helper a rebind statement from host %s to "
-"this host %s: %s. Signed root operations stay refused until an administrator"
-" runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
+"this host %s: %s. Signed root operations stay refused until an administrator "
+"runs 'sysmanage-agent-helper reset-pin' as root and restarts the agent"
 msgstr ""
-"サーバーはルートヘルパーに、ホスト %s からこのホスト %s への再バインドの声明を発行しませんでした: %s。管理者が root として "
-"'sysmanage-agent-helper reset-pin' を実行し、エージェントを再起動するまで、署名付きの root "
-"操作は拒否されたままです"
+"サーバーはルートヘルパーに、ホスト %s からこのホスト %s への再バインドの声明"
+"を発行しませんでした: %s。管理者が root として 'sysmanage-agent-helper reset-"
+"pin' を実行し、エージェントを再起動するまで、署名付きの root 操作は拒否された"
+"ままです"
 
 #: src/sysmanage_agent/core/helper_rebind.py:135
 #, python-format
@@ -3712,8 +3908,8 @@ msgid ""
 "Root helper rebound from deleted host %s to this host %s with the server's "
 "signed statement; signed root operations work again"
 msgstr ""
-"ルートヘルパーは、サーバーの署名付き声明により、削除されたホスト %s からこのホスト %s に再バインドされました。署名付きの root "
-"操作は再び動作します"
+"ルートヘルパーは、サーバーの署名付き声明により、削除されたホスト %s からこの"
+"ホスト %s に再バインドされました。署名付きの root 操作は再び動作します"
 
 #: src/sysmanage_agent/core/helper_rebind.py:145
 #, python-format
@@ -3723,7 +3919,8 @@ msgstr "ルートヘルパーがサーバーの再バインドの声明を拒否
 #: src/sysmanage_agent/core/inflight_reconcile.py:59
 #, python-format
 msgid "Failed to queue synthetic command_result for in-flight journal: %s"
-msgstr "実行中ジャーナルの合成 command_result をキューに入れられませんでした: %s"
+msgstr ""
+"実行中ジャーナルの合成 command_result をキューに入れられませんでした: %s"
 
 #: src/sysmanage_agent/core/package_vouch.py:82
 #, python-format
@@ -3743,10 +3940,11 @@ msgid ""
 "never had (never one that was removed, and nothing to a file without a "
 "\"version\"). As root, add this to that file and try again: %(text)s"
 msgstr ""
-"ルールファイル %(file)s に \"%(section)s\" "
-"セクションがないため、ルートヘルパーがこれを拒否しました。ヘルパーが自動で追加するのは、ファイルに一度もなかったセクションだけです "
-"(削除されたセクションは戻さず、\"version\" のないファイルには何も追加しません)。root "
-"として次の内容をそのファイルに追加し、もう一度お試しください: %(text)s"
+"ルールファイル %(file)s に \"%(section)s\" セクションがないため、ルートヘル"
+"パーがこれを拒否しました。ヘルパーが自動で追加するのは、ファイルに一度もな"
+"かったセクションだけです (削除されたセクションは戻さず、\"version\" のない"
+"ファイルには何も追加しません)。root として次の内容をそのファイルに追加し、も"
+"う一度お試しください: %(text)s"
 
 #: src/sysmanage_agent/core/service_manager.py:227
 #, python-format
@@ -3768,8 +3966,9 @@ msgid ""
 "Edit %s: set server.url to your SysManage server and, for a multi-tenant "
 "server, security.enrollment_token; then restart the sysmanage-agent service."
 msgstr ""
-"%s を編集してください: server.url に SysManage サーバーを、マルチテナントサーバーの場合は "
-"security.enrollment_token も設定し、sysmanage-agent サービスを再起動してください。"
+"%s を編集してください: server.url に SysManage サーバーを、マルチテナントサー"
+"バーの場合は security.enrollment_token も設定し、sysmanage-agent サービスを再"
+"起動してください。"
 
 #: src/sysmanage_agent/core/unconfigured.py:91
 #, python-format
@@ -3782,7 +3981,9 @@ msgstr "設定が見つかりました。エージェントを再起動します
 
 #: src/sysmanage_agent/core/unconfigured.py:127
 msgid "Configuration found; restart the SysManage Agent service to apply it"
-msgstr "設定が見つかりました。反映するには SysManage Agent サービスを再起動してください"
+msgstr ""
+"設定が見つかりました。反映するには SysManage Agent サービスを再起動してくださ"
+"い"
 
 # KVM/libvirt operations
 #: src/sysmanage_agent/core/version.py:273
@@ -3981,7 +4182,9 @@ msgstr "リポジトリの追加に成功しました"
 
 #: src/sysmanage_agent/operations/backup_operations.py:245
 msgid "A Mac can only be a backed-up host, not a backup storage host."
-msgstr "Mac はバックアップ対象ホストにのみなれます。バックアップのストレージホストにはなれません。"
+msgstr ""
+"Mac はバックアップ対象ホストにのみなれます。バックアップのストレージホストに"
+"はなれません。"
 
 #: src/sysmanage_agent/operations/backup_operations.py:246
 msgid "This platform cannot take that backup role."
@@ -4006,13 +4209,15 @@ msgid ""
 "This host cannot encrypt its backups: restate does not find gpg. Install "
 "GnuPG, and the backup policy is sent again."
 msgstr ""
-"このホストはバックアップを暗号化できません: restate が gpg を見つけられません。GnuPG "
-"をインストールすると、バックアップポリシーが再送信されます。"
+"このホストはバックアップを暗号化できません: restate が gpg を見つけられませ"
+"ん。GnuPG をインストールすると、バックアップポリシーが再送信されます。"
 
 #: src/sysmanage_agent/operations/backup_operations.py:806
 #, python-format
 msgid "This restate cannot run %s as a job; upgrade restate."
-msgstr "この restate では %s をジョブとして実行できません。restate を更新してください。"
+msgstr ""
+"この restate では %s をジョブとして実行できません。restate を更新してくださ"
+"い。"
 
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:75
 #: src/sysmanage_agent/operations/bsd_macos_repository_operations.py:121
@@ -4081,15 +4286,16 @@ msgid ""
 "A FreeBSD repository needs a signature type (pubkey or fingerprints) and a "
 "key path, or must be explicitly marked as an unsigned internal repository"
 msgstr ""
-"FreeBSD リポジトリには署名タイプ (pubkey または fingerprints) "
-"と鍵のパスが必要です。または、署名なしの内部リポジトリとして明示的に指定する必要があります"
+"FreeBSD リポジトリには署名タイプ (pubkey または fingerprints) と鍵のパスが必"
+"要です。または、署名なしの内部リポジトリとして明示的に指定する必要があります"
 
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:118
 msgid ""
-"Invalid signature key path: it must be an absolute path under /etc, "
-"/usr/local/etc or /usr/share/keys"
+"Invalid signature key path: it must be an absolute path under /etc, /usr/"
+"local/etc or /usr/share/keys"
 msgstr ""
-"署名鍵のパスが無効です: /etc、/usr/local/etc、または /usr/share/keys の下の絶対パスである必要があります"
+"署名鍵のパスが無効です: /etc、/usr/local/etc、または /usr/share/keys の下の絶"
+"対パスである必要があります"
 
 #: src/sysmanage_agent/operations/bsd_repository_changes.py:148
 msgid "Repository URL is required for FreeBSD pkg"
@@ -4168,7 +4374,9 @@ msgstr "CA 信頼コマンド %s に失敗しました (終了コード: %s): %s
 msgid ""
 "This operating system has no directory for local CA anchors, so SysManage "
 "does not change its trust store."
-msgstr "このオペレーティングシステムにはローカルCAアンカー用のディレクトリがないため、SysManageは信頼ストアを変更しません。"
+msgstr ""
+"このオペレーティングシステムにはローカルCAアンカー用のディレクトリがないた"
+"め、SysManageは信頼ストアを変更しません。"
 
 #: src/sysmanage_agent/operations/ca_trust.py:234
 msgid "The operating system's CA trust command failed."
@@ -4199,7 +4407,9 @@ msgstr "時計の再同期: %s が成功しました"
 msgid ""
 "command_policy.allow names an unknown command class (%s); it is ignored. "
 "Known classes: %s"
-msgstr "command_policy.allow に不明なコマンドクラス (%s) が指定されています。無視されます。既知のクラス: %s"
+msgstr ""
+"command_policy.allow に不明なコマンドクラス (%s) が指定されています。無視され"
+"ます。既知のクラス: %s"
 
 #: src/sysmanage_agent/operations/command_policy.py:285
 #, python-format
@@ -4207,8 +4417,8 @@ msgid ""
 "command_policy.allow in the agent configuration is not readable (%s); this "
 "host accepts inventory commands only until it is fixed"
 msgstr ""
-"エージェント設定の command_policy.allow を読み取れません "
-"(%s)。修正されるまで、このホストはインベントリコマンドのみを受け付けます"
+"エージェント設定の command_policy.allow を読み取れません (%s)。修正されるま"
+"で、このホストはインベントリコマンドのみを受け付けます"
 
 #: src/sysmanage_agent/operations/command_policy.py:297
 #, python-format
@@ -4216,19 +4426,23 @@ msgid ""
 "Refused by this host's command policy: %s commands are not accepted here "
 "(command_policy.allow in the agent configuration file)."
 msgstr ""
-"このホストのコマンドポリシーにより拒否されました: %s クラスのコマンドはここでは受け付けられません (エージェント設定ファイルの "
-"command_policy.allow)。"
+"このホストのコマンドポリシーにより拒否されました: %s クラスのコマンドはここで"
+"は受け付けられません (エージェント設定ファイルの command_policy.allow)。"
 
 #: src/sysmanage_agent/operations/command_policy.py:314
 #, python-format
 msgid "Refused %s: this host's command policy does not accept %s commands"
-msgstr "%s を拒否しました: このホストのコマンドポリシーは %s クラスのコマンドを受け付けません"
+msgstr ""
+"%s を拒否しました: このホストのコマンドポリシーは %s クラスのコマンドを受け付"
+"けません"
 
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:134
 msgid ""
 "Configuration management is turned off in this host's agent configuration "
 "(config_management.enabled)."
-msgstr "このホストのエージェント構成で構成管理が無効になっています (config_management.enabled)。"
+msgstr ""
+"このホストのエージェント構成で構成管理が無効になっています "
+"(config_management.enabled)。"
 
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:175
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:349
@@ -4240,7 +4454,9 @@ msgstr "無効な設定仕様を拒否します: %s"
 msgid ""
 "Refused a configuration profile: configuration management is turned off in "
 "this host's agent configuration"
-msgstr "構成プロファイルが拒否されました: このホストのエージェント構成で構成管理が無効になっています。"
+msgstr ""
+"構成プロファイルが拒否されました: このホストのエージェント構成で構成管理が無"
+"効になっています。"
 
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:233
 #: src/sysmanage_agent/operations/config_mgmt_operations.py:356
@@ -4294,7 +4510,7 @@ msgstr "カスタム メトリクス サンプルの送信に失敗しました:
 #: src/sysmanage_agent/operations/elevated_argv.py:39
 #: src/sysmanage_agent/operations/system_control.py:111
 #: src/sysmanage_agent/operations/system_control.py:114
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:173
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:210
 #, python-format
 msgid "Command timed out after %d seconds"
 msgstr "コマンドが %d 秒後にタイムアウトしました"
@@ -4309,15 +4525,17 @@ msgid ""
 "openSUSE ships no FIPS-validated modules; FIPS mode is a SUSE Linux "
 "Enterprise feature."
 msgstr ""
-"openSUSE には FIPS 認証済みモジュールが含まれていません。FIPS モードは SUSE Linux Enterprise の機能です。"
+"openSUSE には FIPS 認証済みモジュールが含まれていません。FIPS モードは SUSE "
+"Linux Enterprise の機能です。"
 
 #: src/sysmanage_agent/operations/fips_switch.py:200
 msgid ""
 "This release turns FIPS mode on only at installation (Red Hat removed fips-"
 "mode-setup in RHEL 10); it cannot be switched afterwards."
 msgstr ""
-"このリリースでは FIPS モードはインストール時にのみ有効にできます (Red Hat は RHEL 10 で fips-mode-setup "
-"を削除しました)。後から切り替えることはできません。"
+"このリリースでは FIPS モードはインストール時にのみ有効にできます (Red Hat は "
+"RHEL 10 で fips-mode-setup を削除しました)。後から切り替えることはできませ"
+"ん。"
 
 #: src/sysmanage_agent/operations/fips_switch.py:203
 #, python-format
@@ -4544,7 +4762,9 @@ msgstr "ルートヘルパーが鍵の要求を拒否しました: %s"
 msgid ""
 "Running gpg as a specific Windows user is not supported by the agent; "
 "imported into the current keyring instead."
-msgstr "エージェントでは、Windowsユーザーとしてgpgを実行することはサポートされていません；現在のキーリングにインポートされます。"
+msgstr ""
+"エージェントでは、Windowsユーザーとしてgpgを実行することはサポートされていま"
+"せん；現在のキーリングにインポートされます。"
 
 #: src/sysmanage_agent/operations/gpg_operations.py:530
 #, python-format
@@ -4567,7 +4787,8 @@ msgstr "Homebrew のインストーラーパッケージが想定外に大きい
 #: src/sysmanage_agent/operations/homebrew_install.py:111
 #, python-format
 msgid "The Homebrew installer package is not signed by Homebrew: %s"
-msgstr "Homebrew のインストーラーパッケージは Homebrew によって署名されていません: %s"
+msgstr ""
+"Homebrew のインストーラーパッケージは Homebrew によって署名されていません: %s"
 
 #: src/sysmanage_agent/operations/homebrew_install.py:129
 msgid "The Homebrew installer timed out"
@@ -4578,11 +4799,13 @@ msgid ""
 "No one is logged in at this Mac's screen; Homebrew is installed for that "
 "person, so it can be installed once someone logs in."
 msgstr ""
-"この Mac の画面には誰もログインしていません。Homebrew はその人のためにインストールされるため、誰かがログインするとインストールできます。"
+"この Mac の画面には誰もログインしていません。Homebrew はその人のためにインス"
+"トールされるため、誰かがログインするとインストールできます。"
 
 #: src/sysmanage_agent/operations/homebrew_install.py:141
 msgid "Installing Homebrew needs an agent running as root."
-msgstr "Homebrew のインストールには root として実行されているエージェントが必要です。"
+msgstr ""
+"Homebrew のインストールには root として実行されているエージェントが必要です。"
 
 #: src/sysmanage_agent/operations/homebrew_install.py:166
 #: src/sysmanage_agent/operations/package_manager_operations.py:26
@@ -4595,7 +4818,9 @@ msgstr "Homebrew のインストールが成功しました"
 
 #: src/sysmanage_agent/operations/host_grants.py:49
 msgid "This host has no SysManage root helper to change its sudo grants."
-msgstr "このホストには、sudo の権限を変更するための SysManage ルートヘルパーがありません。"
+msgstr ""
+"このホストには、sudo の権限を変更するための SysManage ルートヘルパーがありま"
+"せん。"
 
 #: src/sysmanage_agent/operations/host_grants.py:56
 #, python-format
@@ -4800,19 +5025,21 @@ msgid ""
 "The server holds a volume owner password for this Mac but did not send it: "
 "this host has no current client certificate to encrypt it to"
 msgstr ""
-"サーバはこの Mac "
-"のボリュームの所有者のパスワードを保持していますが、送信しませんでした。このホストには暗号化に使える有効なクライアント証明書がありません"
+"サーバはこの Mac のボリュームの所有者のパスワードを保持していますが、送信しま"
+"せんでした。このホストには暗号化に使える有効なクライアント証明書がありません"
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:80
 msgid ""
 "The volume owner password could not be opened with this host's key (its "
 "certificate changed after the command was queued); try again"
 msgstr ""
-"このホストの鍵でボリュームの所有者のパスワードを開けませんでした (コマンドがキューに入った後に証明書が変わりました)。もう一度お試しください"
+"このホストの鍵でボリュームの所有者のパスワードを開けませんでした (コマンドが"
+"キューに入った後に証明書が変わりました)。もう一度お試しください"
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:84
 msgid "The server could not read the volume owner password from OpenBAO"
-msgstr "サーバが OpenBAO からボリュームの所有者のパスワードを読み取れませんでした"
+msgstr ""
+"サーバが OpenBAO からボリュームの所有者のパスワードを読み取れませんでした"
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:85
 msgid "The volume owner password in the command could not be read"
@@ -4820,13 +5047,16 @@ msgstr "コマンド内のボリュームの所有者のパスワードを読み
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:89
 msgid "The volume owner password was refused; set it again"
-msgstr "ボリュームの所有者のパスワードが拒否されました。もう一度設定してください"
+msgstr ""
+"ボリュームの所有者のパスワードが拒否されました。もう一度設定してください"
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:95
 #, python-format
 msgid ""
 "%s is not a volume owner of this Mac; set the password of an account that is"
-msgstr "%s はこの Mac のボリュームの所有者ではありません。ボリュームの所有者であるアカウントのパスワードを設定してください"
+msgstr ""
+"%s はこの Mac のボリュームの所有者ではありません。ボリュームの所有者であるア"
+"カウントのパスワードを設定してください"
 
 #: src/sysmanage_agent/operations/macos_volume_owner.py:163
 #, python-format
@@ -5004,7 +5234,9 @@ msgstr "Flatpak はすでにインストールされています"
 #: src/sysmanage_agent/operations/package_manager_operations.py:210
 #, python-format
 msgid "No supported package manager found to install %s"
-msgstr "インストール用のサポートされているパッケージマネージャーが見つかりませんでした: %s"
+msgstr ""
+"インストール用のサポートされているパッケージマネージャーが見つかりませんでし"
+"た: %s"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:233
 #, python-format
@@ -5035,12 +5267,13 @@ msgstr "Homebrew はすでにインストールされています"
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:328
 msgid ""
-"Homebrew installation requires manual intervention. Please install using: "
-"/bin/bash -c \"$(curl -fsSL "
-"https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+"Homebrew installation requires manual intervention. Please install using: /"
+"bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/"
+"install/HEAD/install.sh)\""
 msgstr ""
-"Homebrew のインストールには手動操作が必要です。次のコマンドでインストールしてください: /bin/bash -c \"$(curl -fsSL"
-" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+"Homebrew のインストールには手動操作が必要です。次のコマンドでインストールして"
+"ください: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/"
+"Homebrew/install/HEAD/install.sh)\""
 
 #: src/sysmanage_agent/operations/package_manager_operations.py:349
 msgid "The installer script is unexpectedly large"
@@ -5081,7 +5314,8 @@ msgid ""
 "%s is never removed by SysManage: the host needs it to stay reachable and "
 "managed"
 msgstr ""
-"%s は SysManage によって決して削除されません。ホストはそれらを保持する必要があります。それらはホストの到達可能性と管理に不可欠です。"
+"%s は SysManage によって決して削除されません。ホストはそれらを保持する必要が"
+"あります。それらはホストの到達可能性と管理に不可欠です。"
 
 #: src/sysmanage_agent/operations/package_operations.py:191
 #, python-format
@@ -5198,9 +5432,10 @@ msgstr "%s に失敗しました: %s"
 #: src/sysmanage_agent/operations/protected_paths.py:219
 #, python-format
 msgid ""
-"A deployment may not change the agent's own configuration, rules or state: "
-"%s"
-msgstr "デプロイメントはエージェント自身の構成、ルール、状態を変更することはできません: %s。"
+"A deployment may not change the agent's own configuration, rules or state: %s"
+msgstr ""
+"デプロイメントはエージェント自身の構成、ルール、状態を変更することはできませ"
+"ん: %s。"
 
 #: src/sysmanage_agent/operations/query_pack_operations.py:49
 msgid "The query pack has no queries."
@@ -5238,45 +5473,54 @@ msgstr "%s に移行する APT ソースが見つかりません"
 
 #: src/sysmanage_agent/operations/release_upgrade.py:333
 msgid "Arch Linux is a rolling release; there is no release to upgrade to"
-msgstr "Arch Linux はローリングリリースのため、アップグレード先のリリースはありません"
+msgstr ""
+"Arch Linux はローリングリリースのため、アップグレード先のリリースはありません"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:114
 #, python-format
 msgid "leapp has no in-place upgrade from release %s of this distribution"
-msgstr "leapp はこのディストリビューションのリリース %s からのインプレースアップグレードに対応していません"
+msgstr ""
+"leapp はこのディストリビューションのリリース %s からのインプレースアップグ"
+"レードに対応していません"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:121
 #, python-format
 msgid ""
 "leapp upgrades only to the next major release (%(next)s), not %(target)s"
-msgstr "leapp がアップグレードできるのは次のメジャーリリース (%(next)s) のみで、%(target)s にはできません"
+msgstr ""
+"leapp がアップグレードできるのは次のメジャーリリース (%(next)s) のみで、"
+"%(target)s にはできません"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:125
 msgid ""
 "leapp is not installed and no repository provides it; add the ELevate "
 "repository (https://wiki.almalinux.org/elevate/) first"
 msgstr ""
-"leapp がインストールされておらず、提供するリポジトリもありません。先に ELevate リポジトリ "
-"(https://wiki.almalinux.org/elevate/) を追加してください"
+"leapp がインストールされておらず、提供するリポジトリもありません。先に "
+"ELevate リポジトリ (https://wiki.almalinux.org/elevate/) を追加してください"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:144
 #, python-format
 msgid "leapp found problems that block the upgrade; see %s"
-msgstr "leapp がアップグレードを妨げる問題を検出しました。%s を参照してください"
+msgstr ""
+"leapp がアップグレードを妨げる問題を検出しました。%s を参照してください"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:179
 msgid ""
 "macOS upgrades on Apple Silicon need a volume owner's password; set it in "
 "SysManage (Set volume owner password) and try again"
 msgstr ""
-"Apple シリコンでの macOS のアップグレードにはボリュームの所有者のパスワードが必要です。SysManage で設定して "
-"(ボリュームの所有者のパスワードを設定) からもう一度お試しください"
+"Apple シリコンでの macOS のアップグレードにはボリュームの所有者のパスワードが"
+"必要です。SysManage で設定して (ボリュームの所有者のパスワードを設定) からも"
+"う一度お試しください"
 
 #: src/sysmanage_agent/operations/release_upgrade_platforms.py:205
 msgid ""
 "Windows Server has no feature updates; an in-place upgrade needs the "
 "installation media"
-msgstr "Windows Server には機能更新プログラムがありません。インプレースアップグレードにはインストールメディアが必要です"
+msgstr ""
+"Windows Server には機能更新プログラムがありません。インプレースアップグレード"
+"にはインストールメディアが必要です"
 
 #: src/sysmanage_agent/operations/release_upgrade_resume.py:167
 msgid "The new release's userland is installed"
@@ -5298,7 +5542,9 @@ msgstr "非対応のディストリビューション: %s"
 
 #: src/sysmanage_agent/operations/repository_operations.py:66
 msgid "Refused: a repository in the request is not valid, so none was changed"
-msgstr "拒否しました: 要求内のリポジトリが有効ではないため、どのリポジトリも変更していません"
+msgstr ""
+"拒否しました: 要求内のリポジトリが有効ではないため、どのリポジトリも変更して"
+"いません"
 
 #: src/sysmanage_agent/operations/repository_operations.py:168
 #, python-format
@@ -5373,15 +5619,18 @@ msgstr "サードパーティーリポジトリの一覧再スキャンエラー
 #: src/sysmanage_agent/operations/script_approval.py:73
 #, python-format
 msgid ""
-"Refused %s: script execution is turned off in this host's agent "
-"configuration"
-msgstr "スクリプトの実行が無効になっているため、サーバーからのコマンド %s を拒否しました。"
+"Refused %s: script execution is turned off in this host's agent configuration"
+msgstr ""
+"スクリプトの実行が無効になっているため、サーバーからのコマンド %s を拒否しま"
+"した。"
 
 #: src/sysmanage_agent/operations/script_approval.py:84
 msgid ""
 "Script execution is turned off in this host's agent configuration "
 "(script_execution.enabled)."
-msgstr "スクリプトの実行がホストのエージェント構成で無効になっています (script_execution.enabled)"
+msgstr ""
+"スクリプトの実行がホストのエージェント構成で無効になっています "
+"(script_execution.enabled)"
 
 #: src/sysmanage_agent/operations/script_approval.py:97
 msgid "Refused a script that was not approved"
@@ -5391,17 +5640,23 @@ msgstr "承認されていないスクリプトの実行を拒否しました"
 msgid ""
 "This host requires approval for scripts, and this script was not approved. "
 "Run it from a saved script that goes through approval."
-msgstr "このホストではスクリプトに承認が必要ですが、このスクリプトは承認されていません。承認を経る保存済みスクリプトから実行してください。"
+msgstr ""
+"このホストではスクリプトに承認が必要ですが、このスクリプトは承認されていませ"
+"ん。承認を経る保存済みスクリプトから実行してください。"
 
 #: src/sysmanage_agent/operations/script_approval.py:131
 msgid "Refused custom metric scripts: this host requires approval for scripts"
-msgstr "カスタムメトリクススクリプトを拒否しました: このホストはスクリプトの承認を必要とします。"
+msgstr ""
+"カスタムメトリクススクリプトを拒否しました: このホストはスクリプトの承認を必"
+"要とします。"
 
 #: src/sysmanage_agent/operations/script_approval.py:138
 msgid ""
-"This host requires approval for scripts, and custom metric scripts cannot be"
-" approved, so they do not run here."
-msgstr "このホストではスクリプトの実行には承認が必要で、カスタムメトリクススクリプトは承認できないため、実行されません。"
+"This host requires approval for scripts, and custom metric scripts cannot be "
+"approved, so they do not run here."
+msgstr ""
+"このホストではスクリプトの実行には承認が必要で、カスタムメトリクススクリプト"
+"は承認できないため、実行されません。"
 
 #: src/sysmanage_agent/operations/script_operations.py:66
 msgid "Unsupported shell type"
@@ -5427,7 +5682,9 @@ msgstr "スクリプトのタイムアウトは最大%d秒に制限されます"
 
 #: src/sysmanage_agent/operations/script_operations.py:139
 msgid "Agent does not expose apply_deployment_plan; upgrade required"
-msgstr "エージェントは apply_deployment_plan を公開していません。アップグレードが必要です"
+msgstr ""
+"エージェントは apply_deployment_plan を公開していません。アップグレードが必要"
+"です"
 
 #: src/sysmanage_agent/operations/script_operations.py:143
 #, python-format
@@ -5469,7 +5726,9 @@ msgstr "作業ディレクトリが存在しません"
 
 #: src/sysmanage_agent/operations/swap_cow.py:244
 msgid "A swap file on btrfs needs btrfs-progs 6.1 or newer; add swap by hand."
-msgstr "btrfs 上のスワップファイルには btrfs-progs 6.1 以降が必要です。スワップは手動で追加してください。"
+msgstr ""
+"btrfs 上のスワップファイルには btrfs-progs 6.1 以降が必要です。スワップは手動"
+"で追加してください。"
 
 #: src/sysmanage_agent/operations/swap_cow.py:260
 #: src/sysmanage_agent/operations/swap_file.py:151
@@ -5483,8 +5742,9 @@ msgid ""
 "SysManage adds a swap volume only to a root pool named rpool or zroot, and "
 "this one is %s; add swap by hand."
 msgstr ""
-"SysManage がスワップボリュームを追加するのは rpool または zroot という名前のルートプールだけですが、このプールは %s "
-"です。スワップは手動で追加してください。"
+"SysManage がスワップボリュームを追加するのは rpool または zroot という名前の"
+"ルートプールだけですが、このプールは %s です。スワップは手動で追加してくださ"
+"い。"
 
 #: src/sysmanage_agent/operations/swap_file.py:82
 msgid "The swap size must be a whole number of MB."
@@ -5492,14 +5752,16 @@ msgstr "スワップサイズは整数の MB 単位で指定する必要があ�
 
 #: src/sysmanage_agent/operations/swap_file.py:87
 #, python-format
-msgid ""
-"The swap size must be a whole number of GB from %(low)d to %(high)d MB."
-msgstr "スワップサイズは、%(low)dから%(high)dMBまでの整数のGB数でなければなりません。"
+msgid "The swap size must be a whole number of GB from %(low)d to %(high)d MB."
+msgstr ""
+"スワップサイズは、%(low)dから%(high)dMBまでの整数のGB数でなければなりません。"
 
 #: src/sysmanage_agent/operations/swap_file.py:138
 #, python-format
 msgid "Swap files are not supported here (%s); add swap by hand."
-msgstr "この環境ではスワップファイルはサポートされていません (%s); 手動で追加してください。"
+msgstr ""
+"この環境ではスワップファイルはサポートされていません (%s); 手動で追加してくだ"
+"さい。"
 
 #: src/sysmanage_agent/operations/swap_file.py:139
 msgid "no local filesystem"
@@ -5513,11 +5775,15 @@ msgstr "/etc/fstab を更新できません: %s"
 
 #: src/sysmanage_agent/operations/swap_file.py:357
 msgid "Swap files are added only on Linux and the BSDs."
-msgstr "スワップファイルは Linux と BSD 系オペレーティングシステムでしか追加されません。"
+msgstr ""
+"スワップファイルは Linux と BSD 系オペレーティングシステムでしか追加されませ"
+"ん。"
 
 #: src/sysmanage_agent/operations/swap_file.py:363
 msgid "On OpenBSD a swap file is added only by an agent running as root."
-msgstr "OpenBSDでは、スワップファイルは root として実行されているエージェントによってのみ追加されます。"
+msgstr ""
+"OpenBSDでは、スワップファイルは root として実行されているエージェントによって"
+"のみ追加されます。"
 
 #: src/sysmanage_agent/operations/swap_file.py:368
 msgid "This host is a container; its swap is the host machine's."
@@ -5561,7 +5827,8 @@ msgstr "無効なサービス名。"
 
 #: src/sysmanage_agent/operations/system_control.py:279
 msgid "No supported service manager was found on this host"
-msgstr "このホストでサポートされているサービスマネージャーが見つかりませんでした。"
+msgstr ""
+"このホストでサポートされているサービスマネージャーが見つかりませんでした。"
 
 #: src/sysmanage_agent/operations/system_control.py:318
 msgid "System reboot starting within a minute"
@@ -5570,9 +5837,11 @@ msgstr "システムの再起動を 1 分以内に開始します"
 #: src/sysmanage_agent/operations/system_control.py:332
 #, python-format
 msgid ""
-"Reboot deferred: it waits for the running backup job (%(job)s) to finish, at"
-" most until %(deadline)s."
-msgstr "再起動を延期しました: 実行中のバックアップジョブ (%(job)s) の完了を待ちます（最長 %(deadline)s まで）。"
+"Reboot deferred: it waits for the running backup job (%(job)s) to finish, at "
+"most until %(deadline)s."
+msgstr ""
+"再起動を延期しました: 実行中のバックアップジョブ (%(job)s) の完了を待ちます"
+"（最長 %(deadline)s まで）。"
 
 #: src/sysmanage_agent/operations/system_control.py:366
 msgid "System reboot scheduled in 1 minute"
@@ -5608,17 +5877,18 @@ msgid ""
 "%(command)s, or install the agent's service with %(script)s, which updates "
 "the agent every time it starts."
 msgstr ""
-"Flatpak サンドボックスはエージェント自体を更新できません。ホストで %(command)s を実行するか、%(script)s "
-"でエージェントのサービスをインストールしてください。このサービスは起動のたびにエージェントを更新します。"
+"Flatpak サンドボックスはエージェント自体を更新できません。ホストで "
+"%(command)s を実行するか、%(script)s でエージェントのサービスをインストールし"
+"てください。このサービスは起動のたびにエージェントを更新します。"
 
 #: src/sysmanage_agent/operations/system_control.py:585
 #, python-format
 msgid ""
-"The Flatpak sandbox cannot update the agent itself: the agent stops now, and"
-" its service runs %(command)s before starting it again."
+"The Flatpak sandbox cannot update the agent itself: the agent stops now, and "
+"its service runs %(command)s before starting it again."
 msgstr ""
-"Flatpak サンドボックスはエージェント自体を更新できません。エージェントは今すぐ停止し、そのサービスが再起動の前に %(command)s "
-"を実行します。"
+"Flatpak サンドボックスはエージェント自体を更新できません。エージェントは今す"
+"ぐ停止し、そのサービスが再起動の前に %(command)s を実行します。"
 
 #: src/sysmanage_agent/operations/system_control.py:601
 msgid "Cannot detect Linux distribution"
@@ -5639,9 +5909,10 @@ msgid ""
 "from a downloaded package), so it cannot update itself. Add the SysManage "
 "package repository, or install the new package by hand."
 msgstr ""
-"このホストのどのパッケージリポジトリも sysmanage-agent を提供していません "
-"(ダウンロードしたパッケージからインストールされました)。そのため、エージェントは自分自身を更新できません。SysManage "
-"のパッケージリポジトリを追加するか、新しいパッケージを手動でインストールしてください。"
+"このホストのどのパッケージリポジトリも sysmanage-agent を提供していません (ダ"
+"ウンロードしたパッケージからインストールされました)。そのため、エージェントは"
+"自分自身を更新できません。SysManage のパッケージリポジトリを追加するか、新し"
+"いパッケージを手動でインストールしてください。"
 
 #: src/sysmanage_agent/operations/system_control.py:668
 msgid "Agent updated successfully"
@@ -5649,7 +5920,9 @@ msgstr "エージェントが正常に更新されました"
 
 #: src/sysmanage_agent/operations/system_control.py:686
 msgid "This agent runs from a source checkout; update it there"
-msgstr "このエージェントはソースチェックアウトから実行されています; そこで更新してください"
+msgstr ""
+"このエージェントはソースチェックアウトから実行されています; そこで更新してく"
+"ださい"
 
 #: src/sysmanage_agent/operations/system_control.py:702
 #: src/sysmanage_agent/operations/system_control.py:703
@@ -5665,7 +5938,9 @@ msgstr "エージェントはすでに最新バージョン (%s) です"
 #: src/sysmanage_agent/operations/system_control.py:714
 #, python-format
 msgid "Agent upgrade to %s started; the agent restarts when it is installed"
-msgstr "エージェントの %s へのアップグレードを開始しました。インストールが完了するとエージェントが再起動します"
+msgstr ""
+"エージェントの %s へのアップグレードを開始しました。インストールが完了すると"
+"エージェントが再起動します"
 
 #: src/sysmanage_agent/operations/system_control.py:778
 #, python-format
@@ -5687,87 +5962,87 @@ msgid "Applying updates in the background: %d"
 msgstr "バックグラウンドで更新を適用しています: %d"
 
 # Ubuntu Pro functionality
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:224
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:261
 msgid "Ubuntu Pro token is required"
 msgstr "Ubuntu Proトークンが必要です"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:227
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
 msgid "Invalid Ubuntu Pro token format"
 msgstr "Ubuntu Pro トークンの形式が正しくありません。"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:253
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:298
 msgid "Ubuntu Pro subscription attached successfully"
 msgstr "Ubuntu Proサブスクリプションのアタッチに成功しました"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:260
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:264
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:305
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:309
 #, python-format
 msgid "Failed to attach Ubuntu Pro: %s"
 msgstr "Ubuntu Proのアタッチに失敗しました：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:269
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:314
 #, python-format
 msgid "Error attaching Ubuntu Pro: %s"
 msgstr "Ubuntu Proアタッチエラー：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:318
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:363
 msgid "Ubuntu Pro subscription detached successfully"
 msgstr "Ubuntu Proサブスクリプションのデタッチに成功しました"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:323
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:327
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:368
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:372
 #, python-format
 msgid "Failed to detach Ubuntu Pro: %s"
 msgstr "Ubuntu Proのデタッチに失敗しました：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:332
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:377
 #, python-format
 msgid "Error detaching Ubuntu Pro: %s"
 msgstr "Ubuntu Proデタッチエラー：%s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:342
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:399
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:387
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:444
 msgid "Service name is required"
 msgstr "サービス名は必要です"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:345
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:402
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:390
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:447
 msgid "Unknown Ubuntu Pro service"
 msgstr "サポートされていないUbuntu Proサービス"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:369
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:414
 #, python-format
 msgid "Ubuntu Pro service %s enabled successfully"
 msgstr "Ubuntu Pro サービス %s が正常に有効化されました"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:376
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:382
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:421
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:427
 #, python-format
 msgid "Failed to enable Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro サービス %s の有効化に失敗: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:388
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
 #, python-format
 msgid "Error enabling Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro サービス %s の有効化エラー: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:426
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:471
 #, python-format
 msgid "Ubuntu Pro service %s disabled successfully"
 msgstr "Ubuntu Pro サービス %s が正常に無効化されました"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:433
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:439
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:478
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:484
 #, python-format
 msgid "Failed to disable Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro サービス %s の無効化に失敗: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:445
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:490
 #, python-format
 msgid "Error disabling Ubuntu Pro service %s: %s"
 msgstr "Ubuntu Pro サービス %s の無効化エラー: %s"
 
-#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:476
+#: src/sysmanage_agent/operations/ubuntu_pro_operations.py:521
 #, python-format
 msgid "Failed to send OS update after Ubuntu Pro change: %s"
 msgstr "Ubuntu Pro変更後のOSアップデート送信に失敗しました：%s"
@@ -5776,11 +6051,12 @@ msgstr "Ubuntu Pro変更後のOSアップデート送信に失敗しました：
 #, python-format
 msgid ""
 "Not enough disk space: %(path)s has %(free)s free and this update needs at "
-"least %(need)s.  Nothing was changed; free some space or grow the disk, then"
-" update again."
+"least %(need)s.  Nothing was changed; free some space or grow the disk, then "
+"update again."
 msgstr ""
-"ディスク容量が不足しています: %(path)s の空きは %(free)s で、この更新には少なくとも %(need)s "
-"が必要です。何も変更していません。空き容量を確保するかディスクを拡張してから、もう一度更新してください。"
+"ディスク容量が不足しています: %(path)s の空きは %(free)s で、この更新には少な"
+"くとも %(need)s が必要です。何も変更していません。空き容量を確保するかディス"
+"クを拡張してから、もう一度更新してください。"
 
 #: src/sysmanage_agent/operations/update_manager.py:101
 #, python-format
@@ -5813,7 +6089,9 @@ msgstr "更新の開始に失敗しました: %s"
 #: src/sysmanage_agent/operations/update_operations.py:248
 #, python-format
 msgid "No package manager specified for %s"
-msgstr "パッケージマネージャーが指定されていないため %s 用にパッケージマネージャーが必要です"
+msgstr ""
+"パッケージマネージャーが指定されていないため %s 用にパッケージマネージャーが"
+"必要です"
 
 # KVM/libvirt operations
 #: src/sysmanage_agent/operations/update_operations.py:280
@@ -5871,7 +6149,8 @@ msgstr "ユーザー %s とデフォルトグループが正常に削除され�
 #: src/sysmanage_agent/operations/user_account_operations.py:25
 #, python-format
 msgid "User %s deleted but default group deletion failed: %s"
-msgstr "ユーザー %s を削除しましたが、デフォルトグループの削除に失敗しました: %s"
+msgstr ""
+"ユーザー %s を削除しましたが、デフォルトグループの削除に失敗しました: %s"
 
 #: src/sysmanage_agent/operations/user_account_operations.py:55
 #: src/sysmanage_agent/operations/user_account_operations.py:151
@@ -6112,11 +6391,12 @@ msgstr "アナウンスメントの受信中にエラーが発生しました: %
 #, python-format
 msgid ""
 "The server refused this host's certificate as not valid for this host (%s). "
-"The agent does not replace it on its own; an administrator should check this"
-" host on the server."
+"The agent does not replace it on its own; an administrator should check this "
+"host on the server."
 msgstr ""
 "サーバーは、このホストの証明書をこのホストに対して無効として拒否しました "
-"(%s)。エージェントは自動では置き換えません。管理者がサーバー上でこのホストを確認する必要があります。"
+"(%s)。エージェントは自動では置き換えません。管理者がサーバー上でこのホストを"
+"確認する必要があります。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:208
 #, python-format
@@ -6125,22 +6405,27 @@ msgid ""
 "be presented over plain HTTP (%s). Configure the agent to connect to the "
 "server over HTTPS."
 msgstr ""
-"サーバーはこのホストの証明書を必要としていますが、暗号化されていない HTTP では証明書を提示できません (%s)。エージェントが HTTPS "
-"でサーバーに接続するように設定してください。"
+"サーバーはこのホストの証明書を必要としていますが、暗号化されていない HTTP で"
+"は証明書を提示できません (%s)。エージェントが HTTPS でサーバーに接続するよう"
+"に設定してください。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:218
 #, python-format
 msgid ""
 "The server requires a certificate from this host and refused the connection "
 "without one (%s); requesting a certificate now."
-msgstr "サーバーはこのホストに証明書を要求しており、証明書のない接続を拒否しました (%s)。今すぐ証明書を要求します。"
+msgstr ""
+"サーバーはこのホストに証明書を要求しており、証明書のない接続を拒否しました "
+"(%s)。今すぐ証明書を要求します。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:226
 #, python-format
 msgid ""
 "The server refused this host's certificate because it has expired (%s); "
 "requesting a new certificate now."
-msgstr "サーバーは、このホストの証明書が期限切れのため拒否しました (%s)。今すぐ新しい証明書を要求します。"
+msgstr ""
+"サーバーは、このホストの証明書が期限切れのため拒否しました (%s)。今すぐ新しい"
+"証明書を要求します。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:248
 #: src/sysmanage_agent/registration/host_certificate.py:278
@@ -6155,7 +6440,9 @@ msgid ""
 "the server (deleted and registered again, or moved to a new machine). "
 "Discarding it and requesting a new one."
 msgstr ""
-"このホストの証明書はホスト%sに対して発行されたものですが、現在このホストはサーバー上で%sとなっています（削除されて再登録されたか、新しいマシンに移動した）。これを破棄し、新しいものを要求します。"
+"このホストの証明書はホスト%sに対して発行されたものですが、現在このホストは"
+"サーバー上で%sとなっています（削除されて再登録されたか、新しいマシンに移動し"
+"た）。これを破棄し、新しいものを要求します。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:404
 msgid "The server's certificate response is not usable"
@@ -6168,11 +6455,12 @@ msgstr "サーバーは別の鍵に対する証明書を発行しました"
 #: src/sysmanage_agent/registration/host_certificate.py:416
 msgid ""
 "The new host certificate was issued by a CA other than the pinned one. A "
-"changed server TLS certificate will not be accepted until the pins are reset"
-" deliberately."
+"changed server TLS certificate will not be accepted until the pins are reset "
+"deliberately."
 msgstr ""
-"新しいホスト証明書は、ピン留めされたものとは別の CA によって発行されました。ピンを意図的にリセットするまで、変更されたサーバーの TLS "
-"証明書は受け入れられません。"
+"新しいホスト証明書は、ピン留めされたものとは別の CA によって発行されました。"
+"ピンを意図的にリセットするまで、変更されたサーバーの TLS 証明書は受け入れられ"
+"ません。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:425
 #, python-format
@@ -6187,12 +6475,13 @@ msgstr "まだ証明書はありません。このホストは承認されてい
 #: src/sysmanage_agent/registration/host_certificate.py:446
 #, python-format
 msgid ""
-"The server says this host's certificate is still current but did not receive"
-" it (%s). Something between the agent and the server may be removing it; the"
-" agent keeps the certificate and asks again later."
+"The server says this host's certificate is still current but did not receive "
+"it (%s). Something between the agent and the server may be removing it; the "
+"agent keeps the certificate and asks again later."
 msgstr ""
 "サーバーは、このホストの証明書はまだ有効だが受け取っていないと報告しています "
-"(%s)。エージェントとサーバーの間にある何かが証明書を取り除いている可能性があります。エージェントは証明書を保持し、後で再度要求します。"
+"(%s)。エージェントとサーバーの間にある何かが証明書を取り除いている可能性があ"
+"ります。エージェントは証明書を保持し、後で再度要求します。"
 
 #: src/sysmanage_agent/registration/host_certificate.py:455
 #, python-format
@@ -6254,7 +6543,9 @@ msgstr "クリーンアップエラーにもかかわらず続行..."
 #: src/sysmanage_agent/registration/registration_manager.py:595
 #, python-format
 msgid "Found %d corrupt entries in host_approval table, cleaning up..."
-msgstr "%d 個の破損したエントリが host_approval テーブルで見つかり、クリーンアップしています..."
+msgstr ""
+"%d 個の破損したエントリが host_approval テーブルで見つかり、クリーンアップし"
+"ています..."
 
 #: src/sysmanage_agent/registration/registration_manager.py:609
 #, python-format
@@ -6278,25 +6569,28 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "datetime %s の解析エラー: %s"
 
 #~ msgid ""
-#~ "This Mac needs a volume owner's password to install macOS updates. Install "
-#~ "it from System Settings > General > Software Update on the Mac."
+#~ "This Mac needs a volume owner's password to install macOS updates. "
+#~ "Install it from System Settings > General > Software Update on the Mac."
 #~ msgstr ""
-#~ "この Mac で macOS アップデートをインストールするには、ボリュームの所有者のパスワードが必要です。Mac "
-#~ "本体の「システム設定」>「一般」>「ソフトウェアアップデート」からインストールしてください。"
+#~ "この Mac で macOS アップデートをインストールするには、ボリュームの所有者の"
+#~ "パスワードが必要です。Mac 本体の「システム設定」>「一般」>「ソフトウェア"
+#~ "アップデート」からインストールしてください。"
 
 #~ msgid ""
 #~ "macOS upgrades on Apple Silicon need a volume owner's password, which the "
 #~ "agent does not have"
 #~ msgstr ""
-#~ "Apple Silicon での macOS アップグレードにはボリューム所有者のパスワードが必要ですが、エージェントはそれを持っていません"
+#~ "Apple Silicon での macOS アップグレードにはボリューム所有者のパスワードが"
+#~ "必要ですが、エージェントはそれを持っていません"
 
 #, python-format
 #~ msgid ""
 #~ "host_not_registered persisted (%(n)d strikes) -- treating this host as "
 #~ "genuinely gone; clearing stored host_id and re-registering."
 #~ msgstr ""
-#~ "host_not_registered が持続しました (%(n)d ストライク) -- このホストを本当に消失したものとして扱います。保存された "
-#~ "host_id をクリアし、再登録します。"
+#~ "host_not_registered が持続しました (%(n)d ストライク) -- このホストを本当"
+#~ "に消失したものとして扱います。保存された host_id をクリアし、再登録しま"
+#~ "す。"
 
 #, python-format
 #~ msgid "Error clearing stored host_id: %s"
@@ -6354,7 +6648,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "freebsd-update はターゲットバージョンを必要とします"
 
 #~ msgid "Package cleanup needs apt (Debian or Ubuntu)"
-#~ msgstr "パッケージのクリーンアップには apt (Debian または Ubuntu) が必要です"
+#~ msgstr ""
+#~ "パッケージのクリーンアップには apt (Debian または Ubuntu) が必要です"
 
 #~ msgid "Agent update not yet supported on Windows"
 #~ msgstr "Windowsでのエージェント更新はまだサポートされていません"
@@ -6366,7 +6661,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "リポジトリのパスは単純ではありません。"
 
 #~ msgid "This platform can only be a backup storage host."
-#~ msgstr "このプラットフォームはバックアップのストレージホストとしてのみ使用できます。"
+#~ msgstr ""
+#~ "このプラットフォームはバックアップのストレージホストとしてのみ使用できま"
+#~ "す。"
 
 #~ msgid "Host not yet approved for certificate retrieval"
 #~ msgstr "ホストの証明書取得がまだ承認されていません"
@@ -6401,7 +6698,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Error fetching winget page %d (collected %d packages so far): %s"
-#~ msgstr "winget ページ %d の取得エラー (これまでに %d 個のパッケージを収集): %s"
+#~ msgstr ""
+#~ "winget ページ %d の取得エラー (これまでに %d 個のパッケージを収集): %s"
 
 #, python-format
 #~ msgid "Error fetching page at skip %d: %s"
@@ -6412,7 +6710,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ "Broadcast %s: inventory refresh requested but data_collector lacks "
 #~ "send_software_inventory_update"
 #~ msgstr ""
-#~ "%s: インベントリ更新が要求されたが、data_collectorにはsend_software_inventory_updateがないため無視します"
+#~ "%s: インベントリ更新が要求されたが、data_collectorには"
+#~ "send_software_inventory_updateがないため無視します"
 
 #, python-format
 #~ msgid "Alembic %s timed out after 60 seconds"
@@ -6440,7 +6739,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Message %s failed (attempt %d/%d), scheduled for retry in %d seconds"
-#~ msgstr "メッセージ%sが失敗しました（試行%d/%d）、%d秒後に再試行を予定しています"
+#~ msgstr ""
+#~ "メッセージ%sが失敗しました（試行%d/%d）、%d秒後に再試行を予定しています"
 
 #, python-format
 #~ msgid "Cleaned up %d old messages"
@@ -6474,7 +6774,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Windows certificate collection completed: %d certificates found"
-#~ msgstr "ソフトウェアインベントリの収集が完了しました：%d個のパッケージが見つかりました"
+#~ msgstr ""
+#~ "ソフトウェアインベントリの収集が完了しました：%d個のパッケージが見つかりま"
+#~ "した"
 
 #, python-format
 #~ msgid "Applying firmware update for device: %s"
@@ -6501,7 +6803,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Package collection completed. Collected %d packages"
-#~ msgstr "ソフトウェアインベントリの収集が完了しました：%d個のパッケージが見つかりました"
+#~ msgstr ""
+#~ "ソフトウェアインベントリの収集が完了しました：%d個のパッケージが見つかりま"
+#~ "した"
 
 #, python-format
 #~ msgid "Collected %d packages from pkg_info"
@@ -6563,8 +6867,11 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "%s パッケージ: %s v%s が見つかりました"
 
 #, python-format
-#~ msgid "Skipping duplicate role: %s with service %s (already have package %s)"
-#~ msgstr "重複する役割:%s（サービス%s）をスキップしました（既にパッケージ%sがあります）"
+#~ msgid ""
+#~ "Skipping duplicate role: %s with service %s (already have package %s)"
+#~ msgstr ""
+#~ "重複する役割:%s（サービス%s）をスキップしました（既にパッケージ%sがありま"
+#~ "す）"
 
 #, python-format
 #~ msgid "Found PostgreSQL %s in %s"
@@ -6621,7 +6928,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgid ""
 #~ "Update detection completed: %d updates found (%d security, %d system, %d "
 #~ "application)"
-#~ msgstr "更新検出完了: %d 個の更新を発見 (%d セキュリティ、%d システム、%d アプリケーション)"
+#~ msgstr ""
+#~ "更新検出完了: %d 個の更新を発見 (%d セキュリティ、%d システム、%d アプリ"
+#~ "ケーション)"
 
 #, python-format
 #~ msgid "Detected package managers: %s"
@@ -6713,7 +7022,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid ".wslconfig not found, creating to prevent WSL auto-shutdown at %s"
-#~ msgstr ".wslconfigが見つかりません、%sでWSLの自動シャットダウンを防ぐために作成します"
+#~ msgstr ""
+#~ ".wslconfigが見つかりません、%sでWSLの自動シャットダウンを防ぐために作成し"
+#~ "ます"
 
 #, python-format
 #~ msgid "Updating .wslconfig to prevent WSL auto-shutdown at %s"
@@ -6809,11 +7120,13 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Started packages batch %s with %d total packages"
-#~ msgstr "パッケージバッチ %s を開始しました。合計で %d 個のパッケージがあります"
+#~ msgstr ""
+#~ "パッケージバッチ %s を開始しました。合計で %d 個のパッケージがあります"
 
 #, python-format
 #~ msgid "Sent batch with %d packages from %s (batch %s, packages %d-%d)"
-#~ msgstr "%d 個のパッケージを %s から送信しました（バッチ %s、パッケージ %d-%d）"
+#~ msgstr ""
+#~ "%d 個のパッケージを %s から送信しました（バッチ %s、パッケージ %d-%d）"
 
 #, python-format
 #~ msgid "Completed packages batch %s"
@@ -6821,9 +7134,11 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Running certificate collection in unprivileged mode - some certificates may "
-#~ "not be accessible"
-#~ msgstr "非特権モードで証明書収集を実行中 - 一部の証明書にアクセスできない可能性があります"
+#~ "Running certificate collection in unprivileged mode - some certificates "
+#~ "may not be accessible"
+#~ msgstr ""
+#~ "非特権モードで証明書収集を実行中 - 一部の証明書にアクセスできない可能性が"
+#~ "あります"
 
 #~ msgid "Collecting SSL certificates from system"
 #~ msgstr "システムからSSL証明書を収集しています"
@@ -6854,7 +7169,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Ignoring stale error message [%s] from %s (registration at %s)"
-#~ msgstr "古いエラーメッセージ [%s] を無視しました (%s からのメッセージ、登録は %s)"
+#~ msgstr ""
+#~ "古いエラーメッセージ [%s] を無視しました (%s からのメッセージ、登録は %s)"
 
 #~ msgid "Stored host_id cleared from database"
 #~ msgstr "ホスト承認レコードと関連データをデータベースから削除しました"
@@ -6872,7 +7188,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #~ msgid "WEBSOCKET_COMMUNICATION_ERROR: Connection to server closed"
 #~ msgstr ""
-#~ "WEBSOCKET Kommunikationsfehler: Server mit dem Serververbindung geschlossen"
+#~ "WEBSOCKET Kommunikationsfehler: Server mit dem Serververbindung "
+#~ "geschlossen"
 
 #, python-format
 #~ msgid "Queued outbound message: %s (ID: %s)"
@@ -6922,7 +7239,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "%d 件のスタックしたメッセージを回復しました"
 
 #, python-format
-#~ msgid "Creating outbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating outbound queue processing task from on_connection_established"
 #~ msgstr "on_connection_established から送信キュー処理タスクを作成中"
 
 #, python-format
@@ -6930,10 +7248,12 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "Bridged network '%s' created successfully"
 
 #~ msgid "Outbound queue processor already running, not starting another"
-#~ msgstr "流出キュー処理プログラムはすでに実行中です。新しいプログラムを開始しません"
+#~ msgstr ""
+#~ "流出キュー処理プログラムはすでに実行中です。新しいプログラムを開始しません"
 
 #, python-format
-#~ msgid "Creating inbound queue processing task from on_connection_established"
+#~ msgid ""
+#~ "Creating inbound queue processing task from on_connection_established"
 #~ msgstr "on_connection_established から受信キュー処理タスクを作成中"
 
 #, python-format
@@ -6941,7 +7261,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "Bridged network '%s' created successfully"
 
 #~ msgid "Inbound queue processor already running, not starting another"
-#~ msgstr "流入キュー処理プログラムはすでに実行中です。新しいプログラムを開始しません"
+#~ msgstr ""
+#~ "流入キュー処理プログラムはすでに実行中です。新しいプログラムを開始しません"
 
 #~ msgid "Connection lost, stopping outbound queue processing"
 #~ msgstr "接続が確立されました。キュー処理を開始します"
@@ -7097,12 +7418,15 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "%s の収集を %.2f 秒で完了"
 
 #~ msgid "Collecting Windows System Event Log (this may take 10-30 seconds)..."
-#~ msgstr "Windowsシステムイベントログの収集（10-30秒かかる可能性があります）..."
+#~ msgstr ""
+#~ "Windowsシステムイベントログの収集（10-30秒かかる可能性があります）..."
 
 #, python-format
 #~ msgid ""
 #~ "Collecting Windows Security Event Log (may require admin privileges)..."
-#~ msgstr "Windowsセキュリティイベントログの収集（管理者権限が必要な場合があります）..."
+#~ msgstr ""
+#~ "Windowsセキュリティイベントログの収集（管理者権限が必要な場合がありま"
+#~ "す）..."
 
 #, python-format
 #~ msgid "Collecting %s..."
@@ -7129,7 +7453,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Synced custom metrics: %d active, %d skipped (invalid)"
-#~ msgstr "カスタムメトリクスを同期しました：アクティブ：%d 個、スキップ：%d 個（無効）"
+#~ msgstr ""
+#~ "カスタムメトリクスを同期しました：アクティブ：%d 個、スキップ：%d 個（無"
+#~ "効）"
 
 #, python-format
 #~ msgid "Loaded %d persisted custom metric(s) at startup"
@@ -7145,13 +7471,16 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Removing GPG key %s (fingerprint %s) for target=%s, has_private=%s"
-#~ msgstr "GPGキー%s (指紋%s) をターゲット=%s から削除しています。has_private=%s"
+#~ msgstr ""
+#~ "GPGキー%s (指紋%s) をターゲット=%s から削除しています。has_private=%s"
 
 #~ msgid "NAT rules already configured in before.rules"
 #~ msgstr "before.rulesにNATルールがすでに設定されています"
 
 #~ msgid "UFW not installed; skipping LXD bridge firewall config"
-#~ msgstr "UFW がインストールされていません；LXD ブリッジのファイアウォール設定をスキップします"
+#~ msgstr ""
+#~ "UFW がインストールされていません；LXD ブリッジのファイアウォール設定をス"
+#~ "キップします"
 
 #, python-format
 #~ msgid "Configuring UFW firewall for LXD bridge: %s"
@@ -7170,7 +7499,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Installing package %s (installation_id: %s, requested_by: %s)"
-#~ msgstr "パッケージ %s をインストール中 (installation_id: %s、requested_by: %s)"
+#~ msgstr ""
+#~ "パッケージ %s をインストール中 (installation_id: %s、requested_by: %s)"
 
 #, python-format
 #~ msgid "Installing %d packages for request %s (requested_by: %s)"
@@ -7429,8 +7759,11 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Registration success but no host_id provided - approval may come separately"
-#~ msgstr "登録成功ですがホストIDが提供されていません - 単独で承認が行われる可能性があります"
+#~ "Registration success but no host_id provided - approval may come "
+#~ "separately"
+#~ msgstr ""
+#~ "登録成功ですがホストIDが提供されていません - 単独で承認が行われる可能性が"
+#~ "あります"
 
 #, python-format
 #~ msgid "Received host approval notification: host_id=%s, status=%s"
@@ -7441,7 +7774,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "ホスト承認情報を正常に保存しました。Host ID: %s"
 
 #~ msgid "Queued system_info after approval to update backend connection"
-#~ msgstr "承認後、システム情報(system_info)をバックエンド接続更新のためにキューに追加しました"
+#~ msgstr ""
+#~ "承認後、システム情報(system_info)をバックエンド接続更新のためにキューに追"
+#~ "加しました"
 
 #, python-format
 #~ msgid "Deleted %d old host approval record(s) before storing new approval"
@@ -7471,7 +7806,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgid ""
 #~ "Server reports host is not registered. Clearing stored host_id and "
 #~ "triggering re-registration..."
-#~ msgstr "サーバーはホストが登録されていないことを報告しました。保存されている host_id をクリアし、再登録をトリガーします..."
+#~ msgstr ""
+#~ "サーバーはホストが登録されていないことを報告しました。保存されている "
+#~ "host_id をクリアし、再登録をトリガーします..."
 
 #~ msgid "[BANNER] %s"
 #~ msgstr "[%s]%s"
@@ -7494,7 +7831,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "System directory exists, using system database path: %s"
-#~ msgstr "システムディレクトリが存在します、システムデータベースパスを使用: %s"
+#~ msgstr ""
+#~ "システムディレクトリが存在します、システムデータベースパスを使用: %s"
 
 #, python-format
 #~ msgid "Falling back to local database path: %s"
@@ -7580,10 +7918,11 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid ""
-#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: %s,"
-#~ " licensed: %s)"
+#~ "Detected Microsoft Defender for Endpoint on macOS (version: %s, enabled: "
+#~ "%s, licensed: %s)"
 #~ msgstr ""
-#~ "macOS で Microsoft Defender for Endpoint を検出 (バージョン: %s、有効: %s、ライセンス: %s)"
+#~ "macOS で Microsoft Defender for Endpoint を検出 (バージョン: %s、有効: "
+#~ "%s、ライセンス: %s)"
 
 #, python-format
 #~ msgid "ip -j addr show failed, falling back to sysfs: %s"
@@ -7603,10 +7942,14 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 #, python-format
 #~ msgid "Software inventory collection completed: %d packages found"
-#~ msgstr "ソフトウェアインベントリの収集が完了しました：%d個のパッケージが見つかりました"
+#~ msgstr ""
+#~ "ソフトウェアインベントリの収集が完了しました：%d個のパッケージが見つかりま"
+#~ "した"
 
 #~ msgid "PowerShell not found (not on Windows or PowerShell not installed)"
-#~ msgstr "PowerShell が見つかりません (Windows ではないか PowerShell が未インストール)"
+#~ msgstr ""
+#~ "PowerShell が見つかりません (Windows ではないか PowerShell が未インストー"
+#~ "ル)"
 
 #, python-format
 #~ msgid "Applying OpenBSD upgrade: %s"
@@ -7705,7 +8048,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgid ""
 #~ "OpenTelemetry deployment on %s is not currently supported. Manual "
 #~ "installation required."
-#~ msgstr "%s での OpenTelemetry デプロイメントは現在サポートされていません。手動インストールが必要です。"
+#~ msgstr ""
+#~ "%s での OpenTelemetry デプロイメントは現在サポートされていません。手動イン"
+#~ "ストールが必要です。"
 
 #, python-format
 #~ msgid "Unsupported operating system for OpenTelemetry deployment: %s"
@@ -7787,7 +8132,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "BSDOtelDeployer は直接呼び出されるべきではありません"
 
 #~ msgid "No supported package manager found (apt/yum/dnf)"
-#~ msgstr "サポートされているパッケージマネージャーが見つかりません (apt/yum/dnf)"
+#~ msgstr ""
+#~ "サポートされているパッケージマネージャーが見つかりません (apt/yum/dnf)"
 
 #, python-format
 #~ msgid "Failed to install prerequisites: %s"
@@ -7853,7 +8199,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgid ""
 #~ "OpenBSD autoinstall in progress. The VM will automatically install and "
 #~ "reboot. This may take 10-15 minutes."
-#~ msgstr "OpenBSD自動インストール進行中。VMは自動的にインストールして再起動します。10〜15分かかる場合があります。"
+#~ msgstr ""
+#~ "OpenBSD自動インストール進行中。VMは自動的にインストールして再起動します。"
+#~ "10〜15分かかる場合があります。"
 
 #~ msgid "Autoinstall HTTP request: %s from %s"
 #~ msgstr "自動インストールHTTPリクエスト: %s から %s"
@@ -7865,7 +8213,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "自動インストールHTTPサーバーを%s:%dで開始しました"
 
 #~ msgid "HTTP port %d already in use, autoinstall may still work"
-#~ msgstr "HTTPポート%dは既に使用中ですが、自動インストールは機能する可能性があります"
+#~ msgstr ""
+#~ "HTTPポート%dは既に使用中ですが、自動インストールは機能する可能性があります"
 
 #~ msgid "Stopped autoinstall HTTP server"
 #~ msgstr "自動インストールHTTPサーバーを停止しました"
@@ -7892,7 +8241,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "自動インストールがinstall.confを取得するのを待機中にタイムアウト"
 
 #~ msgid "Could not encrypt password, using plain text (NOT RECOMMENDED)"
-#~ msgstr "パスワードを暗号化できませんでした。プレーンテキストを使用します（非推奨）"
+#~ msgstr ""
+#~ "パスワードを暗号化できませんでした。プレーンテキストを使用します（非推奨）"
 
 #~ msgid "Port already in use"
 #~ msgstr "ポートは既に使用中です"
@@ -7981,7 +8331,8 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ "KVM is not available on this system. Ensure /dev/kvm exists and CPU "
 #~ "virtualization is enabled in BIOS."
 #~ msgstr ""
-#~ "このシステムでは KVM が利用できません。/dev/kvm が存在し、BIOS で CPU 仮想化が有効になっていることを確認してください。"
+#~ "このシステムでは KVM が利用できません。/dev/kvm が存在し、BIOS で CPU 仮想"
+#~ "化が有効になっていることを確認してください。"
 
 #~ msgid "KVM is already initialized and ready to use"
 #~ msgstr "KVM は既に初期化されており、使用可能です"
@@ -8130,10 +8481,14 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 
 # libguestfs-tools (guestmount) support
 #~ msgid "guestmount not found. Install libguestfs-tools package."
-#~ msgstr "guestmountが見つかりません。libguestfs-toolsパッケージをインストールしてください。"
+#~ msgstr ""
+#~ "guestmountが見つかりません。libguestfs-toolsパッケージをインストールしてく"
+#~ "ださい。"
 
 #~ msgid "guestunmount not found. Install libguestfs-tools package."
-#~ msgstr "guestunmountが見つかりません。libguestfs-toolsパッケージをインストールしてください。"
+#~ msgstr ""
+#~ "guestunmountが見つかりません。libguestfs-toolsパッケージをインストールして"
+#~ "ください。"
 
 #~ msgid "Found FreeBSD root: %s"
 #~ msgstr "FreeBSDルートが見つかりました: %s"
@@ -8167,7 +8522,9 @@ msgstr "WSL 対応のチェックに失敗しました：%s"
 #~ msgstr "LXDデフォルトプロファイルがsecurity.nesting=trueで設定されました"
 
 #~ msgid "Updating agent on child host: type=%s, name=%s, distribution=%s"
-#~ msgstr "子ホストのエージェントを更新中：タイプ=%s、名前=%s、ディストリビューション=%s"
+#~ msgstr ""
+#~ "子ホストのエージェントを更新中：タイプ=%s、名前=%s、ディストリビューション"
+#~ "=%s"
 
 #~ msgid "Unsupported child distribution for agent update: %s"
 #~ msgstr "エージェント更新にサポートされていない子ディストリビューション：%s"
