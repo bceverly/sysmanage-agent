@@ -1,0 +1,110 @@
+name: "Take a build from the prebuilt store"
+description: >-
+  Compute a build's key and, when the lock names it, fetch it from the
+  prebuilt store (scripts/prebuilt.py).  hit=true only when the bytes match
+  the lock in this commit and carry the provenance attestation of
+  prebuilt-store.yml on main; anything else is hit=false and the job builds.
+
+# WHY THIS EXISTS (ROADMAP 28.39)
+#   A release runs on a tag, and GitHub shares no cache with a tag run but
+#   the default branch's -- and even those missed (evicted, 10 GB): every
+#   cache lookup of every release on 2026-12-30 missed, so each release
+#   rebuilt the same third-party pieces under emulation for hours.  Builds
+#   made on main are kept in R2 instead, and trusted only through the lock
+#   file in git and the attestation; R2 alone proves nothing.
+#
+#   The key covers `inputs` (files or globs, like hashFiles) and `values`
+#   (one per line: matrix values, image digests, a recipe version).  The
+#   producer (riscv64-wheels.yml, bsd-runtime.yml, sysmanage's prebuild.yml)
+#   and every consumer must pass the same ones, or the key differs and the
+#   consumer simply builds.
+#
+#   Never fails the job: a miss, a network problem or a refused file is a
+#   notice or warning and hit=false.
+
+inputs:
+  item:
+    description: The build's name in the store (lowercase, a-z0-9._-).
+    required: true
+  inputs:
+    description: Files or globs the build is made from, separated by spaces or newlines.
+    required: true
+  values:
+    description: Other inputs, one per line (matrix values, image digests).
+    required: false
+    default: ""
+  lock:
+    description: The lock file that records this build.
+    required: true
+  dest:
+    description: Folder to unpack into on a hit.
+    required: true
+  fetch:
+    description: "false: only compute the key (a producer checking the lock)."
+    required: false
+    default: "true"
+  account-id:
+    description: secrets.PREBUILT_R2_ACCOUNT_ID
+    required: false
+    default: ""
+  access-key-id:
+    description: secrets.PREBUILT_R2_READ_ACCESS_KEY_ID
+    required: false
+    default: ""
+  secret-access-key:
+    description: secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY
+    required: false
+    default: ""
+  token:
+    description: A token gh can use to check the attestation (github.token).
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  key:
+    description: The build's key.
+    value: ${{ steps.key.outputs.key }}
+  locked:
+    description: true when the lock names this item and key.
+    value: ${{ steps.key.outputs.locked }}
+  hit:
+    description: true when the build was fetched, checked and unpacked into dest.
+    value: ${{ steps.fetch.outputs.hit || 'false' }}
+
+runs:
+  using: composite
+  steps:
+    - name: Key in the prebuilt store
+      id: key
+      shell: bash
+      env:
+        ITEM: ${{ inputs.item }}
+        INPUTS: ${{ inputs.inputs }}
+        VALUES: ${{ inputs.values }}
+        LOCK: ${{ inputs.lock }}
+      run: |
+        set -euo pipefail
+        args=()
+        read -ra files <<< "$(printf '%s' "$INPUTS" | tr '\n' ' ')"
+        for f in "${files[@]}"; do args+=(--file "$f"); done
+        while IFS= read -r v; do
+          [ -n "$v" ] && args+=(--value "$v")
+        done <<< "$VALUES"
+        python3 scripts/prebuilt.py key --item "$ITEM" --lock "$LOCK" "${args[@]}"
+
+    - name: Fetch it
+      id: fetch
+      if: inputs.fetch == 'true' && steps.key.outputs.locked == 'true'
+      shell: bash
+      env:
+        ITEM: ${{ inputs.item }}
+        KEY: ${{ steps.key.outputs.key }}
+        LOCK: ${{ inputs.lock }}
+        DEST: ${{ inputs.dest }}
+        PREBUILT_R2_ACCOUNT_ID: ${{ inputs.account-id }}
+        PREBUILT_R2_ACCESS_KEY_ID: ${{ inputs.access-key-id }}
+        PREBUILT_R2_SECRET_ACCESS_KEY: ${{ inputs.secret-access-key }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        python3 scripts/prebuilt.py fetch --item "$ITEM" --key "$KEY" --lock "$LOCK" \
+          --dest "$DEST" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/prebuilt-store.yml"

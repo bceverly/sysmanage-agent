@@ -1,0 +1,4 @@
+# The files of the prebuilt store (scripts/prebuilt.py) this
+# commit may use, one per line: ITEM KEY SHA256 SIZE.  Written by the
+# prebuild workflow's pull request; a release uses a stored file only when
+# its bytes match a line here.  Do not edit by hand.

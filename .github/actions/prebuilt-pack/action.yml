@@ -1,0 +1,42 @@
+name: "Hand a build to the prebuilt store"
+description: >-
+  Pack a folder (scripts/prebuilt.py pack: reproducible) and upload it as the
+  artifact prebuilt-<item>, for prebuilt-store.yml to attest, store and
+  record.  Producers only (riscv64-wheels.yml, bsd-runtime.yml, sysmanage's
+  prebuild.yml), on main.
+
+inputs:
+  item:
+    description: The build's name in the store (as given to prebuilt-fetch).
+    required: true
+  key:
+    description: Its key (prebuilt-fetch's key output).
+    required: true
+  src:
+    description: The folder to pack (its contents, not the folder itself).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Pack it
+      shell: bash
+      env:
+        ITEM: ${{ inputs.item }}
+        KEY: ${{ inputs.key }}
+        SRC: ${{ inputs.src }}
+      run: |
+        set -euo pipefail
+        out="$RUNNER_TEMP/prebuilt-pack/$ITEM"
+        rm -rf "$out"; mkdir -p "$out"
+        python3 scripts/prebuilt.py pack --src "$SRC" --out "$out/$ITEM.tar.gz"
+        echo "$ITEM $KEY" > "$out/$ITEM.key"
+        echo "dir=$out" >> "$GITHUB_OUTPUT"
+      id: pack
+
+    - name: Upload it
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: prebuilt-${{ inputs.item }}
+        path: ${{ steps.pack.outputs.dir }}/
+        retention-days: 3

@@ -164,7 +164,9 @@ def account_job(
 # 1.33.0) move local files whose photo left a shared library into a
 # quarantine.  Cloud backup is one-way -- iCloud to the storage host, nothing
 # ever deleted on either side -- so none of them is ever passed, whatever the
-# server sends (an older server could send auto_delete).
+# server sends (an older server could send auto_delete).  1.35.0 added
+# --delete-list (delete the local files a list names) with
+# --delete-list-allow-undated and --delete-list-max; checked again for 1.36.2 (2026-12-30).
 # Check this list again whenever tool.VERSION changes.
 NEVER = (
     "--auto-delete",
@@ -172,6 +174,9 @@ NEVER = (
     "--keep-icloud-recent-days",
     "--prune-orphans",
     "--prune-orphans-adopt-existing",
+    "--delete-list",
+    "--delete-list-allow-undated",
+    "--delete-list-max",
 )
 # icloudpd versions that crash writing an XMP sidecar for a photo whose
 # metadata is corrupt: a run that crashed so is tried again without

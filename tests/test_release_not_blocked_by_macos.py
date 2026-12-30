@@ -123,7 +123,10 @@ def test_the_release_waits_a_bounded_time_before_the_download():
     names = _names(release)
     wait = _step(release, "Wait a bounded time for the macOS builds")
     assert names.index(wait["name"]) < names.index("Download all artifacts")
-    assert wait["env"]["MAC_WAIT_MINUTES"] == "40"
+    # 40 minutes in the release; release-late (the same steps) does not wait.
+    assert wait["env"]["MAC_WAIT_MINUTES"] == (
+        "${{ github.job == 'release-late' && '0' || '40' }}"
+    )
     assert wait["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert wait["env"]["MACOS_TESTS"] == "${{ needs.ci.outputs.macos }}"
     assert "scripts/release_macos.py wait-builds" in wait["run"]

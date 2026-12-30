@@ -100,18 +100,43 @@ def test_the_release_if_names_exactly_its_required_needs():
     assert {"i18n-gate", "ci", "pq-native-arch"} <= required
 
 
-def test_the_release_waits_for_every_optional_package():
-    """Waited for (so their artifacts are published when they exist), never
-    required."""
-    jobs = _jobs()
-    release_needs = set(_needs(jobs["release"]))
-    packages = {
+def _optional_packages(jobs):
+    return {
         jid
         for jid in _optional(jobs)
         if jid.startswith("build-") and jid not in OPTIONAL_CALLS
     }
+
+
+def test_the_late_pass_waits_for_every_optional_package():
+    """release-late (the release's steps run again) waits for every optional
+    package, so their artifacts are published when they exist; never
+    required (2026-12-30, ROADMAP 28.39)."""
+    jobs = _jobs()
+    packages = _optional_packages(jobs)
     assert packages, "no optional package jobs found"
-    assert packages <= release_needs, packages - release_needs
+    late_needs = set(_needs(jobs["release-late"]))
+    assert packages <= late_needs, packages - late_needs
+    assert set(_needs(jobs["release"])) <= late_needs
+
+
+def test_the_release_does_not_wait_for_the_slow_optional_packages():
+    """The first pass publishes what the required jobs built; only the
+    Linux-built macOS fallback (a quick job) is still waited for."""
+    jobs = _jobs()
+    waited = _optional_packages(jobs) & set(_needs(jobs["release"]))
+    assert all("macos" in jid for jid in waited), waited
+
+
+def test_both_release_passes_run_the_same_steps():
+    jobs = _jobs()
+    assert jobs["release-late"]["steps"] == jobs["release"]["steps"]
+    assert "release" in _needs(jobs["release-late"])
+    assert _if(jobs["release-late"]) == (
+        "${{ !cancelled() && needs.release.result == 'success' }}"
+    )
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "steps: &release-steps" in text and "steps: *release-steps" in text
 
 
 def test_nothing_below_an_optional_job_uses_the_implicit_success():

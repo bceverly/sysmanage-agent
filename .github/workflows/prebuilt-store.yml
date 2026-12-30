@@ -1,0 +1,231 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# The prebuilt store's writer (scripts/prebuilt.py, ROADMAP 28.39), called by
+# the workflows that make builds on main (riscv64-wheels.yml, bsd-runtime.yml,
+# and sysmanage's prebuild.yml)
+# after their jobs packed what the lock lacks (.github/actions/prebuilt-pack).
+#
+#   store  signs every packed build with a build-provenance attestation of
+#          THIS workflow on main, stores it in the R2 bucket
+#          sysmanage-prebuilt, and reads it back through the same check a
+#          release runs (.github/actions/prebuilt-fetch).  Its write key lives
+#          only in the `prebuild` environment, which only main can use.
+#          Objects are named by their own SHA-256: nothing stored is replaced.
+#   lock   records them in the caller's lock file through a pull request from
+#          the SysManage App (so CI runs on it), set to merge when CI passes.
+#          A release uses a stored build only once that has merged.
+#
+# One writer for every producer, so every stored build carries the same
+# signer identity, which prebuilt-fetch checks.
+name: Prebuilt store
+
+on:
+  workflow_call:
+    inputs:
+      lock:
+        description: The caller's lock file (prebuilt/<group>.lock).
+        required: true
+        type: string
+      title:
+        description: What was built, for the pull request title.
+        required: true
+        type: string
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID:
+        required: true
+      SYSMANAGE_APP_CLIENT_ID:
+        required: false
+      SYSMANAGE_APP_PRIVATE_KEY:
+        required: true
+      # The write key comes from the `prebuild` environment, never from a
+      # caller; declared only because a called workflow may name only the
+      # secrets it declares.  Never pass them.
+      PREBUILT_R2_WRITE_ACCESS_KEY_ID:
+        required: false
+      PREBUILT_R2_WRITE_SECRET_ACCESS_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  # See the top of this file.
+  store:
+    name: Keep them in the prebuilt store
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: prebuild
+    outputs:
+      count: ${{ steps.have.outputs.count }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.r2.cloudflarestorage.com:443
+            fulcio.sigstore.dev:443
+            rekor.sigstore.dev:443
+            tuf-repo-cdn.sigstore.dev:443
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Collect the packed sets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: prebuilt-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/prebuilt
+
+      - name: Anything new?
+        id: have
+        run: |
+          shopt -s nullglob
+          sets=("$RUNNER_TEMP"/prebuilt/*.tar.gz)
+          echo "count=${#sets[@]}" >> "$GITHUB_OUTPUT"
+          echo "${#sets[@]} new set(s) to keep"
+
+      - name: Sign them (build provenance of this workflow on main)
+        id: attest
+        if: steps.have.outputs.count != '0'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/prebuilt/*.tar.gz
+
+      - name: Store them in R2
+        if: steps.have.outputs.count != '0'
+        env:
+          PREBUILT_R2_ACCOUNT_ID: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+          PREBUILT_R2_ACCESS_KEY_ID: ${{ secrets.PREBUILT_R2_WRITE_ACCESS_KEY_ID }}
+          PREBUILT_R2_SECRET_ACCESS_KEY: ${{ secrets.PREBUILT_R2_WRITE_SECRET_ACCESS_KEY }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/lock-lines.txt"
+          for keyfile in "$RUNNER_TEMP"/prebuilt/*.key; do
+            read -r item key < "$keyfile"
+            python3 scripts/prebuilt.py store --item "$item" --key "$key" \
+              --file "${keyfile%.key}.tar.gz" --bundle "$BUNDLE" \
+              --lines "$RUNNER_TEMP/lock-lines.txt"
+          done
+          # Proof the read path works before the lock names them: fetch each
+          # back with the attestation check a release runs.
+          while read -r item key _sha _size; do
+            out=$(python3 scripts/prebuilt.py fetch --item "$item" --key "$key" \
+              --lock "$RUNNER_TEMP/lock-lines.txt" --dest "$RUNNER_TEMP/check/$item" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/prebuilt-store.yml")
+            echo "$out"
+            grep -qx 'hit=true' <<< "$out" || { echo "::error::$item did not read back"; exit 1; }
+          done < <(cat "$RUNNER_TEMP/lock-lines.txt")
+
+      - name: Hand the lock lines to the lock job
+        if: steps.have.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prebuilt-lock-lines
+          path: ${{ runner.temp }}/lock-lines.txt
+          retention-days: 3
+
+  lock:
+    name: Record them in the prebuilt lock
+    needs: [store]
+    if: ${{ !cancelled() && needs.store.result == 'success' && needs.store.outputs.count != '0' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+
+      - name: Collect the lock lines
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prebuilt-lock-lines
+          path: ${{ runner.temp }}/lines
+
+      - name: A token from the App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.SYSMANAGE_APP_CLIENT_ID || secrets.SYSMANAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+          # Only what this job does: push its branch, open and auto-merge
+          # its pull request.
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Credentials stay in this checkout ON PURPOSE: the next step pushes a
+      # branch as the App.  Nothing is uploaded from this job.
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: true
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+          LOCK: ${{ inputs.lock }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          set -euo pipefail
+          python3 scripts/prebuilt.py lock-merge --lines "$RUNNER_TEMP/lines/lock-lines.txt" \
+            --lock "$LOCK" > "$RUNNER_TEMP/merge.out"
+          cat "$RUNNER_TEMP/merge.out"
+          if grep -qx 'changed=0' "$RUNNER_TEMP/merge.out"; then
+            echo "$LOCK already has these; nothing to do."
+            exit 0
+          fi
+          ID="$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${ID}+${SLUG}[bot]@users.noreply.github.com"
+          BRANCH="prebuilt/$(basename "$LOCK" .lock)"
+          git switch -C "$BRANCH"
+          git add "$LOCK"
+          git commit -q -m "Record prebuilt $TITLE ($(date -u +%F))"
+          git push -q --force origin "$BRANCH"
+          {
+            echo "Records $TITLE built on main (run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) and stored in the prebuilt store by .github/workflows/prebuilt-store.yml, each with a build-provenance attestation."
+            echo
+            echo "A release uses a build only when its bytes match a line of $LOCK and the attestation verifies (scripts/prebuilt.py); otherwise it builds it."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/lines/lock-lines.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Record prebuilt $TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh pr merge "$BRANCH" --auto --squash

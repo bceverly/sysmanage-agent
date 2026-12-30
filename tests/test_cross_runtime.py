@@ -24,6 +24,18 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 CROSS = ROOT / "installer" / "cross"
 WORKFLOW = ROOT / ".github" / "workflows" / "build-and-release.yml"
+# The BSD private Python's jobs moved to their own workflow, which the
+# release calls (2026-12-30, ROADMAP 28.39).
+RUNTIME_WORKFLOW = ROOT / ".github" / "workflows" / "bsd-runtime.yml"
+
+
+def _workflow_text() -> str:
+    """The runtime workflow's jobs, then the release workflow's (whose
+    bsd-runtime jobs are only calls, so the real ones must be found first)."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    if RUNTIME_WORKFLOW.is_file():
+        text = RUNTIME_WORKFLOW.read_text(encoding="utf-8") + "\n" + text
+    return text
 
 
 def _module(name: str):
@@ -199,7 +211,7 @@ def _job(text: str, name: str) -> str:
 def _cross_job() -> str:
     if not WORKFLOW.is_file():
         pytest.skip("no release workflow")
-    job = _job(WORKFLOW.read_text(encoding="utf-8"), "bsd-runtime-cross")
+    job = _job(_workflow_text(), "bsd-runtime-cross")
     if "installer/cross/build.sh" not in job:
         pytest.skip("this repository's workflow does not cross-build yet")
     return job
@@ -307,7 +319,7 @@ def test_the_workflow_lists_exactly_the_targets(place):
     installer/cross yet or not."""
     if not WORKFLOW.is_file():
         pytest.skip("no release workflow")
-    text = WORKFLOW.read_text(encoding="utf-8")
+    text = _workflow_text()
     if place == "release check":
         listed = _release_check(text)
     else:
@@ -334,7 +346,7 @@ def test_pkg_and_sudo_ship_for_every_freebsd_leg_without_a_repository():
     for those legs, and the release checks a pkg(8) for each of them."""
     if not WORKFLOW.is_file():
         pytest.skip("no release workflow")
-    text = WORKFLOW.read_text(encoding="utf-8")
+    text = _workflow_text()
     job = _job(text, "build-freebsd")
     if "installer/cross/build-pkg.sh" not in job:
         pytest.skip(

@@ -27,7 +27,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-RELEASE_WORKFLOWS = ("build-and-release.yml", "build-openbsd-packages.yml")
+# bsd-runtime.yml: the release's BSD private Python jobs (called by it).
+RELEASE_WORKFLOWS = (
+    "build-and-release.yml",
+    "build-openbsd-packages.yml",
+    "bsd-runtime.yml",
+)
 IMAGE_PINS = ROOT / ".github" / "image-pins.txt"
 QUOTES = " '\""
 DIGEST = r"@sha256:[0-9a-f]{64}"
@@ -246,6 +251,21 @@ _NO_ENVIRONMENT_OK = {
     "SNYK_TOKEN",
     "SYSMANAGE_APP_CLIENT_ID",
     "SYSMANAGE_APP_PRIVATE_KEY",
+    # The prebuilt store's read-only key (ROADMAP 28.39): it can only read
+    # build outputs, and nothing read is used unless its bytes match the
+    # lock in git and its attestation verifies (.github/actions/prebuilt-fetch).
+    "PREBUILT_R2_ACCOUNT_ID",
+    "PREBUILT_R2_READ_ACCESS_KEY_ID",
+    "PREBUILT_R2_READ_SECRET_ACCESS_KEY",
+}
+# Secrets that sit behind another environment than `release`: the prebuilt
+# store's write key lives only in `prebuild` (main branch only), read by
+# prebuilt-store.yml's store job.
+_OTHER_ENVIRONMENTS = {
+    "prebuild": {
+        "PREBUILT_R2_WRITE_ACCESS_KEY_ID",
+        "PREBUILT_R2_WRITE_SECRET_ACCESS_KEY",
+    },
 }
 _KNOWN_EXCEPTIONS = {
     # A scheduled read-only query of the OBS build service; an environment
@@ -275,6 +295,9 @@ def test_publish_secrets_sit_behind_the_release_environment():
             allowed = _NO_ENVIRONMENT_OK | _KNOWN_EXCEPTIONS.get(
                 (path.name, job), set()
             )
+            env = re.search(r"^    environment:\s*([A-Za-z0-9_-]+)", text, re.M)
+            if env:
+                allowed = allowed | _OTHER_ENVIRONMENTS.get(env.group(1), set())
             if secrets - allowed:
                 offenders.append(f"{path.name}:{job}: {sorted(secrets - allowed)}")
     assert not offenders, offenders

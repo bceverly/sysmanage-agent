@@ -1,0 +1,213 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+
+"""The prebuilt store's producer (prebuild.yml) and its consumers
+(build-and-release.yml) stay in step (ROADMAP 28.39).
+
+A build is found in the store by a key over its inputs and values.  If the
+release passed other inputs than the producer, it would only miss and build
+(safe, but slow again, silently).  If the producer built with another command
+than the release, the release would take a build made differently from its
+own recipe under the same key: so the build steps must match word for word.
+
+The same file in sysmanage and sysmanage-agent; the agent has no
+prebuild.yml (its prebuilt builds all come from workflows the release calls),
+so the checks of that workflow skip there.
+"""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
+FETCH = "./.github/actions/prebuilt-fetch"
+PACK = "./.github/actions/prebuilt-pack"
+
+
+def _load(name):
+    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+
+
+def _steps(job):
+    return job.get("steps") or []
+
+
+def _step(job, name):
+    found = [s for s in _steps(job) if s.get("name") == name]
+    assert len(found) == 1, f"{name!r}: {len(found)} steps"
+    return found[0]
+
+
+def _uses(job, action):
+    return [s for s in _steps(job) if s.get("uses") == action]
+
+
+def _legs(job):
+    return {
+        (leg["name"], leg["image"], leg["platform"])
+        for leg in job["strategy"]["matrix"]["include"]
+    }
+
+
+# (producer job, [release jobs], the build step both run, its inputs env)
+ITEMS = [
+    (
+        "sysmanage-nginx",
+        ["build-sysmanage-nginx", "build-sysmanage-nginx-emulated"],
+        "Build nginx",
+        "PREBUILT_NGINX_INPUTS",
+    ),
+]
+
+
+@pytest.fixture(name="producer", scope="module")
+def fixture_producer():
+    if not (WORKFLOWS / "prebuild.yml").is_file():
+        pytest.skip("this repository has no prebuild.yml")
+    return _load("prebuild.yml")
+
+
+@pytest.fixture(name="release", scope="module")
+def fixture_release():
+    return _load("build-and-release.yml")
+
+
+def test_the_lock_and_inputs_are_the_same_in_both(producer, release):
+    names = [k for k in producer["env"] if k.startswith("PREBUILT_")]
+    assert "PREBUILT_LOCK" in names
+    for name in names:
+        assert release["env"].get(name) == producer["env"][name], name
+
+
+@pytest.mark.parametrize("item", ITEMS, ids=[i[0] for i in ITEMS])
+def test_every_release_leg_is_prebuilt_the_same_way(producer, release, item):
+    job_name, release_jobs, build_step, inputs_env = item
+    job = producer["jobs"][job_name]
+    assert _legs(job) == set().union(*(_legs(release["jobs"][j]) for j in release_jobs))
+    made = _step(job, build_step)
+    for name in release_jobs:
+        used = _step(release["jobs"][name], build_step)
+        assert used["run"] == made["run"], f"{name}: {build_step!r} differs"
+        assert used["env"] == made["env"], f"{name}: {build_step!r} env differs"
+        fetch = _uses(release["jobs"][name], FETCH)
+        assert len(fetch) == 1, name
+        assert fetch[0]["with"]["inputs"] == f"${{{{ env.{inputs_env} }}}}"
+        assert fetch[0]["with"]["lock"] == "${{ env.PREBUILT_LOCK }}"
+        # The release reads with the read-only key, never the write key.
+        assert "READ_ACCESS_KEY_ID" in fetch[0]["with"]["access-key-id"]
+        assert "steps.prebuilt.outputs.hit != 'true'" in used["if"]
+    (check,) = _uses(job, FETCH)
+    assert check["with"]["fetch"] == "false"
+    assert check["with"]["inputs"] == f"${{{{ env.{inputs_env} }}}}"
+    assert len(_uses(job, PACK)) == 1
+
+
+def test_only_main_writes_and_through_the_one_writer(producer):
+    store = producer["jobs"]["store"]
+    assert store["uses"] == "./.github/workflows/prebuilt-store.yml"
+    assert "refs/heads/main" in store["if"]
+    assert "WRITE" not in str(store.get("secrets"))
+    for name, job in producer["jobs"].items():
+        if name != "store":
+            assert job["if"] == "github.ref == 'refs/heads/main'", name
+
+
+def test_the_writer_keeps_the_write_key_in_its_environment():
+    writer = _load("prebuilt-store.yml")
+    store = writer["jobs"]["store"]
+    assert store["environment"] == "prebuild"
+    assert store["permissions"]["id-token"] == "write"
+    text = (WORKFLOWS / "prebuilt-store.yml").read_text(encoding="utf-8")
+    assert text.count("secrets.PREBUILT_R2_WRITE_ACCESS_KEY_ID") == 1
+    assert "PREBUILT_R2_WRITE" not in str(writer["jobs"]["lock"])
+
+
+# Workflows that make their own builds on main and are called by the release.
+SELF_PRODUCING = ["riscv64-wheels.yml", "bsd-runtime.yml"]
+
+
+@pytest.mark.parametrize("name", SELF_PRODUCING)
+def test_a_self_producing_workflow_packs_what_it_fetches(name):
+    """Each job that takes a build from the store also hands the build it
+    made to the store under the same item, on main only; a store job (the
+    one writer) runs only for this workflow on main, never for a release's
+    call."""
+    workflow = _load(name)
+    fetching = 0
+    for job_name, job in workflow["jobs"].items():
+        fetch = _uses(job, FETCH)
+        if not fetch:
+            continue
+        fetching += 1
+        (pack,) = _uses(job, PACK)
+        assert pack["with"]["item"] == fetch[0]["with"]["item"], job_name
+        assert "refs/heads/main" in pack["if"], job_name
+        assert f"/.github/workflows/{name}@" in pack["if"], job_name
+        assert "READ_ACCESS_KEY_ID" in fetch[0]["with"]["access-key-id"], job_name
+    assert fetching
+    store = workflow["jobs"]["store"]
+    assert store["uses"] == "./.github/workflows/prebuilt-store.yml"
+    assert "refs/heads/main" in store["if"]
+    assert f"/.github/workflows/{name}@" in store["if"]
+
+
+def test_release_calls_grant_what_the_nested_store_job_asks_for(release):
+    """GitHub refuses a run whose called workflow asks for more than the
+    calling job grants, even for a job that would be skipped."""
+    for job_name, job in release["jobs"].items():
+        target = str(job.get("uses", "")).rsplit("/", 1)[-1]
+        if target in SELF_PRODUCING:
+            perms = job.get("permissions") or {}
+            assert perms.get("id-token") == "write", job_name
+            assert perms.get("attestations") == "write", job_name
+            assert "WRITE" not in str(job.get("secrets")), job_name
+
+
+def _platforms(job):
+    matrix = job["strategy"]["matrix"]
+    return (
+        matrix["alpine-version"],
+        matrix["arch"],
+        {leg["arch"]: leg["platform"] for leg in matrix["include"]},
+    )
+
+
+def test_the_alpine_wheels_come_from_the_releases_own_build(producer, release):
+    """prebuild.yml compiles the wheels of every emulated Alpine leg by
+    running the release's own build script (the APKBUILD decides what is
+    compiled and how), and the release passes them back to that script."""
+    made = producer["jobs"]["alpine-wheels"]
+    used = release["jobs"]["build-alpine-emulated"]
+    assert _platforms(made) == _platforms(used)
+    script = "sh /workspace/installer/alpine/build-apk.sh"
+    builds = [s for s in _steps(made) if script in str(s.get("run", ""))]
+    assert len(builds) == 1 and "SYSMANAGE_SAVE_WHEELS=" in builds[0]["run"]
+    release_build = _step(used, "Build package in Alpine container")
+    assert script in release_build["run"]
+    assert 'SYSMANAGE_PREBUILT_WHEELS="${PREBUILT_WHEELS}"' in release_build["run"]
+    (check,) = _uses(made, FETCH)
+    (fetch,) = _uses(used, FETCH)
+    for step in (check, fetch):
+        assert step["with"]["inputs"] == "${{ env.PREBUILT_ALPINE_INPUTS }}"
+        assert step["with"]["item"] == (
+            "alpine-wheels-${{ matrix.alpine-version }}-${{ matrix.arch }}"
+        )
+        assert step["with"]["values"] == "${{ steps.alpine-image.outputs.ref }}"
+    assert check["with"]["fetch"] == "false"
+    # The native legs share these steps and never take compiled wheels.
+    assert fetch["if"] == "matrix.platform != ''"
+    assert "READ_ACCESS_KEY_ID" in fetch["with"]["access-key-id"]
+    assert len(_uses(made, PACK)) == 1
+
+
+def test_the_apkbuild_key_ignores_only_the_version_line(producer, release):
+    """Every release rewrites pkgver=; a key over the whole APKBUILD would
+    never match a build made on main."""
+    for workflow in (producer, release):
+        assert (
+            "installer/alpine/APKBUILD!^pkgver="
+            in workflow["env"]["PREBUILT_ALPINE_INPUTS"]
+        )

@@ -40,7 +40,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.i18n import _
 
-VERSION = "1.33.0"
+# 1.36.2 (2026-12-12) sends the X-Apple-Frame-Id header at sign-in: without
+# it Apple has answered the first sign-in step "503 Service Temporarily
+# Unavailable" since December 2026, logged as "Apple iCloud is temporary
+# refusing to serve icloudpd" (upstream #1557).  1.33.0 could not sign in at
+# all (production, 2026-12-29 and 30).  Its Requires-Dist is 1.33.0's.
+VERSION = "1.36.2"
 RELEASE_URL = (
     "https://github.com/icloud-photos-downloader/icloud_photos_downloader"
     f"/releases/download/v{VERSION}/"
@@ -48,16 +53,16 @@ RELEASE_URL = (
 BINARIES = {
     "x86_64": (
         f"icloudpd-{VERSION}-linux-amd64",
-        "f874d74eb4d0debc4c8b8a17f439a4d57a2228e9844e471420b9a97fceb6d964",
+        "d9bc47de4c2e92a8fe38fec7c7351983168fc121534474ecc7784d4b55702d5d",
     ),
     "aarch64": (
         f"icloudpd-{VERSION}-linux-arm64",
-        "dd913354bdc7f95a5cd10f4a2f2ca549d218b493fc9a2660806c9a76e1b4bd82",
+        "5ee9c8d4b153e47910505f6acb8e497b1da4ad1747db4f8da4e2124bfde245ee",
     ),
 }
 WHEEL = (
     f"icloudpd-{VERSION}-py3-none-any.whl",
-    "3ff27038ebc17105a5c75a4202e938d4485d80880f8e88b1b4f299e9edc000b8",
+    "2aedf3bd1957fbfc4363339263f2a2502796f89ebda02772300b52a0fe894bc4",
 )
 # The wheel's own Requires-Dist, exactly: locks/icloudpd.txt holds each
 # file's SHA-256 (scripts/cloud_tool_locks.py lock remakes it; a test fails
@@ -75,7 +80,7 @@ BINARY, VENV = "binary", "venv"
 # NetBSD are backed-up hosts only, so their cloud runs were advertised and
 # then always refused at layout (ROADMAP 28.16 D-cap 3).
 SUPPORTED_SYSTEMS = ("Linux", "FreeBSD")
-# icloudpd 1.33.0's own Requires-Python (>=3.11, <3.16).
+# icloudpd 1.36.2's own Requires-Python (>=3.11, <3.16).
 PYTHONS = ("python3.15", "python3.14", "python3.13", "python3.12", "python3.11")
 PYTHON_RANGE = ((3, 11), (3, 15))
 MAX_DOWNLOAD = 128 * 1024 * 1024

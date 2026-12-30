@@ -2112,476 +2112,41 @@ jobs:
             installer/dist/sysmanage-agent-*.exe
             installer/dist/sysmanage-agent-*.exe.sha256
 
-  # The private Python the BSD packages carry WHERE THE RELEASE'S OWN PYTHON
-  # CANNOT do post-quantum key exchange (ROADMAP 28.18), and python-build-
-  # standalone has no BSD builds.  Each leg first asks that release's own
-  # python3.12, in a VM of it, the same question the .deb, RPM and Alpine
-  # builds ask (installer/bsd-python/decide.py; pinned_python.py decide): "system" packages
-  # depend on the OS's Python (FreeBSD 15: base OpenSSL 3.5), "bundle" builds
-  # the runtime (FreeBSD 14 and NetBSD 10: OpenSSL 3.0).  No hand-kept list:
-  # as old releases leave support, fewer packages bundle.
-  # installer/bsd-python/build-runtime.sh builds CPython, OpenSSL 3.5 and
-  # every dependency from pinned, checksummed sources in a VM of the target
-  # release -- the OLDEST supported minor, since a FreeBSD or NetBSD binary
-  # runs on later minors of its major, not earlier ones.  It takes ~30-40
-  # minutes, so the result is cached on everything that decides it (the
-  # recipe, its pins, the requirements, the release); a release that changes
-  # none of them reuses the last build.
+
+  # The BSD private Python: bsd-runtime.yml (moved there 2026-12-30, ROADMAP
+  # 28.39, so it also runs on main and its runtimes come from the prebuilt
+  # store).  Its legs, their reasons and its steps are there; called once
+  # per part.  id-token / attestations: only for that workflow's store job,
+  # which runs on main and never for a call, but GitHub checks a called
+  # workflow's permissions against the caller's before it starts.
   bsd-runtime:
-    name: BSD private Python (${{ matrix.name }})
-    runs-on: ubuntu-26.04
-    timeout-minutes: 150
     needs: [i18n-gate, ci, security-gate]
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - name: freebsd14
-            os: freebsd
-            release: '14.5'
-            prefix: /usr/local/lib/sysmanage-agent/python
-          - name: freebsd15
-            os: freebsd
-            release: '15.1'
-            prefix: /usr/local/lib/sysmanage-agent/python
-          - name: netbsd10
-            os: netbsd
-            release: '10.1'
-            prefix: /usr/pkg/lib/sysmanage-agent/python
-          # NetBSD 11 (base OpenSSL 3.5) may well say "system", but there is
-          # no system-Python form of the NetBSD package yet (build-netbsd),
-          # so it always carries ours: correct, only larger.
-          - name: netbsd11
-            os: netbsd
-            release: '11.0'
-            prefix: /usr/pkg/lib/sysmanage-agent/python
-            bundle: 'true'
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/bsd-runtime.yml
+    with:
+      part: vm
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+      PREBUILT_R2_READ_ACCESS_KEY_ID: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
+      PREBUILT_R2_READ_SECRET_ACCESS_KEY: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
 
-    steps:
-      - name: Harden the runner (audit outbound calls)
-        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
-        with:
-          egress-policy: audit
-          # Audit only: this job boots a BSD guest in QEMU, whose package tools
-          # pick mirrors at run time (FreeBSD SRV mirrors, NetBSD passive-FTP data
-          # ports, OpenBSD mirror redirects, NTP pools), and Harden-Runner's DNS
-          # interception already disturbs the guest's resolver; its endpoints
-          # cannot be listed.
-
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Generated, not in the repository: the cache key hashes it and the
-      # VM installs from it.
-      - name: Generate requirements-prod.txt
-        run: python3 scripts/update-requirements-prod.py
-
-      - name: Restore a cached runtime
-        id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: bsd-runtime
-          # r2: built from the hash-pinned lock (requirements-lock.txt,
-          # runtime-extras.txt), 2026-12-21.
-          key: bsd-runtime-r2-${{ matrix.name }}-${{ matrix.release }}-${{ hashFiles('installer/bsd-python/**', 'requirements-lock.txt', 'scripts/requirements_lock.py') }}
-
-      - name: Write the settings the VM step reads
-        if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          PREFIX: ${{ matrix.prefix }}
-          NAME: ${{ matrix.name }}
-          FORCE_BUNDLE: ${{ matrix.bundle }}
-        run: |
-          # cpa.sh does not pass a step's env: into the VM -- on v3.16.0.0
-          # PREFIX arrived empty (CPython configured with prefix "") and
-          # VERSION too (sysmanage-nginx-.pkg).  The workspace IS synced
-          # into the VM, so the values travel in a file the VM step sources.
-          printf "PREFIX='%s'\nNAME='%s'\nFORCE_BUNDLE='%s'\n" "$PREFIX" "$NAME" "$FORCE_BUNDLE" > cpa-env.sh
-          cat cpa-env.sh
-
-      - name: Start the ${{ matrix.os }} ${{ matrix.release }} VM
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: cross-platform-actions/action@db61eca8a6cb4d8310b1822dc596b86eac820d4e # v1.9.0
-        # A dead guest image retries ssh forever; a healthy VM boots in ~2-4 min.
-        timeout-minutes: 15
-        with:
-          operating_system: ${{ matrix.os }}
-          version: ${{ matrix.release }}
-          memory: 8G
-          cpu_count: 4
-
-      - name: Wait for the VM's network (resolver can lag the boot)
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: cpa.sh {0}
-        run: sh scripts/vm-wait-network.sh
-
-      - name: Build the runtime in the VM
-        if: steps.cache.outputs.cache-hit != 'true'
-        timeout-minutes: 120
-        shell: cpa.sh {0}
-        run: |
-          set -e
-          . ./cpa-env.sh
-          [ -n "$PREFIX" ] && [ -n "$NAME" ] || { echo "cpa-env.sh is incomplete"; exit 1; }
-          # The archive lands in the workspace, which cpa.sh copies back
-          # to the runner after this step.
-          mkdir -p bsd-runtime
-          # The release's own Python 3.12 decides whether it needs ours.
-          case "$(uname -s)" in
-            FreeBSD) sudo pkg install -y python312 ;;
-            NetBSD)
-              # The image points pkgin at ftp:// (refused on 2026-12-18) and
-              # the CDN has outages too: HTTPS, CDN then master site, with
-              # retries.
-              n=0
-              until [ "$n" -ge 6 ]; do
-                if [ $((n % 2)) -eq 0 ]; then site=https://cdn.NetBSD.org; else site=https://ftp.NetBSD.org; fi
-                echo "$site/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r)/All" | sudo tee /usr/pkg/etc/pkgin/repositories.conf
-                sudo pkgin -y update && sudo pkgin -y install python312 && break
-                n=$((n+1)); echo "pkgin attempt $n failed; retrying in 15s"; sleep 15
-              done
-              [ "$n" -lt 6 ] || { echo "no NetBSD package site answered"; exit 1; }
-              ;;
-          esac
-          CHOICE=$(python3.12 installer/bsd-python/decide.py --python python3.12 --min 3.10)
-          if [ "$CHOICE" = system ] && [ "${FORCE_BUNDLE:-}" = true ]; then
-            echo "$NAME: the release's own Python would do; bundling ours (no system-Python package form for it yet)"
-            CHOICE=bundle
-          fi
-          echo "$CHOICE" > "bsd-runtime/choice-$NAME"
-          if [ "$CHOICE" = bundle ]; then
-            sudo sh installer/bsd-python/build-runtime.sh "$PREFIX" \
-              "$(pwd)/bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz" \
-              requirements-lock.txt installer/bsd-python/runtime-extras.txt
-          fi
-          sudo chown -R "$(id -u)" bsd-runtime
-
-      - name: Check the runtime archive
-        env:
-          NAME: ${{ matrix.name }}
-          PREFIX: ${{ matrix.prefix }}
-        run: |
-          ARCHIVE="bsd-runtime/sysmanage-python-$NAME-amd64.tar.gz"
-          CHOICE=$(cat "bsd-runtime/choice-$NAME" 2>/dev/null || echo missing)
-          echo "$NAME: $CHOICE"
-          case "$CHOICE" in
-            system)
-              [ ! -e "$ARCHIVE" ] || { echo "::error::$NAME uses the system Python but a runtime was built"; exit 1; }
-              exit 0 ;;
-            bundle) ;;
-            *) echo "::error::bsd-runtime/choice-$NAME is $CHOICE, not system or bundle"; exit 1 ;;
-          esac
-          [ -s "$ARCHIVE" ] || { echo "::error::$ARCHIVE was not produced"; exit 1; }
-          tar -tzf "$ARCHIVE" | grep -qx "${PREFIX#/}/bin/python3.12" || {
-            echo "::error::$ARCHIVE has no ${PREFIX#/}/bin/python3.12"; exit 1; }
-          tar -xzOf "$ARCHIVE" "${PREFIX#/}/SYSMANAGE-RUNTIME" | head -4
-          ls -l "$ARCHIVE"
-
-      - name: Save the runtime to the cache
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: bsd-runtime
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-
-      - name: Upload the runtime
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sysmanage-python-${{ matrix.name }}-amd64
-          # The choice always; the runtime only where it was built.
-          path: |
-            bsd-runtime/choice-${{ matrix.name }}
-            bsd-runtime/sysmanage-python-${{ matrix.name }}-amd64.tar.gz
-
-  # The private Python for the other processors (ROADMAP 28.25): FreeBSD
-  # aarch64 / riscv64 / powerpc64le and NetBSD aarch64 / riscv64.  Each leg
-  # is CROSS-COMPILED here on Linux by installer/cross/build.sh (minutes:
-  # clang/lld against the release's own base system, the same pins as
-  # build-runtime.sh, every requirement built from source), then
-  # smoke-tested in a vmactions VM of its release and processor
-  # (installer/cross/smoke-test.sh: build-runtime.sh's own checks, which a
-  # cross build cannot run).  Building under QEMU instead never finished:
-  # FreeBSD has no packages for riscv64 / powerpc64le, NetBSD riscv64 has no
-  # Rust, and emulation took hours.  Whether a leg
-  # bundles is in installer/cross/targets (a cross build cannot ask the
-  # release's Python), each with its reason.  A leg that fails never holds
-  # back the release (continue-on-error); the release job's "Check every BSD
-  # processor shipped" warning names what is missing, and installer/bsd-lab/
-  # build-on-lab-host.sh builds that leg on lab hardware instead.
+  # Optional: its legs are continue-on-error there.
   bsd-runtime-cross:
-    name: BSD private Python (${{ matrix.name }} ${{ matrix.arch }})
-    runs-on: ubuntu-26.04
-    timeout-minutes: 150
-    continue-on-error: true
     needs: [i18n-gate, ci, security-gate]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: freebsd14, os: freebsd, release: '14.5', arch: aarch64}
-          - {name: freebsd14, os: freebsd, release: '14.5', arch: riscv64}
-          - {name: freebsd14, os: freebsd, release: '14.5', arch: powerpc64le}
-          - {name: freebsd15, os: freebsd, release: '15.1', newest: '15.2', arch: aarch64}
-          - {name: freebsd15, os: freebsd, release: '15.1', newest: '15.2', arch: riscv64}
-          - {name: freebsd15, os: freebsd, release: '15.1', newest: '15.2', arch: powerpc64le}
-          - {name: netbsd10, os: netbsd, release: '10.1', arch: aarch64}
-          # NetBSD 11.0 is the first release with a supported riscv64 port;
-          # NetBSD has no 64-bit PowerPC port at all.
-          - {name: netbsd11, os: netbsd, release: '11.0', arch: aarch64}
-          - {name: netbsd11, os: netbsd, release: '11.0', arch: riscv64}
-
-    steps:
-      - name: Harden the runner (audit outbound calls)
-        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
-        with:
-          egress-policy: audit
-          # Audit only: this job boots a BSD guest in QEMU, whose package tools
-          # pick mirrors at run time (FreeBSD SRV mirrors, NetBSD passive-FTP data
-          # ports, OpenBSD mirror redirects, NTP pools), and Harden-Runner's DNS
-          # interception already disturbs the guest's resolver; its endpoints
-          # cannot be listed.
-
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Generate requirements-prod.txt
-        run: python3 scripts/update-requirements-prod.py
-
-      # Only runtimes that passed the smoke test are saved, so a hit is not
-      # tested again.
-      - name: Restore a cached runtime
-        id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: bsd-runtime
-          # r3: built from the hash-pinned lock (2026-12-21).
-          key: bsd-runtime-cross-r3-${{ matrix.name }}-${{ matrix.arch }}-${{ matrix.release }}-${{ matrix.newest }}-${{ hashFiles('installer/cross/**', 'installer/bsd-python/**', 'requirements-lock.txt', 'scripts/requirements_lock.py') }}
-
-      - uses: ./.github/actions/harden-apt
-        if: steps.cache.outputs.cache-hit != 'true'
-
-      - name: Install the cross toolchain
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          # clang / lld / llvm build for the target; the -dev packages are for
-          # the build machine's own CPython (installer/cross/python.sh).
-          # rustup is on the runner already; build.sh installs the pinned
-          # nightly through it.  Skip apt when everything is present (see
-          # build-freebsd: a slow mirror once burned a whole job timeout).
-          MISSING=""
-          for p in clang lld llvm make perl file curl xz-utils pkg-config libssl-dev zlib1g-dev libffi-dev libsqlite3-dev libbz2-dev liblzma-dev; do
-            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || MISSING="$MISSING $p"
-          done
-          if [ -z "$MISSING" ]; then
-            echo "apt: all packages already present, skipping update/install"
-          else
-            echo "apt: installing:$MISSING"
-            sudo apt-get update
-            # shellcheck disable=SC2086  # MISSING is a list of package names
-            sudo apt-get install -y --no-install-recommends $MISSING
-          fi
-          clang --version | head -1
-          command -v rustup
-
-      - name: Cross-build the runtime
-        if: steps.cache.outputs.cache-hit != 'true'
-        env:
-          NAME: ${{ matrix.name }}
-          ARCH: ${{ matrix.arch }}
-        run: |
-          # The same hash-pinned requirements (the lock, and netifaces in
-          # runtime-extras.txt) as the amd64 legs.
-          sh installer/cross/build.sh "$NAME" "$ARCH" bsd-runtime requirements-lock.txt installer/bsd-python/runtime-extras.txt
-
-      - name: Check the runtime archive
-        env:
-          NAME: ${{ matrix.name }}
-          ARCH: ${{ matrix.arch }}
-          OS: ${{ matrix.os }}
-        run: |
-          case "$OS" in
-            freebsd) PREFIX=/usr/local/lib/sysmanage-agent/python ;;
-            *) PREFIX=/usr/pkg/lib/sysmanage-agent/python ;;
-          esac
-          ARCHIVE="bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz"
-          CHOICE=$(cat "bsd-runtime/choice-$NAME-$ARCH" 2>/dev/null || echo missing)
-          echo "$NAME $ARCH: $CHOICE"
-          case "$CHOICE" in
-            system)
-              [ ! -e "$ARCHIVE" ] || { echo "::error::$NAME $ARCH uses the system Python but a runtime was built"; exit 1; }
-              exit 0 ;;
-            bundle) ;;
-            *) echo "::error::bsd-runtime/choice-$NAME-$ARCH is $CHOICE, not system or bundle"; exit 1 ;;
-          esac
-          [ -s "$ARCHIVE" ] || { echo "::error::$ARCHIVE was not produced"; exit 1; }
-          tar -tzf "$ARCHIVE" | grep -qx "${PREFIX#/}/bin/python3.12" || {
-            echo "::error::$ARCHIVE has no ${PREFIX#/}/bin/python3.12"; exit 1; }
-          tar -xzOf "$ARCHIVE" "${PREFIX#/}/SYSMANAGE-RUNTIME" | head -4
-          ls -l "$ARCHIVE"
-
-      - name: Decide on the smoke test
-        id: smoke
-        env:
-          NAME: ${{ matrix.name }}
-          ARCH: ${{ matrix.arch }}
-          OS: ${{ matrix.os }}
-          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
-          RELEASE: ${{ matrix.release }}
-          NEWEST: ${{ matrix.newest }}
-        run: |
-          CHOICE=$(cat "bsd-runtime/choice-$NAME-$ARCH")
-          RUN=false
-          if [ "$CHOICE" = system ]; then
-            echo "$NAME $ARCH uses the release's own Python: no runtime to test"
-          elif [ "$CACHE_HIT" = true ]; then
-            echo "$NAME $ARCH: cached runtime, smoke-tested when it was built"
-          else
-            RUN=true
-          fi
-          case "$OS" in
-            freebsd) PREFIX=/usr/local/lib/sysmanage-agent/python ;;
-            *) PREFIX=/usr/pkg/lib/sysmanage-agent/python ;;
-          esac
-          # vmactions passes no step env: into the VM; the workspace is
-          # synced, so the values travel in a file.
-          printf "ARCHIVE='%s'\nPREFIX='%s'\n" "bsd-runtime/sysmanage-python-$NAME-$ARCH.tar.gz" "$PREFIX" > smoke-leg.sh
-          printf "RELEASE='%s'\nNEWEST='%s'\n" "$RELEASE" "$NEWEST" >> smoke-leg.sh
-          cat smoke-leg.sh
-          echo "run=$RUN" >> "$GITHUB_OUTPUT"
-
-      - name: Smoke-test in a FreeBSD ${{ matrix.release }} ${{ matrix.arch }} VM
-        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.arch == 'aarch64'
-        timeout-minutes: 60
-        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
-        with:
-          # rsync, as the OpenBSD steps: anyvm otherwise picks NFS for some
-          # processors, which needs root on the host (2026-12-15).
-          sync: rsync
-          release: ${{ matrix.release }}
-          arch: ${{ matrix.arch }}
-          mem: 4096
-          cpu: 2
-          usesh: true
-          copyback: false
-          # uname -r says which VM this really is: the wrong one would
-          # otherwise smoke-test the other release silently (2026-12-16).
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$RELEASE" "$ARCHIVE" "$PREFIX"
-
-      # riscv64 and powerpc64le: vmactions' powerpc64le images (14.5, 15.1
-      # and later; SLOF cannot boot older releases' loaders) and its 14.x
-      # riscv64 ones offer only nfs, scp and tar, and the action refuses a
-      # method a release does not list.  scp copies the workspace onto the
-      # VM's own disk; nfs is a mount that needs root on the host.  vmactions
-      # names powerpc64le "ppc64le".
-      - name: Smoke-test in a FreeBSD ${{ matrix.release }} ${{ matrix.arch }} VM (scp)
-        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.arch != 'aarch64'
-        timeout-minutes: 60
-        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
-        with:
-          sync: scp
-          release: ${{ matrix.release }}
-          arch: ${{ matrix.arch == 'powerpc64le' && 'ppc64le' || matrix.arch }}
-          mem: 4096
-          cpu: 2
-          usesh: true
-          copyback: false
-          # uname -r says which VM this really is: the wrong one would
-          # otherwise smoke-test the other release silently (2026-12-16).
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$RELEASE" "$ARCHIVE" "$PREFIX"
-
-
-      # The newest release's VM must not share the first VM's ssh alias.  anyvm
-      # leaves the first VM running and writes ~/.ssh/config.d/<port>.conf
-      # with "Host <port> freebsd" for each VM; ssh takes the first match,
-      # 10022.conf before 10023.conf, so the second step's copy and smoke test
-      # went to the FIRST VM (2026-12-16: "exists already; use a fresh
-      # machine" on 15.2 ppc64le -- it was the 15.1 VM).  Stop it and drop
-      # its aliases; the next step writes its own.
-      - name: Stop the first VM before the newest release's
-        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.newest
-        run: |
-          pkill -f '[q]emu-system' || true
-          for _ in $(seq 60); do
-            pgrep -f '[q]emu-system' >/dev/null || break
-            sleep 1
-          done
-          if pgrep -f '[q]emu-system' >/dev/null; then
-            pkill -9 -f '[q]emu-system' || true
-          fi
-          rm -f ~/.ssh/config.d/*.conf
-
-      # The same runtime on the branch's newest minor release too (newest:,
-      # FreeBSD 15 only while 15.1 and 15.2 are both supported).  It is BUILT
-      # against the oldest supported minor (release:), as FreeBSD's own
-      # package builders do, so it runs on every 15.x; this proves it on the
-      # release new installations get (15.2 since 2026-12-15).  When 15.1
-      # reaches end of life, release: becomes 15.2 and newest: goes.
-      - name: Smoke-test in a FreeBSD ${{ matrix.newest }} ${{ matrix.arch }} VM
-        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.newest && matrix.arch == 'aarch64'
-        timeout-minutes: 60
-        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
-        with:
-          sync: rsync
-          release: ${{ matrix.newest }}
-          arch: ${{ matrix.arch }}
-          mem: 4096
-          cpu: 2
-          usesh: true
-          copyback: false
-          # uname -r says which VM this really is: the wrong one would
-          # otherwise smoke-test the other release silently (2026-12-16).
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$NEWEST" "$ARCHIVE" "$PREFIX"
-
-      - name: Smoke-test in a FreeBSD ${{ matrix.newest }} ${{ matrix.arch }} VM (scp)
-        if: steps.smoke.outputs.run == 'true' && matrix.os == 'freebsd' && matrix.newest && matrix.arch != 'aarch64'
-        timeout-minutes: 60
-        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
-        with:
-          sync: scp
-          release: ${{ matrix.newest }}
-          arch: ${{ matrix.arch == 'powerpc64le' && 'ppc64le' || matrix.arch }}
-          mem: 4096
-          cpu: 2
-          usesh: true
-          copyback: false
-          # uname -r says which VM this really is: the wrong one would
-          # otherwise smoke-test the other release silently (2026-12-16).
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$NEWEST" "$ARCHIVE" "$PREFIX"
-
-      - name: Smoke-test in a NetBSD ${{ matrix.release }} ${{ matrix.arch }} VM
-        if: steps.smoke.outputs.run == 'true' && matrix.os == 'netbsd'
-        timeout-minutes: 60
-        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
-        with:
-          sync: rsync
-          release: ${{ matrix.release }}
-          arch: ${{ matrix.arch }}
-          mem: 4096
-          cpu: 2
-          usesh: true
-          copyback: false
-          # uname -r says which VM this really is: the wrong one would
-          # otherwise smoke-test the other release silently (2026-12-16).
-          run: . ./smoke-leg.sh && sh installer/cross/smoke-test.sh --release "$RELEASE" "$ARCHIVE" "$PREFIX"
-
-      - name: Save the runtime to the cache
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: bsd-runtime
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-
-      - name: Upload the runtime
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}
-          path: |
-            bsd-runtime/choice-${{ matrix.name }}-${{ matrix.arch }}
-            bsd-runtime/sysmanage-python-${{ matrix.name }}-${{ matrix.arch }}.tar.gz
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/bsd-runtime.yml
+    with:
+      part: cross
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+      PREBUILT_R2_READ_ACCESS_KEY_ID: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
+      PREBUILT_R2_READ_SECRET_ACCESS_KEY: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
 
   # FreeBSD .pkg Package Build
   build-freebsd:
@@ -3999,7 +3564,13 @@ jobs:
           # abuild-key.sh: abuild-keygen hung under s390x emulation).
           sh /workspace/installer/alpine/abuild-key.sh install /abuild-key
 
-          # Download source and generate checksums
+          # The source tarball the runner packed from this checkout: abuild
+          # finds it in SRCDEST and never fetches the APKBUILD's GitHub URL.
+          mkdir -p /var/cache/distfiles
+          cp /distfiles/*.tar.gz /var/cache/distfiles/
+          chown -R builder:abuild /var/cache/distfiles
+
+          # Generate checksums (of the tarball above)
           sudo -u builder abuild checksum
 
           # Build the package
@@ -4018,10 +3589,19 @@ jobs:
           ALPINE_IMAGE=$(sh scripts/pinned_image.sh "alpine:$ALPINE_VERSION")
 
           sh installer/alpine/abuild-key.sh make "$RUNNER_TEMP/abuild-key"
+
+          # The source from this checkout (git archive of the tag: the files
+          # GitHub's archive URL serves), never downloaded: GitHub answered
+          # that URL "403 Forbidden" from the runner (3.16.1.69, 2026-12-30).
+          mkdir -p "$RUNNER_TEMP/distfiles"
+          git archive --format=tar.gz --prefix="sysmanage-agent-$VERSION/" \
+            -o "$RUNNER_TEMP/distfiles/sysmanage-agent-$VERSION.tar.gz" HEAD
+          tar -tzf "$RUNNER_TEMP/distfiles/sysmanage-agent-$VERSION.tar.gz" "sysmanage-agent-$VERSION/installer/alpine/APKBUILD" >/dev/null
           docker run --rm \
             ${PLATFORM:+--platform "$PLATFORM"} \
             -v "${{ github.workspace }}:/workspace" \
             -v "$RUNNER_TEMP/abuild-key:/abuild-key:ro" \
+            -v "$RUNNER_TEMP/distfiles:/distfiles:ro" \
             -e VERSION="${VERSION}" \
             "$ALPINE_IMAGE" \
             /workspace/build-apk.sh
@@ -4111,8 +3691,9 @@ jobs:
     # *-cross jobs, all continue-on-error).  "A missing processor never
     # holds back a release" (build-targets.yaml): the `if` names only the
     # REQUIRED jobs, so an optional job that failed, timed out or was
-    # skipped changes nothing, while it is still waited for and its
-    # artifacts published when it made them.  Not !failure(): that looks at
+    # skipped changes nothing, and the slow optional jobs are not in
+    # `needs` at all (2026-12-30): release-late publishes their packages
+    # when they end.  Not !failure(): that looks at
     # every job above this one, optional ones (and build-riscv64-wheels)
     # included -- how v3.16.1.4 lost its whole release.
     # The macOS jobs (the package attempts and the Intel macOS wheels) are
@@ -4122,7 +3703,7 @@ jobs:
     # at most MAC_WAIT_MINUTES for them; attach-macos-late attaches what
     # finishes later.  The package is left out when the macOS tests failed
     # in CI (needs.ci.outputs.macos, scripts/release_macos.py).
-    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate, build-macos-linux]
+    needs: [i18n-gate, ci, security-gate, build-ubuntu, build-centos, build-opensuse, build-windows, build-freebsd, build-netbsd, build-openbsd, build-flatpak, build-openbsd-packages, build-alpine, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate, build-macos-linux]
     outputs:
       version: ${{ steps.version.outputs.version }}
     if: >-
@@ -4146,7 +3727,9 @@ jobs:
       && (needs.behavior-gate.result == 'success'
           || (needs.behavior-gate.result == 'skipped' && !startsWith(github.ref, 'refs/tags/'))) }}
 
-    steps:
+    # Shared with release-late (the same steps, run again once the optional
+    # packages are in): a YAML anchor, so the two can never drift apart.
+    steps: &release-steps
       - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -4234,7 +3817,9 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           MACOS_TESTS: ${{ needs.ci.outputs.macos }}
-          MAC_WAIT_MINUTES: "40"
+          # The late pass does not wait again: what has settled ships, the rest
+          # is attach-macos-late's.
+          MAC_WAIT_MINUTES: ${{ github.job == 'release-late' && '0' || '40' }}
         run: |
           set -euo pipefail
           args=(--run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT" --pkg-job "Build macOS .pkg Package" --minutes "$MAC_WAIT_MINUTES")
@@ -4338,11 +3923,11 @@ jobs:
           for rel in ("14", "15"):
               for arch in ("aarch64", "riscv64", "powerpc64le"):
                   legs.append((f"sysmanage-agent-freebsd{rel}-{arch}-pkg", f"FreeBSD {rel} {arch} package",
-                               [f"BSD private Python (freebsd{rel} {arch})",
+                               [f"bsd-runtime-cross / BSD private Python (freebsd{rel} {arch})",
                                 f"Build FreeBSD .pkg Package (freebsd{rel}-{arch})"]))
           for rel, arch in (("10", "aarch64"), ("11", "aarch64"), ("11", "riscv64")):
               legs.append((f"sysmanage-agent-netbsd{rel}-{arch}-tgz", f"NetBSD {rel} {arch} package",
-                           [f"BSD private Python (netbsd{rel} {arch})",
+                           [f"bsd-runtime-cross / BSD private Python (netbsd{rel} {arch})",
                             f"Build NetBSD .tgz Package (netbsd{rel} {arch})"]))
           legs.append(("sysmanage-sudo-netbsd11-riscv64", "sudo for the NetBSD 11 riscv64 air-gap media",
                        ["Cross-built sudo (netbsd11 riscv64)"]))
@@ -4394,6 +3979,11 @@ jobs:
               if os.path.isdir(f"artifacts/{artifact}") and os.listdir(f"artifacts/{artifact}"):
                   continue
               why = "; ".join(b for j in jobs for b in failed(j))
+              # The first pass does not wait for the optional jobs (release-late
+              # adds their packages): one still running is not a failure.
+              if any(results.get(j) in ("queued", "in_progress", "waiting", "pending", "requested")
+                     for j in jobs if not j.endswith(" / *")):
+                  why = "still building: added to this release when it finishes"
               if artifact == "sysmanage-agent-macos-pkg":
                   if os.environ.get("MACOS_TESTS") == "failed":
                       why = "left out: the macOS tests failed in CI"
@@ -5933,6 +5523,40 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # The release does not wait for the optional packages (emulated and
+  # cross-built processors, up to ~100 minutes for Alpine s390x): it publishes
+  # what the required jobs built, and this job runs the SAME steps again (the
+  # release-steps anchor) once every optional job has ended, over every
+  # artifact, so the late packages land in R2 (each repository index
+  # regenerated and signed again), the GitHub release, the checksum list, the
+  # provenance and the notes ("Not in this release" then names only what
+  # failed).  Republishing is safe: the package signatures (abuild and FreeBSD
+  # pkg RSA PKCS#1 v1.5, signify Ed25519) are deterministic, so files already
+  # published keep their bytes, and action-gh-release updates the release in
+  # place.  Runs of this workflow are serialized (concurrency), so no newer
+  # release can be overwritten.  ROADMAP 28.39, 2026-12-30.
+  release-late:
+    permissions:
+      contents: write      # creates the GitHub release
+      id-token: write      # Sigstore signing of the provenance attestation
+      attestations: write  # stores the attestation with GitHub
+      actions: read        # reads this run's job results for "Not in this release"
+    name: Add the late packages to the release
+    runs-on: ubuntu-26.04
+    environment: release
+    # As the release: secrets only after the release environment approves;
+    # 360 minutes, GitHub's most, for a slow R2 day.
+    timeout-minutes: 360
+    # Every job the release waits for, plus the optional ones it does not.
+    needs: [release, i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate, build-macos-linux]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    # One job at a time rewrites the release notes: attach-macos-late (and
+    # macos-late-tests.yml's late-check) share this group.
+    concurrency:
+      group: macos-late-tests-${{ github.sha }}
+      cancel-in-progress: false
+    steps: *release-steps
+
   # The release waits for the macOS builds only a bounded time (its "Wait a
   # bounded time for the macOS builds" step; GitHub's macOS pool runs dry, and
   # a job waiting for a runner is queued, not failed).  This job attaches
@@ -6325,7 +5949,9 @@ jobs:
           mkdir -p "$base/old/source" "$base/new/source" "$base/prev"
           # The source as the tags have it, without a versioned top directory.
           git archive --format=tar HEAD | tar -x -C "$base/new/source"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/prev.tar.gz" "https://github.com/$REPO/archive/refs/tags/$prev.tar.gz"
+          # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
+          # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
+          curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o "$RUNNER_TEMP/prev.tar.gz" "https://github.com/$REPO/archive/refs/tags/$prev.tar.gz"
           tar xzf "$RUNNER_TEMP/prev.tar.gz" --strip-components=1 -C "$base/old/source"
           gh release download "$prev" --repo "$REPO" --dir "$base/prev" --pattern '*.deb' --pattern '*.rpm' \
             || echo "::notice::$prev has no .deb or .rpm to download; only the source is compared."
@@ -6474,7 +6100,9 @@ jobs:
             # compared with the same file of the previous release (packed, every
             # file showed as deleted and added; checked 2026-12-23).
             src="$RUNNER_TEMP/source-$side.tar.gz"
-            if curl -fsSL --retry 3 -o "$src" "https://github.com/$REPO/archive/refs/tags/$tag.tar.gz"; then
+            # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
+            # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
+            if curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o "$src" "https://github.com/$REPO/archive/refs/tags/$tag.tar.gz"; then
               mkdir -p "$base/$side/source"
               tar xzf "$src" --strip-components=1 -C "$base/$side/source"
               rm -f "$src"
@@ -6551,7 +6179,20 @@ jobs:
   build-riscv64-wheels:
     needs: [build-ubuntu]
     if: startsWith(github.ref, 'refs/tags/')
+    # id-token / attestations: only for that workflow's store job, which runs
+    # on main and never for a call; GitHub checks a called workflow's
+    # permissions against the caller's before it starts.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/riscv64-wheels.yml
+    # Read-only: sets prebuilt on main come from R2 (ROADMAP 28.39) instead
+    # of emulated compiling each.  Never the write keys.
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+      PREBUILT_R2_READ_ACCESS_KEY_ID: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
+      PREBUILT_R2_READ_SECRET_ACCESS_KEY: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
 
   # Deploy to Launchpad PPA - Matrix strategy for parallel uploads
   # The post-quantum C module on aarch64 and riscv64 (pq-native-arch.yml):
@@ -8821,7 +8462,9 @@ jobs:
           # checksum verification for every user.  `curl -f -o` also CREATES the
           # file on failure, so `[ -f ]` could hash an empty file: a plausible
           # checksum that is simply wrong.  `[ -s ]` is the honest guard.
-          curl -sSfL -o /tmp/sysmanage-agent.tar.gz "$TARBALL_URL" || {
+          # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
+          # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
+          curl -sSfL --retry 8 --retry-delay 45 --retry-all-errors -o /tmp/sysmanage-agent.tar.gz "$TARBALL_URL" || {
             echo "::error::Could not download /tmp/sysmanage-agent.tar.gz from $TARBALL_URL"
             exit 1
           }
@@ -9217,7 +8860,9 @@ jobs:
             exit 0
           fi
           TARBALL_URL="https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${VERSION}.tar.gz"
-          curl -fsSL -o /tmp/upstream.tar.gz "$TARBALL_URL"
+          # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
+          # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
+          curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o /tmp/upstream.tar.gz "$TARBALL_URL"
           SHA=$(sha256sum /tmp/upstream.tar.gz | awk '{print $1}')
           SIZE=$(stat -c%s /tmp/upstream.tar.gz)
 
@@ -9332,7 +8977,9 @@ jobs:
             exit 0
           fi
           TARBALL_URL="https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${VERSION}.tar.gz"
-          curl -fsSL -o /tmp/upstream.tar.gz "$TARBALL_URL"
+          # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
+          # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
+          curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o /tmp/upstream.tar.gz "$TARBALL_URL"
           # shellcheck disable=SC2034  # computed but never used by this OpenBSD render
           SHA=$(sha256sum /tmp/upstream.tar.gz | awk '{print $1}')
           SIZE=$(stat -c%s /tmp/upstream.tar.gz)
@@ -9479,7 +9126,9 @@ jobs:
             exit 0
           fi
           TARBALL_URL="https://github.com/bceverly/sysmanage-agent/archive/refs/tags/v${VERSION}.tar.gz"
-          curl -fsSL -o "/tmp/sysmanage-agent-${VERSION}.tar.gz" "$TARBALL_URL"
+          # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
+          # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
+          curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o "/tmp/sysmanage-agent-${VERSION}.tar.gz" "$TARBALL_URL"
           DISTFILE="/tmp/sysmanage-agent-${VERSION}.tar.gz"
           BLAKE2S=$(rhash --blake2s "$DISTFILE" | awk '{print $1}')
           SHA512=$(sha512sum "$DISTFILE" | awk '{print $1}')

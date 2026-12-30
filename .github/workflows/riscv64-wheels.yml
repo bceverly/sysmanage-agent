@@ -24,10 +24,33 @@
 # from the default branch, and the release workflow runs on tags -- so this
 # workflow also runs on main (when dependencies change, and monthly) to keep a
 # cache every release can restore.  A release that finds it costs ~1 minute.
+#
+# That cache missed anyway (every release on 2026-12-30: evicted, or locked
+# out of tag runs), so the main runs also keep each set in the prebuilt store
+# (scripts/prebuilt.py, ROADMAP 28.39): packed here, stored and recorded in
+# prebuilt/foreign-wheels.lock by prebuilt-store.yml.  A release takes a set
+# from there only when its bytes match that lock in the commit being
+# released and carry prebuilt-store.yml's attestation from main
+# (.github/actions/prebuilt-fetch); otherwise it builds the set, as before.
 name: Foreign-processor wheels (riscv64, ppc64le, s390x)
 
 on:
   workflow_call:
+    # Read-only keys for the prebuilt store; without them every set builds.
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID:
+        required: false
+      PREBUILT_R2_READ_ACCESS_KEY_ID:
+        required: false
+      PREBUILT_R2_READ_SECRET_ACCESS_KEY:
+        required: false
+      # Only for the store job, which never runs for a call (it needs this
+      # workflow on main); declared because a called workflow may name only
+      # the secrets it declares.  Never pass them.
+      SYSMANAGE_APP_CLIENT_ID:
+        required: false
+      SYSMANAGE_APP_PRIVATE_KEY:
+        required: false
   workflow_dispatch:
   schedule:
     - cron: "17 3 1 * *"  # monthly: keeps the cache from expiring unused
@@ -63,6 +86,14 @@ env:
   # (toomanyrequests, pq-native-arch riscv64, 2026-12-23).  The digest pins
   # the same image whichever registry serves it.
   BINFMT_IMAGE: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+  # The prebuilt store (.github/actions/prebuilt-fetch): this workflow's lock
+  # file, and what a set's key covers besides its image and matrix values --
+  # the cache key's files and this workflow (its build commands).
+  PREBUILT_LOCK: prebuilt/foreign-wheels.lock
+  PREBUILT_INPUTS: >-
+    requirements-lock.txt requirements-lock-pip.txt requirements-lock-build.txt
+    scripts/requirements_lock.py installer/python/pinned_python.py
+    .github/workflows/riscv64-wheels.yml
 
 jobs:
   wheels:
@@ -103,6 +134,7 @@ jobs:
             esm.ubuntu.com:443
             files.pythonhosted.org:443
             index.crates.io:443
+            *.r2.cloudflarestorage.com:443
             mirror.gcr.io:443
             objects.githubusercontent.com:443
             packages.microsoft.com:443
@@ -116,6 +148,7 @@ jobs:
             sh.rustup.rs:443
             static.crates.io:443
             static.rust-lang.org:443
+            tuf-repo-cdn.sigstore.dev:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,8 +169,31 @@ jobs:
           path: ${{ matrix.arch }}-wheels
           key: ${{ matrix.arch }}-wheels-locked-${{ matrix.release }}-${{ hashFiles('requirements-lock.txt', 'requirements-lock-pip.txt', 'requirements-lock-build.txt', 'scripts/requirements_lock.py', 'installer/python/pinned_python.py') }}
 
+      - name: The build image
+        id: image
+        env:
+          RELEASE: ${{ matrix.release }}
+        run: echo "ref=$(sh scripts/pinned_image.sh "ubuntu:$RELEASE")" >> "$GITHUB_OUTPUT"
+
+      # The prebuilt store before any build: used only when the bytes match
+      # $PREBUILT_LOCK in this commit and carry prebuilt-store.yml's
+      # attestation from main.  A miss, or any problem, builds.
+      - name: Take ${{ matrix.arch }} wheels from the prebuilt store
+        id: prebuilt
+        uses: ./.github/actions/prebuilt-fetch
+        with:
+          item: wheels-${{ matrix.arch }}-${{ matrix.release }}
+          inputs: ${{ env.PREBUILT_INPUTS }}
+          values: ${{ steps.image.outputs.ref }}
+          lock: ${{ env.PREBUILT_LOCK }}
+          dest: ${{ matrix.arch }}-wheels
+          fetch: ${{ steps.cache.outputs.cache-hit != 'true' }}
+          account-id: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
+
       - name: Enable ${{ matrix.arch }} emulation
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
         run: |
           # Ubuntu 26.04 runners made qemu-user-static a virtual package
           # ("no installation candidate", v3.16.0.0); register the
@@ -146,7 +202,7 @@ jobs:
           docker run --rm --platform "linux/${{ matrix.arch }}" "$(sh scripts/pinned_image.sh "ubuntu:${{ matrix.release }}")" uname -m
 
       - name: Build ${{ matrix.arch }} wheels
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
         env:
           RELEASE: ${{ matrix.release }}
           ARCH: ${{ matrix.arch }}
@@ -212,3 +268,36 @@ jobs:
           name: ${{ matrix.arch }}-wheels-${{ matrix.release }}
           path: ${{ matrix.arch }}-wheels/*.whl
           retention-days: 7
+
+      # On main only, and only a set the lock does not have yet: handed to
+      # prebuilt-store.yml (the "store" job below).
+      - name: Hand ${{ matrix.arch }} wheels to the prebuilt store
+        if: >-
+          github.ref == 'refs/heads/main' && steps.prebuilt.outputs.locked != 'true'
+          && contains(github.workflow_ref, '/.github/workflows/riscv64-wheels.yml@')
+        uses: ./.github/actions/prebuilt-pack
+        with:
+          item: wheels-${{ matrix.arch }}-${{ matrix.release }}
+          key: ${{ steps.prebuilt.outputs.key }}
+          src: ${{ matrix.arch }}-wheels
+
+  # Stores the sets packed above, signs them and records them in
+  # prebuilt/foreign-wheels.lock (prebuilt-store.yml).  Main only: the write
+  # key is in the `prebuild` environment, which only main can use.
+  store:
+    needs: [wheels]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && contains(github.workflow_ref, '/.github/workflows/riscv64-wheels.yml@')
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/prebuilt-store.yml
+    with:
+      lock: prebuilt/foreign-wheels.lock
+      title: foreign-processor wheels
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+      SYSMANAGE_APP_CLIENT_ID: ${{ secrets.SYSMANAGE_APP_CLIENT_ID }}
+      SYSMANAGE_APP_PRIVATE_KEY: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
