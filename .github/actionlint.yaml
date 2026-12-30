@@ -8,3 +8,13 @@
 self-hosted-runner:
   labels:
     - ubuntu-26.04
+
+# The store job reads the write key from its `prebuild` environment, which
+# actionlint cannot see.  Declaring the names under workflow_call instead
+# made GitHub fill them from the caller (who never passes them) and hide the
+# environment's values: the first store run read an empty key (2026-12-30).
+# Ignored for these two names in this one file only.
+paths:
+  .github/workflows/prebuilt-store.yml:
+    ignore:
+      - 'property "prebuilt_r2_write_(access_key_id|secret_access_key)" is not defined'

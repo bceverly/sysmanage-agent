@@ -254,9 +254,10 @@ def test_key_globs_expand_like_hashfiles(tmp_path, monkeypatch):
     (tmp_path / "d" / "e").mkdir(parents=True)
     Path("d/a").write_text("1", encoding="utf-8")
     Path("d/e/b").write_text("2", encoding="utf-8")
-    assert prebuilt.expand_inputs(["d/**"]) == ["d/a", "d/e/b"]
+    Path("d/.h").write_text("3", encoding="utf-8")
+    assert prebuilt.expand_inputs(["d/**"]) == ["d/.h", "d/a", "d/e/b"]
     assert prebuilt.compute_key("i", ["d/**"], []) == prebuilt.compute_key(
-        "i", ["d/e/b", "d/a"], []
+        "i", ["d/e/b", "d/a", "d/.h"], []
     )
     with pytest.raises(FileNotFoundError):
         prebuilt.expand_inputs(["nothing/**"])

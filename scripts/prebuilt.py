@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import gzip
+import glob
 import hashlib
 import hmac
 import io
@@ -92,7 +93,15 @@ def expand_inputs(patterns: list[str]) -> list[str]:
                 raise FileNotFoundError(f"key input {pattern} is not a file")
             names.add(pattern)
             continue
-        found = [p.as_posix() for p in Path().glob(pattern) if p.is_file()]
+        # glob.glob, not Path.glob: before Python 3.13 Path.glob's "**"
+        # matches folders only, so a 3.11 or 3.12 runner found no files
+        # (and computed different keys from a 3.13+ one).  Hidden files
+        # count, as in hashFiles.
+        found = [
+            Path(p).as_posix()
+            for p in glob.glob(pattern, recursive=True, include_hidden=True)
+            if Path(p).is_file()
+        ]
         if not found:
             raise FileNotFoundError(f"key input {pattern} matches no file")
         names.update(found)
@@ -221,6 +230,8 @@ def unpack(archive: Path, dest: Path) -> None:
     """Extract with tarfile's 'data' filter: no absolute paths, no ..,
     no links out of dest, no device files."""
     dest.mkdir(parents=True, exist_ok=True)
+    # The "data" filter refuses absolute paths, .. and links out of dest.
+    # nosemgrep: trailofbits.python.tarfile-extractall-traversal.tarfile-extractall-traversal
     with tarfile.open(archive, "r:gz") as tar:
         tar.extractall(dest, filter="data")  # nosec B202 -- data filter
 

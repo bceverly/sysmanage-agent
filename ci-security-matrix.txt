@@ -18,7 +18,7 @@ action:ossf/scorecard-action | 23f22cd43608 | 23f22cd43608 | - | 23f22cd43608 | 
 action:snyk/actions/node | 9adf32b11215 | - | - | - | -
 action:snyk/actions/python | - | 9adf32b11215 | - | - | -
 action:step-security/harden-runner | 2729a7c62761 | 2729a7c62761 | 2729a7c62761 | 2729a7c62761 | -
-action:trufflesecurity/trufflehog | 1b6c76a75e7c | 1b6c76a75e7c | - | 1b6c76a75e7c | -
+action:trufflesecurity/trufflehog | 3dc82c45120c | 3dc82c45120c | - | 3dc82c45120c | -
 ci:bandit | gating | gating | gating | - | D: OPEN: bandit runs in make lint only (scripts/ and screenshots/)
 ci:codeql | advisory | advisory | - | advisory | P: private repository: CodeQL needs GitHub Advanced Security
 ci:eslint-security | gating | - | - | - | S: the server's frontend, gating at zero errors and warnings (OPEN: Pro+ runs it in make security-frontend only)
@@ -56,5 +56,5 @@ pin:semgrep | ==1.189.0 | ==1.189.0 | ==1.189.0 | ==1.189.0 | -
 pin:vulture | ==2.16 | ==2.16 | ==2.16 | ==2.16 | -
 pin:zizmor | ==1.33.1 | ==1.33.1 | ==1.33.1 | ==1.33.1 | -
 supply:continue-on-error | no | no | no | no | -
-trigger:security-ci | pr+push | pr+push | manual/tag | manual/tag | P: private repository: rationed self-hosted minutes, manual / tag CI; D: no ci.yml / security.yml: each docs check is its own push + PR workflow
-trigger:supply-chain | pull_request,push,workflow_dispatch | pull_request,push,workflow_dispatch | workflow_dispatch | pull_request,push,workflow_dispatch | P: private repository: rationed self-hosted minutes, manual / tag CI
+trigger:security-ci | pr+push | pr+push | pr+push | manual/tag | D: no ci.yml / security.yml: each docs check is its own push + PR workflow
+trigger:supply-chain | pull_request,push,workflow_dispatch | pull_request,push,workflow_dispatch | pull_request,push,workflow_dispatch | pull_request,push,workflow_dispatch | -

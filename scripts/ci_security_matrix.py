@@ -82,7 +82,6 @@ SECURITY_ACTIONS = (
 
 # Every intentional difference: {fact: {repo: reason}}.  A repository named
 # here may differ from the others on that fact; every other one must agree.
-_PRIVATE = "private repository: rationed self-hosted minutes, manual / tag CI"
 DECLARED = {
     "ci:codeql": {
         "sysmanage-professional-plus": "private repository: CodeQL needs GitHub Advanced Security",
@@ -142,14 +141,12 @@ DECLARED = {
     },
     "ci:pylint": {"sysmanage-docs": "OPEN: pylint runs in make lint only"},
     "trigger:security-ci": {
-        "sysmanage-professional-plus": _PRIVATE,
         "sysmanage-docs": "no ci.yml / security.yml: each docs check is its own push + PR workflow",
     },
     "local:bandit-config": {
         "sysmanage-agent": "skips need reasons: .bandit (subprocess-heavy agent: B603/B607)",
         "sysmanage-docs": "skips need reasons: .bandit (generated seed SQL: B608)",
     },
-    "trigger:supply-chain": {"sysmanage-professional-plus": _PRIVATE},
     "pin:safety": {"sysmanage-docs": "safety does not run here (see ci:safety)"},
     "pin:safety-schemas": {
         "sysmanage-docs": "safety does not run here (see ci:safety)"
