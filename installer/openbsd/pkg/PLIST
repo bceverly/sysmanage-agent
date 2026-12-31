@@ -382,6 +382,7 @@ libexec/sysmanage-agent/src/sysmanage_agent/collection/time_service.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/time_service_config.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/ubuntu_release_policy.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_apply_batch.py
+libexec/sysmanage-agent/src/sysmanage_agent/collection/update_apply_bsd.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_base.py
 libexec/sysmanage-agent/src/sysmanage_agent/collection/update_detection_bsd.py
