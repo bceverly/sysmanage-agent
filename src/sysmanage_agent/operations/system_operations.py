@@ -56,9 +56,11 @@ class SystemOperations:  # pylint: disable=too-many-instance-attributes
         """Get detailed system information and send all data to server."""
         return await self.system_control.get_detailed_system_info()
 
-    async def update_system(self) -> Dict[str, Any]:
+    async def update_system(
+        self, parameters: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
         """Update the system packages."""
-        return await self.system_control.update_system()
+        return await self.system_control.update_system(parameters)
 
     async def restart_service(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Restart a system service."""

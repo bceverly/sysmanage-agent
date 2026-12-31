@@ -227,15 +227,19 @@ class SystemControl:
             return {"success": False, "error": str(error)}
 
     async def update_system(
-        self,
+        self, parameters: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:  # NOSONAR - async required by interface
-        """Apply every routine update this host's scan finds (system_update)."""
+        """Apply every routine update this host's scan finds (system_update).
+        ``parameters`` may carry a Mac's volume owner password, still
+        encrypted to this host (operations/macos_volume_owner)."""
         # pylint: disable-next=import-outside-toplevel
         from src.sysmanage_agent.operations import system_update
 
         try:
             return await system_update.update_system(
-                self.agent_instance, UpdateDetector().get_available_updates
+                self.agent_instance,
+                UpdateDetector().get_available_updates,
+                parameters,
             )
         except Exception as error:
             self.logger.error(_("Failed to update system: %s"), error)

@@ -43,9 +43,11 @@ class SystemOperationsDelegator:
         """Uninstall multiple packages using the appropriate package manager."""
         return await self.system_ops.uninstall_packages(parameters)
 
-    async def update_system(self) -> Dict[str, Any]:
+    async def update_system(
+        self, parameters: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
         """Update the system using the default package manager."""
-        return await self.system_ops.update_system()
+        return await self.system_ops.update_system(parameters)
 
     async def restart_service(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Restart a system service."""

@@ -22,6 +22,8 @@ HANDLERS = {
     "macos_volume_owner.py",
     "volume_owner_crypto.py",
     "update_detection_macos_apply.py",
+    # Hands the still-encrypted envelope from update_system to apply_updates.
+    "system_update.py",
 }
 SECRET_NAMES = {"password", "plaintext", "envelope", "credential", "derived"}
 

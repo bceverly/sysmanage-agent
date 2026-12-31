@@ -104,6 +104,15 @@ failed = 0
 for wheel, module in modules:
     try:
         importlib.import_module(module)
+    except ModuleNotFoundError as error:
+        # Pillow's Tk bridge needs tkinter, which a release's own Python
+        # ships separately (python3-tk); SysManage never uses Tk.  Any other
+        # missing module is a failure.
+        if error.name != "tkinter":
+            failed += 1
+            print(f"  FAIL {module} ({wheel}): {type(error).__name__}: {error}")
+        else:
+            print(f"  skip {module} ({wheel}): needs tkinter (not used)")
     except Exception as error:  # pylint: disable=broad-exception-caught
         failed += 1
         print(f"  FAIL {module} ({wheel}): {type(error).__name__}: {error}")

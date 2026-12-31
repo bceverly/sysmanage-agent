@@ -24,8 +24,11 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from src.security import volume_owner_crypto as crypto
 from src.sysmanage_agent.collection.update_detection_macos import MacOSUpdateDetector
 from src.sysmanage_agent.operations import macos_volume_owner as vo
+from src.sysmanage_agent.core.agent_utils import MessageProcessor
 from src.sysmanage_agent.operations import release_upgrade_probe as probe
+from src.sysmanage_agent.operations import system_update
 from src.sysmanage_agent.operations.system_control import SystemControl
+from src.sysmanage_agent.operations.system_operations import SystemOperations
 
 REAL_CREDENTIAL_FROM = vo.credential_from
 PASSWORD = "Hunter2-volume-owner-pw"  # nosec B105  # a test value
@@ -319,3 +322,72 @@ def test_nothing_is_logged_with_the_password(host_key, caplog):
         vo.run_with_password(ECHO, credential, timeout=30)
     vo.credential_from({vo.PARAMETER: {"unavailable": "vault_unavailable"}})
     assert PASSWORD not in caplog.text
+
+
+# --- update_system on the Mac -------------------------------------------------
+
+
+def _scan(*updates):
+    return Mock(return_value={"available_updates": list(updates)})
+
+
+BREW_UPDATE = {"package_name": "vim", "package_manager": "homebrew"}
+
+
+@pytest.mark.asyncio
+async def test_update_system_hands_the_password_on_for_a_macos_update():
+    envelope = {"v": 1, "ciphertext": "opaque"}
+    agent = Mock(apply_updates=AsyncMock(return_value={"success": True}))
+    result = await system_update.update_system(
+        agent, _scan(dict(MAC_UPDATE), BREW_UPDATE), {vo.PARAMETER: envelope}
+    )
+    assert result["success"]
+    sent = agent.apply_updates.await_args[0][0]
+    # Still the ciphertext: apply_updates opens it, uses it, wipes it.
+    assert sent[vo.PARAMETER] is envelope
+    assert [p["package_manager"] for p in sent["packages"]] == [
+        "mac_app_store",
+        "homebrew",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_update_system_drops_the_password_without_a_macos_update():
+    agent = Mock(apply_updates=AsyncMock(return_value={"success": True}))
+    await system_update.update_system(
+        agent, _scan(BREW_UPDATE), {vo.PARAMETER: {"v": 1, "ciphertext": "opaque"}}
+    )
+    assert vo.PARAMETER not in agent.apply_updates.await_args[0][0]
+
+
+@pytest.mark.asyncio
+async def test_update_system_without_a_password_sends_none():
+    agent = Mock(apply_updates=AsyncMock(return_value={"success": True}))
+    await system_update.update_system(agent, _scan(dict(MAC_UPDATE)))
+    assert agent.apply_updates.await_args[0][0] == {"packages": [MAC_UPDATE]}
+
+
+@pytest.mark.asyncio
+async def test_the_update_system_command_passes_its_parameters_through():
+    """From the command handler to apply_updates: the handler table, the
+    delegators and SystemControl all carry the command's parameters."""
+    envelope = {"unavailable": "no_host_certificate"}
+    agent = Mock(apply_updates=AsyncMock(return_value={"success": True}))
+    control = SystemControl(agent)
+    agent.update_system = control.update_system
+    handler = MessageProcessor(agent, Mock())._get_command_handlers()["update_system"]
+    with patch(
+        "src.sysmanage_agent.operations.system_control.UpdateDetector"
+    ) as detector:
+        detector.return_value.get_available_updates = _scan(dict(MAC_UPDATE))
+        await handler({vo.PARAMETER: envelope})
+    assert agent.apply_updates.await_args[0][0][vo.PARAMETER] is envelope
+
+
+@pytest.mark.asyncio
+async def test_the_delegators_carry_the_update_system_parameters():
+    params = {vo.PARAMETER: {"unavailable": "vault_unavailable"}}
+    ops = SystemOperations.__new__(SystemOperations)
+    ops.system_control = Mock(update_system=AsyncMock(return_value={"success": True}))
+    await ops.update_system(params)
+    ops.system_control.update_system.assert_awaited_once_with(params)

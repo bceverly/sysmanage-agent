@@ -273,6 +273,10 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
+          # The cross steps ran this digest as amd64; Docker's image store keeps
+          # one platform per digest and refuses to pull the target's over it
+          # ("cannot overwrite digest", exit 125 on all four legs, 2026-12-31).
+          docker rmi "$IMAGE" >/dev/null 2>&1 || true
           docker run --rm --platform "$PLATFORM" -v "$PWD:/w:ro" -w /w "$IMAGE" sh -euc '
             echo "machine: $(uname -m)"
             # aarch64 has a cryptography wheel (cross-check against
