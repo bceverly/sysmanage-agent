@@ -5,7 +5,7 @@
 1 src/database/alembic/versions/9ad14cccd903_add_installation_request_tracking.py
 2 src/database/base.py
 15 src/database/models.py
-11 src/database/queue_manager.py
+8 src/database/queue_manager.py
 1 src/database/registration_nonce.py
 1 src/i18n/__init__.py
 2 src/security/client_tls.py
@@ -38,7 +38,6 @@
 2 src/sysmanage_agent/cloud_backup/runner.py
 7 src/sysmanage_agent/collection/antivirus_collection.py
 1 src/sysmanage_agent/collection/boot_unlock.py
-1 src/sysmanage_agent/collection/brew_as_owner.py
 4 src/sysmanage_agent/collection/certificate_collection.py
 2 src/sysmanage_agent/collection/commercial_antivirus_collection.py
 1 src/sysmanage_agent/collection/commercial_av_parsers.py
@@ -92,7 +91,7 @@
 4 src/sysmanage_agent/collection/time_service.py
 2 src/sysmanage_agent/collection/time_service_config.py
 1 src/sysmanage_agent/collection/update_detection_base.py
-16 src/sysmanage_agent/collection/update_detection_bsd.py
+11 src/sysmanage_agent/collection/update_detection_bsd.py
 3 src/sysmanage_agent/collection/update_detection_linux.py
 3 src/sysmanage_agent/collection/update_detection_macos.py
 4 src/sysmanage_agent/collection/update_detection_macos_apply.py

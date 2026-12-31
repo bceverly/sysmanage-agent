@@ -184,7 +184,7 @@ class BSDUpdateApplyMixin:
             return subprocess.CompletedProcess([], 1, "", error or "")
         logger.info("Running FreeBSD release upgrade to %s", target)
         release_upgrade_resume.write_marker(
-            release_upgrade.freebsd_release(target), None
+            release_upgrade.freebsd_release(target or ""), None
         )
         done = subprocess.run(  # nosec B602 # built from a validated version
             command,
@@ -244,7 +244,7 @@ class BSDUpdateApplyMixin:
             package: Package dict with upgrade info.
             results: Results dict to populate.
         """
-        package_name = package.get("package_name")
+        package_name = str(package.get("package_name") or "")
         logger.info("Applying FreeBSD upgrade: %s", package_name)
 
         try:
