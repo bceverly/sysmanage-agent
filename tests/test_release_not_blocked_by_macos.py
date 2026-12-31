@@ -113,6 +113,27 @@ def test_the_linux_built_package_ships_only_when_no_mac_package_settled():
     assert f'"{PKG_JOB} on Linux (fallback)"' in legs
 
 
+def test_one_macos_package_build_behind_a_toggle():
+    """ROADMAP 28.38, "One macOS package build": the repository variable
+    MACOS_PKG_BUILDER=linux turns the Mac build and its retry chain off and
+    the release ships the Linux-built package, said so in its notes.  The
+    server has no such switch yet: its Mac job also builds sysmanage-nginx
+    for macOS and signs the Full Disk Access profile."""
+    if SERVER:
+        pytest.skip("the server's Mac job makes more than the package")
+    jobs = _jobs()
+    assert jobs[ATTEMPTS[0]]["if"] == "${{ vars.MACOS_PKG_BUILDER != 'linux' }}"
+    # The retries run only after a failed or canceled first attempt, so a
+    # skipped first attempt skips the whole chain.
+    for retry in ATTEMPTS[1:]:
+        check = jobs[_needs(jobs[retry])[0]]
+        assert "result == 'failure'" in check["if"]
+    step = _step(jobs["release"], "Leave out the macOS builds that had not settled")
+    assert step["env"]["PKG_BUILDER"] == "${{ vars.MACOS_PKG_BUILDER }}"
+    assert '[ "$PKG_BUILDER" = linux ]' in step["run"]
+    assert "the one macOS package build" in step["run"]
+
+
 def test_the_macos_package_is_not_a_required_artifact():
     run = _step(_jobs()["release"], "Check every required package is here")["run"]
     assert PKG_ARTIFACT not in run

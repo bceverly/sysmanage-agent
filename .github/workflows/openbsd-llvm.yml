@@ -1,0 +1,214 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# OpenBSD's own clang and lld, built to run on Linux
+# (installer/cross/openbsd-llvm.sh, ROADMAP 28.37): the compiler of the
+# release's cross-built OpenBSD arm64 and riscv64 packages
+# (build-openbsd-packages-cross), so they carry retguard and execute-only
+# text as OpenBSD's own builds do.  One toolchain per release (7.9 builds
+# with LLVM 19, 8.0 with LLVM 22), about an hour each, so made once: the
+# release calls this workflow, and it also runs on main by itself (when an
+# input changes, and weekly), keeping each toolchain in the prebuilt store
+# (scripts/prebuilt.py) through prebuilt-store.yml.  A release takes one
+# from there only when its bytes match prebuilt/openbsd-llvm.lock in the
+# commit being released and carry prebuilt-store.yml's attestation from
+# main; otherwise it builds it here.  Either way the toolchain reaches the
+# packaging legs as the artifact openbsd-llvm-<NAME> (a tarball: artifacts
+# keep no file modes).  Same file in sysmanage and sysmanage-agent.
+name: OpenBSD compiler
+
+on:
+  workflow_call:
+    # Read-only keys for the prebuilt store; without them every leg builds.
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID:
+        required: false
+      PREBUILT_R2_READ_ACCESS_KEY_ID:
+        required: false
+      PREBUILT_R2_READ_SECRET_ACCESS_KEY:
+        required: false
+      # Only for the store job, which never runs for a call (it needs this
+      # workflow on main); declared because a called workflow may name only
+      # the secrets it declares.  Never pass them.
+      SYSMANAGE_APP_CLIENT_ID:
+        required: false
+      SYSMANAGE_APP_PRIVATE_KEY:
+        required: false
+  workflow_dispatch:
+  schedule:
+    - cron: "37 5 * * 0"  # weekly: a runner image or mirror change shows
+  push:
+    branches: [main]
+    paths:
+      - "installer/cross/openbsd-llvm.sh"
+      - "installer/cross/openbsd-targets"
+      - "installer/cross/openbsd_targets.py"
+      - "installer/cross/tools.txt"
+      - "installer/cross/lib.sh"
+      - "scripts/prebuilt.py"
+      - ".github/workflows/openbsd-llvm.yml"
+
+# A newer push to main supersedes a running one; a release's call and
+# scheduled runs never cancel.
+concurrency:
+  group: openbsd-llvm-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') }}
+
+permissions:
+  contents: read
+
+env:
+  # What a toolchain's key covers besides its release: the recipe, the
+  # pinned sources and tools, and this workflow.
+  PREBUILT_INPUTS: >-
+    installer/cross/openbsd-llvm.sh installer/cross/openbsd-targets
+    installer/cross/openbsd_targets.py installer/cross/tools.txt
+    installer/cross/lib.sh .github/workflows/openbsd-llvm.yml
+
+jobs:
+  # See the top of this file.  Optional, as the packaging legs that use it.
+  openbsd-llvm:
+    name: OpenBSD ${{ matrix.release }} compiler
+    runs-on: ubuntu-26.04
+    timeout-minutes: 300
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: openbsd79, release: '7.9'}
+          - {name: openbsd80, release: '8.0'}
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # Allowed: GitHub's own (scripts/check_harden_runner.py, GITHUB_BASE),
+          # the prebuilt store and its attestation check, apt's Ubuntu and
+          # Microsoft archives, PyPI (CMake and Ninja, tools.txt), the OpenBSD
+          # mirror (src.tar.gz) and GitHub's release downloads (upstream's
+          # llvm-project tarball).  A new endpoint: add it here.
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.blob.storage.azure.net:443
+            *.r2.cloudflarestorage.com:443
+            tuf-repo-cdn.sigstore.dev:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            esm.ubuntu.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+            packages.microsoft.com:443
+            pypi.org:443
+            files.pythonhosted.org:443
+            cdn.openbsd.org:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Made on main by this workflow and kept in the prebuilt store: used
+      # only when the bytes match prebuilt/openbsd-llvm.lock in this commit
+      # and carry prebuilt-store.yml's attestation; otherwise built below.
+      - name: Take the toolchain from the prebuilt store
+        id: prebuilt
+        uses: ./.github/actions/prebuilt-fetch
+        with:
+          item: openbsd-llvm-${{ matrix.name }}
+          inputs: ${{ env.PREBUILT_INPUTS }}
+          values: ${{ matrix.name }}
+          lock: prebuilt/openbsd-llvm.lock
+          dest: openbsd-llvm
+          account-id: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
+
+      - uses: ./.github/actions/harden-apt
+        if: steps.prebuilt.outputs.hit != 'true'
+
+      - name: Install the build machine's compiler
+        if: steps.prebuilt.outputs.hit != 'true'
+        run: |
+          MISSING=""
+          for p in clang lld llvm curl xz-utils; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || MISSING="$MISSING $p"
+          done
+          if [ -z "$MISSING" ]; then
+            echo "apt: all packages already present, skipping update/install"
+          else
+            echo "apt: installing:$MISSING"
+            sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
+            sudo apt-get install -y --no-install-recommends $MISSING
+          fi
+          clang --version | head -1
+
+      - name: Build OpenBSD ${{ matrix.release }}'s clang and lld
+        if: steps.prebuilt.outputs.hit != 'true'
+        env:
+          NAME: ${{ matrix.name }}
+        run: sh installer/cross/openbsd-llvm.sh "$NAME" "$PWD/openbsd-llvm"
+
+      - name: Check the toolchain
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -eu
+          eval "$(python3 -I installer/cross/openbsd_targets.py toolchain "$NAME")"
+          openbsd-llvm/bin/clang --version | head -1 | grep -qx "OpenBSD clang version $OBSD_LLVM_VERSION.*" ||
+            { echo "::error::openbsd-llvm is not OpenBSD $OBSD_RELEASE's clang $OBSD_LLVM_VERSION"; exit 1; }
+          openbsd-llvm/bin/ld.lld --version
+          tar -C openbsd-llvm -czf "openbsd-llvm-$NAME.tar.gz" .
+
+      - name: Upload the toolchain
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openbsd-llvm-${{ matrix.name }}
+          path: openbsd-llvm-${{ matrix.name }}.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
+      # On main only, and only a toolchain the lock lacks: handed to
+      # prebuilt-store.yml (the store job below).
+      - name: Hand the toolchain to the prebuilt store
+        if: >-
+          github.ref == 'refs/heads/main' && steps.prebuilt.outputs.locked != 'true'
+          && contains(github.workflow_ref, '/.github/workflows/openbsd-llvm.yml@')
+        uses: ./.github/actions/prebuilt-pack
+        with:
+          item: openbsd-llvm-${{ matrix.name }}
+          key: ${{ steps.prebuilt.outputs.key }}
+          src: openbsd-llvm
+
+  # Stores the toolchains packed above, signs them and records them in
+  # prebuilt/openbsd-llvm.lock (prebuilt-store.yml).  Main only: the write
+  # key is in the `prebuild` environment, which only main can use.
+  store:
+    needs: [openbsd-llvm]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && contains(github.workflow_ref, '/.github/workflows/openbsd-llvm.yml@')
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/prebuilt-store.yml  # zizmor: ignore[secrets-inherit] the store job reads the prebuild environment's write key, which a called workflow gets only through inherit; the caller is our own workflow on main
+    with:
+      lock: prebuilt/openbsd-llvm.lock
+      title: OpenBSD compiler
+    # inherit, not a list: a job in a called workflow gets its environment's
+    # secrets (prebuild's write key) only when the caller inherits; with an
+    # explicit list they are empty (2026-12-30, github/docs#44458,
+    # actions/runner#1490).  Runs on main only, our own workflow.
+    secrets: inherit  # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit -- needed so the called store job gets the prebuild environment key (see comment above); our own workflow, main only

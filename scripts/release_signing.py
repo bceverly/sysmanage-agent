@@ -3,8 +3,8 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 #
-# Sign the Alpine packages and build the signed FreeBSD pkg repositories of a
-# release, on the Linux runner that publishes it.
+# Sign the Alpine and NetBSD packages and build the signed FreeBSD pkg
+# repositories of a release, on the Linux runner that publishes it.
 #
 # THE CANONICAL COPY.  Synced to sysmanage by scripts/sync_repo_tooling.py --
 # do not hand-edit the copy.
@@ -30,6 +30,12 @@
 #   release_signing.py pkg-repo KEY.pem OUTDIR FILE.pkg...
 #       copy each FreeBSD package into OUTDIR/<ABI>/All/ and write that ABI's
 #       signed catalog (meta.conf, packagesite.pkg, data.pkg).
+#   release_signing.py netbsd-sign KEY.pem CERT_OUT FILE.tgz...
+#       sign each sysmanage NetBSD package in place (the agent, the server
+#       and the companions sysmanage-nginx, -sudo and -postgresqlNN-server;
+#       pkg_install's X.509 format, see the NetBSD section) and write the
+#       certificate hosts trust (CERTIFICATE_ANCHOR_PKGS) to CERT_OUT; other
+#       files are skipped.
 #   release_signing.py public KEY.pem OUT
 #       write the public half (PEM), what hosts install to trust the key.
 """Re-sign Alpine packages and build signed FreeBSD pkg repositories."""
@@ -46,6 +52,7 @@ import shutil
 import subprocess  # nosec B404
 import sys
 import tarfile
+import tempfile
 import zlib
 from typing import Dict, List, Optional, Tuple
 
@@ -297,6 +304,251 @@ def pkg_repo(key, outdir: str, paths: List[str]) -> Dict[str, List[str]]:
     return stored_names
 
 
+# --- NetBSD -----------------------------------------------------------------
+# pkg_install's own signed-package format, what ``pkg_admin
+# x509-sign-package`` writes (pkgsrc pkgtools/pkg_install lib/pkg_signature.c
+# and lib/pkcs7.c): a BSD ar archive of ``+PKG_HASH`` (the package's SHA-512
+# per block), ``+PKG_SIGNATURE`` (a detached PKCS#7 signature over it, PEM,
+# no signed attributes) and the untouched package.  NetBSD's base pkg_add is
+# built with OpenSSL (HAVE_SSL), so every NetBSD host can check it with no
+# extra package: VERIFIED_INSTALLATION=always and CERTIFICATE_ANCHOR_PKGS in
+# the config pkg_add reads (``pkg_add -C FILE`` for one call).  A host with
+# no anchor still installs it (the signature is reported and ignored), and a
+# block that does not match its hash fails the install on every host.
+#
+# The certificate is made from the key on each run, with fixed fields: RSA
+# PKCS#1 v1.5 is deterministic, so it and every signature come out the same
+# bytes each time (the release-late pass signs again).  pkg_install wants a
+# signer that is not a CA and whose extended key usage is exactly code
+# signing plus e-mail protection.
+
+NETBSD_CERT = "sysmanage-pkg.crt"
+_AR_MAGIC = b"!<arch>\n"
+_NB_HASH = "+PKG_HASH"
+_NB_SIG = "+PKG_SIGNATURE"
+_NB_BLOCK = 65536
+# Ours, by file name and by the @name inside: the agent, the server and the
+# companion packages the release builds for NetBSD (sysmanage-nginx, and the
+# cross-built stand-ins sysmanage-sudo and sysmanage-postgresqlNN-server),
+# all checked against the one certificate.
+_NB_OURS = r"sysmanage-(?:(?:agent|nginx|sudo|postgresql\d+-server)-)?\d"
+_NB_PRODUCT = re.compile(_NB_OURS + r"[^/]*\.tgz", re.ASCII)
+_NB_NAME = re.compile(_NB_OURS + r"[A-Za-z0-9._+]*", re.ASCII)
+
+
+def netbsd_certificate(key) -> bytes:
+    """The self-signed signing certificate for ``key`` (PEM), the same bytes
+    for the same key."""
+    # pylint: disable-next=import-outside-toplevel
+    from cryptography import x509
+    from cryptography.x509.oid import (
+        ExtendedKeyUsageOID,
+        NameOID,
+    )  # pylint: disable=C0415
+    import datetime  # pylint: disable=import-outside-toplevel
+
+    public = key.public_key()
+    der = public.public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    name = x509.Name(
+        [
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "SysManage"),
+            x509.NameAttribute(NameOID.COMMON_NAME, "SysManage package signing"),
+        ]
+    )
+    utc = datetime.timezone.utc
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(public)
+        .serial_number(int.from_bytes(hashlib.sha256(der).digest()[:16], "big") >> 1)
+        .not_valid_before(datetime.datetime(2026, 1, 1, tzinfo=utc))
+        .not_valid_after(datetime.datetime(2099, 12, 31, 23, 59, 59, tzinfo=utc))
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .add_extension(
+            x509.KeyUsage(True, False, False, False, False, False, False, False, False),
+            critical=True,
+        )
+        .add_extension(
+            x509.ExtendedKeyUsage(
+                [ExtendedKeyUsageOID.CODE_SIGNING, ExtendedKeyUsageOID.EMAIL_PROTECTION]
+            ),
+            critical=False,
+        )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(public), critical=False
+        )
+        .sign(key, hashes.SHA256())
+    )
+    return cert.public_bytes(serialization.Encoding.PEM)
+
+
+def _ar_member(name: str, data: bytes) -> bytes:
+    """One BSD ar member (``#1/<len>`` long names, as libarchive writes)."""
+    raw = name.encode("ascii")
+    if len(raw) > 16 or b" " in raw:
+        field, data = f"#1/{len(raw)}".encode(), raw + data
+    else:
+        field = raw
+    head = b"%-16s%-12d%-6d%-6d%-8o%-10d`\n" % (field, _MTIME, 0, 0, 0o644, len(data))
+    return head + data + (b"\n" if len(data) % 2 else b"")
+
+
+def ar_members(data: bytes) -> List[Tuple[str, bytes]]:
+    """``(name, bytes)`` of each member of a BSD ar archive."""
+    if not data.startswith(_AR_MAGIC):
+        raise ValueError("not an ar archive")
+    found, pos = [], len(_AR_MAGIC)
+    while pos < len(data):
+        head = data[pos : pos + 60]
+        if len(head) != 60 or head[58:60] != b"`\n":
+            raise ValueError("broken ar member header")
+        field, size = head[:16].decode("ascii").rstrip(), int(head[48:58])
+        body = data[pos + 60 : pos + 60 + size]
+        if len(body) != size:
+            raise ValueError("short ar member")
+        if field.startswith("#1/"):
+            cut = int(field[3:])
+            field, body = body[:cut].decode("ascii"), body[cut:]
+        found.append((field, body))
+        pos += 60 + size + size % 2
+    return found
+
+
+def netbsd_package_name(data: bytes) -> Optional[str]:
+    """The ``@name`` of a NetBSD (pkgsrc) binary package, or None when
+    ``data`` is not one (OpenBSD packages have no ``+BUILD_INFO`` saying
+    OPSYS=NetBSD)."""
+    meta: Dict[str, str] = {}
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r|gz") as tar:
+            for member in tar:
+                if not member.name.startswith("+"):
+                    break
+                if member.name in ("+CONTENTS", "+BUILD_INFO"):
+                    meta[member.name] = (
+                        tar.extractfile(member).read().decode("utf-8", "replace")
+                    )
+    except (tarfile.TarError, OSError, EOFError, zlib.error):
+        return None
+    if "OPSYS=NetBSD" not in meta.get("+BUILD_INFO", "").splitlines():
+        return None
+    found = re.search(r"^@name (\S+)$", meta.get("+CONTENTS", ""), re.M)
+    return found.group(1) if found else None
+
+
+def _block_size(size: int) -> int:
+    # pkg_add reads the last block as size % block size, so a package that
+    # is an exact multiple of the block would never verify: take one less.
+    return _NB_BLOCK - 1 if size % _NB_BLOCK == 0 else _NB_BLOCK
+
+
+def netbsd_hash_file(data: bytes, pkgname: str) -> bytes:
+    """``+PKG_HASH``: pkg_install's version 1 hash file over ``data``."""
+    block = _block_size(len(data))
+    lines = [
+        "pkgsrc signature",
+        "",
+        "version: 1",
+        f"pkgname: {pkgname}",
+        "algorithm: SHA512",
+        f"block size: {block}",
+        f"file size: {len(data)}",
+        "",
+    ]
+    lines += [
+        hashlib.sha512(data[i : i + block]).hexdigest()
+        for i in range(0, len(data), block)
+    ]
+    return ("\n".join(lines) + "\nend pkgsrc signature\n").encode("ascii")
+
+
+def netbsd_sign(data: bytes, key, cert_pem: bytes, filename: str) -> bytes:
+    """``data`` (a NetBSD package, or one this signed before) wrapped in a
+    signed package."""
+    # pylint: disable-next=import-outside-toplevel
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import (
+        pkcs7,
+    )  # pylint: disable=C0415
+
+    if data.startswith(_AR_MAGIC):  # signed before (a re-run): sign the package inside
+        data = ar_members(data)[-1][1]
+    pkgname = netbsd_package_name(data)
+    if pkgname is None:
+        raise ValueError(f"{filename} is not a NetBSD package")
+    hash_file = netbsd_hash_file(data, pkgname)
+    signature = (
+        pkcs7.PKCS7SignatureBuilder()
+        .set_data(hash_file)
+        .add_signer(x509.load_pem_x509_certificate(cert_pem), key, hashes.SHA256())
+        .sign(
+            serialization.Encoding.PEM,
+            [pkcs7.PKCS7Options.DetachedSignature, pkcs7.PKCS7Options.NoAttributes,
+             pkcs7.PKCS7Options.Binary],
+        )
+    )  # fmt: skip
+    return _AR_MAGIC + b"".join(
+        (_ar_member(_NB_HASH, hash_file), _ar_member(_NB_SIG, signature),
+         _ar_member(os.path.basename(filename), data))
+    )  # fmt: skip
+
+
+def netbsd_verify(signed: bytes, cert_path: str) -> None:
+    """Raise unless ``signed`` checks as pkg_add checks it: the hash file's
+    blocks, sizes and name, then the PKCS#7 signature against ``cert_path``
+    as the only trust anchor (openssl smime, S/MIME signing purpose)."""
+    members = ar_members(signed)
+    if [m[0] for m in members[:2]] != [_NB_HASH, _NB_SIG] or len(members) != 3:
+        raise ValueError("not a signed NetBSD package")
+    hash_file, signature, data = members[0][1], members[1][1], members[2][1]
+    if hash_file != netbsd_hash_file(data, netbsd_package_name(data) or ""):
+        raise ValueError("+PKG_HASH does not match the package")
+    with tempfile.TemporaryDirectory() as folder:
+        hash_path, sig_path = os.path.join(folder, "hash"), os.path.join(folder, "sig")
+        for path, body in ((hash_path, hash_file), (sig_path, signature)):
+            with open(path, "wb") as out:
+                out.write(body)
+        done = subprocess.run(  # nosec B603 B607
+            ["openssl", "smime", "-verify", "-binary", "-inform", "PEM", "-in", sig_path,
+             "-content", hash_path, "-CAfile", cert_path, "-out", os.devnull],
+            check=False, capture_output=True,
+        )  # fmt: skip
+    if done.returncode != 0:
+        raise ValueError(
+            f"signature does not verify: {done.stderr.decode(errors='replace')}"
+        )
+
+
+def netbsd_sign_files(key, cert_out: str, paths: List[str]) -> int:
+    """Sign each sysmanage NetBSD package in place (other files are skipped)
+    and write the certificate hosts trust to ``cert_out``.  How many were
+    signed."""
+    cert = netbsd_certificate(key)
+    with open(cert_out, "wb") as out:
+        out.write(cert)
+    count = 0
+    for path in sorted(paths):
+        name = os.path.basename(path)
+        with open(path, "rb") as handle:
+            data = handle.read()
+        inner = ar_members(data)[-1][1] if data.startswith(_AR_MAGIC) else data
+        pkgname = netbsd_package_name(inner)
+        if not _NB_PRODUCT.fullmatch(name) or not _NB_NAME.fullmatch(pkgname or ""):
+            print(f"  skipped {name}: not a sysmanage NetBSD package")
+            continue
+        signed = netbsd_sign(data, key, cert, path)
+        netbsd_verify(signed, cert_out)
+        with open(path + ".tmp", "wb") as out:
+            out.write(signed)
+        os.replace(path + ".tmp", path)
+        print(f"  signed {name}")
+        count += 1
+    return count
+
+
 # --- command line -----------------------------------------------------------
 
 
@@ -313,6 +565,9 @@ def main(argv: List[str]) -> int:
         if not pkg_repo(key, argv[2], argv[3:]):
             print("ERROR: no FreeBSD package to put in the repository", file=sys.stderr)
             return 1
+        return 0
+    if command == "netbsd-sign" and len(argv) >= 3:
+        netbsd_sign_files(key, argv[2], argv[3:])
         return 0
     if command == "public" and len(argv) == 3:
         with open(argv[2], "wb") as out:

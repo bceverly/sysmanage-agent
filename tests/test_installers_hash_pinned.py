@@ -253,16 +253,19 @@ def test_the_makefile_vendor_downloads_are_hash_pinned():
 
 
 def test_the_build_tools_lock_is_the_servers():
-    """requirements-lock-build.txt (pip --build-constraint for the wheel
-    builds of riscv64-wheels.yml) is sysmanage's file, synced by its
+    """requirements-lock-build.txt (the build tools of riscv64-wheels.yml's
+    cross builds) is sysmanage's file, synced by its
     scripts/sync_cross_tooling.py."""
     text = _read("requirements-lock-build.txt")
     assert "\n# derive: " in text and "--standalone" in text
     server = ROOT.parent / "sysmanage" / "requirements-lock-build.txt"
     if server.exists():
         assert server.read_text(encoding="utf-8") == text
-    workflow = _read(".github/workflows/riscv64-wheels.yml")
-    assert "--build-constraint requirements-lock-build.txt" in workflow
+    # installer/cross/linux-wheels.sh installs exactly those (no build
+    # isolation, which would fetch them for the target processor).
+    cross = _read("installer/cross/linux-wheels.sh")
+    assert '--require-hashes -r "$REPO/requirements-lock-build.txt"' in cross
+    assert "--no-build-isolation" in cross
 
 
 def test_a_release_never_publishes_an_unsigned_flatpak_summary():

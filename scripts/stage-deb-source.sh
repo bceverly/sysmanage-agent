@@ -9,7 +9,8 @@
 # VENDOR names another wheel directory).
 #
 # Shared by the release workflow's native .deb job (amd64, arm64) and its
-# emulated one (ppc64el, s390x; 2026-12-13, ROADMAP 28.22) so the two
+# cross-built one (ppc64el, s390x, riscv64; 2026-12-13, ROADMAP 28.22,
+# cross-built since 28.37) so the two
 # packages cannot come to differ in what they carry, and by `make
 # installer-deb`, so a local .deb carries what the released one does.
 set -eu

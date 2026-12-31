@@ -92,3 +92,20 @@ def test_the_capability_report_carries_it_on_a_mac():
         fda, "section", side_effect=RuntimeError("x")
     ):
         assert "full_disk_access" not in capabilities.build_capability_report(handlers)
+
+
+def test_the_notes_steps_name_the_real_interpreter(monkeypatch):
+    """System Settings lists, and TCC grants, the file behind the venv's
+    link: the signed python3.12 since 3.16.1.71 (macbookair's TCC.db row is
+    /opt/sysmanage-agent/python/bin/python3.12)."""
+    # pylint: disable-next=import-outside-toplevel
+    from src.sysmanage_agent.cloud_backup import notes
+
+    real = "/opt/sysmanage-agent/python/bin/python3.12"
+    monkeypatch.setattr(
+        fda.os.path,
+        "realpath",
+        lambda path: real if path == notes.AGENT_PYTHON else path,
+    )
+    text = notes.full_disk_access()
+    assert real in text and notes.AGENT_PYTHON not in text

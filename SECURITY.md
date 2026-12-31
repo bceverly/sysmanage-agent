@@ -36,7 +36,8 @@ We take security seriously. If you discover a security vulnerability, please fol
    - Agent version and operating system
    - Configuration details (sanitized)
 
-3. **Response Time**: We will acknowledge receipt within 48 hours
+3. **Response Time**: We will acknowledge receipt within 48 hours and give
+   an initial assessment within 7 days
 4. **Updates**: You'll receive updates every 7 days until resolution
 
 ### 📋 For Non-Security Issues
@@ -54,6 +55,10 @@ For general bugs and feature requests, please use [GitHub Issues](https://github
 - Server pinning: once the host has a certificate, the server's TLS
   certificate must be one the agent has pinned (see below)
 - Message integrity verification
+- Signed commands: the server signs every command (Ed25519 and ML-DSA-87)
+  for one host, with an expiry and a nonce; once the agent holds the server's
+  command keys it refuses a forged, expired, replayed or misdirected command
+  before any handler runs (see Trust Boundaries below)
 
 ### Mutual TLS and Server Pinning
 
@@ -157,7 +162,17 @@ pins again, as above, on its next confirmed connection; with `--certificate` it
 first requests a new certificate once the host is approved.
 
 ### Agent Security
-- Minimal privilege execution (no root required)
+- Least privilege where the platform allows it: on Debian, Ubuntu, the Red
+  Hat family, SUSE, Arch Linux, FreeBSD and NetBSD the agent runs as the
+  unprivileged `sysmanage-agent` account and reaches root only through its
+  sudoers file and the root-owned helper `sysmanage-agent-helper`, which
+  accepts only the command shapes the agent builds.  On Alpine Linux, OpenBSD
+  (by default) and macOS it runs as root, and on Windows as SYSTEM; there the
+  command signature, the host's command policy and the input checks are the
+  gates
+- A host command policy (`command_policy` in the agent's own configuration
+  file) limits which classes of command the host accepts at all; scripts and
+  shell commands also need `script_execution.enabled`, which is off by default
 - Input validation for all server commands
 - Safe command execution with timeout limits
 - Secure configuration file handling
@@ -301,7 +316,9 @@ Our README displays real-time security status badges:
 The SysManage Agent is designed to be secure against:
 - Network-based attacks (encrypted communication)
 - Command injection (input validation)
-- Privilege escalation (minimal privileges)
+- Privilege escalation (an unprivileged account with a fixed sudoers file
+  and a root helper, where the platform allows it)
+- Forged or replayed commands (signed, host-bound, expiring commands)
 - Configuration tampering (secure file handling)
 
 ### Trust Boundaries
@@ -309,11 +326,18 @@ The SysManage Agent is designed to be secure against:
   system trust store (plus `ca_bundle` and the SysManage CA), and, once it
   holds a host certificate and `tls_inspection` is not set, also requires the
   certificate to be pinned or signed by the pinned server identity
-- **Command Trust**: Commands from authenticated server are trusted
-- **System Trust**: Agent operates within user privilege boundaries
+- **Command Trust**: A command runs only if it carries a valid signature from
+  the server's command keys for this host, is unexpired and unreplayed, and
+  belongs to a class the host's own command policy accepts.  An agent that
+  does not hold the command keys yet (during an upgrade) runs unsigned
+  commands with a warning unless `security.require_signed_commands: true` is
+  set; once it holds them it never goes back, short of a deliberate pin reset
+- **System Trust**: Where the agent runs unprivileged, its configuration
+  file, sudoers file and the helper's rules belong to root, so nothing
+  running as the agent can widen what it may do
 - **Network Trust**: All communication encrypted and authenticated
 
-### Known Gaps (as of 2026-12-13)
+### Known Gaps (as of 2026-12-22)
 What is not done yet, and why:
 - **OpenBSD and Alpine signatures are checked only where the host trusts
   the key**: since 2026-12-22 the release signs OpenBSD packages with signify
@@ -377,6 +401,19 @@ websocket:
 - Enable debug logging if needed
 - Use shorter retry intervals for testing
 - Disable certificate validation only for development
+
+## More Information
+
+- Security documentation, including what the agent can and cannot do and
+  how to verify it on a running host: <https://sysmanage.org/docs/security/>
+- How reports are handled and fixes reach you:
+  <https://sysmanage.org/whitepapers/secure-development-lifecycle.html>
+- Every fixed security finding keeps a test that fails if it comes back
+  (`tests/security_regression/`, run with `make test-security-regression`);
+  property-based tests feed malformed input to the message dispatcher, the
+  root helper's validators and the agent's parsers in every test run
+  (`tests/fuzz/`; `make fuzz` runs many more examples); `make security` runs
+  the scanners locally
 
 ## Contact
 

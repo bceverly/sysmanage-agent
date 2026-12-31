@@ -6,7 +6,7 @@
 outlasted the time between releases, so every riscv64 build was skipped as
 superseded and the PPA stayed on 3.15.  The source upload therefore carries
 neither riscv64 wheels nor the riscv64 pinned Python; riscv64 hosts install
-the emulated .deb from repo.sysmanage.org (build-ubuntu-emulated)."""
+the cross-built .deb from repo.sysmanage.org (build-ubuntu-cross)."""
 
 from pathlib import Path
 
@@ -39,5 +39,5 @@ def test_the_launchpad_upload_bundles_no_riscv64_python():
 
 
 def test_the_repository_still_gets_a_riscv64_deb():
-    legs = _jobs()["build-ubuntu-emulated"]["strategy"]["matrix"]["include"]
+    legs = _jobs()["build-ubuntu-cross"]["strategy"]["matrix"]["include"]
     assert {"arch": "riscv64", "wheelarch": "riscv64"} in legs

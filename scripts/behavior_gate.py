@@ -28,13 +28,17 @@ sign U+2234 (a ``*`` in the glob matches it).  The behavior id is malcontent's (
 comment.
 
   behavior_gate.py REPORT.json [--explained FILE] [--root /mal/new]
-                   [--min-risk high]
+                   [--min-risk high] [--advisory medium]
 
 REPORT.json is ``malcontent --format json diff --file-risk-increase OLD
 NEW``.  Exit 0 when every new capability at --min-risk or above is
 explained, 1 when one is not (each listed, with how to fix it), 2 when the
-report or the explanations cannot be read.  Standard library only.  Same
-file in sysmanage and sysmanage-agent.
+report or the explanations cannot be read.  --advisory LEVEL also lists the
+new capabilities from LEVEL up to below --min-risk, as a note that never
+fails: the release runs malcontent once, at the advisory level, and this one
+report is both the gate and the advisory read of the same files (ROADMAP
+28.38, "One behavior comparison").  Standard library only.  Same file in
+sysmanage and sysmanage-agent.
 """
 
 import argparse
@@ -124,10 +128,28 @@ def _arguments(argv):
     parser.add_argument("report", type=Path)
     parser.add_argument("--explained", type=Path, default=EXPLAINED)
     parser.add_argument("--root", default="/mal/new")
+    choices = [name.lower() for name in LEVELS]
+    parser.add_argument("--min-risk", default="high", choices=choices)
     parser.add_argument(
-        "--min-risk", default="high", choices=[name.lower() for name in LEVELS]
+        "--advisory",
+        choices=choices,
+        help="also list new capabilities from this level up, without failing",
     )
     return parser.parse_args(argv)
+
+
+def _print_advisory(advisory, level):
+    """The new capabilities below the gate's level: a note, never a failure."""
+    if not advisory:
+        print(f"[advisory] no new capability at {level} below the gate's level")
+        return
+    print(
+        f"[advisory] {len(advisory)} new capabilit"
+        f"{'y' if len(advisory) == 1 else 'ies'} at {level} and up, below the"
+        " gate's level (read them; they do not stop the release):"
+    )
+    for path, rule, risk, description in advisory:
+        print(f"  {risk:8} {rule}  {path}\n           {description}")
 
 
 def _print_fix(unexplained, explained_path):
@@ -151,10 +173,17 @@ def _print_fix(unexplained, explained_path):
 def main(argv=None):
     """Entry point; returns the process exit status."""
     args = _arguments(argv)
+    minimum = LEVELS[args.min_risk.upper()]
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
         entries = read_explained(args.explained)
-        found = findings(report, args.root, LEVELS[args.min_risk.upper()])
+        found = findings(report, args.root, minimum)
+        if args.advisory and LEVELS[args.advisory.upper()] < minimum:
+            low = findings(report, args.root, LEVELS[args.advisory.upper()])
+            _print_advisory(
+                [item for item in low if LEVELS.get(item[2], 0) < minimum],
+                args.advisory,
+            )
     except (OSError, ValueError, GateError) as error:
         print(f"behavior_gate.py: {error}", file=sys.stderr)
         return 2

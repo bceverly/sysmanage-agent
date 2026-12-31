@@ -214,8 +214,8 @@ def test_pkcs8_reader_refuses_other_keys():
 
 
 def test_the_arch_check_passes_here_with_the_x86_64_digest():
-    """scripts/pqnative_arch_check.py is what CI runs on aarch64 and riscv64
-    (pq-native-arch.yml); here it proves its expected digest is still this
+    """scripts/pqnative_arch_check.py is what CI runs for aarch64, riscv64,
+    ppc64le and s390x (pq-native-arch.yml); here it proves its expected digest is still this
     module's, so a change to the C code fails before those jobs do."""
     if not _have_toolchain():
         pytest.skip("no C compiler or Python headers here")
@@ -227,3 +227,28 @@ def test_the_arch_check_passes_here_with_the_x86_64_digest():
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_the_arch_check_splits_into_cross_and_prove(tmp_path):
+    """pq-native-arch.yml compiles with --cross on x86_64 and runs --prove
+    under QEMU; here both halves run on one machine, so a module written by
+    --cross must pass --prove, and --python-include must reach the compiler."""
+    if not _have_toolchain():
+        pytest.skip("no C compiler or Python headers here")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script = os.path.join(root, "scripts", "pqnative_arch_check.py")
+    module = tmp_path / "out" / "_pqnative.so"
+    for args in (
+        ["--cc", os.environ.get("CC") or "cc",
+         "--python-include", sysconfig.get_paths()["include"],
+         "--cross", str(module), os.path.join(root, "src/security/pqnative")],
+        ["--prove", str(module)],
+    ):  # fmt: skip
+        done = subprocess.run(  # nosec B603
+            # nosemgrep: dangerous-subprocess-use-tainted-env-args -- CC from the developer's or CI's own environment selects the compiler under test
+            [sys.executable, "-I", script] + args,
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        assert done.returncode == 0, done.stdout + done.stderr
+    assert module.is_file()
+    assert "known-answer digest" in done.stdout

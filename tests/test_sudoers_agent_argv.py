@@ -219,6 +219,7 @@ ONLY: Dict[Tuple[str, str], Tuple[str, ...]] = {
     _key(
         "src/sysmanage_agent/operations/agent_self_upgrade.py",
         "/usr/sbin/pkg_add",
+        "<*>",  # "-C <conf>" only when the host trusts the NetBSD certificate (28.6)
         "-u",
         "<?>",
     ): (),

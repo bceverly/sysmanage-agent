@@ -6,10 +6,15 @@
 # Smoke test of the cross-built packages (package-cross.sh) on their own
 # release and processor, as root in a disposable machine of the leg (CI's
 # emulated VM, or a lab VM): what the cross builds cannot run on Linux.
+# Also the Linux processors cross-built with installer/cross/
+# linux-toolchain.sh (riscv64, ppc64le, s390x; ROADMAP 28.37), in an
+# emulated container of the release the package is for.
 #
 #   sh installer/cross/smoke-packages.sh [--tests NGINX-TESTS.tar.gz] PACKAGE...
 #
-# Each PACKAGE is installed with the OS's own tool (pkg add, pkg_add), then:
+# Each PACKAGE is installed with the OS's own tool (pkg add, pkg_add; on
+# Linux dpkg -i, rpm -i --nodeps, apk add: a container has no systemd for
+# the rpm's dependency, and nothing the package starts needs it), then:
 #
 #   sysmanage-nginx       every nginx configure run test answered for the
 #                         cross build (--tests, build-nginx-cross.sh) gives
@@ -36,7 +41,7 @@ if [ "${1:-}" = --tests ]; then
 	TESTS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 	shift 2
 fi
-[ $# -gt 0 ] || { sed -n '9,26p' "$0" >&2; exit 2; }
+[ $# -gt 0 ] || { sed -n '13,30p' "$0" >&2; exit 2; }
 OS=$(uname -s)
 WORK=$(mktemp -d /tmp/smoke-packages.XXXXXX)
 fail() { echo "smoke-packages.sh: FAIL: $*" >&2; exit 1; }
@@ -47,10 +52,23 @@ install_pkg() {
 	case "$OS" in
 		FreeBSD) env ASSUME_ALWAYS_YES=yes pkg add "$1" ;;
 		NetBSD) pkg_add "$1" ;;
+		Linux)
+			case "$1" in
+				*.deb) dpkg -i "$1" ;;
+				*.rpm) rpm -i --nodeps "$1" ;;
+				*.apk) apk add --allow-untrusted --no-network "$1" ;;
+				*) false ;;
+			esac ;;
 	esac || fail "$1 did not install"
 }
 
-prefix() { if [ "$OS" = FreeBSD ]; then echo /usr/local; else echo /usr/pkg; fi; }
+prefix() {
+	case "$OS" in
+		FreeBSD) echo /usr/local ;;
+		Linux) echo /usr ;;
+		*) echo /usr/pkg ;;
+	esac
+}
 
 # Every configure run test, run here, must give the answer the cross build
 # recorded (build-nginx-cross.sh's NGX_CROSS_TESTS: "t<n> <status> <name>").
@@ -190,7 +208,7 @@ for package in "$@"; do
 	say "$(basename "$package")"
 	install_pkg "$package"
 	case "$(basename "$package")" in
-		sysmanage-nginx-*) nginx_smoke ;;
+		sysmanage-nginx-* | sysmanage-nginx_*) nginx_smoke ;;
 		sysmanage-postgresql*) postgresql_smoke ;;
 		sysmanage-sudo-*) sudo_smoke ;;
 		*) echo "  (installed; no checks for this package)" ;;

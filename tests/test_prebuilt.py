@@ -276,3 +276,59 @@ def test_a_filtered_input_ignores_the_lines_every_release_rewrites(
     assert prebuilt.compute_key("i", ["APKBUILD"], []) != one
     with pytest.raises(FileNotFoundError):
         prebuilt.compute_key("i", ["missing!^x"], [])
+
+
+def _verify_cache(lock, dest):
+    return prebuilt.main(
+        [
+            "verify-cache",
+            "--item",
+            "wheels-riscv64",
+            "--key",
+            KEY,
+            "--dest",
+            str(dest),
+            "--lock",
+            str(lock),
+        ]
+    )
+
+
+def test_a_cache_restore_that_packs_to_the_locked_bytes_is_used(tree, tmp_path, capsys):
+    sha, size = prebuilt.pack(tree, tmp_path / "w.tar.gz")
+    lock = tmp_path / "prebuilt.lock"
+    lock.write_text(f"wheels-riscv64 {KEY} {sha} {size}\n", encoding="utf-8")
+    assert _verify_cache(lock, tree) == 0
+    assert "hit=true" in capsys.readouterr().out
+    assert (tree / "a.whl").read_bytes() == b"wheel-a"
+
+
+def test_a_poisoned_cache_restore_is_emptied_not_used(tree, tmp_path, capsys):
+    sha, size = prebuilt.pack(tree, tmp_path / "w.tar.gz")
+    lock = tmp_path / "prebuilt.lock"
+    lock.write_text(f"wheels-riscv64 {KEY} {sha} {size}\n", encoding="utf-8")
+    (tree / "a.whl").write_bytes(b"backdoored")
+    assert _verify_cache(lock, tree) == 0
+    out = capsys.readouterr().out
+    assert "hit=false" in out and "NOT USED" in out
+    assert tree.is_dir() and not any(tree.iterdir())
+
+
+def test_an_unlocked_cache_restore_is_not_used(tree, tmp_path, capsys):
+    # Without a lock line nothing can vouch for it, and on main an unchecked
+    # restore would otherwise be packed, attested and locked as our build.
+    lock = tmp_path / "prebuilt.lock"
+    lock.write_text("", encoding="utf-8")
+    assert _verify_cache(lock, tree) == 0
+    assert "hit=false" in capsys.readouterr().out
+    assert not any(tree.iterdir())
+
+
+def test_a_cache_restore_holding_a_link_is_not_used(tree, tmp_path, capsys):
+    sha, size = prebuilt.pack(tree, tmp_path / "w.tar.gz")
+    lock = tmp_path / "prebuilt.lock"
+    lock.write_text(f"wheels-riscv64 {KEY} {sha} {size}\n", encoding="utf-8")
+    (tree / "link").symlink_to("/etc/passwd")
+    assert _verify_cache(lock, tree) == 0
+    assert "hit=false" in capsys.readouterr().out
+    assert not any(tree.iterdir())

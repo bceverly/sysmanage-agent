@@ -201,7 +201,8 @@ def test_the_gate_compares_only_packages_both_releases_have():
     assert '--strip-components=1 -C "$base/old/source"' in gather
     assert 'if [ -f "$base/prev/$old_name" ]; then' in gather
     diff = steps["Diff with malcontent and gate"]["run"]
-    assert "--min-risk high" in diff and "--file-risk-increase" in diff
+    assert "--min-risk medium" in diff and "--file-risk-increase" in diff
+    assert "--min-risk high --advisory medium" in diff
     assert "scripts/behavior_gate.py" in diff
     assert 'exit "$status"' in diff
 
@@ -237,3 +238,40 @@ def test_the_gate_compares_with_the_newest_published_release_below_the_tag():
     assert prev("v3.16.1.49", "v3.16.1.49", "v3.16.1.22") == "v3.16.1.22"
     assert prev("v3.16.1.100", "v3.16.1.9") == "v3.16.1.9"
     assert prev("v3.16.1.49") == ""
+
+
+def test_advisory_lists_the_lower_levels_without_failing(tmp_path, capsys):
+    """One malcontent run at medium serves both: the gate at high, and the
+    medium capabilities as a note (ROADMAP 28.38, "One behavior comparison")."""
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(REPORT), encoding="utf-8")
+    explained = tmp_path / "behavior-explained.txt"
+    explained.write_text(
+        "source/b.sh exec/shell/* fixture\n"
+        "pkg_VERSION.tgz*/opt/run.sh impact/remote_access/* the support tunnel\n",
+        encoding="utf-8",
+    )
+    argv = [str(path), "--explained", str(explained), "--advisory", "medium"]
+    assert gate.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "[advisory] 2 new capabilities at medium and up" in out
+    assert "MEDIUM   exec/shell/exec  source/b.sh" in out
+    assert "net/socket/connect" in out
+    # The gate's own result is unchanged by the advisory list.
+    assert "[OK] no unexplained capability at high or above (2 new" in out
+
+
+def test_advisory_never_turns_a_failure_into_a_pass(tmp_path, capsys):
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(REPORT), encoding="utf-8")
+    argv = [str(path), "--explained", str(tmp_path / "none.txt"), "--advisory", "low"]
+    assert gate.main(argv) == 1
+    assert "[advisory]" in capsys.readouterr().out
+
+
+def test_advisory_with_nothing_below_the_gate(tmp_path, capsys):
+    report = {"Diff": {"Added": {}}}
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(report), encoding="utf-8")
+    assert gate.main([str(path), "--advisory", "medium"]) == 0
+    assert "[advisory] no new capability at medium" in capsys.readouterr().out

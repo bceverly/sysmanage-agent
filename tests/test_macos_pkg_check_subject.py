@@ -81,6 +81,22 @@ def test_a_refusal_names_the_signer_it_found(tmp_path):
     assert "Developer ID Application: BCE Associates" in done.stderr
 
 
+def test_the_server_pkg_payload_carries_the_web_ui():
+    # 3.16.1.64's Linux build: rsync could not make frontend/dist (no
+    # frontend/ parent), said so, and the recipe went on to an empty web UI.
+    recipe = (REPO / "Makefile").read_text(encoding="utf-8")
+    if "frontend/dist/" not in recipe:
+        pytest.skip("this package has no web UI (the agent's shared copy)")
+    recipe = recipe.split("\ninstaller-macos:", 1)[1].split("\n\n", 1)[0]
+    made = recipe.index('mkdir -p "$$PAYLOAD_DIR/usr/local/lib/sysmanage/frontend"')
+    copied = recipe.index('frontend/dist/ "$$PAYLOAD_DIR')
+    assert made < copied
+    for line in recipe.splitlines():
+        if line.strip().startswith("rsync -a"):
+            assert "|| exit 1" in line, line
+    assert 'frontend/dist/index.html" ]' in recipe
+
+
 def test_signing_uses_only_the_keys_own_certificate(tmp_path):
     # A Keychain .p12 also carries the Developer ID G2 CA, and rcodesign then
     # signed with the CA certificate (v3.16.1.64/.67, 2026-12-29).

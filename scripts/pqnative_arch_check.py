@@ -5,10 +5,16 @@
 """Prove the vendored post-quantum C module on this machine's architecture.
 
     python3 -I scripts/pqnative_arch_check.py --cc gcc PQNATIVE_DIR
+    python3 -I scripts/pqnative_arch_check.py --cc CROSS_CC \
+        --python-include DIR --cross OUT.so PQNATIVE_DIR      # steps 1-2
+    python3 -I scripts/pqnative_arch_check.py --prove OUT.so   # steps 3-5
 
-Run by .github/workflows/pq-native-arch.yml on aarch64 and riscv64 (and by
-tests on x86_64), with no third-party packages, so it also runs where
-``cryptography`` has no wheel (riscv64).  It:
+Run by .github/workflows/pq-native-arch.yml for aarch64, riscv64, ppc64le
+and s390x (and by tests on x86_64), with no third-party packages, so it also
+runs where ``cryptography`` has no wheel (riscv64).  The workflow splits it:
+``--cross`` compiles on x86_64 with a cross compiler (nothing is compiled
+under emulation), ``--prove`` runs the result on the target processor under
+QEMU.  Without either, one machine does both.  It:
 
 1. compiles the module with ``-std=c99 -Wall -Wextra -Werror`` (warnings fail);
 2. builds it with the repository's own build.py and loads it;
@@ -69,15 +75,19 @@ def warnings_as_errors(compiler: str, source_dir: pathlib.Path) -> None:
         )  # fmt: skip
 
 
-def build(compiler: str, source_dir: pathlib.Path, work: pathlib.Path) -> pathlib.Path:
-    """The module, built and self-checked by the repository's own build.py,
-    in a copy of the directory (build.py writes beside itself)."""
+def build(
+    compiler: str, source_dir: pathlib.Path, work: pathlib.Path, check: bool = True
+) -> pathlib.Path:
+    """The module, built (and self-checked, unless it is for another
+    processor and cannot load here) by the repository's own build.py, in a
+    copy of the directory (build.py writes beside itself)."""
     copy = work / "pqnative"
     shutil.copytree(
         source_dir, copy, ignore=shutil.ignore_patterns("*.so", "*.pyd", "__pycache__")
     )
     subprocess.run(  # nosec B603  # fixed arguments
-        [sys.executable, "-I", str(copy / "build.py"), "--cc", compiler, "--check", "--plain-name"],
+        [sys.executable, "-I", str(copy / "build.py"), "--cc", compiler, "--plain-name"]
+        + (["--check"] if check else []),
         check=True,
     )  # fmt: skip
     return copy / "_pqnative.so"
@@ -171,27 +181,71 @@ def against_cryptography(module) -> str:
     return f"{ROUNDS} rounds both ways"
 
 
+def prove(module) -> int:
+    """Steps 3-5 on a loaded module; 0 = proven, 1 = failed."""
+    digest = known_answers(module)
+    print(f"known-answer digest: {digest}")
+    if digest != EXPECTED:
+        print(f"[FAIL] expected {EXPECTED} (x86_64)")
+        return 1
+    if not tampering_refused(module):
+        print("[FAIL] a tampered ciphertext, signature or message was accepted")
+        return 1
+    print(f"[OK] {ROUNDS} rounds of tampering refused")
+    print(f"[OK] against cryptography: {against_cryptography(module)}")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cc", default="cc", help="the C compiler (gcc, clang ...)")
-    parser.add_argument("pqnative", type=pathlib.Path, help="the pqnative directory")
+    parser.add_argument(
+        "--python-include",
+        type=pathlib.Path,
+        help="a cross build: the target interpreter's headers, searched before "
+        "this interpreter's (its pyconfig.h is the target processor's)",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--cross",
+        type=pathlib.Path,
+        metavar="OUT",
+        help="compile only (steps 1-2, without build.py's self-test: the "
+        "module is for another processor) and write it to OUT",
+    )
+    mode.add_argument(
+        "--prove",
+        type=pathlib.Path,
+        metavar="MODULE",
+        help="prove a module built by --cross (steps 3-5); nothing is compiled",
+    )
+    parser.add_argument(
+        "pqnative", type=pathlib.Path, nargs="?", help="the pqnative directory"
+    )
     args = parser.parse_args(argv)
+    if args.prove:
+        print(f"proving {args.prove} (built elsewhere)")
+        return prove(_load(args.prove.resolve()))
+    if args.pqnative is None:
+        parser.error("the pqnative directory is required unless --prove")
     source_dir = args.pqnative.resolve()
-    warnings_as_errors(args.cc, source_dir)
+    compiler = args.cc
+    if args.python_include:
+        # First on the command line, so it wins over build.py's own -I for
+        # this interpreter: Python.h and pyconfig.h come from the target.
+        compiler += " -I" + shlex.quote(str(args.python_include.resolve()))
+    warnings_as_errors(compiler, source_dir)
     print(f"[OK] {args.cc}: -std=c99 -Wall -Wextra -Werror")
     with tempfile.TemporaryDirectory() as tmp:
-        module = _load(build(args.cc, source_dir, pathlib.Path(tmp)))
-        digest = known_answers(module)
-        print(f"known-answer digest: {digest}")
-        if digest != EXPECTED:
-            print(f"[FAIL] expected {EXPECTED} (x86_64)")
-            return 1
-        if not tampering_refused(module):
-            print("[FAIL] a tampered ciphertext, signature or message was accepted")
-            return 1
-        print(f"[OK] {ROUNDS} rounds of tampering refused")
-        print(f"[OK] against cryptography: {against_cryptography(module)}")
-    return 0
+        built = build(compiler, source_dir, pathlib.Path(tmp), check=not args.cross)
+        if args.cross:
+            args.cross.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(built, args.cross)
+            print(
+                f"[OK] cross-compiled {args.cross}; prove it on its processor (--prove)"
+            )
+            return 0
+        return prove(_load(built))
 
 
 if __name__ == "__main__":

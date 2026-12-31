@@ -13,6 +13,8 @@ team did not sign:
   signed with a Developer ID Installer certificate of the team, issued by
   Apple for distribution (the agent's self-upgrade, and restate's release
   package before Equip installs it);
+  and notarized by Apple (pkgutil's "Notarization:" line, else
+  ``spctl --assess --type install``: "source=Notarized Developer ID");
 * ``code_problem``: ``codesign --verify --strict`` against the designated
   requirement ``identifier "<id>" and anchor apple generic and certificate
   leaf[subject.OU] = "<team>"`` (restate and restate-proxy inside restate's
@@ -29,11 +31,20 @@ from typing import Callable, Dict, Optional, Tuple
 TEAM_ID = "M2M9W5M6KG"
 PKGUTIL = "/usr/sbin/pkgutil"
 CODESIGN = "/usr/bin/codesign"
+SPCTL = "/usr/sbin/spctl"
 
 _DISTRIBUTION = "signed by a developer certificate issued by Apple for distribution"
 # The leaf of the chain pkgutil prints first ("1. Developer ID Installer: ...").
 _LEAF = re.compile(
     r"^\s*1\.\s+Developer ID Installer: .+ \(([A-Z0-9]{10})\)\s*$", re.MULTILINE
+)
+# pkgutil prints this line for a package whose notarization ticket it found
+# (stapled, as SysManage's and restate's releases are); older macOS releases
+# print no Notarization line at all, so spctl answers instead.
+_NOTARIZED = "Notarization: trusted by the Apple notary service"
+_SPCTL_SOURCE = "source=Notarized Developer ID"
+_SPCTL_ORIGIN = re.compile(
+    r"^origin=Developer ID Installer: .+ \(([A-Z0-9]{10})\)\s*$", re.MULTILINE
 )
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-]{0,127}\Z", re.ASCII)
 
@@ -86,6 +97,29 @@ def code_argv(path: str, identifier: str) -> list:
             path]  # fmt: skip
 
 
+def spctl_argv(package: str) -> list:
+    return [SPCTL, "--assess", "--type", "install", "-vv", package]
+
+
+def pkg_notarized(output: str) -> bool:
+    """True when ``pkgutil --check-signature`` itself says Apple's notary
+    service trusts the package."""
+    return _NOTARIZED in (output or "")
+
+
+def spctl_verdict(code: int, output: str, team: str = TEAM_ID) -> Optional[str]:
+    """None when ``spctl --assess --type install -vv`` accepted the package
+    as notarized and signed by the team's Developer ID Installer.  A Mac with
+    Gatekeeper's assessments turned off answers "override=security disabled"
+    with no source: that is not a notarization, so it is refused too."""
+    text = output or ""
+    origin = _SPCTL_ORIGIN.search(text)
+    if code == 0 and _SPCTL_SOURCE in text and origin and origin.group(1) == team:
+        return None
+    detail = " ".join(text.split())[-300:]
+    return f"the package is not notarized by Apple: {detail}".rstrip(": ")
+
+
 def pkg_verdict(code: int, output: str, team: str = TEAM_ID) -> Optional[str]:
     """None when ``pkgutil --check-signature``'s answer (``code``, its
     output) shows the team's Developer ID Installer signature."""
@@ -127,4 +161,11 @@ def pkg_problem(package: str, run: Callable[[list], Tuple[int, str]]) -> Optiona
         code, output = run(pkg_argv(package))
     except OSError as error:
         return f"the package signature could not be checked: {error}"
-    return pkg_verdict(code, output)
+    problem = pkg_verdict(code, output)
+    if problem or pkg_notarized(output):
+        return problem
+    try:
+        code, output = run(spctl_argv(package))
+    except OSError as error:
+        return f"the package notarization could not be checked: {error}"
+    return spctl_verdict(code, output)

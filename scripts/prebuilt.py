@@ -28,6 +28,7 @@ only); every other job gets the read-only key.
 
     prebuilt.py key   --item I [--file F ...] [--value V ...] [--lock L]
     prebuilt.py fetch --item I --key K --dest DIR --lock L [--signer-workflow W]
+    prebuilt.py verify-cache --item I --key K --dest DIR --lock L
     prebuilt.py pack  --src DIR --out FILE
     prebuilt.py store --item I --key K --file FILE [--bundle B]
     prebuilt.py lock-merge --lines FILE --lock L
@@ -447,6 +448,54 @@ def cmd_fetch(args) -> int:
     return 0
 
 
+def _wipe(dest: Path) -> None:
+    """Empty dest (an unverified cache restore), keeping the folder."""
+    for child in dest.iterdir() if dest.is_dir() else ():
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+
+
+def cmd_verify_cache(args) -> int:
+    """An actions/cache restore in dest is used only when it packs to the
+    bytes the lock records for this item and key (the reproducible pack
+    the producer stored).  Anything else -- no lock line, other bytes, a
+    link or device in the tree -- empties dest and answers hit=false, so
+    the job fetches from the store or builds; a poisoned cache costs time,
+    never ships.  Never fails the job."""
+    _check_item(args.item)
+    dest = Path(args.dest)
+    entry = read_lock(Path(args.lock)).get((args.item, args.key))
+    if entry is None:
+        _wipe(dest)
+        return _miss(
+            f"the cached {args.item} cannot be checked ({args.key[:12]} is not in"
+            f" {args.lock}) -- NOT USED"
+        )
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            got = pack(dest, Path(tmp) / "cache.tar.gz")
+        except (OSError, ValueError) as exc:
+            _wipe(dest)
+            return _miss(
+                f"the cached {args.item} cannot be packed ({exc}) -- NOT USED",
+                warn=True,
+            )
+    if got != entry:
+        _wipe(dest)
+        return _miss(
+            f"the cached {args.item} packs to {got[0][:12]} ({got[1]} B), the lock says"
+            f" {entry[0][:12]} ({entry[1]} B) -- NOT USED",
+            warn=True,
+        )
+    print(
+        f"prebuilt: the cached {args.item} matches the lock ({entry[0][:12]}); using it"
+    )
+    _output(hit="true")
+    return 0
+
+
 def cmd_pack(args) -> int:
     sha, size = pack(Path(args.src), Path(args.out))
     _output(sha256=sha, size=str(size))
@@ -496,6 +545,11 @@ def main(argv=None) -> int:
     fetch.add_argument("--dest", required=True)
     fetch.add_argument("--lock", required=True)
     fetch.add_argument("--signer-workflow", default="")
+    vc = sub.add_parser("verify-cache")
+    vc.add_argument("--item", required=True)
+    vc.add_argument("--key", required=True)
+    vc.add_argument("--dest", required=True)
+    vc.add_argument("--lock", required=True)
     pk = sub.add_parser("pack")
     pk.add_argument("--src", required=True)
     pk.add_argument("--out", required=True)
@@ -512,6 +566,7 @@ def main(argv=None) -> int:
     handler = {
         "key": cmd_key,
         "fetch": cmd_fetch,
+        "verify-cache": cmd_verify_cache,
         "pack": cmd_pack,
         "store": cmd_store,
         "lock-merge": cmd_lock_merge,

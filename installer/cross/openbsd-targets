@@ -1,0 +1,99 @@
+# Copyright (c) 2024-2026 Bryan Everly
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+# See the LICENSE file in the project root for the full terms.
+#
+# The OpenBSD processors whose packages are cross-built on Linux
+# (installer/cross/openbsd.sh, ROADMAP 28.37).  Read by openbsd_targets.py,
+# the only parser.  Same file in sysmanage and sysmanage-agent.
+#
+# A table of its own, beside installer/cross/targets, because an OpenBSD
+# leg builds no private Python: the package depends on OpenBSD's own python
+# and py3-* packages (the port's RUN_DEPENDS), and only the C extensions are
+# compiled (_pqnative; the server's psycopg-c).  So no Rust target, OpenSSL
+# target or CHOICE, and none of bsd-runtime's legs.
+#
+# "leg" lines, one per package built:
+#   leg NAME MACHINE RELEASE TRIPLE PKGARCH PLISTVERSION BASELINE
+#     NAME      openbsdNN, as the package file says it (-openbsd80-arm64.tgz)
+#     MACHINE   OpenBSD's processor name (uname -m): the file's suffix and
+#               the release directory (packages/<v>/8.0/arm64/)
+#     RELEASE   the release; OpenBSD binaries do not cross releases, so
+#               every supported release is a leg of its own
+#     TRIPLE    clang's target (MACHINE_ARCH: arm64 is aarch64)
+#     PKGARCH   the packing list's @arch, as the ports framework writes it
+#               (MACHINE_ARCH,MACHINE where they differ)
+#     PLISTVERSION  the packing list's @version.  The ports framework sums
+#               _SYSTEM_VERSION, the processor's, clang's and lang/python's
+#               (infrastructure/mk/arch-defines.mk); for a port whose only
+#               module is lang/python that is the @version of any such
+#               package of the release, read from py3-defusedxml's packing
+#               list (2026-12-31) and equal to our native 3.16.1.73 builds'.
+#     BASELINE  every compile's CPU flags, words joined by commas.  riscv64:
+#               rv64gc, never clang's default (Ubuntu's clang 21 predefines
+#               RVA23's vector and bit-manipulation macros for
+#               riscv64-unknown-openbsd too).  arm64: BTI and PAC, which
+#               OpenBSD's own compiler emits and ld.so enforces since 7.4
+#               (an indirect call into a library without BTI landing pads is
+#               SIGILL); the native _pqnative.so carries both properties.
+#
+# "set" lines, the base-system archives the sysroot is unpacked from, and
+# "package" lines, the OpenBSD packages it needs headers and libraries of:
+#   set|package NAME MACHINE URL sha256:HEX sha512:HEX
+# Each download must match BOTH digests (installer/bsd-python/digests.sh).
+# sha256: from the release's SHA256 file (sets) and our own (packages);
+# sha512: ours.  Before they were pinned (2026-12-31) the SHA256 files were
+# checked with signify against openbsd-79-base.pub / openbsd-80-base.pub,
+# and every package with signify -z against openbsd-79-pkg.pub /
+# openbsd-80-pkg.pub, the keys taken from OpenBSD's source tree
+# (src/etc/signify), not from the mirror.  A release's sets and packages
+# never change after it ships (fixes go to packages-stable, which the
+# sysroot does not use).
+#   base, comp  the C library and start files; headers (comp)
+#   python-*    Python.h and the interpreter's sysconfig, for the extensions
+#   postgresql-client-*  libpq for the server's psycopg-c (the agent's
+#               build does not fetch it)
+#
+# "source" lines, the sources of each release's compiler: OpenBSD's own
+# clang and lld (installer/cross/openbsd-llvm.sh builds them for Linux),
+# the ones the release was built with, which carry OpenBSD's patches
+# (retguard, -fret-protector, and execute-only text by default):
+#   source NAME URL sha256:HEX sha512:HEX
+#   src.tar.gz  the release's source tree; its gnu/llvm is OpenBSD's LLVM.
+#               sha256 from the release's SHA256 file, which was checked
+#               with signify against openbsd-79-base.pub / openbsd-80-base.pub
+#               (2026-12-31, the keys from src/etc/signify); sha512 ours.
+#   llvm-project-V.src.tar.xz  upstream's release of the same version V,
+#               for the two top-level directories OpenBSD's tree leaves out
+#               (cmake/ and third-party/: its BSD makefiles need neither);
+#               nothing of LLVM itself is taken from it.  Its GPG signature
+#               was checked against releases.llvm.org/release-keys.asc
+#               (2026-12-31); both digests ours.  V must be the version in
+#               OpenBSD's tree (openbsd-llvm.sh checks llvm-config.h.in).
+
+leg openbsd79 arm64   7.9 aarch64-unknown-openbsd7.9 aarch64,arm64 15 -march=armv8-a,-mbranch-protection=standard
+leg openbsd79 riscv64 7.9 riscv64-unknown-openbsd7.9 riscv64       9  -march=rv64gc,-mabi=lp64d
+leg openbsd80 arm64   8.0 aarch64-unknown-openbsd8.0 aarch64,arm64 20 -march=armv8-a,-mbranch-protection=standard
+leg openbsd80 riscv64 8.0 riscv64-unknown-openbsd8.0 riscv64       13 -march=rv64gc,-mabi=lp64d
+
+set openbsd79 arm64   https://cdn.openbsd.org/pub/OpenBSD/7.9/arm64/base79.tgz   sha256:9a4b16701ec11103847ca314527de5caf5f811c1dbc0e348d56ed8e9d9f16cb1 sha512:8087f41269540826bfa4696034149f78861ee00afac64f57a27df521eae6fef74f3ec69f4b1dded0431d216777553a5e197b4c96ac54c20d4e52f8f16f22ffd0
+set openbsd79 arm64   https://cdn.openbsd.org/pub/OpenBSD/7.9/arm64/comp79.tgz   sha256:87d257a0e191a32fdebe9c2755e7245c81472f41456ea2fd1ca9832ed55fc417 sha512:eb959ce8a4473354758d20a3592236f61ae40b42b35292ed52e0fbe1c1aee94c554fa7509597db1bba6e1ae5018a19d5b21d6dcda2b08f9d0b7bdd43bd01ea79
+set openbsd79 riscv64 https://cdn.openbsd.org/pub/OpenBSD/7.9/riscv64/base79.tgz sha256:ff874be82064dae142bc56578865de08d07c1b6835794953748a27e0cc89dfb4 sha512:8a37eade20d60f326c9117c6b466e1d4871998182e8941c0633a54a7c8b5f9c4f6e095a2b6bba1b989b9120309b48010fd54ca08760eaf353c531385bd6aa4d5
+set openbsd79 riscv64 https://cdn.openbsd.org/pub/OpenBSD/7.9/riscv64/comp79.tgz sha256:97d38097b9ee8bd89c103949682964bd77c7adf57a344ead9d3ac4dd6b304a8c sha512:66dd9cfba86c6473d056600b0da5757bb730e95cd2ad0bee50ce101ea476af124de381e0c89b34008faaebd8a9a2d68aa83b2b2a1b3b9d183161dc9fcb8332db
+set openbsd80 arm64   https://cdn.openbsd.org/pub/OpenBSD/8.0/arm64/base80.tgz   sha256:92cfeda3da21d14f10f0687d194a3a6ec99fbf89140f927369e37f917ca35ed9 sha512:a05e3554e8b3294d56bb452e00d521ebcbc9c5ed06478f55ad43b6e2c67c2d5bd64ba1a380f2fbea02d0a51b2028ca0b757c4cd1ee70635434082b31f7d1496e
+set openbsd80 arm64   https://cdn.openbsd.org/pub/OpenBSD/8.0/arm64/comp80.tgz   sha256:7552eaf6ee6c607a3fb174e0a77efcd40aa6c62540884069cf2dffc7b8c0c10d sha512:ee9941db92e03a2d339d32355e7a16aa3745572d93da446cd9a26697c6800b4ae6b96d2cad17a77b714d7cd5e406e8ba20e65bf3c00c66949fe5c81143490e40
+set openbsd80 riscv64 https://cdn.openbsd.org/pub/OpenBSD/8.0/riscv64/base80.tgz sha256:7ba16d65601e2a8aa3f52b8b0a713321469561f4d5c83036b37c0015044ebe15 sha512:daecb83e338179470df07e5f57d9ec6d51a150f5d4adeff2b7d800db0eb511a20e858cdd285ba1c49aaf80295b36c6c0b823822cbc5da139c2b0204303970c02
+set openbsd80 riscv64 https://cdn.openbsd.org/pub/OpenBSD/8.0/riscv64/comp80.tgz sha256:839bd43bc081f99b1dee98a4baeeb70f191b5423d63f064feb59d88b8f5f47db sha512:0f648a421d0e858c1b6954da93968dc0b7ede832354e749a85dbd8ea8f6da261a0db89473ec48db6d138ee73a0cae572ea6e71dc6850a8e5ea1a586329b93487
+
+package openbsd79 arm64   https://cdn.openbsd.org/pub/OpenBSD/7.9/packages/aarch64/python-3.13.13.tgz            sha256:01e343cd5922a06c9584531c528f3c775d5955c6a2d6f8ec79572ff73d0ba95e sha512:5f771d84f5cad2eb693f23a20f3aba3d0eb7974612bb5ca8bd9e1239375b2a9a6b8049e1b4ebc4c1b5ef3f4328738f0e2bb86fdc70c703c8d7d16d690d474ffe
+package openbsd79 arm64   https://cdn.openbsd.org/pub/OpenBSD/7.9/packages/aarch64/postgresql-client-18.3.tgz    sha256:f5419e38d965f583fbaccdb0267e6626d0d2718fb69a293b7575743d487d0b4d sha512:59e7c0a9cc9ab1d446305cfed79802a5e4426237dc4153a02ea66c5c9a30bcd07077c13e335b1bfb4e07a1673cb526f8284a17fc740057194b779beb21ec84cc
+package openbsd79 riscv64 https://cdn.openbsd.org/pub/OpenBSD/7.9/packages/riscv64/python-3.13.13.tgz            sha256:62d8b416b125f51f3b127acf7ae0aab22b56cd0a92490c7b799929601106d967 sha512:f3c47bbdb993100772176e8f468f37fbc6dff143fea2faef346c15a09a00e0ab5e56210544c244d63255a3c94203bedcc9613f8594533e83eae447c856396c14
+package openbsd79 riscv64 https://cdn.openbsd.org/pub/OpenBSD/7.9/packages/riscv64/postgresql-client-18.3.tgz    sha256:4040a3ad422826613ff05b4a85cede784bc96df18727040bd3639fa4afca5a18 sha512:bed26637b72e5f0de59b75064882ebdaa9798a2e4653239d146012df60a85618142fab5671a0fb058e7ca6eb166d30503bd3ab8a432bc53ef70fd3b1c370bb8e
+package openbsd80 arm64   https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/aarch64/python-3.14.7p0.tgz          sha256:6c893df8ae731c1795057de782315916863e8c8bd4ebdb4736ee6db19cc53ab9 sha512:e325106d7ed888db802e48e3063ef7dd5d408e879a82d572f74f1f3bf2d9df9560c2b8c1f9c761c5987ca7b9f81f9c73f849b17597c1af01cdbf662de865a4a7
+package openbsd80 arm64   https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/aarch64/postgresql-client-18.6.tgz    sha256:65af602afa7de15e542b490ecb6bc80b1d540afac3c4ba75247c43d5baa70db2 sha512:d760b1d07cfec13f5b3f9393684c0b6dddf96c942d7f30aa492d020efa7a482362dbbc4ee3080fff788533e2433dc9918e23850efd99ee20e2a9ad7d6c87a077
+package openbsd80 riscv64 https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/riscv64/python-3.14.7p0.tgz          sha256:c66c5fd6819ad41e03a76d76e0e9679edb28c2da1a5838c6c64ff99c8cc7a17b sha512:8e9c09697ec15382838c8253495489a74a7b8fc044b43c9707aa2fedb3f3b487d03d9ec2dffdd4ba77eb5bfe4515c530bb47812f061534a28a644097ab5d8d64
+package openbsd80 riscv64 https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/riscv64/postgresql-client-18.6.tgz    sha256:ac64062400fa0b6efa77b3b7bef1f74392f718de9419967c0987ed01c548717c sha512:47824674bd303a1f6a84c7427eb8d622b6d05c9cd3878d85e7379680833931db48dc8f1d7494f360ee7223e1ae1b3f2c64f6185f4c95fca12fdd13926e973db4
+
+source openbsd79 https://cdn.openbsd.org/pub/OpenBSD/7.9/src.tar.gz sha256:fb305c553059b48e8ee64539f392b783cb38a67865823f6f6a94f3b220a1268b sha512:5c4ef199d43330c24ad8840113a725897a312ab5dd0b589f6dcbeee7150090e449ae8180641c78f5ea37ded7e2af824dec2de24917481a8f1c15889a31c079d7
+source openbsd79 https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/llvm-project-19.1.7.src.tar.xz sha256:82401fea7b79d0078043f7598b835284d6650a75b93e64b6f761ea7b63097501 sha512:c7d63286d662707a9cd54758c9e3aaf52794a91900c484c4a6efa62d90bc719d5e7a345e4192feeb0c9fd11c82570d64677c781e5be1d645556b6aa018e47ec8
+source openbsd80 https://cdn.openbsd.org/pub/OpenBSD/8.0/src.tar.gz sha256:9984c74ff875b5ff041e4676a7f3e4e1ead2cc47a284d705eb9f37cbec4fe795 sha512:5bcb948dff2c8561424342035305c1b3b11a914909f8577e8d58a443f925e0c2e88ab119eb8879741f29842258523b39f26d3e4b4e921cffcbe9b7a1be358d43
+source openbsd80 https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.6/llvm-project-22.1.6.src.tar.xz sha256:6e0b376a1f6d9873e7dfb09ae6e04b9c7024400f01733fa4c29be69d5c138bc2 sha512:39ee3a66b92abe4eed5f9db086f6279faa72d8a3fe1beee8897da2dcc8b6982d169054b394995090c9cc6519f50a03a7fc465905dda3c61eb1063b9ba4696b0c

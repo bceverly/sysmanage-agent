@@ -159,13 +159,13 @@ jobs:
           values: ${{ matrix.release }}
           lock: prebuilt/bsd-runtime.lock
           dest: bsd-runtime
-          fetch: ${{ steps.cache.outputs.cache-hit != 'true' }}
+          cached: ${{ steps.cache.outputs.cache-hit == 'true' }}
           account-id: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
           access-key-id: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
           secret-access-key: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
 
       - name: Write the settings the VM step reads
-        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
         env:
           PREFIX: ${{ matrix.prefix }}
           NAME: ${{ matrix.name }}
@@ -179,7 +179,7 @@ jobs:
           cat cpa-env.sh
 
       - name: Start the ${{ matrix.os }} ${{ matrix.release }} VM
-        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
         uses: cross-platform-actions/action@db61eca8a6cb4d8310b1822dc596b86eac820d4e # v1.9.0
         # A dead guest image retries ssh forever; a healthy VM boots in ~2-4 min.
         timeout-minutes: 15
@@ -190,12 +190,12 @@ jobs:
           cpu_count: 4
 
       - name: Wait for the VM's network (resolver can lag the boot)
-        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
         shell: cpa.sh {0}
         run: sh scripts/vm-wait-network.sh
 
       - name: Build the runtime in the VM
-        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
         timeout-minutes: 120
         shell: cpa.sh {0}
         run: |
@@ -364,16 +364,16 @@ jobs:
           values: ${{ matrix.release }} ${{ matrix.newest }}
           lock: prebuilt/bsd-runtime.lock
           dest: bsd-runtime
-          fetch: ${{ steps.cache.outputs.cache-hit != 'true' }}
+          cached: ${{ steps.cache.outputs.cache-hit == 'true' }}
           account-id: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
           access-key-id: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
           secret-access-key: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
 
       - uses: ./.github/actions/harden-apt
-        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
 
       - name: Install the cross toolchain
-        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
         run: |
           # clang / lld / llvm build for the target; the -dev packages are for
           # the build machine's own CPython (installer/cross/python.sh).
@@ -396,7 +396,7 @@ jobs:
           command -v rustup
 
       - name: Cross-build the runtime
-        if: steps.cache.outputs.cache-hit != 'true' && steps.prebuilt.outputs.hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
         env:
           NAME: ${{ matrix.name }}
           ARCH: ${{ matrix.arch }}
@@ -437,7 +437,7 @@ jobs:
           NAME: ${{ matrix.name }}
           ARCH: ${{ matrix.arch }}
           OS: ${{ matrix.os }}
-          CACHE_HIT: ${{ steps.cache.outputs.cache-hit == 'true' || steps.prebuilt.outputs.hit == 'true' }}
+          CACHE_HIT: ${{ steps.prebuilt.outputs.hit == 'true' }}
           RELEASE: ${{ matrix.release }}
           NEWEST: ${{ matrix.newest }}
         run: |
@@ -624,4 +624,4 @@ jobs:
     # secrets (prebuild's write key) only when the caller inherits; with an
     # explicit list they are empty (2026-12-30, github/docs#44458,
     # actions/runner#1490).  Runs on main only, our own workflow.
-    secrets: inherit
+    secrets: inherit  # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit -- needed so the called store job gets the prebuild environment key (see comment above); our own workflow, main only

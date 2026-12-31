@@ -45,6 +45,7 @@ the saved request to the helper on standard input (a ``stdin:`` step).
 
 import contextlib
 import hashlib
+import io
 import json
 import os
 import platform
@@ -339,6 +340,22 @@ def _asset_used(asset: str, package: str) -> str:
     return legacy_asset(asset) or asset
 
 
+def _inner_package(package: str):
+    """The package's gzip tar: a signed NetBSD package (pkg_install's X.509
+    format, ROADMAP 28.6) is a BSD ar archive whose last member is it."""
+    with open(package, "rb") as handle:
+        data = handle.read()
+    pos, last = 8, data
+    if data.startswith(b"!<arch>\n"):
+        while pos + 60 <= len(data):
+            field, size = data[pos : pos + 16].rstrip(), int(data[pos + 48 : pos + 58])
+            last = data[pos + 60 : pos + 60 + size]
+            if field.startswith(b"#1/"):
+                last = last[int(field[3:]) :]
+            pos += 60 + size + size % 2
+    return io.BytesIO(last)
+
+
 def as_declared(package: str) -> str:
     """Rename a BSD package file to the ``@name`` its ``+CONTENTS`` declares.
 
@@ -348,7 +365,7 @@ def as_declared(package: str) -> str:
     ``sysmanage-agent-<v>p0`` -- renamed, t480's dry run went
     3.15.0.23p0->3.15.0.28p0 (2026-12-01).  A file already under its own
     name is left as it is."""
-    with tarfile.open(package, "r:gz") as tar:
+    with tarfile.open(fileobj=_inner_package(package), mode="r:gz") as tar:
         first = tar.next()
         handle = tar.extractfile(first) if first and first.name == "+CONTENTS" else None
         text = handle.read(1 << 20).decode("utf-8", "replace") if handle else ""
@@ -374,6 +391,34 @@ _SYSTEM_NAMES = {"openbsd": "OpenBSD", "freebsd": "FreeBSD", "netbsd": "NetBSD"}
 # package tool checks the release's signature instead of being told to skip it.
 APK_KEY = "/etc/apk/keys/sysmanage-release.rsa.pub"
 SIGNIFY_KEY = "/etc/signify/sysmanage-pkg.pub"
+NETBSD_PKG_CERT = "/etc/sysmanage-pkg.crt"
+_PKG_INSTALL_CONF = "/etc/pkg_install.conf"
+# What netbsd_verify_conf sets; the host's own lines for them are dropped
+# (pkg_install joins repeated variables into one value).
+_NETBSD_VERIFY = ("VERIFIED_INSTALLATION=", "CERTIFICATE_ANCHOR_PKGS=")
+
+
+def netbsd_verify_conf(workdir: str, host_conf: Optional[str] = None) -> str:
+    """A pkg_install.conf for ``pkg_add -C``: the host's own settings plus
+    a required signature checked against NETBSD_PKG_CERT, for this one
+    install (the host's other packages stay as its owner set them)."""
+    lines: List[str] = []
+    host_conf = host_conf or _PKG_INSTALL_CONF
+    if os.path.isfile(host_conf):
+        with open(host_conf, encoding="utf-8", errors="replace") as handle:
+            lines = [
+                ln
+                for ln in handle.read().splitlines()
+                if not ln.startswith(_NETBSD_VERIFY)
+            ]
+    lines += [
+        "VERIFIED_INSTALLATION=always",
+        f"CERTIFICATE_ANCHOR_PKGS={NETBSD_PKG_CERT}",
+    ]
+    path = os.path.join(workdir, "pkg_install.conf")
+    with open(path, "w", encoding="utf-8") as out:
+        out.write("\n".join(lines) + "\n")
+    return path
 
 
 def _elevated(argv: List[str], system: str) -> List[str]:
@@ -398,8 +443,13 @@ def install_steps(system: str, package: str) -> List[List[str]]:
     # FreeBSD installs no package file: agent_self_upgrade_freebsd upgrades
     # from the signed pkg repository (28.6, 2026-12-27).
     if system == "netbsd":
+        # Releases sign with X.509; a host that trusts the certificate has
+        # pkg_add require that signature on this package.
+        verify = []
+        if os.path.isfile(NETBSD_PKG_CERT):
+            verify = ["-C", netbsd_verify_conf(os.path.dirname(package))]
         return [
-            _elevated(["/usr/sbin/pkg_add", "-u", package], system),
+            _elevated(["/usr/sbin/pkg_add", *verify, "-u", package], system),
             _elevated(["/etc/rc.d/sysmanage_agent", "restart"], system),
         ]
     if system == "alpine":
@@ -812,7 +862,8 @@ def check_macos_package(package: str, run=subprocess.run) -> None:
     """Refuse (and delete) a macOS .pkg that SysManage's Developer ID did not
     sign (ROADMAP 28.17): besides its published checksums, ``pkgutil
     --check-signature`` must name a Developer ID Installer certificate of
-    Team ID M2M9W5M6KG.  No exception for an unsigned package: every release
+    Team ID M2M9W5M6KG, and Apple must have notarized it (pkgutil's
+    Notarization line, else ``spctl --assess --type install``).  No exception for an unsigned package: every release
     since the signing secrets were set is signed, and one built without them
     says so in its release notes."""
     # pylint: disable-next=import-outside-toplevel

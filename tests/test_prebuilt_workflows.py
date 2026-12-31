@@ -56,7 +56,9 @@ def _legs(job):
 ITEMS = [
     (
         "sysmanage-nginx",
-        ["build-sysmanage-nginx", "build-sysmanage-nginx-emulated"],
+        # riscv64, ppc64le and s390x are cross-built in minutes
+        # (build-sysmanage-nginx-cross, ROADMAP 28.37): not prebuilt.
+        ["build-sysmanage-nginx"],
         "Build nginx",
         "PREBUILT_NGINX_INPUTS",
     ),
@@ -133,7 +135,7 @@ def test_the_writer_keeps_the_write_key_in_its_environment():
 
 
 # Workflows that make their own builds on main and are called by the release.
-SELF_PRODUCING = ["riscv64-wheels.yml", "bsd-runtime.yml"]
+SELF_PRODUCING = ["riscv64-wheels.yml", "bsd-runtime.yml", "openbsd-llvm.yml"]
 
 
 @pytest.mark.parametrize("name", SELF_PRODUCING)
@@ -174,48 +176,47 @@ def test_release_calls_grant_what_the_nested_store_job_asks_for(release):
             assert "WRITE" not in str(job.get("secrets")), job_name
 
 
-def _platforms(job):
-    matrix = job["strategy"]["matrix"]
-    return (
-        matrix["alpine-version"],
-        matrix["arch"],
-        {leg["arch"]: leg["platform"] for leg in matrix["include"]},
-    )
+def test_no_store_for_what_is_cross_built(producer):
+    """The Alpine ppc64le / s390x / riscv64 wheels are cross-built by the
+    release in minutes (build-alpine-cross, ROADMAP 28.37): prebuild.yml no
+    longer compiles them under QEMU."""
+    assert "alpine-wheels" not in producer["jobs"]
+    assert "PREBUILT_ALPINE_INPUTS" not in producer["env"]
 
 
-def test_the_alpine_wheels_come_from_the_releases_own_build(producer, release):
-    """prebuild.yml compiles the wheels of every emulated Alpine leg by
-    running the release's own build script (the APKBUILD decides what is
-    compiled and how), and the release passes them back to that script."""
-    made = producer["jobs"]["alpine-wheels"]
-    used = release["jobs"]["build-alpine-emulated"]
-    assert _platforms(made) == _platforms(used)
-    script = "sh /workspace/installer/alpine/build-apk.sh"
-    builds = [s for s in _steps(made) if script in str(s.get("run", ""))]
-    assert len(builds) == 1 and "SYSMANAGE_SAVE_WHEELS=" in builds[0]["run"]
-    release_build = _step(used, "Build package in Alpine container")
-    assert script in release_build["run"]
-    assert 'SYSMANAGE_PREBUILT_WHEELS="${PREBUILT_WHEELS}"' in release_build["run"]
-    (check,) = _uses(made, FETCH)
-    (fetch,) = _uses(used, FETCH)
-    for step in (check, fetch):
-        assert step["with"]["inputs"] == "${{ env.PREBUILT_ALPINE_INPUTS }}"
-        assert step["with"]["item"] == (
-            "alpine-wheels-${{ matrix.alpine-version }}-${{ matrix.arch }}"
-        )
-        assert step["with"]["values"] == "${{ steps.alpine-image.outputs.ref }}"
-    assert check["with"]["fetch"] == "false"
-    # The native legs share these steps and never take compiled wheels.
-    assert fetch["if"] == "matrix.platform != ''"
-    assert "READ_ACCESS_KEY_ID" in fetch["with"]["access-key-id"]
-    assert len(_uses(made, PACK)) == 1
+def _all_jobs():
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for name, job in (data.get("jobs") or {}).items():
+            yield f"{path.name}:{name}", job
 
 
-def test_the_apkbuild_key_ignores_only_the_version_line(producer, release):
-    """Every release rewrites pkgver=; a key over the whole APKBUILD would
-    never match a build made on main."""
-    for workflow in (producer, release):
-        assert (
-            "installer/alpine/APKBUILD!^pkgver="
-            in workflow["env"]["PREBUILT_ALPINE_INPUTS"]
-        )
+def test_a_cache_hit_is_checked_against_the_lock_before_use():
+    """An actions/cache restore proves nothing (whoever could write the cache
+    chose its bytes): the prebuilt-fetch beside it gets cached: and checks
+    the restore against the lock, and only its hit output skips the build.
+    On main an unchecked restore would also be packed, attested and locked
+    as our own build."""
+    checked = 0
+    for where, job in _all_jobs():
+        fetches = _uses(job, FETCH)
+        restores = [
+            s for s in _steps(job) if str(s.get("uses", "")).startswith("actions/cache")
+        ]
+        if not fetches or not restores:
+            continue
+        for step in fetches:
+            assert "cached" in step["with"], f"{where}: prebuilt-fetch without cached:"
+            assert "fetch" not in step["with"], f"{where}: fetch: skips the check"
+            checked += 1
+        for step in _steps(job):
+            cond = str(step.get("if", ""))
+            if "cache-hit" not in cond:
+                continue
+            assert str(step.get("uses", "")).startswith(
+                "actions/cache/save"
+            ), f"{where}: {step.get('name')!r} trusts cache-hit"
+        for step in _steps(job):
+            for value in (step.get("env") or {}).values():
+                assert "cache-hit" not in str(value), f"{where}: {step.get('name')!r}"
+    assert checked

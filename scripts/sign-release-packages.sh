@@ -3,7 +3,7 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 #
-# Sign a release's Alpine, OpenBSD and FreeBSD packages with the project's
+# Sign a release's Alpine, OpenBSD, FreeBSD and NetBSD packages with the project's
 # own keys, in the release job (the one place that holds them, behind the
 # `release` environment).
 #
@@ -21,11 +21,22 @@
 #     (freebsd/repo/<ABI>/All/), its catalog signed (signature_type "pubkey",
 #     the key at freebsd/sysmanage-freebsd.pub).  pkg checks no signature on
 #     a file installed with `pkg add`, so only the repository is verifiable.
-#   * NetBSD: not signed.  pkg_add can check GnuPG-signed packages, but only
-#     with VERIFIED_INSTALLATION=always in pkg_install.conf, which applies to
-#     every package on the host and refuses NetBSD's own unsigned binary
-#     packages; pkgin has no per-repository setting.  The .sha256 and the
-#     server-signed checksum the agent's self-upgrade checks stay the guard.
+#   * NetBSD: every sysmanage NetBSD package (sysmanage-agent-*.tgz,
+#     sysmanage-<v>-netbsd*.tgz, and the companions sysmanage-nginx-*,
+#     sysmanage-sudo-* and sysmanage-postgresqlNN-server-*) is wrapped in
+#     pkg_install's own X.509
+#     signature (what pkg_admin x509-sign-package writes; NetBSD's base
+#     pkg_add checks it with no extra package).  A host trusts
+#     /etc/sysmanage-pkg.crt for our packages only, through a config file it
+#     hands pkg_add with -C (VERIFIED_INSTALLATION=always,
+#     CERTIFICATE_ANCHOR_PKGS); its other packages are untouched.  Hosts
+#     without it install the signed file as before.  The companions use the
+#     same certificate: the air-gap media's bsd-deps.sh requires it for them
+#     where the host trusts it.
+#     NOT REQUIRED by RELEASE_SIGN_REQUIRED, on purpose: agents older than
+#     the one that reads signed NetBSD packages (as_declared) cannot
+#     self-upgrade to one, so NETBSD_PKG_SIGNING_KEY is created only once
+#     that agent is out (NETBSD_SIGN_REQUIRED=1 then makes it required).
 #
 # Re-signing changes a file's bytes, so its .sha256 / .sha512 are rewritten.
 #
@@ -33,11 +44,14 @@
 #   OPENBSD_SIGNIFY_KEY      signify secret key, no passphrase
 #                            (signify -G -n ... -s sysmanage-pkg.sec)
 #   FREEBSD_PKG_SIGNING_KEY  PEM RSA private key (openssl genrsa 4096)
+#   NETBSD_PKG_SIGNING_KEY   PEM RSA private key (openssl genrsa 4096); the
+#                            certificate is made from it (same bytes each run)
+#   NETBSD_SIGN_REQUIRED=1   fail when NETBSD_PKG_SIGNING_KEY is missing
 #   RELEASE_SIGN_REQUIRED=1  fail when a key is missing (a release); else
 #                            warn and leave those packages as they are.
 #
 # Usage:  scripts/sign-release-packages.sh <release-files dir> <out dir>
-# <out dir> receives alpine/, openbsd/ and freebsd/ (public keys and the
+# <out dir> receives alpine/, openbsd/, freebsd/ and netbsd/ (public keys and the
 # FreeBSD repositories), to be copied over repo/agent or repo/server.
 
 set -euo pipefail
@@ -167,5 +181,25 @@ if [ "${#FBSD[@]}" -gt 0 ]; then
         python3 -I "$HERE/release_signing.py" public "$KEY" "$OUT/freebsd/sysmanage-freebsd.pub"
     else
         missing_key FREEBSD_PKG_SIGNING_KEY FreeBSD
+    fi
+fi
+
+# --- NetBSD -----------------------------------------------------------------
+# Every .tgz but OpenBSD's; release_signing.py reads each one's +BUILD_INFO
+# and signs only sysmanage's own NetBSD packages.  Deterministic (RSA
+# PKCS#1 v1.5, no signing time, fixed ar headers), so the release-late pass
+# publishes the same bytes, and a file signed before is signed again from
+# the package inside it.
+mapfile -t NBSD < <(find "$RF" -maxdepth 1 -name '*.tgz' ! -name '*-openbsd*' -type f | sort)
+if [ "${#NBSD[@]}" -gt 0 ]; then
+    if [ -n "${NETBSD_PKG_SIGNING_KEY:-}" ]; then
+        KEY="$(key_file "$NETBSD_PKG_SIGNING_KEY" netbsd.pem)"
+        mkdir -p "$OUT/netbsd"
+        python3 -I "$HERE/release_signing.py" netbsd-sign "$KEY" "$OUT/netbsd/sysmanage-pkg.crt" "${NBSD[@]}"
+        for f in "${NBSD[@]}"; do rehash "$f"; done
+    elif [ "${NETBSD_SIGN_REQUIRED:-0}" = "1" ]; then
+        REQUIRED=1 missing_key NETBSD_PKG_SIGNING_KEY NetBSD
+    else
+        echo "::warning::NETBSD_PKG_SIGNING_KEY is not set: NetBSD packages stay unsigned"
     fi
 fi

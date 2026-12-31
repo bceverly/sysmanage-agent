@@ -587,14 +587,20 @@ jobs:
   # 28.22), and riscv64 for Debian 13 and Ubuntu (28.25; the PPAs stopped
   # building riscv64 on 2026-12-23: Launchpad's riscv64 queue outlasted the
   # time between releases, so every riscv64 build was skipped as
-  # superseded).  GitHub has no runner for any, so the package is built in an
-  # emulated Ubuntu 22.04 container, with the wheels riscv64-wheels.yml
-  # compiled for jammy's pinned Python (the .deb always bundles that Python,
-  # whose glibc floor every Debian and Ubuntu release we support meets).
+  # superseded).  GitHub has no runner for any, so the package is CROSS-BUILT
+  # since 2026-12-31 (ROADMAP 28.37; it was built in an emulated Ubuntu 22.04
+  # container): dpkg-buildpackage -a in a NATIVE x86_64 Ubuntu 22.04
+  # container, with the wheels riscv64-wheels.yml cross-compiled for jammy's
+  # pinned Python (the .deb always bundles that Python, whose glibc floor
+  # every Debian and Ubuntu release we support meets).  Nothing compiles:
+  # debian/rules places the target's pinned Python and wheels (its cross
+  # branch) and dpkg-deb packs them, which works for any processor.  QEMU
+  # only runs the finished package: installed in an emulated Ubuntu 22.04
+  # of its processor, the agent imported and every compiled module loaded.
   # continue-on-error: a processor that fails to build never holds back the
   # release; it is only missing from it, and its warning says so.
-  build-ubuntu-emulated:
-    name: Build .deb Package (${{ matrix.arch }}, emulated)
+  build-ubuntu-cross:
+    name: Build .deb Package (${{ matrix.arch }}, cross-built)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     needs: [build-riscv64-wheels]
@@ -705,31 +711,52 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: sh scripts/stage-deb-source.sh "$VERSION"
 
-      - name: Enable ${{ matrix.wheelarch }} emulation
-        if: steps.wheels.outcome == 'success'
-        env:
-          WHEELARCH: ${{ matrix.wheelarch }}
-        run: docker run --rm --privileged "$BINFMT_IMAGE" --install "$WHEELARCH"
-
-      - name: Build Debian package
+      # In a NATIVE x86_64 container of the release the package is built on
+      # (no --platform, no QEMU registered yet).  The target's libraries come
+      # from ports.ubuntu.com as a foreign architecture: dh_shlibdeps reads
+      # their symbols to write the same Depends the emulated build wrote
+      # (libyaml-0-2 and whatever else the cross-built wheels link), and the
+      # target's binutils let dh_strip and dpkg-shlibdeps read its ELF files.
+      # -d: Build-Depends name the build machine's python3 tools, which the
+      # cross branch of debian/rules runs as they are (as abuild -d does for
+      # the Alpine cross legs).
+      - name: Build Debian package (cross-built for ${{ matrix.arch }})
         if: steps.wheels.outcome == 'success'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          WHEELARCH: ${{ matrix.wheelarch }}
+          ARCH: ${{ matrix.arch }}
+          LIBS: libffi-dev libssl-dev libyaml-dev
         run: |
-          docker run --rm --platform "linux/$WHEELARCH" -e VERSION \
+          docker run --rm -e VERSION -e ARCH -e LIBS \
             -v "$GITHUB_WORKSPACE/..:/build" -w "/build/sysmanage-agent-$VERSION" ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f bash -euxc '
               export DEBIAN_FRONTEND=noninteractive
+              # The image names its mirrors for every architecture; the
+              # foreign one is served by ports.ubuntu.com only.
+              sed -i "s/^deb http/deb [arch=amd64] http/" /etc/apt/sources.list
+              for pocket in jammy jammy-updates jammy-security; do
+                echo "deb [arch=$ARCH] http://ports.ubuntu.com/ubuntu-ports $pocket main"
+              done > /etc/apt/sources.list.d/ports.list
+              dpkg --add-architecture "$ARCH"
               apt-get update -q
-              # libyaml-dev: debian/control Build-Depends on it here (PyYAML
-              # built from source links libyaml-0.so.2; with the library
-              # present dh_shlibdeps makes the package depend on libyaml-0-2).
+              apt-get install -y -q --no-install-recommends dpkg-dev
+              TRIPLET=$(dpkg-architecture -a"$ARCH" -qDEB_HOST_GNU_TYPE)
+              TARGET_LIBS="libc6-dev:$ARCH libstdc++6:$ARCH"
+              for lib in $LIBS; do TARGET_LIBS="$TARGET_LIBS $lib:$ARCH"; done
               apt-get install -y -q --no-install-recommends debhelper dh-python \
                 python3-all python3-setuptools python3-pip python3-venv build-essential \
-                devscripts ca-certificates libyaml-dev
+                devscripts ca-certificates file "binutils-$TRIPLET" $TARGET_LIBS
               # The same package as the native job: always the pinned Python
               # (post-quantum key exchange, ROADMAP 28.18).
-              SYSMANAGE_AGENT_PYTHON=bundle dpkg-buildpackage -us -uc -b
+              SYSMANAGE_AGENT_PYTHON=bundle dpkg-buildpackage -a"$ARCH" -d -us -uc -b
+              # Nothing for the build machine may ship: every ELF file in the
+              # package is for the target (the pinned Python of the build
+              # machine stood in the tree until the end of the venv step).
+              rm -rf /tmp/deb-check && mkdir /tmp/deb-check
+              dpkg-deb -x ../sysmanage-agent_*_"$ARCH".deb /tmp/deb-check
+              if find /tmp/deb-check -type f -exec file {} + | grep "ELF.*x86-64"; then
+                echo "::error::the $ARCH package carries x86-64 files (above)"
+                exit 1
+              fi
               chown -R "$(stat -c %u:%g /build)" /build
             '
           mv ../sysmanage-agent_*.deb "$GITHUB_WORKSPACE/"
@@ -740,6 +767,37 @@ jobs:
           DEB_FILE=$(ls sysmanage-agent_*.deb)
           dpkg-deb --info "$DEB_FILE"
           sha256sum "$DEB_FILE" > "$DEB_FILE.sha256"
+
+      # The one emulated step: the finished package installed with apt
+      # (its Depends from the release) in an emulated Ubuntu 22.04 of its
+      # processor.  The postinst must keep the packaged venv (a rebuilt one
+      # carries ensure-venv.sh's stamp: it would have come from PyPI, hiding
+      # a broken package), the bundled Python must run and be able to do
+      # post-quantum key exchange, the agent's whole module tree must import
+      # through main.py, and every compiled module of the wheels must load
+      # from the package's venv (smoke-wheels.sh --site).
+      - name: Smoke test the package under emulation
+        if: steps.wheels.outcome == 'success'
+        timeout-minutes: 30
+        env:
+          WHEELARCH: ${{ matrix.wheelarch }}
+        run: |
+          docker run --rm --privileged "$BINFMT_IMAGE" --install "$WHEELARCH"
+          set -- sysmanage-agent_*.deb
+          docker run --rm --platform "linux/$WHEELARCH" -v "$GITHUB_WORKSPACE:/w:ro" -e PKG="/w/$1" \
+            ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f bash -euxc '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -q
+              apt-get install -y -q --no-install-recommends "$PKG"
+              APP=/opt/sysmanage-agent
+              test ! -e "$APP/.venv/.sysmanage-build" || {
+                echo "::error::the postinst rebuilt the venv: the packaged one is incomplete"; exit 1; }
+              test "$("$APP/.venv/bin/python3" -I /w/installer/python/pinned_python.py decide \
+                --python "$APP/.venv/bin/python3")" = system
+              cd "$APP"
+              .venv/bin/python3 -I -c "import platform, ssl, sys; sys.path.insert(0, \".\"); import main; print(\"agent imports on\", platform.machine(), \"with\", ssl.OPENSSL_VERSION)"
+              SITE=$(.venv/bin/python3 -I -c "import sysconfig; print(sysconfig.get_path(\"purelib\"))")
+              sh /w/installer/cross/smoke-wheels.sh --site "$SITE" "$APP/.venv/bin/python3" /w/vendor'
 
       - name: Upload .deb as artifact
         if: steps.wheels.outcome == 'success'
@@ -1404,6 +1462,13 @@ jobs:
     runs-on: macos-latest
     # 90: notarization waits on Apple's notary service (usually minutes).
     timeout-minutes: 90
+    # ONE macOS package build (ROADMAP 28.38): the repository variable
+    # MACOS_PKG_BUILDER=linux turns this Mac build and its retry chain off,
+    # and the release ships build-macos-linux's package.  Unset (or any other
+    # value) keeps today's order: a Mac-built package wins, the Linux one is
+    # the fallback.  Set it once a Linux-built package (not a Mac-built one)
+    # has passed pkgutil / spctl / installer on a real Mac.
+    if: ${{ vars.MACOS_PKG_BUILDER != 'linux' }}
     # The Apple signing secrets live in the `release` environment (28.17);
     # every attempt names it, so each one signs the same way.
     environment: release
@@ -1698,7 +1763,9 @@ jobs:
   # "presumptively assume it works and add it in", a real Mac to confirm).
   # The release ships it only when no Mac attempt's package settled within
   # its bounded wait (GitHub's macOS pool runs dry): a Mac-built package
-  # always wins.  Optional: a failure here never holds the release back.
+  # always wins.  With MACOS_PKG_BUILDER=linux (see build-macos) it is the
+  # only macOS package build.  Optional: a failure here never holds the
+  # release back (the release then says it has no macOS package).
   build-macos-linux:
     name: Build macOS .pkg Package on Linux (fallback)
     runs-on: ubuntu-26.04
@@ -3300,8 +3367,8 @@ jobs:
     name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    # amd64 only: a REQUIRED job.  The emulated processors are
-    # build-openbsd-packages-emulated below (the same steps).
+    # amd64 only: a REQUIRED job.  The other processors are
+    # build-openbsd-packages-cross below (cross-compiled, the same port).
 
     strategy:
       fail-fast: false
@@ -3312,7 +3379,7 @@ jobs:
         vmarch: ['']
         optional: [false]
 
-    steps: &openbsd-package-steps
+    steps:
       - name: Harden the runner (audit outbound calls)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -3384,27 +3451,184 @@ jobs:
             sysmanage-agent-${{ steps.version.outputs.version }}-openbsd*.tgz
             sysmanage-agent-${{ steps.version.outputs.version }}-openbsd*.tgz.sha256
 
-  # OpenBSD arm64 / riscv64 (ROADMAP 28.25), under QEMU: OPTIONAL.  A
-  # separate job from the amd64 one so a failed or timed-out leg never
-  # changes build-openbsd-packages' result, which the release requires; the
-  # release's "Not in this release" step names what is missing.  powerpc64
-  # has no CI image: built on lab hardware with
+  # OpenBSD's own clang and lld for Linux, one per release, for
+  # build-openbsd-packages-cross: openbsd-llvm.yml (also run on main by
+  # itself, keeping each toolchain in the prebuilt store; built there when
+  # the store lacks it).  Its legs are optional (continue-on-error there).
+  # id-token / attestations: only for that workflow's store job, which runs
+  # on main and never for a call, but GitHub checks a called workflow's
+  # permissions against the caller's before it starts.
+  openbsd-llvm:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/openbsd-llvm.yml
+    secrets:
+      PREBUILT_R2_ACCOUNT_ID: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
+      PREBUILT_R2_READ_ACCESS_KEY_ID: ${{ secrets.PREBUILT_R2_READ_ACCESS_KEY_ID }}
+      PREBUILT_R2_READ_SECRET_ACCESS_KEY: ${{ secrets.PREBUILT_R2_READ_SECRET_ACCESS_KEY }}
+
+  # OpenBSD arm64 / riscv64 (ROADMAP 28.25, 28.37): OPTIONAL, and
+  # CROSS-COMPILED on Linux since 2026-12-31 instead of built in an emulated
+  # OpenBSD (up to 355 minutes).  installer/openbsd/cross-package.sh runs the
+  # same port: _pqnative.so compiled by OpenBSD's own clang and lld
+  # (openbsd-llvm above) against the release's own base and comp sets and
+  # python package (digests pinned in installer/cross/openbsd-targets), the
+  # port's do-install by bmake, its PLIST, and the @depend lines the native
+  # build writes (installer/openbsd/cross-depends); obsd_check_elf holds
+  # every object to what OpenBSD's own build gives it (retguard on arm64,
+  # execute-only text, BTI/PAC, no system call outside libc).  QEMU
+  # is only the smoke test (installer/cross/smoke-openbsd.sh: pkg_add,
+  # _pqnative's self-test, main.py imports), and the package is uploaded
+  # only after it passes.  A separate job from the amd64 one so a failed or
+  # timed-out leg never changes build-openbsd-packages' result, which the
+  # release requires; the release's "Not in this release" step names what is
+  # missing.  powerpc64 has no CI image: built on lab hardware with
   # installer/bsd-lab/openbsd-package.sh.
-  build-openbsd-packages-emulated:
+  build-openbsd-packages-cross:
     name: Build OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} Package
     runs-on: ubuntu-26.04
-    # QEMU emulation: far slower than amd64.
-    timeout-minutes: 355
+    # The cross build takes minutes; the emulated smoke test the rest.
+    timeout-minutes: 150
+    needs: [openbsd-llvm]
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {openbsd-version: '7.9', arch: arm64, vmarch: aarch64, optional: true}
-          - {openbsd-version: '8.0', arch: arm64, vmarch: aarch64, optional: true}
-          - {openbsd-version: '7.9', arch: riscv64, vmarch: riscv64, optional: true}
-          - {openbsd-version: '8.0', arch: riscv64, vmarch: riscv64, optional: true}
-    steps: *openbsd-package-steps
+          - {openbsd-version: '7.9', name: openbsd79, arch: arm64, vmarch: aarch64, optional: true}
+          - {openbsd-version: '8.0', name: openbsd80, arch: arm64, vmarch: aarch64, optional: true}
+          - {openbsd-version: '7.9', name: openbsd79, arch: riscv64, vmarch: riscv64, optional: true}
+          - {openbsd-version: '8.0', name: openbsd80, arch: riscv64, vmarch: riscv64, optional: true}
+    steps:
+      - name: Harden the runner (block outbound calls but the allowlist)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          # Allowed: GitHub's own (scripts/check_harden_runner.py, GITHUB_BASE),
+          # apt's Ubuntu and Microsoft archives (bmake, llvm; vmactions'
+          # QEMU), the OpenBSD mirror (the sets and packages of the sysroot,
+          # and the guest's pkg_add: smoke-openbsd.sh writes
+          # https://cdn.openbsd.org to its /etc/installurl, so no mirror is
+          # picked at run time), and GitHub's release downloads (vmactions'
+          # anyvm.py and the OpenBSD VM image, anyvm-org/openbsd-builder).
+          # A new endpoint: add it here.
+          allowed-endpoints: >-
+            github.com:443
+            api.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.githubapp.com:443
+            prod.app-api.stepsecurity.io:443
+            *.blob.storage.azure.net:443
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            archive.ubuntu.com:80
+            azure.archive.ubuntu.com:80
+            esm.ubuntu.com:443
+            security.ubuntu.com:443
+            security.ubuntu.com:80
+            packages.microsoft.com:443
+            cdn.openbsd.org:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Determine version
+        id: version
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          VERSION="${REF#refs/tags/v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building OpenBSD package for version: $VERSION"
+
+      - uses: ./.github/actions/harden-apt
+
+      - name: Install the cross toolchain
+        run: |
+          MISSING=""
+          # OpenBSD's own clang and lld come from openbsd-llvm; the build
+          # machine's llvm reads the objects.
+          for p in llvm bmake make curl; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || MISSING="$MISSING $p"
+          done
+          if [ -z "$MISSING" ]; then
+            echo "apt: all packages already present, skipping update/install"
+          else
+            echo "apt: installing:$MISSING"
+            sudo apt-get update
+            # shellcheck disable=SC2086  # MISSING is a list of package names
+            sudo apt-get install -y --no-install-recommends $MISSING
+          fi
+
+      - name: Download OpenBSD's compiler
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: openbsd-llvm-${{ matrix.name }}
+          path: ${{ runner.temp }}/openbsd-llvm-dl
+
+      - name: Unpack OpenBSD's compiler
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/openbsd-llvm"
+          tar -xzf "$RUNNER_TEMP/openbsd-llvm-dl/openbsd-llvm-$NAME.tar.gz" -C "$RUNNER_TEMP/openbsd-llvm"
+          "$RUNNER_TEMP/openbsd-llvm/bin/clang" --version | head -1
+
+      - name: Generate OpenBSD PLIST
+        # As the native job: always build from a fresh PLIST.
+        run: python3 installer/openbsd/generate-plist.py
+
+      - name: Cross-build for OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NAME: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          OBSD_LLVM=$RUNNER_TEMP/openbsd-llvm
+          export OBSD_LLVM
+          # Every time in the package is the commit's: the same bytes each run.
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          sh installer/openbsd/cross-package.sh "$VERSION" "$NAME" "$ARCH" .
+
+      - name: Smoke test on OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} (emulated)
+        timeout-minutes: 120
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        env:
+          PKG: sysmanage-agent-${{ steps.version.outputs.version }}-${{ matrix.name }}-${{ matrix.arch }}.tgz
+        with:
+          release: ${{ matrix.openbsd-version }}
+          arch: ${{ matrix.vmarch }}
+          usesh: true
+          sync: rsync
+          envs: 'PKG'
+          run: |
+            set -ex
+            cd "$GITHUB_WORKSPACE"
+            sh installer/cross/smoke-openbsd.sh "$PKG"
+
+      - name: Generate SHA256 checksum
+        env:
+          PKG: sysmanage-agent-${{ steps.version.outputs.version }}-${{ matrix.name }}-${{ matrix.arch }}.tgz
+        run: |
+          sha256sum "$PKG" > "${PKG}.sha256"
+          cat "${PKG}.sha256"
+
+      - name: Upload OpenBSD ${{ matrix.openbsd-version }} ${{ matrix.arch }} package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sysmanage-agent-openbsd-${{ matrix.openbsd-version }}-${{ matrix.arch }}-pkg
+          path: |
+            sysmanage-agent-${{ steps.version.outputs.version }}-${{ matrix.name }}-${{ matrix.arch }}.tgz
+            sysmanage-agent-${{ steps.version.outputs.version }}-${{ matrix.name }}-${{ matrix.arch }}.tgz.sha256
+          if-no-files-found: error
 
   # Alpine Linux .apk Package Build
   build-alpine:
@@ -3412,7 +3636,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     # x86_64 and aarch64 (native runners) only: a REQUIRED job.  The
-    # emulated processors are build-alpine-emulated below (the same steps),
+    # cross-packed processors are build-alpine-cross below (the same steps),
     # so one of them failing never changes this job's result.
     strategy:
       fail-fast: false
@@ -3423,13 +3647,14 @@ jobs:
         # package on both too, so every release and processor has a file of
         # its own name (x86_64: ...-alpine322.apk, aarch64:
         # ...-alpine322-aarch64.apk).  3.20 and 3.21 left support in 2026.
-        # ppc64le, s390x and riscv64 (28.25): the same package, decided and
-        # built by that processor's own Alpine under QEMU.
+        # ppc64le, s390x and riscv64 (28.25): the same package, decided by
+        # the same Alpine release and packed for that processor in a native
+        # container (28.37), then installed and imported there under QEMU.
         alpine-version: ['3.22', '3.23', '3.24', '3.25']
         arch: [x86_64, aarch64]
         include:
-          - {arch: x86_64, runner: ubuntu-26.04, suffix: "", platform: "", optional: false}
-          - {arch: aarch64, runner: ubuntu-24.04-arm, suffix: "-aarch64", platform: "", optional: false}
+          - {arch: x86_64, runner: ubuntu-26.04, suffix: "", platform: "", cross: "", optional: false}
+          - {arch: aarch64, runner: ubuntu-24.04-arm, suffix: "-aarch64", platform: "", cross: "", optional: false}
 
     steps: &alpine-package-steps
       - name: Harden the runner (block outbound calls but the allowlist)
@@ -3500,6 +3725,7 @@ jobs:
           ALPINE_VERSION: ${{ matrix.alpine-version }}
           VERSION: ${{ steps.version.outputs.version }}
           PLATFORM: ${{ matrix.platform }}
+          CROSS_ARCH: ${{ matrix.cross }}
         run: |
           cat > build-apk.sh << 'BUILDSCRIPT'
           #!/bin/sh
@@ -3565,14 +3791,22 @@ jobs:
           # Generate checksums (of the tarball above)
           sudo -u builder abuild checksum
 
-          # Build the package
-          sudo -u builder abuild -r
+          # Build the package (CROSS_ARCH: packed for that processor here,
+          # natively; -d, since abuild would look for build-base-ARCH, and a
+          # system-Python package compiles nothing).
+          if [ -n "${CROSS_ARCH:-}" ]; then
+            sudo -u builder env CARCH="$CROSS_ARCH" CHOST="$CROSS_ARCH" abuild -d
+            find /home/builder/packages -name "*.apk" -type f
+            cp /home/builder/packages/sysutils/"$CROSS_ARCH"/*.apk /workspace/
+          else
+            sudo -u builder abuild -r
 
-          # Find and copy the built package
-          find /home/builder/packages -name "*.apk" -type f
-          cp /home/builder/packages/sysutils/$(uname -m)/*.apk /workspace/ || \
-            cp /home/builder/packages/*/$(uname -m)/*.apk /workspace/ || \
-            find /home/builder/packages -name "*.apk" -exec cp {} /workspace/ \;
+            # Find and copy the built package
+            find /home/builder/packages -name "*.apk" -type f
+            cp /home/builder/packages/sysutils/$(uname -m)/*.apk /workspace/ || \
+              cp /home/builder/packages/*/$(uname -m)/*.apk /workspace/ || \
+              find /home/builder/packages -name "*.apk" -exec cp {} /workspace/ \;
+          fi
 
           echo "Build complete!"
           BUILDSCRIPT
@@ -3595,8 +3829,29 @@ jobs:
             -v "$RUNNER_TEMP/abuild-key:/abuild-key:ro" \
             -v "$RUNNER_TEMP/distfiles:/distfiles:ro" \
             -e VERSION="${VERSION}" \
+            -e CROSS_ARCH="${CROSS_ARCH}" \
             "$ALPINE_IMAGE" \
             /workspace/build-apk.sh
+
+      # The one emulated step of a cross-packed leg: the package installed
+      # on its own processor (apk pulls the py3-* packages it depends on
+      # there) and the agent's whole module tree imported through main.py.
+      - name: Smoke test the package under emulation
+        if: matrix.cross != ''
+        timeout-minutes: 30
+        env:
+          ALPINE_VERSION: ${{ matrix.alpine-version }}
+          CROSS_ARCH: ${{ matrix.cross }}
+        run: |
+          ALPINE_IMAGE=$(sh scripts/pinned_image.sh "alpine:$ALPINE_VERSION")
+          docker run --rm --privileged "$BINFMT_IMAGE" --install "$CROSS_ARCH"
+          set -- sysmanage-agent-*.apk
+          docker run --rm --platform "linux/$CROSS_ARCH" \
+            -v "${{ github.workspace }}:/workspace:ro" -e PKG="/workspace/$1" \
+            "$ALPINE_IMAGE" sh -euc '
+              apk add -q --no-cache --allow-untrusted "$PKG"
+              cd /usr/libexec/sysmanage-agent
+              python3 -I -c "import platform, sys; sys.path.insert(0, \".\"); import main; print(\"agent imports on\", platform.machine())"'
 
       - name: Rename package with Alpine version
         env:
@@ -3636,14 +3891,14 @@ jobs:
             sysmanage-agent-${{ steps.version.outputs.version }}-alpine*.apk
             sysmanage-agent-${{ steps.version.outputs.version }}-alpine*.apk.sha256
 
-  # Alpine on ppc64le / s390x / riscv64 (ROADMAP 28.25), in an emulated
-  # container: OPTIONAL.  They never hold back the release (as
-  # build-ubuntu-emulated); the release's "Not in this release" step names
-  # what is missing.
-  build-alpine-emulated:
+  # Alpine on ppc64le / s390x / riscv64 (ROADMAP 28.25), packed in a native
+  # container since ROADMAP 28.37 (QEMU only for the smoke test): OPTIONAL.
+  # They never hold back the release (as build-ubuntu-cross); the
+  # release's "Not in this release" step names what is missing.
+  build-alpine-cross:
     name: Build .apk Package for Alpine ${{ matrix.alpine-version }} (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 45
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -3651,9 +3906,9 @@ jobs:
         alpine-version: ['3.22', '3.23', '3.24', '3.25']
         arch: [ppc64le, s390x, riscv64]
         include:
-          - {arch: ppc64le, runner: ubuntu-26.04, suffix: "-ppc64le", platform: linux/ppc64le, optional: true}
-          - {arch: s390x, runner: ubuntu-26.04, suffix: "-s390x", platform: linux/s390x, optional: true}
-          - {arch: riscv64, runner: ubuntu-26.04, suffix: "-riscv64", platform: linux/riscv64, optional: true}
+          - {arch: ppc64le, runner: ubuntu-26.04, suffix: "-ppc64le", platform: "", cross: ppc64le, optional: true}
+          - {arch: s390x, runner: ubuntu-26.04, suffix: "-s390x", platform: "", cross: s390x, optional: true}
+          - {arch: riscv64, runner: ubuntu-26.04, suffix: "-riscv64", platform: "", cross: riscv64, optional: true}
     steps: *alpine-package-steps
 
   # Consolidated Release - Push to sysmanage-docs and create GitHub release
@@ -3678,7 +3933,7 @@ jobs:
     timeout-minutes: 360
     # REQUIRED jobs (the gates and every x86_64 / amd64 package, plus arm64
     # where a native GitHub runner builds it) and OPTIONAL ones (emulated or
-    # cross-built processors: build-ubuntu-emulated and the *-emulated and
+    # cross-built processors: build-ubuntu-cross and the *-emulated and
     # *-cross jobs, all continue-on-error).  "A missing processor never
     # holds back a release" (build-targets.yaml): the `if` names only the
     # REQUIRED jobs, so an optional job that failed, timed out or was
@@ -3834,6 +4089,8 @@ jobs:
           INCLUDE_PKG: ${{ steps.macwait.outputs.include_pkg }}
           INCLUDE_WHEELS: ${{ steps.macwait.outputs.include_wheels }}
           MACOS_TESTS: ${{ needs.ci.outputs.macos }}
+          # ROADMAP 28.38: "linux" = the Mac build is off (see build-macos).
+          PKG_BUILDER: ${{ vars.MACOS_PKG_BUILDER }}
         run: |
           if [ "$INCLUDE_PKG" != true ]; then
             rm -rf artifacts/sysmanage-agent-macos-pkg
@@ -3847,8 +4104,13 @@ jobs:
              && [ -n "$(ls artifacts/sysmanage-agent-macos-pkg-linux/*.pkg 2>/dev/null)" ] \
              && [ "$MACOS_TESTS" != failed ]; then
             mv artifacts/sysmanage-agent-macos-pkg-linux artifacts/sysmanage-agent-macos-pkg
-            printf '\nBuilt on Linux (installer/macos-linux/): no Mac runner finished in time.\n' \
-              >> artifacts/sysmanage-agent-macos-pkg/macos-signing.md
+            if [ "$PKG_BUILDER" = linux ]; then
+              printf '\nBuilt on Linux (installer/macos-linux/), the one macOS package build.\n' \
+                >> artifacts/sysmanage-agent-macos-pkg/macos-signing.md
+            else
+              printf '\nBuilt on Linux (installer/macos-linux/): no Mac runner finished in time.\n' \
+                >> artifacts/sysmanage-agent-macos-pkg/macos-signing.md
+            fi
             echo "Shipping the Linux-built macOS package."
           elif [ ! -d artifacts/sysmanage-agent-macos-pkg ]; then
             echo "No macOS package in this release (attach-macos-late attaches the Mac one if it finishes and its tests did not fail)."
@@ -3910,7 +4172,7 @@ jobs:
           for arch, wheels in (("ppc64el", "ppc64le"), ("s390x", "s390x"), ("riscv64", "riscv64")):
               legs.append((f"sysmanage-agent-deb-{arch}", f"Debian / Ubuntu {arch} .deb",
                            ["build-riscv64-wheels / *",
-                            f"Build .deb Package ({arch}, emulated)"]))
+                            f"Build .deb Package ({arch}, cross-built)"]))
           for rel in ("14", "15"):
               for arch in ("aarch64", "riscv64", "powerpc64le"):
                   legs.append((f"sysmanage-agent-freebsd{rel}-{arch}-pkg", f"FreeBSD {rel} {arch} package",
@@ -4092,11 +4354,14 @@ jobs:
       # so every published copy and the GitHub release carry them; the
       # public keys and the FreeBSD repository go to signed-repo/, copied
       # over repo/agent in the publish step.
-      - name: Sign the Alpine, OpenBSD and FreeBSD packages
+      - name: Sign the Alpine, OpenBSD, FreeBSD and NetBSD packages
         env:
           ALPINE_SIGNING_KEY: ${{ secrets.ALPINE_SIGNING_KEY }}
           OPENBSD_SIGNIFY_KEY: ${{ secrets.OPENBSD_SIGNIFY_KEY }}
           FREEBSD_PKG_SIGNING_KEY: ${{ secrets.FREEBSD_PKG_SIGNING_KEY }}
+          # Optional until Bryan creates it (sign-release-packages.sh says
+          # why: agents before the one that reads signed NetBSD packages).
+          NETBSD_PKG_SIGNING_KEY: ${{ secrets.NETBSD_PKG_SIGNING_KEY }}
           RELEASE_SIGN_REQUIRED: "1"
         run: |
           set -euo pipefail
@@ -4181,6 +4446,25 @@ jobs:
           # The OSTree repo's own config: without it flatpak build-sign / build-update-repo
           # cannot open the repo ("openat(config): No such file", 3.11.0.5 release).
           s3 cp   "s3://${R2_BUCKET}/config"     repo/config     2>/dev/null || true
+
+          # What was pulled is checked before anything below re-indexes or
+          # re-signs it (ROADMAP 28.39): every pool .deb must be listed in the
+          # previous InRelease that verifies with the release key, every .rpm
+          # must already carry the release key's signature; anything else is
+          # left out (scripts/verify_pulled_repo.py).  The public key comes
+          # from the signing secret, never from the bucket.
+          if [ -n "${APT_SIGNING_KEY:-}" ]; then
+            VERIFY_HOME="$(mktemp -d)"; chmod 700 "$VERIFY_HOME"
+            GNUPGHOME="$VERIFY_HOME" gpg --batch --quiet --import <<<"$APT_SIGNING_KEY"
+            GNUPGHOME="$VERIFY_HOME" gpg --batch --export > "$VERIFY_HOME/release.gpg"
+            GNUPGHOME="$VERIFY_HOME" gpg --batch --armor --export > "$VERIFY_HOME/release.asc"
+            python3 "$GITHUB_WORKSPACE/scripts/verify_pulled_repo.py" deb --root repo/agent/deb --keyring "$VERIFY_HOME/release.gpg"
+            if [ -n "$(find repo/agent/rpm -name '*.rpm' -print -quit)" ]; then
+              sudo apt-get install -y -qq rpm >/dev/null 2>&1 || true
+              python3 "$GITHUB_WORKSPACE/scripts/verify_pulled_repo.py" rpm --root repo/agent/rpm --key "$VERIFY_HOME/release.asc"
+            fi
+            rm -rf "$VERIFY_HOME"
+          fi
 
           # Create version directories for each platform
           mkdir -p "repo/agent/deb/pool/main/$VERSION-1"
@@ -4364,7 +4648,8 @@ jobs:
           done
 
           # The public keys (alpine/sysmanage-release.rsa.pub,
-          # openbsd/sysmanage-pkg.pub, freebsd/sysmanage-freebsd.pub) and the
+          # openbsd/sysmanage-pkg.pub, freebsd/sysmanage-freebsd.pub,
+          # netbsd/sysmanage-pkg.crt) and the
           # signed FreeBSD repositories (freebsd/repo/<ABI>/), from the
           # signing step.
           if [ -d "$GITHUB_WORKSPACE/signed-repo" ]; then
@@ -4875,6 +5160,7 @@ jobs:
             "$BASE/agent/alpine/sysmanage-release.rsa.pub" \
             "$BASE/agent/openbsd/sysmanage-pkg.pub" \
             "$BASE/agent/freebsd/sysmanage-freebsd.pub" \
+            "$BASE/agent/netbsd/sysmanage-pkg.crt" \
             "$BASE/agent/windows/latest.txt" \
             "$BASE/summary" \
             "$BASE/summary.sig" \
@@ -5078,13 +5364,18 @@ jobs:
 
           ### Ubuntu/Debian
           \`\`\`bash
-          # Download and install
-          wget https://github.com/$REPO/releases/download/$REF_NAME/sysmanage-agent_${VERSION}-1_amd64.deb
-          sudo apt install ./sysmanage-agent_${VERSION}-1_amd64.deb
-          # Ubuntu 22.04 / 24.04 and Debian 12 (OpenSSL older than 3.5) also
-          # need sysmanage-agent-python_${VERSION}-1_amd64.deb: download it
-          # and name both files in the one apt install.  The APT repository
-          # at https://repo.sysmanage.org/agent/deb picks this for you.
+          # From the signed APT repository (apt checks its signature on every
+          # update; it also picks sysmanage-agent-python where the release
+          # needs it: Ubuntu 22.04 / 24.04 and Debian 12)
+          curl -fsSL https://repo.sysmanage.org/agent/sysmanage-archive-keyring.gpg \\
+            | sudo tee /usr/share/keyrings/sysmanage-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/sysmanage-archive-keyring.gpg] https://repo.sysmanage.org/agent/deb stable main" \\
+            | sudo tee /etc/apt/sources.list.d/sysmanage-agent.list
+          sudo apt update && sudo apt install sysmanage-agent
+          # The .deb files attached to this release are the same packages: a
+          # .deb carries no signature of its own, so check one against the
+          # signed SHA512SUMS.txt (below) or its build provenance
+          # (gh attestation verify FILE --repo $REPO) before apt install ./FILE.
 
           # Configure and start
           sudo vim /etc/sysmanage-agent.yaml
@@ -5554,7 +5845,7 @@ jobs:
     # 360 minutes, GitHub's most, for a slow R2 day.
     timeout-minutes: 360
     # Every job the release waits for, plus the optional ones it does not.
-    needs: [release, i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-emulated, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-emulated, build-alpine, build-alpine-emulated, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate, build-macos-linux]
+    needs: [release, i18n-gate, ci, security-gate, build-ubuntu, build-ubuntu-cross, build-centos, build-opensuse, build-windows, build-freebsd, build-freebsd-cross, build-netbsd, build-netbsd-cross, build-netbsd-sudo-cross, build-openbsd, build-flatpak, build-openbsd-packages, build-openbsd-packages-cross, build-alpine, build-alpine-cross, pq-native-arch, reproduce-deb, reproduce-rpm, behavior-gate, build-macos-linux]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     # One job at a time rewrites the release notes: attach-macos-late (and
     # macos-late-tests.yml's late-check) share this group.
@@ -5955,6 +6246,10 @@ jobs:
           mkdir -p "$base/old/source" "$base/new/source" "$base/prev"
           # The source as the tags have it, without a versioned top directory.
           git archive --format=tar HEAD | tar -x -C "$base/new/source"
+          # What this job compares, for behavior-diff (which compares only
+          # the rest after publishing; ROADMAP 28.38): "source", then each
+          # package name with VERSION.
+          echo source > "$base/compared.txt"
           # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
           # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
           curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o "$RUNNER_TEMP/prev.tar.gz" "https://github.com/$REPO/archive/refs/tags/$prev.tar.gz"
@@ -5973,6 +6268,7 @@ jobs:
               cp "$f" "$base/new/${name//$new_ver/VERSION}"
               cp "$base/prev/$old_name" "$base/old/${name//$new_ver/VERSION}"
               echo "compared: ${name//$new_ver/VERSION}"
+              echo "${name//$new_ver/VERSION}" >> "$base/compared.txt"
             else
               echo "::notice::$name has no counterpart in $prev; not compared."
             fi
@@ -5986,8 +6282,11 @@ jobs:
         run: |
           set -uo pipefail
           base="$RUNNER_TEMP/gate"
+          # ONE malcontent run, at medium: behavior_gate.py fails the release
+          # on an unexplained HIGH or CRITICAL and lists the new MEDIUM ones
+          # as advisory, so behavior-diff need not read these files again.
           docker run --rm -v "$base:/mal:ro" "$MALCONTENT_IMAGE" \
-            --format json --min-risk high \
+            --format json --min-risk medium \
             diff --file-risk-increase /mal/old /mal/new > "$base/behavior-gate.json" 2> "$base/malcontent.log"
           code=$?
           tail -20 "$base/malcontent.log" || true
@@ -5996,7 +6295,8 @@ jobs:
             exit "$code"
           fi
           python3 -I scripts/behavior_gate.py "$base/behavior-gate.json" \
-            --explained behavior-explained.txt --root /mal/new | tee "$base/behavior-gate.txt"
+            --explained behavior-explained.txt --root /mal/new \
+            --min-risk high --advisory medium | tee "$base/behavior-gate.txt"
           status=${PIPESTATUS[0]}
           {
             echo "### Behavior diff gate: $PREV -> $TAG"
@@ -6015,18 +6315,22 @@ jobs:
           path: |
             ${{ runner.temp }}/gate/behavior-gate.json
             ${{ runner.temp }}/gate/behavior-gate.txt
+            ${{ runner.temp }}/gate/compared.txt
           if-no-files-found: warn
           retention-days: 90
 
   # ROADMAP 28.28, "Behavior diff per release": Chainguard malcontent
-  # compares this release's packages and source with the previous release's and lists
+  # compares this release's packages with the previous release's and lists
   # every file whose capabilities got riskier (new network, exec, crypto,
-  # persistence, ... behavior).  ADVISORY: it never fails the release
-  # (behavior-gate above is the gate, before publishing, at HIGH and up with
-  # explanations in behavior-explained.txt); this one covers every package
-  # at medium and up and writes the report to the run summary and an
-  # artifact.  The
-  # tool runs from its image pinned by digest; nothing is installed.
+  # persistence, ... behavior).  ADVISORY: it never fails the release.
+  # behavior-gate above, before publishing, already compared the source and
+  # the deb/rpm it names in its compared.txt, in one malcontent run at medium
+  # that gates at HIGH and up (explanations in behavior-explained.txt) and
+  # lists the medium ones as advisory.  So this job compares only the rest
+  # (the other packages: apk, msi, pkg, tgz, ...), at medium and up, into the
+  # run summary and an artifact (ROADMAP 28.38, "One behavior comparison");
+  # without the gate's record it compares everything, as before.  The tool
+  # runs from its image pinned by digest; nothing is installed.
   behavior-diff:
     name: Behavior diff against the previous release (malcontent, advisory)
     runs-on: ubuntu-24.04
@@ -6062,7 +6366,16 @@ jobs:
             release-assets.githubusercontent.com:443
             uploads.github.com:443
 
-      - name: Download this and the previous release's packages and source
+      # What behavior-gate compared (its compared.txt).  Missing only when
+      # the gate had no earlier release, and then this job has none either.
+      - name: Download behavior-gate's record
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: behavior-gate
+          path: ${{ runner.temp }}/gate-report
+
+      - name: Download this and the previous release's packages it did not compare
         id: fetch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -6087,6 +6400,13 @@ jobs:
           echo "prev=$prev" >> "$GITHUB_OUTPUT"
           echo "Comparing $TAG with $prev"
           base="$RUNNER_TEMP/mal"
+          covered="$RUNNER_TEMP/gate-report/compared.txt"
+          if [ -f "$covered" ]; then
+            echo "Left out, compared by behavior-gate before publishing:"; sed 's/^/  /' "$covered"
+          else
+            echo "::warning::behavior-gate's record is missing: comparing the source and every package here."
+            covered=/dev/null
+          fi
           for pair in "old:$prev" "new:$TAG"; do
             side=${pair%%:*}
             tag=${pair#*:}
@@ -6108,7 +6428,9 @@ jobs:
             src="$RUNNER_TEMP/source-$side.tar.gz"
             # --retry-all-errors retries a 403 or 429 too: GitHub answered the tag
             # archive URL "403 Forbidden" from the runners on 2026-12-30 (8 x 45 s).
-            if curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o "$src" "https://github.com/$REPO/archive/refs/tags/$tag.tar.gz"; then
+            if grep -qxF source "$covered"; then
+              echo "The source of $tag: compared by behavior-gate."
+            elif curl -fsSL --retry 8 --retry-delay 45 --retry-all-errors -o "$src" "https://github.com/$REPO/archive/refs/tags/$tag.tar.gz"; then
               mkdir -p "$base/$side/source"
               tar xzf "$src" --strip-components=1 -C "$base/$side/source"
               rm -f "$src"
@@ -6122,6 +6444,8 @@ jobs:
               [ -f "$f" ] || continue  # not the unpacked source directory
               name=$(basename "$f")
               new=${name//$ver/VERSION}
+              # Compared by behavior-gate already.
+              if grep -qxF "$new" "$covered"; then rm -f "$f"; continue; fi
               # mv onto itself fails (and set -e ends the step) for a name
               # that carries no version.
               [ "$new" = "$name" ] || mv "$f" "$base/$side/$new"
@@ -6139,6 +6463,12 @@ jobs:
         run: |
           set -uo pipefail
           base="$RUNNER_TEMP/mal"
+          if [ -z "$(find "$base/old" "$base/new" -mindepth 1 -print -quit 2>/dev/null)" ]; then
+            echo "### Behavior diff: $PREV -> $TAG (malcontent, advisory)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Nothing left to compare: behavior-gate compared every package both releases have." >> "$GITHUB_STEP_SUMMARY"
+            : > "$base/behavior-diff.md"
+            exit 0
+          fi
           status=0
           docker run --rm -v "$base:/mal:ro" "$MALCONTENT_IMAGE" \
             --format markdown --min-risk medium \
@@ -6174,7 +6504,7 @@ jobs:
 
   # riscv64, ppc64le and s390x wheels (riscv64-wheels.yml): ppc64el and s390x
   # for the Launchpad upload, all three for the emulated .deb builds
-  # (build-ubuntu-emulated; riscv64 is served from repo.sysmanage.org only,
+  # (build-ubuntu-cross; riscv64 is served from repo.sysmanage.org only,
   # since 2026-12-23).  A failure there costs only that processor.
   #
   # Both this and deploy-launchpad wait for build-ubuntu (the .deb that

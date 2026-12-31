@@ -256,10 +256,12 @@ def test_an_unsigned_package_is_refused_once_the_transition_ends(tmp_path):
 
 
 @posix_only
-def test_an_unsigned_package_is_accepted_on_its_checksum_for_now(tmp_path, caplog):
+def test_the_checksum_only_switch_still_works_when_turned_on(tmp_path, caplog):
     run = _expander(PAYLOAD)
     run.verdicts["pkg"] = (1, 'Package "x.pkg":\n   Status: no signature\n')
-    with caplog.at_level("WARNING"):
+    with caplog.at_level("WARNING"), patch.object(
+        release, "ACCEPT_UNSIGNED_RESTATE_PKG", True
+    ):
         assert _check(tmp_path, run) is None
     assert "not signed" in caplog.text
     assert not any(a[1] == "--expand-full" for a in run.calls)

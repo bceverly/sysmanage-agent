@@ -6,6 +6,14 @@
 
 APP := debian/sysmanage-agent/opt/sysmanage-agent
 
+# DEB_BUILD_ARCH / DEB_HOST_ARCH (dpkg-buildpackage -a sets the host one).
+include /usr/share/dpkg/architecture.mk
+# A cross build (ROADMAP 28.37: riscv64, ppc64el and s390x are packed on
+# x86_64, nothing under emulation): see the bundle steps below.
+ifneq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+CROSS := yes
+endif
+
 # The Python the agent runs on (post-quantum, ROADMAP 28.18).  The system
 # python3 when it links OpenSSL 3.5 or later; otherwise a pinned
 # python-build-standalone build (OpenSSL 3.5) under /opt/sysmanage-agent/python.
@@ -33,6 +41,34 @@ VENV_PYTHON := $(APP)/python/bin/python3
 PINNED_FROM := $(if $(wildcard vendor/python/cpython-*),--from vendor/python)
 else
 VENV_PYTHON := /usr/bin/python3
+endif
+
+# Cross: the venv is made and filled by the BUILD machine's pinned Python
+# (the same python-build-standalone release and version, so the same venv
+# layout, paths and bytecode), standing where the target's will stand; pip
+# is told the TARGET's platform (_PYTHON_HOST_PLATFORM, which sysconfig and
+# so pip's wheel tags honor), takes only wheels (an sdist would compile for
+# the build machine), and installs the target's wheels as pip on the target
+# would.  Then the target's pinned Python replaces the build machine's.
+# glibc: the build container is the release the package is built for, so
+# its glibc is the target's ceiling for manylinux wheels.
+ifeq ($(CROSS),yes)
+ifneq ($(AGENT_PYTHON),bundle)
+ifneq ($(AGENT_PYTHON),install)
+$(error a cross build needs SYSMANAGE_AGENT_PYTHON=bundle or install: a venv on the system Python cannot be made for another processor)
+endif
+endif
+pbs_cpu = $(patsubst amd64,x86_64,$(patsubst arm64,aarch64,$(patsubst ppc64el,ppc64le,$(1))))
+PBS_HOST_TRIPLE := $(call pbs_cpu,$(DEB_HOST_ARCH))-unknown-linux-gnu
+PBS_BUILD_TRIPLE := $(call pbs_cpu,$(DEB_BUILD_ARCH))-unknown-linux-gnu
+pinned_from = $(if $(wildcard vendor/python/cpython-*-$(1)-*),--from vendor/python)
+CROSS_PIP_ENV := env _PYTHON_HOST_PLATFORM=linux-$(call pbs_cpu,$(DEB_HOST_ARCH))
+CROSS_PIP_ARGS := --only-binary=:all:
+# No -dbgsym package (never published): making one runs debugedit on every
+# library, and jammy's debugedit dies on another byte order's ELF files
+# (signal 11 on the s390x wheels, 2026-12-31).  The packaged files are the
+# same either way: dh_strip removes the .note sections debugedit rewrites.
+CROSS_STRIP_ARGS := --no-automatic-dbgsym
 endif
 
 %:
@@ -80,19 +116,24 @@ ifeq ($(AGENT_PYTHON),install)
 	echo "install" > $(APP)/python-choice
 else
 ifeq ($(AGENT_PYTHON),bundle)
+ifeq ($(CROSS),yes)
+	python3 installer/python/pinned_python.py fetch --dest $(APP) --triple $(PBS_BUILD_TRIPLE) $(call pinned_from,$(PBS_BUILD_TRIPLE))
+else
 	python3 installer/python/pinned_python.py fetch --dest $(APP) $(PINNED_FROM)
+endif
 endif
 	$(VENV_PYTHON) -m venv $(APP)/.venv
 	# Upgrade pip from the vendored wheel first: older series' pip rejects
 	# riscv64 manylinux wheels (see the Launchpad vendor step).
 	debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --find-links=vendor --require-hashes -r requirements-lock-pip.txt
-	debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --prefer-binary --find-links=vendor --require-hashes -r $(APP)/requirements-lock-vendor.txt
+	$(CROSS_PIP_ENV) debian/sysmanage-agent/opt/sysmanage-agent/.venv/bin/pip install --no-index --prefer-binary $(CROSS_PIP_ARGS) --find-links=vendor --require-hashes -r $(APP)/requirements-lock-vendor.txt
 	# The venv must work where it is installed, not where it was built: the
 	# build path is in pyvenv.cfg, activate and every console script.  With
 	# it stripped the postinst keeps this venv instead of deleting it and
 	# rebuilding from PyPI -- which left no agent on an air-gapped host
 	# (2026-11-24).
-	# The TLS library the agent will use (in the build log).
+	# The TLS library the agent will use (in the build log; cross, the
+	# build machine's copy of the same pinned build).
 	$(APP)/.venv/bin/python3 -I -c "import ssl; print('Agent TLS library:', ssl.OPENSSL_VERSION)"
 	grep -rlI "$(CURDIR)/debian/sysmanage-agent" debian/sysmanage-agent/opt/sysmanage-agent/.venv \
 		| xargs -r sed -i "s|$(CURDIR)/debian/sysmanage-agent||g"
@@ -103,6 +144,11 @@ endif
 		case "$$target" in "$(CURDIR)/debian/sysmanage-agent"*) \
 			ln -sfn "$${target#$(CURDIR)/debian/sysmanage-agent}" "$$link";; esac; \
 	done
+ifeq ($(CROSS),yes)
+	# The target's own pinned Python where the build machine's stood: the
+	# venv's links and pyvenv.cfg name the path, never the processor.
+	python3 installer/python/pinned_python.py fetch --dest $(APP) --triple $(PBS_HOST_TRIPLE) $(call pinned_from,$(PBS_HOST_TRIPLE))
+endif
 	echo "$(AGENT_PYTHON)" > $(APP)/python-choice
 endif
 	install -m 755 installer/common/ensure-venv.sh debian/sysmanage-agent/opt/sysmanage-agent/ensure-venv.sh
@@ -149,7 +195,7 @@ override_dh_installsystemd:
 # or splitting it would change what its sha256 vouched for, and its private
 # libpython is found through its own rpath, not the system's.
 override_dh_strip:
-	dh_strip -Xopt/sysmanage-agent/python
+	dh_strip -Xopt/sysmanage-agent/python $(CROSS_STRIP_ARGS)
 
 override_dh_dwz:
 	dh_dwz -Xopt/sysmanage-agent/python

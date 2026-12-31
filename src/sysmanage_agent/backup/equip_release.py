@@ -44,17 +44,16 @@ macOS, where restate came from the release's package rather than Homebrew
 which upgrades in place (macbookair, 2026-12-12: 4.1.0.7 installed this way,
 Homebrew present but with no restate, so no update was ever listed).  Before
 it installs, the package must be signed with the Developer ID Installer
-certificate of SysManage's team, and the restate (and restate-proxy) inside it
-must meet ``identifier "restate" and anchor apple generic and certificate
-leaf[subject.OU] = "M2M9W5M6KG"`` (``macos_signature_failure``, ROADMAP
-28.17): otherwise ``signature_refused`` and nothing is installed.
+certificate of SysManage's team and notarized, and the restate (and
+restate-proxy) inside it must meet restate's designated requirement
+(identifier ``com.github.bceverly.restate.restate``, Team ID ``M2M9W5M6KG``;
+``apple_signature.DESIGNATED_REQUIREMENTS``; ``macos_signature_failure``,
+ROADMAP 28.17): otherwise ``signature_refused`` and nothing is installed.
 
-Until restate's first signed release, a package with no signature at all is
+Until restate's first signed release, a package with no signature at all was
 still installed when its checksum matched the release's ``SHA256SUMS``
-(``ACCEPT_UNSIGNED_RESTATE_PKG``, decision 2026-12-24), with a warning in the
-log; a package signed by anyone else, a broken signature, or a signed package
-whose programs fail their requirement are refused as before.  Set it to False
-once restate publishes signed packages.
+(``ACCEPT_UNSIGNED_RESTATE_PKG``, decision 2026-12-24).  restate 6.0.0.15
+publishes signed packages, so that switch is off since 2026-12-31.
 """
 
 import asyncio
@@ -293,16 +292,14 @@ def _through_helper() -> bool:
 # name as the identifier (ROADMAP 28.17).
 MACOS_PROGRAMS = ("restate", "restate-proxy")
 
-# Transitional (decision 2026-12-24, ROADMAP 28.17): restate does not sign its
-# macOS package yet, so a wholly unsigned package whose checksum matched the
-# release is accepted.  Turn off once restate ships signed.  Checked
-# 2026-12-27: restate's v6.0.0.12 GitHub release carried no macOS package yet
-# (source archives only) and the latest one, 6.0.0.7, is unsigned, so this
-# stays on until a published restate .pkg shows "Developer ID Installer: BCE
-# Associates, Inc. (M2M9W5M6KG)" (rcodesign print-signature-info or pkgutil
-# --check-signature).  The programs' exact designated requirements go in
-# apple_signature.DESIGNATED_REQUIREMENTS when the restate session gives them.
-ACCEPT_UNSIGNED_RESTATE_PKG = True
+# Transitional (decision 2026-12-24, ROADMAP 28.17): while restate did not
+# sign its macOS package, a wholly unsigned package whose checksum matched the
+# release was accepted.  Ended 2026-12-31: restate's published
+# restate-6.0.0.15-macos-universal.pkg is signed "Developer ID Installer: BCE
+# Associates, Inc. (M2M9W5M6KG)" with a stapled ticket, and its restate and
+# restate-proxy meet DESIGNATED_REQUIREMENTS (codesign -R on macbookair).
+# Kept as a switch, off: an unsigned restate package is refused.
+ACCEPT_UNSIGNED_RESTATE_PKG = False
 
 
 def macos_programs(root: str) -> List[str]:
@@ -346,7 +343,7 @@ async def macos_signature_failure(
     package: str, run: Callable, folder: str
 ) -> Optional[Dict[str, object]]:
     """None when restate's macOS package is signed with the Developer ID
-    Installer certificate of SysManage's team and the restate (and
+    Installer certificate of SysManage's team, notarized, and the restate (and
     restate-proxy) inside meet their code requirement (identifier plus Team
     ID), else the ``signature_refused`` failure: Equip installs nothing else
     on a Mac (ROADMAP 28.17).  Checked before installing, on the expanded
@@ -367,6 +364,11 @@ async def macos_signature_failure(
         return None
     if problem:
         return failed("signature_refused", problem)
+    if not apple.pkg_notarized(out):
+        code, out = await run(apple.spctl_argv(package))
+        problem = apple.spctl_verdict(code, out)
+        if problem:
+            return failed("signature_refused", problem)
     scratch = tempfile.mkdtemp(prefix="restate-pkg-", dir=folder)
     try:
         expanded = posixpath.join(scratch, "expanded")

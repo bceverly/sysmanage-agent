@@ -14,10 +14,17 @@
 # with the repository's build.py, and requires the known-answer digest of
 # fixed-seed ML-KEM-768 / ML-DSA-87 outputs to equal x86_64's; it also
 # refuses tampering and, where cryptography has a wheel (aarch64), checks
-# both directions against OpenSSL.  riscv64 runs under qemu (no hosted
-# riscv64 runner), about 4 minutes.  ppc64le and s390x (2026-12-13, ROADMAP
-# 28.22) run under qemu too; s390x is big-endian, the one processor where a
-# byte-order assumption in the C code would show.
+# both directions against OpenSSL.  ppc64le and s390x joined on 2026-12-13
+# (ROADMAP 28.22); s390x is big-endian, the one processor where a byte-order
+# assumption in the C code would show.
+#
+# Every leg cross-compiles on x86_64 (2026-12-31, the rule of ROADMAP 28.37:
+# compiling under QEMU was slow and hung runners; an emulator only runs what
+# was built): Debian's gcc-<triple> cross compilers and clang with the
+# release's sysroot (installer/cross/linux-sysroot.sh, linux-toolchain.sh),
+# both in a native container of the same Debian release as the proof image.
+# Only the proof (--prove: load the module, known answers, tampering,
+# OpenSSL) runs under QEMU, in that image for the leg's processor.
 
 name: Post-quantum C module (aarch64, riscv64, ppc64le, s390x)
 
@@ -28,8 +35,8 @@ on:
   workflow_call:
   workflow_dispatch:
 
-# Supersede an older run of the same pull request (ROADMAP 28.31: three of the
-# four legs are emulated, 5-15 minutes each).  Spelled out rather than
+# Supersede an older run of the same pull request (ROADMAP 28.31: every leg
+# runs its proof under emulation).  Spelled out rather than
 # ${{ github.workflow }}: under workflow_call that is the CALLER's name, and a
 # group shared with build-and-release.yml could cancel the release's own
 # call.  Only pull requests cancel; a push or a release run always finishes.
@@ -115,7 +122,7 @@ jobs:
           if [ "${files#(}" != "$files" ]; then
             echo "Running every leg: $files"
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -qE '^(src/security/pqnative/|scripts/pqnative_arch_check\.py$|\.github/workflows/pq-native-arch\.yml$)'; then
+          elif printf '%s\n' "$files" | grep -qE '^(src/security/pqnative/|scripts/pqnative_arch_check\.py$|installer/cross/linux-(sysroot|toolchain)\.sh$|\.github/workflows/pq-native-arch\.yml$)'; then
             echo "The C module or its check changed: running every leg"
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -127,24 +134,28 @@ jobs:
     name: pqnative (${{ matrix.arch }})
     needs: changes
     if: needs.changes.outputs.run == 'true'
-    runs-on: ${{ matrix.runner }}
+    # x86_64 for every leg, aarch64 included: the compilers run natively
+    # here and only the proof is emulated (see the top of this file).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # The proof runs in this image for the leg's processor; the cross
+      # builds run in its amd64 build, so the C library, the compilers'
+      # release and the Python headers all match what the proof loads into.
+      IMAGE: python:3.13-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+      PQNATIVE: src/security/pqnative
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: aarch64
             platform: linux/arm64
-            runner: ubuntu-24.04-arm
           - arch: riscv64
             platform: linux/riscv64
-            runner: ubuntu-24.04
           - arch: ppc64le
             platform: linux/ppc64le
-            runner: ubuntu-24.04
           - arch: s390x
             platform: linux/s390x
-            runner: ubuntu-24.04
     steps:
       - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -166,6 +177,7 @@ jobs:
             archive.ubuntu.com:80
             azure.archive.ubuntu.com:80
             codeload.github.com:443
+            deb.debian.org:80
             esm.ubuntu.com:443
             files.pythonhosted.org:443
             mirror.gcr.io:443
@@ -186,37 +198,100 @@ jobs:
       # Docker Hub through mirror.gcr.io, without the runner's login (2026-12-16).
       - uses: ./.github/actions/harden-docker
 
+      # The target interpreter's own headers (its pyconfig.h holds the
+      # processor's byte order and type sizes), copied out of the proof
+      # image for the leg's processor: the container is created, never run.
+      # The tag is removed afterwards so the amd64 runs below pull their own
+      # image instead of finding this processor's under the same name.
+      - name: Python headers for ${{ matrix.arch }}
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          mkdir -p cross
+          id=$(docker create --platform "$PLATFORM" "$IMAGE")
+          docker cp "$id:/usr/local/include/python3.13" cross/include
+          docker rm "$id" >/dev/null
+          docker rmi "$IMAGE" >/dev/null
+          grep -c '^#define' cross/include/pyconfig.h
+
+      # clang's sysroot: the C library, kernel headers and GCC run-time
+      # files of the proof image's release, for the leg's processor, by that
+      # release's apt (signed archive) in a NATIVE container.
+      - name: Sysroot for ${{ matrix.arch }}
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker run --rm --platform linux/amd64 -v "$PWD:/w" -w /w "$IMAGE" \
+            sh installer/cross/linux-sysroot.sh "$ARCH" /w/cross/sysroot.tar.gz
+          sudo chown -R "$(id -u)" cross
+
+      # Both compilers on x86_64: Debian's gcc-<triple> cross compiler (its
+      # defaults are the release's own baseline) and clang through
+      # linux-toolchain.sh (the explicit baseline, lld, the sysroot above).
+      # The ISA gate holds both to the baseline the packages promise, and
+      # each module must be an ELF file for the leg's processor that needs
+      # nothing but the C library.  The check script's --cross runs the
+      # -Werror compile and build.py; the module cannot load here, so its
+      # proof is the next step's.
+      - name: Cross-compile with gcc and clang
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker run --rm --platform linux/amd64 -e ARCH -e PQNATIVE -e OWNER="$(id -u):$(id -g)" \
+            -v "$PWD:/w" -w /w "$IMAGE" sh -euc '
+              . installer/cross/linux-toolchain.sh
+              linux_cross_leg gnu "$ARCH"
+              case "$ARCH" in
+                aarch64) DEB=arm64 ;;
+                ppc64le) DEB=ppc64el ;;
+                *) DEB=$ARCH ;;
+              esac
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get -q update >/dev/null
+              apt-get -q -y install --no-install-recommends \
+                clang lld llvm "gcc-$TRIPLE" "libc6-dev-$DEB-cross" >/dev/null
+              linux_cross_init gnu "$ARCH" cross/sysroot.tar.gz /cross-work
+              CLANG=$CROSS_CC
+              CROSS_CC=$TRIPLE-gcc linux_isa_gate
+              for cc in gcc clang; do
+                compiler=$CLANG
+                [ "$cc" = clang ] || compiler=$TRIPLE-gcc
+                python3 -I scripts/pqnative_arch_check.py --cc "$compiler" \
+                  --python-include cross/include --cross "cross/$cc/_pqnative.so" "$PQNATIVE"
+                linux_cross_check_elf "cross/$cc/_pqnative.so" "libc.so.*"
+              done
+              chown -R "$OWNER" cross
+            '
+
+      # The one emulated part: QEMU runs the modules built above.
       - name: Emulate ${{ matrix.arch }}
-        if: matrix.arch != 'aarch64'
         env:
           ARCH: ${{ matrix.arch }}
         run: docker run --rm --privileged "$BINFMT_IMAGE" --install "$ARCH"
 
-      - name: Build and prove with gcc and clang
+      - name: Prove with gcc and clang under emulation
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
-          docker run --rm --platform "$PLATFORM" -v "$PWD:/w" -w /w \
-            python:3.13-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 sh -euc '
-              echo "machine: $(uname -m)"
-              apt-get update -qq
-              apt-get install -y -qq gcc clang >/dev/null
-              # aarch64 has a cryptography wheel (cross-check against
-              # OpenSSL); riscv64 and s390x have none, and building it under
-              # qemu would take an hour -- there the x86_64 digest stands in.
-              # ppc64le has one, but the digest is the proof on every leg.
-              # Hash-checked (28.6): the pinned pip first, then cryptography
-              # and its dependencies at the versions and digests of
-              # requirements-lock.txt (pip 26 checks hashes in constraints).
-              if [ "$(uname -m)" = aarch64 ]; then
-                pip install -q --root-user-action=ignore --require-hashes -r requirements-lock-pip.txt
-                pip install -q --root-user-action=ignore --require-hashes --only-binary=:all: \
-                  -c requirements-lock.txt cryptography
-              fi
-              for cc in gcc clang; do
-                python3 -I scripts/pqnative_arch_check.py --cc "$cc" src/security/pqnative
-              done
-            '
+          docker run --rm --platform "$PLATFORM" -v "$PWD:/w:ro" -w /w "$IMAGE" sh -euc '
+            echo "machine: $(uname -m)"
+            # aarch64 has a cryptography wheel (cross-check against
+            # OpenSSL); riscv64 and s390x have none, and building it under
+            # qemu would take an hour -- there the x86_64 digest stands in.
+            # ppc64le has one, but the digest is the proof on every leg.
+            # Hash-checked (28.6): the pinned pip first, then cryptography
+            # and its dependencies at the versions and digests of
+            # requirements-lock.txt (pip 26 checks hashes in constraints).
+            # Prebuilt wheels only: nothing is compiled here.
+            if [ "$(uname -m)" = aarch64 ]; then
+              pip install -q --root-user-action=ignore --require-hashes -r requirements-lock-pip.txt
+              pip install -q --root-user-action=ignore --require-hashes --only-binary=:all: \
+                -c requirements-lock.txt cryptography
+            fi
+            for cc in gcc clang; do
+              python3 -I scripts/pqnative_arch_check.py --prove "cross/$cc/_pqnative.so"
+            done
+          '
 
   # The one check to require in branch protection: a skipped matrix job
   # reports a single check with an unexpanded name, so "pqnative (riscv64)"

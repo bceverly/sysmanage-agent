@@ -43,6 +43,14 @@ inputs:
     description: "false: only compute the key (a producer checking the lock)."
     required: false
     default: "true"
+  cached:
+    description: >-
+      "true" when an actions/cache restore already filled dest (its
+      cache-hit output).  The restore is used only when it packs to the
+      bytes the lock records; otherwise dest is emptied and the store (or
+      the build) supplies it.  A cache entry proves nothing by itself.
+    required: false
+    default: "false"
   account-id:
     description: secrets.PREBUILT_R2_ACCOUNT_ID
     required: false
@@ -69,7 +77,7 @@ outputs:
     value: ${{ steps.key.outputs.locked }}
   hit:
     description: true when the build was fetched, checked and unpacked into dest.
-    value: ${{ steps.fetch.outputs.hit || 'false' }}
+    value: ${{ steps.cached.outputs.hit == 'true' && 'true' || steps.fetch.outputs.hit || 'false' }}
 
 runs:
   using: composite
@@ -92,9 +100,20 @@ runs:
         done <<< "$VALUES"
         python3 scripts/prebuilt.py key --item "$ITEM" --lock "$LOCK" "${args[@]}"
 
+    - name: Check the cached copy
+      id: cached
+      if: inputs.cached == 'true'
+      shell: bash
+      env:
+        ITEM: ${{ inputs.item }}
+        KEY: ${{ steps.key.outputs.key }}
+        LOCK: ${{ inputs.lock }}
+        DEST: ${{ inputs.dest }}
+      run: |
+        python3 scripts/prebuilt.py verify-cache --item "$ITEM" --key "$KEY" --lock "$LOCK" --dest "$DEST"
     - name: Fetch it
       id: fetch
-      if: inputs.fetch == 'true' && steps.key.outputs.locked == 'true'
+      if: inputs.fetch == 'true' && steps.key.outputs.locked == 'true' && steps.cached.outputs.hit != 'true'
       shell: bash
       env:
         ITEM: ${{ inputs.item }}

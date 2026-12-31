@@ -32,6 +32,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from src.i18n import N_, _
 from src.sysmanage_agent.cloud_backup import layout
 from src.sysmanage_agent.cloud_backup import prompt_runner as pr
+from src.sysmanage_agent.core import full_disk_access as access
 
 USERS = "/Users"
 EXPORT_ROOT = "/Library/Application Support/SysManage/Notes"
@@ -39,10 +40,14 @@ ACCOUNTS_PLIST = "Library/Preferences/MobileMeAccounts.plist"
 CONTAINER = "Library/Group Containers/group.com.apple.notes"
 DATABASE = "NoteStore.sqlite"
 HELPER = posixpath.join(posixpath.dirname(__file__), "notes_export_helper.py")
+# The venv's interpreter; the steps name the real file behind it (the signed
+# /opt/sysmanage-agent/python/bin/python3.12 since 3.16.1.71), which is what
+# System Settings lists and what TCC grants (core/full_disk_access.program).
 AGENT_PYTHON = "/opt/sysmanage-agent/venv/bin/python3"
 EXPORT_SECONDS = 3600
 
-# %s is AGENT_PYTHON; translated where it is raised (full_disk_access()).
+# %s is the real interpreter behind AGENT_PYTHON; translated where it is
+# raised (full_disk_access()).
 FULL_DISK_ACCESS = N_(
     "macOS keeps Notes private, so the SysManage agent needs Full Disk Access "
     "to export them. On this Mac, open System Settings, Privacy & Security, "
@@ -54,7 +59,7 @@ FULL_DISK_ACCESS = N_(
 
 def full_disk_access() -> str:
     """The Full Disk Access instructions, in the agent's language."""
-    return _(FULL_DISK_ACCESS) % AGENT_PYTHON
+    return _(FULL_DISK_ACCESS) % access.program(AGENT_PYTHON)
 
 
 NO_DATABASE = N_("This user has no Notes database on this Mac yet: open Notes once.")

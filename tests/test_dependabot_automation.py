@@ -537,3 +537,67 @@ def test_the_watcher_follows_the_ci_workflow():
     assert _workflow("ci.yml")["name"] in trigger["workflow_run"]["workflows"]
     assert trigger["workflow_run"]["branches"] == ["dependabot/**"]
     assert "schedule" in trigger and ci.is_file()
+
+
+# --- keep-locked: the cooldown never downgrades (#688, 2026-12-29) ---------------
+
+
+def _upload_times(times):
+    def upload_time(name, version):
+        return datetime.fromisoformat(times[(name, version)])
+
+    return upload_time
+
+
+def test_keep_locked_exempts_only_locked_versions_newer_than_the_cutoff(tmp_path):
+    (tmp_path / "requirements-lock.txt").write_text(
+        "psycopg==3.3.11 \\\n    --hash=sha256:aa\nidna==3.10 \\\n    --hash=sha256:bb\n"
+    )
+    (tmp_path / "requirements-lock-test.txt").write_text(
+        "Regex==2026.12.27 ; python_version >= '3.11' \\\n    --hash=sha256:cc\n"
+    )
+    times = {
+        ("psycopg", "3.3.11"): "2026-12-23T12:50:46+00:00",
+        ("idna", "3.10"): "2024-09-15T00:00:00+00:00",
+        ("Regex", "2026.12.27"): "2026-12-28T01:56:54+00:00",
+    }
+    out = tmp_path / "uv.toml"
+    kept = refresh.keep_locked(
+        out, "2026-12-22T17:00:00Z", root=tmp_path, upload_time=_upload_times(times)
+    )
+    assert kept == ["psycopg", "regex"]
+    text = out.read_text()
+    assert text.startswith("[pip]\nexclude-newer-package = {")
+    # One second past the pinned file's upload: the locked version stays
+    # resolvable, anything uploaded after it is still held back.
+    assert '"psycopg" = "2026-12-23T12:50:47Z"' in text
+    assert '"regex" = "2026-12-28T01:56:55Z"' in text
+    assert "idna" not in text
+
+
+def test_keep_locked_writes_an_empty_table_when_nothing_is_new(tmp_path):
+    (tmp_path / "requirements-lock.txt").write_text(
+        "idna==3.10 \\\n    --hash=sha256:bb\n"
+    )
+    out = tmp_path / "uv.toml"
+    times = {("idna", "3.10"): "2024-09-15T00:00:00+00:00"}
+    assert not refresh.keep_locked(
+        out, "2026-12-22T17:00:00Z", root=tmp_path, upload_time=_upload_times(times)
+    )
+    assert out.read_text() == "[pip]\nexclude-newer-package = {  }\n"
+
+
+def test_keep_locked_needs_the_cutoff(monkeypatch, tmp_path):
+    monkeypatch.delenv("UV_EXCLUDE_NEWER", raising=False)
+    assert refresh.main(["keep-locked", str(tmp_path / "uv.toml")]) == 1
+
+
+def test_the_cooldown_relock_keeps_what_the_locks_pin():
+    """The cooldown branch of the refresh writes the keep-locked settings and
+    points uv at them before it re-locks; security updates skip both."""
+    workflow = (ROOT / ".github/workflows/dependabot-lock-refresh.yml").read_text()
+    run = workflow[workflow.index("UV_EXCLUDE_NEWER=") :]
+    run = run[: run.index("make lock-requirements")]
+    assert "dependabot_refresh.py keep-locked" in run
+    assert 'UV_CONFIG_FILE="$RUNNER_TEMP/uv-keep-locked.toml"' in run
+    assert run.index("export UV_EXCLUDE_NEWER") < run.index("keep-locked")
