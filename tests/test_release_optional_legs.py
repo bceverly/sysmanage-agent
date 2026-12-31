@@ -175,3 +175,20 @@ def test_the_release_names_what_is_missing():
     assert "cat not-in-release.md >> release_notes.md" in release or (
         "not-in-release.md; } >> release_notes.md" in release
     )
+
+
+def test_the_late_pass_sends_only_new_or_changed_files():
+    """The first pass creates the release with action-gh-release; the late
+    pass must not re-send every asset with overwrite on (one unconfirmed
+    delete failed sysmanage v3.16.1.71 and the agent v3.16.1.73 on
+    2026-12-30), so it uploads through scripts/release-upload-changed.sh,
+    which skips byte-identical files and proves each upload by digest."""
+    steps = _jobs()["release"]["steps"]
+    gh_release = [s for s in steps if "action-gh-release" in str(s.get("uses", ""))]
+    assert gh_release and all(
+        s.get("if") == "github.job == 'release'" for s in gh_release
+    ), gh_release
+    late = [s for s in steps if "release-upload-changed.sh" in str(s.get("run", ""))]
+    assert len(late) == 1 and late[0].get("if") == "github.job == 'release-late'"
+    script = WORKFLOW.parents[2] / "scripts" / "release-upload-changed.sh"
+    assert script.is_file()

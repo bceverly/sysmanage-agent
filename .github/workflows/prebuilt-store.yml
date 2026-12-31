@@ -32,13 +32,18 @@ on:
         description: What was built, for the pull request title.
         required: true
         type: string
+    # Not required: the callers inherit (see bsd-runtime.yml's store job),
+    # and a release's call of bsd-runtime.yml / riscv64-wheels.yml has no App
+    # key to hand on, though this workflow is skipped there.  A required
+    # secret missing from an inherited set could refuse the release's start.
+    # The store step stops with a plain error when a key it needs is empty.
     secrets:
       PREBUILT_R2_ACCOUNT_ID:
-        required: true
+        required: false
       SYSMANAGE_APP_CLIENT_ID:
         required: false
       SYSMANAGE_APP_PRIVATE_KEY:
-        required: true
+        required: false
 
 permissions:
   contents: read
@@ -111,8 +116,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ -z "$PREBUILT_R2_ACCESS_KEY_ID" ] || [ -z "$PREBUILT_R2_SECRET_ACCESS_KEY" ]; then
-            echo "::error::The prebuilt store's write key is empty in this job. It must come from the 'prebuild' environment: 1) Settings -> Environments -> prebuild must hold PREBUILT_R2_WRITE_ACCESS_KEY_ID and PREBUILT_R2_WRITE_SECRET_ACCESS_KEY; 2) this workflow must not declare those names under workflow_call (a declared name is filled from the caller, which hides the environment's value)."
+          # Which one is empty, by name (never a value): the 2026-12-30 runs
+          # said only "empty", which left three causes open.
+          empty=""
+          [ -n "$PREBUILT_R2_ACCESS_KEY_ID" ] || empty="$empty PREBUILT_R2_WRITE_ACCESS_KEY_ID(prebuild environment)"
+          [ -n "$PREBUILT_R2_SECRET_ACCESS_KEY" ] || empty="$empty PREBUILT_R2_WRITE_SECRET_ACCESS_KEY(prebuild environment)"
+          [ -n "$PREBUILT_R2_ACCOUNT_ID" ] || empty="$empty PREBUILT_R2_ACCOUNT_ID(repository secret, passed by the caller)"
+          if [ -n "$empty" ]; then
+            echo "::error::Empty in this job:$empty"
+            echo "::error::The prebuilt store's write key or account id is empty in this job. It must come from the 'prebuild' environment: 1) Settings -> Environments -> prebuild must hold PREBUILT_R2_WRITE_ACCESS_KEY_ID and PREBUILT_R2_WRITE_SECRET_ACCESS_KEY; 2) this workflow must not declare those names under workflow_call (a declared name is filled from the caller, which hides the environment's value); 3) the calling job must say 'secrets: inherit' (with a list of secrets, a called workflow's environment secrets are empty); 4) PREBUILT_R2_ACCOUNT_ID must be a repository secret."
             exit 1
           fi
           : > "$RUNNER_TEMP/lock-lines.txt"

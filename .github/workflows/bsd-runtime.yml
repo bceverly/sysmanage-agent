@@ -616,11 +616,12 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    uses: ./.github/workflows/prebuilt-store.yml
+    uses: ./.github/workflows/prebuilt-store.yml  # zizmor: ignore[secrets-inherit] the store job reads the prebuild environment's write key, which a called workflow gets only through inherit; the caller is our own workflow on main
     with:
       lock: prebuilt/bsd-runtime.lock
       title: BSD private Python (agent)
-    secrets:
-      PREBUILT_R2_ACCOUNT_ID: ${{ secrets.PREBUILT_R2_ACCOUNT_ID }}
-      SYSMANAGE_APP_CLIENT_ID: ${{ secrets.SYSMANAGE_APP_CLIENT_ID }}
-      SYSMANAGE_APP_PRIVATE_KEY: ${{ secrets.SYSMANAGE_APP_PRIVATE_KEY }}
+    # inherit, not a list: a job in a called workflow gets its environment's
+    # secrets (prebuild's write key) only when the caller inherits; with an
+    # explicit list they are empty (2026-12-30, github/docs#44458,
+    # actions/runner#1490).  Runs on main only, our own workflow.
+    secrets: inherit

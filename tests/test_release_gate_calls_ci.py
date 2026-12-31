@@ -8,8 +8,9 @@ ROADMAP 28.31: build-and-release.yml used to hold a runner polling for a few
 named ci.yml checks on the tag's commit -- a name no job produced failed the
 release (2026-12-10, "Backend Tests (Python 3.10)"), and every check it did
 not name (bandit, safety, pylint, the other Python legs) could fail without
-stopping a release.  Now the release calls ci.yml through workflow_call and
-every job but the release's own parallel test workflows needs it.
+stopping a release.  Now the release calls ci.yml through workflow_call,
+and every publishing job needs it (since 2026-12-30 the builds run
+alongside it instead of after it: ROADMAP 28.39).
 """
 
 from pathlib import Path
@@ -54,24 +55,65 @@ def test_release_calls_ci_and_does_not_poll():
     assert len(_ci_job_ids(_load("build-and-release.yml")["jobs"])) == 1
 
 
-def test_every_release_job_needs_ci():
+GATES = ("i18n-gate", "ci", "security-gate")
+
+
+def _publishes(jobs, jid):
+    """A job that puts something where users get it.  Everything after the
+    release job, the release passes themselves, and every job in the
+    `release` environment except the build jobs (the macOS and Windows
+    builds sign there; signing and notarizing publish nothing)."""
+    job = jobs[jid]
+    env = job.get("environment")
+    env = env.get("name") if isinstance(env, dict) else env
+    return (
+        jid in ("release", "release-late")
+        or "release" in _closure(jobs, jid)
+        or (env == "release" and not jid.startswith("build-"))
+    )
+
+
+def test_every_publishing_job_waits_for_every_gate():
+    """Overlap (ROADMAP 28.39, 2026-12-30): the builds run alongside the
+    tests, but nothing is published until CI, the security scans and the
+    i18n gate have all passed."""
     jobs = _load("build-and-release.yml")["jobs"]
     (ci_id,) = _ci_job_ids(jobs)
+    assert ci_id == "ci"
+    publishers = [jid for jid in jobs if _publishes(jobs, jid)]
+    assert {"release", "deploy-launchpad", "deploy-obs"} <= set(publishers)
     ungated = sorted(
-        jid
-        for jid, job in jobs.items()
-        if jid != ci_id and _needs(job) and ci_id not in _closure(jobs, jid)
+        f"{jid}: {sorted(set(GATES) - _closure(jobs, jid))}"
+        for jid in publishers
+        if not set(GATES) <= _closure(jobs, jid)
     )
-    assert not ungated, f"release jobs that do not wait for CI: {ungated}"
-    roots = sorted(
+    assert not ungated, f"publishing jobs that do not wait for every gate: {ungated}"
+    # A job that needs a gate directly must need it to have PASSED: under
+    # !cancelled() a failed gate does not stop it otherwise.  Requiring a
+    # successful release does that too (the release requires the gates).
+    for jid in publishers:
+        direct = set(GATES) & set(_needs(jobs[jid]))
+        cond = str(jobs[jid].get("if", ""))
+        if "needs.release.result == 'success'" in cond:
+            continue
+        for gate in direct:
+            assert f"needs.{gate}.result == 'success'" in cond, (jid, gate)
+
+
+def test_the_builds_do_not_wait_for_the_gates():
+    """The point of the overlap: a build waiting for CI again would add the
+    test run's half hour back onto every release."""
+    jobs = _load("build-and-release.yml")["jobs"]
+    waiting = sorted(
         jid
-        for jid, job in jobs.items()
-        if jid != ci_id and not _needs(job) and "uses" not in job
+        for jid in jobs
+        if (jid.startswith("build-") or jid.startswith("bsd-runtime"))
+        and set(GATES) & _closure(jobs, jid)
     )
-    # Only the offline gates that need nothing may start before CI finishes,
-    # and the security gate, which waits for security.yml (28.6).
-    assert roots == ["i18n-gate", "security-gate"], roots
-    assert ci_id in _closure(jobs, "release")
+    assert not waiting, f"build jobs waiting for the gates again: {waiting}"
+    for gate in GATES:
+        assert not _needs(jobs[gate]), gate
+    assert set(GATES) <= _closure(jobs, "release")
 
 
 def test_ci_runs_on_pull_requests_and_through_the_release_only():

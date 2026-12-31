@@ -7,6 +7,7 @@
 a ``pkg`` command OpenBSD does not have -- and pkgin updates were detected
 but never applied)."""
 
+import subprocess
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -165,3 +166,29 @@ def test_a_freebsd_upgrade_without_versions_in_the_command_is_not_a_failure():
     assert results["failed_packages"] == []
     assert [(p["package_name"], p["new_version"]) for p in results["updated_packages"]] == [
         ("abseil", None), ("curl", "8.18.0")]  # fmt: skip
+
+
+def test_a_large_freebsd_selection_goes_in_batches_and_a_stuck_batch_costs_only_itself():
+    """The lab's FreeBSD desktop, 2026-12-31: one ``pkg upgrade`` of 326
+    packages was killed at its 300-second limit part-way through."""
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append((argv, kwargs.get("timeout")))
+        if len(calls) == 2:
+            raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    packages = [{"package_name": f"p{i}", "package_manager": "pkg"} for i in range(60)]
+    results = {"updated_packages": [], "failed_packages": []}
+    with patch("subprocess.run", fake_run):
+        BSDUpdateDetector()._apply_pkg_updates(
+            packages, results
+        )  # pylint: disable=protected-access
+    upgrades = [argv[argv.index("upgrade") + 2 :] for argv, _t in calls]
+    assert [len(names) for names in upgrades] == [25, 25, 10]
+    assert all(timeout >= 1800 for _a, timeout in calls)
+    assert [p["package_name"] for p in results["failed_packages"]] == [
+        f"p{i}" for i in range(25, 50)
+    ]
+    assert len(results["updated_packages"]) == 35

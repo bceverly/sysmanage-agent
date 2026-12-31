@@ -110,6 +110,9 @@ def test_only_main_writes_and_through_the_one_writer(producer):
     assert store["uses"] == "./.github/workflows/prebuilt-store.yml"
     assert "refs/heads/main" in store["if"]
     assert "WRITE" not in str(store.get("secrets"))
+    # inherit: with a list, the writer's prebuild-environment secrets come
+    # through empty (2026-12-30, github/docs#44458).
+    assert store.get("secrets") == "inherit"
     for name, job in producer["jobs"].items():
         if name != "store":
             assert job["if"] == "github.ref == 'refs/heads/main'", name
@@ -123,6 +126,10 @@ def test_the_writer_keeps_the_write_key_in_its_environment():
     text = (WORKFLOWS / "prebuilt-store.yml").read_text(encoding="utf-8")
     assert text.count("secrets.PREBUILT_R2_WRITE_ACCESS_KEY_ID") == 1
     assert "PREBUILT_R2_WRITE" not in str(writer["jobs"]["lock"])
+    # Nothing required: a release's call inherits a set without the App key.
+    declared = writer.get("on", writer.get(True))["workflow_call"].get("secrets") or {}
+    assert not [n for n, d in declared.items() if (d or {}).get("required")], declared
+    assert not [n for n in declared if "WRITE" in n], declared
 
 
 # Workflows that make their own builds on main and are called by the release.
@@ -152,6 +159,7 @@ def test_a_self_producing_workflow_packs_what_it_fetches(name):
     assert store["uses"] == "./.github/workflows/prebuilt-store.yml"
     assert "refs/heads/main" in store["if"]
     assert f"/.github/workflows/{name}@" in store["if"]
+    assert store.get("secrets") == "inherit"
 
 
 def test_release_calls_grant_what_the_nested_store_job_asks_for(release):

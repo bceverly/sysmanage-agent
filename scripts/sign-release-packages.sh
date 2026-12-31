@@ -109,8 +109,24 @@ if [ "${#OBSD[@]}" -gt 0 ]; then
         # trusts keys named *-pkg.pub.
         KEY="$(key_file "$OPENBSD_SIGNIFY_KEY" sysmanage-pkg.sec)"
         SIGNIFY="$(command -v signify-openbsd || command -v signify)"
+        # The same bytes every time (agent 3.16.1.73, 2026-12-31).  A signify
+        # -z signature carries the signing time and the key path (date=,
+        # key=), so the release-late pass, signing again, published new bytes
+        # under the first pass's .sha256/.sha512, and every OpenBSD agent then
+        # refused the upgrade ("does not match its published checksum").  So
+        # the clock is frozen at the commit's time (faketime) and the key is
+        # named relative to its folder: key=sysmanage-pkg.sec, as pkg_add
+        # wants.  Ed25519 itself is deterministic.
+        command -v faketime >/dev/null || {
+            echo "::error::faketime is not installed: without it each signing of an OpenBSD package gives different bytes"
+            exit 1
+        }
+        EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$HERE" log -1 --format=%ct)}"
+        FROZEN="$(date -u -d "@$EPOCH" '+%Y-%m-%d %H:%M:%S')"
         for f in "${OBSD[@]}"; do
-            "$SIGNIFY" -S -z -s "$KEY" -m "$f" -x "$f.signed"
+            abs="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"
+            (cd "$(dirname "$KEY")" && TZ=UTC faketime "$FROZEN" \
+                "$SIGNIFY" -S -z -s "$(basename "$KEY")" -m "$abs" -x "$abs.signed")
             mv "$f.signed" "$f"
             rehash "$f"
         done
