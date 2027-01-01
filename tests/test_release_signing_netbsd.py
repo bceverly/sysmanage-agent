@@ -32,8 +32,19 @@ from src.sysmanage_agent.operations import agent_self_upgrade as up
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 POSIX_ONLY = pytest.mark.skipif(sys.platform == "win32", reason="bash scripts")
+
+
+def _real_openssl() -> bool:
+    """pkg_add's check needs OpenSSL; OpenBSD's LibreSSL refuses the
+    self-signed certificate (see release_signing._require_real_openssl)."""
+    if shutil.which("openssl") is None:
+        return False
+    done = subprocess.run(["openssl", "version"], capture_output=True, check=False)
+    return done.stdout.startswith(b"OpenSSL")
+
+
 NEEDS_OPENSSL = pytest.mark.skipif(
-    shutil.which("openssl") is None, reason="needs openssl"
+    not _real_openssl(), reason="needs OpenSSL (not LibreSSL), as pkg_add does"
 )
 
 
@@ -150,13 +161,29 @@ def test_files_are_signed_in_place_and_others_skipped(key, tmp_path):
     openbsd = tmp_path / "sysmanage-3.16.1.80-openbsd80.tgz"
     agent.write_bytes(_package())
     server.write_bytes(_package("sysmanage-3.16.1.80"))
-    openbsd.write_bytes(_package("sysmanage-3.16.1.80p0", opsys="OpenBSD"))
+    # built once: gzip stamps the current second, so a second build can differ
+    openbsd_package = _package("sysmanage-3.16.1.80p0", opsys="OpenBSD")
+    openbsd.write_bytes(openbsd_package)
     count = rs.netbsd_sign_files(key, str(tmp_path / "c.crt"), [str(agent), str(server),
                                                                  str(openbsd)])  # fmt: skip
     assert count == 2
     assert agent.read_bytes().startswith(b"!<arch>\n")
     assert server.read_bytes().startswith(b"!<arch>\n")
-    assert openbsd.read_bytes() == _package("sysmanage-3.16.1.80p0", opsys="OpenBSD")
+    assert openbsd.read_bytes() == openbsd_package
+
+
+@POSIX_ONLY
+def test_libressl_stops_the_check_with_the_reason(key, tmp_path, monkeypatch):
+    fake = tmp_path / "bin" / "openssl"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\necho 'LibreSSL 4.4.0'\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+    cert = rs.netbsd_certificate(key)
+    signed = rs.netbsd_sign(_package(), key, cert, "sysmanage-agent-3.16.1.80.tgz")
+    (tmp_path / "c.crt").write_bytes(cert)
+    with pytest.raises(RuntimeError, match="needs OpenSSL.*LibreSSL 4.4.0"):
+        rs.netbsd_verify(signed, str(tmp_path / "c.crt"))
 
 
 @NEEDS_OPENSSL

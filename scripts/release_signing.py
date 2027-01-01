@@ -496,6 +496,24 @@ def netbsd_sign(data: bytes, key, cert_pem: bytes, filename: str) -> bytes:
     )  # fmt: skip
 
 
+def _require_real_openssl() -> None:
+    """NetBSD's pkg_add checks signatures with OpenSSL.  LibreSSL (OpenBSD)
+    refuses a self-signed leaf as its own trust anchor, so a check run with it
+    would call every good signature bad: stop with the reason instead."""
+    done = subprocess.run(  # nosec B603 B607
+        ["openssl", "version"], check=False, capture_output=True
+    )
+    found = done.stdout.decode(errors="replace").strip()
+    if not found.startswith("OpenSSL"):
+        raise RuntimeError(
+            "Checking a NetBSD package signature needs OpenSSL, the library "
+            f"NetBSD's pkg_add uses, but `openssl version` says {found!r}. "
+            "LibreSSL refuses the self-signed signing certificate, so it cannot "
+            "do this check. Sign on a machine whose openssl is OpenSSL (the "
+            "release runs on Linux)."
+        )
+
+
 def netbsd_verify(signed: bytes, cert_path: str) -> None:
     """Raise unless ``signed`` checks as pkg_add checks it: the hash file's
     blocks, sizes and name, then the PKCS#7 signature against ``cert_path``
@@ -506,6 +524,7 @@ def netbsd_verify(signed: bytes, cert_path: str) -> None:
     hash_file, signature, data = members[0][1], members[1][1], members[2][1]
     if hash_file != netbsd_hash_file(data, netbsd_package_name(data) or ""):
         raise ValueError("+PKG_HASH does not match the package")
+    _require_real_openssl()
     with tempfile.TemporaryDirectory() as folder:
         hash_path, sig_path = os.path.join(folder, "hash"), os.path.join(folder, "sig")
         for path, body in ((hash_path, hash_file), (sig_path, signature)):
