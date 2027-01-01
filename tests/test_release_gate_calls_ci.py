@@ -215,9 +215,25 @@ def test_every_job_that_needs_ci_needs_the_security_gate():
             assert "needs.security-gate.result == 'success'" in cond, jid
 
 
+def step_env_dispatch(gate):
+    (step,) = [
+        s for s in gate["steps"] if s.get("run") == "scripts/await_security_scans.sh"
+    ]
+    return step["env"].get("DISPATCH_REF")
+
+
+def test_a_cancelled_scan_is_started_again_not_reported_as_a_finding():
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert '"$conclusion" = cancelled' in script
+    assert 'gh workflow run security.yml --repo "$REPO" --ref "$DISPATCH_REF"' in script
+    assert "it found nothing, it did not finish" in script
+
+
 def test_the_security_gate_reuses_security_yml_and_names_real_jobs():
     gate = _load("build-and-release.yml")["jobs"]["security-gate"]
-    assert gate["permissions"] == {"contents": "read", "actions": "read"}
+    # actions: write only to start a cancelled scan again on the tag.
+    assert gate["permissions"] == {"contents": "read", "actions": "write"}
+    assert step_env_dispatch(gate) == "${{ github.ref_name }}"
     runs = [s["run"].strip() for s in gate["steps"] if "run" in s]
     (step,) = [
         s for s in gate["steps"] if s.get("run") == "scripts/await_security_scans.sh"

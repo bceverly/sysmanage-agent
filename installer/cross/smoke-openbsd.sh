@@ -39,7 +39,11 @@ fail() { echo "smoke-openbsd.sh: FAIL: $*" >&2; exit 1; }
 say() { printf '\n==> %s\n' "$*"; }
 echo "Smoke test on $(uname -srm) of $(basename "$PKG")"
 
-NAME=$(tar -xzOf "$PKG" +CONTENTS | sed -n 's/^@name //p')
+# OpenBSD's tar has no extract-to-stdout (-O means something else there and
+# writes the file to disk instead), so read +CONTENTS from a scratch folder.
+META=$(mktemp -d)
+NAME=$(cd "$META" && tar -xzf "$PKG" +CONTENTS && sed -n 's/^@name //p' +CONTENTS)
+rm -rf "${META:?}"
 [ -n "$NAME" ] || fail "$PKG has no @name"
 case "$NAME" in
 	sysmanage-agent-*p0) PRODUCT=agent; APP=/usr/local/libexec/sysmanage-agent; PQ=$APP/src/security/pqnative ;;

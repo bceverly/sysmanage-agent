@@ -115,3 +115,6 @@ sysmanage-agent-VERSION-1.x86_64.rpm*/opt/sysmanage-agent/vendor/sqlalchemy-2.1.
 sysmanage-agent-VERSION-1.x86_64.rpm*/opt/sysmanage-agent/vendor/sqlalchemy-2.1.10-*/sqlalchemy/dialects/mysql/reflection.py c2/addr/url unchanged since v3.16.1.24, whose x86_64 rpm already holds this file (its header's file list); that rpm's RPM 6 stripped-cpio payload is unreadable to malcontent, so it looked empty
 *tests/test_sudoers_agent_argv.py evasion/file/location/dev_shm test argv example: the Ubuntu Pro attach config the agent writes with mkstemp (0600, random name) under /dev/shm
 *tests/test_sudoers_agent_argv.py evasion/file/prefix/dev test argv example: the same private /dev/shm attach-config path (hidden dot-file name from mkstemp's prefix)
+*installer/cross/openbsd_targets.py anti-static/xor/terms malcontent's xor_terms matches "nbsd{" inside the f-string openbsd{nodot} (OpenBSD cross targets, 2026-12-31); no XOR anywhere
+*tests/test_openbsd_cross.py anti-static/xor/terms malcontent's xor_terms matches "nbsd{" inside the f-string openbsd{r}; cross-target test, no XOR anywhere
+*scripts/sign-release-packages.sh anti-static/xor/terms malcontent's xor_terms matches "NBSD[" in the bash array "${NBSD[@]}" (NetBSD package signing, 2026-12-31); no XOR anywhere

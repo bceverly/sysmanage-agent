@@ -148,7 +148,9 @@ jobs:
     timeout-minutes: 150
     permissions:
       contents: read
-      actions: read
+      # write: a cancelled scan run is started again on the tag
+      # (scripts/await_security_scans.sh, DISPATCH_REF).
+      actions: write
     steps:
       - name: Harden the runner (block outbound calls but the allowlist)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -175,6 +177,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          DISPATCH_REF: ${{ github.ref_name }}
           REQUIRED_JOBS: "Dependency Vulnerability Check"
         run: scripts/await_security_scans.sh
       # The hash-pinned lock is current for the source list (ROADMAP 28.28).
@@ -784,6 +787,10 @@ jobs:
         run: |
           docker run --rm --privileged "$BINFMT_IMAGE" --install "$WHEELARCH"
           set -- sysmanage-agent_*.deb
+          # The build step above ran the amd64 copy of this image: drop it, or
+          # Docker will not pull the $WHEELARCH one under the same digest (it
+          # went to Docker Hub for it and the egress policy refused: exit 125).
+          docker rmi ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f >/dev/null 2>&1 || true
           docker run --rm --platform "linux/$WHEELARCH" -v "$GITHUB_WORKSPACE:/w:ro" -e PKG="/w/$1" \
             ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f bash -euxc '
               export DEBIAN_FRONTEND=noninteractive

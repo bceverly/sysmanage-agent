@@ -10,7 +10,14 @@
 # on it) and never runs the scans a second time (ci-run-once).
 #
 # Environment: GH_TOKEN, REPO (owner/name), SHA, REQUIRED_JOBS (job names
-# separated by "|"), WAIT_MINUTES (default 120).
+# separated by "|"), WAIT_MINUTES (default 120), DISPATCH_REF (optional: the
+# tag; needs actions: write).
+#
+# A push run that was CANCELLED found nothing: main moved on (a bot merged a
+# pull request right after the tag) and cancel-in-progress stopped it.  With
+# DISPATCH_REF set, the gate then runs security.yml on that ref itself (a
+# workflow_dispatch run of the same commit counts, above) and waits for it,
+# once; 3.16.1.76's release failed on exactly that (2027-01-01).
 #
 # Exits 0 only when every REQUIRED_JOBS job of that run concluded "success".
 # No run, a run still going after WAIT_MINUTES, or a required job that failed,
@@ -28,6 +35,8 @@ api="repos/$REPO/actions/workflows/security.yml/runs?head_sha=$SHA&per_page=30"
 pick='[.workflow_runs[] | select((.event == "push" and .head_branch == "main") or .event == "workflow_dispatch")] | sort_by(.created_at) | last | select(. != null) | "\(.id) \(.status) \(.conclusion // "none") \(.html_url)"'
 
 start=$(date +%s)
+dispatched=""
+dispatched_at=0
 while :; do
 	elapsed=$(($(date +%s) - start))
 	latest=$(gh api "$api" --jq "$pick" 2>/dev/null || true)
@@ -42,6 +51,28 @@ while :; do
 		continue
 	fi
 	read -r run_id status conclusion url <<<"$latest"
+	if [ "$status" = completed ] && [ "$conclusion" = cancelled ] && [ -n "${DISPATCH_REF:-}" ]; then
+		if [ -z "$dispatched" ]; then
+			echo "Security Scanning for $SHA was cancelled ($url): a newer push to main stopped it."
+			echo "Running it on $DISPATCH_REF instead and waiting for that run."
+			gh workflow run security.yml --repo "$REPO" --ref "$DISPATCH_REF"
+			dispatched=$run_id
+			dispatched_at=$(date +%s)
+			sleep 30
+			continue
+		fi
+		if [ "$run_id" = "$dispatched" ]; then
+			# the new run has not appeared yet (NO_RUN_MINUTES bounds it)
+			if [ $(($(date +%s) - dispatched_at)) -ge $((NO_RUN_MINUTES * 60)) ]; then
+				echo "::error::The Security Scanning run started on $DISPATCH_REF never appeared."
+				echo "::error::1. In Actions, run 'Security Scanning' on $DISPATCH_REF."
+				echo "::error::2. When it passes, re-run this release's failed jobs."
+				exit 1
+			fi
+			sleep 20
+			continue
+		fi
+	fi
 	if [ "$status" = completed ]; then
 		break
 	fi
@@ -63,6 +94,10 @@ for name in "${required[@]}"; do
 	got=$(printf '%s\n' "$results" | awk -F '\t' -v n="$name" '$2 == n { print $1; exit }')
 	if [ "$got" = success ]; then
 		echo "  $name: success"
+	elif [ "$got" = cancelled ]; then
+		echo "::error::Security Scanning job '$name' was cancelled for $SHA ($url): it found nothing, it did not finish."
+		echo "::error::Run 'Security Scanning' on this tag in Actions, then re-run this release's failed jobs."
+		failed=1
 	else
 		echo "::error::Security Scanning job '$name' is '${got:-missing}' for $SHA ($url)."
 		failed=1

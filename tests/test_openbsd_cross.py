@@ -707,6 +707,19 @@ def test_the_smoke_test_uses_one_known_mirror():
     assert smoke.index("/etc/installurl\n") < smoke.index("until pkg_add -I")
 
 
+def test_the_smoke_test_never_extracts_to_stdout():
+    """OpenBSD's tar has no -O for extraction: `tar -xzOf pkg +CONTENTS`
+    printed nothing on the VMs and every cross package "had no @name"
+    (3.16.1.74 / 3.16.1.76 releases)."""
+    smoke = (CROSS / "smoke-openbsd.sh").read_text()
+    code = [line for line in smoke.splitlines() if not line.lstrip().startswith("#")]
+    assert not [
+        line
+        for line in code
+        if "tar " in line and "O" in line.split("tar ", 1)[1].split()[0]
+    ]
+
+
 def _harden(job):
     step = job["steps"][0]
     assert step["uses"].startswith("step-security/harden-runner@")
