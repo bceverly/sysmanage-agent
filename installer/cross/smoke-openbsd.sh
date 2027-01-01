@@ -55,13 +55,19 @@ say "pkg_add $NAME (from $(cat /etc/installurl 2>/dev/null || echo '?') -> https
 # Never PKG_PATH: pkg_add then reads only /etc/installurl.
 unset PKG_PATH
 echo https://cdn.openbsd.org/pub/OpenBSD > /etc/installurl
+# pkg_add refuses a file not named after its @name ("Package name is not
+# consistent", as the install docs say): the release's -openbsdNN-ARCH.tgz is
+# installed from a copy named $NAME.tgz.
+ADD=$(mktemp -d)
+cp "$PKG" "$ADD/$NAME.tgz"
 # The mirror can drop a download (the native build's pkg_add retries too).
 tries=0
-until pkg_add -I -D unsigned "$PKG"; do
+until pkg_add -I -D unsigned "$ADD/$NAME.tgz"; do
 	tries=$((tries + 1))
 	[ "$tries" -lt 3 ] || fail "pkg_add failed 3 times"
 	sleep 30
 done
+rm -rf "${ADD:?}"
 pkg_info -e "$NAME" >/dev/null || fail "pkg_info does not list $NAME"
 
 say "_pqnative self-test"

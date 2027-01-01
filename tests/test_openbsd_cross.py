@@ -720,6 +720,18 @@ def test_the_smoke_test_never_extracts_to_stdout():
     ]
 
 
+def test_the_smoke_test_installs_a_copy_named_after_the_package():
+    """pkg_add refuses a file whose name is not its @name ("Package name is
+    not consistent ... bad package"): the release's -openbsdNN-ARCH.tgz
+    failed on every cross leg of 3.16.1.75 / 3.16.1.77.  Proven on the
+    t480: the same package installs under $NAME.tgz."""
+    smoke = (CROSS / "smoke-openbsd.sh").read_text()
+    code = [line for line in smoke.splitlines() if not line.lstrip().startswith("#")]
+    adds = [line for line in code if "pkg_add -" in line]
+    assert adds and all('"$ADD/$NAME.tgz"' in line for line in adds), adds
+    assert 'cp "$PKG" "$ADD/$NAME.tgz"' in smoke
+
+
 def _harden(job):
     step = job["steps"][0]
     assert step["uses"].startswith("step-security/harden-runner@")
