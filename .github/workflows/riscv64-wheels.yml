@@ -2,11 +2,10 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-# riscv64, ppc64le and s390x wheels: ppc64le and s390x for the Launchpad
-# source upload, all three for the emulated .deb (build-and-release.yml
-# build-ubuntu-emulated; it uses the jammy set).  The PPAs stopped building
-# riscv64 on 2026-12-23, so the noble and resolute riscv64 sets have no
-# consumer now.
+# riscv64, ppc64le and s390x wheels: all three for the Launchpad source
+# upload (riscv64 back on the PPAs since 2027-01-02, off from 2026-12-23) and
+# for the cross-built .deb (build-and-release.yml build-ubuntu-cross; it uses
+# the jammy set).
 #
 # Launchpad builders have no network, and PyPI has no riscv64 wheels for
 # PyYAML, psutil, bcrypt or cryptography -- whose sdists also fetch Rust crates

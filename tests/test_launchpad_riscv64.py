@@ -2,11 +2,12 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 # See the LICENSE file in the project root for the full terms.
 
-"""The PPA no longer builds riscv64 (2026-12-23): Launchpad's riscv64 queue
-outlasted the time between releases, so every riscv64 build was skipped as
-superseded and the PPA stayed on 3.15.  The source upload therefore carries
-neither riscv64 wheels nor the riscv64 pinned Python; riscv64 hosts install
-the cross-built .deb from repo.sysmanage.org (build-ubuntu-cross)."""
+"""riscv64 is back on the PPAs (2027-01-02; off from 2026-12-23, when
+Launchpad's riscv64 queue outlasted the time between releases).  Launchpad
+builders have no network, so the upload must carry the riscv64 wheels and,
+where the package bundles it, the riscv64 pinned Python, or the riscv64
+builds fail (3.16.1.78: no aiohttp on resolute, no Python archive on jammy).
+riscv64 hosts can still use the cross-built .deb from repo.sysmanage.org."""
 
 from pathlib import Path
 
@@ -28,14 +29,14 @@ def _launchpad_runs():
     return "\n".join(s.get("run", "") for s in _jobs()["deploy-launchpad"]["steps"])
 
 
-def test_the_launchpad_upload_drops_riscv64_wheels():
+def test_the_launchpad_upload_keeps_riscv64_wheels():
     runs = _launchpad_runs()
-    assert 'find vendor -name "*riscv64*.whl" -delete' in runs
-    assert "for arch in ppc64le s390x; do" in runs
+    assert '*riscv64*.whl" -delete' not in runs
+    assert "for arch in riscv64 ppc64le s390x; do" in runs
 
 
-def test_the_launchpad_upload_bundles_no_riscv64_python():
-    assert "riscv64-unknown-linux-gnu" not in _launchpad_runs()
+def test_the_launchpad_upload_bundles_the_riscv64_python():
+    assert "riscv64-unknown-linux-gnu" in _launchpad_runs()
 
 
 def test_the_repository_still_gets_a_riscv64_deb():
