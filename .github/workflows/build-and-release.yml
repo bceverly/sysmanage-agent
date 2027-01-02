@@ -8876,6 +8876,14 @@ jobs:
           git clone git@github.com:bceverly/homebrew-tap.git "$TAP_DIR"
 
           mkdir -p "$TAP_DIR/Formula"
+          # Never go backwards: a rerun of an older release must not replace
+          # a newer formula (sysmanage's cask, 2027-01-02).
+          CURRENT=$(sed -n 's/^ *version "\([^"]*\)".*/\1/p' "$TAP_DIR/Formula/sysmanage-agent.rb" 2>/dev/null | head -1)
+          if [ -n "$CURRENT" ] && [ "$CURRENT" != "$VERSION" ] \
+              && [ "$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -V | tail -1)" = "$CURRENT" ]; then
+            echo "The tap already has sysmanage-agent $CURRENT, newer than $VERSION; not replacing it."
+            exit 0
+          fi
           cp /tmp/homebrew-out/sysmanage-agent.rb "$TAP_DIR/Formula/sysmanage-agent.rb"
 
           cd "$TAP_DIR"
